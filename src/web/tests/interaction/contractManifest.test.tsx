@@ -3,6 +3,7 @@ import {
   addCurrentInput,
   addDailyInput,
   addHistoryInput,
+  addWellTestInput,
   blankContractManifest,
   inputName,
   sourceOptionsFrom,
@@ -58,6 +59,22 @@ it('adds a window of a reading as an uncertain-quality history input, once per w
   expect(addHistoryInput(added, option, 0, 'average')).toBe(added);
   const more = JSON.parse(addHistoryInput(added, option, 60, 'min')) as { dataRequirements: Record<string, unknown>[] };
   expect(more.dataRequirements.map(inputName)).toEqual(['PumpFillageAverage60m', 'PumpFillageMin60m']);
+});
+
+it('adds a latest well test field with its stated unit, once, and refuses a missing unit', () => {
+  const blank = blankContractManifest('Test');
+  const added = addWellTestInput(blank, 'Oil', 'bbl/d');
+  const input = (JSON.parse(added) as { dataRequirements: Record<string, unknown>[] }).dataRequirements.at(0);
+  expect(input).toMatchObject({
+    quantity: 'Oil',
+    canonicalUnit: 'bbl/d',
+    access: 'Current',
+    allowUncertainQuality: true,
+    requiredCapability: 'engineering.welltest',
+    maximumAgeSeconds: null,
+  });
+  expect(addWellTestInput(added, 'Oil', 'bbl/d')).toBe(added);
+  expect(addWellTestInput(blank, 'Oil', ' ')).toBe(blank);
 });
 
 it('names a daily value apart from a current reading of the same field', () => {

@@ -34,6 +34,10 @@ internal static class HistoryInputChecks
             throw new InvalidOperationException("An invalid history declaration was accepted.");
         }
         LogicModuleManifestValidator.Validate(manifest with { DataRequirements = [input with { Access = "Current", WindowMinutes = null, Aggregation = null }] });
+        LogicModuleManifestValidator.Validate(manifest with
+        {
+            DataRequirements = [input with { Access = "Current", WindowMinutes = null, Aggregation = null, RequiredCapability = "engineering.welltest" }]
+        });
 
         var foreSite = AdapterReadRules.Find("foresite")!;
         if (!foreSite.AllowsHistoryRead("PumpFillage") || !foreSite.AllowsHistoryRead("CurrentSPM") || foreSite.AllowsHistoryRead("Nope") ||

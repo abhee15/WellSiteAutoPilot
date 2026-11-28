@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using WellSiteAutoPilot.Integration.Contracts.Providers;
 using WellSiteAutoPilot.Integration.ForeSite;
 
 internal static class WellTestChecks
@@ -24,6 +25,10 @@ internal static class WellTestChecks
         if (test.ReportedQuantityFields is not { } fields || !fields.SequenceEqual(["Oil", "Water"]))
             throw new InvalidOperationException("Reported quantities must retain zero and exclude null, malformed and metadata fields.");
 
+        if (test.Quantities is not { Count: 2 } quantities || quantities[0] != new WellSiteAutoPilot.Integration.Contracts.Providers.WellTestQuantity("Oil", 23m, "bbl/d") ||
+            quantities[1] != new WellSiteAutoPilot.Integration.Contracts.Providers.WellTestQuantity("Water", 0m, null))
+            throw new InvalidOperationException("Quantities must carry the provider value and the stated unit, and no unit when none is stated.");
+
         using var empty = NewClient("null");
         if ((await new ForeSiteLatestWellTestReader(new ForeSiteSession(empty)).ReadAsync(new("101"))).Test is not null)
             throw new InvalidOperationException("Null test response must remain empty.");
@@ -37,7 +42,35 @@ internal static class WellTestChecks
         await Refuses(RecordedShape.Replace("-06:00", "", StringComparison.Ordinal), "FORESITE_WELL_TEST_TIMESTAMP_INVALID");
         await Refuses("[" + RecordedShape + "]", "FORESITE_WELL_TEST_RESPONSE_INVALID");
         await Refuses(new string(' ', 1048577), "FORESITE_PAYLOAD_TOO_LARGE");
-        Console.WriteLine("ForeSite latest well test: recorded shape, independent statuses, identity, date offsets, empty test and response limits passed.");
+        await ValueChecksAsync();
+        Console.WriteLine("ForeSite latest well test: recorded shape, independent statuses, identity, date offsets, empty test, response limits and scalar reads passed.");
+    }
+
+    private static async Task ValueChecksAsync()
+    {
+        var accepted = RecordedShape.Replace("\"SPTCode\":9", "\"SPTCode\":3", StringComparison.Ordinal);
+        using var client = NewClient(accepted);
+        var provider = new ForeSiteCurrentDataProvider(new ForeSiteSession(client));
+        var value = await provider.GetCurrentAsync("101", "Oil", AdapterReadRules.EngineeringWellTestCapability);
+        if (value is not { Value: 23m, Unit: "bbl/d", Quality: "Uncertain" } ||
+            value.TimestampUtc != new DateTimeOffset(2025, 2, 1, 16, 0, 0, TimeSpan.Zero) ||
+            value.TimestampKind != ForeSiteLatestWellTestValue.TimestampKind)
+            throw new InvalidOperationException("A well-test read must carry the test value, its stated unit and the sample date.");
+        await ReadRefuses(accepted, "Gas", "EXECUTION_INPUT_WELL_TEST_MISSING");
+        await ReadRefuses(accepted, "Water", "FORESITE_WELL_TEST_UNIT_MISSING");
+        await ReadRefuses(accepted, "Pressure", "FORESITE_QUANTITY_UNSUPPORTED");
+        await ReadRefuses(RecordedShape, "Oil", "EXECUTION_INPUT_WELL_TEST_NOT_VALID");
+        await ReadRefuses(accepted.Replace("\"ValidationStatusCode\":0", "\"ValidationStatusCode\":2", StringComparison.Ordinal),
+            "Oil", "EXECUTION_INPUT_WELL_TEST_NOT_VALID");
+        await ReadRefuses("", "Oil", "EXECUTION_INPUT_WELL_TEST_MISSING");
+    }
+
+    private static async Task ReadRefuses(string json, string field, string code)
+    {
+        using var client = NewClient(json);
+        try { await ForeSiteLatestWellTestValue.ReadAsync(new ForeSiteSession(client), "101", field, CancellationToken.None); }
+        catch (ForeSiteMeasurementException ex) when (ex.Code == code) { return; }
+        throw new InvalidOperationException("Expected " + code + " for " + field);
     }
 
     private static async Task Refuses(string json, string code)
@@ -62,6 +95,10 @@ internal static class WellTestChecks
                 "/prefix/WellTests/GetLatestWellTestData/101" => new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = new StringContent(json, Encoding.UTF8, "application/json")
+                },
+                "/prefix/WellTests/Get/101" => new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""{"Units":{"Oil":{"UnitKey":"bbl/d"},"Water":{"UnitKey":""},"Gas":{"UnitKey":"mscf/d"}},"Value":[]}""", Encoding.UTF8, "application/json")
                 },
                 _ => throw new InvalidOperationException("Unexpected ForeSite path.")
             });

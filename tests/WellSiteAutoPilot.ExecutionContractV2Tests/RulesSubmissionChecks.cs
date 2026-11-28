@@ -85,6 +85,13 @@ internal static class RulesSubmissionChecks
         if (dailyArtifact.Package.Manifest.DataRequirements.Single().RequiredCapability != "engineering.daily" ||
             dailyArtifact.Package.RulesModule is null)
             throw new InvalidOperationException("A daily input must keep its capability in the reviewed package.");
+        var wellTest = manifest with
+        {
+            DataRequirements = [new("oil", "well", "Oil", "Current", "bbl/d", null, true, null, "engineering.welltest", "PumpFillage")]
+        };
+        var wellTestArtifact = await RulesPackageBuilder.BuildAsync(wellTest, definition);
+        if (wellTestArtifact.Package.Manifest.DataRequirements.Single().RequiredCapability != "engineering.welltest")
+            throw new InvalidOperationException("A well-test input must keep its capability in the reviewed package.");
         await Reject(() => RulesPackageBuilder.BuildAsync(manifest,
             RulesDefinition.Parse(Rules.Replace("Shortfall > 0", "Missing > 0"))), "RULE_EXPRESSION_UNKNOWN_NAME");
 

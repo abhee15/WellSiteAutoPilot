@@ -11,6 +11,8 @@ const identifier = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const scalarCurrentCapability = 'engineering.current';
 /** A provider's own production-day field, read as the latest finished day; see AdapterReadRules. */
 export const dailyCapability = 'engineering.daily';
+/** The value of one field on a well's latest reported test; see AdapterReadRules. */
+export const wellTestCapability = 'engineering.welltest';
 /** A window of one reading reduced to a number; see AdapterReadRules. */
 export const historyCapability = 'engineering.history';
 export const historyAggregations = ['last', 'min', 'max', 'average', 'sum', 'count'] as const;
@@ -29,7 +31,9 @@ export function sourceOptionsFrom(adapters: readonly AdapterOperationsResponse[]
     for (const operation of adapter.operations ?? []) {
       if (
         operation.capability !== 'CurrentData' ||
-        (operation.capabilityId !== scalarCurrentCapability && operation.capabilityId !== dailyCapability) ||
+        (operation.capabilityId !== scalarCurrentCapability &&
+          operation.capabilityId !== dailyCapability &&
+          operation.capabilityId !== wellTestCapability) ||
         operation.structuredSchemaId != null ||
         !operation.quantity
       )
@@ -233,6 +237,25 @@ export function addHistoryInput(
     windowMinutes,
     aggregation,
     alias: option.quantity + aggregation[0].toUpperCase() + aggregation.slice(1) + windowMinutes + 'm',
+  };
+  return JSON.stringify(withInputs(manifest, [...ports, port]));
+}
+
+/** Adds a field of the latest reported well test as an input. The unit is the one the provider states for it. */
+export function addWellTestInput(manifestJson: string, quantity: string, unit: string): string {
+  const manifest = parseManifest(manifestJson);
+  if (!manifest || !identifier.test(quantity) || !unit.trim()) return manifestJson;
+  const ports = inputPorts(manifest);
+  if (ports.some((port) => port.quantity === quantity && port.requiredCapability === wellTestCapability))
+    return manifestJson;
+  const port: Json = {
+    ...newInput(manifest, ports),
+    quantity,
+    canonicalUnit: unit.trim(),
+    // A well test is reported once and the record carries no verified quality, so uncertain data is accepted.
+    allowUncertainQuality: true,
+    requiredCapability: wellTestCapability,
+    ...aliasIfTaken(ports, quantity, 'WellTest'),
   };
   return JSON.stringify(withInputs(manifest, [...ports, port]));
 }
