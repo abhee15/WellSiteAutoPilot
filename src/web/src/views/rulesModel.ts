@@ -32,7 +32,7 @@ export interface RuleRecommendation {
   increment: number | null;
 }
 
-interface RuleItem {
+export interface RuleItem {
   id: string;
   when: string;
   reason: string;
