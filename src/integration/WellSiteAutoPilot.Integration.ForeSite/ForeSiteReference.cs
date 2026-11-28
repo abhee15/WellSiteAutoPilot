@@ -18,6 +18,10 @@ internal static class ForeSiteReference
         AdapterReferenceExamples.Current("101", quantity, "unit-stated-by-test", ForeSiteLatestWellTestValue.Source, "Uncertain", ForeSiteLatestWellTestValue.TimestampKind) with
         { ProviderReference = "GET WellTests/GetLatestWellTestData/{wellId}; field " + quantity + " of the latest reported test, with the unit WellTests/Get/{wellId} states for it. Timestamp: SampleDate." };
 
+    public static AdapterOperationDocumentation Setpoint(string quantity) =>
+        AdapterReferenceExamples.Current("101", quantity, "unit-stated-by-controller", ForeSiteSetpointValue.Source, "Uncertain", ForeSiteSetpointValue.TimestampKind) with
+        { ProviderReference = "GET Surveillance/Well/SetPointsParams?dgType=SetPoints&scanOption=0; Value of element " + quantity + ", with its UnitKey. Timestamp: read time." };
+
     public static AdapterOperationDocumentation Cards()
     {
         var time = AdapterReferenceExamples.ExampleTime;

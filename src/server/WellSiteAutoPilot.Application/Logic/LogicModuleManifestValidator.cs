@@ -112,7 +112,7 @@ public static partial class LogicModuleManifestValidator
     {
         if (manifest.ManifestVersion == 1)
         {
-            // A rules module may read a daily or well-test value by capability alone; every other declaration is structured.
+            // A rules module may read a daily, well-test or setpoint value by capability alone; every other declaration is structured.
             if (manifest.OutputRequirements is not null || manifest.DataRequirements.Any(r =>
                 r.ValueSchema is not null ||
                 r.RequiredCapability is not null && !AdapterReadRules.IsSchemalessScalarCapability(r.RequiredCapability)))

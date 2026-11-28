@@ -60,6 +60,18 @@ internal static class ScalarRuntimeChecks
                AdapterReadRules.IsScalarCapability(AdapterReadRules.EngineeringWellTestCapability),
             "The well-test declaration must be a numeric scalar.");
 
+        Assert(foresite.AllowsCurrentRead("POLoadSP", AdapterReadRules.EngineeringSetpointCapability, SchemaId) &&
+               foresite.AllowsCurrentRead("POLoadSP", AdapterReadRules.EngineeringSetpointCapability, null),
+            "A standard setpoint element was refused assignment.");
+        Assert(!foresite.AllowsCurrentRead("POLoadSP", AdapterReadRules.EngineeringCurrentCapability, SchemaId) &&
+               !foresite.AllowsCurrentRead("IdleTime", AdapterReadRules.EngineeringSetpointCapability, null) &&
+               !cygnet.AllowsCurrentRead("POLoadSP", AdapterReadRules.EngineeringSetpointCapability, SchemaId),
+            "A setpoint was served outside its capability, element list or adapter.");
+        Assert(foresite.AllowsScalarCurrentDeclaration("POLoadSP", AdapterReadRules.EngineeringSetpointCapability, "number") &&
+               !foresite.AllowsScalarCurrentDeclaration("POLoadSP", AdapterReadRules.EngineeringSetpointCapability, "string") &&
+               AdapterReadRules.IsScalarCapability(AdapterReadRules.EngineeringSetpointCapability),
+            "The setpoint declaration must be a numeric scalar.");
+
         var schema = Json("{\"type\":\"number\",\"minimum\":0,\"maximum\":100}");
         var requirement = new LogicDataRequirement("fillage", "well", "PumpFillage", "Current", "%", 60, false,
             new(SchemaId, schema), AdapterReadRules.EngineeringCurrentCapability);

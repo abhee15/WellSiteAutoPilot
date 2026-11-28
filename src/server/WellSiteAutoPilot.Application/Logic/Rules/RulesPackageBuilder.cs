@@ -42,7 +42,7 @@ public static class RulesPackageBuilder
                     : input.Access != "Current" || input.RequiredCapability is not (null or CurrentCapability) &&
                         !AdapterReadRules.IsSchemalessScalarCapability(input.RequiredCapability))
                 throw Invalid("GUIDED_RULES_INPUT_UNSUPPORTED",
-                    "Only current, daily, well test and windowed history values can run in a module today. Remove '" + input.Quantity + "' or use one of those.");
+                    "Only current, daily, well test, setpoint and windowed history values can run in a module today. Remove '" + input.Quantity + "' or use one of those.");
         }
 
         var names = manifest.DataRequirements.Select(input => input.Name).ToArray();

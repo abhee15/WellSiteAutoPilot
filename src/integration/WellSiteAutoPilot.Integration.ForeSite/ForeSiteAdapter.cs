@@ -57,6 +57,7 @@ public static class ForeSiteAdapter
             .. ForeSiteSurveillanceOperations.All,
             .. ForeSiteDailyOperations.All,
             .. ForeSiteWellTestOperations.All,
+            .. ForeSiteSetpointOperations.All,
             EngineeringOperationSchemas.Current("current.surface-cards", "Surface cards", "Paired position and load arrays from a surface card.",
                 "SurfaceCards", WellResourceKind, null, "Oldest card acquisition time; each card also preserves its capture time. Retrieval time is separate.",
                 "Quality is Unknown because the source supplies no quality code. Invalid, mismatched or oversized arrays are refused.", 6, "foresite.surface-cards/v1") with
@@ -104,6 +105,7 @@ public static class ForeSiteAdapter
             new("daily-values", "Daily values", "Latest finished production-day values of the ForeSite daily record, in ForeSite's default (imperial) unit system.", "1.0", [.. ForeSiteDailyOperations.Keys, ForeSiteDailyAverageReader.Operation.Key]),
             new("well-configuration", "Well configuration data", "Well identity and classification details and passive saved setpoint groups.", "1.0", ["configuration.well-details", ForeSiteSavedSetpointReader.Operation.Key]),
             new("well-test", "Well test", "Inspect the identity, dates and reported status of the latest test, and read its numeric values.", "1.0", [ForeSiteWellTestReference.Latest.Key, .. ForeSiteWellTestOperations.Keys]),
+            new("setpoints", "Configured setpoints", "Read the value a controller setpoint is currently configured to in ForeSite, without a controller scan.", "1.0", [.. ForeSiteSetpointOperations.Keys]),
             new("alarms", "Alarms", "Current well alarms as reported by ForeSite.", "1.0", [ForeSiteActiveAlarmReader.Operation.Key]),
             new("cards", "Card data", "Structured CURRENT and FULL surface cards, preserving paired position/load arrays, source units and capture timestamps. Downhole cards are not exposed.", "1.0", ["current.surface-cards"])
         ]);

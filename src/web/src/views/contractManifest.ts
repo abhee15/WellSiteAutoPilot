@@ -13,6 +13,8 @@ const scalarCurrentCapability = 'engineering.current';
 export const dailyCapability = 'engineering.daily';
 /** The value of one field on a well's latest reported test; see AdapterReadRules. */
 export const wellTestCapability = 'engineering.welltest';
+/** A controller setpoint's configured value; see AdapterReadRules. */
+export const setpointCapability = 'engineering.setpoint';
 /** A window of one reading reduced to a number; see AdapterReadRules. */
 export const historyCapability = 'engineering.history';
 export const historyAggregations = ['last', 'min', 'max', 'average', 'sum', 'count'] as const;
@@ -33,7 +35,8 @@ export function sourceOptionsFrom(adapters: readonly AdapterOperationsResponse[]
         operation.capability !== 'CurrentData' ||
         (operation.capabilityId !== scalarCurrentCapability &&
           operation.capabilityId !== dailyCapability &&
-          operation.capabilityId !== wellTestCapability) ||
+          operation.capabilityId !== wellTestCapability &&
+          operation.capabilityId !== setpointCapability) ||
         operation.structuredSchemaId != null ||
         !operation.quantity
       )
@@ -241,21 +244,25 @@ export function addHistoryInput(
   return JSON.stringify(withInputs(manifest, [...ports, port]));
 }
 
-/** Adds a field of the latest reported well test as an input. The unit is the one the provider states for it. */
-export function addWellTestInput(manifestJson: string, quantity: string, unit: string): string {
+/** Adds a well test field or a controller setpoint as an input. The unit is the one the provider states for it. */
+export function addReportedInput(
+  manifestJson: string,
+  capability: typeof wellTestCapability | typeof setpointCapability,
+  quantity: string,
+  unit: string,
+): string {
   const manifest = parseManifest(manifestJson);
   if (!manifest || !identifier.test(quantity) || !unit.trim()) return manifestJson;
   const ports = inputPorts(manifest);
-  if (ports.some((port) => port.quantity === quantity && port.requiredCapability === wellTestCapability))
-    return manifestJson;
+  if (ports.some((port) => port.quantity === quantity && port.requiredCapability === capability)) return manifestJson;
   const port: Json = {
     ...newInput(manifest, ports),
     quantity,
     canonicalUnit: unit.trim(),
-    // A well test is reported once and the record carries no verified quality, so uncertain data is accepted.
+    // These records carry no verified quality, so a module reading them must accept uncertain data.
     allowUncertainQuality: true,
-    requiredCapability: wellTestCapability,
-    ...aliasIfTaken(ports, quantity, 'WellTest'),
+    requiredCapability: capability,
+    ...aliasIfTaken(ports, quantity, capability === setpointCapability ? 'Setpoint' : 'WellTest'),
   };
   return JSON.stringify(withInputs(manifest, [...ports, port]));
 }

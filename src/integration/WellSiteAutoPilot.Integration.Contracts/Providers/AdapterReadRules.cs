@@ -12,7 +12,8 @@ public sealed record AdapterReadRule(
     IReadOnlyList<StructuredCurrentRead>? StructuredCurrentReads = null,
     bool ServesDailyQuantities = false,
     IReadOnlySet<string>? HistoryQuantities = null,
-    IReadOnlySet<string>? WellTestQuantities = null)
+    IReadOnlySet<string>? WellTestQuantities = null,
+    IReadOnlySet<string>? SetpointQuantities = null)
 {
     /// <summary>True when this adapter's history reader serves this quantity as a window a module may reduce to one number.</summary>
     public bool AllowsHistoryRead(string? quantity) => quantity is not null && HistoryQuantities?.Contains(quantity) == true;
@@ -25,7 +26,8 @@ public sealed record AdapterReadRule(
     public bool AllowsScalarCurrentDeclaration(string? quantity, string? requiredCapability, string? schemaType) =>
         quantity is not null && schemaType == "number" && (
             requiredCapability == AdapterReadRules.EngineeringCurrentCapability && CurrentQuantities.Contains(quantity) ||
-            ServesDaily(quantity, requiredCapability) || ServesWellTest(quantity, requiredCapability));
+            ServesDaily(quantity, requiredCapability) || ServesWellTest(quantity, requiredCapability) ||
+            ServesSetpoint(quantity, requiredCapability));
 
     /// <summary>
     /// True when this adapter serves the provider's own daily field (any identifier-shaped name from its daily record)
@@ -40,6 +42,11 @@ public sealed record AdapterReadRule(
         requiredCapability == AdapterReadRules.EngineeringWellTestCapability && quantity is not null &&
         WellTestQuantities?.Contains(quantity) == true;
 
+    /// <summary>True when this adapter serves this controller setpoint's configured value; a controller may serve more elements than listed.</summary>
+    public bool ServesSetpoint(string? quantity, string? requiredCapability) =>
+        requiredCapability == AdapterReadRules.EngineeringSetpointCapability && quantity is not null &&
+        SetpointQuantities?.Contains(quantity) == true;
+
     /// <summary>True when a current read of this quantity, with this capability and schema, is one the adapter serves.</summary>
     public bool AllowsCurrentRead(string? quantity, string? requiredCapability, string? schemaId) =>
         quantity is not null && (
@@ -48,8 +55,9 @@ public sealed record AdapterReadRule(
             // declared schema must also require a numeric root type (see AllowsScalarCurrentDeclaration).
             requiredCapability == AdapterReadRules.EngineeringCurrentCapability && schemaId is not null &&
                 CurrentQuantities.Contains(quantity) ||
-            // A daily or well-test value is served by its capability alone: a V2 module adds a schema, a rules module declares none.
+            // A daily, well-test or setpoint value is served by its capability alone: a V2 module adds a schema, a rules module declares none.
             ServesDaily(quantity, requiredCapability) || ServesWellTest(quantity, requiredCapability) ||
+            ServesSetpoint(quantity, requiredCapability) ||
             StructuredCurrentReads?.Any(read => read.Quantity == quantity && read.RequiredCapability == requiredCapability &&
                                                 read.SchemaId == schemaId) == true);
 }
@@ -69,16 +77,19 @@ public static class AdapterReadRules
     /// <summary>A number from the provider's latest reported well test; a rejected or invalid test is refused when it is read.</summary>
     public const string EngineeringWellTestCapability = "engineering.welltest";
 
+    /// <summary>A controller setpoint's configured value (what the controller is set to, not a measurement), stamped at the read.</summary>
+    public const string EngineeringSetpointCapability = "engineering.setpoint";
+
     /// <summary>A draft input that reduces a window of one provider quantity to a number; an executable rules module declares none.</summary>
     public const string EngineeringHistoryCapability = "engineering.history";
 
     /// <summary>True for the capabilities that read one scalar number.</summary>
     public static bool IsScalarCapability(string? capability) =>
-        capability is EngineeringCurrentCapability or EngineeringDailyCapability or EngineeringWellTestCapability;
+        capability is EngineeringCurrentCapability or EngineeringDailyCapability or EngineeringWellTestCapability or EngineeringSetpointCapability;
 
     /// <summary>True for the scalar capabilities a rules module declares by capability alone, with no schema.</summary>
     public static bool IsSchemalessScalarCapability(string? capability) =>
-        capability is EngineeringDailyCapability or EngineeringWellTestCapability;
+        capability is EngineeringDailyCapability or EngineeringWellTestCapability or EngineeringSetpointCapability;
 
     public const string ForeSiteKey = "foresite";
     public const string CygNetKey = "cygnet";
@@ -103,7 +114,8 @@ public static class AdapterReadRules
         new(ForeSiteKey, "foresite.well", ForeSiteSurveillanceCatalogue.Quantities,
             [new StructuredCurrentRead(ForeSiteSurfaceCard.Quantity, StructuredCurrentCapability, ForeSiteSurfaceCard.SchemaId)],
             ServesDailyQuantities: true, HistoryQuantities: ForeSiteSurveillanceCatalogue.Quantities,
-            WellTestQuantities: new HashSet<string>(ForeSiteLatestWellTestContract.QuantityFields, StringComparer.Ordinal)),
+            WellTestQuantities: new HashSet<string>(ForeSiteLatestWellTestContract.QuantityFields, StringComparer.Ordinal),
+            SetpointQuantities: new HashSet<string>(ForeSiteSetpointContract.Quantities, StringComparer.Ordinal)),
         new(CygNetKey, CygNetResourceKind, CygNetQuantities, HistoryQuantities: CygNetQuantities),
         new(SimulatorKey, SimulatorResourceKind, SimulatorQuantities)
     ];
