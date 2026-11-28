@@ -7,7 +7,7 @@ using WellSiteAutoPilot.ModuleSdk;
 namespace WellSiteAutoPilot.Application.Logic;
 
 public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts, TimeProvider clock,
-    LogicModulePackageService packages, LogicModuleApprovalService approvals)
+    LogicModulePackageService packages, LogicModuleApprovalService approvals, ILogicModuleCatalogRepository catalog)
 {
     public Task<IReadOnlyList<GuidedModuleDraft>> ListAsync(AccessSubject subject, int offset, int limit,
         string? adapterKey = null, CancellationToken cancellationToken = default)
@@ -80,6 +80,7 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
         CancellationToken cancellationToken = default)
     {
         var draft = await GetAsync(id, subject, cancellationToken);
+        await RequireNotInstalledAsync(draft, cancellationToken);
         var submission = await draft.PrepareRulesSubmissionAsync(expectedRevision, cases, cancellationToken);
         return await drafts.SubmitOwnedAsync(draft, submission, subject, actor, cancellationToken);
     }
@@ -89,6 +90,7 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
         IReadOnlyList<GuidedPressureReading?>? pressureReadings = null, CancellationToken cancellationToken = default)
     {
         var draft = await GetAsync(id, subject, cancellationToken);
+        await RequireNotInstalledAsync(draft, cancellationToken);
         draft.RequireThresholdLogic();
         // Authored cases are the evidence of record. Posted readings remain for drafts saved before cases existed.
         var stored = draft.Content.SampleCases is { Count: > 0 } authored ? authored : null;
@@ -185,11 +187,42 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
         AccessSubject subject, SecurityActorContext actor, CancellationToken cancellationToken = default)
     {
         var draft = await GetAsync(id, subject, cancellationToken);
+        await RequireNotInstalledAsync(draft, cancellationToken);
         content = GuidedProviders.Canonicalize(content);
         var edited = draft.Edit(expectedRevision, content);
         await ValidateContentAsync(content, cancellationToken);
         await drafts.UpdateOwnedAsync(edited, expectedRevision, subject, actor, cancellationToken);
         return edited;
+    }
+
+    /// <summary>
+    /// An approved version is immutable, so changing an approved module means a new draft of the same module at the
+    /// next patch version, starting from the approved content.
+    /// </summary>
+    public async Task<GuidedModuleDraft> CreateNewVersionAsync(Guid id, AccessSubject subject, SecurityActorContext actor,
+        CancellationToken cancellationToken = default)
+    {
+        var draft = await GetAsync(id, subject, cancellationToken);
+        var manifest = draft.Content.Manifest;
+        if (await catalog.GetAsync(manifest.ModuleId, manifest.Version, cancellationToken) is null)
+            throw new WellSiteAutoPilotException("GUIDED_DRAFT_VERSION_NOT_INSTALLED", FailureKind.Conflict,
+                "This version has not been approved yet, so it can still be edited.");
+
+        var latest = (await catalog.ListAsync(manifest.ModuleId, 1000, 0, cancellationToken))
+            .Select(item => Version.TryParse(item.Version, out var parsed) ? parsed : null)
+            .OfType<Version>()
+            .Append(Version.TryParse(manifest.Version, out var own) ? own : new Version(1, 0, 0))
+            .Max()!;
+        var next = new Version(latest.Major, latest.Minor, Math.Max(latest.Build, 0) + 1).ToString(3);
+        return await CreateAsync(draft.Content with { Manifest = manifest with { Version = next } }, subject, actor, cancellationToken);
+    }
+
+    private async Task RequireNotInstalledAsync(GuidedModuleDraft draft, CancellationToken cancellationToken)
+    {
+        var manifest = draft.Content.Manifest;
+        if (await catalog.GetAsync(manifest.ModuleId, manifest.Version, cancellationToken) is not null)
+            throw new WellSiteAutoPilotException("GUIDED_DRAFT_VERSION_INSTALLED", FailureKind.Conflict,
+                "This version is approved and cannot be changed. Create a new version to make changes.");
     }
 }
 

@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import {
   createGuidedModuleDraft,
+  createGuidedModuleDraftVersion,
   editGuidedModuleDraft,
   submitGuidedModuleRules,
   getGuidedModuleDraft,
   listGuidedModuleDrafts,
   listGuidedModuleProviders,
   listConnectionAdapters,
+  listLogicModules,
 } from '../api/generated/v1/sdk.gen';
 import type {
   AdapterCommandResponse,
@@ -103,6 +105,8 @@ export function AuthoringFlow({ draftId, initialProvider }: { draftId?: string; 
   // Names the author already uses, read page by page only while a new module is being named.
   const [takenNames, setTakenNames] = useState<ReadonlySet<string>>(new Set());
   const [namesOffset, setNamesOffset] = useState(0);
+  // This exact version is installed, so it can no longer change; further work belongs to a new version.
+  const [approved, setApproved] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -132,6 +136,7 @@ export function AuthoringFlow({ draftId, initialProvider }: { draftId?: string; 
 
   useEffect(() => {
     if (!draftId) return;
+    setApproved(false);
     const controller = new AbortController();
     void getGuidedModuleDraft({ path: { id: draftId }, signal: controller.signal })
       .then(({ data }) => {
@@ -154,6 +159,12 @@ export function AuthoringFlow({ draftId, initialProvider }: { draftId?: string; 
         setScenarios(parseScenarios(data.scenariosJson));
         setDraft(data);
         setDirty(false);
+        void listLogicModules({ query: { moduleId: text(loaded.moduleId), limit: 100 }, signal: controller.signal })
+          .then(({ data: installed }) => {
+            if (!controller.signal.aborted && installed?.some((item) => item.version === text(loaded.version)))
+              setApproved(true);
+          })
+          .catch(() => undefined);
       })
       .catch(() => {
         if (!controller.signal.aborted) setFailed(t('flow.cannotOpen'));
@@ -307,11 +318,13 @@ export function AuthoringFlow({ draftId, initialProvider }: { draftId?: string; 
               label={t('flow.name')}
               maxLength={128}
               value={name}
+              helper={
+                name.trim() !== '' && takenNames.has(nameKey(name))
+                  ? t('flow.nameTaken', { name: name.trim() })
+                  : undefined
+              }
               onChange={(event) => setName(event.target.value)}
             />
-            {name.trim() !== '' && takenNames.has(nameKey(name)) && (
-              <Notice tone="warning">{t('flow.nameTaken', { name: name.trim() })}</Notice>
-            )}
             <SelectField
               label={t('flow.provider')}
               value={providerKey}
@@ -347,39 +360,65 @@ export function AuthoringFlow({ draftId, initialProvider }: { draftId?: string; 
           <ActionLink href={hashFor('authoring')} label={t('flow.allModules')} variant="secondary" />
           {justSaved && !dirty && <Notice tone="success">{t('flow.saved')}</Notice>}
           {failed && <Notice tone="error">{failed}</Notice>}
-          {submitted !== null && <Notice tone="success">{t('flow.submitted', { revision: submitted })}</Notice>}
-          {submitBlocker && (
+          {approved && (
+            <>
+              <Notice tone="info" announce={false}>
+                {t('flow.approvedLocked')}
+              </Notice>
+              <ActionButton
+                label={t('flow.newVersion')}
+                variant="primary"
+                busy={busy}
+                onClick={() =>
+                  void run(async () => {
+                    if (!draft?.id) return;
+                    const { data, error } = await createGuidedModuleDraftVersion({ path: { id: draft.id } });
+                    if (!data?.id) throw new Error(detailOf(error));
+                    window.location.hash = hashFor('authoring', 'draft:' + data.id);
+                  })
+                }
+              />
+            </>
+          )}
+          {!approved && submitted !== null && (
+            <Notice tone="success">{t('flow.submitted', { revision: submitted })}</Notice>
+          )}
+          {!approved && submitBlocker && (
             <Notice tone="info" announce={false}>
               {submitBlocker}
             </Notice>
           )}
-          <ActionButton
-            label={t('flow.submit')}
-            disabled={!canSubmit}
-            onClick={() =>
-              void run(async () => {
-                if (!draft?.id || !draft.revision) return;
-                const { data, error } = await submitGuidedModuleRules({
-                  path: { id: draft.id },
-                  body: { expectedRevision: draft.revision, cases: scenarios },
-                });
-                if (!data) throw new Error(detailOf(error));
-                setSubmitted(data.revision ?? draft.revision);
-              })
-            }
-          />
-          <ActionButton
-            label={t('flow.save')}
-            variant="primary"
-            busy={busy}
-            disabled={!canSave}
-            onClick={() =>
-              void run(async () => {
-                await persist(bodyOf(manifest));
-                setJustSaved(true);
-              })
-            }
-          />
+          {!approved && (
+            <>
+              <ActionButton
+                label={t('flow.submit')}
+                disabled={!canSubmit}
+                onClick={() =>
+                  void run(async () => {
+                    if (!draft?.id || !draft.revision) return;
+                    const { data, error } = await submitGuidedModuleRules({
+                      path: { id: draft.id },
+                      body: { expectedRevision: draft.revision, cases: scenarios },
+                    });
+                    if (!data) throw new Error(detailOf(error));
+                    setSubmitted(data.revision ?? draft.revision);
+                  })
+                }
+              />
+              <ActionButton
+                label={t('flow.save')}
+                variant="primary"
+                busy={busy}
+                disabled={!canSave}
+                onClick={() =>
+                  void run(async () => {
+                    await persist(bodyOf(manifest));
+                    setJustSaved(true);
+                  })
+                }
+              />
+            </>
+          )}
         </div>
       </header>
       <div className="authoring-workbench-body">
@@ -397,7 +436,7 @@ export function AuthoringFlow({ draftId, initialProvider }: { draftId?: string; 
             </button>
           ))}
         </nav>
-        <div className="authoring-workbench-editor">
+        <fieldset className="authoring-workbench-editor" disabled={approved}>
           {selected === 'parameters' && <ParametersEditor rules={rules} takenNames={inputNames} onChange={editRules} />}
           {selected === 'calculations' && (
             <CalculationsEditor rules={rules} inputNames={inputNames} onChange={editRules} />
@@ -432,10 +471,9 @@ export function AuthoringFlow({ draftId, initialProvider }: { draftId?: string; 
               onHint={changeHint}
             />
           )}
-        </div>
+        </fieldset>
         <aside className="authoring-live-pane" aria-label={t('flow.liveTitle')}>
-          <Section title={t('flow.liveTitle')}>
-            <p className="connection-help">{t('flow.liveReadOnly')}</p>
+          <Section title={t('flow.liveTitle')} hint={t('flow.liveReadOnly')}>
             {draft && !dirty && !scenariosChanged && rules.rules.length > 0 ? (
               <GuidedLivePreview
                 draftId={draft.id ?? ''}

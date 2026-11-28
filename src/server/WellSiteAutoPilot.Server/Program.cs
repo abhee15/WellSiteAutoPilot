@@ -1278,6 +1278,13 @@ v1.MapPost("/guided-module-drafts",
     .WithName("CreateGuidedModuleDraft").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
     .Produces<GuidedModuleDraftResponse>();
 
+v1.MapPost("/guided-module-drafts/{id:guid}/new-version",
+    async (Guid id, GuidedModuleDraftService drafts, RequestAccessContext access, HttpContext context,
+        CancellationToken cancellationToken) =>
+        ToGuidedDraft(await drafts.CreateNewVersionAsync(id, access.Subject, access.CreateActor(context), cancellationToken)))
+    .WithName("CreateGuidedModuleDraftVersion").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
+    .Produces<GuidedModuleDraftResponse>();
+
 v1.MapGet("/guided-module-drafts/{id:guid}",
     async (Guid id, GuidedModuleDraftService drafts, RequestAccessContext access, CancellationToken cancellationToken) =>
         ToGuidedDraft(await drafts.GetAsync(id, access.Subject, cancellationToken)))

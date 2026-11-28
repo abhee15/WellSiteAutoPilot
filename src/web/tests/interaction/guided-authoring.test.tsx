@@ -2,11 +2,14 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, expect, it, vi } from 'vitest';
 import { ModuleAuthoringWorkspace, ModuleReview } from '../../src/views/GuidedAuthoringPage';
 import { GuidedLivePreview } from '../../src/views/GuidedLivePreview';
+import { emptyRules, serializeRules } from '../../src/views/rulesModel';
 import {
   approveGuidedModuleSubmission,
   checkGuidedModuleAssetCompatibility,
   createGuidedModuleDraft,
+  createGuidedModuleDraftVersion,
   discoverGuidedModuleQuantities,
+  getGuidedModuleDraft,
   getGuidedModuleSubmission,
   listGuidedModuleDrafts,
   listGuidedModuleProviders,
@@ -24,7 +27,9 @@ vi.mock('../../src/api/generated/v1/sdk.gen', () => ({
   approveGuidedModuleSubmission: vi.fn(),
   checkGuidedModuleAssetCompatibility: vi.fn(),
   createGuidedModuleDraft: vi.fn(),
+  createGuidedModuleDraftVersion: vi.fn(),
   discoverGuidedModuleQuantities: vi.fn(),
+  getGuidedModuleDraft: vi.fn(),
   getGuidedModuleSubmission: vi.fn(),
   listConnectionAdapters: vi.fn().mockResolvedValue({ data: [] }),
   listGuidedModuleDrafts: vi.fn(),
@@ -102,6 +107,31 @@ it('opens a new module without storing anything until the author saves', async (
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
     expect(await screen.findByRole('button', { name: 'Save' })).toBeTruthy();
     expect(vi.mocked(createGuidedModuleDraft)).not.toHaveBeenCalled();
+  });
+});
+
+it('opens an approved version read-only and offers a new version instead of editing', async () => {
+  vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listLogicModules).mockResolvedValue({
+    data: [{ moduleId: 'authoring.d9', version: '1.0.0' }],
+  } as never);
+  vi.mocked(getGuidedModuleDraft).mockResolvedValue({
+    data: {
+      id: 'd9',
+      revision: 2,
+      manifestJson: JSON.stringify({ moduleId: 'authoring.d9', version: '1.0.0', displayName: 'Approved one' }),
+      rulesJson: serializeRules(emptyRules),
+    },
+  } as never);
+  vi.mocked(createGuidedModuleDraftVersion).mockResolvedValue({ data: { id: 'd10' } } as never);
+  await atHash('#authoring/draft:d9', async () => {
+    render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
+    expect(await screen.findByText(/approved and in use/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Submit for review' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Create new version' }));
+    await waitFor(() => expect(window.location.hash).toBe('#authoring/draft%3Ad10'));
+    expect(createGuidedModuleDraftVersion).toHaveBeenCalledWith({ path: { id: 'd9' } });
   });
 });
 

@@ -1598,6 +1598,9 @@ export const englishMessages = {
   'flow.noModulesInView': 'No modules at this stage.',
   'flow.newProviderModule': 'New {provider} module',
   'flow.allModules': 'All modules',
+  'flow.approvedLocked':
+    'This version is approved and in use, so it cannot be changed. Create a new version to make changes.',
+  'flow.newVersion': 'Create new version',
   'flow.limitFixed': 'The number above',
   'flow.minimumFrom': 'Lowest allowed from',
   'flow.maximumFrom': 'Highest allowed from',
