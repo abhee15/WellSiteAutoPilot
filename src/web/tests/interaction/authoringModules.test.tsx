@@ -21,7 +21,12 @@ vi.mock('../../src/api/generated/v1/sdk.gen', () => ({
 const draft = (id: string, name: string, provider: string, extra: object = {}) => ({
   id,
   revision: 1,
-  manifestJson: JSON.stringify({ moduleId: 'authoring.' + id, displayName: name, requiredAdapterKey: provider }),
+  manifestJson: JSON.stringify({
+    moduleId: 'authoring.' + id,
+    version: '1.0.0',
+    displayName: name,
+    requiredAdapterKey: provider,
+  }),
   rulesJson: '{}',
   submitted: false,
   updatedAtUtc: '2026-11-26T12:00:00Z',
@@ -37,7 +42,9 @@ beforeEach(() => {
       { adapterKey: 'simulator', displayName: 'Simulator' },
     ],
   } as never);
-  vi.mocked(listLogicModules).mockResolvedValue({ data: [{ moduleId: 'authoring.d3' }] } as never);
+  vi.mocked(listLogicModules).mockResolvedValue({
+    data: [{ moduleId: 'authoring.d3', version: '1.0.0' }],
+  } as never);
   vi.mocked(listPendingGuidedModuleSubmissions).mockResolvedValue({ data: [{ draftId: 'd2' }] } as never);
 });
 
@@ -126,9 +133,18 @@ test('explains how to start when there are no modules', async () => {
 });
 
 test('a stage is never guessed when the other lists could not be read', () => {
-  expect(moduleStage(draft('d3', 'x', 'foresite'), 'authoring.d3', null, null)).toBe('inProgress');
-  expect(moduleStage(draft('d6', 'x', 'foresite', { rulesJson: null }), undefined, null, null)).toBe('notStarted');
-  expect(moduleStage(draft('d3', 'x', 'foresite'), 'authoring.d3', new Set(['authoring.d3']), null)).toBe('approved');
+  expect(moduleStage(draft('d3', 'x', 'foresite'), { moduleId: 'authoring.d3', version: '1.0.0' }, null, null)).toBe(
+    'inProgress',
+  );
+  expect(moduleStage(draft('d6', 'x', 'foresite', { rulesJson: null }), {}, null, null)).toBe('notStarted');
+  const installed = new Set(['authoring.d3@1.0.0']);
+  expect(
+    moduleStage(draft('d3', 'x', 'foresite'), { moduleId: 'authoring.d3', version: '1.0.0' }, installed, null),
+  ).toBe('approved');
+  // A newer version of an approved module is its own piece of work.
+  expect(
+    moduleStage(draft('d3', 'x', 'foresite'), { moduleId: 'authoring.d3', version: '1.0.1' }, installed, null),
+  ).toBe('inProgress');
 });
 
 const page = (index: number) => draft('p' + index, 'Module ' + index, 'foresite');

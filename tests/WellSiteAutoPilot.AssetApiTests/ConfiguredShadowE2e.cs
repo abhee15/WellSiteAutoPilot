@@ -204,6 +204,16 @@ internal static class ConfiguredShadowE2e
         var version = approved.GetProperty("version").GetString();
         await AwaitPackagePublication(client, $"/api/v1/logic-modules/{moduleId}/{version}/package-state");
 
+        // An approved version is immutable: it refuses edits, and a new version of the same module starts from its content.
+        using var editApproved = await client.PutAsJsonAsync(draftPath, new { expectedRevision = revision, manifestJson });
+        if (editApproved.StatusCode != HttpStatusCode.Conflict)
+            throw new InvalidOperationException("An approved version accepted an edit: " + editApproved.StatusCode);
+        var next = await Read(await client.PostAsync(draftPath + "/new-version", null), HttpStatusCode.OK);
+        using var nextManifest = JsonDocument.Parse(next.GetProperty("manifestJson").GetString()!);
+        if (nextManifest.RootElement.GetProperty("moduleId").GetString() != moduleId ||
+            nextManifest.RootElement.GetProperty("version").GetString() != "1.0.1" ||
+            next.GetProperty("id").GetGuid() == draft.GetProperty("id").GetGuid())
+            throw new InvalidOperationException("The new version did not continue the approved module: " + next);
         var approvedManifest = approved.GetProperty("manifestJson").GetString();
         // A keyed module takes its bindings from the imported asset's own connection, exactly as the web does.
         var dataBindings = await Read(await client.PostAsJsonAsync("/api/v1/configured-logic/resolve-inputs", new

@@ -101,6 +101,9 @@
 .authoring-workbench-editor {
   min-width: 0;
   max-width: var(--layout-readable);
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .authoring-flow-fields {

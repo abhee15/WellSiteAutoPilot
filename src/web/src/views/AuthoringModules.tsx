@@ -24,10 +24,10 @@ import type { StatusTone } from '../components/Status';
 import { formatTimestamp } from '../format';
 import { t } from '../localization';
 import { hashFor } from '../routing';
-import { moduleStage } from './moduleStage';
+import { moduleStage, moduleVersionKey } from './moduleStage';
 import type { ModuleStage } from './moduleStage';
 
-type Manifest = { moduleId?: string; displayName?: string; requiredAdapterKey?: string };
+type Manifest = { moduleId?: string; version?: string; displayName?: string; requiredAdapterKey?: string };
 type StageFilter = 'all' | ModuleStage;
 
 function manifestOf(draft: GuidedModuleDraftResponse): Manifest {
@@ -96,11 +96,14 @@ export function AuthoringModules() {
   // Only the stage and the provider cards depend on these; without them the list still works and stays "in progress".
   useEffect(() => {
     const controller = new AbortController();
-    const ids = <T,>(rows: T[] | undefined, pick: (row: T) => string | null | undefined) =>
-      new Set((rows ?? []).flatMap((row) => pick(row) ?? []));
     void listLogicModules({ query: { limit: 200 }, signal: controller.signal })
       .then(({ data }) => {
-        if (data && !controller.signal.aborted) setInstalled(ids(data, (item) => item.moduleId));
+        if (data && !controller.signal.aborted)
+          setInstalled(
+            new Set(
+              data.flatMap((item) => (item.moduleId ? moduleVersionKey(item.moduleId, item.version ?? undefined) : [])),
+            ),
+          );
       })
       .catch(() => undefined);
     const loadPending = async (offset: number, found: string[]): Promise<string[]> => {
@@ -129,7 +132,7 @@ export function AuthoringModules() {
     () =>
       (drafts ?? []).map((draft) => {
         const manifest = manifestOf(draft);
-        return { draft, manifest, stage: moduleStage(draft, manifest.moduleId, installed, pending) };
+        return { draft, manifest, stage: moduleStage(draft, manifest, installed, pending) };
       }),
     [drafts, installed, pending],
   );
