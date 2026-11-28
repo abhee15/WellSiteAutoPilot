@@ -542,6 +542,7 @@ function InputsEditor({
                 <div className="authoring-card-body">
                   <NumberField
                     label={t('flow.maximumAge')}
+                    helper={t('flow.maximumAgeHelp')}
                     min={1}
                     step={1}
                     value={typeof input.maximumAgeSeconds === 'number' ? input.maximumAgeSeconds : ''}
