@@ -1401,6 +1401,21 @@ v1.MapPost("/guided-module-drafts/{id:guid}/rules-preview",
     .WithName("PreviewGuidedModuleRules").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
     .Produces<GuidedRulesPreviewResponse>();
 
+v1.MapPost("/guided-module-drafts/{id:guid}/rules-diagnostics",
+    async (Guid id, ValidateGuidedRulesRequest request, GuidedModuleDraftService drafts, RequestAccessContext access,
+        CancellationToken cancellationToken) =>
+    {
+        if (request.RulesJson is null || request.Inputs is null || request.Inputs.Count > 64 || request.Inputs.Any(item => item is null) ||
+            request.Inputs.Select(item => item.Name).Distinct(StringComparer.Ordinal).Count() != request.Inputs.Count)
+            throw new WellSiteAutoPilotException("GUIDED_RULES_INPUTS_INVALID", FailureKind.Validation,
+                "Give the rules text and each input once.");
+        return ToRulesDiagnostics(await drafts.ValidateRulesAsync(id, request.RulesJson,
+            request.Inputs.Select(item => new WellSiteAutoPilot.Application.Logic.Rules.RulesInput(item.Name, item.Unit)).ToArray(),
+            access.Subject, cancellationToken));
+    })
+    .WithName("ValidateGuidedModuleRules").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
+    .Produces<GuidedRulesDiagnosticsResponse>();
+
 v1.MapPost("/guided-module-drafts/{id:guid}/rules-live-preview",
     async (Guid id, GuidedLivePreviewRequest request, GuidedLivePreviewService preview, RequestAccessContext access,
         CancellationToken cancellationToken) =>
@@ -2185,6 +2200,14 @@ static GuidedRulesPreviewResponse ToRulesPreview(int revision, WellSiteAutoPilot
             : null,
         result.Calculations.Select(item => new GuidedRuleValue(item.Key, item.Value)).ToArray(),
         result.Trace.Select(step => new GuidedRulesTraceResponse(step.Kind, step.Id, step.Detail)).ToArray());
+
+static GuidedRulesDiagnosticsResponse ToRulesDiagnostics(WellSiteAutoPilot.Application.Logic.Rules.RulesDiagnosticsResult result) =>
+    new(result.Diagnostics.Select(item => new GuidedRulesDiagnosticResponse(item.Code, item.Severity, item.Message, item.Path, item.Start, item.End)).ToArray(),
+        new(result.Catalogue.Inputs.Select(item => new GuidedRulesInputResponse(item.Name, item.Unit)).ToArray(),
+            result.Catalogue.Parameters.Select(item => new GuidedRulesParameterSymbolResponse(item.Id, item.Unit, item.Default, item.Minimum, item.Maximum)).ToArray(),
+            result.Catalogue.Calculations.Select(item => new GuidedRulesCalculationSymbolResponse(item.Id, item.Unit, item.Expression)).ToArray(),
+            result.Catalogue.Functions.Select(item => new GuidedRulesFunctionResponse(item.Name, item.Signature, item.Summary, item.MinimumArguments, item.MaximumArguments)).ToArray(),
+            result.Catalogue.Operators.Select(item => new GuidedRulesOperatorResponse(item.Symbol, item.Summary)).ToArray()));
 
 static GuidedSourceHint[]? ToSourceHints(IReadOnlyList<GuidedSourceHintRequest>? hints) =>
     hints?.Select(item => new GuidedSourceHint(item.InputId, item.ExternalSource)).ToArray();

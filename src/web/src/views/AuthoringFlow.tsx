@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import {
   createGuidedModuleDraft,
@@ -19,8 +19,10 @@ import type {
 } from '../api/generated/v1/types.gen';
 import { ActionButton, ActionLink } from '../components/ActionButton';
 import { NumberField, SelectField, TextField } from '../components/FormFields';
+import { PanelLoading } from '../components/LoadingIndicator';
 import { Notice } from '../components/Notice';
 import { Section } from '../components/Section';
+import { SectionTabs } from '../components/SectionTabs';
 import { t } from '../localization';
 import type { MessageKey } from '../localization';
 import { hashFor } from '../routing';
@@ -52,7 +54,12 @@ import {
 } from './contractManifest';
 import type { HistoryAggregation, SourceOption } from './contractManifest';
 import { GuidedSourceHintFields } from './GuidedSourceHintFields';
+import { useAuthoringMode } from './useAuthoringMode';
+import type { AuthoringMode } from './useAuthoringMode';
 import './authoringFlow.css';
+
+// The code editor brings its own libraries, so it loads only when someone opens Editor mode.
+const RulesCodeEditor = lazy(() => import('./RulesCodeEditor'));
 
 // Where a reading can come from. Each kind is added here once its readings can be listed and run.
 const inputSources = ['current', 'daily', 'wellTest', 'setpoint', 'history'] as const;
@@ -137,6 +144,9 @@ export function AuthoringFlow({ draftId, initialProvider }: { draftId?: string; 
   const [namesOffset, setNamesOffset] = useState(0);
   // This exact version is installed, so it can no longer change; further work belongs to a new version.
   const [approved, setApproved] = useState(false);
+  const [mode, setMode] = useAuthoringMode();
+  const [editorProblem, setEditorProblem] = useState<string | null>(null);
+  const [leaveRefused, setLeaveRefused] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -310,6 +320,20 @@ export function AuthoringFlow({ draftId, initialProvider }: { draftId?: string; 
     setJustSaved(false);
   }
 
+  function modeTabs(): { id: AuthoringMode; label: string }[] {
+    return [
+      { id: 'workflow', label: t('flow.modeWorkflow') },
+      { id: 'editor', label: t('flow.modeEditor') },
+    ];
+  }
+
+  // Text the rules model cannot hold stays in the editor, so leaving would lose it; say why instead.
+  function switchMode(next: AuthoringMode) {
+    setLeaveRefused(next === 'workflow' && editorProblem !== null);
+    if (next === 'workflow' && editorProblem !== null) return;
+    setMode(next);
+  }
+
   function changeHint(inputId: string, next: GuidedSourceHintRequest | null) {
     setHints((previous) => [...previous.filter((item) => item.inputId !== inputId), ...(next ? [next] : [])]);
     setDirty(true);
@@ -451,57 +475,92 @@ export function AuthoringFlow({ draftId, initialProvider }: { draftId?: string; 
           )}
         </div>
       </header>
-      <div className="authoring-workbench-body">
-        <nav className="authoring-outline" aria-label={t('flow.outline')}>
-          {outline.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="authoring-outline-item"
-              aria-pressed={selected === item.id}
-              onClick={() => setSelected(item.id)}
-            >
-              <span>{t(item.label)}</span>
-              {item.id !== 'tests' && <span className="authoring-count">{counts[item.id]}</span>}
-            </button>
-          ))}
-        </nav>
-        <fieldset className="authoring-workbench-editor" disabled={approved}>
-          {selected === 'parameters' && <ParametersEditor rules={rules} takenNames={inputNames} onChange={editRules} />}
-          {selected === 'calculations' && (
-            <CalculationsEditor rules={rules} inputNames={inputNames} onChange={editRules} />
-          )}
-          {selected === 'tests' && (
-            <TestsEditor
-              draftId={draft?.id ?? null}
-              revision={draft?.revision ?? null}
-              saved={!dirty}
-              inputs={inputs.map((input) => ({ name: inputName(input), unit: text(input.canonicalUnit) }))}
-              rules={rules}
-              scenarios={scenarios}
-              onAddScenario={(scenario) => editScenarios((previous) => [...previous, scenario])}
-              onRemoveScenario={(index) => editScenarios((previous) => previous.filter((_, at) => at !== index))}
-              onChangeExpected={(index, expectedOutcome) =>
-                editScenarios((previous) =>
-                  previous.map((item, at) => (at === index ? { ...item, expectedOutcome } : item)),
-                )
-              }
-            />
-          )}
-          {selected === 'rules' && (
-            <RulesEditor rules={rules} inputNames={inputNames} commands={commands} onChange={editRules} />
-          )}
-          {selected === 'inputs' && (
-            <InputsEditor
-              providerKey={providerKey}
-              externalSources={provider?.externalSources ?? []}
-              manifest={manifest}
-              hints={hints}
-              onEdit={edit}
-              onHint={changeHint}
-            />
-          )}
-        </fieldset>
+      <SectionTabs
+        prefix="authoring-mode"
+        label={t('flow.modeLabel')}
+        panelId="authoring-mode-panel"
+        selected={mode}
+        tabs={modeTabs()}
+        onSelect={switchMode}
+      />
+      {editorProblem && leaveRefused && (
+        <Notice tone="error">{t('flow.editorStay', { problem: editorProblem })}</Notice>
+      )}
+      <div
+        className="authoring-workbench-body"
+        role="tabpanel"
+        id="authoring-mode-panel"
+        aria-labelledby={'authoring-mode-tab-' + mode}
+      >
+        {mode === 'editor' ? (
+          <div className="authoring-code-pane">
+            <Suspense fallback={<PanelLoading label={t('flow.editorLoading')} />}>
+              <RulesCodeEditor
+                draftId={draft.id}
+                rules={rules}
+                inputs={inputs.map((input) => ({ name: inputName(input), unit: text(input.canonicalUnit) || null }))}
+                readOnly={approved}
+                onChange={editRules}
+                onProblem={setEditorProblem}
+              />
+            </Suspense>
+          </div>
+        ) : (
+          <>
+            <nav className="authoring-outline" aria-label={t('flow.outline')}>
+              {outline.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="authoring-outline-item"
+                  aria-pressed={selected === item.id}
+                  onClick={() => setSelected(item.id)}
+                >
+                  <span>{t(item.label)}</span>
+                  {item.id !== 'tests' && <span className="authoring-count">{counts[item.id]}</span>}
+                </button>
+              ))}
+            </nav>
+            <fieldset className="authoring-workbench-editor" disabled={approved}>
+              {selected === 'parameters' && (
+                <ParametersEditor rules={rules} takenNames={inputNames} onChange={editRules} />
+              )}
+              {selected === 'calculations' && (
+                <CalculationsEditor rules={rules} inputNames={inputNames} onChange={editRules} />
+              )}
+              {selected === 'tests' && (
+                <TestsEditor
+                  draftId={draft?.id ?? null}
+                  revision={draft?.revision ?? null}
+                  saved={!dirty}
+                  inputs={inputs.map((input) => ({ name: inputName(input), unit: text(input.canonicalUnit) }))}
+                  rules={rules}
+                  scenarios={scenarios}
+                  onAddScenario={(scenario) => editScenarios((previous) => [...previous, scenario])}
+                  onRemoveScenario={(index) => editScenarios((previous) => previous.filter((_, at) => at !== index))}
+                  onChangeExpected={(index, expectedOutcome) =>
+                    editScenarios((previous) =>
+                      previous.map((item, at) => (at === index ? { ...item, expectedOutcome } : item)),
+                    )
+                  }
+                />
+              )}
+              {selected === 'rules' && (
+                <RulesEditor rules={rules} inputNames={inputNames} commands={commands} onChange={editRules} />
+              )}
+              {selected === 'inputs' && (
+                <InputsEditor
+                  providerKey={providerKey}
+                  externalSources={provider?.externalSources ?? []}
+                  manifest={manifest}
+                  hints={hints}
+                  onEdit={edit}
+                  onHint={changeHint}
+                />
+              )}
+            </fieldset>
+          </>
+        )}
         <aside className="authoring-live-pane" aria-label={t('flow.liveTitle')}>
           <Section title={t('flow.liveTitle')} hint={t('flow.liveReadOnly')}>
             {draft && !dirty && !scenariosChanged && rules.rules.length > 0 ? (

@@ -1,0 +1,55 @@
+/** Positioned problems and the names an author can use, for one rules definition (POST .../rules-diagnostics). */
+export type RulesDiagnostic = {
+  code: string;
+  severity: string;
+  message: string;
+  path: string;
+  start: number | null;
+  end: number | null;
+};
+export type RulesCatalogue = {
+  inputs: { name: string; unit: string | null }[];
+  parameters: {
+    name: string;
+    unit: string | null;
+    default: number | null;
+    minimum: number | null;
+    maximum: number | null;
+  }[];
+  calculations: { name: string; unit: string | null; expression: string }[];
+  functions: {
+    name: string;
+    signature: string;
+    summary: string;
+    minimumArguments: number;
+    maximumArguments: number | null;
+  }[];
+  operators: { symbol: string; summary: string }[];
+};
+export type RulesDiagnostics = { diagnostics: RulesDiagnostic[]; catalogue: RulesCatalogue };
+export type RulesRequestInput = { name: string; unit: string | null };
+
+const object = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === 'object' && !Array.isArray(value);
+
+export async function loadRulesDiagnostics(
+  draftId: string,
+  rulesJson: string,
+  inputs: RulesRequestInput[],
+  signal: AbortSignal,
+  fetcher: typeof fetch = fetch,
+): Promise<RulesDiagnostics> {
+  const response = await fetcher('/api/v1/guided-module-drafts/' + encodeURIComponent(draftId) + '/rules-diagnostics', {
+    method: 'POST',
+    credentials: 'same-origin',
+    cache: 'no-store',
+    signal,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ rulesJson, inputs }),
+  });
+  if (!response.ok) throw new Error('rules-diagnostics ' + response.status);
+  const body: unknown = await response.json();
+  if (!object(body) || !Array.isArray(body.diagnostics) || !object(body.catalogue))
+    throw new Error('rules-diagnostics shape');
+  return body as unknown as RulesDiagnostics;
+}

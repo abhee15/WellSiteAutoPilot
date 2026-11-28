@@ -2,7 +2,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, expect, it, vi } from 'vitest';
 import { ModuleAuthoringWorkspace, ModuleReview } from '../../src/views/GuidedAuthoringPage';
 import { GuidedLivePreview } from '../../src/views/GuidedLivePreview';
-import { emptyRules, serializeRules } from '../../src/views/rulesModel';
+import { EditorView } from '@codemirror/view';
+import { addRule, emptyRules, serializeRules, updateRule } from '../../src/views/rulesModel';
 import {
   approveGuidedModuleSubmission,
   checkGuidedModuleAssetCompatibility,
@@ -541,4 +542,36 @@ it('previews a saved revision with an imported well', async () => {
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it('switches between Workflow and Editor on the same draft, and will not leave unreadable text behind', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+  vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listLogicModules).mockResolvedValue({ data: [] } as never);
+  vi.mocked(getGuidedModuleDraft).mockResolvedValue({
+    data: {
+      id: 'd5',
+      revision: 1,
+      manifestJson: JSON.stringify({ displayName: 'Editable', inputs: [] }),
+      rulesJson: serializeRules(updateRule(addRule(emptyRules, 'r1'), 0, { when: 'a > 1' })),
+    },
+  } as never);
+  await atHash('#authoring/draft:d5', async () => {
+    render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
+    expect(await screen.findByRole('tab', { name: 'Workflow' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Workflow' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByRole('tab', { name: 'Editor' }));
+    const text = await screen.findByLabelText('Rules text');
+    expect(window.localStorage.getItem('wsa.authoring.mode')).toBe('editor');
+    const editor = EditorView.findFromDOM(text.closest<HTMLElement>('.cm-editor')!)!;
+    act(() => editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: '{"rules": [' } }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Workflow' }));
+    expect(await screen.findByText(/Stay in the editor until this is fixed/)).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Editor' }).getAttribute('aria-selected')).toBe('true');
+    act(() => editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: '{"rules": []}' } }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Workflow' }));
+    expect(await screen.findByRole('navigation', { name: 'Module outline' })).toBeTruthy();
+  });
+  window.localStorage.clear();
+  vi.unstubAllGlobals();
 });

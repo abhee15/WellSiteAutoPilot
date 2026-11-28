@@ -2,8 +2,8 @@ using System.Globalization;
 
 namespace WellSiteAutoPilot.Application.Logic.Rules;
 
-/// <summary>One thing wrong with a definition, and where.</summary>
-public sealed record RulesIssue(string Code, string Path, string Message);
+/// <summary>One thing wrong with a definition: where (a path, and the character range inside an expression when known) and why.</summary>
+public sealed record RulesIssue(string Code, string Path, string Message, int Start = -1, int End = -1);
 
 /// <summary>A step recorded while a definition ran, so a result can be explained.</summary>
 public sealed record RulesTraceStep(string Kind, string Id, string Detail);
@@ -58,7 +58,7 @@ public static class RulesEngine
             // A calculation reads only what is declared before it, so order is the order of working.
             var kind = Check(calculation.Expression, kinds, path + ".expression", issues);
             if (kind is { } found && found != RuleValueKind.Number)
-                issues.Add(new("RULE_EXPRESSION_TYPE", path + ".expression", "A calculation must produce a number."));
+                issues.Add(new("RULE_EXPRESSION_TYPE", path + ".expression", "A calculation must produce a number.", 0, calculation.Expression.Length));
             Declare(kinds, calculation.Id, path, issues);
         }
 
@@ -71,7 +71,7 @@ public static class RulesEngine
                 issues.Add(new("RULES_ID_INVALID", path, "A rule needs a unique name of letters, digits and underscores."));
             var when = Check(rule.When, kinds, path + ".when", issues);
             if (when is { } w && w != RuleValueKind.Boolean)
-                issues.Add(new("RULE_EXPRESSION_TYPE", path + ".when", "A condition must be true or false."));
+                issues.Add(new("RULE_EXPRESSION_TYPE", path + ".when", "A condition must be true or false.", 0, rule.When.Length));
             if (string.IsNullOrWhiteSpace(rule.Reason) || rule.Reason.Length > 500)
                 issues.Add(new("RULES_REASON_REQUIRED", path + ".reason", "Every rule needs a reason of up to 500 characters."));
             if (!IsOutcomeCode(rule.OutcomeCode))
@@ -97,7 +97,7 @@ public static class RulesEngine
 
         var kind = Check(recommend.ValueExpression, kinds, path + ".valueExpression", issues);
         if (kind is { } found && found != RuleValueKind.Number)
-            issues.Add(new("RULE_EXPRESSION_TYPE", path + ".valueExpression", "The suggested value must be a number."));
+            issues.Add(new("RULE_EXPRESSION_TYPE", path + ".valueExpression", "The suggested value must be a number.", 0, recommend.ValueExpression.Length));
         foreach (var (name, field) in new[] { (recommend.MinimumFrom, "minimumFrom"), (recommend.MaximumFrom, "maximumFrom"), (recommend.MaximumChangeFrom, "maximumChangeFrom") })
         {
             if (!string.IsNullOrWhiteSpace(name) && (!kinds.TryGetValue(name, out var limitKind) || limitKind != RuleValueKind.Number))
@@ -237,7 +237,9 @@ public static class RulesEngine
         }
         catch (RuleExpressionException ex)
         {
-            issues.Add(new(ex.Code, path, ex.Message));
+            issues.Add(ex.Position < 0
+                ? new(ex.Code, path, ex.Message)
+                : new(ex.Code, path, ex.Message, ex.Position, RuleExpressionParser.TokenEnd(expression, ex.Position)));
             return null;
         }
     }

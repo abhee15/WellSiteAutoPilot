@@ -118,3 +118,28 @@ public sealed record GuidedRulesCaseRequest(string Name, IReadOnlyList<GuidedRul
     IReadOnlyList<GuidedRuleValue>? Settings = null, string? ExpectedOutcome = null);
 
 public sealed record SubmitGuidedRulesRequest(int ExpectedRevision, IReadOnlyList<GuidedRulesCaseRequest> Cases);
+
+/// <summary>An input of the module as its rules read it: the name an expression uses, and its unit.</summary>
+public sealed record GuidedRulesInputResponse(string Name, string? Unit);
+
+/// <summary>Rules text as typed, not yet saved, with the inputs the module declares now.</summary>
+public sealed record ValidateGuidedRulesRequest(string RulesJson, IReadOnlyList<GuidedRulesInputResponse> Inputs);
+
+/// <summary>A problem in rules text. Start and End are character offsets inside the expression at Path, when known.</summary>
+public sealed record GuidedRulesDiagnosticResponse(string Code, string Severity, string Message, string Path, int? Start, int? End);
+
+public sealed record GuidedRulesParameterSymbolResponse(string Name, string? Unit, decimal Default, decimal? Minimum, decimal? Maximum);
+
+public sealed record GuidedRulesCalculationSymbolResponse(string Name, string? Unit, string Expression);
+
+public sealed record GuidedRulesFunctionResponse(string Name, string Signature, string Summary, int MinimumArguments, int MaximumArguments);
+
+public sealed record GuidedRulesOperatorResponse(string Symbol, string Summary);
+
+/// <summary>The names, functions and operators an editor can offer and explain, taken from the same code that checks them.</summary>
+public sealed record GuidedRulesCatalogueResponse(IReadOnlyList<GuidedRulesInputResponse> Inputs,
+    IReadOnlyList<GuidedRulesParameterSymbolResponse> Parameters, IReadOnlyList<GuidedRulesCalculationSymbolResponse> Calculations,
+    IReadOnlyList<GuidedRulesFunctionResponse> Functions, IReadOnlyList<GuidedRulesOperatorResponse> Operators);
+
+public sealed record GuidedRulesDiagnosticsResponse(IReadOnlyList<GuidedRulesDiagnosticResponse> Diagnostics,
+    GuidedRulesCatalogueResponse Catalogue);
