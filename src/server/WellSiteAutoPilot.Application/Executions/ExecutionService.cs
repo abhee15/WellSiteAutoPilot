@@ -295,7 +295,8 @@ public sealed class ExecutionService(
                     input.AllowUncertainQuality,
                     NormalizeJson(input.ProviderMappingJson),
                     string.IsNullOrWhiteSpace(input.RequiredCapability) ? null : input.RequiredCapability.Trim(),
-                    string.IsNullOrWhiteSpace(input.SchemaId) ? null : input.SchemaId.Trim());
+                    string.IsNullOrWhiteSpace(input.SchemaId) ? null : input.SchemaId.Trim(),
+                    input.WindowMinutes, input.Aggregation);
             })
             .ToArray();
 

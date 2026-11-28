@@ -100,7 +100,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
 
             try
             {
-                var value = await ReadCurrentAsync(initial, input.Quantity, cancellationToken, input.RequiredCapability);
+                var value = await ReadInputAsync(initial, input, cancellationToken);
                 readings.Add(new(input.Id, value.Quantity, value.Value, value.Unit, value.TimestampUtc, value.Quality, value.TimestampKind));
                 if (value.Value is not { } number || value.StructuredValue is not null)
                     failure ??= "MODULE_DECLARATIVE_INPUT_UNAVAILABLE";
@@ -162,7 +162,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
     {
         try
         {
-            var value = await ReadCurrentAsync(source, input.Quantity, cancellationToken, input.RequiredCapability);
+            var value = await ReadInputAsync(source, input, cancellationToken);
             var structuredInput = input.RequiredCapability == AdapterReadRules.StructuredCurrentCapability;
             if ((value.StructuredValue is not null) != structuredInput)
                 return new(input.Id, input.Quantity, "Rejected", "EXECUTION_INPUT_SHAPE_UNSUPPORTED");
@@ -179,7 +179,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
             var status = exception.Code switch
             {
                 "CYGNET_QUANTITY_UNSUPPORTED" => "Unsupported",
-                "FORESITE_MEASUREMENT_MISSING" or "CYGNET_POINT_NO_VALUE" or "CYGNET_POINT_NOT_FOUND" => "Missing",
+                "FORESITE_MEASUREMENT_MISSING" or "EXECUTION_INPUT_HISTORY_EMPTY" or "CYGNET_POINT_NO_VALUE" or "CYGNET_POINT_NOT_FOUND" => "Missing",
                 "FORESITE_MEASUREMENT_INVALID" or "FORESITE_TIMESTAMP_INVALID" or "CYGNET_VALUE_NOT_NUMERIC" or
                     "CYGNET_TIMESTAMP_INVALID" => "Rejected",
                 _ when exception.Kind == FailureKind.Validation => "Rejected",
@@ -202,6 +202,25 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
             source.Connection.Settings.ToDictionary(entry => entry.Key, entry => (string?)entry.Value, StringComparer.Ordinal),
             capability),
             cancellationToken);
+
+    private Task<EngineeringValue> ReadInputAsync(PreviewSource source, LogicDataRequirement input, CancellationToken cancellationToken) =>
+        input.Access == "History"
+            ? ReadWindowAsync(source, input, cancellationToken)
+            : ReadCurrentAsync(source, input.Quantity, cancellationToken, input.RequiredCapability);
+
+    /// <summary>Reads the declared window ending now and reduces it exactly as a run would.</summary>
+    private async Task<EngineeringValue> ReadWindowAsync(PreviewSource source, LogicDataRequirement input, CancellationToken cancellationToken)
+    {
+        var adapter = (await adapters.ListAsync(cancellationToken)).SingleOrDefault(item => item.Key == source.Connection.AdapterKey);
+        var operation = adapter?.ReadOperations().SingleOrDefault(item => item.CapabilityId == AdapterReadRules.EngineeringHistoryCapability &&
+            item.Quantity == input.Quantity && item.ResourceKind == source.Binding.ResourceKind)
+            ?? throw new WellSiteAutoPilotException("GUIDED_HISTORY_INPUT_UNSUPPORTED", FailureKind.Validation,
+                "The selected connection does not support this input or history window.");
+        var now = clock.GetUtcNow();
+        var (start, end) = HistoryAggregation.Window(now, input.WindowMinutes!.Value);
+        var window = await ReadHistoryOperationAsync(source, operation, input.Quantity, start, end, HistoricalReadLimits.MaximumSamples, cancellationToken);
+        return HistoryAggregation.Reduce(window, input.Quantity, input.Aggregation!, now);
+    }
 
     public async Task<HistoricalReadResult> ReadHistoryAsync(Guid draftId, int expectedRevision, Guid assetId, string inputId,
         DateTimeOffset? start, DateTimeOffset? end, int maximumSamples, AccessSubject subject,

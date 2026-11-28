@@ -45,7 +45,9 @@ public sealed partial class ExecutionRepository
                 if (bindings.Length != 1 || bindings[0].ConnectionId != connectionId ||
                     bindings[0].ResourceKind != rule.ResourceKind || bindings[0].ExternalId != input.ProviderAssetExternalId)
                     throw ReadFailure("EXECUTION_READ_SOURCE_INVALID");
-                if (input.Access != "Current" || !rule.AllowsCurrentRead(input.Quantity, input.RequiredCapability, input.SchemaId))
+                if (!(input.Access == "Current" && rule.AllowsCurrentRead(input.Quantity, input.RequiredCapability, input.SchemaId) ||
+                    input.Access == "History" && input.RequiredCapability is null && input.SchemaId is null &&
+                    rule.AllowsHistoryRead(input.Quantity) && WellSiteAutoPilot.Application.Logic.HistoryAggregation.IsValidDeclaration(input.WindowMinutes, input.Aggregation)))
                     throw ReadFailure("EXECUTION_READ_QUANTITY_UNSUPPORTED");
                 using var mapping = JsonDocument.Parse(input.ProviderMappingJson);
                 if (mapping.RootElement.ValueKind != JsonValueKind.Object || mapping.RootElement.EnumerateObject().Any())
@@ -58,7 +60,8 @@ public sealed partial class ExecutionRepository
             }
             result.Add(new(input.RequirementId, input.AssetId, input.ProviderId, input.ProviderAssetExternalId,
                 input.Quantity, input.Access, input.CanonicalUnit, input.MaximumAgeSeconds, input.AllowUncertainQuality,
-                input.ProviderMappingJson, source, input.RequiredCapability, input.SchemaId));
+                input.ProviderMappingJson, source, input.RequiredCapability, input.SchemaId,
+                input.WindowMinutes, input.Aggregation));
         }
         return result.ToArray();
     }
@@ -119,7 +122,8 @@ public sealed partial class ExecutionRepository
         await GrantWriteGuard.RequireAssetsAsync(dbContext, subject, WellSitePermissions.ConfiguredLogicRead,
             targets, clock ?? TimeProvider.System, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return new(connection.AdapterKey, connection.Id, connection.Revision, binding.ExternalId, input.Quantity, settings, input.RequiredCapability);
+        return new(connection.AdapterKey, connection.Id, connection.Revision, binding.ExternalId, input.Quantity, settings, input.RequiredCapability,
+            input.WindowMinutes, input.Aggregation);
     }
 
     // Persisted only on the execution row, never in transport/public projections or module input.

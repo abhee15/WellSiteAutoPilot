@@ -13,7 +13,7 @@ public static class LogicModuleInputValidation
     public static void ValidateObservation(string quantity, string? unit, DateTimeOffset timestampUtc,
         string quality, LogicDataRequirement requirement, DateTimeOffset evaluationTimeUtc)
     {
-        if (requirement.Access != "Current") Fail("EXECUTION_INPUT_ACCESS_UNSUPPORTED");
+        if (requirement.Access is not ("Current" or "History")) Fail("EXECUTION_INPUT_ACCESS_UNSUPPORTED");
         if (timestampUtc == default) Fail("EXECUTION_INPUT_TIMESTAMP_INVALID");
         if (!string.Equals(quantity, requirement.Quantity, StringComparison.OrdinalIgnoreCase))
             Fail("EXECUTION_INPUT_QUANTITY_MISMATCH");

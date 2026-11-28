@@ -2,7 +2,8 @@ namespace WellSiteAutoPilot.Application.Executions;
 
 // Server/Gateway boundary only. Never return this projection to workers, modules or public APIs.
 public sealed record AuthorizedExecutionRead(string AdapterKey, Guid ConnectionId, int ConnectionRevision,
-    string ExternalId, string Quantity, IReadOnlyDictionary<string, string?> Settings, string? Capability = null);
+    string ExternalId, string Quantity, IReadOnlyDictionary<string, string?> Settings, string? Capability = null,
+    int? WindowMinutes = null, string? Aggregation = null);
 
 public interface IExecutionReadRepository
 {

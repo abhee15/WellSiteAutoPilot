@@ -17,7 +17,8 @@ public sealed record ConfiguredExecutionInputCommand(
     string? CanonicalUnit,
     int? MaximumAgeSeconds,
     bool AllowUncertainQuality,
-    string ProviderMappingJson, string? RequiredCapability = null, string? SchemaId = null);
+    string ProviderMappingJson, string? RequiredCapability = null, string? SchemaId = null,
+    int? WindowMinutes = null, string? Aggregation = null);
 
 public sealed record ConfiguredShadowExecutionCommand(
     Guid ConfiguredLogicId,

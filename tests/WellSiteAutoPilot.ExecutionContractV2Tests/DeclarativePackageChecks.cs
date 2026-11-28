@@ -106,7 +106,7 @@ internal static class DeclarativePackageChecks
         await RejectAsync(() => InspectAsync(manifest, "{\"unknown\":true}"), "MODULE_PACKAGE_INVALID");
         await RejectAsync(() => InspectAsync(manifest with { EntryPoint = "wsa.declarative.threshold.v2" }, Definition),
             "MODULE_DECLARATIVE_VERSION_UNSUPPORTED");
-        await RejectAsync(() => InspectAsync(manifest with { DataRequirements = [manifest.DataRequirements.Single() with { Access = "History" }] }, Definition),
+        await RejectAsync(() => InspectAsync(manifest with { DataRequirements = [manifest.DataRequirements.Single() with { Access = "History", WindowMinutes = 60, Aggregation = "max" }] }, Definition),
             "MODULE_DECLARATIVE_CONTRACT_INVALID");
         await RejectAsync(() => InspectAsync(manifest, Definition.Replace("70", "101", StringComparison.Ordinal)),
             "CONFIGURED_LOGIC_PARAMETERS_INVALID");

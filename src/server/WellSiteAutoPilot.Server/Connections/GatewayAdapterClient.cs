@@ -14,7 +14,7 @@ namespace WellSiteAutoPilot.Server.Connections;
 /// Asks the Integration Gateway about adapters, presenting the Server's own caller key. The key is read when a
 /// request is made, so a Server without one still starts and only connection features report the gap.
 /// </summary>
-public sealed class GatewayAdapterClient(HttpClient client, IConfiguration configuration) : IGatewayAdapters, IExecutionMeasurementGateway, IGuidedHistoryGateway
+public sealed class GatewayAdapterClient(HttpClient client, IConfiguration configuration, TimeProvider? clock = null) : IGatewayAdapters, IExecutionMeasurementGateway, IGuidedHistoryGateway
 {
     private const string Base = "api/internal/v1/adapters";
 
@@ -57,10 +57,35 @@ public sealed class GatewayAdapterClient(HttpClient client, IConfiguration confi
     public async Task<EngineeringValue> GetCurrentAsync(AuthorizedExecutionRead read, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(read);
+        if (read.Aggregation is not null) return await GetWindowAsync(read, cancellationToken);
         using var request = Authorized(HttpMethod.Post, $"{Base}/{Uri.EscapeDataString(read.AdapterKey)}/current");
         request.Content = JsonContent.Create(new ConnectionMeasurementRequest(read.ConnectionId, read.ConnectionRevision,
-            read.Settings.ToDictionary(item => item.Key, item => item.Value, StringComparer.Ordinal), read.ExternalId, read.Quantity,
-            read.Capability));
+            Settings(read), read.ExternalId, read.Quantity, read.Capability));
+        return await SendReadAsync<EngineeringValue>(request, cancellationToken);
+    }
+
+    // The window is reduced here, at the Server edge, so the worker still receives one validated number per input.
+    private async Task<EngineeringValue> GetWindowAsync(AuthorizedExecutionRead read, CancellationToken cancellationToken)
+    {
+        if (read.WindowMinutes is not { } minutes || !HistoryAggregation.IsValidDeclaration(minutes, read.Aggregation))
+            throw ReadFailure("EXECUTION_READ_PLAN_INVALID");
+        var now = (clock ?? TimeProvider.System).GetUtcNow();
+        var (start, end) = HistoryAggregation.Window(now, minutes);
+        using var request = Authorized(HttpMethod.Post, $"{Base}/{Uri.EscapeDataString(read.AdapterKey)}/history");
+        request.Content = JsonContent.Create(new ConnectionHistoryRequest(read.ConnectionId, read.ConnectionRevision,
+            Settings(read), new HistoricalReadRequest(read.ExternalId, read.Quantity, start, end)));
+        var window = await SendReadAsync<HistoricalReadResult>(request, cancellationToken);
+        if (window.Quantity != read.Quantity || window.StartUtc != start || window.EndUtc != end ||
+            window.Samples.Any(sample => sample.TimestampUtc < start || sample.TimestampUtc >= end))
+            throw ReadFailure("EXECUTION_READ_GATEWAY_INVALID");
+        return HistoryAggregation.Reduce(window, read.Quantity, read.Aggregation!, now);
+    }
+
+    private static Dictionary<string, string?> Settings(AuthorizedExecutionRead read) =>
+        read.Settings.ToDictionary(item => item.Key, item => item.Value, StringComparer.Ordinal);
+
+    private async Task<T> SendReadAsync<T>(HttpRequestMessage request, CancellationToken cancellationToken) where T : class
+    {
         using var response = await SendAsync(request, cancellationToken, allowErrorResponse: true);
         try
         {
@@ -73,7 +98,7 @@ public sealed class GatewayAdapterClient(HttpClient client, IConfiguration confi
                     code.All(c => char.IsAsciiLetterUpper(c) || char.IsAsciiDigit(c) || c == '_')
                     ? code : "EXECUTION_READ_GATEWAY_FAILED");
             }
-            return await response.Content.ReadFromJsonAsync<EngineeringValue>(cancellationToken)
+            return await response.Content.ReadFromJsonAsync<T>(cancellationToken)
                 ?? throw ReadFailure("EXECUTION_READ_GATEWAY_INVALID");
         }
         catch (JsonException)
@@ -82,7 +107,6 @@ public sealed class GatewayAdapterClient(HttpClient client, IConfiguration confi
             throw ReadFailure(response.IsSuccessStatusCode ? "EXECUTION_READ_GATEWAY_INVALID" : "EXECUTION_READ_GATEWAY_FAILED");
         }
     }
-
     public Task<HistoricalReadResult> ReadAsync(ConnectionRecord connection, AdapterOperationDescriptor operation,
         HistoricalReadRequest read, CancellationToken cancellationToken = default) =>
         ReadRegisteredAsync<HistoricalReadRequest, HistoricalReadResult>(connection, operation, read.AssetExternalId, read,

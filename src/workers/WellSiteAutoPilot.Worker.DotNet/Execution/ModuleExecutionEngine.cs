@@ -271,7 +271,7 @@ public sealed class ModuleExecutionEngine(
         Action<WellSiteAutoPilot.Integration.Contracts.Providers.EngineeringValue> observe,
         CancellationToken cancellationToken)
     {
-        if (!string.Equals(binding.Access, "Current", StringComparison.Ordinal))
+        if (binding.Access is not ("Current" or "History"))
         {
             throw InputFailure("EXECUTION_INPUT_ACCESS_UNSUPPORTED");
         }
