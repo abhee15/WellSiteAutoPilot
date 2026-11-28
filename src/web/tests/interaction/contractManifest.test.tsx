@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import {
   addCurrentInput,
   addDailyInput,
+  addHistoryInput,
   blankContractManifest,
   inputName,
   sourceOptionsFrom,
@@ -37,6 +38,26 @@ it('adds a discovered production-day field as an uncertain-quality daily input, 
   expect(
     (JSON.parse(addDailyInput(added, 'RunTime', 'h')) as { dataRequirements: unknown[] }).dataRequirements,
   ).toHaveLength(2);
+});
+
+it('adds a window of a reading as an uncertain-quality history input, once per window and reduction', () => {
+  const option = { capabilityId: 'engineering.current', quantity: 'PumpFillage', unit: '%' } as never;
+  const added = addHistoryInput(blankContractManifest('Trend'), option, 60, 'average');
+  const input = (JSON.parse(added) as { dataRequirements: Record<string, unknown>[] }).dataRequirements.at(0);
+  expect(input).toMatchObject({
+    quantity: 'PumpFillage',
+    canonicalUnit: '%',
+    access: 'History',
+    allowUncertainQuality: true,
+    requiredCapability: 'engineering.history',
+    windowMinutes: 60,
+    aggregation: 'average',
+    alias: 'PumpFillageAverage60m',
+  });
+  expect(addHistoryInput(added, option, 60, 'average')).toBe(added);
+  expect(addHistoryInput(added, option, 0, 'average')).toBe(added);
+  const more = JSON.parse(addHistoryInput(added, option, 60, 'min')) as { dataRequirements: Record<string, unknown>[] };
+  expect(more.dataRequirements.map(inputName)).toEqual(['PumpFillageAverage60m', 'PumpFillageMin60m']);
 });
 
 it('names a daily value apart from a current reading of the same field', () => {

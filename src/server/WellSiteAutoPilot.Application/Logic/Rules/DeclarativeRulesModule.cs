@@ -46,11 +46,11 @@ public sealed class DeclarativeRulesModule : ILogicModuleV1
             manifest.AssetRequirements.Count != 1 ||
             manifest.AssetRequirements.Single() is not { MinimumCount: 1, MaximumCount: 1 } ||
             manifest.DataRequirements.Count == 0 ||
-            manifest.DataRequirements.Any(input => input is not { Access: "Current", CanonicalUnit.Length: > 0 }) ||
+            manifest.DataRequirements.Any(input => input is not { Access: "Current" or "History", CanonicalUnit.Length: > 0 }) ||
             manifest.CommandRequirements.Any(command => string.IsNullOrWhiteSpace(command.Command)) ||
             manifest.ParameterSchema is not { ValueKind: JsonValueKind.Object })
             Fail("MODULE_DECLARATIVE_CONTRACT_INVALID",
-                "A rules module requires one asset, current inputs with units, and a settings schema.");
+                "A rules module requires one asset, current or history inputs with units, and a settings schema.");
 
         var names = manifest.DataRequirements.Select(input => input.Name).ToArray();
         if (names.Distinct(StringComparer.Ordinal).Count() != names.Length ||

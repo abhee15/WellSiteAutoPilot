@@ -4,6 +4,7 @@ using WellSiteAutoPilot.Domain.Logic;
 using WellSiteAutoPilot.Failures;
 
 InputPolicyChecks.Run();
+HistoryInputChecks.Run();
 AdapterScheduleFloorChecks.Run();
 ConnectionCommandCatalogChecks.Run();
 ControlTargetRuleChecks.Run();

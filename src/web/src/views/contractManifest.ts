@@ -11,6 +11,10 @@ const identifier = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const scalarCurrentCapability = 'engineering.current';
 /** A provider's own production-day field, read as the latest finished day; see AdapterReadRules. */
 export const dailyCapability = 'engineering.daily';
+/** A window of one reading reduced to a number; see AdapterReadRules. */
+export const historyCapability = 'engineering.history';
+export const historyAggregations = ['last', 'min', 'max', 'average', 'sum', 'count'] as const;
+export type HistoryAggregation = (typeof historyAggregations)[number];
 // A finished production day closes within a day and the record can post late, so two days is the default bound.
 const dailyMaximumAgeSeconds = 172800;
 
@@ -195,6 +199,42 @@ export function setInputMaximumAge(manifestJson: string, inputId: string, second
       inputPorts(manifest).map((port) => (port.id === inputId ? { ...port, maximumAgeSeconds: seconds } : port)),
     ),
   );
+}
+
+/** Adds a window of a registered reading, reduced to one number, as an input. The same reading, window and reduction is added once. */
+export function addHistoryInput(
+  manifestJson: string,
+  option: SourceOption,
+  windowMinutes: number,
+  aggregation: HistoryAggregation,
+): string {
+  const manifest = parseManifest(manifestJson);
+  if (!manifest || !identifier.test(option.quantity) || !Number.isInteger(windowMinutes) || windowMinutes < 1)
+    return manifestJson;
+  const ports = inputPorts(manifest);
+  if (
+    ports.some(
+      (port) =>
+        port.quantity === option.quantity &&
+        port.requiredCapability === historyCapability &&
+        port.windowMinutes === windowMinutes &&
+        port.aggregation === aggregation,
+    )
+  )
+    return manifestJson;
+  const port: Json = {
+    ...newInput(manifest, ports),
+    quantity: option.quantity,
+    canonicalUnit: option.unit,
+    access: 'History',
+    // Trend samples carry no verified quality, so a module reading them must accept uncertain data.
+    allowUncertainQuality: true,
+    requiredCapability: historyCapability,
+    windowMinutes,
+    aggregation,
+    alias: option.quantity + aggregation[0].toUpperCase() + aggregation.slice(1) + windowMinutes + 'm',
+  };
+  return JSON.stringify(withInputs(manifest, [...ports, port]));
 }
 
 /** Adds a discovered provider daily field as an input. A field already declared as a daily input is left alone. */

@@ -43,7 +43,8 @@ public sealed record ExecutionInputBindingV2(
     int? MaximumAgeSeconds,
     bool AllowUncertainQuality,
     string ProviderMappingJson,
-    ExecutionReadSourceV3? Source = null, string? RequiredCapability = null, string? SchemaId = null);
+    ExecutionReadSourceV3? Source = null, string? RequiredCapability = null, string? SchemaId = null,
+    int? WindowMinutes = null, string? Aggregation = null);
 
 public sealed record ExecutionRequestedV2(
     Guid ExecutionId,

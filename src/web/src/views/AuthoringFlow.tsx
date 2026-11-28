@@ -22,6 +22,7 @@ import { NumberField, SelectField, TextField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
 import { Section } from '../components/Section';
 import { t } from '../localization';
+import type { MessageKey } from '../localization';
 import { hashFor } from '../routing';
 import { loadAdapterOperations } from './adapterOperations';
 import { CalculationsEditor, RulesEditor } from './AuthoringLogic';
@@ -33,8 +34,11 @@ import type { RulesModel } from './rulesModel';
 import {
   addCurrentInput,
   addDailyInput,
+  addHistoryInput,
   inputName,
   dailyCapability,
+  historyAggregations,
+  historyCapability,
   blankContractManifest,
   contractIsComplete,
   inputsOf,
@@ -43,14 +47,27 @@ import {
   setInputMaximumAge,
   sourceOptionsFrom,
 } from './contractManifest';
-import type { SourceOption } from './contractManifest';
+import type { HistoryAggregation, SourceOption } from './contractManifest';
 import { GuidedSourceHintFields } from './GuidedSourceHintFields';
 import './authoringFlow.css';
 
 // Where a reading can come from. Each kind is added here once its readings can be listed and run.
-const inputSources = ['current', 'daily'] as const;
+const inputSources = ['current', 'daily', 'history'] as const;
 const otherField = '__other';
-const sourceLabels = { current: 'flow.sourceCurrent', daily: 'flow.sourceDaily' } as const;
+const sourceLabels = {
+  current: 'flow.sourceCurrent',
+  daily: 'flow.sourceDaily',
+  history: 'flow.sourceHistory',
+} as const;
+const defaultWindowMinutes = 60;
+const aggregationLabels: Record<HistoryAggregation, MessageKey> = {
+  last: 'flow.aggregationLast',
+  min: 'flow.aggregationMin',
+  max: 'flow.aggregationMax',
+  average: 'flow.aggregationAverage',
+  sum: 'flow.aggregationSum',
+  count: 'flow.aggregationCount',
+};
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 
@@ -512,7 +529,12 @@ function InputsEditor({
   const [dailyField, setDailyField] = useState('');
   const [dailyUnit, setDailyUnit] = useState('');
   const [dailyChoice, setDailyChoice] = useState('');
+  const [historyQuantity, setHistoryQuantity] = useState('');
+  const [historyWindow, setHistoryWindow] = useState(String(defaultWindowMinutes));
+  const [historyAggregation, setHistoryAggregation] = useState<HistoryAggregation>('average');
   const inputs = useMemo(() => inputsOf(manifest), [manifest]);
+  // A window can be read from any reading the provider serves as a current value, so no list of its own is kept.
+  const offeredHistory = (options ?? []).filter((option) => option.capabilityId === 'engineering.current');
   const offeredFor = (capabilityId: string) =>
     (options ?? []).filter(
       (option) =>
@@ -560,7 +582,12 @@ function InputsEditor({
                   <span className="authoring-tag">{t('flow.tagWellData')}</span>
                   <strong>{inputName(input)}</strong>
                   <span className="authoring-card-unit">
-                    {t(input.requiredCapability === dailyCapability ? 'flow.sourceDaily' : 'flow.sourceCurrent')}
+                    {input.requiredCapability === historyCapability
+                      ? t('flow.historySummary', {
+                          aggregation: t(aggregationLabels[text(input.aggregation) as HistoryAggregation]),
+                          minutes: String(input.windowMinutes ?? ''),
+                        })
+                      : t(input.requiredCapability === dailyCapability ? 'flow.sourceDaily' : 'flow.sourceCurrent')}
                   </span>
                   {text(input.alias) && <span className="authoring-card-unit">{text(input.quantity)}</span>}
                   {text(input.canonicalUnit) && (
@@ -665,6 +692,53 @@ function InputsEditor({
               ))}
               <option value={otherField}>{t('flow.otherField')}</option>
             </SelectField>
+          )}
+          {sourceKind === 'history' && (
+            <form
+              className="authoring-flow-search"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const option = offeredHistory.find((item) => item.quantity === historyQuantity);
+                const minutes = Number(historyWindow);
+                if (!option || !Number.isInteger(minutes) || minutes < 1) return;
+                onEdit(addHistoryInput(manifest, option, minutes, historyAggregation));
+                setHistoryQuantity('');
+                setSourceKind('');
+              }}
+            >
+              <SelectField
+                label={t('flow.historyReading')}
+                value={historyQuantity}
+                onChange={(event) => setHistoryQuantity(event.target.value)}
+              >
+                <option value="">{t('flow.chooseInput')}</option>
+                {offeredHistory.map((option) => (
+                  <option key={option.quantity} value={option.quantity}>
+                    {option.unit ? option.quantity + ' (' + option.unit + ')' : option.quantity}
+                  </option>
+                ))}
+              </SelectField>
+              <NumberField
+                label={t('flow.historyWindow')}
+                min={5}
+                max={10080}
+                step={1}
+                value={historyWindow}
+                onChange={(event) => setHistoryWindow(event.target.value)}
+              />
+              <SelectField
+                label={t('flow.historyAggregation')}
+                value={historyAggregation}
+                onChange={(event) => setHistoryAggregation(event.target.value as HistoryAggregation)}
+              >
+                {historyAggregations.map((kind) => (
+                  <option key={kind} value={kind}>
+                    {t(aggregationLabels[kind])}
+                  </option>
+                ))}
+              </SelectField>
+              <ActionButton type="submit" label={t('flow.add')} disabled={!historyQuantity} />
+            </form>
           )}
           {sourceKind === 'daily' && dailyChoice === otherField && (
             <form

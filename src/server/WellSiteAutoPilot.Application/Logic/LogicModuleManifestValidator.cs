@@ -349,6 +349,15 @@ public static partial class LogicModuleManifestValidator
                     $"Data requirement '{requirement.Id}' must use Current or History access.");
             }
 
+            if (requirement.Access == "History"
+                    ? !HistoryAggregation.IsValidDeclaration(requirement.WindowMinutes, requirement.Aggregation)
+                    : requirement.WindowMinutes is not null || requirement.Aggregation is not null)
+            {
+                Fail(
+                    "MODULE_DATA_HISTORY_INVALID",
+                    $"Data requirement '{requirement.Id}' needs a window of {HistoryAggregation.MinimumWindowMinutes} to {HistoryAggregation.MaximumWindowMinutes} minutes and an aggregation ({string.Join(", ", HistoryAggregation.Aggregations)}) when it reads History, and neither when it reads Current.");
+            }
+
             if (requirement.MaximumAgeSeconds is <= 0)
             {
                 Fail(

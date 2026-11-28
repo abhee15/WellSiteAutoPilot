@@ -2,7 +2,7 @@ namespace WellSiteAutoPilot.Integration.Contracts.Providers;
 
 /// <summary>
 /// What an adapter lets the Server read directly from one imported source object: the resource kind its discovery
-/// reports, the scalar current quantities it can serve and any structured current reads. The Server asks here instead
+/// reports, the scalar current quantities it can serve, any structured current reads and the quantities its history reader serves. The Server asks here instead
 /// of knowing each adapter.
 /// </summary>
 public sealed record AdapterReadRule(
@@ -10,8 +10,12 @@ public sealed record AdapterReadRule(
     string ResourceKind,
     IReadOnlySet<string> CurrentQuantities,
     IReadOnlyList<StructuredCurrentRead>? StructuredCurrentReads = null,
-    bool ServesDailyQuantities = false)
+    bool ServesDailyQuantities = false,
+    IReadOnlySet<string>? HistoryQuantities = null)
 {
+    /// <summary>True when this adapter's history reader serves this quantity as a window a module may reduce to one number.</summary>
+    public bool AllowsHistoryRead(string? quantity) => quantity is not null && HistoryQuantities?.Contains(quantity) == true;
+
     /// <summary>
     /// A V2 contract declares a scalar current reading as the registry's own <c>engineering.current</c> capability with a
     /// number schema. Authoring uses this type-aware check; <see cref="AllowsCurrentRead"/> (which has only the schema
@@ -56,6 +60,9 @@ public static class AdapterReadRules
     /// <summary>A number from the provider's latest completed production-day record (for example yesterday's total).</summary>
     public const string EngineeringDailyCapability = "engineering.daily";
 
+    /// <summary>A draft input that reduces a window of one provider quantity to a number; an executable rules module declares none.</summary>
+    public const string EngineeringHistoryCapability = "engineering.history";
+
     /// <summary>True for the capabilities that read one scalar number.</summary>
     public static bool IsScalarCapability(string? capability) =>
         capability is EngineeringCurrentCapability or EngineeringDailyCapability;
@@ -81,8 +88,8 @@ public static class AdapterReadRules
     [
         new(ForeSiteKey, "foresite.well", ForeSiteSurveillanceCatalogue.Quantities,
             [new StructuredCurrentRead(ForeSiteSurfaceCard.Quantity, StructuredCurrentCapability, ForeSiteSurfaceCard.SchemaId)],
-            ServesDailyQuantities: true),
-        new(CygNetKey, CygNetResourceKind, CygNetQuantities),
+            ServesDailyQuantities: true, HistoryQuantities: ForeSiteSurveillanceCatalogue.Quantities),
+        new(CygNetKey, CygNetResourceKind, CygNetQuantities, HistoryQuantities: CygNetQuantities),
         new(SimulatorKey, SimulatorResourceKind, SimulatorQuantities)
     ];
 

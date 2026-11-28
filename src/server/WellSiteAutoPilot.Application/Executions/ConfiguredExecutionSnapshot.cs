@@ -59,7 +59,8 @@ public static class ConfiguredExecutionSnapshot
                     requirement.CanonicalUnit,
                     requirement.MaximumAgeSeconds,
                     requirement.AllowUncertainQuality,
-                    binding.ProviderMappingJson, requirement.RequiredCapability, requirement.ValueSchema?.SchemaId);
+                    binding.ProviderMappingJson, requirement.RequiredCapability, requirement.ValueSchema?.SchemaId,
+                    requirement.WindowMinutes, requirement.Aggregation);
             })
             .ToArray();
 

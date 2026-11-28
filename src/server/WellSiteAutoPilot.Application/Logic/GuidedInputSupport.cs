@@ -21,10 +21,17 @@ public static class GuidedInputSupport
     public static string? UnsupportedReason(string? requiredAdapterKey, string adapterKey, string resourceKind, LogicDataRequirement input)
     {
         ArgumentNullException.ThrowIfNull(input);
-        if (input.Access != "Current") return AccessUnsupported;
+        if (input.Access is not ("Current" or "History")) return AccessUnsupported;
         if (requiredAdapterKey is not null && !string.Equals(requiredAdapterKey, adapterKey, StringComparison.OrdinalIgnoreCase))
             return AdapterMismatch;
         if (AdapterReadRules.Find(adapterKey) is not { } rule || resourceKind != rule.ResourceKind) return Generic;
+        if (input.Access == "History")
+        {
+            if (input.RequiredCapability is not (null or AdapterReadRules.EngineeringHistoryCapability)) return CapabilityUnsupported;
+            if (!IsScalarSeries(input)) return ValueTypeUnsupported;
+            return rule.AllowsHistoryRead(input.Quantity) && HistoryAggregation.IsValidDeclaration(input.WindowMinutes, input.Aggregation)
+                ? null : QuantityUnregistered;
+        }
         if (input.ValueSchema is null)
             return rule.AllowsCurrentRead(input.Quantity, input.RequiredCapability, null) ? null : QuantityUnregistered;
         if (rule.AllowsScalarCurrentDeclaration(input.Quantity, input.RequiredCapability, RootType(input.ValueSchema))) return null;

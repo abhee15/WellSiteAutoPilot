@@ -56,8 +56,10 @@ public sealed class ConfiguredLogicService(
             {
                 var rule = AdapterReadRules.Find(connection.AdapterKey);
                 if (rule is null || rule.ResourceKind != source.ResourceKind ||
-                    input.Access.ToString() != "Current" ||
-                    !rule.AllowsCurrentRead(input.Quantity, input.RequiredCapability, input.ValueSchema?.SchemaId) ||
+                    !(input.Access.ToString() == "History" && input.RequiredCapability is null && input.ValueSchema is null &&
+                        rule.AllowsHistoryRead(input.Quantity) ||
+                        input.Access.ToString() == "Current" &&
+                        rule.AllowsCurrentRead(input.Quantity, input.RequiredCapability, input.ValueSchema?.SchemaId)) ||
                     // The read rule sees only the schema identity, so a scalar declaration must prove its numeric type here.
                     !GuidedInputSupport.ScalarDeclarationIsNumeric(input))
                     throw new WellSiteAutoPilotException("CONFIGURED_LOGIC_INPUT_UNSUPPORTED", FailureKind.Validation,

@@ -39,9 +39,10 @@ public static class RulesPackageBuilder
             throw Invalid("GUIDED_RULES_RULE_REQUIRED", "Add at least one rule before submitting.");
         foreach (var input in manifest.DataRequirements)
         {
-            if (input.Access != "Current" || input.RequiredCapability is not (null or CurrentCapability or DailyCapability))
+            if (input.Access == "History" ? input.RequiredCapability is not (null or AdapterReadRules.EngineeringHistoryCapability)
+                    : input.Access != "Current" || input.RequiredCapability is not (null or CurrentCapability or DailyCapability))
                 throw Invalid("GUIDED_RULES_INPUT_UNSUPPORTED",
-                    "Only current and daily values can run in a module today. Remove '" + input.Quantity + "' or use one of those.");
+                    "Only current, daily and windowed history values can run in a module today. Remove '" + input.Quantity + "' or use one of those.");
         }
 
         var names = manifest.DataRequirements.Select(input => input.Name).ToArray();
