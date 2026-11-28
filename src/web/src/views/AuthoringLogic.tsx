@@ -17,7 +17,7 @@ import {
   updateCalculation,
   updateRule,
 } from './rulesModel';
-import type { RuleRecommendation, RulesModel } from './rulesModel';
+import type { RuleItem, RuleRecommendation, RulesModel } from './rulesModel';
 import type { AdapterCommandResponse } from '../api/generated/v1/types.gen';
 import { checkExpression } from './expressionCheck';
 import type { ExpressionIssue, ExpressionKind } from './expressionCheck';
@@ -345,6 +345,11 @@ function RecommendationFields({
   );
 }
 
+function ruleSentence(item: RuleItem): string {
+  const reason = item.reason ? ' - ' + item.reason : '';
+  return item.when ? t('flow.ruleSentence', { when: item.when }) + reason : t('flow.ruleIncomplete');
+}
+
 /** Ordered rules: the first whose condition is true decides, with its reason and an optional setpoint proposal. */
 export function RulesEditor({
   rules,
@@ -397,54 +402,59 @@ export function RulesEditor({
                   onClick={() => onChange(removeRule(rules, index))}
                 />
               </div>
-              <ExpressionField
-                label={t('flow.when')}
-                value={item.when}
-                names={names}
-                expect="boolean"
-                onChange={(next) => onChange(updateRule(rules, index, { when: next }))}
-              />
-              <CollapsibleSection title={t('flow.ruleWording')} quiet>
-                <div className="authoring-card-body">
-                  <TextField
-                    label={t('flow.reason')}
-                    value={item.reason}
-                    maxLength={500}
-                    onChange={(event) => onChange(updateRule(rules, index, { reason: event.target.value }))}
-                  />
-                  <TextField
-                    label={t('flow.outcomeCode')}
-                    value={item.outcomeCode}
-                    maxLength={128}
-                    onChange={(event) =>
-                      onChange(
-                        updateRule(rules, index, { outcomeCode: event.target.value.toUpperCase().replace(/ /g, '_') }),
-                      )
-                    }
-                  />
-                  <TextField
-                    label={t('flow.ruleTitle')}
-                    value={item.title ?? ''}
-                    maxLength={160}
-                    onChange={(event) => onChange(updateRule(rules, index, { title: event.target.value || null }))}
-                  />
-                </div>
-              </CollapsibleSection>
-              <CheckboxField
-                label={t('flow.recommendSetpoint')}
-                checked={item.recommend !== null}
-                onChange={(event) =>
-                  onChange(updateRule(rules, index, { recommend: event.target.checked ? blankRecommendation : null }))
-                }
-              />
-              {item.recommend && (
-                <RecommendationFields
-                  recommend={item.recommend}
+              <p className="authoring-result-line">{ruleSentence(item)}</p>
+              <CollapsibleSection title={t('flow.ruleEdit')} open={item.when === ''}>
+                <ExpressionField
+                  label={t('flow.when')}
+                  value={item.when}
                   names={names}
-                  commands={commands}
-                  onChange={(next) => onChange(updateRule(rules, index, { recommend: next }))}
+                  expect="boolean"
+                  onChange={(next) => onChange(updateRule(rules, index, { when: next }))}
                 />
-              )}
+                <CollapsibleSection title={t('flow.ruleWording')} quiet>
+                  <div className="authoring-card-body">
+                    <TextField
+                      label={t('flow.reason')}
+                      value={item.reason}
+                      maxLength={500}
+                      onChange={(event) => onChange(updateRule(rules, index, { reason: event.target.value }))}
+                    />
+                    <TextField
+                      label={t('flow.outcomeCode')}
+                      value={item.outcomeCode}
+                      maxLength={128}
+                      onChange={(event) =>
+                        onChange(
+                          updateRule(rules, index, {
+                            outcomeCode: event.target.value.toUpperCase().replace(/ /g, '_'),
+                          }),
+                        )
+                      }
+                    />
+                    <TextField
+                      label={t('flow.ruleTitle')}
+                      value={item.title ?? ''}
+                      maxLength={160}
+                      onChange={(event) => onChange(updateRule(rules, index, { title: event.target.value || null }))}
+                    />
+                  </div>
+                </CollapsibleSection>
+                <CheckboxField
+                  label={t('flow.recommendSetpoint')}
+                  checked={item.recommend !== null}
+                  onChange={(event) =>
+                    onChange(updateRule(rules, index, { recommend: event.target.checked ? blankRecommendation : null }))
+                  }
+                />
+                {item.recommend && (
+                  <RecommendationFields
+                    recommend={item.recommend}
+                    names={names}
+                    commands={commands}
+                    onChange={(next) => onChange(updateRule(rules, index, { recommend: next }))}
+                  />
+                )}
+              </CollapsibleSection>
             </li>
           ))}
         </ul>
