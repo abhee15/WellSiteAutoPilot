@@ -3,6 +3,7 @@ import { listPendingGuidedModuleSubmissions } from '../api/generated/v1/sdk.gen'
 import type { GuidedModuleReviewItemResponse } from '../api/generated/v1/types.gen';
 import { ActionButton } from '../components/ActionButton';
 import { ContextLink } from '../components/ContextLink';
+import { DataTable } from '../components/DataTable';
 import { PanelLoading } from '../components/LoadingIndicator';
 import { Notice } from '../components/Notice';
 import { formatTimestamp } from '../format';
@@ -60,19 +61,30 @@ export function GuidedReviewQueue() {
       {items.length === 0 ? (
         <p>{t('guided.queueEmpty')}</p>
       ) : (
-        <ul>
-          {items.slice(0, pageSize).map((item) => (
-            <li key={item.draftId + '/' + item.revision}>
-              <ContextLink
-                appearance="record"
-                href={hashFor('authoring', item.draftId + '/' + item.revision)}
-                label={t('guided.queueItem', { name: item.displayName ?? '', revision: item.revision ?? '' })}
-              />
-              {' · '}
-              {formatTimestamp(item.submittedAtUtc)}
-            </li>
-          ))}
-        </ul>
+        <DataTable label={t('guided.pendingReviews')}>
+          <thead>
+            <tr>
+              <th scope="col">{t('guided.queueColModule')}</th>
+              <th scope="col">{t('guided.queueColRevision')}</th>
+              <th scope="col">{t('guided.queueColSubmitted')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.slice(0, pageSize).map((item) => (
+              <tr key={item.draftId + '/' + item.revision}>
+                <th scope="row">
+                  <ContextLink
+                    appearance="record"
+                    href={hashFor('authoring', item.draftId + '/' + item.revision)}
+                    label={item.displayName ?? ''}
+                  />
+                </th>
+                <td>{item.revision}</td>
+                <td>{formatTimestamp(item.submittedAtUtc)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </DataTable>
       )}
       {(offset > 0 || items.length > pageSize) && (
         <div className="guided-authoring-actions">

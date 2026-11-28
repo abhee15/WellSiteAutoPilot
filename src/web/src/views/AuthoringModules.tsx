@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Trash2 } from 'lucide-react';
 import {
   deleteGuidedModuleDraft,
   listGuidedModuleDrafts,
@@ -300,7 +301,7 @@ export function AuthoringModules() {
                           <ActionButton
                             label={t('flow.discard')}
                             aria-label={t('flow.discardNamed', { name: manifest.displayName || t('flow.untitled') })}
-                            variant="quiet"
+                            icon={Trash2}
                             onClick={() => {
                               setDiscardFailed(false);
                               setDiscarding(draft);

@@ -1,3 +1,4 @@
+import { DataTable } from '../components/DataTable';
 import { Section } from '../components/Section';
 import { t } from '../localization';
 import { emptyRules, parseRules } from './rulesModel';
@@ -26,44 +27,91 @@ export function RulesReview({ rulesJson, evidenceJson }: { rulesJson: string; ev
   const scenarios = evidenceOf(evidenceJson);
   return (
     <>
-      <Section title={t('review.rules')}>
-        <ol className="authoring-trace">
-          {rules.rules.map((rule) => (
-            <li key={rule.id}>
-              <span>{rule.id}</span> {rule.when} <span>{rule.outcomeCode + ' — ' + rule.reason}</span>
-              {rule.recommend?.command && (
-                <strong>{' · ' + t('review.sendsCommand', { command: rule.recommend.command })}</strong>
-              )}
-            </li>
-          ))}
-        </ol>
-        {rules.calculations.length > 0 && (
-          <p className="authoring-result-line">
-            {rules.calculations.map((item) => item.id + ' = ' + item.expression).join(', ')}
-          </p>
-        )}
+      {rules.calculations.length > 0 && (
+        <Section title={t('review.calculations')}>
+          <DataTable label={t('review.calculations')} variant="embedded">
+            <thead>
+              <tr>
+                <th scope="col">{t('review.name')}</th>
+                <th scope="col">{t('review.formula')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rules.calculations.map((item) => (
+                <tr key={item.id}>
+                  <th scope="row">{item.id}</th>
+                  <td>
+                    <code>{item.expression}</code>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </DataTable>
+        </Section>
+      )}
+      <Section title={t('review.rules')} hint={t('review.rulesHint')}>
+        <DataTable label={t('review.rules')} variant="embedded">
+          <thead>
+            <tr>
+              <th scope="col">{t('review.order')}</th>
+              <th scope="col">{t('review.name')}</th>
+              <th scope="col">{t('review.when')}</th>
+              <th scope="col">{t('review.then')}</th>
+              <th scope="col">{t('review.why')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rules.rules.map((rule, index) => (
+              <tr key={rule.id}>
+                <td>{index + 1}</td>
+                <th scope="row">{rule.id}</th>
+                <td>
+                  <code>{rule.when}</code>
+                </td>
+                <td>
+                  {rule.outcomeCode}
+                  {rule.recommend?.command && (
+                    <strong>{' · ' + t('review.sendsCommand', { command: rule.recommend.command })}</strong>
+                  )}
+                </td>
+                <td>{rule.reason}</td>
+              </tr>
+            ))}
+          </tbody>
+        </DataTable>
       </Section>
       <Section title={t('review.scenarios')}>
-        <ul>
-          {scenarios.map((item) => (
-            <li key={item.name}>
-              <strong>{item.name}</strong>
-              {' · ' +
-                Object.entries(item.values)
-                  .map(([name, value]) => name + ' ' + value)
-                  .join(', ') +
-                ' → ' +
-                (item.outcomeCode === 'NO_RULE_MATCHED' ? t('flow.testNoRule') : item.outcomeCode)}
-              {item.proposal &&
-                ' · ' +
-                  item.proposal.setpoint +
-                  ' ' +
-                  item.proposal.suggestedValue +
-                  (item.proposal.unit ? ' ' + item.proposal.unit : '') +
-                  (item.proposal.limited ? ' (' + t('flow.testLimited') + ')' : '')}
-            </li>
-          ))}
-        </ul>
+        <DataTable label={t('review.scenarios')} variant="embedded">
+          <thead>
+            <tr>
+              <th scope="col">{t('review.scenario')}</th>
+              <th scope="col">{t('review.inputs')}</th>
+              <th scope="col">{t('review.result')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {scenarios.map((item) => (
+              <tr key={item.name}>
+                <th scope="row">{item.name}</th>
+                <td>
+                  {Object.entries(item.values)
+                    .map(([name, value]) => name + ' ' + value)
+                    .join(', ')}
+                </td>
+                <td>
+                  {item.outcomeCode === 'NO_RULE_MATCHED' ? t('flow.testNoRule') : item.outcomeCode}
+                  {item.proposal &&
+                    ' · ' +
+                      item.proposal.setpoint +
+                      ' ' +
+                      item.proposal.suggestedValue +
+                      (item.proposal.unit ? ' ' + item.proposal.unit : '') +
+                      (item.proposal.limited ? ' (' + t('flow.testLimited') + ')' : '')}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </DataTable>
       </Section>
     </>
   );

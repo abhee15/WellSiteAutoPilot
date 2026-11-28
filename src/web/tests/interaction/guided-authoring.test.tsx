@@ -169,7 +169,7 @@ it('lists the exact submitted revision for reviewers and opens its evidence', as
   } as never);
   await atHash('#authoring', async () => {
     render(<ModuleAuthoringWorkspace permissions={['logic.authoring.review']} onRefresh={async () => {}} />);
-    const pending = await screen.findByRole('link', { name: 'Submitted name · revision 3' });
+    const pending = await screen.findByRole('link', { name: 'Submitted name' });
     expect(vi.mocked(listPendingGuidedModuleSubmissions)).toHaveBeenLastCalledWith({
       query: { offset: 0, limit: 26 },
       signal: expect.any(AbortSignal) as AbortSignal,
