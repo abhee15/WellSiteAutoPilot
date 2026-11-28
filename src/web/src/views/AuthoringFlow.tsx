@@ -419,22 +419,6 @@ export function AuthoringFlow({ draftId, initialProvider }: { draftId?: string; 
               }
             />
           )}
-          {selected === 'tests' && (
-            <Section title={t('flow.liveTitle')}>
-              <p className="connection-help">{t('flow.liveReadOnly')}</p>
-              {draft && !dirty && !scenariosChanged && rules.rules.length > 0 ? (
-                <GuidedLivePreview
-                  draftId={draft.id ?? ''}
-                  revision={draft.revision ?? 0}
-                  inputs={inputs.map((input) => ({ id: text(input.id), quantity: text(input.quantity) }))}
-                />
-              ) : (
-                <Notice tone="info" announce={false}>
-                  {t('flow.liveNeedsSaved')}
-                </Notice>
-              )}
-            </Section>
-          )}
           {selected === 'rules' && (
             <RulesEditor rules={rules} inputNames={inputNames} commands={commands} onChange={editRules} />
           )}
@@ -449,6 +433,22 @@ export function AuthoringFlow({ draftId, initialProvider }: { draftId?: string; 
             />
           )}
         </div>
+        <aside className="authoring-live-pane" aria-label={t('flow.liveTitle')}>
+          <Section title={t('flow.liveTitle')}>
+            <p className="connection-help">{t('flow.liveReadOnly')}</p>
+            {draft && !dirty && !scenariosChanged && rules.rules.length > 0 ? (
+              <GuidedLivePreview
+                draftId={draft.id ?? ''}
+                revision={draft.revision ?? 0}
+                inputs={inputs.map((input) => ({ id: text(input.id), quantity: text(input.quantity) }))}
+              />
+            ) : (
+              <Notice tone="info" announce={false}>
+                {t('flow.liveNeedsSaved')}
+              </Notice>
+            )}
+          </Section>
+        </aside>
       </div>
     </div>
   );

@@ -71,6 +71,24 @@
   align-items: start;
 }
 
+.authoring-live-pane {
+  min-width: 0;
+  grid-column: 2;
+}
+
+@media (width > 75em) {
+  .authoring-workbench-body {
+    grid-template-columns: var(--layout-column-min) minmax(0, 1fr) minmax(
+        var(--layout-panel-min),
+        var(--layout-list-max-large)
+      );
+  }
+
+  .authoring-live-pane {
+    grid-column: 3;
+  }
+}
+
 .authoring-outline {
   display: grid;
   gap: var(--space-4);
