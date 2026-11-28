@@ -16,7 +16,6 @@ namespace WellSiteAutoPilot.Application.Logic.Rules;
 public static class RulesPackageBuilder
 {
     private const string CurrentCapability = "engineering.current";
-    private const string DailyCapability = AdapterReadRules.EngineeringDailyCapability;
     private static readonly global::System.Text.RegularExpressions.Regex AliasPattern =
         new("^[A-Za-z_][A-Za-z0-9_]*$", global::System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
@@ -40,9 +39,10 @@ public static class RulesPackageBuilder
         foreach (var input in manifest.DataRequirements)
         {
             if (input.Access == "History" ? input.RequiredCapability is not (null or AdapterReadRules.EngineeringHistoryCapability)
-                    : input.Access != "Current" || input.RequiredCapability is not (null or CurrentCapability or DailyCapability))
+                    : input.Access != "Current" || input.RequiredCapability is not (null or CurrentCapability) &&
+                        !AdapterReadRules.IsSchemalessScalarCapability(input.RequiredCapability))
                 throw Invalid("GUIDED_RULES_INPUT_UNSUPPORTED",
-                    "Only current, daily and windowed history values can run in a module today. Remove '" + input.Quantity + "' or use one of those.");
+                    "Only current, daily, well test and windowed history values can run in a module today. Remove '" + input.Quantity + "' or use one of those.");
         }
 
         var names = manifest.DataRequirements.Select(input => input.Name).ToArray();
@@ -77,7 +77,7 @@ public static class RulesPackageBuilder
                 .Select(input => input with
                 {
                     ValueSchema = null,
-                    RequiredCapability = input.RequiredCapability == DailyCapability ? DailyCapability : null
+                    RequiredCapability = AdapterReadRules.IsSchemalessScalarCapability(input.RequiredCapability) ? input.RequiredCapability : null
                 }).ToArray(),
             ParameterSchema = schema.RootElement.Clone()
         };

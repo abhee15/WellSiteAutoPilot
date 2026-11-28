@@ -14,6 +14,10 @@ internal static class ForeSiteReference
         AdapterReferenceExamples.Current("101", quantity, unit, ForeSiteLatestDailyValue.Source, "Uncertain", ForeSiteLatestDailyValue.TimestampKind) with
         { ProviderReference = "GET Surveillance/Well/DailyAverage; field " + quantity + " of the latest finished production day. Timestamp: production-day end." };
 
+    public static AdapterOperationDocumentation WellTest(string quantity) =>
+        AdapterReferenceExamples.Current("101", quantity, "unit-stated-by-test", ForeSiteLatestWellTestValue.Source, "Uncertain", ForeSiteLatestWellTestValue.TimestampKind) with
+        { ProviderReference = "GET WellTests/GetLatestWellTestData/{wellId}; field " + quantity + " of the latest reported test, with the unit WellTests/Get/{wellId} states for it. Timestamp: SampleDate." };
+
     public static AdapterOperationDocumentation Cards()
     {
         var time = AdapterReferenceExamples.ExampleTime;

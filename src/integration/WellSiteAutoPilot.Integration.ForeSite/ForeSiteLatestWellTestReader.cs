@@ -40,12 +40,41 @@ public sealed class ForeSiteLatestWellTestReader(ForeSiteSession session)
                 {
                     using var document = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = 16 });
                     test = ReadRecord(document.RootElement, id);
+                    if (test is { ReportedQuantityFields.Count: > 0 })
+                        test = test with { Quantities = ReadQuantities(document.RootElement, test.ReportedQuantityFields, await ReadUnitsAsync(id, cancellationToken)) };
                 }
                 catch (JsonException) { throw InvalidResponse(); }
             }
         }
 
         return new(request.AssetExternalId, test, DateTimeOffset.UtcNow, "foresite:well-tests");
+    }
+
+    private static WellTestQuantity[] ReadQuantities(JsonElement root, IReadOnlyList<string> names, IReadOnlyDictionary<string, string> units) =>
+        [.. names.Select(name => new WellTestQuantity(name, root.GetProperty(name).GetDecimal(), units.GetValueOrDefault(name)))];
+
+    // Units come from the same service's test listing, which pairs them with the values; a failed or unexpected answer leaves units unstated.
+    private async Task<IReadOnlyDictionary<string, string>> ReadUnitsAsync(long wellId, CancellationToken cancellationToken)
+    {
+        var units = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            using var response = await session.GetAsync("WellTests/Get/" + wellId.ToString(CultureInfo.InvariantCulture),
+                cancellationToken, HttpCompletionOption.ResponseHeadersRead);
+            if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength > MaximumSourceBytes) return units;
+            await response.Content.LoadIntoBufferAsync(MaximumSourceBytes, cancellationToken);
+            using var document = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(cancellationToken),
+                new JsonDocumentOptions { MaxDepth = 16 });
+            if (document.RootElement is not { ValueKind: JsonValueKind.Object } root ||
+                !root.TryGetProperty("Units", out var block) || block.ValueKind != JsonValueKind.Object) return units;
+            foreach (var name in ForeSiteLatestWellTestContract.QuantityFields)
+                if (block.TryGetProperty(name, out var unit) && unit.ValueKind == JsonValueKind.Object &&
+                    unit.TryGetProperty("UnitKey", out var key) && key.ValueKind == JsonValueKind.String &&
+                    key.GetString() is { Length: > 0 and <= 64 } text && !text.Any(char.IsControl))
+                    units[name] = text;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or InvalidOperationException) { }
+        return units;
     }
 
     private static bool IsBlank(byte[] bytes)

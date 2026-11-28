@@ -16,14 +16,18 @@ public sealed class ForeSiteCurrentDataProvider(ForeSiteSession session) : ICurr
         };
 
     /// <summary>
-    /// A daily declaration reads the production-day record even when a controller field shares its name; any other
+    /// A daily or well-test declaration reads that record even when a controller field shares its name; any other
     /// declaration keeps the name-based routing above.
     /// </summary>
     public async ValueTask<EngineeringValue> GetCurrentAsync(string assetExternalId, string quantity, string? capability,
-        CancellationToken cancellationToken = default) =>
-        capability == AdapterReadRules.EngineeringDailyCapability
-            ? await ForeSiteLatestDailyValue.ReadAsync(session, assetExternalId, quantity, TimeProvider.System, cancellationToken)
-            : await GetCurrentAsync(assetExternalId, quantity, cancellationToken);
+        CancellationToken cancellationToken = default) => capability switch
+        {
+            AdapterReadRules.EngineeringDailyCapability =>
+                await ForeSiteLatestDailyValue.ReadAsync(session, assetExternalId, quantity, TimeProvider.System, cancellationToken),
+            AdapterReadRules.EngineeringWellTestCapability =>
+                await ForeSiteLatestWellTestValue.ReadAsync(session, assetExternalId, quantity, cancellationToken),
+            _ => await GetCurrentAsync(assetExternalId, quantity, cancellationToken)
+        };
 
     /// <summary>Read catalogued controller quantities from one native status document.</summary>
     public Task<IReadOnlyDictionary<string, EngineeringValue>> GetCurrentSnapshotAsync(

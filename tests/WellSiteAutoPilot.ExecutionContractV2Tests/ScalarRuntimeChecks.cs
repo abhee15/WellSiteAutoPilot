@@ -47,6 +47,19 @@ internal static class ScalarRuntimeChecks
                !AdapterReadRules.IsScalarCapability(AdapterReadRules.StructuredCurrentCapability),
             "The scalar capabilities are current and daily.");
 
+        // A well-test field is one of the provider's own numeric test fields, served only with its capability, by ForeSite alone.
+        Assert(foresite.AllowsCurrentRead("Oil", AdapterReadRules.EngineeringWellTestCapability, SchemaId) &&
+               foresite.AllowsCurrentRead("Oil", AdapterReadRules.EngineeringWellTestCapability, null),
+            "A provider well-test field was refused assignment.");
+        Assert(!foresite.AllowsCurrentRead("Oil", AdapterReadRules.EngineeringCurrentCapability, SchemaId) &&
+               !foresite.AllowsCurrentRead("PumpFillage", AdapterReadRules.EngineeringWellTestCapability, null) &&
+               !cygnet.AllowsCurrentRead("Oil", AdapterReadRules.EngineeringWellTestCapability, SchemaId),
+            "A well-test field was served outside its capability, quantity list or adapter.");
+        Assert(foresite.AllowsScalarCurrentDeclaration("Oil", AdapterReadRules.EngineeringWellTestCapability, "number") &&
+               !foresite.AllowsScalarCurrentDeclaration("Oil", AdapterReadRules.EngineeringWellTestCapability, "string") &&
+               AdapterReadRules.IsScalarCapability(AdapterReadRules.EngineeringWellTestCapability),
+            "The well-test declaration must be a numeric scalar.");
+
         var schema = Json("{\"type\":\"number\",\"minimum\":0,\"maximum\":100}");
         var requirement = new LogicDataRequirement("fillage", "well", "PumpFillage", "Current", "%", 60, false,
             new(SchemaId, schema), AdapterReadRules.EngineeringCurrentCapability);

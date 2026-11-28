@@ -48,8 +48,8 @@ public static class GuidedInputSupport
     {
         ArgumentNullException.ThrowIfNull(input);
         if (!AdapterReadRules.IsScalarCapability(input.RequiredCapability)) return true;
-        // A rules module declares a daily value by capability alone, so only that capability may omit the schema.
-        if (input.ValueSchema is null) return input.RequiredCapability == AdapterReadRules.EngineeringDailyCapability;
+        // A rules module declares a daily or well-test value by capability alone, so only those capabilities may omit the schema.
+        if (input.ValueSchema is null) return AdapterReadRules.IsSchemalessScalarCapability(input.RequiredCapability);
         return RootType(input.ValueSchema) == "number";
     }
 
