@@ -11,6 +11,7 @@ import { ActionButton } from '../components/ActionButton';
 import { LoadingIndicator } from '../components/LoadingIndicator';
 import { scheduleText } from './logicSummary';
 import { orderedRevisions } from './configuredLogicViews';
+import '../components/detailFacts.css';
 import './logicSummary.css';
 
 /** Operational observations do not replace the immutable revision snapshot being reviewed. */
@@ -33,7 +34,7 @@ export function ConfiguredLogicRevisionOverview({ logic, assets = [], activity, 
   const matching = activity && activity.activeRevisionId === logic.activeRevisionId;
   return <section className="logic-detail-overview" role="region" aria-label={t('logicDetail.overview')}>
     {purpose && <><h4>{t('logicDetail.purpose')}</h4><p>{purpose}</p></>}
-    <dl className="logic-facts">
+    <dl className="detail-facts">
       <div><dt>{t(activity && !matching ? 'logicDetail.reviewedRevision' : 'configured.liveRevision')}</dt><dd>{active ? t('setup.revision', { number: active.revisionNumber ?? '—' }) : t('configured.noLive')}</dd></div>
       <div><dt>{t('configured.module')}</dt><dd>{moduleCatalogId
         ? <ContextLink appearance="record" href={hashFor('logic', 'modules:' + moduleCatalogId)}

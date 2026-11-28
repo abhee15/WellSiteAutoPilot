@@ -32,6 +32,7 @@ import {
   runDuration,
 } from './executionDetail';
 import type { ExecutionDetailErrorKind } from './executionDetail';
+import '../components/detailFacts.css';
 import './executionSummary.css';
 import { PanelLoading } from '../components/LoadingIndicator';
 import { CodeBlock } from '../components/CodeBlock';
@@ -195,7 +196,7 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
           <Status value={detail.status} />
           {outcome.text && <span title={outcome.code ?? undefined}>{outcome.text}</span>}
         </p>
-        <dl className="run-facts">
+        <dl className="detail-facts">
           <div><dt>{t('execution.summaryLogic')}</dt><dd>
             {detail.logicInstanceId && context.logicName
               ? <ContextLink appearance="record" href={hashFor('logic', detail.logicInstanceId)} label={context.logicName} />
@@ -242,7 +243,7 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
               {o.unit ? ` ${o.unit}` : ''}
               <Status value={o.quality} />
             </p>
-            <dl className="run-input-facts">
+            <dl className="detail-facts">
               <div><dt>{t('execution.measuredAt')}</dt><dd>{formatDetailTimestamp(o.timestampUtc)}
                 {age && <small>{age}</small>}
                 {o.timestampKind === 'UnverifiedScan' && <small>{t('execution.unverifiedScan')}</small>}</dd></div>
@@ -263,7 +264,7 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
       </section>}
       {(result.engineering.length > 0 || resultRows.length > 0) && <section className="run-section" aria-label={t('execution.result.heading')}>
         <h4>{t('execution.result.heading')}</h4>
-        <dl className="run-facts">
+        <dl className="detail-facts">
           {result.engineering.map((item, index) => <div key={`${item.id}:${item.assetId}:${index}`}>
             <dt>{item.assetId ? assetIdentityLabel(item.assetId, assets, assetOwners) : humanizeName(item.id)}</dt>
             <dd>{quantity(item.value, item.unit)}
@@ -297,7 +298,7 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
       </section>}
       {result.stateUpdates.length > 0 && <section className="run-section" aria-label={t('execution.stateUpdates')}>
         <h4>{t('execution.stateUpdates')}</h4>
-        <dl className="run-facts">{result.stateUpdates.map(row => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}</dl>
+        <dl className="detail-facts">{result.stateUpdates.map(row => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}</dl>
       </section>}
       <CollapsibleSection title={t('execution.technical')} quiet className="run-technical">
         <dl className="execution-detail-grid">

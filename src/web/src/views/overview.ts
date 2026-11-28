@@ -37,14 +37,14 @@ export function attentionItems(input: {
   const items: AttentionItem[] = [];
 
   if (can('recommendations.read')) {
-    const waiting = input.recommendations.filter(item => recommendationIsAwaiting(item, input.nowUtc)).length;
+    const waiting = input.recommendations.filter((item) => recommendationIsAwaiting(item, input.nowUtc)).length;
     if (waiting > 0) items.push({ kind: 'decide', count: waiting, href: '#recommendations' });
   }
   if (can('recommendations.read') && (input.openControlActions ?? 0) > 0) {
     items.push({ kind: 'inDoubt', count: input.openControlActions ?? 0, href: '#recommendations' });
   }
   if (can('executions.read')) {
-    const problems = input.executions.filter(run => {
+    const problems = input.executions.filter((run) => {
       const time = Date.parse(run.requestedAtUtc ?? '');
       return PROBLEM_STATUSES.has(run.status ?? '') && Number.isFinite(time) && input.nowUtc - time <= RECENT_MS;
     }).length;
@@ -55,10 +55,14 @@ export function attentionItems(input: {
   } else if (can('configured-logic.read') && input.configuredLogic.length === 0) {
     items.push({ kind: 'noLogic', count: 0, href: '#logic' });
   }
-  if (can('configured-logic.read') && can('executions.read') && input.assets.length > 0 &&
-    input.configuredLogic.length > 0) {
-    const ran = new Set(input.executions.map(run => run.logicInstanceId));
-    const idle = input.configuredLogic.filter(item => item.id && !ran.has(item.id)).length;
+  if (
+    can('configured-logic.read') &&
+    can('executions.read') &&
+    input.assets.length > 0 &&
+    input.configuredLogic.length > 0
+  ) {
+    const ran = new Set(input.executions.map((run) => run.logicInstanceId));
+    const idle = input.configuredLogic.filter((item) => item.id && !ran.has(item.id)).length;
     if (idle > 0) items.push({ kind: 'idleLogic', count: idle, href: '#logic' });
   }
   return items;
@@ -74,8 +78,36 @@ export function cappedCount(loaded: number, limit: number): string {
 
 /** The assets everyone can see: the owners' own totals when the server gave them, else the capped list. */
 export function assetTotalLabel(
-  owners: readonly { assetCount: number }[] | null, loaded: number, limit: number,
+  owners: readonly { assetCount: number }[] | null,
+  loaded: number,
+  limit: number,
 ): string {
   if (owners && owners.length > 0) return String(owners.reduce((sum, owner) => sum + owner.assetCount, 0));
   return cappedCount(loaded, limit);
+}
+
+export type ProposalGroup = {
+  /** The newest recommendation, which the person reviews. */
+  latest: RecommendationSummaryResponse;
+  /** How many runs proposed exactly this change for this asset. */
+  count: number;
+};
+
+/** Runs that keep proposing the same change for the same asset read as one line, newest first. */
+export function groupProposals(
+  items: readonly RecommendationSummaryResponse[],
+  proposal: (item: RecommendationSummaryResponse) => string,
+): ProposalGroup[] {
+  const groups = new Map<string, ProposalGroup>();
+  const time = (item: RecommendationSummaryResponse) => Date.parse(item.createdAtUtc ?? '') || 0;
+  for (const item of items) {
+    const key = [item.assetId, item.configuredLogicId, proposal(item)].join('|');
+    const group = groups.get(key);
+    if (!group) groups.set(key, { latest: item, count: 1 });
+    else {
+      group.count += 1;
+      if (time(item) > time(group.latest)) group.latest = item;
+    }
+  }
+  return [...groups.values()].sort((a, b) => time(b.latest) - time(a.latest));
 }

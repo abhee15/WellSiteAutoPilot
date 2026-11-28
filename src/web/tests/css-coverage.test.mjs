@@ -11,7 +11,7 @@ const BASELINE = [
   // Built from a prefix plus a variable, so the literal text is not a class.
   '-button',
   // Hooks or markers with no rule of their own yet.
-  'asset-create-panel', 'loading-label', 'logic-detail-overview',
+  'asset-create-panel', 'loading-label',
 ];
 
 const root = fileURLToPath(new URL('../src/', import.meta.url));
