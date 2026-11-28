@@ -179,7 +179,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
             var status = exception.Code switch
             {
                 "CYGNET_QUANTITY_UNSUPPORTED" => "Unsupported",
-                "FORESITE_MEASUREMENT_MISSING" or "EXECUTION_INPUT_WELL_TEST_MISSING" or "EXECUTION_INPUT_HISTORY_EMPTY" or "CYGNET_POINT_NO_VALUE" or "CYGNET_POINT_NOT_FOUND" => "Missing",
+                "FORESITE_MEASUREMENT_MISSING" or "EXECUTION_INPUT_WELL_TEST_MISSING" or "EXECUTION_INPUT_SETPOINT_MISSING" or "EXECUTION_INPUT_HISTORY_EMPTY" or "CYGNET_POINT_NO_VALUE" or "CYGNET_POINT_NOT_FOUND" => "Missing",
                 "FORESITE_MEASUREMENT_INVALID" or "FORESITE_TIMESTAMP_INVALID" or "EXECUTION_INPUT_WELL_TEST_NOT_VALID" or "CYGNET_VALUE_NOT_NUMERIC" or
                     "CYGNET_TIMESTAMP_INVALID" => "Rejected",
                 _ when exception.Kind == FailureKind.Validation => "Rejected",

@@ -31,11 +31,13 @@ public static class AssetOperationEligibilityEvaluator
         bool AllowsRead(AdapterOperationDescriptor operation)
         {
             var rule = AdapterReadRules.Find(adapter.Key);
-            // A daily or well-test value has no schema identity of its own in the registry; the provider's record is the contract.
+            // A daily, well-test or setpoint value has no schema identity of its own in the registry; the provider's record is the contract.
             if (operation.CapabilityId == AdapterReadRules.EngineeringDailyCapability)
                 return rule?.ServesDaily(operation.Quantity, operation.CapabilityId) == true;
             if (operation.CapabilityId == AdapterReadRules.EngineeringWellTestCapability)
                 return rule?.ServesWellTest(operation.Quantity, operation.CapabilityId) == true;
+            if (operation.CapabilityId == AdapterReadRules.EngineeringSetpointCapability)
+                return rule?.ServesSetpoint(operation.Quantity, operation.CapabilityId) == true;
             return rule?.AllowsCurrentRead(operation.Quantity,
                 operation.StructuredSchemaId is null ? null : operation.CapabilityId, operation.StructuredSchemaId) == true;
         }

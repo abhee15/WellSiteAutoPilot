@@ -92,6 +92,13 @@ internal static class RulesSubmissionChecks
         var wellTestArtifact = await RulesPackageBuilder.BuildAsync(wellTest, definition);
         if (wellTestArtifact.Package.Manifest.DataRequirements.Single().RequiredCapability != "engineering.welltest")
             throw new InvalidOperationException("A well-test input must keep its capability in the reviewed package.");
+        var setpoint = manifest with
+        {
+            DataRequirements = [new("sp", "well", "POLoadSP", "Current", "%", null, true, null, "engineering.setpoint", "PumpFillage")]
+        };
+        var setpointArtifact = await RulesPackageBuilder.BuildAsync(setpoint, definition);
+        if (setpointArtifact.Package.Manifest.DataRequirements.Single().RequiredCapability != "engineering.setpoint")
+            throw new InvalidOperationException("A setpoint input must keep its capability in the reviewed package.");
         await Reject(() => RulesPackageBuilder.BuildAsync(manifest,
             RulesDefinition.Parse(Rules.Replace("Shortfall > 0", "Missing > 0"))), "RULE_EXPRESSION_UNKNOWN_NAME");
 

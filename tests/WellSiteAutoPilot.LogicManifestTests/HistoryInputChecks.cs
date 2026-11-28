@@ -38,6 +38,10 @@ internal static class HistoryInputChecks
         {
             DataRequirements = [input with { Access = "Current", WindowMinutes = null, Aggregation = null, RequiredCapability = "engineering.welltest" }]
         });
+        LogicModuleManifestValidator.Validate(manifest with
+        {
+            DataRequirements = [input with { Access = "Current", WindowMinutes = null, Aggregation = null, RequiredCapability = "engineering.setpoint" }]
+        });
 
         var foreSite = AdapterReadRules.Find("foresite")!;
         if (!foreSite.AllowsHistoryRead("PumpFillage") || !foreSite.AllowsHistoryRead("CurrentSPM") || foreSite.AllowsHistoryRead("Nope") ||

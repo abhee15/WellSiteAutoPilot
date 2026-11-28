@@ -35,11 +35,12 @@ import {
   addCurrentInput,
   addDailyInput,
   addHistoryInput,
-  addWellTestInput,
+  addReportedInput,
   inputName,
   dailyCapability,
   historyAggregations,
   historyCapability,
+  setpointCapability,
   wellTestCapability,
   blankContractManifest,
   contractIsComplete,
@@ -54,17 +55,24 @@ import { GuidedSourceHintFields } from './GuidedSourceHintFields';
 import './authoringFlow.css';
 
 // Where a reading can come from. Each kind is added here once its readings can be listed and run.
-const inputSources = ['current', 'daily', 'wellTest', 'history'] as const;
+const inputSources = ['current', 'daily', 'wellTest', 'setpoint', 'history'] as const;
 const otherField = '__other';
 const sourceLabels = {
   current: 'flow.sourceCurrent',
   daily: 'flow.sourceDaily',
   wellTest: 'flow.sourceWellTest',
+  setpoint: 'flow.sourceSetpoint',
   history: 'flow.sourceHistory',
 } as const;
 const defaultWindowMinutes = 60;
 const sourceOf = (capability: unknown): keyof typeof sourceLabels =>
-  capability === dailyCapability ? 'daily' : capability === wellTestCapability ? 'wellTest' : 'current';
+  capability === dailyCapability
+    ? 'daily'
+    : capability === wellTestCapability
+      ? 'wellTest'
+      : capability === setpointCapability
+        ? 'setpoint'
+        : 'current';
 const aggregationLabels: Record<HistoryAggregation, MessageKey> = {
   last: 'flow.aggregationLast',
   min: 'flow.aggregationMin',
@@ -534,8 +542,8 @@ function InputsEditor({
   const [dailyField, setDailyField] = useState('');
   const [dailyUnit, setDailyUnit] = useState('');
   const [dailyChoice, setDailyChoice] = useState('');
-  const [wellTestQuantity, setWellTestQuantity] = useState('');
-  const [wellTestUnit, setWellTestUnit] = useState('');
+  const [reportedQuantity, setReportedQuantity] = useState('');
+  const [reportedUnit, setReportedUnit] = useState('');
   const [historyQuantity, setHistoryQuantity] = useState('');
   const [historyWindow, setHistoryWindow] = useState(String(defaultWindowMinutes));
   const [historyAggregation, setHistoryAggregation] = useState<HistoryAggregation>('average');
@@ -554,10 +562,11 @@ function InputsEditor({
     );
   const offered = offeredFor('engineering.current');
   const offeredDaily = offeredFor(dailyCapability);
-  const offeredWellTest = (options ?? []).filter(
+  const reportedCapability = sourceKind === 'setpoint' ? setpointCapability : wellTestCapability;
+  const offeredReported = (options ?? []).filter(
     (option) =>
-      option.capabilityId === wellTestCapability &&
-      !inputs.some((input) => input.quantity === option.quantity && input.requiredCapability === wellTestCapability),
+      option.capabilityId === reportedCapability &&
+      !inputs.some((input) => input.quantity === option.quantity && input.requiredCapability === reportedCapability),
   );
 
   useEffect(() => {
@@ -705,28 +714,28 @@ function InputsEditor({
               <option value={otherField}>{t('flow.otherField')}</option>
             </SelectField>
           )}
-          {sourceKind === 'wellTest' && (
+          {(sourceKind === 'wellTest' || sourceKind === 'setpoint') && (
             <form
               className="authoring-flow-search"
               onSubmit={(event) => {
                 event.preventDefault();
-                if (!wellTestQuantity || !wellTestUnit.trim()) return;
-                onEdit(addWellTestInput(manifest, wellTestQuantity, wellTestUnit));
-                setWellTestQuantity('');
-                setWellTestUnit('');
+                if (!reportedQuantity || !reportedUnit.trim()) return;
+                onEdit(addReportedInput(manifest, reportedCapability, reportedQuantity, reportedUnit));
+                setReportedQuantity('');
+                setReportedUnit('');
                 setSourceKind('');
               }}
             >
               <SelectField
-                label={t('flow.wellTestReading')}
-                value={wellTestQuantity}
+                label={t(sourceKind === 'setpoint' ? 'flow.setpointReading' : 'flow.wellTestReading')}
+                value={reportedQuantity}
                 onChange={(event) => {
-                  setWellTestQuantity(event.target.value);
-                  setWellTestUnit(offeredWellTest.find((item) => item.quantity === event.target.value)?.unit ?? '');
+                  setReportedQuantity(event.target.value);
+                  setReportedUnit(offeredReported.find((item) => item.quantity === event.target.value)?.unit ?? '');
                 }}
               >
                 <option value="">{t('flow.chooseInput')}</option>
-                {offeredWellTest.map((option) => (
+                {offeredReported.map((option) => (
                   <option key={option.quantity} value={option.quantity}>
                     {option.quantity}
                   </option>
@@ -734,12 +743,12 @@ function InputsEditor({
               </SelectField>
               <TextField
                 label={t('flow.dailyUnit')}
-                helper={t('flow.wellTestUnitHelp')}
-                value={wellTestUnit}
+                helper={t('flow.reportedUnitHelp')}
+                value={reportedUnit}
                 maxLength={64}
-                onChange={(event) => setWellTestUnit(event.target.value)}
+                onChange={(event) => setReportedUnit(event.target.value)}
               />
-              <ActionButton type="submit" label={t('flow.add')} disabled={!wellTestQuantity || !wellTestUnit.trim()} />
+              <ActionButton type="submit" label={t('flow.add')} disabled={!reportedQuantity || !reportedUnit.trim()} />
             </form>
           )}
           {sourceKind === 'history' && (

@@ -13,6 +13,8 @@ await SnapshotChecks.RunAsync();
 await ApplicableQuantityChecks.RunAsync();
 await HistoryChecks.RunAsync();
 await WellTestChecks.RunAsync();
+await SetpointChecks.RunAsync();
+await ReadBudgetChecks.RunAsync();
 await DailyAverageChecks.RunAsync();
 await ConfigurationChecks.RunAsync();
 await CardChecks.RunAsync();

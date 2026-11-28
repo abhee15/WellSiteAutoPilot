@@ -31,7 +31,7 @@ public sealed partial class ExecutionMeasurementReadConsumer(IServiceScopeFactor
                         if (string.IsNullOrEmpty(message.ReplyTo)) return;
                         ExecutionReadReplyV1 reply;
                         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                        deadline.CancelAfter(TimeSpan.FromSeconds(8));
+                        deadline.CancelAfter(WellSiteAutoPilot.Integration.Contracts.Providers.MeasurementReadBudgets.ServerDeadline);
                         try
                         {
                             if (connection.ServerInfo?.AuthRequired != true)

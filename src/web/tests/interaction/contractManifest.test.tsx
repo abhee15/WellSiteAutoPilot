@@ -3,7 +3,7 @@ import {
   addCurrentInput,
   addDailyInput,
   addHistoryInput,
-  addWellTestInput,
+  addReportedInput,
   blankContractManifest,
   inputName,
   sourceOptionsFrom,
@@ -63,7 +63,7 @@ it('adds a window of a reading as an uncertain-quality history input, once per w
 
 it('adds a latest well test field with its stated unit, once, and refuses a missing unit', () => {
   const blank = blankContractManifest('Test');
-  const added = addWellTestInput(blank, 'Oil', 'bbl/d');
+  const added = addReportedInput(blank, 'engineering.welltest', 'Oil', 'bbl/d');
   const input = (JSON.parse(added) as { dataRequirements: Record<string, unknown>[] }).dataRequirements.at(0);
   expect(input).toMatchObject({
     quantity: 'Oil',
@@ -73,8 +73,16 @@ it('adds a latest well test field with its stated unit, once, and refuses a miss
     requiredCapability: 'engineering.welltest',
     maximumAgeSeconds: null,
   });
-  expect(addWellTestInput(added, 'Oil', 'bbl/d')).toBe(added);
-  expect(addWellTestInput(blank, 'Oil', ' ')).toBe(blank);
+  expect(addReportedInput(added, 'engineering.welltest', 'Oil', 'bbl/d')).toBe(added);
+  expect(addReportedInput(blank, 'engineering.welltest', 'Oil', ' ')).toBe(blank);
+  const setpoint = JSON.parse(addReportedInput(blank, 'engineering.setpoint', 'HiLim', 'lb')) as {
+    dataRequirements: Record<string, unknown>[];
+  };
+  expect(setpoint.dataRequirements.at(0)).toMatchObject({
+    requiredCapability: 'engineering.setpoint',
+    quantity: 'HiLim',
+    canonicalUnit: 'lb',
+  });
 });
 
 it('names a daily value apart from a current reading of the same field', () => {
