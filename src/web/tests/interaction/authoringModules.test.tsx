@@ -65,6 +65,18 @@ test('shows each module at its stage and keeps empty modules out of the default 
   expect(screen.getByRole('link', { name: 'Empty shell' })).toBeTruthy();
 });
 
+test('asks for pending reviews in pages the server accepts, so a module in review is never missed', async () => {
+  vi.mocked(listPendingGuidedModuleSubmissions).mockImplementation((async ({ query }: { query: { limit: number } }) => {
+    if (query.limit > 100) throw new Error('GUIDED_REVIEW_PAGE_INVALID');
+    return { data: [{ draftId: 'd2' }] };
+  }) as never);
+  vi.mocked(listGuidedModuleDrafts).mockResolvedValue({
+    data: [draft('d2', 'Choke step-down', 'simulator', { submitted: true })],
+  } as never);
+  render(<AuthoringModules />);
+  expect(await screen.findByRole('tab', { name: 'In review (1)' })).toBeTruthy();
+});
+
 test('an unfinished draft can be discarded after confirming, and a module in review cannot', async () => {
   vi.mocked(listGuidedModuleDrafts).mockResolvedValue({
     data: [draft('d1', 'SPM optimizer', 'foresite'), draft('d2', 'Choke step-down', 'simulator', { submitted: true })],

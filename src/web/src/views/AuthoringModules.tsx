@@ -53,6 +53,7 @@ const stageLabel: Record<ModuleStage, () => string> = {
 };
 
 const pageSize = 25;
+const pendingPageSize = 100;
 const panelId = 'authoring-modules-panel';
 
 /**
@@ -102,9 +103,18 @@ export function AuthoringModules() {
         if (data && !controller.signal.aborted) setInstalled(ids(data, (item) => item.moduleId));
       })
       .catch(() => undefined);
-    void listPendingGuidedModuleSubmissions({ query: { limit: 200 }, signal: controller.signal })
-      .then(({ data }) => {
-        if (data && !controller.signal.aborted) setPending(ids(data, (item) => item.draftId));
+    const loadPending = async (offset: number, found: string[]): Promise<string[]> => {
+      const { data } = await listPendingGuidedModuleSubmissions({
+        query: { offset, limit: pendingPageSize },
+        signal: controller.signal,
+      });
+      if (!data) throw new Error();
+      const all = [...found, ...data.flatMap((item) => item.draftId ?? [])];
+      return data.length === pendingPageSize ? loadPending(offset + pendingPageSize, all) : all;
+    };
+    void loadPending(0, [])
+      .then((draftIds) => {
+        if (!controller.signal.aborted) setPending(new Set(draftIds));
       })
       .catch(() => undefined);
     void listGuidedModuleProviders({ signal: controller.signal })
