@@ -1489,6 +1489,7 @@ export const englishMessages = {
   'flow.addInput': 'Reading',
   'flow.chooseInput': 'Choose a reading',
   'flow.maximumAge': 'Maximum age (seconds)',
+  'flow.ruleWording': 'Wording and codes',
   'flow.maximumAgeHelp': 'Leave empty to accept a reading of any age. Older readings stop the module from running.',
   'flow.outlineParameters': 'Settings',
   'flow.parametersTitle': 'Settings',

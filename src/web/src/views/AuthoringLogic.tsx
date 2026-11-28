@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 import { ActionButton } from '../components/ActionButton';
 import { CheckboxField, NumberField, SelectField, TextField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
-import { Section } from '../components/Section';
+import { CollapsibleSection, Section } from '../components/Section';
 import { t } from '../localization';
 import {
   addCalculation,
@@ -404,30 +404,32 @@ export function RulesEditor({
                 expect="boolean"
                 onChange={(next) => onChange(updateRule(rules, index, { when: next }))}
               />
-              <div className="authoring-card-body">
-                <TextField
-                  label={t('flow.reason')}
-                  value={item.reason}
-                  maxLength={500}
-                  onChange={(event) => onChange(updateRule(rules, index, { reason: event.target.value }))}
-                />
-                <TextField
-                  label={t('flow.outcomeCode')}
-                  value={item.outcomeCode}
-                  maxLength={128}
-                  onChange={(event) =>
-                    onChange(
-                      updateRule(rules, index, { outcomeCode: event.target.value.toUpperCase().replace(/ /g, '_') }),
-                    )
-                  }
-                />
-                <TextField
-                  label={t('flow.ruleTitle')}
-                  value={item.title ?? ''}
-                  maxLength={160}
-                  onChange={(event) => onChange(updateRule(rules, index, { title: event.target.value || null }))}
-                />
-              </div>
+              <CollapsibleSection title={t('flow.ruleWording')} quiet>
+                <div className="authoring-card-body">
+                  <TextField
+                    label={t('flow.reason')}
+                    value={item.reason}
+                    maxLength={500}
+                    onChange={(event) => onChange(updateRule(rules, index, { reason: event.target.value }))}
+                  />
+                  <TextField
+                    label={t('flow.outcomeCode')}
+                    value={item.outcomeCode}
+                    maxLength={128}
+                    onChange={(event) =>
+                      onChange(
+                        updateRule(rules, index, { outcomeCode: event.target.value.toUpperCase().replace(/ /g, '_') }),
+                      )
+                    }
+                  />
+                  <TextField
+                    label={t('flow.ruleTitle')}
+                    value={item.title ?? ''}
+                    maxLength={160}
+                    onChange={(event) => onChange(updateRule(rules, index, { title: event.target.value || null }))}
+                  />
+                </div>
+              </CollapsibleSection>
               <CheckboxField
                 label={t('flow.recommendSetpoint')}
                 checked={item.recommend !== null}
