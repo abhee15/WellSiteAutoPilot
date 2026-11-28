@@ -25,6 +25,7 @@ function evidenceOf(json: string | null | undefined): ScenarioEvidence[] {
 export function RulesReview({ rulesJson, evidenceJson }: { rulesJson: string; evidenceJson?: string | null }) {
   const rules = parseRules(rulesJson) ?? emptyRules;
   const scenarios = evidenceOf(evidenceJson);
+  const inputNames = [...new Set(scenarios.flatMap((item) => Object.keys(item.values)))];
   return (
     <>
       {rules.calculations.length > 0 && (
@@ -85,28 +86,31 @@ export function RulesReview({ rulesJson, evidenceJson }: { rulesJson: string; ev
           <thead>
             <tr>
               <th scope="col">{t('review.scenario')}</th>
-              <th scope="col">{t('review.inputs')}</th>
-              <th scope="col">{t('review.result')}</th>
+              {inputNames.map((name) => (
+                <th key={name} scope="col">
+                  {name}
+                </th>
+              ))}
+              <th scope="col">{t('review.outcome')}</th>
+              <th scope="col">{t('review.suggestion')}</th>
             </tr>
           </thead>
           <tbody>
             {scenarios.map((item) => (
               <tr key={item.name}>
                 <th scope="row">{item.name}</th>
+                {inputNames.map((name) => (
+                  <td key={name}>{item.values[name] ?? '—'}</td>
+                ))}
+                <td>{item.outcomeCode === 'NO_RULE_MATCHED' ? t('flow.testNoRule') : item.outcomeCode}</td>
                 <td>
-                  {Object.entries(item.values)
-                    .map(([name, value]) => name + ' ' + value)
-                    .join(', ')}
-                </td>
-                <td>
-                  {item.outcomeCode === 'NO_RULE_MATCHED' ? t('flow.testNoRule') : item.outcomeCode}
-                  {item.proposal &&
-                    ' · ' +
-                      item.proposal.setpoint +
-                      ' ' +
+                  {item.proposal
+                    ? item.proposal.setpoint +
+                      ' → ' +
                       item.proposal.suggestedValue +
                       (item.proposal.unit ? ' ' + item.proposal.unit : '') +
-                      (item.proposal.limited ? ' (' + t('flow.testLimited') + ')' : '')}
+                      (item.proposal.limited ? ' (' + t('flow.testLimited') + ')' : '')
+                    : '—'}
                 </td>
               </tr>
             ))}
