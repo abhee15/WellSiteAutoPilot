@@ -29,6 +29,13 @@ public static class ForeSiteAdapter
     public const string DeviceTypesPath = "WellConfig/GetWellAutonomousControlGroupData";
     public const string TokenPath = "TokenService/CreateToken";
 
+    public const int DefaultReadTimeoutSeconds = 6;
+
+    /// <summary>The budget of a current read: the longest the declared operations for that capability allow.</summary>
+    public static TimeSpan CurrentReadTimeout(string? capability) => TimeSpan.FromSeconds(
+        Descriptor.ReadOperations().Where(operation => operation.CapabilityId == capability && operation.Limits.TimeoutSeconds is not null)
+            .Select(operation => operation.Limits.TimeoutSeconds!.Value).DefaultIfEmpty(DefaultReadTimeoutSeconds).Max());
+
     public static AdapterDescriptor Descriptor { get; } = new(
         Key,
         "ForeSite",

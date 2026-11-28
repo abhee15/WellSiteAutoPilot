@@ -26,9 +26,14 @@ public sealed class GatewayDataClient(HttpClient httpClient, INatsConnection? co
         await connection.ConnectAsync().AsTask().WaitAsync(cancellationToken);
         if (connection.ServerInfo?.AuthRequired != true) throw ReadFailure("EXECUTION_READ_BROKER_AUTH_REQUIRED");
         // Routing fields on the worker message are never sent as authority.
-        var response = await connection.RequestAsync<string, string>(Subjects.ExecutionReadCurrentV1,
-            JsonSerializer.Serialize(new ExecutionReadCurrentV1(executionId, input.Source.ReadPlanId), JsonOptions),
-            replyOpts: new NatsSubOpts { Timeout = TimeSpan.FromSeconds(10) }, cancellationToken: cancellationToken);
+        NatsMsg<string> response;
+        try
+        {
+            response = await connection.RequestAsync<string, string>(Subjects.ExecutionReadCurrentV1,
+                JsonSerializer.Serialize(new ExecutionReadCurrentV1(executionId, input.Source.ReadPlanId), JsonOptions),
+                replyOpts: new NatsSubOpts { Timeout = MeasurementReadBudgets.WorkerDeadline }, cancellationToken: cancellationToken);
+        }
+        catch (NatsNoReplyException) { throw ReadFailure("EXECUTION_READ_TIMEOUT"); }
         var reply = response.Data is { } json && System.Text.Encoding.UTF8.GetByteCount(json) <= MeasurementPayloadLimits.MaximumReplyBytes
             ? JsonSerializer.Deserialize<ExecutionReadReplyV1>(json, JsonOptions) : null;
         if (reply is null || (reply.Value is null) == (reply.FailureCode is null)) throw ReadFailure("EXECUTION_READ_REPLY_INVALID");

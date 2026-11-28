@@ -17,6 +17,6 @@ internal static class ForeSiteSetpointOperations
             EngineeringOperationSchemas.CurrentRequest, EngineeringOperationSchemas.CurrentResponse,
             "Read time: the provider gives the setpoint no timestamp. A setpoint can change any time, so set a short maximum age.",
             "The setpoint carries no verified quality; values are Uncertain. A non-numeric or unit-less setpoint fails the read.",
-            new(1, MeasurementPayloadLimits.MaximumValueBytes, MeasurementPayloadLimits.MaximumReplyBytes, 10),
+            new(1, MeasurementPayloadLimits.MaximumValueBytes, MeasurementPayloadLimits.MaximumReplyBytes, MeasurementReadBudgets.GatewayMaximumSeconds),
             element, ForeSiteAdapter.WellResourceKind) with { Documentation = ForeSiteReference.Setpoint(element) };
 }

@@ -86,6 +86,17 @@ public static class MeasurementPayloadLimits
          System.Text.Encoding.UTF8.GetByteCount(value.StructuredValue.Data.GetRawText()) <= MaximumValueBytes);
 }
 
+// A current read's budget is its operation's Limits.TimeoutSeconds, enforced by the Gateway and never above GatewayMaximum.
+// The layers outside the Gateway cannot see the operation, so each waits the maximum plus a margin for the layer inside it.
+public static class MeasurementReadBudgets
+{
+    public const int GatewayMaximumSeconds = 20;
+    public const int LayerMarginSeconds = 3;
+
+    public static TimeSpan ServerDeadline { get; } = TimeSpan.FromSeconds(GatewayMaximumSeconds + LayerMarginSeconds);
+    public static TimeSpan WorkerDeadline { get; } = ServerDeadline + TimeSpan.FromSeconds(LayerMarginSeconds);
+}
+
 public sealed record ProviderAlarm(
     string AlarmId,
     string AssetExternalId,

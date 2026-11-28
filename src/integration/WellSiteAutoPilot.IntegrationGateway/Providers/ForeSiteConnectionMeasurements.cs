@@ -15,7 +15,8 @@ public sealed class ForeSiteConnectionMeasurements(IHttpClientFactory clients, T
 
     public Task<EngineeringValue> ReadAsync(ConnectionMeasurementRequest request, CancellationToken cancellationToken) =>
         WithSessionAsync(request, async session => await new ForeSiteCurrentDataProvider(session.Session)
-            .GetCurrentAsync(request.ExternalId, request.Quantity, request.Capability, session.Token), cancellationToken);
+            .GetCurrentAsync(request.ExternalId, request.Quantity, request.Capability, session.Token), cancellationToken,
+            ForeSiteAdapter.CurrentReadTimeout(request.Capability));
 
     /// <summary>
     /// An internal shared controller snapshot, not a new dynamic or author-accessible provider operation.
@@ -70,14 +71,16 @@ public sealed class ForeSiteConnectionMeasurements(IHttpClientFactory clients, T
             .ReadAsync(request, session.Token), cancellationToken);
 
     private async Task<T> WithSessionAsync<T>(ConnectionMeasurementRequest request,
-        Func<(ForeSiteSession Session, CancellationToken Token), Task<T>> read, CancellationToken cancellationToken)
+        Func<(ForeSiteSession Session, CancellationToken Token),         Task<T>> read, CancellationToken cancellationToken,
+                TimeSpan? timeout = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (request.ConnectionId == Guid.Empty || request.ConnectionRevision < 1 || request.Settings is null ||
             AdapterSettingsValidator.Validate(ForeSiteAdapter.Descriptor, request.Settings).Count != 0)
             throw Failure("FORESITE_CONNECTION_INVALID");
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        budget.CancelAfter(TimeSpan.FromSeconds(6));
+        using var timer = clock.CreateTimer(_ => budget.Cancel(), null,
+            timeout ?? TimeSpan.FromSeconds(ForeSiteAdapter.DefaultReadTimeoutSeconds), Timeout.InfiniteTimeSpan);
         var entry = Acquire(request);
         try
         {
@@ -91,7 +94,8 @@ public sealed class ForeSiteConnectionMeasurements(IHttpClientFactory clients, T
         catch (ForeSiteMeasurementException error) { throw Failure(error.Code); }
         catch (ForeSiteTokenException) { throw Failure("FORESITE_AUTHENTICATION_FAILED"); }
         catch (HttpRequestException) { throw Failure("FORESITE_UNREACHABLE"); }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { throw Failure("FORESITE_READ_TIMEOUT"); }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { throw new WellSiteAutoPilotException("FORESITE_READ_TIMEOUT", FailureKind.DependencyTimeout,
+            "ForeSite did not answer the read in time.", retryable: true); }
         finally
         {
             lock (_gate)
