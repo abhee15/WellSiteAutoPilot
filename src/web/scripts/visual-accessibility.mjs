@@ -18,6 +18,8 @@ const cases = [
     ['schedules', '', 820],
     ['schedules', '', 1440],
     ['operator-review', '?page=overview', 820],
+    ['module-panel', '', 390],
+    ['module-panel', '', 1440],
     ['shared-forms', '', 1440],
     ['shared-forms', '', 390],
     ['guided-authoring', '', 1440],
@@ -45,6 +47,11 @@ const readableText = {
 };
 const minimumTextWidth = 80;
 const maximumTextLines = 4;
+
+/** Panes that must hold their own content: an unbroken value can push controls out of view without page overflow. */
+const containedPanels = {
+    'module-panel': '.module-panel',
+};
 
 const output = join(root, 'artifacts', 'visual-accessibility');
 const session = await startVisualBrowser(output);
@@ -138,6 +145,17 @@ try {
         });
       })()`);
             if (squeezed.length) problems.push(`${key}: unreadable text: ${squeezed.join('; ')}`);
+        }
+        const container = containedPanels[page];
+        if (container) {
+            const spill = await evaluate(`(() => {
+        const panel = document.querySelector(${JSON.stringify(container)});
+        if (!panel) return 'nothing matched';
+        const edge = Math.min(panel.getBoundingClientRect().right, document.documentElement.clientWidth);
+        const widest = Math.max(...[...panel.querySelectorAll('*')].map(element => element.getBoundingClientRect().right));
+        return widest <= edge + 1 ? '' : 'content ends ' + Math.round(widest - edge) + 'px past the pane';
+      })()`);
+            if (spill) problems.push(`${key}: ${spill}`);
         }
         await evaluate(axeSource);
         const violations =
