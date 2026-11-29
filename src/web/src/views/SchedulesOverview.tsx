@@ -1,4 +1,5 @@
 import { DataTable } from '../components/DataTable';
+import './schedulesOverview.css';
 import { ContextLink } from '../components/ContextLink';
 import { useEffect, useMemo, useState } from 'react';
 import { hashFor } from '../routing';
@@ -49,7 +50,7 @@ export function SchedulesOverview({ configuredLogic, assets, owners = [], execut
       <section className="panel split-browse" aria-label={t('logic.tabSchedules')}>
         <PanelHeader title={t('schedules.heading')} count={overview.rows.length} />
         <p className="split-note">{t('schedules.intro')}</p>
-        <DataTable label={t('schedules.heading')}>
+        <DataTable label={t('schedules.heading')} className="schedules-table">
             <thead>
               <tr>
                 <th>{t('schedules.logic')}</th>

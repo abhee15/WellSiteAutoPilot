@@ -14,6 +14,10 @@ const cases = [
     ['adapter-operations', '?mode=examples', 390],
     ['operator-review', '', 1440],
     ['operator-review', '?page=overview', 390],
+    ['schedules', '', 390],
+    ['schedules', '', 820],
+    ['schedules', '', 1440],
+    ['operator-review', '?page=overview', 820],
     ['shared-forms', '', 1440],
     ['shared-forms', '', 390],
     ['guided-authoring', '', 1440],
@@ -30,6 +34,17 @@ const cases = [
 const fixtureRules = { 'heading-order': { enabled: false } };
 /** `${page}${query}@${width}` -> { rule, reason }[] for violations that are understood and tracked, never for new ones. */
 const knownViolations = {};
+
+/**
+ * Text that names a record must keep a readable box. A grid or table can squeeze it to one letter per line without
+ * any axe violation or page overflow, so it is measured. An empty match fails too: the check must see the text.
+ */
+const readableText = {
+    schedules: '.schedules-table td:first-child .action-link > span',
+    'operator-review?page=overview': '.attention-asset, .attention-what',
+};
+const minimumTextWidth = 80;
+const maximumTextLines = 4;
 
 const output = join(root, 'artifacts', 'visual-accessibility');
 const session = await startVisualBrowser(output);
@@ -109,6 +124,20 @@ try {
                 join(output, `guided-authoring-${view}-${width}.png`),
                 Buffer.from(screenshot.data, 'base64'),
             );
+        }
+        const selector = readableText[`${page}${query}`];
+        if (selector) {
+            const squeezed = await evaluate(`(() => {
+        const found = [...document.querySelectorAll(${JSON.stringify(selector)})];
+        if (!found.length) return ['nothing matched'];
+        return found.flatMap(element => {
+          const box = element.getBoundingClientRect();
+          const lines = box.height / parseFloat(getComputedStyle(element).lineHeight);
+          return box.width >= ${minimumTextWidth} && lines <= ${maximumTextLines + 0.5} ? []
+            : [element.textContent.trim() + ' is ' + Math.round(box.width) + 'px wide, ' + Math.round(lines) + ' lines'];
+        });
+      })()`);
+            if (squeezed.length) problems.push(`${key}: unreadable text: ${squeezed.join('; ')}`);
         }
         await evaluate(axeSource);
         const violations =
