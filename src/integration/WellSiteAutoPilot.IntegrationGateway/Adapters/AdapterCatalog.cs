@@ -49,7 +49,11 @@ public sealed class AdapterCatalog
     {
         var registrations = new AdapterRegistration[]
         {
-            new(Simulator, []),
+            new(Simulator, [])
+            {
+                Current = (request, services, token) => services.GetRequiredService<CurrentDataProviderRouter>()
+                    .GetCurrentAsync("simulator", request.ExternalId, request.Quantity, token)
+            },
             RegisterForeSite(),
             new(PetroVisorAdapter.Descriptor, []),
             RegisterCygNet(cygnet)
@@ -76,7 +80,10 @@ public sealed class AdapterCatalog
     private static AdapterRegistration RegisterCygNet(ICygNetClient? client)
     {
         var history = RegisteredHistoryReads.Register(CygNetAdapter.Describe(client), (request, services, token) =>
-            services.GetRequiredService<CygNetConnectionMeasurements>().ReadHistoryAsync(request, token));
+            services.GetRequiredService<CygNetConnectionMeasurements>().ReadHistoryAsync(request, token)) with
+        {
+            Current = (request, services, token) => new(services.GetRequiredService<CygNetConnectionMeasurements>().ReadAsync(request, token))
+        };
         var reads = history.Reads.ToList();
         if (client is ICygNetPointCatalogClient pointCatalog)
             reads.Add(AdapterReadRegistration.Create<CygNetPointCatalogRequest, CygNetPointCatalogResult>(
@@ -101,7 +108,10 @@ public sealed class AdapterCatalog
     private static AdapterRegistration RegisterForeSite()
     {
         var history = RegisteredHistoryReads.Register(ForeSiteAdapter.Descriptor, (request, services, token) =>
-            services.GetRequiredService<ForeSiteConnectionMeasurements>().ReadHistoryAsync(request, token));
+            services.GetRequiredService<ForeSiteConnectionMeasurements>().ReadHistoryAsync(request, token)) with
+        {
+            Current = (request, services, token) => new(services.GetRequiredService<ForeSiteConnectionMeasurements>().ReadAsync(request, token))
+        };
         var latestTest = AdapterReadRegistration.Create<LatestWellTestReadRequest, LatestWellTestResult>(
             ForeSiteWellTestReference.Latest, (request, invocation, services, token) =>
             {
@@ -143,6 +153,8 @@ public sealed class AdapterCatalog
     public IReadOnlyList<AdapterDescriptor> List() => _descriptors;
 
     public AdapterDescriptor? Find(string key) => _adapters.GetValueOrDefault(key)?.Descriptor;
+
+    internal AdapterRegistration? FindRegistration(string adapterKey) => _adapters.GetValueOrDefault(adapterKey);
 
     internal AdapterReadRegistration? FindRead(string adapterKey, string operationKey) =>
         _adapters.GetValueOrDefault(adapterKey)?.Reads.SingleOrDefault(read => read.Operation.Key == operationKey);
