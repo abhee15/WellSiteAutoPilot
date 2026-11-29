@@ -138,7 +138,7 @@ export function humanizeName(value: string): string {
 export type OutputEntry = { label: string; value: string };
 /** Output fields with their own presentation (readings, and the module's result collections), so the generic rows skip them. */
 const OUTPUT_KEYS_SHOWN_ELSEWHERE = new Set(['inputDiagnostics', 'inputObservations', 'outcomeCode', 'engineeringResults',
-  'recommendations', 'controlIntents', 'stateUpdates', 'alarmIntents']);
+  'recommendations', 'controlIntents', 'stateUpdates', 'alarmIntents', 'actionGroups']);
 const MAX_OUTPUT_ENTRIES = 20;
 const MAX_OUTPUT_VALUE = 200;
 /**
@@ -163,12 +163,20 @@ export function describeExecutionOutput(output?: string | null): OutputEntry[] {
   } catch { return []; }
 }
 
+/** Setpoints recommended to be applied together, with the values to restore if the set is undone. A held group has no rollback. */
+export type ActionGroupSummary = {
+  groupId: string; status: 'proposed' | 'held'; reason: string | null; reasonCode: string | null; failedInvariant: string | null;
+  members: Array<{ setpoint: string; suggestedValue: number; previousValue: number; unit: string | null; changed: boolean }>;
+  rollback: Array<{ setpoint: string; value: number; unit: string | null }>;
+};
+
 export type ResultSummary = {
   engineering: Array<{ id: string; assetId: string | null; quantity: string | null; value: number; unit: string | null }>;
   recommendations: Array<{ title: string; detail: string | null; assetId: string | null; value: number | null; unit: string | null }>;
   controlIntents: Array<{ command: string; assetId: string | null; value: number | null; unit: string | null; reasonCode: string | null }>;
   stateUpdates: OutputEntry[];
   alarmIntents: Array<{ alarmId: string; action: 'set' | 'clear'; source: string | null }>;
+  actionGroups: ActionGroupSummary[];
 };
 const MAX_RESULT_ITEMS = 64;
 const text = (value: unknown, maximum = 256): string | null =>
@@ -183,7 +191,7 @@ const records = (value: unknown): Array<Record<string, unknown>> => Array.isArra
  * shape yields nothing for that collection, and the raw output stays available under Technical details.
  */
 export function executionResultSummary(output?: string | null): ResultSummary {
-  const empty: ResultSummary = { engineering: [], recommendations: [], controlIntents: [], stateUpdates: [], alarmIntents: [] };
+  const empty: ResultSummary = { engineering: [], recommendations: [], controlIntents: [], stateUpdates: [], alarmIntents: [], actionGroups: [] };
   if (!output || output.length > 1048576) return empty;
   try {
     const parsed: unknown = JSON.parse(output);
@@ -215,6 +223,21 @@ export function executionResultSummary(output?: string | null): ResultSummary {
         const alarmId = text(item.alarmId, 128);
         return alarmId === null || (item.action !== 'set' && item.action !== 'clear') ? []
           : [{ alarmId, action: item.action, source: text(item.source, 128) }];
+      }),
+      actionGroups: records(body.actionGroups).flatMap(item => {
+        const groupId = text(item.groupId, 128);
+        if (groupId === null || (item.status !== 'proposed' && item.status !== 'held')) return [];
+        const members = records(item.members).flatMap(member => {
+          const setpoint = text(member.setpoint, 128); const suggestedValue = finite(member.suggestedValue); const previousValue = finite(member.previousValue);
+          return setpoint === null || suggestedValue === null || previousValue === null ? []
+            : [{ setpoint, suggestedValue, previousValue, unit: text(member.unit, 32), changed: member.changed === true }];
+        });
+        const rollback = records(item.rollback).flatMap(step => {
+          const setpoint = text(step.setpoint, 128); const value = finite(step.value);
+          return setpoint === null || value === null ? [] : [{ setpoint, value, unit: text(step.unit, 32) }];
+        });
+        return [{ groupId, status: item.status, reason: text(item.reason, 1024), reasonCode: text(item.reasonCode, 128),
+          failedInvariant: text(item.failedInvariant, 128), members, rollback }];
       }),
     };
   } catch { return empty; }

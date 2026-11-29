@@ -39,6 +39,20 @@ export interface RuleRecommendation {
   increment: number | null;
 }
 
+export interface RuleInvariant {
+  id: string;
+  expression: string;
+  reason: string;
+  outcomeCode: string;
+  reasonCode?: string;
+}
+
+/** Setpoints recommended to be applied together; a violated invariant holds the whole group. */
+export interface RuleGroup {
+  members: RuleRecommendation[];
+  invariants?: RuleInvariant[];
+}
+
 export interface RuleAlarm {
   id: string;
   action: 'set' | 'clear';
@@ -52,6 +66,7 @@ export interface RuleItem {
   outcomeCode: string;
   title: string | null;
   recommend: RuleRecommendation | null;
+  group?: RuleGroup;
   alarm?: RuleAlarm;
   /** Run state to store when this rule decides, by state name. */
   set?: Record<string, string>;
@@ -134,6 +149,28 @@ function recommendationOf(value: unknown): RuleRecommendation | null {
   };
 }
 
+function invariantOf(item: Record<string, unknown>): RuleInvariant {
+  return {
+    id: textOf(item.id),
+    expression: textOf(item.expression),
+    reason: textOf(item.reason),
+    outcomeCode: textOf(item.outcomeCode),
+    ...(typeof item.reasonCode === 'string' ? { reasonCode: item.reasonCode } : {}),
+  };
+}
+
+function groupOf(value: unknown): RuleGroup | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const item = value as Record<string, unknown>;
+  const members = listOf(item.members)
+    .map(recommendationOf)
+    .filter((member) => member !== null);
+  return {
+    members,
+    ...(Array.isArray(item.invariants) ? { invariants: listOf(item.invariants).map(invariantOf) } : {}),
+  };
+}
+
 function parameterOf(item: Record<string, unknown>): RuleParameter {
   const kind = parameterKinds.find((known) => known === item.kind);
   return {
@@ -180,6 +217,7 @@ function auditOf(item: Record<string, unknown>): RuleAudit {
 
 function ruleOf(item: Record<string, unknown>): RuleItem {
   const alarm = alarmOf(item.alarm);
+  const group = groupOf(item.group);
   const set =
     typeof item.set === 'object' && item.set !== null && !Array.isArray(item.set)
       ? Object.fromEntries(
@@ -194,6 +232,7 @@ function ruleOf(item: Record<string, unknown>): RuleItem {
     outcomeCode: textOf(item.outcomeCode),
     title: textOrNull(item.title),
     recommend: recommendationOf(item.recommend),
+    ...(group ? { group } : {}),
     ...(alarm ? { alarm } : {}),
     ...(set ? { set } : {}),
     ...(item.oncePer === 'day' ? { oncePer: 'day' as const } : {}),
@@ -365,6 +404,11 @@ export const blankRecommendation: RuleRecommendation = {
   increment: null,
 };
 
+export const maxGroupMembers = 8;
+
+/** Two blank setpoints, the smallest group the server accepts. */
+export const blankGroup = (): RuleGroup => ({ members: [blankRecommendation, blankRecommendation] });
+
 const outcomePattern = /^[A-Z][A-Z0-9_]{0,127}$/;
 const alarmPattern = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -387,6 +431,28 @@ const omit = <T extends object, K extends keyof T>(value: T, key: K): Omit<T, K>
   void dropped;
   return rest;
 };
+
+export function addInvariant(rule: RuleGroup, id: string): RuleGroup {
+  return { ...rule, invariants: [...(rule.invariants ?? []), { id, expression: '', reason: '', outcomeCode: '' }] };
+}
+
+export function updateInvariant(group: RuleGroup, index: number, patch: Partial<RuleInvariant>): RuleGroup {
+  return {
+    ...group,
+    invariants: (group.invariants ?? []).map((item, at) => (at === index ? { ...item, ...patch } : item)),
+  };
+}
+
+export function removeInvariant(group: RuleGroup, index: number): RuleGroup {
+  const invariants = (group.invariants ?? []).filter((_, at) => at !== index);
+  return invariants.length === 0 ? omit(group, 'invariants') : { ...group, invariants };
+}
+
+/** Names an invariant or its reason may read: everything a rule reads plus each member's proposed value. */
+export const groupNames = (names: string[], group: RuleGroup): string[] => [
+  ...names,
+  ...group.members.map((member) => member.setpoint).filter((name) => name !== ''),
+];
 
 const updateRuleAt = (model: RulesModel, index: number, rule: RuleItem): RulesModel => ({
   ...model,
@@ -439,6 +505,34 @@ export function namesBefore(model: RulesModel, inputNames: string[], calculation
   return [...inputNames, ...model.parameters.map((item) => item.id), ...calculations].filter((name) => name !== '');
 }
 
+function recommendationIncomplete(recommend: RuleRecommendation): boolean {
+  if (recommend.setpoint.trim() === '' || recommend.valueExpression.trim() === '') return true;
+  if (recommend.maximumChange != null && recommend.maximumChange <= 0 && !recommend.maximumChangeFrom) return true;
+  if ((recommend.maximumChange != null || recommend.maximumChangeFrom) && !recommend.currentValue) return true;
+  if (recommend.deadband != null && (recommend.deadband <= 0 || !recommend.currentValue)) return true;
+  return recommend.increment != null && recommend.increment <= 0;
+}
+
+/** Every member needs its current value, so the group can say what to restore. */
+function groupIncomplete(group: RuleGroup, names: Set<string>): boolean {
+  if (group.members.length < 2 || group.members.length > maxGroupMembers) return true;
+  const setpoints = new Set<string>();
+  for (const member of group.members) {
+    const setpoint = member.setpoint;
+    if (!identifier.test(setpoint) || reservedNames.has(setpoint.toLowerCase()) || names.has(setpoint)) return true;
+    if (setpoints.has(setpoint) || !member.currentValue || recommendationIncomplete(member)) return true;
+    setpoints.add(setpoint);
+  }
+  const ids = new Set<string>();
+  for (const item of group.invariants ?? []) {
+    if (!identifier.test(item.id) || ids.has(item.id)) return true;
+    ids.add(item.id);
+    if (item.expression.trim() === '' || item.reason.trim() === '' || !outcomePattern.test(item.outcomeCode))
+      return true;
+  }
+  return false;
+}
+
 /** What is missing before the logic can be saved. The server checks the expressions themselves. */
 export function logicIncomplete(model: RulesModel, takenNames: string[]): boolean {
   const names = new Set([...takenNames, ...model.parameters.map((item) => item.id)]);
@@ -452,12 +546,8 @@ export function logicIncomplete(model: RulesModel, takenNames: string[]): boolea
     if (!identifier.test(rule.id) || ruleIds.has(rule.id)) return true;
     ruleIds.add(rule.id);
     if (rule.when.trim() === '' || rule.reason.trim() === '' || !outcomePattern.test(rule.outcomeCode)) return true;
-    const recommend = rule.recommend;
-    if (recommend && (recommend.setpoint.trim() === '' || recommend.valueExpression.trim() === '')) return true;
-    if (recommend?.maximumChange != null && recommend.maximumChange <= 0 && !recommend.maximumChangeFrom) return true;
-    if ((recommend?.maximumChange != null || recommend?.maximumChangeFrom) && !recommend.currentValue) return true;
-    if (recommend?.deadband != null && (recommend.deadband <= 0 || !recommend.currentValue)) return true;
-    if (recommend?.increment != null && recommend.increment <= 0) return true;
+    if (rule.recommend && recommendationIncomplete(rule.recommend)) return true;
+    if (rule.group && groupIncomplete(rule.group, names)) return true;
     if (rule.alarm && !alarmPattern.test(rule.alarm.id)) return true;
   }
   const stateNames = new Set<string>();

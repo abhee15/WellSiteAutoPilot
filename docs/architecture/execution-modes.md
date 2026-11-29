@@ -133,10 +133,21 @@ Declarative rules (`calculations` and `rules`) can carry three more capabilities
   `alarm: {id, action: "set" | "clear"}` and a definition may list `clearAlarms`. These are recorded as `alarmIntents` in the
   run output and shown on the run as "Not sent - alarm writes are not enabled": the command seam carries setpoints only, so no
   alarm is ever written to ForeSite, whatever the mode.
+- **Action groups.** A rule may use group: {members, invariants} instead of ecommend to recommend 2-8 setpoints that are applied
+  together. Each member is a recommendation (with currentValue required) and its setpoint is a name that invariants read as the
+  proposed value, for example VFDMaxSPM - VFDMinSPM >= Window. Members that do not change (deadband, already at value or limits)
+  keep their current value in the check. If any invariant is false the whole group is held: the run takes the invariant's
+  outcomeCode, easonCode and rendered eason, and no member is emitted. Otherwise every changed member is emitted, never a
+  part of the group, and a failure while working out any member fails the whole run. The output records each group in
+  ctionGroups with its members, status (proposed or held), failed invariant and a **rollback plan**: the previous values
+  captured from the inputs, in reverse order. The run shows it as "Applied together" with the rollback values. Diagnostics
+  cover an unknown or duplicate setpoint, a setpoint that clashes with another name, a missing current value, mixing commands,
+  a rule with both ecommend and group, and an invariant or reason that names something unknown.
 
 ## Known limits
 
 - Alarm intents are evidence only until a provider alarm command exists; they never pass the autonomy gate.
+- Rollback plans are evidence only: nothing restores the values, and the autonomy gate still decides each member's control intent separately, so a group is not applied atomically downstream. The rules preview trace shows group and invariant steps but not the group result.
 - Run state is single-asset and `oncePer` uses the UTC day, not a site time zone.
 - `control.manage` is deployment-wide and held by the protected Admin role; other roles opt in through the role catalog. It is not
   yet scoped to Assets or configurations.

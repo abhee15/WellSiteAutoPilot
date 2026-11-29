@@ -7,19 +7,25 @@ import { CollapsibleSection, Section } from '../components/Section';
 import { t } from '../localization';
 import {
   addCalculation,
+  addInvariant,
   addRule,
+  blankGroup,
   blankRecommendation,
   functionNames,
+  groupNames,
+  maxGroupMembers,
   moveRule,
   namesBefore,
   removeCalculation,
+  removeInvariant,
   removeRule,
   setRuleState,
   stateKindsOf,
   updateCalculation,
+  updateInvariant,
   updateRule,
 } from './rulesModel';
-import type { RuleAlarm, RuleItem, RuleRecommendation, RulesModel } from './rulesModel';
+import type { RuleAlarm, RuleGroup, RuleItem, RuleRecommendation, RulesModel } from './rulesModel';
 import type { AdapterCommandResponse } from '../api/generated/v1/types.gen';
 import { checkExpression } from './expressionCheck';
 import type { ExpressionIssue, ExpressionKind } from './expressionCheck';
@@ -395,6 +401,121 @@ export function AlarmFields({
   );
 }
 
+/** Setpoints applied together: every member is recommended, or none is when an invariant on the proposed values fails. */
+function GroupFields({
+  group,
+  names,
+  state,
+  commands,
+  onChange,
+}: {
+  group: RuleGroup;
+  names: string[];
+  state: StateKinds;
+  commands: AdapterCommandResponse[];
+  onChange: (next: RuleGroup) => void;
+}) {
+  const invariantNames = groupNames(names, group);
+  const members = group.members;
+  const code = (value: string) => value.toUpperCase().replace(/ /g, '_');
+  return (
+    <>
+      <p className="authoring-result-line">{t('flow.groupGuide')}</p>
+      <ul className="authoring-flow-inputs">
+        {members.map((member, index) => (
+          <li key={index} className="authoring-flow-input">
+            <div className="authoring-card-head">
+              <span className="authoring-tag">{t('flow.tagGroupMember')}</span>
+              <strong>{member.setpoint}</strong>
+              <ActionButton
+                label={t('flow.removeGroupMember')}
+                icon={Trash2}
+                iconOnly
+                variant="quiet"
+                disabled={members.length <= 2}
+                onClick={() => onChange({ ...group, members: members.filter((_, at) => at !== index) })}
+              />
+            </div>
+            <RecommendationFields
+              recommend={member}
+              names={names}
+              state={state}
+              commands={commands}
+              onChange={(next) =>
+                onChange({ ...group, members: members.map((item, at) => (at === index ? next : item)) })
+              }
+            />
+          </li>
+        ))}
+      </ul>
+      <ActionButton
+        label={t('flow.addGroupMember')}
+        variant="quiet"
+        disabled={members.length >= maxGroupMembers}
+        onClick={() => onChange({ ...group, members: [...members, blankRecommendation] })}
+      />
+      {(group.invariants ?? []).length > 0 && (
+        <ul className="authoring-flow-inputs">
+          {(group.invariants ?? []).map((item, index) => (
+            <li key={index} className="authoring-flow-input">
+              <div className="authoring-card-head">
+                <span className="authoring-tag">{t('flow.tagInvariant')}</span>
+                <strong>{item.id}</strong>
+                <ActionButton
+                  label={t('flow.removeInvariant')}
+                  icon={Trash2}
+                  iconOnly
+                  variant="quiet"
+                  onClick={() => onChange(removeInvariant(group, index))}
+                />
+              </div>
+              <ExpressionField
+                label={t('flow.invariantMustHold')}
+                value={item.expression}
+                names={invariantNames}
+                state={state}
+                expect="boolean"
+                onChange={(next) => onChange(updateInvariant(group, index, { expression: next }))}
+              />
+              <div className="authoring-card-body">
+                <TextField
+                  label={t('flow.reason')}
+                  helper={t('flow.reasonHelp')}
+                  value={item.reason}
+                  maxLength={500}
+                  onChange={(event) => onChange(updateInvariant(group, index, { reason: event.target.value }))}
+                />
+                <TextField
+                  label={t('flow.reasonCode')}
+                  value={item.reasonCode ?? ''}
+                  maxLength={128}
+                  onChange={(event) =>
+                    onChange(updateInvariant(group, index, { reasonCode: code(event.target.value) || undefined }))
+                  }
+                />
+                <TextField
+                  label={t('flow.outcomeCode')}
+                  value={item.outcomeCode}
+                  maxLength={128}
+                  onChange={(event) =>
+                    onChange(updateInvariant(group, index, { outcomeCode: code(event.target.value) }))
+                  }
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <AddByName
+        label={t('flow.parameterName')}
+        action={t('flow.addInvariant')}
+        onAdd={(name) => onChange(addInvariant(group, name))}
+      />
+      <p className="authoring-result-line">{t('flow.groupRollbackNote')}</p>
+    </>
+  );
+}
+
 function ruleSentence(item: RuleItem): string {
   const reason = item.reason ? ' - ' + item.reason : '';
   return item.when ? t('flow.ruleSentence', { when: item.when }) + reason : t('flow.ruleIncomplete');
@@ -527,9 +648,35 @@ export function RulesEditor({
                   label={t('flow.recommendSetpoint')}
                   checked={item.recommend !== null}
                   onChange={(event) =>
-                    onChange(updateRule(rules, index, { recommend: event.target.checked ? blankRecommendation : null }))
+                    onChange(
+                      updateRule(rules, index, {
+                        recommend: event.target.checked ? blankRecommendation : null,
+                        group: undefined,
+                      }),
+                    )
                   }
                 />
+                <CheckboxField
+                  label={t('flow.recommendGroup')}
+                  checked={item.group !== undefined}
+                  onChange={(event) =>
+                    onChange(
+                      updateRule(rules, index, {
+                        recommend: null,
+                        group: event.target.checked ? blankGroup() : undefined,
+                      }),
+                    )
+                  }
+                />
+                {item.group && (
+                  <GroupFields
+                    group={item.group}
+                    names={names}
+                    state={state}
+                    commands={commands}
+                    onChange={(next) => onChange(updateRule(rules, index, { group: next }))}
+                  />
+                )}
                 {item.recommend && (
                   <RecommendationFields
                     recommend={item.recommend}

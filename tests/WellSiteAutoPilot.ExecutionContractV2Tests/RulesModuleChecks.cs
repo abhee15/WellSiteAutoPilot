@@ -99,7 +99,7 @@ internal static class RulesModuleChecks
             new("speed", asset, "CurrentSpeed", speed, "spm", now.AddMinutes(-5), "Good", "fixture")
         ]);
 
-    private static byte[] Pack(LogicModuleManifest manifest, string definition)
+    internal static byte[] Pack(LogicModuleManifest manifest, string definition)
     {
         using var bytes = new MemoryStream();
         using (var archive = new ZipArchive(bytes, ZipArchiveMode.Create, leaveOpen: true))

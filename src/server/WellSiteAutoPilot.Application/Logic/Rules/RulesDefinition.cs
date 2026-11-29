@@ -64,7 +64,36 @@ public sealed record RulesRule(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReasonCode = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RulesAlarm? Alarm = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? Set = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? OncePer = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? OncePer = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RulesActionGroup? Group = null)
+{
+    /// <summary>The setpoint changes the rule proposes: the one Recommend, or every member of the Group.</summary>
+    [JsonIgnore] public IReadOnlyList<RulesRecommendation> Recommendations => Group?.Members ?? (Recommend is null ? [] : [Recommend]);
+}
+
+/// <summary>
+/// A condition every proposed set of values must meet: Expression is true or false over the inputs, settings, calculations and
+/// the proposed value of each member, named by its setpoint. When it is false the whole group is held with the outcome, the
+/// templated reason and the optional reason code of the invariant.
+/// </summary>
+public sealed record RulesInvariant(
+    string Id,
+    string Expression,
+    string Reason,
+    string OutcomeCode,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReasonCode = null);
+
+/// <summary>
+/// Setpoints a rule changes together, all or none. Each member is held inside its own limits and needs the current value,
+/// which a rollback plan records. The Invariants are checked on the values that would result, including members that stay as they are.
+/// </summary>
+public sealed record RulesActionGroup(
+    IReadOnlyList<RulesRecommendation> Members,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<RulesInvariant>? Invariants = null)
+{
+    public const int MinimumMembers = 2;
+    public const int MaximumMembers = 8;
+}
 
 /// <summary>
 /// An alarm a rule or audit asks to raise or clear. It is only an intent shown with the run; nothing is written to the alarm system.

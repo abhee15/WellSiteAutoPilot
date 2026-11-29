@@ -25,6 +25,36 @@ public sealed record RulesAuditResult(string Id, bool Passed, IReadOnlyList<stri
 /// <summary>An alarm the run asks to raise or clear. Evidence only: nothing is written to an alarm system.</summary>
 public sealed record RulesAlarmIntent(string Id, string Action, string Source);
 
+/// <summary>One setpoint of an action group: what the rule asked for, the value after its limits, and the value it had before, which a rollback restores.</summary>
+public sealed record RulesGroupMember(
+    string Setpoint,
+    decimal RequestedValue,
+    decimal SuggestedValue,
+    decimal PreviousValue,
+    string? Unit,
+    bool Limited,
+    bool Changed,
+    string? Command);
+
+/// <summary>A step of a rollback plan: the value a setpoint had before the group changed it.</summary>
+public sealed record RulesRollbackStep(string Setpoint, decimal Value, string? Unit);
+
+/// <summary>
+/// The setpoints a rule changes together. Status is "proposed", with a rollback plan that restores the changed members in
+/// reverse order, or "held", when the invariant FailedInvariant was not met and nothing is proposed. Evidence only: no
+/// rollback is ever run by the engine.
+/// </summary>
+public sealed record RulesGroupResult(
+    string RuleId,
+    string Status,
+    IReadOnlyList<RulesGroupMember> Members,
+    IReadOnlyList<RulesRollbackStep> Rollback,
+    string? FailedInvariant)
+{
+    public const string ProposedStatus = "proposed";
+    public const string HeldStatus = "held";
+}
+
 /// <summary>What a run may know beyond its inputs: when it evaluates, and the state the last completed run left for this logic and asset.</summary>
 public sealed record RulesRunContext(DateTimeOffset EvaluationTimeUtc, IReadOnlyDictionary<string, string>? PreviousState = null);
 
@@ -39,7 +69,8 @@ public sealed record RulesRunResult(
     string? ReasonCode = null,
     IReadOnlyList<RulesAuditResult>? Audits = null,
     IReadOnlyList<RulesAlarmIntent>? AlarmIntents = null,
-    IReadOnlyDictionary<string, string>? State = null);
+    IReadOnlyDictionary<string, string>? State = null,
+    RulesGroupResult? Group = null);
 
 /// <summary>Checks a definition against the module's inputs, and runs it. Pure: no I/O, no clock, no randomness.</summary>
 public static class RulesEngine
@@ -149,6 +180,12 @@ public static class RulesEngine
             if (rule.Title is { Length: > 160 })
                 issues.Add(new("RULES_TITLE_TOO_LONG", path + ".title", "The title is too long."));
             if (rule.Recommend is { } recommend) ValidateRecommendation(recommend, scope, path + ".recommend", issues);
+            if (rule.Group is { } group)
+            {
+                if (rule.Recommend is not null)
+                    issues.Add(new("RULES_GROUP_RECOMMEND_CONFLICT", path + ".group", "A rule recommends one setpoint or a group of setpoints, not both."));
+                ValidateGroup(group, scope, path + ".group", issues);
+            }
             if (rule.Alarm is { } alarm) ValidateAlarm(alarm, path + ".alarm", issues);
             if (rule.OncePer is not (null or RulesDefinition.DayGuard))
                 issues.Add(new("RULES_ONCE_PER_INVALID", path + ".oncePer", "A rule can run once per \"day\" (UTC), the only guard today."));
@@ -393,6 +430,70 @@ public static class RulesEngine
         }
     }
 
+    private static void ValidateGroup(RulesActionGroup group, RuleScope scope, string path, List<RulesIssue> issues)
+    {
+        if (group.Members is not { Count: >= RulesActionGroup.MinimumMembers and <= RulesActionGroup.MaximumMembers } members)
+        {
+            issues.Add(new("RULES_GROUP_SIZE", path + ".members",
+                $"A group changes {RulesActionGroup.MinimumMembers} to {RulesActionGroup.MaximumMembers} setpoints together."));
+            members = group.Members ?? [];
+        }
+
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        for (var i = 0; i < members.Count; i++)
+        {
+            var member = members[i];
+            var memberPath = $"{path}.members[{i}]";
+            ValidateRecommendation(member, scope, memberPath, issues);
+            var setpoint = member.Setpoint?.Trim() ?? string.Empty;
+            if (setpoint.Length > 0)
+            {
+                if (!IsIdentifier(setpoint))
+                    issues.Add(new("RULES_GROUP_SETPOINT_INVALID", memberPath + ".setpoint",
+                        "A grouped setpoint is letters, digits and underscores, and starts with a letter, so an invariant can name it."));
+                else if (!names.Add(setpoint))
+                    issues.Add(new("RULES_GROUP_SETPOINT_DUPLICATE", memberPath + ".setpoint", "A setpoint can be in a group once."));
+                else if (scope.Kinds.ContainsKey(setpoint) || RuleEvaluator.FunctionNames.Contains(setpoint, StringComparer.OrdinalIgnoreCase))
+                    issues.Add(new("RULES_GROUP_SETPOINT_INVALID", memberPath + ".setpoint",
+                        $"'{setpoint}' is also the name of an input, setting or calculation. Give the input another name so an invariant can tell them apart."));
+            }
+
+            if (string.IsNullOrWhiteSpace(member.CurrentValue) &&
+                !issues.Any(issue => issue.Path == memberPath + ".currentValue" && issue.Code == "RULES_CURRENT_VALUE_REQUIRED"))
+                issues.Add(new("RULES_CURRENT_VALUE_REQUIRED", memberPath + ".currentValue",
+                    "A grouped setpoint needs the current value, which its rollback restores."));
+        }
+
+        if (members.Count(member => !string.IsNullOrWhiteSpace(member.Command)) is > 0 and var commands && commands != members.Count)
+            issues.Add(new("RULES_GROUP_COMMAND_MIXED", path + ".members", "Every setpoint of a group sends a command, or none does."));
+
+        var invariants = group.Invariants ?? [];
+        if (invariants.Count > RulesDefinition.MaximumItems)
+            issues.Add(new("RULES_TOO_MANY_ITEMS", path + ".invariants", "A group may have at most 32 invariants."));
+        var proposed = new Dictionary<string, RuleValueKind>(scope.Kinds, StringComparer.Ordinal);
+        foreach (var name in names) proposed.TryAdd(name, RuleValueKind.Number);
+        var invariantScope = new RuleScope(proposed, scope.Optional, scope.Enums, scope.State);
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        for (var i = 0; i < invariants.Count; i++)
+        {
+            var invariant = invariants[i];
+            var invariantPath = $"{path}.invariants[{i}]";
+            if (!IsIdentifier(invariant.Id) || !ids.Add(invariant.Id))
+                issues.Add(new("RULES_ID_INVALID", invariantPath, "An invariant needs a unique name of letters, digits and underscores."));
+            var kind = Check(invariant.Expression, invariantScope, invariantPath + ".expression", issues);
+            if (kind is { } found && found != RuleValueKind.Boolean)
+                issues.Add(new("RULE_EXPRESSION_TYPE", invariantPath + ".expression", "A condition must be true or false.", 0, invariant.Expression.Length));
+            if (string.IsNullOrWhiteSpace(invariant.Reason) || invariant.Reason.Length > MaximumReasonLength)
+                issues.Add(new("RULES_REASON_REQUIRED", invariantPath + ".reason", "Every invariant needs a reason of up to 500 characters."));
+            else
+                ValidateTemplate(invariant.Reason, proposed, invariantPath + ".reason", issues);
+            if (invariant.ReasonCode is not null && !IsOutcomeCode(invariant.ReasonCode))
+                issues.Add(new("RULES_REASON_CODE_INVALID", invariantPath + ".reasonCode", "The reason code is upper case letters, digits and underscores."));
+            if (!IsOutcomeCode(invariant.OutcomeCode))
+                issues.Add(new("RULES_OUTCOME_INVALID", invariantPath + ".outcomeCode", "The outcome code is upper case letters, digits and underscores."));
+        }
+    }
+
     private static void ValidateRecommendation(RulesRecommendation recommend, RuleScope scope,
         string path, List<RulesIssue> issues)
     {
@@ -506,6 +607,14 @@ public static class RulesEngine
 
             var reason = RuleTemplate.Render(rule.Reason, values, MaximumReasonLength);
             var proposal = rule.Recommend is { } recommend ? Propose(recommend, reason, rule.ReasonCode, values, trace) : null;
+            var decision = rule.Group is { } actionGroup ? DecideGroup(rule, actionGroup, values, trace) : null;
+            if (decision?.Failed is { } breach)
+            {
+                // A held group proposes nothing, so the rule neither decides for the day nor changes state or alarms.
+                return new(breach.OutcomeCode, rule.Id, rule.Title, null, calculated, trace, decision.HoldReason, breach.ReasonCode, audits,
+                    Intents(definition, []), Carry(definition, previous, new Dictionary<string, string>()), decision.Result);
+            }
+
             foreach (var (name, expression) in rule.Set ?? new Dictionary<string, string>())
             {
                 var stored = FormatState(RuleEvaluator.Evaluate(RuleExpressionParser.Parse(expression), values));
@@ -515,7 +624,7 @@ public static class RulesEngine
 
             var alarms = rule.Alarm is { } alarm ? new[] { new RulesAlarmIntent(alarm.Id, alarm.Action, "rule:" + rule.Id) } : [];
             return new(rule.OutcomeCode, rule.Id, rule.Title, proposal, calculated, trace, reason, rule.ReasonCode, audits,
-                Intents(definition, alarms), Carry(definition, previous, updates));
+                Intents(definition, alarms), Carry(definition, previous, updates), decision?.Result);
         }
 
         return new(RulesDefinition.NoMatchOutcome, null, null, null, calculated, trace, null, null, audits,
@@ -666,6 +775,67 @@ public static class RulesEngine
     private static RulesProposal? Propose(RulesRecommendation recommend, string reason, string? reasonCode,
         Dictionary<string, RuleValue> values, List<RulesTraceStep> trace)
     {
+        var resolved = Resolve(recommend, values, trace);
+        return resolved.Changed
+            ? new(recommend.Setpoint, resolved.Requested, resolved.Value, recommend.Unit, resolved.Limited, reason,
+                string.IsNullOrWhiteSpace(recommend.Command) ? null : recommend.Command.Trim(), reasonCode)
+            : null;
+    }
+
+    private sealed record ResolvedValue(decimal Requested, decimal Value, bool Limited, bool Changed);
+
+    private sealed record GroupDecision(RulesGroupResult? Result, RulesInvariant? Failed, string? HoldReason);
+
+    /// <summary>
+    /// Works out every member of a group and checks the invariants on the values that would result, so the group is proposed
+    /// whole or held whole. A member that stays as it is keeps its current value in those checks. When no member changes
+    /// there is nothing to propose and no invariant is checked. Any failure while working a member fails the run, never a partial group.
+    /// </summary>
+    private static GroupDecision DecideGroup(RulesRule rule, RulesActionGroup group, Dictionary<string, RuleValue> values,
+        List<RulesTraceStep> trace)
+    {
+        var members = new List<RulesGroupMember>(group.Members.Count);
+        var proposed = new Dictionary<string, RuleValue>(values, StringComparer.Ordinal);
+        foreach (var member in group.Members)
+        {
+            var setpoint = member.Setpoint.Trim();
+            var previous = Named(values, member.CurrentValue!);
+            var resolved = Resolve(member, values, trace);
+            var value = resolved.Changed ? resolved.Value : previous;
+            proposed[setpoint] = RuleValue.OfNumber(value);
+            members.Add(new(setpoint, resolved.Requested, value, previous, member.Unit, resolved.Limited, resolved.Changed,
+                string.IsNullOrWhiteSpace(member.Command) ? null : member.Command.Trim()));
+        }
+
+        if (!members.Any(member => member.Changed))
+        {
+            trace.Add(new("group", rule.Id, "every setpoint already holds its value, so no change is proposed"));
+            return new(null, null, null);
+        }
+
+        RulesInvariant? failed = null;
+        foreach (var invariant in group.Invariants ?? [])
+        {
+            var holds = RuleEvaluator.Evaluate(RuleExpressionParser.Parse(invariant.Expression), proposed).Boolean;
+            trace.Add(new("invariant", invariant.Id, holds ? "holds" : "violated"));
+            if (!holds) failed ??= invariant;
+        }
+
+        if (failed is not null)
+        {
+            trace.Add(new("group", rule.Id, "held, " + failed.Id + " is not met"));
+            return new(new(rule.Id, RulesGroupResult.HeldStatus, members, [], failed.Id), failed,
+                RuleTemplate.Render(failed.Reason, proposed, MaximumReasonLength));
+        }
+
+        trace.Add(new("group", rule.Id, "proposed " + members.Count(member => member.Changed) + " of " + members.Count + " setpoints together"));
+        var rollback = members.Where(member => member.Changed).Reverse()
+            .Select(member => new RulesRollbackStep(member.Setpoint, member.PreviousValue, member.Unit)).ToArray();
+        return new(new(rule.Id, RulesGroupResult.ProposedStatus, members, rollback, null), null, null);
+    }
+
+    private static ResolvedValue Resolve(RulesRecommendation recommend, Dictionary<string, RuleValue> values, List<RulesTraceStep> trace)
+    {
         var requested = RuleEvaluator.Evaluate(RuleExpressionParser.Parse(recommend.ValueExpression), values).Number;
         var value = requested;
         var maximumChange = Limit(recommend.MaximumChangeFrom, recommend.MaximumChange, values);
@@ -696,24 +866,23 @@ public static class RulesEngine
             Math.Abs(value - Named(values, recommend.CurrentValue)) > step)
         {
             trace.Add(new("setpoint", recommend.Setpoint, "the limits and the largest change cannot both hold, so no change is proposed"));
-            return null;
+            return new(requested, value, value != requested, false);
         }
         var limited = value != requested;
         trace.Add(new("limit", recommend.Setpoint, limited ? "held to the limits" : "within the limits"));
         if (recommend.Deadband is { } deadband && Math.Abs(value - Named(values, recommend.CurrentValue!)) < deadband)
         {
             trace.Add(new("setpoint", recommend.Setpoint, "within the deadband of " + deadband.ToString(CultureInfo.InvariantCulture) + ", no change proposed"));
-            return null;
+            return new(requested, value, limited, false);
         }
 
         if (!string.IsNullOrWhiteSpace(recommend.CurrentValue) && Named(values, recommend.CurrentValue) == value)
         {
             trace.Add(new("setpoint", recommend.Setpoint, "already at " + value.ToString(CultureInfo.InvariantCulture) + ", no change proposed"));
-            return null;
+            return new(requested, value, limited, false);
         }
 
-        return new(recommend.Setpoint, requested, value, recommend.Unit, limited, reason,
-            string.IsNullOrWhiteSpace(recommend.Command) ? null : recommend.Command.Trim(), reasonCode);
+        return new(requested, value, limited, true);
     }
 
     private static decimal? Limit(string? name, decimal? fixedValue, Dictionary<string, RuleValue> values) =>

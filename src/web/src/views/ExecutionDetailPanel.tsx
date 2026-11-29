@@ -166,7 +166,7 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
   const observations = executionInputObservations(detail.outputJson);
   const resultRows = describeExecutionOutput(detail.outputJson);
   const result = executionResultSummary(detail.outputJson);
-  const hasOtherOutputs = result.recommendations.length + result.controlIntents.length + result.stateUpdates.length + result.alarmIntents.length > 0;
+  const hasOtherOutputs = result.recommendations.length + result.controlIntents.length + result.stateUpdates.length + result.alarmIntents.length + result.actionGroups.length > 0;
   const quantity = (value: number | null, unit: string | null) => value === null ? null
     : new Intl.NumberFormat(undefined, { maximumSignificantDigits: 17 }).format(value) + (unit ? ` ${unit}` : '');
   const linkedLogic = Boolean(detail.logicInstanceId && context.logicName);
@@ -307,6 +307,17 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
         </li>)}</ul>
         <p className="run-result-note">{t('execution.alarmIntentsNotSent')}</p>
       </section>}
+      {result.actionGroups.map(group => <section key={group.groupId} className="run-section" aria-label={t('execution.actionGroup', { group: group.groupId })}>
+        <h4>{t(group.status === 'held' ? 'execution.actionGroupHeld' : 'execution.actionGroupApplied', { group: group.groupId })}</h4>
+        <ul>{group.members.map(member => <li key={member.setpoint}>
+          <strong>{member.setpoint}</strong> · {member.changed ? t('execution.actionGroupChange', { from: member.previousValue, to: member.suggestedValue, unit: member.unit ?? '' }) : t('execution.actionGroupUnchanged', { value: member.previousValue, unit: member.unit ?? '' })}
+        </li>)}</ul>
+        {group.reason && <div className="run-result-note" title={group.reasonCode ?? undefined}>{t('execution.intentReason', { reason: group.reason })}</div>}
+        {group.rollback.length > 0 && <>
+          <div className="run-result-note">{t('execution.actionGroupRollback')}</div>
+          <ul>{group.rollback.map(step => <li key={step.setpoint}><strong>{step.setpoint}</strong> · {t('execution.actionGroupRestore', { value: step.value, unit: step.unit ?? '' })}</li>)}</ul>
+        </>}
+      </section>)}
       {result.stateUpdates.length > 0 && <section className="run-section" aria-label={t('execution.stateUpdates')}>
         <h4>{t('execution.stateUpdates')}</h4>
         <dl className="detail-facts">{result.stateUpdates.map(row => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}</dl>
