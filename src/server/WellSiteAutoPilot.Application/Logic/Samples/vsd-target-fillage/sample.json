@@ -1,27 +1,29 @@
 {
   "id": "vsd-target-fillage",
   "title": "Target fillage - speed window (VFD)",
-  "summary": "Keeps a rod-pumped well's pump fillage near its target by trimming the VFD minimum and maximum speed, one small step per run. It first checks yesterday's cycles and run time, repairs a speed window that is too narrow or below its limit, and then lowers the minimum or maximum speed depending on whether fillage and speed are above or below target.",
+  "summary": "Keeps a rod-pumped well's pump fillage near its target by trimming the VFD minimum and maximum speed, one small step per run. It first checks yesterday's cycles and run time (each can be switched on, and may lower the maximum speed once a day), repairs a speed window that is too narrow or below its limit, and then lowers the minimum or maximum speed depending on whether fillage and speed are above or below target. When the minimum speed is already at its limit and fillage is still low, it sends the minimum fillage setpoint and records the minimum fillage alarm.",
   "adapterKey": "foresite",
   "category": "Rod pump optimisation",
   "tags": ["VFD", "pump fillage", "speed window", "rod pump"],
   "showcases": [
-    "Averages of recent history as inputs",
-    "Adjustable settings with limits and defaults",
+    "Averages of recent history as inputs, over a window length chosen in a setting",
+    "A history average that leaves out stopped-pump zero readings",
+    "Optional inputs: yesterday's cycles and run time are only needed when their check is on",
+    "On/off switches and limits that apply only when switched on",
+    "A cross-setting constraint on the speed floor and span",
     "Calculations built from inputs and settings",
     "Ordered rules where the first match wins",
     "Setpoint recommendations kept inside a limit",
+    "Reasons that quote the live numbers, each with a stable reason code",
+    "A once-a-day guard on the cycles and run time speed reductions",
+    "An alarm intent for the minimum fillage case, cleared on every other run",
     "Hold and no-change outcomes with reasons",
     "Saved scenarios that check every branch"
   ],
   "limitations": [
     "It cannot write the new speeds to ForeSite yet, so it only recommends changes; it does not apply them on its own.",
-    "It does not raise or clear the minimum fillage alarm that the original raised.",
-    "The averaging window is fixed at six hours and cannot be set per well.",
-    "Yesterday's cycles and run time must always be available, even when their checks are switched off.",
-    "Switches are entered as 0 or 1 and a disabled limit as -1, because settings have no on/off or optional type yet.",
-    "It has no memory between runs, so the cycle and run time checks can lower the maximum speed on every run in a day. Schedule it once a day.",
-    "Reasons are fixed text; they do not quote the live numbers.",
+    "The minimum fillage alarm is recorded with the run as an intent; no alarm is written to ForeSite.",
+    "It changes one setpoint per run and cannot check the minimum and maximum speed together as a group.",
     "The default settings are examples, not values from a real well. Replace them before use."
   ]
 }

@@ -1,21 +1,28 @@
 {
   "parameters": [
+    { "id": "AvgWindowMinutes", "unit": "min", "default": 360, "minimum": 60, "maximum": 1440, "assignable": true },
     { "id": "MinSpmReduceStep", "unit": "SPM", "default": 0.1, "minimum": 0.1, "maximum": 1, "assignable": true },
     { "id": "MaxSpmReduceStep", "unit": "SPM", "default": 0.2, "minimum": 0.1, "maximum": 1, "assignable": true },
     { "id": "AbsMinSpmLimit", "unit": "SPM", "default": 3, "minimum": 0, "maximum": 30, "assignable": true },
     { "id": "MinFillageSp", "unit": "%", "default": 30, "minimum": 0, "maximum": 100, "assignable": true },
     { "id": "MinMaxSpan", "unit": "SPM", "default": 1, "minimum": 0, "maximum": 30, "assignable": true },
-    { "id": "CyclesAllowed", "unit": "count", "default": -1, "minimum": -1, "maximum": 100000, "assignable": true },
-    { "id": "CyclesAllowedToggle", "unit": null, "default": 0, "minimum": 0, "maximum": 1, "assignable": true },
-    { "id": "MinRuntimeAllowed", "unit": "h", "default": -1, "minimum": -1, "maximum": 24, "assignable": true },
-    { "id": "MinRuntimeToggle", "unit": null, "default": 0, "minimum": 0, "maximum": 1, "assignable": true }
+    { "id": "CyclesCheckOn", "kind": "bool", "unit": null, "default": 0, "minimum": null, "maximum": null, "assignable": true },
+    { "id": "CyclesAllowed", "unit": "count", "default": 10, "minimum": 0, "maximum": 100000, "assignable": true },
+    { "id": "CyclesReduceMaxOn", "kind": "bool", "unit": null, "default": 0, "minimum": null, "maximum": null, "assignable": true },
+    { "id": "RuntimeCheckOn", "kind": "bool", "unit": null, "default": 0, "minimum": null, "maximum": null, "assignable": true },
+    { "id": "MinRuntimeAllowed", "unit": "h", "default": 20, "minimum": 0, "maximum": 24, "assignable": true },
+    { "id": "RuntimeReduceMaxOn", "kind": "bool", "unit": null, "default": 0, "minimum": null, "maximum": null, "assignable": true }
   ],
+  "constraints": [
+    "AbsMinSpmLimit + MinMaxSpan <= 30"
+  ],
+  "clearAlarms": [ "VSD_Minimum_Fillage" ],
   "calculations": [
     { "id": "TargetSpm", "expression": "round((MaxSpm + MinSpm) / 2, 2)", "unit": "SPM" },
     { "id": "SpanFloor", "expression": "MinSpm + MinMaxSpan", "unit": "SPM" },
-    { "id": "RuntimeHrs", "expression": "RunTimeYest / 3600", "unit": "h" },
-    { "id": "CyclesExceeded", "expression": "if(CyclesAllowed != -1 and CyclesYest > CyclesAllowed, 1, 0)", "unit": null },
-    { "id": "RuntimeShort", "expression": "if(MinRuntimeAllowed != -1 and RuntimeHrs < MinRuntimeAllowed, 1, 0)", "unit": null },
+    { "id": "RuntimeHrs", "expression": "if(hasValue(RunTimeYest), RunTimeYest / 3600, 0)", "unit": "h" },
+    { "id": "CyclesExceeded", "expression": "if(CyclesCheckOn and hasValue(CyclesYest) and CyclesYest > CyclesAllowed, 1, 0)", "unit": null },
+    { "id": "RuntimeShort", "expression": "if(RuntimeCheckOn and hasValue(RunTimeYest) and RuntimeHrs < MinRuntimeAllowed, 1, 0)", "unit": null },
     { "id": "MaxStepped", "expression": "round(MaxSpm - MaxSpmReduceStep, 2)", "unit": "SPM" },
     { "id": "MinStepped", "expression": "round(MinSpm - MinSpmReduceStep, 2)", "unit": "SPM" },
     { "id": "MaxReduceLowFillage", "expression": "if(MaxStepped - MinSpm >= MinMaxSpan, MaxStepped, SpanFloor)", "unit": "SPM" },
@@ -23,33 +30,75 @@
   ],
   "rules": [
     {
+      "id": "CyclesDataMissing",
+      "when": "CyclesCheckOn and not hasValue(CyclesYest)",
+      "reason": "The cycles check is on but yesterday's cycles are not available: the module stops rather than guess.",
+      "reasonCode": "CYCLES_YESTERDAY_MISSING",
+      "outcomeCode": "HOLD_CYCLES_DATA_MISSING",
+      "title": "Hold: cycles yesterday not available",
+      "recommend": null
+    },
+    {
       "id": "CyclesReduceMax",
-      "when": "CyclesExceeded == 1 and CyclesAllowedToggle == 1",
-      "reason": "Cycles yesterday exceeded the cycles allowed and the cycles toggle is on: reduce the VFD maximum speed by one step (never below minimum speed plus the span), then stop until the next run.",
+      "when": "CyclesExceeded == 1 and CyclesReduceMaxOn",
+      "oncePer": "day",
+      "reason": "Cycles yesterday ({CyclesYest}) exceeded the {CyclesAllowed} allowed and reducing the maximum is on: lower the VFD maximum speed from {MaxSpm} to {MaxStepped} SPM, never below {SpanFloor} SPM (minimum plus span), then stop until the next run. This is done once a day.",
+      "reasonCode": "CYCLES_OVER_ALLOWED",
       "outcomeCode": "REDUCE_MAX_CYCLES",
       "title": "Reduce VFD max speed: too many cycles",
       "recommend": { "setpoint": "VFDMaxSPM", "valueExpression": "MaxStepped", "unit": "SPM", "currentValue": "MaxSpm", "minimum": null, "maximum": null, "maximumChange": null, "minimumFrom": "SpanFloor", "command": "SET_VFD_MAX_SPM" }
     },
     {
+      "id": "CyclesAlreadyReduced",
+      "when": "CyclesExceeded == 1 and CyclesReduceMaxOn",
+      "reason": "Cycles yesterday ({CyclesYest}) exceeded the {CyclesAllowed} allowed, but the maximum speed was already reduced today: wait for tomorrow before reducing it again.",
+      "reasonCode": "CYCLES_ALREADY_REDUCED_TODAY",
+      "outcomeCode": "HOLD_CYCLES_ALREADY_REDUCED",
+      "title": "Hold: maximum already reduced today for cycles",
+      "recommend": null
+    },
+    {
       "id": "CyclesHold",
       "when": "CyclesExceeded == 1",
-      "reason": "Cycles yesterday exceeded the cycles allowed and the cycles toggle is off: the module does not continue.",
+      "reason": "Cycles yesterday ({CyclesYest}) exceeded the {CyclesAllowed} allowed and reducing the maximum is off: the module does not continue.",
+      "reasonCode": "CYCLES_OVER_ALLOWED",
       "outcomeCode": "HOLD_CYCLES_EXCEEDED",
       "title": "Hold: too many cycles",
       "recommend": null
     },
     {
+      "id": "RuntimeDataMissing",
+      "when": "RuntimeCheckOn and not hasValue(RunTimeYest)",
+      "reason": "The run time check is on but yesterday's run time is not available: the module stops rather than guess.",
+      "reasonCode": "RUNTIME_YESTERDAY_MISSING",
+      "outcomeCode": "HOLD_RUNTIME_DATA_MISSING",
+      "title": "Hold: run time yesterday not available",
+      "recommend": null
+    },
+    {
       "id": "RuntimeReduceMax",
-      "when": "RuntimeShort == 1 and MinRuntimeToggle == 1",
-      "reason": "Run time yesterday was below the minimum allowed and the run time toggle is on: reduce the VFD maximum speed by one step (never below minimum speed plus the span), then stop until the next run.",
+      "when": "RuntimeShort == 1 and RuntimeReduceMaxOn",
+      "oncePer": "day",
+      "reason": "Run time yesterday ({RuntimeHrs} h) was below the {MinRuntimeAllowed} h allowed and reducing the maximum is on: lower the VFD maximum speed from {MaxSpm} to {MaxStepped} SPM, never below {SpanFloor} SPM (minimum plus span), then stop until the next run. This is done once a day.",
+      "reasonCode": "RUNTIME_UNDER_ALLOWED",
       "outcomeCode": "REDUCE_MAX_RUNTIME",
       "title": "Reduce VFD max speed: run time too short",
       "recommend": { "setpoint": "VFDMaxSPM", "valueExpression": "MaxStepped", "unit": "SPM", "currentValue": "MaxSpm", "minimum": null, "maximum": null, "maximumChange": null, "minimumFrom": "SpanFloor", "command": "SET_VFD_MAX_SPM" }
     },
     {
+      "id": "RuntimeAlreadyReduced",
+      "when": "RuntimeShort == 1 and RuntimeReduceMaxOn",
+      "reason": "Run time yesterday ({RuntimeHrs} h) was below the {MinRuntimeAllowed} h allowed, but the maximum speed was already reduced today: wait for tomorrow before reducing it again.",
+      "reasonCode": "RUNTIME_ALREADY_REDUCED_TODAY",
+      "outcomeCode": "HOLD_RUNTIME_ALREADY_REDUCED",
+      "title": "Hold: maximum already reduced today for run time",
+      "recommend": null
+    },
+    {
       "id": "RuntimeHold",
       "when": "RuntimeShort == 1",
-      "reason": "Run time yesterday was below the minimum allowed and the run time toggle is off: the module does not continue.",
+      "reason": "Run time yesterday ({RuntimeHrs} h) was below the {MinRuntimeAllowed} h allowed and reducing the maximum is off: the module does not continue.",
+      "reasonCode": "RUNTIME_UNDER_ALLOWED",
       "outcomeCode": "HOLD_RUNTIME_SHORT",
       "title": "Hold: run time too short",
       "recommend": null
@@ -57,7 +106,8 @@
     {
       "id": "FixMinBelowAbsolute",
       "when": "MinSpm < AbsMinSpmLimit",
-      "reason": "The VFD minimum speed is below the absolute minimum limit: set it to the limit, then stop until the next run.",
+      "reason": "The VFD minimum speed ({MinSpm} SPM) is below the absolute limit ({AbsMinSpmLimit} SPM): set it to the limit, then stop until the next run.",
+      "reasonCode": "MIN_SPEED_BELOW_LIMIT",
       "outcomeCode": "FIX_MIN_SPEED",
       "title": "Raise VFD min speed to the absolute limit",
       "recommend": { "setpoint": "VFDMinSPM", "valueExpression": "AbsMinSpmLimit", "unit": "SPM", "currentValue": "MinSpm", "minimum": null, "maximum": null, "maximumChange": null, "command": "SET_VFD_MIN_SPM" }
@@ -65,7 +115,8 @@
     {
       "id": "FixMaxBelowSpan",
       "when": "MaxSpm < SpanFloor",
-      "reason": "The VFD maximum speed is below the minimum speed plus the required span: raise it to minimum plus span, then stop until the next run.",
+      "reason": "The VFD maximum speed ({MaxSpm} SPM) is below the minimum speed plus the required span ({SpanFloor} SPM): raise it to {SpanFloor} SPM, then stop until the next run.",
+      "reasonCode": "MAX_SPEED_BELOW_SPAN",
       "outcomeCode": "FIX_MAX_SPEED",
       "title": "Raise VFD max speed to keep the span",
       "recommend": { "setpoint": "VFDMaxSPM", "valueExpression": "SpanFloor", "unit": "SPM", "currentValue": "MaxSpm", "minimum": null, "maximum": null, "maximumChange": null, "command": "SET_VFD_MAX_SPM" }
@@ -73,7 +124,9 @@
     {
       "id": "MinFillageAlarm",
       "when": "AvgFillage < TargetFillage and AvgSpm < TargetSpm and MinSpm == AbsMinSpmLimit",
-      "reason": "Fillage is below target, speed is below target and the minimum speed is already at the absolute limit: send the configured minimum fillage setpoint. The legacy VSD_Minimum_Fillage alarm is not raised (no alarm output yet).",
+      "alarm": { "id": "VSD_Minimum_Fillage", "action": "set" },
+      "reason": "Average fillage ({AvgFillage}%) over the last {AvgWindowMinutes} min is below the {TargetFillage}% target, average speed ({AvgSpm} SPM) is below the {TargetSpm} SPM target and the minimum speed is already at the {AbsMinSpmLimit} SPM limit: send the {MinFillageSp}% minimum fillage setpoint and raise the VSD_Minimum_Fillage alarm. The alarm is only recorded with the run; nothing is written to ForeSite.",
+      "reasonCode": "FILLAGE_LOW_AT_MIN_SPEED",
       "outcomeCode": "MIN_FILLAGE_SETPOINT",
       "title": "Send minimum fillage setpoint",
       "recommend": { "setpoint": "MinPFA", "valueExpression": "MinFillageSp", "unit": "%", "currentValue": null, "minimum": null, "maximum": null, "maximumChange": null, "command": "SET_MIN_FILLAGE" }
@@ -81,7 +134,8 @@
     {
       "id": "ReduceMin",
       "when": "AvgFillage < TargetFillage and AvgSpm < TargetSpm",
-      "reason": "Fillage is below target and speed is below target: lower the VFD minimum speed by one step, not below the absolute limit.",
+      "reason": "Average fillage ({AvgFillage}%) is below the {TargetFillage}% target and average speed ({AvgSpm} SPM) is below the {TargetSpm} SPM target: lower the VFD minimum speed from {MinSpm} to {MinStepped} SPM, not below {AbsMinSpmLimit} SPM.",
+      "reasonCode": "FILLAGE_LOW_SPEED_LOW",
       "outcomeCode": "REDUCE_MIN_SPEED",
       "title": "Reduce VFD min speed",
       "recommend": { "setpoint": "VFDMinSPM", "valueExpression": "MinStepped", "unit": "SPM", "currentValue": "MinSpm", "minimum": null, "maximum": null, "maximumChange": null, "minimumFrom": "AbsMinSpmLimit", "command": "SET_VFD_MIN_SPM" }
@@ -89,7 +143,8 @@
     {
       "id": "MaxAtSpanLimit",
       "when": "((AvgFillage < TargetFillage and AvgSpm >= TargetSpm) or (AvgFillage >= TargetFillage and AvgSpm < TargetSpm)) and MaxSpm <= SpanFloor",
-      "reason": "The maximum speed would be reduced but it is already at the minimum speed plus the span: no change.",
+      "reason": "The maximum speed ({MaxSpm} SPM) would be reduced but it is already at the minimum speed plus the span ({SpanFloor} SPM): no change.",
+      "reasonCode": "MAX_AT_SPAN_LIMIT",
       "outcomeCode": "MAX_AT_SPAN_LIMIT",
       "title": "No change: span limit reached",
       "recommend": null
@@ -97,7 +152,8 @@
     {
       "id": "ReduceMaxLowFillage",
       "when": "AvgFillage < TargetFillage and AvgSpm >= TargetSpm",
-      "reason": "Fillage is below target and speed is at or above target: lower the VFD maximum speed by one step, keeping the span.",
+      "reason": "Average fillage ({AvgFillage}%) is below the {TargetFillage}% target and average speed ({AvgSpm} SPM) is at or above the {TargetSpm} SPM target: lower the VFD maximum speed from {MaxSpm} to {MaxReduceLowFillage} SPM, keeping the {MinMaxSpan} SPM span.",
+      "reasonCode": "FILLAGE_LOW_SPEED_HIGH",
       "outcomeCode": "REDUCE_MAX_SPEED",
       "title": "Reduce VFD max speed",
       "recommend": { "setpoint": "VFDMaxSPM", "valueExpression": "MaxReduceLowFillage", "unit": "SPM", "currentValue": "MaxSpm", "minimum": null, "maximum": null, "maximumChange": null, "command": "SET_VFD_MAX_SPM" }
@@ -105,7 +161,8 @@
     {
       "id": "ReduceMaxHighFillage",
       "when": "AvgFillage >= TargetFillage and AvgSpm < TargetSpm",
-      "reason": "Fillage is at or above target and speed is below target: lower the VFD maximum speed by one step, keeping the span.",
+      "reason": "Average fillage ({AvgFillage}%) is at or above the {TargetFillage}% target and average speed ({AvgSpm} SPM) is below the {TargetSpm} SPM target: lower the VFD maximum speed from {MaxSpm} to {MaxReduceHighFillage} SPM, keeping the {MinMaxSpan} SPM span.",
+      "reasonCode": "FILLAGE_HIGH_SPEED_LOW",
       "outcomeCode": "REDUCE_MAX_SPEED_HIGH_FILLAGE",
       "title": "Reduce VFD max speed",
       "recommend": { "setpoint": "VFDMaxSPM", "valueExpression": "MaxReduceHighFillage", "unit": "SPM", "currentValue": "MaxSpm", "minimum": null, "maximum": null, "maximumChange": null, "command": "SET_VFD_MAX_SPM" }
@@ -113,7 +170,8 @@
     {
       "id": "NoChange",
       "when": "true",
-      "reason": "Fillage and speed are both at or above target: no change to the VFD minimum or maximum speed.",
+      "reason": "Average fillage ({AvgFillage}%) and average speed ({AvgSpm} SPM) are both at or above their targets ({TargetFillage}% and {TargetSpm} SPM): no change to the VFD minimum or maximum speed.",
+      "reasonCode": "FILLAGE_SPEED_ON_TARGET",
       "outcomeCode": "NO_CHANGE",
       "title": "No change",
       "recommend": null
