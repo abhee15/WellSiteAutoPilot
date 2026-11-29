@@ -18,7 +18,7 @@ import type {
   GuidedSourceHintRequest,
 } from '../api/generated/v1/types.gen';
 import { ActionButton, ActionLink } from '../components/ActionButton';
-import { NumberField, SelectField, TextField } from '../components/FormFields';
+import { CheckboxField, NumberField, SelectField, TextField } from '../components/FormFields';
 import { PanelLoading } from '../components/LoadingIndicator';
 import { Notice } from '../components/Notice';
 import { Section } from '../components/Section';
@@ -39,9 +39,11 @@ import {
   addHistoryInput,
   addReportedInput,
   inputName,
+  inputIsOptional,
   dailyCapability,
   historyAggregations,
   historyCapability,
+  rulesInputOf,
   setpointCapability,
   wellTestCapability,
   blankContractManifest,
@@ -50,6 +52,7 @@ import {
   parseManifest,
   removeInput,
   setInputMaximumAge,
+  setInputOptional,
   sourceOptionsFrom,
 } from './contractManifest';
 import type { HistoryAggregation, SourceOption } from './contractManifest';
@@ -498,7 +501,7 @@ export function AuthoringFlow({ draftId, initialProvider }: { draftId?: string; 
               <RulesCodeEditor
                 draftId={draft.id}
                 rules={rules}
-                inputs={inputs.map((input) => ({ name: inputName(input), unit: text(input.canonicalUnit) || null }))}
+                inputs={inputs.map(rulesInputOf)}
                 readOnly={approved}
                 onChange={editRules}
                 onProblem={setEditorProblem}
@@ -533,7 +536,7 @@ export function AuthoringFlow({ draftId, initialProvider }: { draftId?: string; 
                   draftId={draft?.id ?? null}
                   revision={draft?.revision ?? null}
                   saved={!dirty}
-                  inputs={inputs.map((input) => ({ name: inputName(input), unit: text(input.canonicalUnit) }))}
+                  inputs={inputs.map(rulesInputOf)}
                   rules={rules}
                   scenarios={scenarios}
                   onAddScenario={(scenario) => editScenarios((previous) => [...previous, scenario])}
@@ -681,13 +684,28 @@ function InputsEditor({
                   <strong>{inputName(input)}</strong>
                   <span className="authoring-card-unit">
                     {input.requiredCapability === historyCapability
-                      ? t('flow.historySummary', {
-                          aggregation: t(aggregationLabels[text(input.aggregation) as HistoryAggregation]),
-                          minutes: String(input.windowMinutes ?? ''),
-                        })
+                      ? input.windowMinutes == null
+                        ? t(aggregationLabels[text(input.aggregation) as HistoryAggregation])
+                        : t('flow.historySummary', {
+                            aggregation: t(aggregationLabels[text(input.aggregation) as HistoryAggregation]),
+                            minutes: String(input.windowMinutes),
+                          })
                       : t(sourceLabels[sourceOf(input.requiredCapability)])}
                   </span>
                   {text(input.alias) && <span className="authoring-card-unit">{text(input.quantity)}</span>}
+                  {Array.isArray(input.values) && (
+                    <span className="authoring-card-unit">
+                      {t('flow.inputChoices', { values: (input.values as string[]).join(', ') })}
+                    </span>
+                  )}
+                  {text(input.windowMinutesFrom) && (
+                    <span className="authoring-card-unit">
+                      {t('flow.inputWindowFrom', { name: text(input.windowMinutesFrom) })}
+                    </span>
+                  )}
+                  {text(input.where) && (
+                    <span className="authoring-card-unit">{t('flow.inputFilter', { filter: text(input.where) })}</span>
+                  )}
                   {text(input.canonicalUnit) && (
                     <span className="authoring-card-unit">{text(input.canonicalUnit)}</span>
                   )}
@@ -714,6 +732,12 @@ function InputsEditor({
                         setInputMaximumAge(manifest, id, event.target.value === '' ? null : Number(event.target.value)),
                       )
                     }
+                  />
+                  <CheckboxField
+                    label={t('flow.inputOptional')}
+                    helper={t('flow.inputOptionalHelp', { name: inputName(input) })}
+                    checked={inputIsOptional(input)}
+                    onChange={(event) => onEdit(setInputOptional(manifest, id, event.target.checked))}
                   />
                   <GuidedSourceHintFields
                     inputId={id}

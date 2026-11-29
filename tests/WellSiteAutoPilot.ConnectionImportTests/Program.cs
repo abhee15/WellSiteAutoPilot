@@ -7,6 +7,7 @@ HierarchyChecks.Verify();
 ConnectionOperationAvailabilityChecks.Run();
 await AssetOperationChecks.RunAsync();
 await AdapterCatalogueChecks.RunAsync();
+await GuidedModuleSampleChecks.RunAsync();
 SourceChangeChecks.Verify();
 ConnectionMonitorChecks.Verify();
 ConnectionCommandCatalogServiceChecks.Verify();

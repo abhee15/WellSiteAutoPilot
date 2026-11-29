@@ -1,6 +1,9 @@
+using System.Text.Json;
 using WellSiteAutoPilot.Application.ConfiguredLogic;
+using WellSiteAutoPilot.Application.Logic;
 using WellSiteAutoPilot.Domain.ConfiguredLogic;
 using WellSiteAutoPilot.Domain.Executions;
+using WellSiteAutoPilot.Domain.Logic;
 
 namespace WellSiteAutoPilot.Application.Executions;
 
@@ -60,7 +63,8 @@ public static class ConfiguredExecutionSnapshot
                     requirement.MaximumAgeSeconds,
                     requirement.AllowUncertainQuality,
                     binding.ProviderMappingJson, requirement.RequiredCapability, requirement.ValueSchema?.SchemaId,
-                    requirement.WindowMinutes, requirement.Aggregation, requirement.MinimumSamples, requirement.MinimumCoveragePercent);
+                    ResolveWindowMinutes(requirement, revision, manifest), requirement.Aggregation, requirement.MinimumSamples,
+                    requirement.MinimumCoveragePercent, requirement.Where);
             })
             .ToArray();
 
@@ -95,4 +99,29 @@ public static class ConfiguredExecutionSnapshot
             revision.Mode);
     }
 
+    // A window chosen by a setting is fixed here, from the revision's settings, then the asset's overrides, then the declared default.
+    private static int? ResolveWindowMinutes(LogicDataRequirement requirement, ConfiguredLogicRevision revision,
+        LogicModuleManifest manifest)
+    {
+        if (requirement.WindowMinutesFrom is not { } name) return requirement.WindowMinutes;
+        var role = revision.AssetBindings.FirstOrDefault(item => string.Equals(item.Role, requirement.AssetRole, StringComparison.OrdinalIgnoreCase));
+        var value = Setting(revision.ParametersJson, name) ?? Setting(role?.ParameterOverridesJson, name);
+        if (value is null && manifest.ParameterSchema is { ValueKind: JsonValueKind.Object } schema &&
+            schema.TryGetProperty("properties", out var properties) && properties.TryGetProperty(name, out var property) &&
+            property.TryGetProperty("default", out var fallback) && fallback.TryGetDecimal(out var number))
+            value = number;
+        return value is { } minutes && minutes == decimal.Truncate(minutes) && minutes is >= HistoryAggregation.MinimumWindowMinutes and <= HistoryAggregation.MaximumWindowMinutes
+            ? (int)minutes
+            : throw new WellSiteAutoPilot.Failures.WellSiteAutoPilotException("EXECUTION_INPUT_WINDOW_SETTING_INVALID",
+                WellSiteAutoPilot.Failures.FailureKind.Validation,
+                $"The setting '{name}' must give a whole number of minutes within the supported window.");
+    }
+
+    private static decimal? Setting(string? json, string name)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty(name, out var item) &&
+            item.TryGetDecimal(out var number) ? number : null;
+    }
 }

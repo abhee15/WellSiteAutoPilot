@@ -69,7 +69,7 @@ public sealed class GatewayAdapterClient(HttpClient client, IConfiguration confi
     private async Task<EngineeringValue> GetWindowAsync(AuthorizedExecutionRead read, CancellationToken cancellationToken)
     {
         if (read.WindowMinutes is not { } minutes || read.AsOfUtc is not { } asOf ||
-            !HistoryAggregation.IsValidDeclaration(minutes, read.Aggregation, read.MinimumSamples, read.MinimumCoveragePercent))
+            !HistoryAggregation.IsValidDeclaration(minutes, read.Aggregation, read.MinimumSamples, read.MinimumCoveragePercent, null, read.Where))
             throw ReadFailure("EXECUTION_READ_PLAN_INVALID");
         var (start, end) = HistoryAggregation.Window(asOf, minutes);
         var window = await HistoryPaging.ReadAsync(new HistoricalReadRequest(read.ExternalId, read.Quantity, start, end), async page =>
@@ -84,7 +84,7 @@ public sealed class GatewayAdapterClient(HttpClient client, IConfiguration confi
             return result;
         });
         return HistoryAggregation.Reduce(window, read.Quantity, read.Aggregation!, (clock ?? TimeProvider.System).GetUtcNow(),
-            read.MinimumSamples, read.MinimumCoveragePercent);
+            read.MinimumSamples, read.MinimumCoveragePercent, read.Where);
     }
 
     private static Dictionary<string, string?> Settings(AuthorizedExecutionRead read) =>

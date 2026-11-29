@@ -1376,7 +1376,7 @@ v1.MapPost("/guided-module-drafts/{id:guid}/rules-submit",
             return new WellSiteAutoPilot.Application.Logic.Rules.RulesCase(item.Name ?? string.Empty,
                 item.Values.ToDictionary(value => value.Name, value => value.Value, StringComparer.Ordinal),
                 (item.Settings ?? []).ToDictionary(value => value.Name, value => value.Value, StringComparer.Ordinal),
-                item.ExpectedOutcome);
+                item.ExpectedOutcome, TextMap(item.TextValues), TextMap(item.TextSettings));
         }).ToArray();
         var receipt = await drafts.SubmitRulesAsync(id, request.ExpectedRevision, cases,
             access.Subject, access.CreateActor(context), cancellationToken);
@@ -1410,7 +1410,7 @@ v1.MapPost("/guided-module-drafts/{id:guid}/rules-preview",
         var result = await drafts.PreviewRulesAsync(id, request.ExpectedRevision,
             request.Values.ToDictionary(item => item.Name, item => item.Value, StringComparer.Ordinal),
             (request.Settings ?? []).ToDictionary(item => item.Name, item => item.Value, StringComparer.Ordinal),
-            access.Subject, cancellationToken);
+            access.Subject, TextMap(request.TextValues), TextMap(request.TextSettings), cancellationToken);
         return ToRulesPreview(request.ExpectedRevision, result);
     })
     .WithName("PreviewGuidedModuleRules").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
@@ -1425,7 +1425,8 @@ v1.MapPost("/guided-module-drafts/{id:guid}/rules-diagnostics",
             throw new WellSiteAutoPilotException("GUIDED_RULES_INPUTS_INVALID", FailureKind.Validation,
                 "Give the rules text and each input once.");
         return ToRulesDiagnostics(await drafts.ValidateRulesAsync(id, request.RulesJson,
-            request.Inputs.Select(item => new WellSiteAutoPilot.Application.Logic.Rules.RulesInput(item.Name, item.Unit)).ToArray(),
+            request.Inputs.Select(item => new WellSiteAutoPilot.Application.Logic.Rules.RulesInput(item.Name, item.Unit,
+                item.Kind ?? WellSiteAutoPilot.Application.Logic.Rules.RulesInput.NumberKind, item.Required ?? true, item.Values)).ToArray(),
             access.Subject, cancellationToken));
     })
     .WithName("ValidateGuidedModuleRules").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
@@ -1439,7 +1440,7 @@ v1.MapPost("/guided-module-drafts/{id:guid}/rules-live-preview",
         return new GuidedRulesLivePreviewResponse(request.ExpectedRevision, result.FailureCode,
             result.Result is null ? null : ToRulesPreview(request.ExpectedRevision, result.Result),
             result.Readings.Select(item => new GuidedLiveReadingResponse(item.InputId, item.Quantity, item.Value,
-                item.Unit, item.TimestampUtc, item.Quality, item.TimestampKind, ToLiveHistory(item.History))).ToArray());
+                item.Unit, item.TimestampUtc, item.Quality, item.TimestampKind, ToLiveHistory(item.History), item.Text)).ToArray());
     })
     .WithName("PreviewGuidedModuleRulesWithLiveInputs").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
     .Produces<GuidedRulesLivePreviewResponse>();
@@ -2211,19 +2212,29 @@ static GuidedLiveHistoryResponse? ToLiveHistory(WellSiteAutoPilot.Integration.Co
     history is null ? null : new(history.WindowStartUtc, history.WindowEndUtc, history.SampleCount, history.ExcludedSampleCount,
         history.CoveredSeconds, history.FirstSampleUtc, history.LastSampleUtc);
 
+static IReadOnlyDictionary<string, string>? TextMap(IReadOnlyList<GuidedRuleText>? items)
+{
+    if (items is null) return null;
+    if (items.Count > 64 || items.Any(item => item?.Name is null || item.Value is null) ||
+        items.Select(item => item.Name).Distinct(StringComparer.Ordinal).Count() != items.Count)
+        throw new WellSiteAutoPilotException("GUIDED_RULES_VALUES_INVALID", FailureKind.Validation, "Give each value once.");
+    return items.ToDictionary(item => item.Name, item => item.Value, StringComparer.Ordinal);
+}
+
 static GuidedRulesPreviewResponse ToRulesPreview(int revision, WellSiteAutoPilot.Application.Logic.Rules.RulesRunResult result) =>
     new(revision, result.OutcomeCode, result.RuleId, result.Title,
         result.Proposal is { } proposal
             ? new GuidedRulesProposalResponse(proposal.Setpoint, proposal.RequestedValue, proposal.SuggestedValue,
-                proposal.Unit, proposal.Limited, proposal.Reason)
+                proposal.Unit, proposal.Limited, proposal.Reason, proposal.ReasonCode)
             : null,
         result.Calculations.Select(item => new GuidedRuleValue(item.Key, item.Value)).ToArray(),
         result.Trace.Select(step => new GuidedRulesTraceResponse(step.Kind, step.Id, step.Detail)).ToArray());
 
 static GuidedRulesDiagnosticsResponse ToRulesDiagnostics(WellSiteAutoPilot.Application.Logic.Rules.RulesDiagnosticsResult result) =>
     new(result.Diagnostics.Select(item => new GuidedRulesDiagnosticResponse(item.Code, item.Severity, item.Message, item.Path, item.Start, item.End)).ToArray(),
-        new(result.Catalogue.Inputs.Select(item => new GuidedRulesInputResponse(item.Name, item.Unit)).ToArray(),
-            result.Catalogue.Parameters.Select(item => new GuidedRulesParameterSymbolResponse(item.Id, item.Unit, item.Default, item.Minimum, item.Maximum)).ToArray(),
+        new(result.Catalogue.Inputs.Select(item => new GuidedRulesInputResponse(item.Name, item.Unit, item.Kind, item.Required, item.Values)).ToArray(),
+            result.Catalogue.Parameters.Select(item => new GuidedRulesParameterSymbolResponse(item.Id, item.Unit, item.Default, item.Minimum, item.Maximum,
+                item.EffectiveKind, item.Values, item.DefaultValue)).ToArray(),
             result.Catalogue.Calculations.Select(item => new GuidedRulesCalculationSymbolResponse(item.Id, item.Unit, item.Expression)).ToArray(),
             result.Catalogue.Functions.Select(item => new GuidedRulesFunctionResponse(item.Name, item.Signature, item.Summary, item.MinimumArguments, item.MaximumArguments)).ToArray(),
             result.Catalogue.Operators.Select(item => new GuidedRulesOperatorResponse(item.Symbol, item.Summary)).ToArray()));

@@ -6,6 +6,7 @@ import { NumberField, SelectField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
 import { Section } from '../components/Section';
 import { t } from '../localization';
+import type { RulesRequestInput } from './rulesDiagnosticsApi';
 import type { RulesModel } from './rulesModel';
 
 /** A run the author kept: what went in and the outcome it gave, which submission checks again. */
@@ -13,12 +14,9 @@ export interface Scenario {
   name: string;
   values: { name: string; value: number }[];
   settings: { name: string; value: number }[];
+  textValues?: { name: string; value: string }[];
+  textSettings?: { name: string; value: string }[];
   expectedOutcome: string;
-}
-
-interface TestInput {
-  name: string;
-  unit: string;
 }
 
 export function parseScenarios(json: string | null | undefined): Scenario[] {
@@ -51,7 +49,7 @@ export function TestsEditor({
   draftId: string | null;
   revision: number | null;
   saved: boolean;
-  inputs: TestInput[];
+  inputs: RulesRequestInput[];
   rules: RulesModel;
   scenarios: Scenario[];
   onAddScenario: (scenario: Scenario) => void;
@@ -65,19 +63,29 @@ export function TestsEditor({
   const [busy, setBusy] = useState(false);
   const [ran, setRan] = useState<Omit<Scenario, 'name'> | null>(null);
 
-  const ready =
-    inputs.length > 0 && inputs.every((input) => values[input.name] !== undefined && values[input.name] !== '');
+  const filled = (name: string) => (values[name] ?? '') !== '';
+  const ready = inputs.length > 0 && inputs.every((input) => input.required === false || filled(input.name));
 
   async function run() {
     if (!draftId || revision === null) return;
     setBusy(true);
     setMessage(null);
     try {
-      const sent = {
-        values: inputs.map((input) => ({ name: input.name, value: Number(values[input.name]) })),
-        settings: rules.parameters
-          .filter((item) => (settings[item.id] ?? '') !== '')
+      const given = inputs.filter((input) => filled(input.name));
+      const chosen = rules.parameters.filter((item) => (settings[item.id] ?? '') !== '');
+      const sent: Omit<Scenario, 'name' | 'expectedOutcome'> = {
+        values: given
+          .filter((input) => input.kind !== 'enum')
+          .map((input) => ({ name: input.name, value: Number(values[input.name]) })),
+        settings: chosen
+          .filter((item) => item.kind !== 'enum')
           .map((item) => ({ name: item.id, value: Number(settings[item.id]) })),
+        textValues: given
+          .filter((input) => input.kind === 'enum')
+          .map((input) => ({ name: input.name, value: values[input.name] })),
+        textSettings: chosen
+          .filter((item) => item.kind === 'enum')
+          .map((item) => ({ name: item.id, value: settings[item.id] })),
       };
       const { data, error } = await previewGuidedModuleRules({
         path: { id: draftId },
@@ -112,25 +120,72 @@ export function TestsEditor({
     <Section title={t('flow.testsTitle')}>
       <div className="authoring-flow-input">
         <div className="authoring-card-body">
-          {inputs.map((input) => (
-            <NumberField
-              key={input.name}
-              label={input.unit ? input.name + ' (' + input.unit + ')' : input.name}
-              value={values[input.name] ?? ''}
-              step="any"
-              onChange={(event) => setValues((previous) => ({ ...previous, [input.name]: event.target.value }))}
-            />
-          ))}
-          {rules.parameters.map((item) => (
-            <NumberField
-              key={item.id}
-              label={item.id + (item.unit ? ' (' + item.unit + ')' : '')}
-              value={settings[item.id] ?? ''}
-              placeholder={item.default === null ? '' : String(item.default)}
-              step="any"
-              onChange={(event) => setSettings((previous) => ({ ...previous, [item.id]: event.target.value }))}
-            />
-          ))}
+          {inputs.map((input) => {
+            const label =
+              (input.unit ? input.name + ' (' + input.unit + ')' : input.name) +
+              (input.required === false ? ' · ' + t('flow.editorOptional') : '');
+            const change = (next: string) => setValues((previous) => ({ ...previous, [input.name]: next }));
+            return input.kind === 'enum' ? (
+              <SelectField
+                key={input.name}
+                label={label}
+                value={values[input.name] ?? ''}
+                onChange={(event) => change(event.target.value)}
+              >
+                <option value="" />
+                {(input.values ?? []).map((choice) => (
+                  <option key={choice} value={choice}>
+                    {choice}
+                  </option>
+                ))}
+              </SelectField>
+            ) : (
+              <NumberField
+                key={input.name}
+                label={label}
+                value={values[input.name] ?? ''}
+                step="any"
+                onChange={(event) => change(event.target.value)}
+              />
+            );
+          })}
+          {rules.parameters.map((item) => {
+            const label = item.id + (item.unit ? ' (' + item.unit + ')' : '');
+            const change = (next: string) => setSettings((previous) => ({ ...previous, [item.id]: next }));
+            const choices =
+              item.kind === 'enum'
+                ? (item.values ?? []).map((choice) => ({ value: choice, text: choice }))
+                : item.kind === 'bool'
+                  ? [
+                      { value: '1', text: t('flow.parameterDefaultYes') },
+                      { value: '0', text: t('flow.parameterDefaultNo') },
+                    ]
+                  : null;
+            return choices ? (
+              <SelectField
+                key={item.id}
+                label={label}
+                value={settings[item.id] ?? ''}
+                onChange={(event) => change(event.target.value)}
+              >
+                <option value="" />
+                {choices.map((choice) => (
+                  <option key={choice.value} value={choice.value}>
+                    {choice.text}
+                  </option>
+                ))}
+              </SelectField>
+            ) : (
+              <NumberField
+                key={item.id}
+                label={label}
+                value={settings[item.id] ?? ''}
+                placeholder={item.default === null ? '' : String(item.default)}
+                step="any"
+                onChange={(event) => change(event.target.value)}
+              />
+            );
+          })}
         </div>
         <div>
           <ActionButton
@@ -152,7 +207,7 @@ export function TestsEditor({
             <div key={item.name} className="authoring-card-head">
               <strong>{item.name}</strong>
               <span className="authoring-card-unit">
-                {item.values.map((value) => value.name + ' ' + value.value).join(', ')}
+                {[...item.values, ...(item.textValues ?? [])].map((value) => value.name + ' ' + value.value).join(', ')}
               </span>
               <SelectField
                 label={t('flow.scenarioExpects')}

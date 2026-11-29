@@ -46,7 +46,8 @@ public sealed class DeclarativeRulesModule : ILogicModuleV1
             manifest.AssetRequirements.Count != 1 ||
             manifest.AssetRequirements.Single() is not { MinimumCount: 1, MaximumCount: 1 } ||
             manifest.DataRequirements.Count == 0 ||
-            manifest.DataRequirements.Any(input => input is not { Access: "Current" or "History", CanonicalUnit.Length: > 0 }) ||
+            manifest.DataRequirements.Any(input => input is not { Access: "Current" or "History" } ||
+                !input.IsEnum && input.CanonicalUnit is not { Length: > 0 }) ||
             manifest.CommandRequirements.Any(command => string.IsNullOrWhiteSpace(command.Command)) ||
             manifest.ParameterSchema is not { ValueKind: JsonValueKind.Object })
             Fail("MODULE_DECLARATIVE_CONTRACT_INVALID",
@@ -69,8 +70,9 @@ public sealed class DeclarativeRulesModule : ILogicModuleV1
             throw new WellSiteAutoPilotException("MODULE_DECLARATIVE_CONTRACT_INVALID", FailureKind.Validation, ex.Message);
         }
 
-        var issues = RulesEngine.Validate(parsed, names);
-        if (issues.Count != 0)
+        var issues = RulesEngine.Validate(parsed, manifest.DataRequirements.Select(RulesInput.From).ToArray())
+            .Concat(RulesEngine.ValidateRequirements(parsed, manifest.DataRequirements)).ToArray();
+        if (issues.Length != 0)
             Fail("MODULE_DECLARATIVE_CONTRACT_INVALID", issues[0].Message);
 
         if (parsed.Rules.Any(rule => !string.IsNullOrWhiteSpace(rule.Recommend?.Command) &&
@@ -93,18 +95,20 @@ public sealed class DeclarativeRulesModule : ILogicModuleV1
             Fail("MODULE_DECLARATIVE_CONTEXT_INVALID", "The execution does not match the reviewed asset role and module identity.");
 
         var asset = context.Assets.Single();
-        var values = new Dictionary<string, decimal>(StringComparer.Ordinal);
+        var values = new Dictionary<string, RuleValue>(StringComparer.Ordinal);
         foreach (var requirement in _manifest.DataRequirements)
         {
             var matches = context.Inputs.Where(input => input.AssetId == asset.AssetId &&
                 string.Equals(input.RequirementId, requirement.Id, StringComparison.OrdinalIgnoreCase)).ToArray();
+            // An optional input the run could not read is simply absent, so only hasValue may refer to it.
+            if (matches.Length == 0 && !requirement.IsRequired) continue;
             if (matches.Length != 1)
                 Fail("MODULE_DECLARATIVE_INPUT_UNAVAILABLE", "A required input is unavailable.");
             LogicModuleInputValidation.Validate(matches[0], requirement, context.EvaluationTimeUtc);
-            values[requirement.Name] = matches[0].Value;
+            values[requirement.Name] = InputValue(matches[0], requirement);
         }
 
-        var settings = new Dictionary<string, decimal>(StringComparer.Ordinal);
+        var settings = new Dictionary<string, RuleValue>(StringComparer.Ordinal);
         foreach (var json in new[] { context.ParametersJson, asset.ParameterOverridesJson })
         {
             await LogicModuleManifestValidator.ValidateParametersAsync(_manifest, json, cancellationToken);
@@ -118,9 +122,14 @@ public sealed class DeclarativeRulesModule : ILogicModuleV1
             foreach (var parameter in Definition.Parameters)
             {
                 if (!document.RootElement.TryGetProperty(parameter.Id, out var value)) continue;
-                if (!value.TryGetDecimal(out var number))
-                    Fail("CONFIGURED_LOGIC_PARAMETERS_INVALID", "A setting is outside the supported decimal range.");
-                settings[parameter.Id] = number;
+                settings[parameter.Id] = parameter.EffectiveKind switch
+                {
+                    RulesParameter.BoolKind when value.ValueKind is JsonValueKind.True or JsonValueKind.False => RuleValue.OfBoolean(value.GetBoolean()),
+                    RulesParameter.EnumKind when value.ValueKind == JsonValueKind.String => RuleValue.OfText(value.GetString()!),
+                    RulesParameter.NumberKind when value.TryGetDecimal(out var number) => RuleValue.OfNumber(number),
+                    _ => throw new WellSiteAutoPilotException("CONFIGURED_LOGIC_PARAMETERS_INVALID", FailureKind.Validation,
+                        "A setting is outside the supported range.")
+                };
             }
         }
 
@@ -132,7 +141,8 @@ public sealed class DeclarativeRulesModule : ILogicModuleV1
         catch (RuleExpressionException ex)
         {
             throw new WellSiteAutoPilotException(
-                ex.Code == "RULES_SETTING_OUT_OF_RANGE" ? "CONFIGURED_LOGIC_PARAMETERS_INVALID" : "MODULE_RULES_EVALUATION_FAILED",
+                ex.Code is "RULES_SETTING_OUT_OF_RANGE" or "RULES_CONSTRAINT_VIOLATED"
+                    ? "CONFIGURED_LOGIC_PARAMETERS_INVALID" : "MODULE_RULES_EVALUATION_FAILED",
                 FailureKind.Validation, ex.Message);
         }
 
@@ -151,19 +161,46 @@ public sealed class DeclarativeRulesModule : ILogicModuleV1
         return new(run.OutcomeCode, results, recommendations, control, new Dictionary<string, string>());
     }
 
-    /// <summary>The settings schema a module manifest needs for this definition: one optional number per setting.</summary>
+    private static RuleValue InputValue(LogicInputValue input, LogicDataRequirement requirement)
+    {
+        if (!requirement.IsEnum)
+            return input.Text is null ? RuleValue.OfNumber(input.Value)
+                : throw new WellSiteAutoPilotException("EXECUTION_INPUT_SHAPE_UNSUPPORTED", FailureKind.Validation,
+                    "A number input was given text.");
+        return input.Text is { } text && requirement.Values!.Contains(text, StringComparer.Ordinal)
+            ? RuleValue.OfText(text)
+            : throw new WellSiteAutoPilotException("EXECUTION_INPUT_ENUM_VALUE_UNKNOWN", FailureKind.Validation,
+                "An enum input was not one of its declared values.");
+    }
+
+    /// <summary>The settings schema a module manifest needs for this definition: one optional number, bool or enum per setting.</summary>
     public static string ParameterSchemaJson(RulesDefinition definition)
     {
         ArgumentNullException.ThrowIfNull(definition);
         var properties = new Dictionary<string, Dictionary<string, object>>();
         foreach (var parameter in definition.Parameters)
         {
-            var property = new Dictionary<string, object> { ["type"] = "number" };
-            if (parameter.Minimum is { } min) property["minimum"] = min;
-            if (parameter.Maximum is { } max) property["maximum"] = max;
             var unit = string.IsNullOrWhiteSpace(parameter.Unit) ? string.Empty : " " + parameter.Unit;
-            var range = parameter.Minimum is { } lo && parameter.Maximum is { } hi ? $" Allowed {lo} to {hi}{unit}." : string.Empty;
-            property["description"] = $"Default {parameter.Default}{unit}.{range}";
+            var property = new Dictionary<string, object>();
+            switch (parameter.EffectiveKind)
+            {
+                case RulesParameter.BoolKind:
+                    property["type"] = "boolean";
+                    property["description"] = $"Default {(parameter.Default != 0m ? "true" : "false")}.";
+                    break;
+                case RulesParameter.EnumKind:
+                    property["type"] = "string";
+                    property["enum"] = parameter.Values ?? [];
+                    property["description"] = $"Default {parameter.DefaultValue ?? (parameter.Values is { Count: > 0 } listed ? listed[0] : null)}.";
+                    break;
+                default:
+                    property["type"] = "number";
+                    if (parameter.Minimum is { } min) property["minimum"] = min;
+                    if (parameter.Maximum is { } max) property["maximum"] = max;
+                    var range = parameter.Minimum is { } lo && parameter.Maximum is { } hi ? $" Allowed {lo} to {hi}{unit}." : string.Empty;
+                    property["description"] = $"Default {parameter.Default}{unit}.{range}";
+                    break;
+            }
             properties[parameter.Id] = property;
         }
 

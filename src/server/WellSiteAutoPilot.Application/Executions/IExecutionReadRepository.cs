@@ -4,7 +4,7 @@ namespace WellSiteAutoPilot.Application.Executions;
 public sealed record AuthorizedExecutionRead(string AdapterKey, Guid ConnectionId, int ConnectionRevision,
     string ExternalId, string Quantity, IReadOnlyDictionary<string, string?> Settings, string? Capability = null,
     int? WindowMinutes = null, string? Aggregation = null, int? MinimumSamples = null, int? MinimumCoveragePercent = null,
-    DateTimeOffset? AsOfUtc = null);
+    string? Where = null, DateTimeOffset? AsOfUtc = null);
 
 public interface IExecutionReadRepository
 {

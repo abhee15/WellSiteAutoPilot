@@ -415,9 +415,22 @@ export function RulesEditor({
                   <div className="authoring-card-body">
                     <TextField
                       label={t('flow.reason')}
+                      helper={t('flow.reasonHelp')}
                       value={item.reason}
                       maxLength={500}
                       onChange={(event) => onChange(updateRule(rules, index, { reason: event.target.value }))}
+                    />
+                    <TextField
+                      label={t('flow.reasonCode')}
+                      value={item.reasonCode ?? ''}
+                      maxLength={128}
+                      onChange={(event) =>
+                        onChange(
+                          updateRule(rules, index, {
+                            reasonCode: event.target.value.toUpperCase().replace(/ /g, '_') || undefined,
+                          }),
+                        )
+                      }
                     />
                     <TextField
                       label={t('flow.outcomeCode')}

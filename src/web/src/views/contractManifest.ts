@@ -1,4 +1,5 @@
 import type { AdapterOperationsResponse } from '../api/generated/v1/types.gen';
+import type { RulesRequestInput } from './rulesDiagnosticsApi';
 
 /**
  * Edits for the portable typed contract of a module (roles are preserved, inputs are edited) as the same saved
@@ -6,7 +7,8 @@ import type { AdapterOperationsResponse } from '../api/generated/v1/types.gen';
  */
 type Json = Record<string, unknown>;
 
-const identifier = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+// A quantity may be qualified by its group, as in UNICO:UMINSPM.
+const identifier = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}(:[A-Za-z0-9][A-Za-z0-9._-]{0,127})?$/;
 // Scalar current readings are served under this registered capability; see AdapterOperationDescriptor.
 const scalarCurrentCapability = 'engineering.current';
 /** A provider's own production-day field, read as the latest finished day; see AdapterReadRules. */
@@ -206,6 +208,39 @@ export function setInputMaximumAge(manifestJson: string, inputId: string, second
       inputPorts(manifest).map((port) => (port.id === inputId ? { ...port, maximumAgeSeconds: seconds } : port)),
     ),
   );
+}
+
+/** An input is required unless its port says otherwise; only the optional state is stored. */
+export const inputIsOptional = (port: Record<string, unknown>) => port.required === false;
+
+/** Makes one input optional, so a run goes on without it, or required again. */
+export function setInputOptional(manifestJson: string, inputId: string, optional: boolean): string {
+  const manifest = parseManifest(manifestJson);
+  if (!manifest) return manifestJson;
+  return JSON.stringify(
+    withInputs(
+      manifest,
+      inputPorts(manifest).map((port) => {
+        if (port.id !== inputId) return port;
+        const rest = { ...port };
+        delete rest.required;
+        return optional ? { ...rest, required: false } : rest;
+      }),
+    ),
+  );
+}
+
+/** What the rules diagnostics need to know of an input: its name and unit, and whether it is optional or one of a list. */
+export function rulesInputOf(port: Record<string, unknown>): RulesRequestInput {
+  const values = Array.isArray(port.values)
+    ? port.values.filter((value): value is string => typeof value === 'string')
+    : null;
+  return {
+    name: inputName(port),
+    unit: typeof port.canonicalUnit === 'string' && port.canonicalUnit !== '' ? port.canonicalUnit : null,
+    ...(values ? { kind: 'enum' as const, values } : {}),
+    ...(inputIsOptional(port) ? { required: false as const } : {}),
+  };
 }
 
 /** Adds a window of a registered reading, reduced to one number, as an input. The same reading, window and reduction is added once. */

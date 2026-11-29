@@ -176,7 +176,8 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
     /// <summary>Runs the draft's rules against values the author types. Nothing is read from a well and nothing is saved.</summary>
     public async Task<Rules.RulesRunResult> PreviewRulesAsync(Guid id, int expectedRevision,
         IReadOnlyDictionary<string, decimal> values, IReadOnlyDictionary<string, decimal> settings,
-        AccessSubject subject, CancellationToken cancellationToken = default)
+        AccessSubject subject, IReadOnlyDictionary<string, string>? textValues = null,
+        IReadOnlyDictionary<string, string>? textSettings = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(values);
         ArgumentNullException.ThrowIfNull(settings);
@@ -185,13 +186,11 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
         if (draft.Content.RulesJson is not { } json)
             throw new WellSiteAutoPilotException("GUIDED_RULES_MISSING", FailureKind.Validation,
                 "This draft has no rules to try.");
-        var inputs = draft.Content.Manifest.DataRequirements.Select(input => input.Name).ToArray();
-        if (inputs.Any(name => !values.ContainsKey(name)) || values.Keys.Any(name => !inputs.Contains(name, StringComparer.Ordinal)))
-            throw new WellSiteAutoPilotException("GUIDED_RULES_VALUES_INVALID", FailureKind.Validation,
-                "Give a value for each input of the module, and no others.");
         try
         {
-            return Rules.RulesEngine.Run(Rules.RulesDefinition.Parse(json), values, settings);
+            return Rules.RulesEngine.Run(Rules.RulesDefinition.Parse(json),
+                Rules.GuidedRulesCases.InputValues(draft.Content.Manifest.DataRequirements.Select(Rules.RulesInput.From).ToArray(), values, textValues),
+                Rules.GuidedRulesCases.SettingValues(settings, textSettings));
         }
         catch (Rules.RuleExpressionException ex)
         {

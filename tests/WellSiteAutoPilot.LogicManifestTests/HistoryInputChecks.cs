@@ -75,6 +75,33 @@ internal static class HistoryInputChecks
                 "PumpFillage", "last", Now).Quality != "Good")
             throw new InvalidOperationException("A window of good samples must stay Good.");
         Reject(Window([]), "EXECUTION_INPUT_HISTORY_EMPTY");
+        var wide = new[] { Sample(0, 50, "Good"), Sample(2, 45, "Good"), Sample(4, 40, "Good"), Sample(-1, 30, "Good"), Sample(6, 10, "Good") };
+        ExpectWhere(wide, "average", "value > 0", 4m);
+        ExpectWhere(wide, "min", "value > 0", 2m);
+        ExpectWhere(wide, "max", "value < 6", 4m);
+        try { HistoryAggregation.Reduce(Window(wide), "PumpFillage", "average", Now, where: "value > 100"); throw new InvalidOperationException("A filter that keeps nothing was accepted."); }
+        catch (WellSiteAutoPilotException failure) when (failure.Code == "EXECUTION_INPUT_HISTORY_EMPTY") { }
+        if (!HistoryAggregation.IsValidDeclaration(null, "average", windowMinutesFrom: "lookback", where: "value > 0") ||
+            HistoryAggregation.IsValidDeclaration(60, "average", windowMinutesFrom: "lookback") || HistoryAggregation.IsValidDeclaration(null, "average") ||
+            HistoryAggregation.IsValidDeclaration(60, "last", where: "value > 0") || HistoryAggregation.IsValidDeclaration(60, "average", where: "value + 1") ||
+            HistoryAggregation.IsValidDeclaration(60, "average", where: "other > 0"))
+            throw new InvalidOperationException("History declarations must accept a window setting and a filter only where defined.");
+        LogicModuleManifestValidator.Validate(manifest with
+        {
+            DataRequirements = [input with { WindowMinutes = null, WindowMinutesFrom = "lookback", Where = "value > 0" }]
+        });
+        LogicModuleManifestValidator.Validate(manifest with
+        {
+            DataRequirements = [input with { Access = "Current", WindowMinutes = null, Aggregation = null, Quantity = "UNICO:UMINSPM", RequiredCapability = "engineering.setpoint", Required = false }]
+        });
+        LogicModuleManifestValidator.Validate(manifest with
+        {
+            DataRequirements = [input with { Access = "Current", WindowMinutes = null, Aggregation = null, CanonicalUnit = null, Values = ["0-Upstroke", "1-Downstroke"] }]
+        });
+        foreach (var bad in new[] { "UNICO:", ":UMINSPM", "A:B:C" })
+            try { LogicModuleManifestValidator.Validate(manifest with { DataRequirements = [input with { Access = "Current", WindowMinutes = null, Aggregation = null, Quantity = bad }] }); throw new InvalidOperationException("A malformed quantity was accepted: " + bad); }
+            catch (WellSiteAutoPilotException) { }
+
         Reject(Window(samples) with { Truncated = true }, "EXECUTION_INPUT_HISTORY_TRUNCATED");
         Reject(Window([.. samples, Sample(1, 4, "Good") with { Unit = "psi" }]), "EXECUTION_INPUT_UNIT_MISMATCH");
 
@@ -150,6 +177,12 @@ internal static class HistoryInputChecks
         var result = HistoryAggregation.Reduce(Window(samples), "PumpFillage", aggregation, Now);
         if (result.Value != value || result.Unit != unit)
             throw new InvalidOperationException("History aggregation " + aggregation + " returned " + result.Value + " " + result.Unit);
+    }
+
+    private static void ExpectWhere(EngineeringValue[] samples, string aggregation, string where, decimal value)
+    {
+        var result = HistoryAggregation.Reduce(Window(samples), "PumpFillage", aggregation, Now, where: where);
+        if (result.Value != value) throw new InvalidOperationException("A filter must apply before " + aggregation + ": " + result.Value);
     }
 
     private static void Reject(HistoricalReadResult window, string code, int? minimumSamples = null, int? minimumCoveragePercent = null)

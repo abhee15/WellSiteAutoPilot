@@ -88,7 +88,7 @@ internal static class AdapterCatalogueChecks
 
     private static void Check(bool valid, string message) { if (!valid) throw new InvalidOperationException(message); }
 
-    private sealed class Gateway(IReadOnlyList<AdapterDescriptor> descriptors) : IGatewayAdapters
+    internal sealed class Gateway(IReadOnlyList<AdapterDescriptor> descriptors) : IGatewayAdapters
     {
         public Task<IReadOnlyList<AdapterDescriptor>> ListAsync(CancellationToken cancellationToken = default) => Task.FromResult(descriptors);
 

@@ -86,6 +86,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         var readings = new List<GuidedLiveReading>(manifest.DataRequirements.Count);
         var values = new Dictionary<string, decimal>(StringComparer.Ordinal);
         var asOf = clock.GetUtcNow();
+        var texts = new Dictionary<string, string>(StringComparer.Ordinal);
         string? failure = null;
         foreach (var input in manifest.DataRequirements)
         {
@@ -103,10 +104,11 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
 
             try
             {
-                var value = await ReadInputAsync(initial, input, asOf, cancellationToken);
+                var value = await ReadInputAsync(initial, WithWindow(draft, input), asOf, cancellationToken);
                 readings.Add(new(input.Id, value.Quantity, value.Value, value.Unit, value.TimestampUtc, value.Quality, value.TimestampKind)
-                    { History = value.History });
-                if (value.Value is not { } number || value.StructuredValue is not null)
+                    { History = value.History, Text = value.Text });
+                if (input.IsEnum ? value.Text is null || value.StructuredValue is not null
+                    : value.Value is null || value.StructuredValue is not null)
                     failure ??= "MODULE_DECLARATIVE_INPUT_UNAVAILABLE";
                 else if (value.TimestampKind == "UnverifiedScan")
                     failure ??= "EXECUTION_INPUT_TIMESTAMP_UNVERIFIED";
@@ -114,8 +116,13 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
                 {
                     LogicModuleInputValidation.ValidateObservation(value.Quantity, value.Unit, value.TimestampUtc,
                         value.Quality, input, clock.GetUtcNow());
-                    values[input.Name] = number;
+                    if (input.IsEnum) texts[input.Name] = value.Text!;
+                    else values[input.Name] = value.Value!.Value;
                 }
+            }
+            catch (WellSiteAutoPilotException exception) when (!input.IsRequired && MissingValueCodes.Contains(exception.Code))
+            {
+                // An optional input with no value is left out of the run.
             }
             catch (WellSiteAutoPilotException exception) when (exception.Kind is FailureKind.Validation or
                 FailureKind.DependencyUnavailable or FailureKind.DependencyTimeout)
@@ -126,10 +133,16 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
 
         await RequireCurrentDraftSourceAsync(draftId, expectedRevision, assetId, subject, initial, cancellationToken);
         var result = failure is null
-            ? await drafts.PreviewRulesAsync(draftId, expectedRevision, values, new Dictionary<string, decimal>(), subject, cancellationToken)
+            ? await drafts.PreviewRulesAsync(draftId, expectedRevision, values, new Dictionary<string, decimal>(), subject, texts, null, cancellationToken)
             : null;
         return new(result, failure, readings);
     }
+
+    private static readonly HashSet<string> MissingValueCodes = new(StringComparer.Ordinal)
+    {
+        "FORESITE_MEASUREMENT_MISSING", "EXECUTION_INPUT_WELL_TEST_MISSING", "EXECUTION_INPUT_SETPOINT_MISSING",
+        "EXECUTION_INPUT_HISTORY_EMPTY", "CYGNET_POINT_NO_VALUE", "CYGNET_POINT_NOT_FOUND"
+    };
 
     public async Task<IReadOnlyList<GuidedInputCompatibility>> CheckCompatibilityAsync(Guid draftId, int expectedRevision,
         Guid assetId, AccessSubject subject, CancellationToken cancellationToken = default)
@@ -154,7 +167,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
             else
             {
                 await RequireCurrentDraftSourceAsync(draftId, expectedRevision, assetId, subject, source, cancellationToken);
-                results.Add(await CheckCurrentInputAsync(source, input, cancellationToken));
+                results.Add(await CheckCurrentInputAsync(source, WithWindow(draft, input), cancellationToken));
             }
         }
 
@@ -171,7 +184,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
             var structuredInput = input.RequiredCapability == AdapterReadRules.StructuredCurrentCapability;
             if ((value.StructuredValue is not null) != structuredInput)
                 return new(input.Id, input.Quantity, "Rejected", "EXECUTION_INPUT_SHAPE_UNSUPPORTED");
-            if (!structuredInput && value.Value is null)
+            if (!structuredInput && (input.IsEnum ? value.Text is null : value.Value is null))
                 return new(input.Id, input.Quantity, "Missing", "MODULE_DECLARATIVE_INPUT_UNAVAILABLE");
             if (value.TimestampKind == "UnverifiedScan")
                 return new(input.Id, input.Quantity, "Rejected", "EXECUTION_INPUT_TIMESTAMP_UNVERIFIED");
@@ -197,6 +210,13 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
     private async Task<AdapterReadRule?> ReadRuleAsync(PreviewSource source, CancellationToken cancellationToken) =>
         AdapterReadRule.FromDescriptor((await adapters.ListAsync(cancellationToken))
             .SingleOrDefault(item => item.Key == source.Connection.AdapterKey));
+
+    // A window chosen by a rules setting is previewed with that setting's default.
+    private static LogicDataRequirement WithWindow(GuidedModuleDraft draft, LogicDataRequirement input) =>
+        input.WindowMinutesFrom is { } name && draft.Content.RulesJson is { } json &&
+        Rules.RulesDefinition.Parse(json).Parameters.FirstOrDefault(item => item.Id == name) is { } parameter
+            ? input with { WindowMinutes = (int)parameter.Default }
+            : input;
 
     private static string? UnsupportedReason(LogicModuleManifest manifest, PreviewSource source, AdapterReadRule? rule, LogicDataRequirement input) =>
         GuidedInputSupport.UnsupportedReason(manifest.RequiredAdapterKey, source.Connection.AdapterKey, rule, source.Binding.ResourceKind, input);
@@ -230,7 +250,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
             page => ReadHistoryOperationAsync(source, operation, input.Quantity, page.StartUtc, page.EndUtc,
                 HistoricalReadLimits.MaximumSamples, cancellationToken));
         return HistoryAggregation.Reduce(window, input.Quantity, input.Aggregation!, clock.GetUtcNow(),
-            input.MinimumSamples, input.MinimumCoveragePercent);
+            input.MinimumSamples, input.MinimumCoveragePercent, input.Where);
     }
 
     public async Task<HistoricalReadResult> ReadHistoryAsync(Guid draftId, int expectedRevision, Guid assetId, string inputId,
@@ -639,6 +659,8 @@ public sealed record GuidedLiveReading(string InputId, string Quantity, decimal?
     DateTimeOffset TimestampUtc, string Quality, string? TimestampKind)
 {
     public HistoryProvenance? History { get; init; }
+
+    public string? Text { get; init; }
 }
 
 public sealed record GuidedSurfaceCards(string? Quality, DateTimeOffset? RetrievedAtUtc, IReadOnlyList<ForeSiteSurfaceCard> Cards);

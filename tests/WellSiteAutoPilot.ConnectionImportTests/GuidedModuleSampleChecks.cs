@@ -3,8 +3,9 @@ using WellSiteAutoPilot.Application.Logic;
 using WellSiteAutoPilot.Application.Logic.Rules;
 using WellSiteAutoPilot.Application.Security;
 using WellSiteAutoPilot.Failures;
+using WellSiteAutoPilot.IntegrationGateway.Adapters;
 
-namespace WellSiteAutoPilot.ExecutionContractV2Tests;
+
 
 /// <summary>Every registered catalogue sample must be a working module: valid, quiet, and proven by its own scenarios.</summary>
 internal static class GuidedModuleSampleChecks
@@ -17,6 +18,8 @@ internal static class GuidedModuleSampleChecks
     public static async Task RunAsync()
     {
         var web = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        var providers = new GuidedProviderCatalogue(new AdapterCatalogueChecks.Gateway(new AdapterCatalog().List()));
+        var available = (await providers.ListAsync()).Select(provider => provider.AdapterKey).ToArray();
         if (GuidedModuleSamples.List().Count != GuidedModuleSamples.Registered.Count || GuidedModuleSamples.Registered.Count == 0)
             throw new InvalidOperationException("Every registered sample must load.");
         if (GuidedModuleSamples.Registered.Distinct(StringComparer.Ordinal).Count() != GuidedModuleSamples.Registered.Count)
@@ -27,7 +30,7 @@ internal static class GuidedModuleSampleChecks
             var id = sample.Info.Id;
             if (new[] { sample.Info.Title, sample.Info.Summary, sample.Info.AdapterKey, sample.Info.Category }.Any(string.IsNullOrWhiteSpace) ||
                 sample.Info.Showcases.Count == 0 || sample.Info.Limitations.Count == 0 ||
-                GuidedProviders.List().All(provider => provider.AdapterKey != sample.Info.AdapterKey))
+                !available.Contains(sample.Info.AdapterKey))
                 throw new InvalidOperationException(id + ": the catalogue entry is incomplete.");
 
             LogicModuleManifestFor(sample, out var manifest);
@@ -60,7 +63,7 @@ internal static class GuidedModuleSampleChecks
 
             // Starting twice gives two independent drafts; the saved content is the bundle's and runs through the rules preview.
             var repository = new MemoryDrafts();
-            var service = new GuidedModuleDraftService(repository, TimeProvider.System, null!, null!, null!);
+            var service = new GuidedModuleDraftService(repository, TimeProvider.System, null!, null!, null!, providers);
             var subject = new AccessSubject(Guid.NewGuid());
             var actor = new SecurityActorContext(subject.UserId, "sample-check", null);
             var first = await service.StartSampleAsync(id, subject, actor);

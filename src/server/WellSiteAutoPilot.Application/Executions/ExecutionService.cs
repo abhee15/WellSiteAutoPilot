@@ -296,7 +296,7 @@ public sealed class ExecutionService(
                     NormalizeJson(input.ProviderMappingJson),
                     string.IsNullOrWhiteSpace(input.RequiredCapability) ? null : input.RequiredCapability.Trim(),
                     string.IsNullOrWhiteSpace(input.SchemaId) ? null : input.SchemaId.Trim(),
-                    input.WindowMinutes, input.Aggregation, input.MinimumSamples, input.MinimumCoveragePercent);
+                    input.WindowMinutes, input.Aggregation, input.MinimumSamples, input.MinimumCoveragePercent, input.Where);
             })
             .ToArray();
 

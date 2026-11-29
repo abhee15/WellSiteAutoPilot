@@ -210,6 +210,10 @@ public sealed class ModuleExecutionEngine(
         }
 
         var diagnostics = new ExecutionFailureDiagnostics();
+        // A missing value of an optional input leaves it out of the run; any other failure still stops it.
+        var rules = logicModule as WellSiteAutoPilot.Application.Logic.Rules.DeclarativeRulesModule;
+        var optional = rules?.Inputs.Where(input => !input.IsRequired).Select(input => input.Id)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
         using var readLimiter = new SemaphoreSlim(_maximumConcurrentInputReads);
         var inputTasks = request.Inputs
             .Select(async binding =>
@@ -219,10 +223,16 @@ public sealed class ModuleExecutionEngine(
                 try
                 {
                     var input = await ReadInputAsync(request.ExecutionId, binding, evaluationTimeUtc,
-                        value => measurement = value, cancellationToken);
+                        value => measurement = value, rules is not null, cancellationToken);
                     diagnostics.Record(binding, measurement, "ACCEPTED");
-                    return (Input: input, History: measurement?.History is { } window
+                    return (Input: (LogicInputValue?)input, History: measurement?.History is { } window
                         ? new InputHistoryObservation(binding.RequirementId, binding.AssetId, window) : null);
+                }
+                catch (WellSiteAutoPilotException error) when (optional.Contains(binding.RequirementId) &&
+                    MissingValueCodes.Contains(error.Code))
+                {
+                    diagnostics.Record(binding, measurement, error.Code);
+                    return (Input: null, History: null);
                 }
                 catch (Exception error)
                 {
@@ -239,7 +249,7 @@ public sealed class ModuleExecutionEngine(
         try
         {
             var observed = await Task.WhenAll(inputTasks);
-            var inputs = observed.Select(item => item.Input).ToArray();
+            var inputs = observed.Select(item => item.Input).OfType<LogicInputValue>().ToArray();
             var history = observed.Select(item => item.History).OfType<InputHistoryObservation>().ToArray();
 
             var context = new LogicModuleExecutionContext(
@@ -267,11 +277,18 @@ public sealed class ModuleExecutionEngine(
         }
     }
 
+    private static readonly HashSet<string> MissingValueCodes = new(StringComparer.Ordinal)
+    {
+        "EXECUTION_INPUT_SETPOINT_MISSING", "EXECUTION_INPUT_HISTORY_EMPTY", "FORESITE_MEASUREMENT_MISSING",
+        "EXECUTION_INPUT_WELL_TEST_MISSING", "CYGNET_POINT_NO_VALUE", "CYGNET_POINT_NOT_FOUND"
+    };
+
     private async Task<LogicInputValue> ReadInputAsync(
         Guid executionId,
         ExecutionInputBindingV2 binding,
         DateTimeOffset evaluationTimeUtc,
         Action<WellSiteAutoPilot.Integration.Contracts.Providers.EngineeringValue> observe,
+        bool allowText,
         CancellationToken cancellationToken)
     {
         if (binding.Access is not ("Current" or "History"))
@@ -282,8 +299,10 @@ public sealed class ModuleExecutionEngine(
         var value = await gatewayDataClient.GetCurrentAsync(executionId, binding, cancellationToken);
         observe(value);
         if (value.TimestampKind == "UnverifiedScan") throw InputFailure("EXECUTION_INPUT_TIMESTAMP_UNVERIFIED");
-        var input = new LogicInputValue(binding.RequirementId, binding.AssetId, value.Quantity, value.Value ?? throw InputFailure("EXECUTION_INPUT_SHAPE_UNSUPPORTED"),
-            value.Unit, value.TimestampUtc, value.Quality, value.Source);
+        // Only declarative rules read enum text; every other module still needs a number.
+        var number = allowText && value.Text is not null ? 0m : value.Value ?? throw InputFailure("EXECUTION_INPUT_SHAPE_UNSUPPORTED");
+        var input = new LogicInputValue(binding.RequirementId, binding.AssetId, value.Quantity, number,
+            value.Unit, value.TimestampUtc, value.Quality, value.Source, allowText ? value.Text : null);
         WellSiteAutoPilot.Application.Logic.LogicModuleInputValidation.Validate(input,
             new WellSiteAutoPilot.Domain.Logic.LogicDataRequirement(binding.RequirementId, "", binding.Quantity, binding.Access,
                 binding.CanonicalUnit, binding.MaximumAgeSeconds, binding.AllowUncertainQuality), evaluationTimeUtc);

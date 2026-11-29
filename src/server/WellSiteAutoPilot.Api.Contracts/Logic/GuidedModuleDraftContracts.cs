@@ -65,7 +65,8 @@ public sealed record GuidedLivePreviewResponse(int Revision, string PackageSha25
     decimal? DifferentialPsi, IReadOnlyList<GuidedLiveReadingResponse> Readings);
 
 public sealed record GuidedLiveReadingResponse(string InputId, string Quantity, decimal? Value, string Unit,
-    DateTimeOffset TimestampUtc, string Quality, string? TimestampKind, GuidedLiveHistoryResponse? History = null);
+    DateTimeOffset TimestampUtc, string Quality, string? TimestampKind, GuidedLiveHistoryResponse? History = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Text = null);
 
 public sealed record GuidedLiveHistoryResponse(DateTimeOffset WindowStartUtc, DateTimeOffset WindowEndUtc, int SampleCount,
     int ExcludedSampleCount, int CoveredSeconds, DateTimeOffset FirstSampleUtc, DateTimeOffset LastSampleUtc);
@@ -106,14 +107,19 @@ public sealed record GuidedSurfaceCardsPreviewResponse(string? Quality, DateTime
 public sealed record GuidedSurfaceCardResponse(string Id, string Kind, string CapturedAtUtc,
     string PositionUnit, string LoadUnit, IReadOnlyList<decimal> Position, IReadOnlyList<decimal> Load);
 
-/// <summary>A named number: an input reading or a setting value typed in to try a module's rules.</summary>
+/// <summary>A named number: an input reading or a setting value typed in to try a module's rules. A true or false setting is 1 or 0.</summary>
 public sealed record GuidedRuleValue(string Name, decimal Value);
 
+/// <summary>A named choice: the value of an enum input or an enum setting typed in to try a module's rules.</summary>
+public sealed record GuidedRuleText(string Name, string Value);
+
 public sealed record PreviewGuidedRulesRequest(int ExpectedRevision, IReadOnlyList<GuidedRuleValue> Values,
-    IReadOnlyList<GuidedRuleValue>? Settings = null);
+    IReadOnlyList<GuidedRuleValue>? Settings = null, IReadOnlyList<GuidedRuleText>? TextValues = null,
+    IReadOnlyList<GuidedRuleText>? TextSettings = null);
 
 public sealed record GuidedRulesProposalResponse(string Setpoint, decimal RequestedValue, decimal SuggestedValue,
-    string? Unit, bool Limited, string Reason);
+    string? Unit, bool Limited, string Reason,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReasonCode = null);
 
 public sealed record GuidedRulesTraceResponse(string Kind, string Id, string Detail);
 
@@ -122,12 +128,19 @@ public sealed record GuidedRulesPreviewResponse(int Revision, string OutcomeCode
     IReadOnlyList<GuidedRulesTraceResponse> Trace);
 
 public sealed record GuidedRulesCaseRequest(string Name, IReadOnlyList<GuidedRuleValue> Values,
-    IReadOnlyList<GuidedRuleValue>? Settings = null, string? ExpectedOutcome = null);
+    IReadOnlyList<GuidedRuleValue>? Settings = null, string? ExpectedOutcome = null,
+    IReadOnlyList<GuidedRuleText>? TextValues = null, IReadOnlyList<GuidedRuleText>? TextSettings = null);
 
 public sealed record SubmitGuidedRulesRequest(int ExpectedRevision, IReadOnlyList<GuidedRulesCaseRequest> Cases);
 
-/// <summary>An input of the module as its rules read it: the name an expression uses, and its unit.</summary>
-public sealed record GuidedRulesInputResponse(string Name, string? Unit);
+/// <summary>
+/// An input of the module as its rules read it: the name an expression uses, its unit, its kind (number or enum),
+/// whether a run needs it, and the values of an enum input.
+/// </summary>
+public sealed record GuidedRulesInputResponse(string Name, string? Unit,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Kind = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Required = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Values = null);
 
 /// <summary>Rules text as typed, not yet saved, with the inputs the module declares now.</summary>
 public sealed record ValidateGuidedRulesRequest(string RulesJson, IReadOnlyList<GuidedRulesInputResponse> Inputs);
@@ -135,7 +148,10 @@ public sealed record ValidateGuidedRulesRequest(string RulesJson, IReadOnlyList<
 /// <summary>A problem in rules text. Start and End are character offsets inside the expression at Path, when known.</summary>
 public sealed record GuidedRulesDiagnosticResponse(string Code, string Severity, string Message, string Path, int? Start, int? End);
 
-public sealed record GuidedRulesParameterSymbolResponse(string Name, string? Unit, decimal Default, decimal? Minimum, decimal? Maximum);
+public sealed record GuidedRulesParameterSymbolResponse(string Name, string? Unit, decimal Default, decimal? Minimum, decimal? Maximum,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Kind = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Values = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DefaultValue = null);
 
 public sealed record GuidedRulesCalculationSymbolResponse(string Name, string? Unit, string Expression);
 

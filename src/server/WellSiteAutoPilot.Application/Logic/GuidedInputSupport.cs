@@ -31,7 +31,7 @@ public static class GuidedInputSupport
             if (input.RequiredCapability is not (null or AdapterReadRules.EngineeringHistoryCapability)) return CapabilityUnsupported;
             if (!IsScalarSeries(input)) return ValueTypeUnsupported;
             return rule.AllowsHistoryRead(input.Quantity) && HistoryAggregation.IsValidDeclaration(input.WindowMinutes,
-                input.Aggregation, input.MinimumSamples, input.MinimumCoveragePercent)
+                input.Aggregation, input.MinimumSamples, input.MinimumCoveragePercent, input.WindowMinutesFrom, input.Where)
                 ? null : QuantityUnregistered;
         }
         if (input.ValueSchema is null)
