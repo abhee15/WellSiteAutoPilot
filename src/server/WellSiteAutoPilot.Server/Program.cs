@@ -1411,7 +1411,7 @@ v1.MapPost("/guided-module-drafts/{id:guid}/rules-preview",
         var result = await drafts.PreviewRulesAsync(id, request.ExpectedRevision,
             request.Values.ToDictionary(item => item.Name, item => item.Value, StringComparer.Ordinal),
             (request.Settings ?? []).ToDictionary(item => item.Name, item => item.Value, StringComparer.Ordinal),
-            access.Subject, TextMap(request.TextValues), TextMap(request.TextSettings), cancellationToken);
+            access.Subject, TextMap(request.TextValues), TextMap(request.TextSettings), cancellationToken: cancellationToken);
         return ToRulesPreview(request.ExpectedRevision, result);
     })
     .WithName("PreviewGuidedModuleRules").RequireAuthorization(WellSitePolicies.GuidedDraftManage)

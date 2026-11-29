@@ -177,7 +177,8 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
     public async Task<Rules.RulesRunResult> PreviewRulesAsync(Guid id, int expectedRevision,
         IReadOnlyDictionary<string, decimal> values, IReadOnlyDictionary<string, decimal> settings,
         AccessSubject subject, IReadOnlyDictionary<string, string>? textValues = null,
-        IReadOnlyDictionary<string, string>? textSettings = null, CancellationToken cancellationToken = default)
+        IReadOnlyDictionary<string, string>? textSettings = null, IReadOnlyCollection<string>? emptyHistory = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(values);
         ArgumentNullException.ThrowIfNull(settings);
@@ -189,8 +190,10 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
         try
         {
             return Rules.RulesEngine.Run(Rules.RulesDefinition.Parse(json),
-                Rules.GuidedRulesCases.InputValues(draft.Content.Manifest.DataRequirements.Select(Rules.RulesInput.From).ToArray(), values, textValues),
-                Rules.GuidedRulesCases.SettingValues(settings, textSettings), Rules.GuidedRulesCases.ScenarioContext);
+                Rules.GuidedRulesCases.InputValues(draft.Content.Manifest.DataRequirements.Where(input => emptyHistory?.Contains(input.Name) != true)
+                    .Select(Rules.RulesInput.From).ToArray(), values, textValues),
+                Rules.GuidedRulesCases.SettingValues(settings, textSettings),
+                emptyHistory is { Count: > 0 } ? Rules.GuidedRulesCases.ScenarioContext with { EmptyHistoryInputs = emptyHistory } : Rules.GuidedRulesCases.ScenarioContext);
         }
         catch (Rules.RuleExpressionException ex)
         {
