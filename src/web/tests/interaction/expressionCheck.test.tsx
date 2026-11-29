@@ -13,6 +13,8 @@ describe('expression check', () => {
     expect(code('Fillage < 50 and SPM >= 3')).toBe('boolean');
     expect(code('if(SPM > 3, 1, 2)')).toBe('number');
     expect(code('clamp(SPM, 1, 10)')).toBe('number');
+    expect(code('floor(SPM, 1) + ceil(Fillage)')).toBe('number');
+    expect(code('hasValue(SPM) and Fillage > 1')).toBe('boolean');
   });
 
   it('refuses unknown names and functions', () => {
@@ -23,6 +25,9 @@ describe('expression check', () => {
   it('refuses the wrong number of arguments', () => {
     expect(code('abs(1, 2)')).toBe('arguments');
     expect(code('clamp(1, 2)')).toBe('arguments');
+    expect(code('hasValue(SPM, 1)')).toBe('call');
+    expect(code('hasValue(1)')).toBe('arguments');
+    expect(code('hasValue(Speed)')).toBe('unknownName');
   });
 
   it('refuses chained comparisons and mixed kinds', () => {

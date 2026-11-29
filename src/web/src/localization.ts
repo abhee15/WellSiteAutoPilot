@@ -1606,7 +1606,8 @@ export const englishMessages = {
   'flow.kindBoolean': 'true or false',
   'flow.exprAt': '(at character {position}: "{text}")',
   'flow.exprUnknownName': '"{name}" is not a value in this module. Use one of the names below.',
-  'flow.exprUnknownFunction': '"{name}" is not a function. Use min, max, avg, abs, round, clamp or if.',
+  'flow.exprUnknownFunction':
+    '"{name}" is not a function. Use min, max, avg, abs, round, ceil, floor, clamp, if, hasValue, previous or hasPrevious.',
   'flow.exprArguments': '"{name}" takes {count} values.',
   'flow.exprNeeds': '"{what}" needs {kind} values.',
   'flow.exprChar': 'Unexpected character "{text}".',
