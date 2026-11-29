@@ -118,6 +118,11 @@ internal static class HistoryInputChecks
             throw new InvalidOperationException("A bad sample must be left out of the value and counted.");
         Reject(Window([Sample(10, 50, "Good"), Sample(20, 40, "Bad"), Sample(30, 30, "Bad")]), "EXECUTION_INPUT_HISTORY_SPARSE");
 
+        // A value is not carried across bad data: the stretch after a bad sample is neither covered nor averaged.
+        var gapped = Window([Sample(50, 55, "Good"), Sample(99, 40, "Bad"), Sample(40, 20, "Good"), Sample(30, 10, "Good")]);
+        var carried = HistoryAggregation.Reduce(gapped, "PumpFillage", "average", Now);
+        if (carried.History!.CoveredSeconds != 2100 || Math.Round(carried.Value!.Value, 4) != 41.4286m)
+            throw new InvalidOperationException("Bad data must not count as covered or be averaged as a steady value.");
         var irregular = new[] { Sample(100, 50, "Good"), Sample(0, 10, "Good"), Sample(0, 9, "Good") };
         if (HistoryAggregation.Reduce(Window(irregular), "PumpFillage", "average", Now).Value is not { } weighted || Math.Round(weighted, 4) != 80m)
             throw new InvalidOperationException("The average must weight each value by how long it held, not count samples.");
