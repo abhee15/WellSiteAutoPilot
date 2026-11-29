@@ -3,17 +3,15 @@ using WellSiteAutoPilot.Integration.CygNet.Adapter;
 
 namespace WellSiteAutoPilot.Integration.CygNet;
 
-public sealed partial class CygNetApiClient
+public sealed partial class CygNetApiClient : ICygNetHistoryClient
 {
-    // Deliberately does NOT implement ICygNetHistoryClient yet. The host probe can test this method,
-    // while Gateway metadata and execution keep live history unsupported until native validation passes.
+    // Validated live on CYG_DEMO.UIS RPOC_0001: 96 entries over two days at 30 minutes.
     private static class Historians
     {
         public static readonly System.Collections.Concurrent.ConcurrentDictionary<string, object> Clients =
             new(StringComparer.OrdinalIgnoreCase);
     }
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1822", Justification = "Instance method kept so the client can implement ICygNetHistoryClient once history is validated live.")]
     public async Task<HistoricalReadResult> ReadHistoryAsync(CygNetConnection connection, string facilityId,
         HistoricalReadRequest request, CancellationToken cancellationToken)
     {
