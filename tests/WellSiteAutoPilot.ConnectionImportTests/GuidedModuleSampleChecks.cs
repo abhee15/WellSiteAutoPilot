@@ -11,9 +11,11 @@ using WellSiteAutoPilot.IntegrationGateway.Adapters;
 internal static class GuidedModuleSampleChecks
 {
     private sealed record Saved(string Name, List<Named> Values, List<Named> Settings, string ExpectedOutcome,
-        string? ExpectedSetpoint, decimal? ExpectedValue, Dictionary<string, decimal>? ExpectedGroup);
+        string? ExpectedSetpoint, decimal? ExpectedValue, Dictionary<string, decimal>? ExpectedGroup, List<Text>? TextSettings = null, List<Named>? ExpectedMembers = null);
 
     private sealed record Named(string Name, decimal Value);
+
+    private sealed record Text(string Name, string Value);
 
     public static async Task RunAsync()
     {
@@ -49,12 +51,13 @@ internal static class GuidedModuleSampleChecks
             if (saved.Count == 0 || saved.Any(item => string.IsNullOrWhiteSpace(item.ExpectedOutcome)))
                 throw new InvalidOperationException(id + ": every scenario needs an expected outcome.");
             var cases = saved.Select(item => new RulesCase(item.Name, item.Values.ToDictionary(v => v.Name, v => v.Value),
-                item.Settings.ToDictionary(s => s.Name, s => s.Value), item.ExpectedOutcome)).ToArray();
+                item.Settings.ToDictionary(s => s.Name, s => s.Value), item.ExpectedOutcome,
+                TextSettings: item.TextSettings?.ToDictionary(s => s.Name, s => s.Value))).ToArray();
             GuidedRulesCases.Run(definition, inputs, cases);
             foreach (var (item, scenario) in saved.Zip(cases))
             {
-                var run = RulesEngine.Run(definition, GuidedRulesCases.InputValues(inputs, scenario.Values, null),
-                    GuidedRulesCases.SettingValues(scenario.Settings, null), GuidedRulesCases.ScenarioContext);
+                var run = RulesEngine.Run(definition, GuidedRulesCases.InputValues(inputs, scenario.Values, scenario.TextValues),
+                    GuidedRulesCases.SettingValues(scenario.Settings, scenario.TextSettings), GuidedRulesCases.ScenarioContext);
                 if (item.ExpectedSetpoint is { } setpoint && run.Proposal?.Setpoint != setpoint)
                     throw new InvalidOperationException(id + ": '" + item.Name + "' proposed the wrong setpoint.");
                 if (item.ExpectedValue is { } value && run.Proposal?.SuggestedValue != value)
@@ -67,6 +70,9 @@ internal static class GuidedModuleSampleChecks
                     if (changed.Count != group.Count || group.Any(pair => !changed.TryGetValue(pair.Key, out var suggested) || suggested != pair.Value))
                         throw new InvalidOperationException(id + ": '" + item.Name + "' changed the wrong setpoints together.");
                 }
+                if (item.ExpectedMembers is { } members &&
+                    !members.Select(m => (m.Name, m.Value)).SequenceEqual((run.Group?.Members ?? []).Select(m => (m.Setpoint, m.SuggestedValue))))
+                    throw new InvalidOperationException(id + ": '" + item.Name + "' proposed the wrong group members.");
             }
 
             // Starting twice gives two independent drafts; the saved content is the bundle's and runs through the rules preview.
@@ -85,7 +91,8 @@ internal static class GuidedModuleSampleChecks
                 throw new InvalidOperationException(id + ": a started draft must hold the sample content.");
             foreach (var (item, scenario) in saved.Zip(cases))
             {
-                var preview = await service.PreviewRulesAsync(stored.Id, stored.Revision, scenario.Values, scenario.Settings, subject);
+                var preview = await service.PreviewRulesAsync(stored.Id, stored.Revision, scenario.Values, scenario.Settings, subject,
+                    textSettings: scenario.TextSettings);
                 if (preview.OutcomeCode != item.ExpectedOutcome)
                     throw new InvalidOperationException(id + ": '" + item.Name + "' differs in the rules preview.");
             }
@@ -102,7 +109,7 @@ internal static class GuidedModuleSampleChecks
 
         TargetFillageRunStateChecks();
         RodBucklingGroupChecks();
-
+        UnicoActionGroupChecks();
         Console.WriteLine("Guided module samples passed: " + GuidedModuleSamples.Registered.Count +
             " registered, all valid with no diagnostics, every saved scenario proven and each start independent.");
     }
@@ -188,6 +195,51 @@ internal static class GuidedModuleSampleChecks
         catch (RuleExpressionException ex) when (ex.Code == "RULES_CONSTRAINT_VIOLATED")
         {
         }
+    }
+
+    /// <summary>The Unico speeds move as groups: the group evidence (members, rollback order, held invariant) is not in the saved scenarios, so it is proven here.</summary>
+    private static void UnicoActionGroupChecks()
+    {
+        var definition = RulesDefinition.Parse(GuidedModuleSamples.Find("unico-target-fillage").RulesJson);
+        var inputs = new Dictionary<string, RuleValue>
+        {
+            ["AvgFillage"] = RuleValue.OfNumber(60), ["AvgSpm"] = RuleValue.OfNumber(4), ["UpMinSpm"] = RuleValue.OfNumber(4),
+            ["DownMinSpm"] = RuleValue.OfNumber(3.5m), ["UpMaxSpm"] = RuleValue.OfNumber(8), ["DownMaxSpm"] = RuleValue.OfNumber(8),
+            ["TargetFillage"] = RuleValue.OfNumber(70)
+        };
+        var settings = new Dictionary<string, RuleValue> { ["AnalysisMethod"] = RuleValue.OfText("Gibbs") };
+        var context = GuidedRulesCases.ScenarioContext;
+
+        var reduce = RulesEngine.Run(definition, inputs, settings, context);
+        if (reduce.OutcomeCode != "REDUCE_MIN_SPEED" || reduce.Proposal is not null || reduce.Group is not { Status: RulesGroupResult.ProposedStatus } group ||
+            !group.Members.Select(m => (m.Setpoint, m.SuggestedValue, m.PreviousValue)).SequenceEqual([("UMINSPM", 3.9m, 4m), ("DMINSPM", 3.9m, 3.5m)]) ||
+            !group.Rollback.Select(step => (step.Setpoint, step.Value)).SequenceEqual([("DMINSPM", 3.5m), ("UMINSPM", 4m)]))
+            throw new InvalidOperationException("The minimum speeds must be proposed together with a rollback in reverse order.");
+
+        var cycles = new Dictionary<string, RuleValue>(inputs) { ["CyclesYest"] = RuleValue.OfNumber(8), ["UpMaxSpm"] = RuleValue.OfNumber(5), ["DownMaxSpm"] = RuleValue.OfNumber(5) };
+        var cycleSettings = new Dictionary<string, RuleValue>(settings)
+        {
+            ["CyclesAllowed"] = RuleValue.OfNumber(5), ["CyclesReduceMaxOn"] = RuleValue.OfNumber(1)
+        };
+        var noRoom = RulesEngine.Run(definition, cycles, cycleSettings, context);
+        if (noRoom.OutcomeCode != "HOLD_CYCLES_NO_ROOM" || noRoom.ReasonCode != "MAX_AT_SPAN_LIMIT" || noRoom.Proposal is not null ||
+            noRoom.Group is not { Status: RulesGroupResult.HeldStatus, FailedInvariant: "SpanKept" })
+            throw new InvalidOperationException("A maximum reduction that loses the span must hold the whole group.");
+
+        var roomy = RulesEngine.Run(definition, new Dictionary<string, RuleValue>(cycles) { ["UpMaxSpm"] = RuleValue.OfNumber(8), ["DownMaxSpm"] = RuleValue.OfNumber(7.5m) },
+            cycleSettings, context);
+        if (roomy.OutcomeCode != "REDUCE_MAX_CYCLES" || roomy.Group?.Members.Select(m => m.SuggestedValue).SequenceEqual([7.8m, 7.8m]) != true)
+            throw new InvalidOperationException("The up and down maximum must follow the same reduced value.");
+
+        var limited = RulesEngine.Run(definition, new Dictionary<string, RuleValue>(inputs) { ["DownMinSpm"] = RuleValue.OfNumber(3.9m), ["UpMinSpm"] = RuleValue.OfNumber(3.1m) },
+            new Dictionary<string, RuleValue>(settings) { ["MinSpmReduceStep"] = RuleValue.OfNumber(0.2m), ["AbsMinSpmLimit"] = RuleValue.OfNumber(3) }, context);
+        if (limited.Group is not { Status: RulesGroupResult.ProposedStatus } moved || moved.Members.Select(m => (m.Setpoint, m.Changed)).SequenceEqual([("UMINSPM", true), ("DMINSPM", true)]) != true ||
+            moved.Members.Any(m => m.SuggestedValue != 3m))
+            throw new InvalidOperationException("The minimum must be limited at the absolute minimum on both speeds.");
+
+        var hold = RulesEngine.Run(definition, inputs, new Dictionary<string, RuleValue>(), context);
+        if (hold.OutcomeCode != "HOLD_NOT_GIBBS" || hold.Group is not null)
+            throw new InvalidOperationException("Without the Gibbs analysis method nothing may be proposed.");
     }
 
     private static void LogicModuleManifestFor(GuidedModuleSample sample, out WellSiteAutoPilot.Domain.Logic.LogicModuleManifest manifest)

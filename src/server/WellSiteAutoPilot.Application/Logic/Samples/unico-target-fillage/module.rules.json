@@ -1,0 +1,236 @@
+{
+  "parameters": [
+    { "id": "AvgWindowMinutes", "unit": "min", "default": 360, "minimum": 60, "maximum": 1440, "assignable": true },
+    { "id": "MinSpmReduceStep", "unit": "SPM", "default": 0.1, "minimum": 0.1, "maximum": 1, "assignable": true },
+    { "id": "MaxSpmReduceStep", "unit": "SPM", "default": 0.2, "minimum": 0.1, "maximum": 1, "assignable": true },
+    { "id": "AbsMinSpmLimit", "unit": "SPM", "default": 3, "minimum": 0, "maximum": 30, "assignable": true },
+    { "id": "MinFillageSp", "unit": "%", "default": 30, "minimum": 0, "maximum": 100, "assignable": true },
+    { "id": "MinMaxSpan", "unit": "SPM", "default": 1, "minimum": 0, "maximum": 30, "assignable": true },
+    { "id": "CyclesAllowed", "unit": "count", "default": -1, "minimum": -1, "maximum": 100000, "assignable": true },
+    { "id": "CyclesReduceMaxOn", "kind": "bool", "unit": null, "default": 0, "minimum": null, "maximum": null, "assignable": true },
+    { "id": "MinRuntimeAllowed", "unit": "h", "default": -1, "minimum": -1, "maximum": 24, "assignable": true },
+    { "id": "RuntimeReduceMaxOn", "kind": "bool", "unit": null, "default": 0, "minimum": null, "maximum": null, "assignable": true },
+    { "id": "AnalysisMethod", "kind": "enum", "values": ["Gibbs", "Other"], "defaultValue": "Other", "unit": null, "default": 0, "minimum": null, "maximum": null, "assignable": true }
+  ],
+  "constraints": [
+    "AbsMinSpmLimit + MinMaxSpan <= 30"
+  ],
+  "calculations": [
+    { "id": "TargetSpm", "expression": "round((UpMaxSpm + UpMinSpm) / 2, 2)", "unit": "SPM" },
+    { "id": "SpanFloor", "expression": "UpMinSpm + MinMaxSpan", "unit": "SPM" },
+    { "id": "RuntimeHrs", "expression": "if(hasValue(RunTimeYest), RunTimeYest / 3600, 0)", "unit": "h" },
+    { "id": "CyclesExceeded", "expression": "if(CyclesAllowed >= 0 and hasValue(CyclesYest) and CyclesYest > CyclesAllowed, 1, 0)", "unit": null },
+    { "id": "RuntimeShort", "expression": "if(MinRuntimeAllowed >= 0 and hasValue(RunTimeYest) and RuntimeHrs < MinRuntimeAllowed, 1, 0)", "unit": null },
+    { "id": "MaxStepped", "expression": "UpMaxSpm - MaxSpmReduceStep", "unit": "SPM" },
+    { "id": "MinStepped", "expression": "max(UpMinSpm - MinSpmReduceStep, AbsMinSpmLimit)", "unit": "SPM" },
+    { "id": "MaxReduced", "expression": "if(MaxStepped - UpMinSpm >= MinMaxSpan, MaxStepped, SpanFloor)", "unit": "SPM" }
+  ],
+  "rules": [
+    {
+      "id": "AveragesInvalid",
+      "when": "AvgFillage == 0 or AvgSpm == 0",
+      "reason": "The {AvgWindowMinutes} min average fillage ({AvgFillage}%) or speed ({AvgSpm} SPM) is zero, so the pump was stopped or the data is not usable: no change.",
+      "reasonCode": "AVERAGES_ZERO",
+      "outcomeCode": "HOLD_AVERAGES_INVALID",
+      "title": "Hold: averages not usable",
+      "recommend": null
+    },
+    {
+      "id": "CyclesDataMissing",
+      "when": "CyclesAllowed >= 0 and not hasValue(CyclesYest)",
+      "reason": "The cycles check is on but yesterday's cycles are not available: the module stops rather than guess.",
+      "reasonCode": "CYCLES_YESTERDAY_MISSING",
+      "outcomeCode": "HOLD_CYCLES_DATA_MISSING",
+      "title": "Hold: cycles yesterday not available",
+      "recommend": null
+    },
+    {
+      "id": "CyclesReduceMax",
+      "when": "CyclesExceeded == 1 and CyclesReduceMaxOn",
+      "reason": "Cycles yesterday ({CyclesYest}) exceeded the {CyclesAllowed} allowed and reducing the maximum is on: lower the up and down maximum speed from {UpMaxSpm} to {MaxStepped} SPM, then stop until the next run.",
+      "reasonCode": "CYCLES_OVER_ALLOWED",
+      "outcomeCode": "REDUCE_MAX_CYCLES",
+      "title": "Reduce max speed: too many cycles",
+      "recommend": null,
+      "group": {
+        "members": [
+          { "setpoint": "UMAXSPM", "valueExpression": "MaxStepped", "unit": "SPM", "currentValue": "UpMaxSpm", "minimum": null, "maximum": null, "maximumChange": null },
+          { "setpoint": "DMAXSPM", "valueExpression": "MaxStepped", "unit": "SPM", "currentValue": "DownMaxSpm", "minimum": null, "maximum": null, "maximumChange": null }
+        ],
+        "invariants": [
+          { "id": "SpanKept", "expression": "UMAXSPM - UpMinSpm >= MinMaxSpan", "reason": "Reducing the maximum to {UMAXSPM} SPM would leave less than the {MinMaxSpan} SPM span above the {UpMinSpm} SPM minimum: no change.", "outcomeCode": "HOLD_CYCLES_NO_ROOM", "reasonCode": "MAX_AT_SPAN_LIMIT" }
+        ]
+      }
+    },
+    {
+      "id": "CyclesHold",
+      "when": "CyclesExceeded == 1",
+      "reason": "Cycles yesterday ({CyclesYest}) exceeded the {CyclesAllowed} allowed and reducing the maximum is off: the module does not continue.",
+      "reasonCode": "CYCLES_OVER_ALLOWED",
+      "outcomeCode": "HOLD_CYCLES_EXCEEDED",
+      "title": "Hold: too many cycles",
+      "recommend": null
+    },
+    {
+      "id": "RuntimeDataMissing",
+      "when": "MinRuntimeAllowed >= 0 and not hasValue(RunTimeYest)",
+      "reason": "The run time check is on but yesterday's run time is not available: the module stops rather than guess.",
+      "reasonCode": "RUNTIME_YESTERDAY_MISSING",
+      "outcomeCode": "HOLD_RUNTIME_DATA_MISSING",
+      "title": "Hold: run time yesterday not available",
+      "recommend": null
+    },
+    {
+      "id": "RuntimeReduceMax",
+      "when": "RuntimeShort == 1 and RuntimeReduceMaxOn",
+      "reason": "Run time yesterday ({RuntimeHrs} h, converted from seconds) was below the {MinRuntimeAllowed} h allowed and reducing the maximum is on: lower the up and down maximum speed from {UpMaxSpm} to {MaxStepped} SPM, then stop until the next run.",
+      "reasonCode": "RUNTIME_UNDER_ALLOWED",
+      "outcomeCode": "REDUCE_MAX_RUNTIME",
+      "title": "Reduce max speed: run time too short",
+      "recommend": null,
+      "group": {
+        "members": [
+          { "setpoint": "UMAXSPM", "valueExpression": "MaxStepped", "unit": "SPM", "currentValue": "UpMaxSpm", "minimum": null, "maximum": null, "maximumChange": null },
+          { "setpoint": "DMAXSPM", "valueExpression": "MaxStepped", "unit": "SPM", "currentValue": "DownMaxSpm", "minimum": null, "maximum": null, "maximumChange": null }
+        ],
+        "invariants": [
+          { "id": "SpanKept", "expression": "UMAXSPM - UpMinSpm >= MinMaxSpan", "reason": "Reducing the maximum to {UMAXSPM} SPM would leave less than the {MinMaxSpan} SPM span above the {UpMinSpm} SPM minimum: no change.", "outcomeCode": "HOLD_RUNTIME_NO_ROOM", "reasonCode": "MAX_AT_SPAN_LIMIT" }
+        ]
+      }
+    },
+    {
+      "id": "RuntimeHold",
+      "when": "RuntimeShort == 1",
+      "reason": "Run time yesterday ({RuntimeHrs} h) was below the {MinRuntimeAllowed} h allowed and reducing the maximum is off: the module does not continue.",
+      "reasonCode": "RUNTIME_UNDER_ALLOWED",
+      "outcomeCode": "HOLD_RUNTIME_SHORT",
+      "title": "Hold: run time too short",
+      "recommend": null
+    },
+    {
+      "id": "NotGibbs",
+      "when": "not (AnalysisMethod == \"Gibbs\")",
+      "reason": "The analysis method is set to {AnalysisMethod}, not Gibbs: the module only tunes the speeds for Gibbs analysis and stops.",
+      "reasonCode": "ANALYSIS_NOT_GIBBS",
+      "outcomeCode": "HOLD_NOT_GIBBS",
+      "title": "Hold: analysis method is not Gibbs",
+      "recommend": null
+    },
+    {
+      "id": "FixMinBelowAbsolute",
+      "when": "UpMinSpm < AbsMinSpmLimit",
+      "reason": "The minimum speed ({UpMinSpm} SPM) is below the absolute limit ({AbsMinSpmLimit} SPM): set the up and down minimum to the limit, then stop until the next run.",
+      "reasonCode": "MIN_SPEED_BELOW_LIMIT",
+      "outcomeCode": "FIX_MIN_SPEED",
+      "title": "Raise min speed to the absolute limit",
+      "recommend": null,
+      "group": {
+        "members": [
+          { "setpoint": "UMINSPM", "valueExpression": "AbsMinSpmLimit", "unit": "SPM", "currentValue": "UpMinSpm", "minimum": null, "maximum": null, "maximumChange": null },
+          { "setpoint": "DMINSPM", "valueExpression": "AbsMinSpmLimit", "unit": "SPM", "currentValue": "DownMinSpm", "minimum": null, "maximum": null, "maximumChange": null }
+        ],
+        "invariants": []
+      }
+    },
+    {
+      "id": "FixMaxBelowSpan",
+      "when": "UpMaxSpm < SpanFloor",
+      "reason": "The maximum speed ({UpMaxSpm} SPM) is below the minimum speed plus the required span ({SpanFloor} SPM): raise the up and down maximum to {SpanFloor} SPM, then stop until the next run.",
+      "reasonCode": "MAX_SPEED_BELOW_SPAN",
+      "outcomeCode": "FIX_MAX_SPEED",
+      "title": "Raise max speed to keep the span",
+      "recommend": null,
+      "group": {
+        "members": [
+          { "setpoint": "UMAXSPM", "valueExpression": "SpanFloor", "unit": "SPM", "currentValue": "UpMaxSpm", "minimum": null, "maximum": null, "maximumChange": null },
+          { "setpoint": "DMAXSPM", "valueExpression": "SpanFloor", "unit": "SPM", "currentValue": "DownMaxSpm", "minimum": null, "maximum": null, "maximumChange": null }
+        ],
+        "invariants": []
+      }
+    },
+    {
+      "id": "MinFillageAlreadySet",
+      "when": "AvgFillage < TargetFillage and AvgSpm < TargetSpm and UpMinSpm == AbsMinSpmLimit and hasValue(MinPfa) and MinPfa == MinFillageSp",
+      "reason": "Average fillage ({AvgFillage}%) is below the {TargetFillage}% target, average speed ({AvgSpm} SPM) is below the {TargetSpm} SPM target and the minimum speed is at its limit, but the minimum fillage is already {MinFillageSp}%: no change.",
+      "reasonCode": "MIN_FILLAGE_ALREADY_SET",
+      "outcomeCode": "HOLD_MIN_FILLAGE_SET",
+      "title": "No change: minimum fillage already set",
+      "recommend": null
+    },
+    {
+      "id": "SetMinFillage",
+      "when": "AvgFillage < TargetFillage and AvgSpm < TargetSpm and UpMinSpm == AbsMinSpmLimit",
+      "reason": "Average fillage ({AvgFillage}%) over the last {AvgWindowMinutes} min is below the {TargetFillage}% target, average speed ({AvgSpm} SPM) is below the {TargetSpm} SPM target and the minimum speed is already at the {AbsMinSpmLimit} SPM limit: set the minimum fillage to {MinFillageSp}%.",
+      "reasonCode": "FILLAGE_LOW_AT_MIN_SPEED",
+      "outcomeCode": "MIN_FILLAGE_SETPOINT",
+      "title": "Set minimum fillage",
+      "recommend": { "setpoint": "MinPFA", "valueExpression": "MinFillageSp", "unit": "%", "currentValue": null, "minimum": null, "maximum": null, "maximumChange": null }
+    },
+    {
+      "id": "ReduceMin",
+      "when": "AvgFillage < TargetFillage and AvgSpm < TargetSpm",
+      "reason": "Average fillage ({AvgFillage}%) is below the {TargetFillage}% target and average speed ({AvgSpm} SPM) is below the {TargetSpm} SPM target: lower the up and down minimum speed from {UpMinSpm} to {MinStepped} SPM, not below {AbsMinSpmLimit} SPM.",
+      "reasonCode": "FILLAGE_LOW_SPEED_LOW",
+      "outcomeCode": "REDUCE_MIN_SPEED",
+      "title": "Reduce min speed",
+      "recommend": null,
+      "group": {
+        "members": [
+          { "setpoint": "UMINSPM", "valueExpression": "MinStepped", "unit": "SPM", "currentValue": "UpMinSpm", "minimum": null, "maximum": null, "maximumChange": null },
+          { "setpoint": "DMINSPM", "valueExpression": "MinStepped", "unit": "SPM", "currentValue": "DownMinSpm", "minimum": null, "maximum": null, "maximumChange": null }
+        ],
+        "invariants": []
+      }
+    },
+    {
+      "id": "MaxAtSpanLimit",
+      "when": "((AvgFillage < TargetFillage and AvgSpm >= TargetSpm) or (AvgFillage >= TargetFillage and AvgSpm < TargetSpm)) and UpMaxSpm <= SpanFloor",
+      "reason": "The maximum speed ({UpMaxSpm} SPM) would be reduced but it is already at the minimum speed plus the span ({SpanFloor} SPM): no change.",
+      "reasonCode": "MAX_AT_SPAN_LIMIT",
+      "outcomeCode": "MAX_AT_SPAN_LIMIT",
+      "title": "No change: span limit reached",
+      "recommend": null
+    },
+    {
+      "id": "ReduceMaxLowFillage",
+      "when": "AvgFillage < TargetFillage and AvgSpm >= TargetSpm",
+      "reason": "Average fillage ({AvgFillage}%) is below the {TargetFillage}% target and average speed ({AvgSpm} SPM) is at or above the {TargetSpm} SPM target: lower the up and down maximum speed from {UpMaxSpm} to {MaxReduced} SPM, keeping the {MinMaxSpan} SPM span.",
+      "reasonCode": "FILLAGE_LOW_SPEED_HIGH",
+      "outcomeCode": "REDUCE_MAX_SPEED",
+      "title": "Reduce max speed",
+      "recommend": null,
+      "group": {
+        "members": [
+          { "setpoint": "UMAXSPM", "valueExpression": "MaxReduced", "unit": "SPM", "currentValue": "UpMaxSpm", "minimum": null, "maximum": null, "maximumChange": null },
+          { "setpoint": "DMAXSPM", "valueExpression": "MaxReduced", "unit": "SPM", "currentValue": "DownMaxSpm", "minimum": null, "maximum": null, "maximumChange": null }
+        ],
+        "invariants": []
+      }
+    },
+    {
+      "id": "ReduceMaxHighFillage",
+      "when": "AvgFillage >= TargetFillage and AvgSpm < TargetSpm",
+      "reason": "Average fillage ({AvgFillage}%) is at or above the {TargetFillage}% target and average speed ({AvgSpm} SPM) is below the {TargetSpm} SPM target: lower the up and down maximum speed from {UpMaxSpm} to {MaxReduced} SPM, keeping the {MinMaxSpan} SPM span.",
+      "reasonCode": "FILLAGE_HIGH_SPEED_LOW",
+      "outcomeCode": "REDUCE_MAX_SPEED_HIGH_FILLAGE",
+      "title": "Reduce max speed",
+      "recommend": null,
+      "group": {
+        "members": [
+          { "setpoint": "UMAXSPM", "valueExpression": "MaxReduced", "unit": "SPM", "currentValue": "UpMaxSpm", "minimum": null, "maximum": null, "maximumChange": null },
+          { "setpoint": "DMAXSPM", "valueExpression": "MaxReduced", "unit": "SPM", "currentValue": "DownMaxSpm", "minimum": null, "maximum": null, "maximumChange": null }
+        ],
+        "invariants": []
+      }
+    },
+    {
+      "id": "NoChange",
+      "when": "true",
+      "reason": "Average fillage ({AvgFillage}%) and average speed ({AvgSpm} SPM) are both at or above their targets ({TargetFillage}% and {TargetSpm} SPM): no change to the minimum or maximum speed.",
+      "reasonCode": "FILLAGE_SPEED_ON_TARGET",
+      "outcomeCode": "NO_CHANGE",
+      "title": "No change",
+      "recommend": null
+    }
+  ]
+}
