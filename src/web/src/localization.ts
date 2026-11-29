@@ -1823,6 +1823,9 @@ export const englishMessages = {
   'guided.historyEmpty': 'The provider returned no samples for this window.',
   'guided.historyTruncated': 'The sample limit was reached. Choose a shorter window to inspect more detail.',
   'guided.quantitySource': 'Quantity source',
+  'guided.exploreTitle': "Explore this well's data",
+  'guided.exploreHint':
+    "Optional. Look at what this well reports, such as a history window, production days or stored surface cards, to choose inputs. It doesn't change the test.",
   'guided.surveillanceQuantities': 'Surveillance',
   'guided.wellTestQuantities': 'Well test',
   'guided.surveillanceApplicabilityUnverified':
