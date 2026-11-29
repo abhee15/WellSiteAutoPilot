@@ -1,0 +1,24 @@
+{
+  "id": "auc-basic-setpoints",
+  "title": "Basic setpoints (autonomous control test)",
+  "summary": "The smallest end-to-end autonomous-control module, ported from the ForeSite test script for autonomous control logic. It reads a well's high load limit, pumpoff load set point and VFD minimum SPM, and proposes the targets as one group, listing only the values that differ, with the values it read as rollback. When all three already match their targets it changes nothing. Use it to prove the read, decide, propose and (when the control gate allows) write path on a well.",
+  "adapterKey": "foresite",
+  "category": "Autonomous control test",
+  "tags": ["autonomous control", "test", "setpoints", "high load limit", "pumpoff load", "VFD"],
+  "showcases": [
+    "Reading three controller setpoints from the primary group as inputs",
+    "One action group of up to three setpoints that change together or not at all",
+    "Rollback values recorded from what was read, like the script's previous values",
+    "Targets as bounded settings, so the script's random values become reviewed, repeatable numbers",
+    "A no-change outcome when the well already holds the targets",
+    "Saved scenarios that check both branches and every proposed value"
+  ],
+  "limitations": [
+    "The script picks random values (high load limit 20000 to 24000 lb, pumpoff load 30 to 40%, VFD minimum SPM 0 to 5). A module must be repeatable, so these are settings with those ranges as their bounds, defaulting to 22000, 35 and 2.",
+    "The script's three random reference parameters and its run log are not reproduced: the reason text on each proposal is the record of why.",
+    "The script labels VFDMinSPM in Hz and may write it without its unit. This module reads and proposes it in SPM like the other samples; if the controller reports another unit the read fails rather than guesses.",
+    "The script writes in Autonomous mode only and otherwise just saves. Here the run mode is the control gate's: it recommends until the gate is enabled for the well, and real controller writes stay off.",
+    "The script saves the run and its setpoints back to the ForeSite autonomous control record. This module cannot yet write that record back.",
+    "The default settings are examples, not values from a real well. Replace them before use."
+  ]
+}

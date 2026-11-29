@@ -1,0 +1,38 @@
+{
+  "parameters": [
+    { "id": "HiLimTarget", "unit": "lb", "default": 22000, "minimum": 20000, "maximum": 24000, "assignable": true },
+    { "id": "PoLoadTarget", "unit": "%", "default": 35, "minimum": 30, "maximum": 40, "assignable": true },
+    { "id": "MinSpmTarget", "unit": "SPM", "default": 2, "minimum": 0, "maximum": 5, "assignable": true }
+  ],
+  "constraints": [],
+  "calculations": [
+    { "id": "AllSet", "expression": "if(HiLimNow == HiLimTarget and PoLoadNow == PoLoadTarget and MinSpmNow == MinSpmTarget, 1, 0)", "unit": null }
+  ],
+  "rules": [
+    {
+      "id": "AlreadySet",
+      "when": "AllSet == 1",
+      "reason": "The high load limit ({HiLimNow} lb), pumpoff load set point ({PoLoadNow}%) and VFD minimum SPM ({MinSpmNow}) already match their targets: nothing to change.",
+      "reasonCode": "SETPOINTS_ALREADY_SET",
+      "outcomeCode": "SETPOINTS_ALREADY_SET",
+      "title": "Basic setpoints already set",
+      "recommend": null
+    },
+    {
+      "id": "ApplyTargets",
+      "when": "true",
+      "reason": "Set the high load limit to {HiLimTarget} lb (now {HiLimNow}), the pumpoff load set point to {PoLoadTarget}% (now {PoLoadNow}) and the VFD minimum SPM to {MinSpmTarget} (now {MinSpmNow}), together.",
+      "reasonCode": "SETPOINTS_DIFFER_FROM_TARGETS",
+      "outcomeCode": "APPLY_BASIC_SETPOINTS",
+      "title": "Apply the basic setpoints",
+      "recommend": null,
+      "group": {
+        "members": [
+          { "setpoint": "HiLim", "valueExpression": "HiLimTarget", "unit": "lb", "currentValue": "HiLimNow", "minimum": null, "maximum": null, "maximumChange": null },
+          { "setpoint": "POLoadSP", "valueExpression": "PoLoadTarget", "unit": "%", "currentValue": "PoLoadNow", "minimum": null, "maximum": null, "maximumChange": null },
+          { "setpoint": "VFDMinSPM", "valueExpression": "MinSpmTarget", "unit": "SPM", "currentValue": "MinSpmNow", "minimum": null, "maximum": null, "maximumChange": null }
+        ]
+      }
+    }
+  ]
+}

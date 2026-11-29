@@ -1,0 +1,82 @@
+{
+  "manifestVersion": 2,
+  "moduleId": "lm.auc-basic-setpoints",
+  "version": "1.0.0",
+  "displayName": "Basic setpoints (autonomous control test)",
+  "publisher": "WellSite AutoPilot",
+  "runtime": "DotNet",
+  "executionProfile": "ScheduledOneShot",
+  "entryPoint": "contract.unset",
+  "minimumSdkVersion": "1.2.0",
+  "assetRequirements": [
+    {
+      "role": "well",
+      "minimumCount": 1,
+      "maximumCount": 1,
+      "requiredAssetTypeKey": null,
+      "requiredTraits": []
+    }
+  ],
+  "dataRequirements": [
+    {
+      "id": "in-high-load-limit",
+      "assetRole": "well",
+      "quantity": "HiLim",
+      "access": "Current",
+      "canonicalUnit": "lb",
+      "allowUncertainQuality": true,
+      "valueSchema": {
+        "schemaId": "authoring.in-high-load-limit.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.setpoint",
+      "alias": "HiLimNow",
+      "windowMinutes": null,
+      "aggregation": null
+    },
+    {
+      "id": "in-pumpoff-load",
+      "assetRole": "well",
+      "quantity": "POLoadSP",
+      "access": "Current",
+      "canonicalUnit": "%",
+      "allowUncertainQuality": true,
+      "valueSchema": {
+        "schemaId": "authoring.in-pumpoff-load.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.setpoint",
+      "alias": "PoLoadNow",
+      "windowMinutes": null,
+      "aggregation": null
+    },
+    {
+      "id": "in-min-spm",
+      "assetRole": "well",
+      "quantity": "VFDMinSPM",
+      "access": "Current",
+      "canonicalUnit": "SPM",
+      "allowUncertainQuality": true,
+      "valueSchema": {
+        "schemaId": "authoring.in-min-spm.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.setpoint",
+      "alias": "MinSpmNow",
+      "windowMinutes": null,
+      "aggregation": null
+    }
+  ],
+  "commandRequirements": [],
+  "description": "A basic autonomous-control test: reads a well's high load limit, pumpoff load set point and VFD minimum SPM, and proposes the targets as one group of the values that differ, rolling back to the values it read.",
+  "parameterSchema": null,
+  "requiredAdapterKey": "foresite",
+  "outputRequirements": [],
+  "providerDependencies": null
+}
