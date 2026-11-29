@@ -145,15 +145,17 @@ export function ParametersEditor({
                   )}
                   {(item.kind ?? 'number') === 'number' && (
                     <>
-                      <NumberField
-                        label={t('flow.parameterDefault')}
-                        value={item.default ?? ''}
-                        step="any"
-                        error={problem === 'default' || problem === 'outside' ? t(problemCopy[problem]) : undefined}
-                        onChange={(event) =>
-                          onChange(updateParameter(rules, index, { default: numberOf(event.target.value) }))
-                        }
-                      />
+                      {!item.optional && (
+                        <NumberField
+                          label={t('flow.parameterDefault')}
+                          value={item.default ?? ''}
+                          step="any"
+                          error={problem === 'default' || problem === 'outside' ? t(problemCopy[problem]) : undefined}
+                          onChange={(event) =>
+                            onChange(updateParameter(rules, index, { default: numberOf(event.target.value) }))
+                          }
+                        />
+                      )}{' '}
                       <TextField
                         label={t('flow.parameterUnit')}
                         value={item.unit ?? ''}
@@ -180,6 +182,21 @@ export function ParametersEditor({
                         }
                       />
                     </>
+                  )}
+                  {(item.kind ?? 'number') === 'number' && (
+                    <CheckboxField
+                      label={t('flow.parameterOptional')}
+                      checked={item.optional === true}
+                      onChange={(event) =>
+                        onChange(
+                          updateParameter(
+                            rules,
+                            index,
+                            event.target.checked ? { optional: true, default: null } : { optional: undefined },
+                          ),
+                        )
+                      }
+                    />
                   )}
                   <CheckboxField
                     label={t('flow.parameterAssignable')}

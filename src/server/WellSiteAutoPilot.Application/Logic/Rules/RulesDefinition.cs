@@ -1,23 +1,26 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace WellSiteAutoPilot.Application.Logic.Rules;
 
 /// <summary>
 /// A setting of the module: a number with a unit, a default, and the range an author or assigner may choose from.
 /// Kind is number (the default), bool (default 0 or 1) or enum (Values lists the allowed text and DefaultValue is one of them).
+/// An Optional setting has no default: a run that is not given a value leaves it out, and an expression tests it with hasValue.
 /// </summary>
 public sealed record RulesParameter(
     string Id,
     string? Unit,
-    decimal Default,
+    decimal? Default,
     decimal? Minimum,
     decimal? Maximum,
     bool Assignable,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Kind = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Values = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DefaultValue = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DefaultValue = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Optional = false)
 {
     public const string NumberKind = "number";
     public const string BoolKind = "bool";
@@ -140,7 +143,7 @@ public sealed record RulesAudit(
 /// first failed audit and "all" checks every audit and reports each failure. State names the values kept between runs,
 /// and ClearAlarms the alarms every run asks to clear.
 /// </summary>
-public sealed record RulesDefinition(
+public sealed partial record RulesDefinition(
     IReadOnlyList<RulesParameter> Parameters,
     IReadOnlyList<RulesCalculation> Calculations,
     IReadOnlyList<RulesRule> Rules,
@@ -178,11 +181,25 @@ public sealed record RulesDefinition(
             return JsonSerializer.Deserialize<RulesDefinition>(json, Options)
                    ?? throw new RuleExpressionException("RULES_DEFINITION_INVALID", "The definition is empty.");
         }
-        catch (JsonException)
+        catch (JsonException ex)
         {
-            throw new RuleExpressionException("RULES_DEFINITION_INVALID", "The definition is not valid.");
+            throw new RuleExpressionException("RULES_DEFINITION_INVALID", Describe(ex));
         }
     }
+
+    // The serializer names the place and the missing property; type names it also reports are internal and left out.
+    private static string Describe(JsonException ex)
+    {
+        var place = ex.Path is { Length: > 1 } path ? path[(path.StartsWith("$.", StringComparison.Ordinal) ? 2 : 1)..] : null;
+        var missing = MissingProperties().Match(ex.Message);
+        var where = place is null ? string.Empty : " at " + place;
+        return missing.Success
+            ? $"The definition is not valid{where}: it needs {missing.Groups[1].Value}."
+            : $"The definition is not valid{where}.";
+    }
+
+    [GeneratedRegex("missing required properties including: ('[^']+'(?:, '[^']+')*)")]
+    private static partial Regex MissingProperties();
 
     public string ToJson() => JsonSerializer.Serialize(this, Options);
 }

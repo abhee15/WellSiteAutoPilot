@@ -18,6 +18,7 @@ export type RulesCatalogue = {
     kind?: string;
     values?: string[];
     defaultValue?: string;
+    optional?: boolean;
   }[];
   calculations: { name: string; unit: string | null; expression: string }[];
   functions: {

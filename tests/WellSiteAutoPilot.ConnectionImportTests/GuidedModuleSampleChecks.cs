@@ -11,7 +11,8 @@ using WellSiteAutoPilot.IntegrationGateway.Adapters;
 internal static class GuidedModuleSampleChecks
 {
     private sealed record Saved(string Name, List<Named> Values, List<Named> Settings, string ExpectedOutcome,
-        string? ExpectedSetpoint, decimal? ExpectedValue, Dictionary<string, decimal>? ExpectedGroup, List<Text>? TextSettings = null, List<Named>? ExpectedMembers = null);
+        string? ExpectedSetpoint, decimal? ExpectedValue, Dictionary<string, decimal>? ExpectedGroup, List<Text>? TextSettings = null, List<Named>? ExpectedMembers = null,
+        Dictionary<string, string>? PreviousState = null, string? ExpectedGroupStatus = null, Dictionary<string, string>? ExpectedState = null);
 
     private sealed record Named(string Name, decimal Value);
 
@@ -52,24 +53,17 @@ internal static class GuidedModuleSampleChecks
                 throw new InvalidOperationException(id + ": every scenario needs an expected outcome.");
             var cases = saved.Select(item => new RulesCase(item.Name, item.Values.ToDictionary(v => v.Name, v => v.Value),
                 item.Settings.ToDictionary(s => s.Name, s => s.Value), item.ExpectedOutcome,
-                TextSettings: item.TextSettings?.ToDictionary(s => s.Name, s => s.Value))).ToArray();
+                TextSettings: item.TextSettings?.ToDictionary(s => s.Name, s => s.Value), PreviousState: item.PreviousState,
+                ExpectedGroupStatus: item.ExpectedGroupStatus, ExpectedGroup: item.ExpectedGroup, ExpectedState: item.ExpectedState)).ToArray();
             GuidedRulesCases.Run(definition, inputs, cases);
             foreach (var (item, scenario) in saved.Zip(cases))
             {
                 var run = RulesEngine.Run(definition, GuidedRulesCases.InputValues(inputs, scenario.Values, scenario.TextValues),
-                    GuidedRulesCases.SettingValues(scenario.Settings, scenario.TextSettings), GuidedRulesCases.ScenarioContext);
+                    GuidedRulesCases.SettingValues(scenario.Settings, scenario.TextSettings), GuidedRulesCases.ContextOf(definition, scenario));
                 if (item.ExpectedSetpoint is { } setpoint && run.Proposal?.Setpoint != setpoint)
                     throw new InvalidOperationException(id + ": '" + item.Name + "' proposed the wrong setpoint.");
                 if (item.ExpectedValue is { } value && run.Proposal?.SuggestedValue != value)
                     throw new InvalidOperationException(id + ": '" + item.Name + "' proposed " + run.Proposal?.SuggestedValue + " not " + value + ".");
-                if (item.ExpectedGroup is { } group)
-                {
-                    var changed = run.Group is { Status: RulesGroupResult.ProposedStatus } proposed
-                        ? proposed.Members.Where(member => member.Changed).ToDictionary(member => member.Setpoint, member => member.SuggestedValue)
-                        : [];
-                    if (changed.Count != group.Count || group.Any(pair => !changed.TryGetValue(pair.Key, out var suggested) || suggested != pair.Value))
-                        throw new InvalidOperationException(id + ": '" + item.Name + "' changed the wrong setpoints together.");
-                }
                 if (item.ExpectedMembers is { } members &&
                     !members.Select(m => (m.Name, m.Value)).SequenceEqual((run.Group?.Members ?? []).Select(m => (m.Setpoint, m.SuggestedValue))))
                     throw new InvalidOperationException(id + ": '" + item.Name + "' proposed the wrong group members.");
@@ -91,6 +85,8 @@ internal static class GuidedModuleSampleChecks
                 throw new InvalidOperationException(id + ": a started draft must hold the sample content.");
             foreach (var (item, scenario) in saved.Zip(cases))
             {
+                // The rules preview starts every run fresh, so a scenario that needs a previous run is proven above.
+                if (scenario.PreviousState is not null) continue;
                 var preview = await service.PreviewRulesAsync(stored.Id, stored.Revision, scenario.Values, scenario.Settings, subject,
                     textSettings: scenario.TextSettings);
                 if (preview.OutcomeCode != item.ExpectedOutcome)

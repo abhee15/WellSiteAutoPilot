@@ -143,9 +143,23 @@ Declarative rules (`calculations` and `rules`) can carry three more capabilities
   captured from the inputs, in reverse order. The run shows it as "Applied together" with the rollback values. Diagnostics
   cover an unknown or duplicate setpoint, a setpoint that clashes with another name, a missing current value, mixing commands,
   a rule with both ecommend and group, and an invariant or reason that names something unknown.
+- **Group invariants and constraints.** Invariants may read inputs, settings, calculations and member values; top-level
+  `constraints` stay settings-only because they are checked when a setting is assigned.
+- **Optional settings.** A number setting with `optional: true` and `default: null` has no value until it is chosen, and
+  `hasValue(Setting)` tells a rule whether it was. An optional setting with a default, or a number or bool setting with neither a
+  default nor `optional`, is a diagnostic.
+- **Empty history window.** When a required input read through a history window has no samples in it, the run holds with the
+  outcome `HISTORY_WINDOW_EMPTY`, proposes nothing, evaluates no rule and keeps the run state the last run left. The reason
+  (the input that had no samples) is shown in the rules preview and scenario results; the run output carries the outcome code.
+- **Saved scenarios.** A scenario may carry `previousState` (state values the last run left, by state name, for `previous()` and
+  `hasPrevious`) and assert `expectedGroupStatus` (`proposed`, `held` or `NONE`), `expectedGroup` (the setpoints the group
+  changes and their values) and `expectedState` (state values the run leaves). The submission and sample checks honour them;
+  a previous state that names an undeclared value is refused.
+- **Definition errors.** A definition that does not parse says where and what is missing, for example `rules[1]` needs `reason`.
 
 ## Known limits
 
+- The live preview of a draft still reports a required history input with no samples as a failed input, not as the hold above.
 - Alarm intents are evidence only until a provider alarm command exists; they never pass the autonomy gate.
 - Rollback plans are evidence only: nothing restores the values, and the autonomy gate still decides each member's control intent separately, so a group is not applied atomically downstream. The rules preview trace shows group and invariant steps but not the group result.
 - Run state is single-asset and `oncePer` uses the UTC day, not a site time zone.

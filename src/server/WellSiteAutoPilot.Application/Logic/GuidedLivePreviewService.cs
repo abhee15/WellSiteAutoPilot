@@ -214,8 +214,8 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
     // A window chosen by a rules setting is previewed with that setting's default.
     private static LogicDataRequirement WithWindow(GuidedModuleDraft draft, LogicDataRequirement input) =>
         input.WindowMinutesFrom is { } name && draft.Content.RulesJson is { } json &&
-        Rules.RulesDefinition.Parse(json).Parameters.FirstOrDefault(item => item.Id == name) is { } parameter
-            ? input with { WindowMinutes = (int)parameter.Default }
+        Rules.RulesDefinition.Parse(json).Parameters.FirstOrDefault(item => item.Id == name) is { Default: { } initial }
+            ? input with { WindowMinutes = (int)initial }
             : input;
 
     private static string? UnsupportedReason(LogicModuleManifest manifest, PreviewSource source, AdapterReadRule? rule, LogicDataRequirement input) =>

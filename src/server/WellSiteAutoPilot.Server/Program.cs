@@ -1376,7 +1376,8 @@ v1.MapPost("/guided-module-drafts/{id:guid}/rules-submit",
             return new WellSiteAutoPilot.Application.Logic.Rules.RulesCase(item.Name ?? string.Empty,
                 item.Values.ToDictionary(value => value.Name, value => value.Value, StringComparer.Ordinal),
                 (item.Settings ?? []).ToDictionary(value => value.Name, value => value.Value, StringComparer.Ordinal),
-                item.ExpectedOutcome, TextMap(item.TextValues), TextMap(item.TextSettings));
+                item.ExpectedOutcome, TextMap(item.TextValues), TextMap(item.TextSettings), item.PreviousState, item.ExpectedGroupStatus,
+                item.ExpectedGroup, item.ExpectedState);
         }).ToArray();
         var receipt = await drafts.SubmitRulesAsync(id, request.ExpectedRevision, cases,
             access.Subject, access.CreateActor(context), cancellationToken);
@@ -2234,7 +2235,7 @@ static GuidedRulesDiagnosticsResponse ToRulesDiagnostics(WellSiteAutoPilot.Appli
     new(result.Diagnostics.Select(item => new GuidedRulesDiagnosticResponse(item.Code, item.Severity, item.Message, item.Path, item.Start, item.End)).ToArray(),
         new(result.Catalogue.Inputs.Select(item => new GuidedRulesInputResponse(item.Name, item.Unit, item.Kind, item.Required, item.Values)).ToArray(),
             result.Catalogue.Parameters.Select(item => new GuidedRulesParameterSymbolResponse(item.Id, item.Unit, item.Default, item.Minimum, item.Maximum,
-                item.EffectiveKind, item.Values, item.DefaultValue)).ToArray(),
+                item.EffectiveKind, item.Values, item.DefaultValue, item.Optional ? true : null)).ToArray(),
             result.Catalogue.Calculations.Select(item => new GuidedRulesCalculationSymbolResponse(item.Id, item.Unit, item.Expression)).ToArray(),
             result.Catalogue.Functions.Select(item => new GuidedRulesFunctionResponse(item.Name, item.Signature, item.Summary, item.MinimumArguments, item.MaximumArguments)).ToArray(),
             result.Catalogue.Operators.Select(item => new GuidedRulesOperatorResponse(item.Symbol, item.Summary)).ToArray()));
