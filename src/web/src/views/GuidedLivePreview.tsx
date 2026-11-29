@@ -22,9 +22,10 @@ import { outcomeLabel } from '../words';
 import { GuidedQuantityDiscovery, type HistoryBounds, type UtcWindow } from './GuidedQuantityDiscovery';
 import { GuidedSurfaceCardsPreview } from './GuidedSurfaceCardsPreview';
 import { fetchSearch, SEARCH_PAGE_SIZE, type SearchHit } from './assetBrowseApi';
+import type { Scenario } from './AuthoringTests';
 
 type AssetPreview =
-  | { kind: 'rules'; data: GuidedRulesLivePreviewResponse }
+  | { kind: 'rules'; data: GuidedRulesLivePreviewResponse; well: string }
   | { kind: 'history'; data: GuidedHistoryPreviewResponse; siteWindow?: { endLocal: string; timeZoneId: string } }
   | { kind: 'historyTimeError'; message: 'guided.siteTimeUnresolved' | 'guided.siteZoneInvalid' }
   | { kind: 'productionDays'; data: GuidedProductionDaysPreviewResponse; quantity: string }
@@ -52,10 +53,12 @@ export function GuidedLivePreview({
   draftId,
   revision,
   inputs = [],
+  onSaveScenario,
 }: {
   draftId: string;
   revision: number;
-  inputs?: readonly { id: string; quantity: string }[];
+  inputs?: readonly { id: string; quantity: string; name: string }[];
+  onSaveScenario: (scenario: Scenario) => void;
 }) {
   const [assetPreview, setAssetPreview] = useState<AssetPreview | null>(null);
   const [query, setQuery] = useState('');
@@ -148,7 +151,7 @@ export function GuidedLivePreview({
       });
       if (controller.signal.aborted) return;
       if (!data) throw new Error();
-      setAssetPreview({ kind: 'rules', data });
+      setAssetPreview({ kind: 'rules', data, well: wellName });
     } catch {
       if (!controller.signal.aborted) setFailed(true);
     } finally {
@@ -262,234 +265,251 @@ export function GuidedLivePreview({
 
   // An asset with no single active source fails every read, so nothing further is offered for it.
   const sourceUnavailable = compatibility?.kind === 'sourceUnavailable';
+  const wellName = matches?.find((asset) => asset.id === assetId)?.name ?? '';
   const productionDays = assetPreview?.kind === 'productionDays' ? assetPreview.data : null;
   const productionDaysQuantity = assetPreview?.kind === 'productionDays' ? assetPreview.quantity : '';
 
   return (
-    <details>
-      <summary>{t('guided.livePreview')}</summary>
-      <div className="guided-authoring-review">
-        <p>{t('guided.liveScope')}</p>
-        <p>{t('guided.previewAssetScope')}</p>
-        <form
-          className="guided-authoring-fields"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (query.trim()) void search(0);
+    <div className="guided-authoring-review">
+      <p>{t('guided.liveIntro')}</p>
+      <form
+        className="guided-authoring-fields"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (query.trim()) void search(0);
+        }}
+      >
+        <TextField
+          label={t('guided.findWell')}
+          value={query}
+          maxLength={120}
+          disabled={busy}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setMatches(null);
+            setAssetId('');
+            clearCompatibility();
+            setAssetPreview(null);
+            setFailed(false);
           }}
-        >
-          <TextField
-            label={t('guided.findWell')}
-            value={query}
-            maxLength={120}
-            disabled={busy}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setMatches(null);
-              setAssetId('');
-              clearCompatibility();
-              setAssetPreview(null);
-              setFailed(false);
-            }}
-          />
-          <ActionButton type="submit" label={t('guided.searchWells')} disabled={busy || !query.trim()} />
-        </form>
-        {matches && (
-          <>
-            {matches.length ? (
-              <SelectField
-                label={t('guided.selectWell')}
-                value={assetId}
-                disabled={busy}
-                onChange={(event) => {
-                  setAssetId(event.target.value);
-                  void checkAsset(event.target.value);
-                  setAssetPreview(null);
-                  setFailed(false);
-                }}
-              >
-                <option value="">{t('guided.chooseWell')}</option>
-                {matches.map((asset) => (
-                  <option key={asset.id} value={asset.id}>
-                    {[
-                      ...asset.path.filter((entry) => entry.id !== asset.id).map((entry) => entry.name),
-                      asset.name,
-                    ].join(' / ')}
-                  </option>
-                ))}
-              </SelectField>
-            ) : (
-              <p>{t('guided.noWells')}</p>
-            )}
-            {(offset > 0 || more) && (
-              <div className="guided-authoring-actions">
-                {offset > 0 && (
-                  <ActionButton
-                    label={t('guided.previousWells')}
-                    disabled={busy}
-                    onClick={() => void search(offset - SEARCH_PAGE_SIZE)}
-                  />
-                )}
-                {more && (
-                  <ActionButton
-                    label={t('guided.nextWells')}
-                    disabled={busy}
-                    onClick={() => void search(offset + SEARCH_PAGE_SIZE)}
-                  />
-                )}
-              </div>
-            )}
-          </>
-        )}
-        {compatibility?.kind === 'checking' && <Notice>{t('guided.assetCompatibilityChecking')}</Notice>}
-        {compatibility?.kind === 'error' && <Notice tone="warning">{t('guided.assetCompatibilityFailed')}</Notice>}
-        {compatibility?.kind === 'sourceUnavailable' && (
-          <Notice tone="warning">{t('guided.assetSourceUnavailable')}</Notice>
-        )}
-        {compatibility?.kind === 'noInputChecks' && <Notice>{t('guided.assetNoInputChecks')}</Notice>}
-        {compatibility?.kind === 'result' && (
-          <Notice>
-            <p>
-              {t(
-                compatibility.inputs.every((input) => input.status === 'Satisfied' || input.status === 'External')
-                  ? 'guided.assetCompatible'
-                  : 'guided.assetCompatibilityIncomplete',
-              )}
-            </p>
-            <ul>
-              {compatibility.inputs.map((input) => {
-                const label =
-                  compatibilityLabels[input.status as keyof typeof compatibilityLabels] ??
-                  'guided.assetInputUnavailable';
-                return (
-                  <li key={input.inputId}>
-                    {input.quantity} · {t(label)}
-                    {input.status !== 'Satisfied' && input.status !== 'External' && input.reasonCode && (
-                      <> · {outcomeLabel(input.reasonCode).text}</>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </Notice>
-        )}
-        {(compatibility?.kind === 'error' ||
-          compatibility?.kind === 'noInputChecks' ||
-          (compatibility?.kind === 'result' &&
-            compatibility.inputs.some((input) => input.status === 'Unavailable'))) && (
-          <ActionButton label={t('guided.recheckAsset')} disabled={busy} onClick={() => void checkAsset(assetId)} />
-        )}
-        <ActionButton
-          label={t('guided.runLive')}
-          disabled={busy || !assetId || sourceUnavailable}
-          onClick={() => void preview()}
         />
-        {assetId && !sourceUnavailable && (
-          <GuidedQuantityDiscovery
-            key={`${draftId}:${revision}:${assetId}`}
-            {...{ draftId, revision, assetId, inputs, busy }}
-            onHistory={(inputId, bounds) => void previewHistory(inputId, bounds)}
-            onDaily={(window, quantity) => void previewProductionDays(window, quantity)}
-            onChange={() => {
-              setAssetPreview(null);
-              setFailed(false);
-            }}
-          />
-        )}
-        {assetPreview?.kind === 'historyTimeError' && <Notice tone="error">{t(assetPreview.message)}</Notice>}
-        {historyResult && history && (
-          <div aria-live="polite">
-            <p>
-              {history.quantity} ·{' '}
-              {historyResult.siteWindow ? (
-                t('guided.historySiteResult', {
-                  local: historyResult.siteWindow.endLocal.replace('T', ' '),
-                  zone: historyResult.siteWindow.timeZoneId,
-                })
-              ) : (
-                <>
-                  {formatTimestamp(history.startUtc)} – {formatTimestamp(history.endUtc)}
-                </>
-              )}
-            </p>
-            {historyResult.siteWindow && history.startUtc && history.endUtc && (
-              <p>
-                {t('guided.historyUtcBounds')} <time dateTime={history.startUtc}>{history.startUtc}</time> –{' '}
-                <time dateTime={history.endUtc}>{history.endUtc}</time>
-              </p>
-            )}
-            {history.truncated && <Notice tone="warning">{t('guided.historyTruncated')}</Notice>}
-            {history.samples?.length ? (
-              <ul>
-                {history.samples.map((sample, index) => (
-                  <li key={index}>
-                    {historyResult.siteWindow && sample.timestampUtc ? (
-                      <time dateTime={sample.timestampUtc}>{sample.timestampUtc}</time>
-                    ) : (
-                      formatTimestamp(sample.timestampUtc)
-                    )}{' '}
-                    · {sample.value} {sample.unit} · {sample.quality}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p>{t('guided.historyEmpty')}</p>
-            )}
-          </div>
-        )}
-        {assetId && !sourceUnavailable && (
-          <div className="guided-authoring-actions">
-            <ActionButton
-              label={t('guided.readSurfaceCards')}
+        <ActionButton type="submit" label={t('guided.searchWells')} disabled={busy || !query.trim()} />
+      </form>
+      {matches && (
+        <>
+          {matches.length ? (
+            <SelectField
+              label={t('guided.selectWell')}
+              value={assetId}
               disabled={busy}
-              onClick={() => void previewSurfaceCards()}
-            />
-          </div>
-        )}
-        {productionDays && (
-          <div aria-live="polite">
-            <p>
-              {t('guided.productionDaysTitle')} · {productionDaysQuantity}
-            </p>
-            {productionDays.days?.length ? (
-              <ul>
-                {productionDays.days.map((day) => (
-                  <li key={day.start}>
-                    <time dateTime={day.start}>{day.start}</time> – <time dateTime={day.end}>{day.end}</time>
-                    {' · '}
-                    {day.value == null ? t('guided.unavailable') : day.value + ' ' + (productionDays.unit ?? '')}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p>{t('guided.productionDaysEmpty')}</p>
+              onChange={(event) => {
+                setAssetId(event.target.value);
+                void checkAsset(event.target.value);
+                setAssetPreview(null);
+                setFailed(false);
+              }}
+            >
+              <option value="">{t('guided.chooseWell')}</option>
+              {matches.map((asset) => (
+                <option key={asset.id} value={asset.id}>
+                  {[...asset.path.filter((entry) => entry.id !== asset.id).map((entry) => entry.name), asset.name].join(
+                    ' / ',
+                  )}
+                </option>
+              ))}
+            </SelectField>
+          ) : (
+            <p>{t('guided.noWells')}</p>
+          )}
+          {(offset > 0 || more) && (
+            <div className="guided-authoring-actions">
+              {offset > 0 && (
+                <ActionButton
+                  label={t('guided.previousWells')}
+                  disabled={busy}
+                  onClick={() => void search(offset - SEARCH_PAGE_SIZE)}
+                />
+              )}
+              {more && (
+                <ActionButton
+                  label={t('guided.nextWells')}
+                  disabled={busy}
+                  onClick={() => void search(offset + SEARCH_PAGE_SIZE)}
+                />
+              )}
+            </div>
+          )}
+        </>
+      )}
+      {compatibility?.kind === 'checking' && <Notice>{t('guided.assetCompatibilityChecking')}</Notice>}
+      {compatibility?.kind === 'error' && <Notice tone="warning">{t('guided.assetCompatibilityFailed')}</Notice>}
+      {compatibility?.kind === 'sourceUnavailable' && (
+        <Notice tone="warning">{t('guided.assetSourceUnavailable')}</Notice>
+      )}
+      {compatibility?.kind === 'noInputChecks' && <Notice>{t('guided.assetNoInputChecks')}</Notice>}
+      {compatibility?.kind === 'result' && (
+        <Notice>
+          <p>
+            {t(
+              compatibility.inputs.every((input) => input.status === 'Satisfied' || input.status === 'External')
+                ? 'guided.assetCompatible'
+                : 'guided.assetCompatibilityIncomplete',
             )}
+          </p>
+          <ul>
+            {compatibility.inputs.map((input) => {
+              const label =
+                compatibilityLabels[input.status as keyof typeof compatibilityLabels] ?? 'guided.assetInputUnavailable';
+              return (
+                <li key={input.inputId}>
+                  {input.quantity} · {t(label)}
+                  {input.status !== 'Satisfied' && input.status !== 'External' && input.reasonCode && (
+                    <> · {outcomeLabel(input.reasonCode).text}</>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </Notice>
+      )}
+      {(compatibility?.kind === 'error' ||
+        compatibility?.kind === 'noInputChecks' ||
+        (compatibility?.kind === 'result' && compatibility.inputs.some((input) => input.status === 'Unavailable'))) && (
+        <ActionButton label={t('guided.recheckAsset')} disabled={busy} onClick={() => void checkAsset(assetId)} />
+      )}
+      <ActionButton
+        label={t('guided.runLive')}
+        disabled={busy || !assetId || sourceUnavailable}
+        onClick={() => void preview()}
+      />
+      {assetId && !sourceUnavailable && (
+        <GuidedQuantityDiscovery
+          key={`${draftId}:${revision}:${assetId}`}
+          {...{ draftId, revision, assetId, inputs, busy }}
+          onHistory={(inputId, bounds) => void previewHistory(inputId, bounds)}
+          onDaily={(window, quantity) => void previewProductionDays(window, quantity)}
+          onChange={() => {
+            setAssetPreview(null);
+            setFailed(false);
+          }}
+        />
+      )}
+      {assetPreview?.kind === 'historyTimeError' && <Notice tone="error">{t(assetPreview.message)}</Notice>}
+      {historyResult && history && (
+        <div aria-live="polite">
+          <p>
+            {history.quantity} ·{' '}
+            {historyResult.siteWindow ? (
+              t('guided.historySiteResult', {
+                local: historyResult.siteWindow.endLocal.replace('T', ' '),
+                zone: historyResult.siteWindow.timeZoneId,
+              })
+            ) : (
+              <>
+                {formatTimestamp(history.startUtc)} – {formatTimestamp(history.endUtc)}
+              </>
+            )}
+          </p>
+          {historyResult.siteWindow && history.startUtc && history.endUtc && (
             <p>
-              {t('guided.previewRetrieved')} {formatTimestamp(productionDays.retrievedAtUtc)}
+              {t('guided.historyUtcBounds')} <time dateTime={history.startUtc}>{history.startUtc}</time> –{' '}
+              <time dateTime={history.endUtc}>{history.endUtc}</time>
             </p>
-          </div>
-        )}
-        {assetPreview?.kind === 'unsupported' && (
-          <Notice tone="info">
-            {assetPreview.preview === 'productionDays'
-              ? t('guided.productionDaysUnsupported')
-              : t('guided.surfaceCardsUnsupported')}
-          </Notice>
-        )}
-        {assetPreview?.kind === 'surfaceCards' && <GuidedSurfaceCardsPreview preview={assetPreview.data} />}
-        {failed && <Notice tone="error">{t('guided.liveError')}</Notice>}
-        {assetPreview?.kind === 'rules' && <LiveRulesResult data={assetPreview.data} />}
-      </div>
-    </details>
+          )}
+          {history.truncated && <Notice tone="warning">{t('guided.historyTruncated')}</Notice>}
+          {history.samples?.length ? (
+            <ul>
+              {history.samples.map((sample, index) => (
+                <li key={index}>
+                  {historyResult.siteWindow && sample.timestampUtc ? (
+                    <time dateTime={sample.timestampUtc}>{sample.timestampUtc}</time>
+                  ) : (
+                    formatTimestamp(sample.timestampUtc)
+                  )}{' '}
+                  · {sample.value} {sample.unit} · {sample.quality}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>{t('guided.historyEmpty')}</p>
+          )}
+        </div>
+      )}
+      {assetId && !sourceUnavailable && (
+        <div className="guided-authoring-actions">
+          <ActionButton
+            label={t('guided.readSurfaceCards')}
+            disabled={busy}
+            onClick={() => void previewSurfaceCards()}
+          />
+        </div>
+      )}
+      {productionDays && (
+        <div aria-live="polite">
+          <p>
+            {t('guided.productionDaysTitle')} · {productionDaysQuantity}
+          </p>
+          {productionDays.days?.length ? (
+            <ul>
+              {productionDays.days.map((day) => (
+                <li key={day.start}>
+                  <time dateTime={day.start}>{day.start}</time> – <time dateTime={day.end}>{day.end}</time>
+                  {' · '}
+                  {day.value == null ? t('guided.unavailable') : day.value + ' ' + (productionDays.unit ?? '')}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>{t('guided.productionDaysEmpty')}</p>
+          )}
+          <p>
+            {t('guided.previewRetrieved')} {formatTimestamp(productionDays.retrievedAtUtc)}
+          </p>
+        </div>
+      )}
+      {assetPreview?.kind === 'unsupported' && (
+        <Notice tone="info">
+          {assetPreview.preview === 'productionDays'
+            ? t('guided.productionDaysUnsupported')
+            : t('guided.surfaceCardsUnsupported')}
+        </Notice>
+      )}
+      {assetPreview?.kind === 'surfaceCards' && <GuidedSurfaceCardsPreview preview={assetPreview.data} />}
+      {failed && <Notice tone="error">{t('guided.liveError')}</Notice>}
+      {assetPreview?.kind === 'rules' && (
+        <LiveRulesResult data={assetPreview.data} well={assetPreview.well} inputs={inputs} onSave={onSaveScenario} />
+      )}
+    </div>
   );
 }
 
 /** What the saved rules decided on a well's live readings, with each reading and why. Nothing is written back. */
-function LiveRulesResult({ data }: { data: GuidedRulesLivePreviewResponse }) {
+function LiveRulesResult({
+  data,
+  well,
+  inputs,
+  onSave,
+}: {
+  data: GuidedRulesLivePreviewResponse;
+  well: string;
+  inputs: readonly { id: string; quantity: string; name: string }[];
+  onSave: (scenario: Scenario) => void;
+}) {
   const result = data.result;
   const proposal = result?.proposal ?? null;
+  const readings = data.readings ?? [];
+  const asOf = readings
+    .map((reading) => reading.timestampUtc ?? '')
+    .sort()
+    .at(-1);
+  const values = inputs.flatMap((input) => {
+    const reading = readings.find((item) => item.inputId === input.id);
+    return reading?.value == null ? [] : [{ name: input.name, value: reading.value }];
+  });
+  const date = (asOf || new Date().toISOString()).slice(0, 10);
   return (
     <Notice tone={data.failureCode ? 'warning' : 'info'}>
+      {asOf && <p>{t('guided.liveAsOf', { time: formatTimestamp(asOf), well })}</p>}
       <p>
         {data.failureCode
           ? outcomeLabel(data.failureCode).text
@@ -518,6 +538,23 @@ function LiveRulesResult({ data }: { data: GuidedRulesLivePreviewResponse }) {
       </ul>
       {(result?.calculations ?? []).length > 0 && (
         <p>{(result?.calculations ?? []).map((item) => item.name + ' = ' + item.value).join(', ')}</p>
+      )}
+      {result && !data.failureCode && (
+        <>
+          <p>{t('guided.saveScenarioHint')}</p>
+          {values.length < inputs.length && <Notice tone="warning">{t('guided.saveScenarioPartial')}</Notice>}
+          <ActionButton
+            label={t('guided.saveScenario')}
+            onClick={() =>
+              onSave({
+                name: t('guided.scenarioCaptured', { well, date }),
+                values,
+                settings: [],
+                expectedOutcome: result.outcomeCode === 'NO_RULE_MATCHED' ? 'NONE' : (result.outcomeCode ?? 'NONE'),
+              })
+            }
+          />
+        </>
       )}
     </Notice>
   );
