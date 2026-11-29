@@ -56,9 +56,9 @@ a decimal wire profile and rounding policy instead of assuming float parity.
 ## Result and observations
 
 Both runtimes return the SDK shape: outcomeCode, engineeringResults,
-recommendations, controlIntents, stateUpdates and optional failureCode (SDK 1.1).
-This stateless read example
-always returns empty recommendations, controlIntents and stateUpdates.
+recommendations, controlIntents, stateUpdates and optional failureCode, alarmIntents
+and actionGroups (SDK 1.1). This stateless read example
+always returns empty recommendations, controlIntents and stateUpdates, and null alarmIntents and actionGroups.
 Successful results contain one observed-value with local assetId, quantity,
 value and unit. This example uses `WELL_INPUT_CHECK_COMPLETED` on success.
 Hosts use failureCode, not the spelling of outcomeCode, to determine failure.
