@@ -8,11 +8,36 @@ namespace WellSiteAutoPilot.IntegrationGateway.Adapters;
 
 public static class AdapterReadEndpoints
 {
-    public static void MapRegisteredAdapterReads(this RouteGroupBuilder routes) =>
+    public static void MapRegisteredAdapterReads(this RouteGroupBuilder routes)
+    {
         routes.MapPost("/adapters/{adapterKey}/reads/{operationKey}", ReadAsync)
             .WithName("ReadRegisteredAdapterOperation")
             .RequireAuthorization(ServiceCaller.ServerPolicy)
             .WithMetadata(new RequestSizeLimitAttribute(MeasurementPayloadLimits.MaximumReplyBytes));
+
+        // One route per read kind for every adapter: its registration says whether, and how, it serves one.
+        routes.MapPost("/adapters/{adapterKey}/current",
+            async (string adapterKey, ConnectionMeasurementRequest request, AdapterCatalog catalog, IServiceProvider services,
+                CancellationToken cancellationToken) =>
+                catalog.FindRegistration(adapterKey)?.Current is { } read
+                    ? Results.Ok(await read(request, services, cancellationToken))
+                    : Results.NotFound())
+            .WithName("ReadAuthorizedMeasurement")
+            .RequireAuthorization(ServiceCaller.ServerPolicy)
+            .Produces<EngineeringValue>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status404NotFound);
+
+        routes.MapPost("/adapters/{adapterKey}/history",
+            async (string adapterKey, ConnectionHistoryRequest request, AdapterCatalog catalog, IServiceProvider services,
+                CancellationToken cancellationToken) =>
+                catalog.FindRegistration(adapterKey)?.History is { } read
+                    ? Results.Ok(await read(request, services, cancellationToken))
+                    : Results.NotFound())
+            .WithName("ReadAuthorizedHistory")
+            .RequireAuthorization(ServiceCaller.ServerPolicy)
+            .Produces<HistoricalReadResult>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status404NotFound);
+    }
 
     private static async Task<IResult> ReadAsync(string adapterKey, string operationKey, AdapterReadInvocation<JsonElement> request,
         AdapterCatalog catalog, HttpContext context, CancellationToken cancellationToken)

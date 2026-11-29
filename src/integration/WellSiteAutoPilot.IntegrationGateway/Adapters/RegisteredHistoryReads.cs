@@ -21,6 +21,6 @@ internal static class RegisteredHistoryReads
                     return read(new(invocation.ConnectionId, invocation.ConnectionRevision, invocation.Settings.ToDictionary(StringComparer.Ordinal), request),
                         services, cancellationToken);
                 })).ToArray();
-        return new(descriptor, reads);
+        return new(descriptor, reads) { History = read };
     }
 }

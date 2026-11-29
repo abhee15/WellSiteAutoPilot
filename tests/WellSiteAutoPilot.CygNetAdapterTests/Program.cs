@@ -17,6 +17,7 @@ await AlarmProbeChecks.RejectInvalidScopeAsync();
 HistoryValueChecks.Run();
 await HistoryChecks.RunAsync();
 await PointCatalogChecks.RunAsync();
+await GenericReadRouteChecks.RunAsync();
 UnitChecks.Run();
 await ReadBudgetChecks.RunAsync();
 const string Account = @"CORP\svc-wsa";

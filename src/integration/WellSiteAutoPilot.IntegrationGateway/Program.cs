@@ -234,41 +234,12 @@ v1.MapPost(
     .Produces<EngineeringValue>(StatusCodes.Status200OK)
     .Produces(StatusCodes.Status404NotFound);
 
-// The simulator is one shared instance, so a read needs no per-connection settings; the asset id is the simulated well.
-v1.MapPost("/adapters/simulator/current",
-    async (ConnectionMeasurementRequest request, CurrentDataProviderRouter provider, CancellationToken cancellationToken) =>
-        Results.Ok(await provider.GetCurrentAsync("simulator", request.ExternalId, request.Quantity, cancellationToken)))
-    .WithName("ReadSimulatorMeasurement")
-    .RequireAuthorization(ServiceCaller.ServerPolicy)
-    .Produces<EngineeringValue>(StatusCodes.Status200OK);
-
-v1.MapPost("/adapters/cygnet/current",
-    async (ConnectionMeasurementRequest request, CygNetConnectionMeasurements provider, CancellationToken cancellationToken) =>
-        Results.Ok(await provider.ReadAsync(request, cancellationToken)))
-    .WithName("ReadAuthorizedCygNetMeasurement")
-    .RequireAuthorization(ServiceCaller.ServerPolicy)
-    .Produces<EngineeringValue>(StatusCodes.Status200OK);
-
-v1.MapPost("/adapters/foresite/current",
-    async (ConnectionMeasurementRequest request, ForeSiteConnectionMeasurements provider, CancellationToken cancellationToken) =>
-        Results.Ok(await provider.ReadAsync(request, cancellationToken)))
-    .WithName("ReadAuthorizedForeSiteMeasurement")
-    .RequireAuthorization(ServiceCaller.ServerPolicy)
-    .Produces<EngineeringValue>(StatusCodes.Status200OK);
-
 v1.MapPost("/adapters/foresite/surveillance",
     async (ConnectionMeasurementRequest request, ForeSiteConnectionMeasurements provider, CancellationToken cancellationToken) =>
         Results.Ok(await provider.ReadSurveillanceAsync(request, cancellationToken)))
     .WithName("ReadAuthorizedForeSiteSurveillance")
     .RequireAuthorization(ServiceCaller.ServerPolicy)
     .Produces<ForeSiteSurveillanceReport>(StatusCodes.Status200OK);
-
-v1.MapPost("/adapters/cygnet/history",
-    async (ConnectionHistoryRequest request, CygNetConnectionMeasurements provider, CancellationToken cancellationToken) =>
-        Results.Ok(await provider.ReadHistoryAsync(request, cancellationToken)))
-    .WithName("ReadAuthorizedCygNetHistory")
-    .RequireAuthorization(ServiceCaller.ServerPolicy)
-    .Produces<HistoricalReadResult>(StatusCodes.Status200OK);
 
 // Server-only typed history boundary; no worker or public explorer execution endpoint.
 v1.MapPost("/adapters/foresite/configuration",
@@ -278,12 +249,7 @@ v1.MapPost("/adapters/foresite/configuration",
     .RequireAuthorization(ServiceCaller.ServerPolicy)
     .Produces<AssetConfigurationResult>(StatusCodes.Status200OK);
 
-v1.MapPost("/adapters/foresite/history",
-    async (ConnectionHistoryRequest request, ForeSiteConnectionMeasurements provider, CancellationToken cancellationToken) =>
-        Results.Ok(await provider.ReadHistoryAsync(request, cancellationToken)))
-    .WithName("ReadAuthorizedForeSiteHistory")
-    .RequireAuthorization(ServiceCaller.ServerPolicy)
-    .Produces<HistoricalReadResult>(StatusCodes.Status200OK);
+
 
 v1.MapGet(
     "/data/current",

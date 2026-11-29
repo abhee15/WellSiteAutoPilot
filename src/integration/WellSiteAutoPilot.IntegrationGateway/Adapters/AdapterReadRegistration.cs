@@ -46,4 +46,13 @@ public sealed class AdapterReadRegistration
         _invoke(invocation, services, cancellationToken);
 }
 
-public sealed record AdapterRegistration(AdapterDescriptor Descriptor, IReadOnlyList<AdapterReadRegistration> Reads);
+/// <summary>
+/// An installed adapter: its descriptor, its registered reads and, when it serves them, the handlers the Server's
+/// execution path calls for one current value or one page of history. An adapter with no handler answers 404.
+/// </summary>
+public sealed record AdapterRegistration(AdapterDescriptor Descriptor, IReadOnlyList<AdapterReadRegistration> Reads)
+{
+    public Func<ConnectionMeasurementRequest, IServiceProvider, CancellationToken, ValueTask<EngineeringValue>>? Current { get; init; }
+
+    public Func<ConnectionHistoryRequest, IServiceProvider, CancellationToken, Task<HistoricalReadResult>>? History { get; init; }
+}
