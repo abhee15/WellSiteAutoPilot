@@ -103,6 +103,16 @@ internal static class GuidedModuleSampleChecks
                 if (held.OutcomeCode != RulesEngine.HistoryWindowEmpty)
                     throw new InvalidOperationException(id + ": an empty required history window must hold the preview.");
             }
+
+            // A live preview evaluates at the time of the read, so a once-a-day guard records that day, not a fixed one.
+            if (saved.Zip(cases).FirstOrDefault(pair => pair.Second is { ExpectedState: not null, PreviousState: null }) is { Second: { } dated })
+            {
+                var liveDay = new DateTimeOffset(2030, 5, 6, 9, 0, 0, TimeSpan.Zero);
+                var live = await service.PreviewRulesAsync(stored.Id, stored.Revision, dated.Values, dated.Settings, subject,
+                    textSettings: dated.TextSettings, evaluationTimeUtc: liveDay);
+                if (live.State is not { Count: > 0 } liveState || liveState.Values.Any(value => value != "2030-05-06"))
+                    throw new InvalidOperationException(id + ": a live preview must evaluate at the time of the read.");
+            }
         }
 
         try

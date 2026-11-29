@@ -139,7 +139,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
 
         await RequireCurrentDraftSourceAsync(draftId, expectedRevision, assetId, subject, initial, cancellationToken);
         var result = failure is null
-            ? await drafts.PreviewRulesAsync(draftId, expectedRevision, values, new Dictionary<string, decimal>(), subject, texts, null, emptyHistory, cancellationToken)
+            ? await drafts.PreviewRulesAsync(draftId, expectedRevision, values, new Dictionary<string, decimal>(), subject, texts, null, emptyHistory, asOf, cancellationToken)
             : null;
         return new(result, failure, readings);
     }

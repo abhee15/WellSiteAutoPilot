@@ -178,7 +178,7 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
         IReadOnlyDictionary<string, decimal> values, IReadOnlyDictionary<string, decimal> settings,
         AccessSubject subject, IReadOnlyDictionary<string, string>? textValues = null,
         IReadOnlyDictionary<string, string>? textSettings = null, IReadOnlyCollection<string>? emptyHistory = null,
-        CancellationToken cancellationToken = default)
+                DateTimeOffset? evaluationTimeUtc = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(values);
         ArgumentNullException.ThrowIfNull(settings);
@@ -193,7 +193,11 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
                 Rules.GuidedRulesCases.InputValues(draft.Content.Manifest.DataRequirements.Where(input => emptyHistory?.Contains(input.Name) != true)
                     .Select(Rules.RulesInput.From).ToArray(), values, textValues),
                 Rules.GuidedRulesCases.SettingValues(settings, textSettings),
-                emptyHistory is { Count: > 0 } ? Rules.GuidedRulesCases.ScenarioContext with { EmptyHistoryInputs = emptyHistory } : Rules.GuidedRulesCases.ScenarioContext);
+                Rules.GuidedRulesCases.ScenarioContext with
+                {
+                    EvaluationTimeUtc = evaluationTimeUtc ?? Rules.GuidedRulesCases.ScenarioContext.EvaluationTimeUtc,
+                    EmptyHistoryInputs = emptyHistory is { Count: > 0 } ? emptyHistory : null
+                });
         }
         catch (Rules.RuleExpressionException ex)
         {
