@@ -22,6 +22,24 @@ internal static class HistoryChecks
         result = await provider.ReadHistoryAsync(request with { MaximumSamples = 1000 });
         Check(!result.Truncated && result.Samples.Count == 2 && result.Samples[1].TimestampUtc == start.AddHours(1),
             "DST repeated local hours must remain distinct instants, with the exclusive end filtered.");
+        handler.Payload = """
+            [{"ErrorMessage":"Success","PointUDC":"RRLPFILCUR","Units":"%","PointValues":[
+            {"Timestamp":"2026-11-01T06:00:00Z","Value":1},{"Timestamp":"2026-11-01T06:10:00.500Z","Value":2},
+            {"Timestamp":"2026-11-01T06:10:00.900Z","Value":3},{"Timestamp":"2026-11-01T06:20:00Z","Value":4}]}]
+            """;
+        var firstPage = await provider.ReadHistoryAsync(request with { MaximumSamples = 2 });
+        var resumeAt = DateTimeOffset.Parse("2026-11-01T06:10:00Z", System.Globalization.CultureInfo.InvariantCulture);
+        Check(firstPage.Truncated && firstPage.Samples.Count == 1 && firstPage.NextStartUtc == resumeAt,
+            "A page must stop before a second shared by dropped samples and name the instant to resume from.");
+        var secondPage = await provider.ReadHistoryAsync(request with { StartUtc = resumeAt, MaximumSamples = 3 });
+        Check(!secondPage.Truncated && secondPage.NextStartUtc is null && secondPage.Samples.Select(sample => sample.Value).SequenceEqual([2m, 3m, 4m]),
+            "Resuming from the cursor must return exactly the samples the first page left out.");
+        handler.Payload = """
+            [{"ErrorMessage":"Success","PointUDC":"RRLPFILCUR","Units":"%","PointValues":[
+            {"Timestamp":"2026-11-01T06:00:00.100Z","Value":1},{"Timestamp":"2026-11-01T06:00:00.500Z","Value":2}]}]
+            """;
+        var stuck = await provider.ReadHistoryAsync(request with { MaximumSamples = 1 });
+        Check(stuck.Truncated && stuck.NextStartUtc is null, "Samples inside one second cannot be split, so the page must not offer a cursor.");
         // The POC's CurrentSPM trend has its own source UDC and reported unit.
         handler.Payload = """
             [{"ErrorMessage":"Success","PointUDC":"SPSTRN","Units":"SPM","PointValues":[

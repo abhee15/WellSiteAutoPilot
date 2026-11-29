@@ -6,7 +6,7 @@ public sealed record HistoricalReadRequest(string AssetExternalId, string Quanti
 
 public sealed record HistoricalReadResult(string Quantity, string Source, string? SourcePoint, string Aggregation,
     DateTimeOffset StartUtc, DateTimeOffset EndUtc, IReadOnlyList<EngineeringValue> Samples, bool Truncated,
-    IReadOnlyList<string> Diagnostics);
+    IReadOnlyList<string> Diagnostics, DateTimeOffset? NextStartUtc = null);
 
 /// <summary>Rich bounded history extends the existing typed interface without discarding truncation or provenance.</summary>
 public interface IBoundedHistoricalDataProvider : IHistoricalDataProvider
@@ -53,7 +53,8 @@ public static class HistoricalReadLimits
             new("sourcePoint", "string|null", false, "Mapped source point when supplied by provider."),
             new("aggregation", "string", true, "Raw; no implicit averages."),
             new("truncated", "boolean", true, "True when samples were bounded; never treat as complete history."),
-            new("diagnostics", "string[]", true, "Stable codes only; no raw provider errors.")]),
+            new("diagnostics", "string[]", true, "Stable codes only; no raw provider errors."),
+            new("nextStartUtc", "date-time|null", false, "Whole-second instant at which the next page resumes when the samples were bounded and the source can continue; no sample before it is missing from this page.")]),
         timestampSemantics, qualitySemantics,
         new(1, MeasurementPayloadLimits.MaximumValueBytes, MeasurementPayloadLimits.MaximumReplyBytes, timeoutSeconds,
             MaximumWindowDays, MaximumSamples, MaximumSourceBytes), quantity, resourceKind);

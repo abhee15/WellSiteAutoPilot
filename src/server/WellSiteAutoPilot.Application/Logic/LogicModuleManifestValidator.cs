@@ -350,12 +350,14 @@ public static partial class LogicModuleManifestValidator
             }
 
             if (requirement.Access == "History"
-                    ? !HistoryAggregation.IsValidDeclaration(requirement.WindowMinutes, requirement.Aggregation)
-                    : requirement.WindowMinutes is not null || requirement.Aggregation is not null)
+                    ? !HistoryAggregation.IsValidDeclaration(requirement.WindowMinutes, requirement.Aggregation,
+                        requirement.MinimumSamples, requirement.MinimumCoveragePercent)
+                    : requirement.WindowMinutes is not null || requirement.Aggregation is not null ||
+                        requirement.MinimumSamples is not null || requirement.MinimumCoveragePercent is not null)
             {
                 Fail(
                     "MODULE_DATA_HISTORY_INVALID",
-                    $"Data requirement '{requirement.Id}' needs a window of {HistoryAggregation.MinimumWindowMinutes} to {HistoryAggregation.MaximumWindowMinutes} minutes and an aggregation ({string.Join(", ", HistoryAggregation.Aggregations)}) when it reads History, and neither when it reads Current.");
+                    $"Data requirement '{requirement.Id}' needs a window of {HistoryAggregation.MinimumWindowMinutes} to {HistoryAggregation.MaximumWindowMinutes} minutes and an aggregation ({string.Join(", ", HistoryAggregation.Aggregations)}) when it reads History, optionally a minimum of 1 to {HistoryPaging.MaximumSamples} samples and 1 to 100 percent coverage, and none of these when it reads Current.");
             }
 
             if (requirement.MaximumAgeSeconds is <= 0)

@@ -58,28 +58,55 @@ internal static class GatewayMeasurementFailureChecks
     {
         var now = new DateTimeOffset(2026, 10, 27, 12, 0, 0, TimeSpan.Zero);
         var read = new AuthorizedExecutionRead("foresite", Guid.NewGuid(), 1, "42", "PumpFillage",
-            new Dictionary<string, string?> { ["baseUrl"] = "http://private-fixture" }, WindowMinutes: 60, Aggregation: "max");
+            new Dictionary<string, string?> { ["baseUrl"] = "http://private-fixture" }, WindowMinutes: 60, Aggregation: "max",
+            AsOfUtc: now);
         var window = new HistoricalReadResult("PumpFillage", "foresite:trends", null, "Raw", now.AddHours(-1), now,
-            [new("PumpFillage", 40m, "%", now.AddMinutes(-30), "Unknown", "foresite:trends"),
-             new("PumpFillage", 55m, "%", now.AddMinutes(-10), "Unknown", "foresite:trends")], false, []);
+            [Sample(40m, now.AddMinutes(-50)), Sample(45m, now.AddMinutes(-30)), Sample(55m, now.AddMinutes(-10))], false, []);
         var handler = new HistoryHandler(JsonSerializer.Serialize(window, Json));
         using var http = new HttpClient(handler) { BaseAddress = new Uri("http://gateway/") };
         var value = await new GatewayAdapterClient(http, configuration, new FixedClock(now)).GetCurrentAsync(read);
-        if (value.Value != 55m || value.TimestampUtc != now.AddMinutes(-10) || value.Quality != "Uncertain" || handler.Calls != 1)
-            throw new InvalidOperationException("A history read must call the Gateway window route once and reduce it to one value.");
+        if (value.Value != 55m || value.TimestampUtc != now.AddMinutes(-10) || value.Quality != "Uncertain" || handler.Calls != 1 ||
+            value.History != new HistoryProvenance(now.AddHours(-1), now, 3, 0, 3000, now.AddMinutes(-50), now.AddMinutes(-10)))
+            throw new InvalidOperationException("A history read must call the Gateway window route once and reduce it to one value with its provenance.");
         if (!handler.Body.Contains("\"startUtc\":\"2026-10-27T11:00:00+00:00\"", StringComparison.Ordinal))
-            throw new InvalidOperationException("The history read did not ask for the declared window ending now.");
+            throw new InvalidOperationException("The history read did not ask for the window ending at the pinned as-of time.");
+
+        var later = new HistoryHandler(JsonSerializer.Serialize(window, Json));
+        using var retried = new HttpClient(later) { BaseAddress = new Uri("http://gateway/") };
+        var again = await new GatewayAdapterClient(retried, configuration, new FixedClock(now.AddMinutes(20))).GetCurrentAsync(read);
+        if (later.Body != handler.Body || again.History != value.History)
+            throw new InvalidOperationException("A retry later in time must read the same window the run pinned.");
+        await ExpectAsync(new GatewayAdapterClient(retried, configuration), read with { AsOfUtc = null }, "EXECUTION_READ_PLAN_INVALID");
+
+        var paged = new HistoryHandler(
+            JsonSerializer.Serialize(window with { Samples = window.Samples.Take(2).ToArray(), Truncated = true,
+                NextStartUtc = now.AddMinutes(-30).AddSeconds(1) }, Json),
+            JsonSerializer.Serialize(window with { StartUtc = now.AddMinutes(-30).AddSeconds(1), Samples = window.Samples.Skip(2).ToArray() }, Json));
+        using var pagedHttp = new HttpClient(paged) { BaseAddress = new Uri("http://gateway/") };
+        var combined = await new GatewayAdapterClient(pagedHttp, configuration, new FixedClock(now)).GetCurrentAsync(read);
+        if (combined.Value != 55m || combined.History!.SampleCount != 3 || paged.Calls != 2 ||
+            !paged.Body.Contains("\"startUtc\":\"2026-10-27T11:30:01+00:00\"", StringComparison.Ordinal))
+            throw new InvalidOperationException("A truncated page must be followed from the provider's resume instant.");
+
+        using var truncated = new HttpClient(new HistoryHandler(JsonSerializer.Serialize(window with { Truncated = true }, Json)))
+            { BaseAddress = new Uri("http://gateway/") };
+        await ExpectAsync(new GatewayAdapterClient(truncated, configuration, new FixedClock(now)), read, "EXECUTION_INPUT_HISTORY_TRUNCATED");
+        using var sparse = new HttpClient(new HistoryHandler(JsonSerializer.Serialize(window with { Samples = window.Samples.Take(2).ToArray() },
+            Json))) { BaseAddress = new Uri("http://gateway/") };
+        await ExpectAsync(new GatewayAdapterClient(sparse, configuration, new FixedClock(now)), read, "EXECUTION_INPUT_HISTORY_SPARSE");
         using var empty = new HttpClient(new HistoryHandler(JsonSerializer.Serialize(window with { Samples = [] },
             Json))) { BaseAddress = new Uri("http://gateway/") };
         await ExpectAsync(new GatewayAdapterClient(empty, configuration, new FixedClock(now)), read, "EXECUTION_INPUT_HISTORY_EMPTY");
     }
+
+    private static EngineeringValue Sample(decimal value, DateTimeOffset at) => new("PumpFillage", value, "%", at, "Unknown", "foresite:trends");
 
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => now;
     }
 
-    private sealed class HistoryHandler(string body) : HttpMessageHandler
+    private sealed class HistoryHandler(params string[] bodies) : HttpMessageHandler
     {
         public int Calls { get; private set; }
         public string Body { get; private set; } = "";
@@ -88,9 +115,11 @@ internal static class GatewayMeasurementFailureChecks
         {
             if (request.RequestUri!.AbsolutePath != "/api/internal/v1/adapters/foresite/history")
                 throw new InvalidOperationException("A history read used the wrong Gateway route.");
-            Calls++;
             Body = await request.Content!.ReadAsStringAsync(cancellationToken);
-            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") };
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(bodies[Math.Min(Calls++, bodies.Length - 1)], System.Text.Encoding.UTF8, "application/json")
+            };
         }
     }
     private sealed class ResponseHandler(HttpStatusCode status, string body) : HttpMessageHandler

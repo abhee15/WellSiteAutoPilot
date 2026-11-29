@@ -112,7 +112,7 @@ public sealed partial class ExecutionRepository
                 snapshot.Inputs.Select(item => new ConfiguredExecutionInputCommand(item.RequirementId, item.AssetId, item.ProviderId,
                     item.ProviderAssetExternalId, item.Quantity, item.Access, item.CanonicalUnit, item.MaximumAgeSeconds,
                     item.AllowUncertainQuality, item.ProviderMappingJson, item.RequiredCapability, item.SchemaId,
-                    item.WindowMinutes, item.Aggregation)).ToArray(), ExecutionTriggerKind.Manual, null, execution.Mode);
+                    item.WindowMinutes, item.Aggregation, item.MinimumSamples, item.MinimumCoveragePercent)).ToArray(), ExecutionTriggerKind.Manual, null, execution.Mode);
             _ = ExecutionService.CreateConfiguredRequest(command, execution.CorrelationId, execution.RequestedAtUtc, execution.Id);
             if (snapshot.ExecutionId != execution.Id || snapshot.ConfiguredLogicId != execution.LogicInstanceId || snapshot.ConfigurationRevisionId != execution.ConfigurationRevisionId ||
                 snapshot.ModuleId != execution.ModuleId || snapshot.ModuleVersion != execution.ModuleVersion ||

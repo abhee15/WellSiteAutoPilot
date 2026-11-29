@@ -61,7 +61,10 @@ public sealed record GuidedLivePreviewResponse(int Revision, string PackageSha25
     decimal? DifferentialPsi, IReadOnlyList<GuidedLiveReadingResponse> Readings);
 
 public sealed record GuidedLiveReadingResponse(string InputId, string Quantity, decimal? Value, string Unit,
-    DateTimeOffset TimestampUtc, string Quality, string? TimestampKind);
+    DateTimeOffset TimestampUtc, string Quality, string? TimestampKind, GuidedLiveHistoryResponse? History = null);
+
+public sealed record GuidedLiveHistoryResponse(DateTimeOffset WindowStartUtc, DateTimeOffset WindowEndUtc, int SampleCount,
+    int ExcludedSampleCount, int CoveredSeconds, DateTimeOffset FirstSampleUtc, DateTimeOffset LastSampleUtc);
 
 public sealed record GuidedHistoryPreviewRequest(int ExpectedRevision, Guid AssetId, string InputId,
     DateTimeOffset? StartUtc, DateTimeOffset? EndUtc, int MaximumSamples, GuidedSiteHistoryWindowRequest? SiteWindow = null);

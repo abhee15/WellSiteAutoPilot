@@ -11,24 +11,33 @@ public static class HistoryAggregation
 {
     public const int MinimumWindowMinutes = 5;
     public const int MaximumWindowMinutes = 10080;
+    public const int DefaultMinimumSamples = 3;
+    public const int DefaultMinimumCoveragePercent = 50;
     public static readonly IReadOnlyList<string> Aggregations = ["last", "min", "max", "average", "sum", "count"];
 
-    public static bool IsValidDeclaration(int? windowMinutes, string? aggregation) =>
+    public static bool IsValidDeclaration(int? windowMinutes, string? aggregation, int? minimumSamples = null,
+        int? minimumCoveragePercent = null) =>
         windowMinutes is >= MinimumWindowMinutes and <= MaximumWindowMinutes &&
-        aggregation is not null && Aggregations.Contains(aggregation, StringComparer.Ordinal);
+        aggregation is not null && Aggregations.Contains(aggregation, StringComparer.Ordinal) &&
+        minimumSamples is null or >= 1 and <= HistoryPaging.MaximumSamples &&
+        minimumCoveragePercent is null or >= 1 and <= 100;
 
-    /// <summary>The [start, end) window ending now, on whole seconds because the provider routes refuse fractional bounds.</summary>
-    public static (DateTimeOffset StartUtc, DateTimeOffset EndUtc) Window(DateTimeOffset now, int windowMinutes)
+    /// <summary>The [start, end) window ending at the as-of instant, on whole seconds because the provider routes refuse fractional bounds.</summary>
+    public static (DateTimeOffset StartUtc, DateTimeOffset EndUtc) Window(DateTimeOffset asOf, int windowMinutes)
     {
-        var end = new DateTimeOffset(now.UtcDateTime.Ticks - now.UtcDateTime.Ticks % TimeSpan.TicksPerSecond, TimeSpan.Zero);
+        var end = new DateTimeOffset(asOf.UtcDateTime.Ticks - asOf.UtcDateTime.Ticks % TimeSpan.TicksPerSecond, TimeSpan.Zero);
         return (end.AddMinutes(-windowMinutes), end);
     }
 
     /// <summary>
-    /// One value from a raw history window. Its timestamp is the newest sample used, its quality the weakest sample's
-    /// (a provider that reports no quality yields Uncertain), so the usual age and quality checks apply to it unchanged.
+    /// One value from a raw history window. Samples the source marked bad are left out and counted. Its timestamp is the
+    /// newest sample used and its quality Good only when every sample used was (an unreported quality yields Uncertain),
+    /// so the usual age and quality checks apply to it unchanged. A window with too few samples, or whose first sample
+    /// leaves too little of it covered, is refused rather than averaged. The average is time-weighted: a trended value
+    /// holds until the next sample (or the window end), so irregular sampling does not tilt it. Sum and count are over samples.
     /// </summary>
-    public static EngineeringValue Reduce(HistoricalReadResult window, string quantity, string aggregation, DateTimeOffset retrievedAtUtc)
+    public static EngineeringValue Reduce(HistoricalReadResult window, string quantity, string aggregation, DateTimeOffset retrievedAtUtc,
+        int? minimumSamples = null, int? minimumCoveragePercent = null)
     {
         ArgumentNullException.ThrowIfNull(window);
         if (window.Truncated) throw Failure("EXECUTION_INPUT_HISTORY_TRUNCATED");
@@ -38,9 +47,15 @@ public static class HistoryAggregation
         var unit = window.Samples[0].Unit;
         if (window.Samples.Any(sample => sample.Unit != unit)) throw Failure("EXECUTION_INPUT_UNIT_MISMATCH");
 
-        var ordered = window.Samples.OrderBy(sample => sample.TimestampUtc).ToArray();
-        var newest = ordered[^1];
-        var values = ordered.Select(sample => sample.Value!.Value).ToArray();
+        var ordered = window.Samples.OrderBy(sample => sample.TimestampUtc).ThenBy(sample => sample.Value).ToArray();
+        var usable = ordered.Where(sample => !IsBad(sample)).ToArray();
+        if (usable.Length < (minimumSamples ?? DefaultMinimumSamples)) throw Failure("EXECUTION_INPUT_HISTORY_SPARSE");
+        var covered = window.EndUtc - usable[0].TimestampUtc;
+        if (covered.Ticks * 100 < (window.EndUtc - window.StartUtc).Ticks * (minimumCoveragePercent ?? DefaultMinimumCoveragePercent))
+            throw Failure("EXECUTION_INPUT_HISTORY_COVERAGE_LOW");
+
+        var newest = usable[^1];
+        var values = usable.Select(sample => sample.Value!.Value).ToArray();
         decimal result;
         try
         {
@@ -49,7 +64,7 @@ public static class HistoryAggregation
                 "last" => newest.Value!.Value,
                 "min" => values.Min(),
                 "max" => values.Max(),
-                "average" => values.Sum() / values.Length,
+                "average" => TimeWeightedAverage(usable, window.EndUtc),
                 "sum" => values.Sum(),
                 "count" => values.Length,
                 _ => throw Failure("EXECUTION_INPUT_HISTORY_AGGREGATION_INVALID")
@@ -59,22 +74,30 @@ public static class HistoryAggregation
         {
             throw Failure("EXECUTION_INPUT_HISTORY_OVERFLOW");
         }
-        return new(quantity, result, aggregation == "count" ? "count" : unit, newest.TimestampUtc, WeakestQuality(ordered),
-            window.Source, retrievedAtUtc, newest.TimestampKind);
+        return new(quantity, result, aggregation == "count" ? "count" : unit, newest.TimestampUtc,
+            usable.All(sample => string.Equals(sample.Quality, "Good", StringComparison.OrdinalIgnoreCase)) ? "Good" : "Uncertain",
+            window.Source, retrievedAtUtc, newest.TimestampKind)
+        {
+            History = new(window.StartUtc, window.EndUtc, usable.Length, ordered.Length - usable.Length,
+                (int)covered.TotalSeconds, usable[0].TimestampUtc, newest.TimestampUtc)
+        };
     }
 
-    private static string WeakestQuality(IEnumerable<EngineeringValue> samples)
+    private static decimal TimeWeightedAverage(EngineeringValue[] samples, DateTimeOffset end)
     {
-        var quality = "Good";
-        foreach (var sample in samples)
+        var weighted = 0m;
+        for (var index = 0; index < samples.Length; index++)
         {
-            if (string.Equals(sample.Quality, "Good", StringComparison.OrdinalIgnoreCase)) continue;
-            if (string.Equals(sample.Quality, "Uncertain", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(sample.Quality, "Unknown", StringComparison.OrdinalIgnoreCase)) quality = "Uncertain";
-            else return "Bad";
+            var until = index + 1 < samples.Length ? samples[index + 1].TimestampUtc : end;
+            weighted += samples[index].Value!.Value * (until - samples[index].TimestampUtc).Ticks;
         }
-        return quality;
+        return weighted / (end - samples[0].TimestampUtc).Ticks;
     }
+
+    private static bool IsBad(EngineeringValue sample) =>
+        !(string.Equals(sample.Quality, "Good", StringComparison.OrdinalIgnoreCase) ||
+          string.Equals(sample.Quality, "Uncertain", StringComparison.OrdinalIgnoreCase) ||
+          string.Equals(sample.Quality, "Unknown", StringComparison.OrdinalIgnoreCase));
 
     private static WellSiteAutoPilotException Failure(string code) => new(code, FailureKind.Validation,
         "The history window could not be reduced to one value.");

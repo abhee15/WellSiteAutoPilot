@@ -67,7 +67,18 @@ public sealed record EngineeringValue(
     string? TimestampKind = null)
 {
     public ProviderStructuredValue? StructuredValue { get; init; }
+
+    /// <summary>Present on a value reduced from a history window: what the window held and how much of it the value rests on.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public HistoryProvenance? History { get; init; }
 }
+
+/// <summary>
+/// The window a reduced history value was computed from. Covered time runs from the first usable sample to the window end,
+/// because a trended value holds until the next sample. Excluded samples are those the source marked bad.
+/// </summary>
+public sealed record HistoryProvenance(DateTimeOffset WindowStartUtc, DateTimeOffset WindowEndUtc, int SampleCount,
+    int ExcludedSampleCount, int CoveredSeconds, DateTimeOffset FirstSampleUtc, DateTimeOffset LastSampleUtc);
 
 public sealed record ProviderStructuredValue(string SchemaId, System.Text.Json.JsonElement Data);
 

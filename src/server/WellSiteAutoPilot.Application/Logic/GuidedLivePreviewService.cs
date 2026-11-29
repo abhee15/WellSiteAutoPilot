@@ -83,6 +83,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
 
         var readings = new List<GuidedLiveReading>(manifest.DataRequirements.Count);
         var values = new Dictionary<string, decimal>(StringComparer.Ordinal);
+        var asOf = clock.GetUtcNow();
         string? failure = null;
         foreach (var input in manifest.DataRequirements)
         {
@@ -100,8 +101,9 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
 
             try
             {
-                var value = await ReadInputAsync(initial, input, cancellationToken);
-                readings.Add(new(input.Id, value.Quantity, value.Value, value.Unit, value.TimestampUtc, value.Quality, value.TimestampKind));
+                var value = await ReadInputAsync(initial, input, asOf, cancellationToken);
+                readings.Add(new(input.Id, value.Quantity, value.Value, value.Unit, value.TimestampUtc, value.Quality, value.TimestampKind)
+                    { History = value.History });
                 if (value.Value is not { } number || value.StructuredValue is not null)
                     failure ??= "MODULE_DECLARATIVE_INPUT_UNAVAILABLE";
                 else if (value.TimestampKind == "UnverifiedScan")
@@ -162,7 +164,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
     {
         try
         {
-            var value = await ReadInputAsync(source, input, cancellationToken);
+            var value = await ReadInputAsync(source, input, clock.GetUtcNow(), cancellationToken);
             var structuredInput = input.RequiredCapability == AdapterReadRules.StructuredCurrentCapability;
             if ((value.StructuredValue is not null) != structuredInput)
                 return new(input.Id, input.Quantity, "Rejected", "EXECUTION_INPUT_SHAPE_UNSUPPORTED");
@@ -203,23 +205,28 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
             capability),
             cancellationToken);
 
-    private Task<EngineeringValue> ReadInputAsync(PreviewSource source, LogicDataRequirement input, CancellationToken cancellationToken) =>
+    private Task<EngineeringValue> ReadInputAsync(PreviewSource source, LogicDataRequirement input, DateTimeOffset asOf,
+        CancellationToken cancellationToken) =>
         input.Access == "History"
-            ? ReadWindowAsync(source, input, cancellationToken)
+            ? ReadWindowAsync(source, input, asOf, cancellationToken)
             : ReadCurrentAsync(source, input.Quantity, cancellationToken, input.RequiredCapability);
 
-    /// <summary>Reads the declared window ending now and reduces it exactly as a run would.</summary>
-    private async Task<EngineeringValue> ReadWindowAsync(PreviewSource source, LogicDataRequirement input, CancellationToken cancellationToken)
+    /// <summary>Reads the declared window ending at the preview's as-of instant and reduces it exactly as a run would.</summary>
+    private async Task<EngineeringValue> ReadWindowAsync(PreviewSource source, LogicDataRequirement input, DateTimeOffset asOf,
+        CancellationToken cancellationToken)
     {
         var adapter = (await adapters.ListAsync(cancellationToken)).SingleOrDefault(item => item.Key == source.Connection.AdapterKey);
         var operation = adapter?.ReadOperations().SingleOrDefault(item => item.CapabilityId == AdapterReadRules.EngineeringHistoryCapability &&
             item.Quantity == input.Quantity && item.ResourceKind == source.Binding.ResourceKind)
             ?? throw new WellSiteAutoPilotException("GUIDED_HISTORY_INPUT_UNSUPPORTED", FailureKind.Validation,
                 "The selected connection does not support this input or history window.");
-        var now = clock.GetUtcNow();
-        var (start, end) = HistoryAggregation.Window(now, input.WindowMinutes!.Value);
-        var window = await ReadHistoryOperationAsync(source, operation, input.Quantity, start, end, HistoricalReadLimits.MaximumSamples, cancellationToken);
-        return HistoryAggregation.Reduce(window, input.Quantity, input.Aggregation!, now);
+        var (start, end) = HistoryAggregation.Window(asOf, input.WindowMinutes!.Value);
+        var window = await HistoryPaging.ReadAsync(
+            new HistoricalReadRequest(source.Binding.ExternalId, input.Quantity, start, end, HistoricalReadLimits.MaximumSamples),
+            page => ReadHistoryOperationAsync(source, operation, input.Quantity, page.StartUtc, page.EndUtc,
+                HistoricalReadLimits.MaximumSamples, cancellationToken));
+        return HistoryAggregation.Reduce(window, input.Quantity, input.Aggregation!, clock.GetUtcNow(),
+            input.MinimumSamples, input.MinimumCoveragePercent);
     }
 
     public async Task<HistoricalReadResult> ReadHistoryAsync(Guid draftId, int expectedRevision, Guid assetId, string inputId,
@@ -625,6 +632,9 @@ public sealed record GuidedInputCompatibility(string InputId, string Quantity, s
 public sealed record GuidedRulesLivePreview(Rules.RulesRunResult? Result, string? FailureCode, IReadOnlyList<GuidedLiveReading> Readings);
 public sealed record GuidedLivePreview(DeclarativeThresholdEvidence Evidence, IReadOnlyList<GuidedLiveReading> Readings);
 public sealed record GuidedLiveReading(string InputId, string Quantity, decimal? Value, string Unit,
-    DateTimeOffset TimestampUtc, string Quality, string? TimestampKind);
+    DateTimeOffset TimestampUtc, string Quality, string? TimestampKind)
+{
+    public HistoryProvenance? History { get; init; }
+}
 
 public sealed record GuidedSurfaceCards(string? Quality, DateTimeOffset? RetrievedAtUtc, IReadOnlyList<ForeSiteSurfaceCard> Cards);
