@@ -222,7 +222,7 @@ export function TestsEditor({
                   />
                 }
               />
-              <div className="authoring-card-body">
+              <div className="authoring-card-body authoring-card-body-wide">
                 <SelectField
                   label={t('flow.scenarioExpects')}
                   value={item.expectedOutcome}
