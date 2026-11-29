@@ -22,6 +22,7 @@ public static class AssetOperationEligibilityEvaluator
         ArgumentNullException.ThrowIfNull(source);
         if (adapter is null || adapter.Key != connection.AdapterKey || source.ConnectionId != connection.Id) return [];
         var readiness = ConnectionOperationAvailability.Evaluate(connection, adapter);
+        var rule = AdapterReadRule.FromDescriptor(adapter);
         return adapter.ReadOperations().Select(operation =>
         {
             var (state, reason) = Assess(operation);
@@ -30,7 +31,6 @@ public static class AssetOperationEligibilityEvaluator
 
         bool AllowsRead(AdapterOperationDescriptor operation)
         {
-            var rule = AdapterReadRules.Find(adapter.Key);
             // A daily, well-test or setpoint value has no schema identity of its own in the registry; the provider's record is the contract.
             if (operation.CapabilityId == AdapterReadRules.EngineeringDailyCapability)
                 return rule?.ServesDaily(operation.Quantity, operation.CapabilityId) == true;

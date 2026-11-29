@@ -21,7 +21,8 @@ public sealed class ConfiguredLogicService(
     ILogicModuleCatalogRepository moduleCatalogRepository,
     TimeProvider timeProvider,
     IAssetViewRepository? assetViews = null,
-    IConnectionRepository? connections = null)
+    IConnectionRepository? connections = null,
+    IGatewayAdapters? adapters = null)
 {
     private static readonly JsonSerializerOptions ManifestSerializerOptions = CreateManifestSerializerOptions();
 
@@ -51,10 +52,10 @@ public sealed class ConfiguredLogicService(
                 !string.Equals(manifest.RequiredAdapterKey, connection.AdapterKey, StringComparison.OrdinalIgnoreCase))
                 throw new WellSiteAutoPilotException("CONFIGURED_LOGIC_SOURCE_UNAVAILABLE", FailureKind.Validation,
                     $"Source information for asset '{assetId}' is unavailable or incompatible. Review its connection.");
+            var rule = await FindReadRuleAsync(connection.AdapterKey, cancellationToken);
             var roles = bindings.Where(binding => binding.AssetId == assetId).Select(binding => binding.Role).ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (var input in manifest.DataRequirements.Where(input => roles.Contains(input.AssetRole)))
             {
-                var rule = AdapterReadRules.Find(connection.AdapterKey);
                 if (rule is null || rule.ResourceKind != source.ResourceKind ||
                     !(input.Access.ToString() == "History" && input.RequiredCapability is null && input.ValueSchema is null &&
                         rule.AllowsHistoryRead(input.Quantity) ||
@@ -495,6 +496,10 @@ public sealed class ConfiguredLogicService(
             cancellationToken);
     }
 
+    private async Task<AdapterReadRule?> FindReadRuleAsync(string adapterKey, CancellationToken cancellationToken) =>
+        adapters is null ? null : AdapterReadRule.FromDescriptor((await adapters.ListAsync(cancellationToken))
+            .SingleOrDefault(adapter => string.Equals(adapter.Key, adapterKey, StringComparison.OrdinalIgnoreCase)));
+
     private async Task<(IReadOnlyCollection<ConfiguredLogicAssetBindingCommand> Bindings, ConfiguredLogicViewBinding? View)> ResolveViewAsync(
         ConfiguredLogicViewBindingCommand? requested, IReadOnlyCollection<ConfiguredLogicAssetBindingCommand> bindings,
         LogicModuleManifest manifest, AccessSubject? subject, CancellationToken cancellationToken, ConfiguredLogicRevision? draft = null)
@@ -505,7 +510,7 @@ public sealed class ConfiguredLogicService(
         if (requested is null)
         {
             if (manifest.RequiredAdapterKey is not null &&
-                (subject is null || AdapterReadRules.Find(manifest.RequiredAdapterKey) is null ||
+                (subject is null || await FindReadRuleAsync(manifest.RequiredAdapterKey, cancellationToken) is null ||
                  bindings.Select(binding => binding.AssetId).Distinct().Count() != 1))
                 throw new WellSiteAutoPilotException(FailureCodes.ValidationFailed, FailureKind.Validation,
                     "Select one authorized imported source object directly, or use a compatible Connection View.");

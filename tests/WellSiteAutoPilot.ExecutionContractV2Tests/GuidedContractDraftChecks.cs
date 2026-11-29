@@ -144,7 +144,7 @@ internal static class GuidedContractDraftChecks
             new("input-1", "well", quantity, access, null, null, false,
                 new("authoring.input-1.test/v1", Json("{\"type\":\"" + type + "\"}")), capability);
         string? Reason(LogicDataRequirement input, string adapter = "foresite") =>
-            GuidedInputSupport.UnsupportedReason(null, adapter, AdapterReadRules.Find(adapter)!.ResourceKind, input);
+            GuidedInputSupport.UnsupportedReason(null, adapter, AdapterReadRules.Find(adapter), AdapterReadRules.Find(adapter)!.ResourceKind, input);
         Assert(Reason(Input("PumpFillage")) is null, "A registered scalar input was reported unsupported.");
         Assert(Reason(Input("Quantity1")) == GuidedInputSupport.QuantityUnregistered, "An unregistered quantity was not named.");
         Assert(Reason(Input("PumpFillage", "Daily")) == GuidedInputSupport.AccessUnsupported, "A non-current access mode was not named.");
@@ -161,21 +161,21 @@ internal static class GuidedContractDraftChecks
         Assert(Reason(cards with { ValueSchema = new("authoring.cards/v1", cards.ValueSchema!.Schema) }) == GuidedInputSupport.QuantityUnregistered,
             "A structured input with a schema id the provider does not register was accepted.");
         Assert(Reason(cards, "cygnet") == GuidedInputSupport.QuantityUnregistered, "Cards were accepted on a connection that does not serve them.");
-        Assert(GuidedInputSupport.UnsupportedReason("cygnet", "foresite", AdapterReadRules.Find("foresite")!.ResourceKind, Input("PumpFillage")) == GuidedInputSupport.AdapterMismatch,
+        Assert(GuidedInputSupport.UnsupportedReason("cygnet", "foresite", AdapterReadRules.Find("foresite"), AdapterReadRules.Find("foresite")!.ResourceKind, Input("PumpFillage")) == GuidedInputSupport.AdapterMismatch,
             "A module pinned to another adapter was not named.");
 
         // The simulator is a guided provider: a rule can read its simulated wells and be pinned to it.
         Assert(Reason(Input("CurrentSPM"), AdapterReadRules.SimulatorKey) is null &&
             Reason(Input("WaterCut"), AdapterReadRules.SimulatorKey) == GuidedInputSupport.QuantityUnregistered,
             "The simulator's read rule did not accept its own quantity only.");
-        Assert(GuidedProviders.List().Any(item => item.AdapterKey == AdapterReadRules.SimulatorKey && item.CurrentValuesOnly),
-            "The simulator was not offered as a guided provider.");
 
         // External inputs sit beside the contract: validated against the declared inputs and the primary provider's allowed sources.
         GuidedModuleDraftContent WithHints(string? provider, params GuidedSourceHint[] hints) =>
             new(manifest with { RequiredAdapterKey = provider }, SourceHints: hints);
-        GuidedSourceHints.Validate(WithHints("foresite"));
-        GuidedSourceHints.Validate(WithHints("foresite", new GuidedSourceHint("cards", "wami"), new GuidedSourceHint("calibration", "wami")));
+        void ValidateHints(GuidedModuleDraftContent content) => GuidedSourceHints.Validate(content,
+            content.Manifest.RequiredAdapterKey == "foresite" ? [new("wami", "WAMI")] : []);
+        ValidateHints(WithHints("foresite"));
+        ValidateHints(WithHints("foresite", new GuidedSourceHint("cards", "wami"), new GuidedSourceHint("calibration", "wami")));
         foreach (var bad in new[]
         {
             WithHints("foresite", new GuidedSourceHint("missing", "wami")),
@@ -184,12 +184,10 @@ internal static class GuidedContractDraftChecks
             WithHints("cygnet", new GuidedSourceHint("cards", "wami")),
             WithHints(null, new GuidedSourceHint("cards", "wami"))
         })
-            Assert(Throws(() => GuidedSourceHints.Validate(bad), "GUIDED_SOURCE_HINT_INVALID"), "An invalid external input was accepted.");
-        Assert(Throws(() => GuidedSourceHints.Validate(WithHints("foresite", Enumerable.Range(0, 65)
+            Assert(Throws(() => ValidateHints(bad), "GUIDED_SOURCE_HINT_INVALID"), "An invalid external input was accepted.");
+        Assert(Throws(() => ValidateHints(WithHints("foresite", Enumerable.Range(0, 65)
             .Select(i => new GuidedSourceHint("cards", "wami")).ToArray())), "GUIDED_SOURCE_HINT_INVALID"),
             "More external inputs than the bound were accepted.");
-        Assert(GuidedProviders.ExternalSourcesFor("ForeSite").Single().Key == "wami" && GuidedProviders.ExternalSourcesFor("cygnet").Count == 0,
-            "Only a ForeSite module may name WAMI as an external source.");
 
         Console.WriteLine("Contract-only guided drafts passed typed round trip, validation, fencing and unsupported-execution checks.");
     }

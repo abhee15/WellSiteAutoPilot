@@ -6,6 +6,7 @@ using WellSiteAutoPilot.Integration.ForeSite;
 HierarchyChecks.Verify();
 ConnectionOperationAvailabilityChecks.Run();
 await AssetOperationChecks.RunAsync();
+await AdapterCatalogueChecks.RunAsync();
 SourceChangeChecks.Verify();
 ConnectionMonitorChecks.Verify();
 ConnectionCommandCatalogServiceChecks.Verify();

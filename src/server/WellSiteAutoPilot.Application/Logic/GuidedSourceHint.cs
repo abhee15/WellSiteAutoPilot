@@ -1,4 +1,5 @@
 using WellSiteAutoPilot.Failures;
+using WellSiteAutoPilot.Integration.Contracts.Providers;
 
 namespace WellSiteAutoPilot.Application.Logic;
 
@@ -13,13 +14,12 @@ public static class GuidedSourceHints
 {
     public const int MaximumHints = 64;
 
-    public static void Validate(GuidedModuleDraftContent content)
+    public static void Validate(GuidedModuleDraftContent content, IReadOnlyList<AdapterExternalSource> allowed)
     {
         ArgumentNullException.ThrowIfNull(content);
         if (content.SourceHints is not { } hints) return;
         if (hints.Count > MaximumHints) throw Invalid("A draft can carry at most 64 external inputs.");
         var inputs = content.Manifest.DataRequirements.Select(input => input.Id).ToHashSet(StringComparer.Ordinal);
-        var allowed = GuidedProviders.ExternalSourcesFor(content.Manifest.RequiredAdapterKey);
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var hint in hints)
         {
