@@ -102,10 +102,11 @@ internal sealed class CygNetRuntime
     public static object AlarmClient(object alarmService) =>
         Activator.CreateInstance(Find("CygNet.API.Alarms.Client", "CygNet.API.Alarms"), alarmService)!;
 
-    public object SinglePointTagList(object tag)
+    public object PointTagList(IEnumerable<object> tags)
     {
         var list = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(pointTag))!;
-        list.Add(tag);
+        foreach (var tag in tags)
+            list.Add(tag);
         return list;
     }
 

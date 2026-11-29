@@ -28,22 +28,37 @@ public sealed partial class CygNetApiClient : ICygNetPointCatalogClient
                 var query = $"siteservice = '{escapedService}' AND facilityid = '{escapedFacility}'";
                 var facilityTag = connection.TagFor(facilityId);
                 var facility = runtime.FacilityTag(facilityTag);
-                var points = new List<CygNetPointMetadata>();
+                var tags = new List<(string Udc, object Tag)>();
                 foreach (dynamic tag in client.GetPointTagList(query, CancellationToken.None))
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    if (points.Count == CygNetPointCatalog.MaximumPoints)
-                        return new CygNetPointList(facilityTag, points, Truncated: true);
+                    if (tags.Count == CygNetPointCatalog.MaximumPoints)
+                        return Describe(truncated: true);
                     var udc = (string)tag.UDC;
                     if (!CygNetPointCatalog.IsUdc(udc))
                         throw new CygNetReadException("CYGNET_CATALOG_RESPONSE_INVALID", "CygNet returned an invalid point code.");
 
                     // Use the authorized facility to construct the record key. A provider tag must never select another facility.
-                    dynamic point = runtime.PointTag(facility, udc);
-                    dynamic record = client.ReadPointRecord(point);
-                    points.Add(new(udc, (string?)record.Description, (string?)record.PrimaryUnits));
+                    tags.Add((udc, runtime.PointTag(facility, udc)));
                 }
-                return new CygNetPointList(facilityTag, points, Truncated: false);
+                return Describe(truncated: false);
+
+                // One batch call; reading the records one by one takes about 110 ms each, over a hundred points per facility.
+                CygNetPointList Describe(bool truncated)
+                {
+                    var points = new List<CygNetPointMetadata>(tags.Count);
+                    if (tags.Count > 0)
+                    {
+                        var byUdc = new Dictionary<string, dynamic>(StringComparer.OrdinalIgnoreCase);
+                        foreach (dynamic record in client.ReadPointRecords((dynamic)runtime.PointTagList(tags.Select(item => item.Tag)), CancellationToken.None))
+                            byUdc[(string)record.Tag.UDC] = record;
+                        foreach (var (udc, _) in tags)
+                            points.Add(byUdc.TryGetValue(udc, out var record)
+                                ? new(udc, (string?)record.Description, (string?)record.PrimaryUnits)
+                                : new(udc, null, null));
+                    }
+                    return new CygNetPointList(facilityTag, points, truncated);
+                }
             }, cancellationToken, TimeSpan.FromSeconds(15));
         }
         catch (OperationCanceledException) { throw; }

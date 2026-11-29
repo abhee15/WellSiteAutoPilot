@@ -54,6 +54,6 @@ public sealed partial class CygNetApiClient : ICygNetAlarmClient
         var runtime = CygNetRuntime.Require();
         var requested = runtime.PointTag(runtime.FacilityTag(facilityTag), udc);
         dynamic alarms = CygNetRuntime.AlarmClient(runtime.AssociatedService(Service(runtime, connection), "CAS"));
-        return (requested, (IEnumerable)alarms.GetAlarmsForPoints(runtime.SinglePointTagList(requested)));
+        return (requested, (IEnumerable)alarms.GetAlarmsForPoints((dynamic)runtime.PointTagList([requested])));
     }
 }
