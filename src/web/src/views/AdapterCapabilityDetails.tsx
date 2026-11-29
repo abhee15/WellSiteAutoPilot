@@ -24,6 +24,7 @@ export function AdapterCapabilityDetails({ capability, operations }: {
     <div role="tabpanel" id={prefix + '-' + tab} aria-labelledby={prefix + '-tab-' + tab} className="split-type-detail">
       {tab === 'overview' && <>
         <p>{capability.description}</p>
+        <Notice announce={false}>{t('adapterReference.boundary')}</Notice>
         {[...new Set(operations.map(item => item.documentation?.executionBoundary).filter((boundary): boundary is string => !!boundary))]
           .map(boundary => <Notice key={boundary} announce={false}>{boundary}</Notice>)}
         {!!capability.workflows?.length && <section className="adapter-readiness-summary" aria-label={t('adapterReference.workflowReadiness')}>
