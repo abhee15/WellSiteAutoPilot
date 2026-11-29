@@ -87,7 +87,7 @@ public static class CygNetFreshness
         TimeSpan? oldest = null;
         foreach (var quantity in AdapterReadRules.CygNetQuantities.Order(StringComparer.Ordinal))
         {
-            if (unmapped.Contains(quantity)) { parts.Add($"{quantity} not mapped"); continue; }
+            if (unmapped.Contains(quantity)) continue;
             var notes = new List<string>();
             if (ages.TryGetValue(quantity, out var list) && list.Count > 0)
             {
@@ -106,6 +106,7 @@ public static class CygNetFreshness
             }
             if (notes.Count > 0) parts.Add($"{quantity} {string.Join(", ", notes)}");
         }
+        if (unmapped.Count > 0) parts.Add($"{unmapped.Count} other quantities have no point mapped");
         var summary = $"Sampled {facilities} facility(ies): " + string.Join("; ", parts) + "." + (partial ? " (Sampling stopped at its time limit.)" : "");
         if (oldest is { } age && age > TimeSpan.FromHours(1))
             summary += $" Some data is old. A module's maximum data age must be at least {(long)Math.Ceiling(age.TotalSeconds)} seconds " +
