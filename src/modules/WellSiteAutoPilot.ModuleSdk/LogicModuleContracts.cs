@@ -33,6 +33,25 @@ public sealed record LogicModuleExecutionContext(
 /// <summary>An alarm a module asks to raise ("set") or clear. An intent only: nothing is sent to an alarm system.</summary>
 public sealed record AlarmIntentDraft(string AlarmId, string Action, string Source);
 
+/// <summary>A setpoint of an action group: the value proposed and the value it had before, which a rollback restores. Changed is false when the setpoint already holds its value.</summary>
+public sealed record ActionGroupMemberDraft(string Setpoint, decimal SuggestedValue, decimal PreviousValue, string? Unit, bool Changed);
+
+/// <summary>A step of a rollback plan: the value to restore to a setpoint.</summary>
+public sealed record RollbackStepDraft(string Setpoint, decimal Value, string? Unit);
+
+/// <summary>
+/// Setpoints a module proposes to change together, all or none. Status is "proposed" or "held"; a held group names the
+/// invariant that was not met and carries no rollback. Evidence only: the rollback plan is never run by the host.
+/// </summary>
+public sealed record ActionGroupDraft(
+    string GroupId,
+    string Status,
+    string? Reason,
+    string? ReasonCode,
+    IReadOnlyCollection<ActionGroupMemberDraft> Members,
+    IReadOnlyCollection<RollbackStepDraft> Rollback,
+    string? FailedInvariant);
+
 public sealed record EngineeringResultValue(
     string Id,
     Guid? AssetId,
@@ -76,6 +95,9 @@ public sealed record LogicModuleExecutionResult(
 
     /// <summary>Alarms the run asks to raise or clear. Evidence only until alarm writes are enabled.</summary>
     public IReadOnlyCollection<AlarmIntentDraft>? AlarmIntents { get; init; }
+
+    /// <summary>Setpoint groups the run proposes together or holds, with their rollback plans. Evidence only.</summary>
+    public IReadOnlyCollection<ActionGroupDraft>? ActionGroups { get; init; }
 }
 
 public interface ILogicModuleV1

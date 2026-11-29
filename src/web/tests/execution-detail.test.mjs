@@ -251,13 +251,23 @@ test('a module result is split into its collections, bounded, and ignores values
     recommendations: [{ title: 'Raise', detail: 'Because', assetId: 'a1', suggestedValue: 60, unit: '%' }, { detail: 'no title' }],
     controlIntents: [{ command: 'SetTarget', assetId: 'a1', requestedValue: 60, unit: '%', reasonCode: 'LOW' }],
     stateUpdates: { 'last-checked': 'today', nested: { a: 1 } },
-    alarmIntents: [{ alarmId: 'VSD_Minimum_Fillage', action: 'set', source: 'rule:Reduce' }, { alarmId: 'Old', action: 'toggle' }, { action: 'clear' }] }));
+    alarmIntents: [{ alarmId: 'VSD_Minimum_Fillage', action: 'set', source: 'rule:Reduce' }, { alarmId: 'Old', action: 'toggle' }, { action: 'clear' }],
+    actionGroups: [
+      { groupId: 'Retune', status: 'proposed', reason: null, reasonCode: null, failedInvariant: null,
+        members: [{ setpoint: 'Min', suggestedValue: 5, previousValue: 4, unit: 'spm', changed: true }, { setpoint: 'Max', suggestedValue: 'x', previousValue: 9 }],
+        rollback: [{ setpoint: 'Min', value: 4, unit: 'spm' }] },
+      { groupId: 'Held', status: 'held', reason: 'Window too small', reasonCode: 'WINDOW', failedInvariant: 'MinWindow', members: [], rollback: [] },
+      { groupId: 'Odd', status: 'maybe' }] }));
+  assert.deepEqual(summary.actionGroups, [
+    { groupId: 'Retune', status: 'proposed', reason: null, reasonCode: null, failedInvariant: null,
+      members: [{ setpoint: 'Min', suggestedValue: 5, previousValue: 4, unit: 'spm', changed: true }], rollback: [{ setpoint: 'Min', value: 4, unit: 'spm' }] },
+    { groupId: 'Held', status: 'held', reason: 'Window too small', reasonCode: 'WINDOW', failedInvariant: 'MinWindow', members: [], rollback: [] }]);
   assert.deepEqual(summary.alarmIntents, [{ alarmId: 'VSD_Minimum_Fillage', action: 'set', source: 'rule:Reduce' }]);
   assert.deepEqual(summary.engineering, [{ id: 'observed-value', assetId: 'a1', quantity: 'PumpFillage', value: 99.6, unit: '%' }]);
   assert.deepEqual(summary.recommendations, [{ title: 'Raise', detail: 'Because', assetId: 'a1', value: 60, unit: '%' }]);
   assert.deepEqual(summary.controlIntents, [{ command: 'SetTarget', assetId: 'a1', value: 60, unit: '%', reasonCode: 'LOW' }]);
   assert.deepEqual(summary.stateUpdates, [{ label: 'Last checked', value: 'today' }]);
-  const none = { engineering: [], recommendations: [], controlIntents: [], stateUpdates: [], alarmIntents: [] };
+  const none = { engineering: [], recommendations: [], controlIntents: [], stateUpdates: [], alarmIntents: [], actionGroups: [] };
   for (const bad of [null, '', 'not json', '[1]', 'null', ' '.repeat(1048577)]) assert.deepEqual(detail.executionResultSummary(bad), none);
   assert.deepEqual(detail.executionResultSummary(JSON.stringify({ engineeringResults: 'x', stateUpdates: [1] })), none);
   assert.equal(detail.executionResultSummary(JSON.stringify({ engineeringResults: Array.from({ length: 100 }, (_, i) => ({ id: 'r' + i, value: i })) })).engineering.length, 64);

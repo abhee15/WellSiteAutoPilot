@@ -75,10 +75,10 @@ public sealed class DeclarativeRulesModule : ILogicModuleV1
         if (issues.Length != 0)
             Fail("MODULE_DECLARATIVE_CONTRACT_INVALID", issues[0].Message);
 
-        if (parsed.Rules.Any(rule => !string.IsNullOrWhiteSpace(rule.Recommend?.Command) &&
-                !manifest.CommandRequirements.Any(command => string.Equals(command.Command, rule.Recommend!.Command!.Trim(), StringComparison.Ordinal) &&
-                    string.Equals(command.Quantity, rule.Recommend.Setpoint.Trim(), StringComparison.Ordinal) &&
-                    string.Equals(command.CanonicalUnit, string.IsNullOrWhiteSpace(rule.Recommend.Unit) ? null : rule.Recommend.Unit.Trim(), StringComparison.Ordinal))))
+        if (parsed.Rules.SelectMany(rule => rule.Recommendations).Any(recommend => !string.IsNullOrWhiteSpace(recommend.Command) &&
+                !manifest.CommandRequirements.Any(command => string.Equals(command.Command, recommend.Command!.Trim(), StringComparison.Ordinal) &&
+                    string.Equals(command.Quantity, recommend.Setpoint.Trim(), StringComparison.Ordinal) &&
+                    string.Equals(command.CanonicalUnit, string.IsNullOrWhiteSpace(recommend.Unit) ? null : recommend.Unit.Trim(), StringComparison.Ordinal))))
             Fail("MODULE_DECLARATIVE_CONTRACT_INVALID", "A rule sends a command the module does not declare.");
         await LogicModuleManifestValidator.ValidateParametersAsync(manifest, "{}", cancellationToken);
         return new(manifest, parsed);
@@ -151,17 +151,30 @@ public sealed class DeclarativeRulesModule : ILogicModuleV1
         var results = run.Calculations.Where(pair => units.ContainsKey(pair.Key))
             .Select(pair => new EngineeringResultValue(pair.Key, asset.AssetId, pair.Key, pair.Value, units[pair.Key]))
             .ToArray();
+        var proposedGroup = run.Group is { Status: RulesGroupResult.ProposedStatus } group ? group : null;
         var control = run.Proposal is { Command: { } command } sent
             ? new[] { new ControlIntentDraft(run.OutcomeCode, asset.AssetId, command, sent.Setpoint, sent.SuggestedValue, sent.Unit, run.OutcomeCode) }
-            : [];
+            : proposedGroup is null ? []
+            : proposedGroup.Members.Where(member => member is { Changed: true, Command: not null })
+                .Select(member => new ControlIntentDraft(run.OutcomeCode, asset.AssetId, member.Command!, member.Setpoint,
+                    member.SuggestedValue, member.Unit, run.OutcomeCode)).ToArray();
+        var title = run.Title ?? run.RuleId ?? run.OutcomeCode;
         RecommendationIntentDraft[] recommendations = run.Proposal is { Command: null } proposal
-            ? [new RecommendationIntentDraft(run.OutcomeCode, asset.AssetId, run.Title ?? run.RuleId ?? run.OutcomeCode,
-                proposal.Reason, proposal.Setpoint, proposal.SuggestedValue, proposal.Unit)]
-            : Array.Empty<RecommendationIntentDraft>();
+            ? [new RecommendationIntentDraft(run.OutcomeCode, asset.AssetId, title, proposal.Reason, proposal.Setpoint, proposal.SuggestedValue, proposal.Unit)]
+            : proposedGroup is null ? []
+            : proposedGroup.Members.Where(member => member is { Changed: true, Command: null })
+                .Select(member => new RecommendationIntentDraft(run.OutcomeCode, asset.AssetId, title, run.Reason ?? title,
+                    member.Setpoint, member.SuggestedValue, member.Unit)).ToArray();
         return new(run.OutcomeCode, results, recommendations, control, run.State ?? new Dictionary<string, string>())
         {
             AlarmIntents = run.AlarmIntents is { Count: > 0 } intents
                 ? intents.Select(intent => new AlarmIntentDraft(intent.Id, intent.Action, intent.Source)).ToArray()
+                : null,
+            ActionGroups = run.Group is { } evidence
+                ? [new ActionGroupDraft(evidence.RuleId, evidence.Status, run.Reason, run.ReasonCode,
+                    evidence.Members.Select(member => new ActionGroupMemberDraft(member.Setpoint, member.SuggestedValue, member.PreviousValue, member.Unit, member.Changed)).ToArray(),
+                    evidence.Rollback.Select(step => new RollbackStepDraft(step.Setpoint, step.Value, step.Unit)).ToArray(),
+                    evidence.FailedInvariant)]
                 : null
         };
     }

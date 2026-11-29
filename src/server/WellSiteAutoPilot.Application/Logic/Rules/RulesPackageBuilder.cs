@@ -53,9 +53,9 @@ public static class RulesPackageBuilder
             throw Invalid("GUIDED_RULES_INPUT_NAME_DUPLICATE",
                 "Two inputs share a name. Give one of them a different name, for example a Daily prefix.");
 
-        var conflicting = definition.Rules.Select(rule => rule.Recommend).Where(recommend => !string.IsNullOrWhiteSpace(recommend?.Command))
-            .GroupBy(recommend => recommend!.Command!.Trim(), StringComparer.Ordinal)
-            .FirstOrDefault(group => group.Select(recommend => (recommend!.Setpoint.Trim(),
+        var conflicting = definition.Rules.SelectMany(rule => rule.Recommendations).Where(recommend => !string.IsNullOrWhiteSpace(recommend.Command))
+            .GroupBy(recommend => recommend.Command!.Trim(), StringComparer.Ordinal)
+            .FirstOrDefault(group => group.Select(recommend => (recommend.Setpoint.Trim(),
                 string.IsNullOrWhiteSpace(recommend.Unit) ? null : recommend.Unit.Trim())).Distinct().Count() > 1);
         if (conflicting is not null)
             throw Invalid("GUIDED_RULES_COMMAND_CONFLICT",
@@ -106,8 +106,8 @@ public static class RulesPackageBuilder
 
     /// <summary>One declared command per distinct command a rule names, so the gate and a policy can see what the module may ask for.</summary>
     private static LogicCommandRequirement[] DeclaredCommands(LogicModuleManifest manifest, RulesDefinition definition) =>
-        definition.Rules.Select(rule => rule.Recommend).Where(recommend => !string.IsNullOrWhiteSpace(recommend?.Command))
-            .GroupBy(recommend => recommend!.Command!.Trim(), StringComparer.Ordinal)
+        definition.Rules.SelectMany(rule => rule.Recommendations).Where(recommend => !string.IsNullOrWhiteSpace(recommend.Command))
+            .GroupBy(recommend => recommend.Command!.Trim(), StringComparer.Ordinal)
             .Select(group => new LogicCommandRequirement(
                 "cmd-" + group.Key.ToLowerInvariant(), manifest.DataRequirements.First().AssetRole, group.Key,
                 group.First()!.Setpoint.Trim(), string.IsNullOrWhiteSpace(group.First()!.Unit) ? null : group.First()!.Unit!.Trim()))
