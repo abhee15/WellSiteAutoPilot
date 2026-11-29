@@ -102,6 +102,32 @@ app.MapGet("/cygnet/sim/facilities/{facilityId}/current/{quantity}",
     })
     .WithName("GetSimulatedCygNetCurrentValue");
 
+// A 30 minute series around the configured value, aligned to the epoch so every read of a window returns the same samples.
+// Up to max + 1 samples are returned so the caller can tell a full window from a truncated one.
+app.MapGet("/cygnet/sim/facilities/{facilityId}/history/{quantity}",
+    (string facilityId, string quantity, DateTimeOffset startUtc, DateTimeOffset endUtc, int max, SimulatorState state) =>
+    {
+        try
+        {
+            if (state.TryGetConfigured(facilityId, quantity) is not { Value: { } baseline } configured || max < 1)
+                return Results.NotFound();
+            var step = TimeSpan.FromMinutes(30);
+            var first = DateTimeOffset.UnixEpoch.AddTicks((startUtc.UtcTicks - DateTimeOffset.UnixEpoch.UtcTicks + step.Ticks - 1) / step.Ticks * step.Ticks);
+            var samples = new List<EngineeringValue>();
+            for (var at = first; at < endUtc && samples.Count <= max; at += step)
+            {
+                var index = (at.UtcTicks - DateTimeOffset.UnixEpoch.UtcTicks) / step.Ticks;
+                samples.Add(configured with { Value = Math.Round(baseline * (1m + 0.05m * (decimal)Math.Sin(index)), 4), TimestampUtc = at });
+            }
+            return Results.Ok(samples);
+        }
+        catch (SimulatorProviderUnavailableException)
+        {
+            return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
+    })
+    .WithName("GetSimulatedCygNetHistory");
+
 // Synthetic managed-CAS records for the Gateway adapter's offline integration checks.
 app.MapGet("/cygnet/fixtures/facilities/{facilityId}/points/{udc}/alarms",
     (string facilityId, string udc, SimulatorState state) =>
