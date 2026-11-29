@@ -146,7 +146,8 @@ public sealed partial class ExecutionRepository(
                     asset.ParameterOverridesJson))
                 .ToArray(),
             inputs,
-            execution.RequestedAtUtc);
+            execution.RequestedAtUtc,
+            await LoadPreviousStateAsync(command, cancellationToken));
 
         var package = await PinModulePackageAsync(command.ModuleId, command.ModuleVersion, cancellationToken);
         if (package is null)
@@ -173,6 +174,31 @@ public sealed partial class ExecutionRepository(
                 .Distinct()
                 .ToArray());
         return execution;
+    }
+
+    /// <summary>
+    /// The state the last completed run of this configured logic revision left for the asset, or none. Failed, cancelled and
+    /// in-flight runs never contribute; the caller holds the dispatch lock and has refused an overlapping run, so the answer is stable.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<string, string>?> LoadPreviousStateAsync(
+        ConfiguredShadowExecutionCommand command, CancellationToken cancellationToken)
+    {
+        if (command.Assets.Select(asset => asset.AssetId).Distinct().ToArray() is not [var assetId]) return null;
+        var completed = nameof(ExecutionStatus.Completed);
+        var output = await dbContext.Executions.AsNoTracking()
+            .Where(item => item.LogicInstanceId == command.ConfiguredLogicId &&
+                item.ConfigurationRevisionId == command.ConfigurationRevisionId && item.Status == completed &&
+                item.OutputJson != null &&
+                dbContext.ExecutionAssetScopes.Any(scope => scope.ExecutionId == item.Id && scope.AssetId == assetId))
+            .OrderByDescending(item => item.CompletedAtUtc).ThenByDescending(item => item.RequestedAtUtc)
+            .Select(item => item.OutputJson).FirstOrDefaultAsync(cancellationToken);
+        if (output is null) return null;
+        using var document = JsonDocument.Parse(output);
+        if (!document.RootElement.TryGetProperty("stateUpdates", out var state) || state.ValueKind != JsonValueKind.Object)
+            return null;
+        var values = state.EnumerateObject().Where(item => item.Value.ValueKind == JsonValueKind.String)
+            .ToDictionary(item => item.Name, item => item.Value.GetString()!, StringComparer.Ordinal);
+        return values.Count == 0 ? null : values;
     }
 
     public async Task<ExecutionRecord> AddManualConfiguredRequestedAsync(ExecutionRecord execution,

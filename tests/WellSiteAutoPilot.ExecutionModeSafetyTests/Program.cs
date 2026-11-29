@@ -809,6 +809,46 @@ foreach (var mode in Enum.GetValues<ExecutionMode>())
         $"{mode} may be run manually without being supported.");
 }
 
+// 8. Run state: a run is handed the state of the last COMPLETED run of the same configured logic and asset, never one that
+// failed or is still in flight, and never another configuration's.
+{
+    var active = await ActiveConfigurationAsync(null, null);
+    var other = await ActiveConfigurationAsync(null, null);
+    async Task<(Guid Id, string? Previous)> RequestRunAsync(Guid logicId, Guid revisionId)
+    {
+        var requested = await executionService.RequestConfiguredShadowAsync(
+            await configuredLogicService.PrepareManualShadowAsync(logicId, revisionId), $"state-run-{Guid.NewGuid():N}");
+        var payload = await db.Executions.AsNoTracking().Where(item => item.Id == requested.Id).Select(item => item.RequestPayloadJson).SingleAsync();
+        using var document = JsonDocument.Parse(payload!);
+        var root = document.RootElement.TryGetProperty("execution", out var hosted) ? hosted : document.RootElement;
+        return (requested.Id, root.TryGetProperty("previousState", out var state) && state.ValueKind == JsonValueKind.Object
+            ? state.GetProperty("LastMean").GetString() : null);
+    }
+    async Task CompleteAsync(Guid id, string output)
+    {
+        clock.Advance(TimeSpan.FromMinutes(1));
+        await executionRepository.ApplyCompletedAsync(Guid.NewGuid(), $"state-result-{Guid.NewGuid():N}", id,
+            clock.GetUtcNow(), clock.GetUtcNow().AddSeconds(1), "STATE_COMPLETED", output);
+    }
+
+    var first = await RequestRunAsync(active.Logic.Id, active.Revision.Id);
+    Require(first.Previous is null, "A first run was handed state it never had.");
+    await CompleteAsync(first.Id, """{"stateUpdates":{"LastMean":"12.5"}}""");
+
+    var second = await RequestRunAsync(active.Logic.Id, active.Revision.Id);
+    Require(second.Previous == "12.5", "A run was not handed the last completed run's state.");
+    await executionRepository.ApplyFailedWithDiagnosticsAsync(Guid.NewGuid(), $"state-failed-{Guid.NewGuid():N}", second.Id,
+        clock.GetUtcNow(), clock.GetUtcNow().AddSeconds(1), "STATE_FAILED", "[]");
+
+    var third = await RequestRunAsync(active.Logic.Id, active.Revision.Id);
+    Require(third.Previous == "12.5", "A failed run changed the state handed to the next run.");
+    Require((await RequestRunAsync(other.Logic.Id, other.Revision.Id)).Previous is null,
+        "State leaked into another configured logic.");
+    await CompleteAsync(third.Id, """{"stateUpdates":{"LastMean":"14"}}""");
+    Require((await RequestRunAsync(active.Logic.Id, active.Revision.Id)).Previous == "14",
+        "The newest completed run's state was not handed on.");
+}
+
 Console.WriteLine("Execution mode safety tests passed.");
 return 0;
 

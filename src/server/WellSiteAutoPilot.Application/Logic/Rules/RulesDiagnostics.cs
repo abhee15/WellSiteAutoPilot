@@ -25,7 +25,10 @@ public sealed record RulesCatalogue(
     IReadOnlyList<RulesParameter> Parameters,
     IReadOnlyList<RulesCalculation> Calculations,
     IReadOnlyList<RuleFunction> Functions,
-    IReadOnlyList<RuleOperator> Operators);
+    IReadOnlyList<RuleOperator> Operators,
+    IReadOnlyList<RulesStateItem>? State = null,
+    IReadOnlyList<RulesAudit>? Audits = null,
+    IReadOnlyList<string>? ClearAlarms = null);
 
 public sealed record RulesDiagnosticsResult(IReadOnlyList<RulesDiagnostic> Diagnostics, RulesCatalogue Catalogue);
 
@@ -59,5 +62,6 @@ public static class RulesDiagnostics
     }
 
     private static RulesCatalogue Catalogue(RulesDefinition definition, IReadOnlyList<RulesInput> inputs) =>
-        new(inputs, definition.Parameters, definition.Calculations, RuleEvaluator.Functions, RuleExpressionParser.Operators);
+        new(inputs, definition.Parameters, definition.Calculations, RuleEvaluator.Functions, RuleExpressionParser.Operators,
+            definition.State ?? [], definition.Audits ?? [], definition.ClearAlarms ?? []);
 }

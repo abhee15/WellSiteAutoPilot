@@ -190,7 +190,7 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
         {
             return Rules.RulesEngine.Run(Rules.RulesDefinition.Parse(json),
                 Rules.GuidedRulesCases.InputValues(draft.Content.Manifest.DataRequirements.Select(Rules.RulesInput.From).ToArray(), values, textValues),
-                Rules.GuidedRulesCases.SettingValues(settings, textSettings));
+                Rules.GuidedRulesCases.SettingValues(settings, textSettings), Rules.GuidedRulesCases.ScenarioContext);
         }
         catch (Rules.RuleExpressionException ex)
         {

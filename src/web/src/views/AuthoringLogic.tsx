@@ -14,16 +14,21 @@ import {
   namesBefore,
   removeCalculation,
   removeRule,
+  setRuleState,
+  stateKindsOf,
   updateCalculation,
   updateRule,
 } from './rulesModel';
-import type { RuleItem, RuleRecommendation, RulesModel } from './rulesModel';
+import type { RuleAlarm, RuleItem, RuleRecommendation, RulesModel } from './rulesModel';
 import type { AdapterCommandResponse } from '../api/generated/v1/types.gen';
 import { checkExpression } from './expressionCheck';
 import type { ExpressionIssue, ExpressionKind } from './expressionCheck';
 import type { MessageKey } from '../localization';
 
 const numberOf = (value: string) => (value === '' ? null : Number(value));
+
+type StateKinds = ReturnType<typeof stateKindsOf>;
+const noState: StateKinds = new Map();
 
 const kindKey: Record<ExpressionKind, MessageKey> = {
   number: 'flow.exprGivesNumber',
@@ -39,6 +44,8 @@ function issueText(issue: ExpressionIssue, text: string): string {
     switch (issue.code) {
       case 'unknownName':
         return t('flow.exprUnknownName', { name: first });
+      case 'unknownState':
+        return t('flow.exprUnknownState', { name: first });
       case 'unknownFunction':
         return t('flow.exprUnknownFunction', { name: first });
       case 'arguments':
@@ -78,6 +85,7 @@ function ExpressionField({
   label,
   value,
   names,
+  state = noState,
   expect,
   error,
   onChange,
@@ -85,12 +93,13 @@ function ExpressionField({
   label: string;
   value: string;
   names: string[];
+  state?: StateKinds;
   expect: ExpressionKind;
   error?: string;
   onChange: (next: string) => void;
 }) {
   const insert = (word: string) => onChange(value + (value === '' || value.endsWith(' ') ? '' : ' ') + word);
-  const checked = checkExpression(value, names);
+  const checked = checkExpression(value, names, state);
   const problem = checked
     ? 'issue' in checked
       ? issueText(checked.issue, value)
@@ -124,7 +133,7 @@ function ExpressionField({
   );
 }
 
-function AddByName({ label, action, onAdd }: { label: string; action: string; onAdd: (name: string) => void }) {
+export function AddByName({ label, action, onAdd }: { label: string; action: string; onAdd: (name: string) => void }) {
   const [name, setName] = useState('');
   return (
     <div className="authoring-add">
@@ -185,6 +194,7 @@ export function CalculationsEditor({
                 label={t('flow.expression')}
                 value={item.expression}
                 names={namesBefore(rules, inputNames, index)}
+                state={stateKindsOf(rules)}
                 expect="number"
                 onChange={(next) => onChange(updateCalculation(rules, index, { expression: next }))}
               />
@@ -204,11 +214,13 @@ export function CalculationsEditor({
 function RecommendationFields({
   recommend,
   names,
+  state,
   commands,
   onChange,
 }: {
   recommend: RuleRecommendation;
   names: string[];
+  state: StateKinds;
   commands: AdapterCommandResponse[];
   onChange: (next: RuleRecommendation) => void;
 }) {
@@ -268,6 +280,7 @@ function RecommendationFields({
         label={t('flow.suggestedValue')}
         value={recommend.valueExpression}
         names={names}
+        state={state}
         expect="number"
         onChange={(next) => set({ valueExpression: next })}
       />
@@ -345,6 +358,43 @@ function RecommendationFields({
   );
 }
 
+/** The alarm a failure or rule asks for: none, or set or clear one by id. The run only records the request. */
+export function AlarmFields({
+  alarm,
+  onChange,
+}: {
+  alarm?: RuleAlarm;
+  onChange: (next: RuleAlarm | undefined) => void;
+}) {
+  return (
+    <div className="authoring-card-body">
+      <SelectField
+        label={t('flow.alarmAction')}
+        value={alarm?.action ?? ''}
+        onChange={(event) =>
+          onChange(
+            event.target.value === ''
+              ? undefined
+              : { id: alarm?.id ?? '', action: event.target.value as RuleAlarm['action'] },
+          )
+        }
+      >
+        <option value="">{t('flow.alarmNone')}</option>
+        <option value="set">{t('flow.alarmSet')}</option>
+        <option value="clear">{t('flow.alarmClear')}</option>
+      </SelectField>
+      {alarm && (
+        <TextField
+          label={t('flow.alarmId')}
+          value={alarm.id}
+          maxLength={64}
+          onChange={(event) => onChange({ ...alarm, id: event.target.value.trim() })}
+        />
+      )}
+    </div>
+  );
+}
+
 function ruleSentence(item: RuleItem): string {
   const reason = item.reason ? ' - ' + item.reason : '';
   return item.when ? t('flow.ruleSentence', { when: item.when }) + reason : t('flow.ruleIncomplete');
@@ -363,6 +413,7 @@ export function RulesEditor({
   onChange: (next: RulesModel) => void;
 }) {
   const names = namesBefore(rules, inputNames, null);
+  const state = stateKindsOf(rules);
   return (
     <Section title={t('flow.rulesTitle')}>
       {rules.rules.length === 0 && (
@@ -408,9 +459,29 @@ export function RulesEditor({
                   label={t('flow.when')}
                   value={item.when}
                   names={names}
+                  state={state}
                   expect="boolean"
                   onChange={(next) => onChange(updateRule(rules, index, { when: next }))}
                 />
+                <CheckboxField
+                  label={t('flow.oncePerDay')}
+                  checked={item.oncePer === 'day'}
+                  onChange={(event) =>
+                    onChange(updateRule(rules, index, { oncePer: event.target.checked ? 'day' : undefined }))
+                  }
+                />
+                <AlarmFields alarm={item.alarm} onChange={(alarm) => onChange(updateRule(rules, index, { alarm }))} />
+                {(rules.state ?? []).map((declared) => (
+                  <ExpressionField
+                    key={declared.name}
+                    label={t('flow.setState', { name: declared.name })}
+                    value={item.set?.[declared.name] ?? ''}
+                    names={names}
+                    state={state}
+                    expect={declared.kind === 'bool' ? 'boolean' : 'number'}
+                    onChange={(next) => onChange(setRuleState(rules, index, declared.name, next))}
+                  />
+                ))}
                 <CollapsibleSection title={t('flow.ruleWording')} quiet>
                   <div className="authoring-card-body">
                     <TextField
@@ -463,6 +534,7 @@ export function RulesEditor({
                   <RecommendationFields
                     recommend={item.recommend}
                     names={names}
+                    state={state}
                     commands={commands}
                     onChange={(next) => onChange(updateRule(rules, index, { recommend: next }))}
                   />

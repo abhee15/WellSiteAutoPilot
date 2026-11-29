@@ -27,7 +27,11 @@ public sealed record LogicModuleExecutionContext(
     DateTimeOffset EvaluationTimeUtc,
     string ParametersJson,
     IReadOnlyCollection<LogicAssetContext> Assets,
-    IReadOnlyCollection<LogicInputValue> Inputs);
+    IReadOnlyCollection<LogicInputValue> Inputs,
+    IReadOnlyDictionary<string, string>? PreviousState = null);
+
+/// <summary>An alarm a module asks to raise ("set") or clear. An intent only: nothing is sent to an alarm system.</summary>
+public sealed record AlarmIntentDraft(string AlarmId, string Action, string Source);
 
 public sealed record EngineeringResultValue(
     string Id,
@@ -69,6 +73,9 @@ public sealed record LogicModuleExecutionResult(
     /// letters, digits or underscores. Existing modules may omit this property.
     /// </summary>
     public string? FailureCode { get; init; }
+
+    /// <summary>Alarms the run asks to raise or clear. Evidence only until alarm writes are enabled.</summary>
+    public IReadOnlyCollection<AlarmIntentDraft>? AlarmIntents { get; init; }
 }
 
 public interface ILogicModuleV1

@@ -28,6 +28,7 @@ import type { MessageKey } from '../localization';
 import { hashFor } from '../routing';
 import { loadAdapterOperations } from './adapterOperations';
 import { CalculationsEditor, RulesEditor } from './AuthoringLogic';
+import { AuditsEditor, RunStateEditor } from './AuthoringRunState';
 import { GuidedLivePreview } from './GuidedLivePreview';
 import { TestsEditor, parseScenarios, type Scenario } from './AuthoringTests';
 import { ParametersEditor, hasParameterProblems } from './AuthoringParameters';
@@ -45,6 +46,7 @@ import {
   historyCapability,
   rulesInputOf,
   setpointCapability,
+  alarmCapability,
   wellTestCapability,
   blankContractManifest,
   contractIsComplete,
@@ -72,6 +74,7 @@ const sourceLabels = {
   daily: 'flow.sourceDaily',
   wellTest: 'flow.sourceWellTest',
   setpoint: 'flow.sourceSetpoint',
+  alarm: 'flow.sourceAlarm',
   history: 'flow.sourceHistory',
 } as const;
 const defaultWindowMinutes = 60;
@@ -82,7 +85,9 @@ const sourceOf = (capability: unknown): keyof typeof sourceLabels =>
       ? 'wellTest'
       : capability === setpointCapability
         ? 'setpoint'
-        : 'current';
+        : capability === alarmCapability
+          ? 'alarm'
+          : 'current';
 const aggregationLabels: Record<HistoryAggregation, MessageKey> = {
   last: 'flow.aggregationLast',
   min: 'flow.aggregationMin',
@@ -100,20 +105,24 @@ const detailOf = (error: unknown) =>
     ? (error as { detail: string }).detail
     : '';
 
-type Section = 'inputs' | 'parameters' | 'calculations' | 'rules' | 'tests';
+type Section = 'inputs' | 'parameters' | 'audits' | 'calculations' | 'rules' | 'state' | 'tests';
 const outline: {
   id: Section;
   label:
     | 'flow.outlineInputs'
     | 'flow.outlineParameters'
+    | 'flow.outlineAudits'
     | 'flow.outlineCalculations'
     | 'flow.outlineRules'
+    | 'flow.outlineState'
     | 'flow.outlineTests';
 }[] = [
   { id: 'inputs', label: 'flow.outlineInputs' },
   { id: 'parameters', label: 'flow.outlineParameters' },
+  { id: 'audits', label: 'flow.outlineAudits' },
   { id: 'calculations', label: 'flow.outlineCalculations' },
   { id: 'rules', label: 'flow.outlineRules' },
+  { id: 'state', label: 'flow.outlineState' },
   { id: 'tests', label: 'flow.outlineTests' },
 ];
 
@@ -236,8 +245,10 @@ export function AuthoringFlow({ draftId, initialProvider }: { draftId?: string; 
   const counts: Record<Section, number> = {
     inputs: inputs.length,
     parameters: rules.parameters.length,
+    audits: rules.audits?.length ?? 0,
     calculations: rules.calculations.length,
     rules: rules.rules.length,
+    state: (rules.state?.length ?? 0) + (rules.clearAlarms?.length ?? 0),
     tests: 0,
   };
   const canSave =
@@ -548,6 +559,8 @@ export function AuthoringFlow({ draftId, initialProvider }: { draftId?: string; 
                   }
                 />
               )}
+              {selected === 'audits' && <AuditsEditor rules={rules} inputNames={inputNames} onChange={editRules} />}
+              {selected === 'state' && <RunStateEditor rules={rules} onChange={editRules} />}
               {selected === 'rules' && (
                 <RulesEditor rules={rules} inputNames={inputNames} commands={commands} onChange={editRules} />
               )}

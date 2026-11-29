@@ -264,7 +264,8 @@ public sealed class ModuleExecutionEngine(
                         asset.AssetId,
                         asset.ParameterOverridesJson))
                     .ToArray(),
-                inputs);
+                inputs,
+                request.PreviousState);
 
             var result = await logicModule.ExecuteAsync(context, cancellationToken);
             EnsureModuleSucceeded(result);
@@ -364,7 +365,9 @@ internal sealed record ObservedExecutionOutputV1(
     IReadOnlyDictionary<string, string> StateUpdates,
     IReadOnlyCollection<LogicInputValue> InputObservations,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyCollection<InputHistoryObservation>? InputHistory);
+    IReadOnlyCollection<InputHistoryObservation>? InputHistory,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyCollection<AlarmIntentDraft>? AlarmIntents = null);
 
 public sealed record ObservedExecutionResult(LogicModuleExecutionResult Result,
     IReadOnlyCollection<LogicInputValue> InputObservations)
@@ -382,7 +385,7 @@ public sealed record ObservedExecutionResult(LogicModuleExecutionResult Result,
                 structured.ControlIntents, structured.StateUpdates, StructuredInputs, 2, structured.CalculationTrace), options)
             : System.Text.Json.JsonSerializer.Serialize(new ObservedExecutionOutputV1(
                 Result.OutcomeCode, Result.EngineeringResults, Result.Recommendations,
-                Result.ControlIntents, Result.StateUpdates, InputObservations, InputHistory), options);
+                Result.ControlIntents, Result.StateUpdates, InputObservations, InputHistory, Result.AlarmIntents), options);
         if (System.Text.Encoding.UTF8.GetByteCount(json) > WellSiteAutoPilot.Integration.Contracts.Providers.MeasurementPayloadLimits.MaximumResultBytes)
             throw new WellSiteAutoPilotException("MODULE_ENVELOPE_TOO_LARGE", FailureKind.Validation, "Execution evidence exceeds the supported limit.");
         return json;

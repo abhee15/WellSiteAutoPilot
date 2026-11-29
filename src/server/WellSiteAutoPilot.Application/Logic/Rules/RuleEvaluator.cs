@@ -34,8 +34,13 @@ public static class RuleEvaluator
         new("floor", ["value", "decimals"], 1, 2, "Rounds a number down to 0 to 10 decimals (default 0)."),
         new("clamp", ["value", "lowest", "highest"], 3, 3, "Holds a number between a lowest and a highest value."),
         new("if", ["condition", "then", "otherwise"], 3, 3, "The second value when the condition is true, otherwise the third.         Both must be the same kind."),
-                new("hasValue", ["input"], 1, 1, "True when an optional input has a value in this run. Only optional inputs can be tested.")
+                new("hasValue", ["input"], 1, 1, "True when an optional input has a value in this run. Only optional inputs can be tested."),
+        new("previous", ["state"], 1, 1, "The value a state item had at the end of the last completed run of this logic on this asset. Fails the run when there is none; test hasPrevious first."),
+        new("hasPrevious", ["state"], 1, 1, "True when the last completed run of this logic on this asset left a value for the state item.")
     ];
+
+    /// <summary>Where the value a state item had at the end of the last completed run is kept among the values of a run.</summary>
+    public static string PreviousKey(string name) => "previous:" + name;
 
     private static readonly Dictionary<string, RuleFunction> FunctionsByName =
                 Functions.ToDictionary(function => function.Name, StringComparer.OrdinalIgnoreCase);
@@ -126,6 +131,14 @@ public static class RuleEvaluator
             return RuleValueKind.Boolean;
         }
 
+        if (call.Name is "previous" or "hasprevious")
+        {
+            if (call.Arguments[0] is not RuleReference item || !scope.State.TryGetValue(item.Name, out var stateKind))
+                throw new RuleExpressionException("RULE_EXPRESSION_UNKNOWN_STATE",
+                    $"{call.Name} needs the name of a state item the module declares.", call.Position);
+            return call.Name == "previous" ? stateKind : RuleValueKind.Boolean;
+        }
+
         var kinds = call.Arguments.Select(argument => Check(argument, scope)).ToList();
         if (call.Name == "if")
         {
@@ -204,6 +217,16 @@ public static class RuleEvaluator
     {
         if (call.Name == "hasvalue")
             return RuleValue.OfBoolean(call.Arguments[0] is RuleReference named && values.ContainsKey(named.Name));
+        if (call.Name is "previous" or "hasprevious")
+        {
+            var name = ((RuleReference)call.Arguments[0]).Name;
+            if (call.Name == "hasprevious") return RuleValue.OfBoolean(values.ContainsKey(PreviousKey(name)));
+            return values.TryGetValue(PreviousKey(name), out var last)
+                ? last
+                : throw new RuleExpressionException("RULES_STATE_NO_PREVIOUS",
+                    $"'{name}' has no value from a previous run. Test hasPrevious({name}) before using previous.", call.Position);
+        }
+
         if (call.Name == "if")
             return Evaluate(call.Arguments[0], values).Boolean
                 ? Evaluate(call.Arguments[1], values)
@@ -234,8 +257,9 @@ public static class RuleEvaluator
 
 /// <summary>What an expression may read: value kinds, which inputs are optional, and the value set of each enum.</summary>
 public sealed class RuleScope(IReadOnlyDictionary<string, RuleValueKind> kinds, ISet<string>? optional = null,
-    IReadOnlyDictionary<string, IReadOnlyList<string>>? enums = null)
+    IReadOnlyDictionary<string, IReadOnlyList<string>>? enums = null, IReadOnlyDictionary<string, RuleValueKind>? state = null)
 {
+    public IReadOnlyDictionary<string, RuleValueKind> State { get; } = state ?? new Dictionary<string, RuleValueKind>(StringComparer.Ordinal);
     public IReadOnlyDictionary<string, RuleValueKind> Kinds { get; } = kinds;
     public ISet<string> Optional { get; } = optional ?? new HashSet<string>(StringComparer.Ordinal);
     public IReadOnlyDictionary<string, IReadOnlyList<string>> Enums { get; } =

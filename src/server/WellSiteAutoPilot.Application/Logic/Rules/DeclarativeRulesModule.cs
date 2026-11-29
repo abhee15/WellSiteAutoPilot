@@ -136,7 +136,7 @@ public sealed class DeclarativeRulesModule : ILogicModuleV1
         RulesRunResult run;
         try
         {
-            run = RulesEngine.Run(Definition, values, settings);
+            run = RulesEngine.Run(Definition, values, settings, new RulesRunContext(context.EvaluationTimeUtc, context.PreviousState));
         }
         catch (RuleExpressionException ex)
         {
@@ -158,7 +158,12 @@ public sealed class DeclarativeRulesModule : ILogicModuleV1
             ? [new RecommendationIntentDraft(run.OutcomeCode, asset.AssetId, run.Title ?? run.RuleId ?? run.OutcomeCode,
                 proposal.Reason, proposal.Setpoint, proposal.SuggestedValue, proposal.Unit)]
             : Array.Empty<RecommendationIntentDraft>();
-        return new(run.OutcomeCode, results, recommendations, control, new Dictionary<string, string>());
+        return new(run.OutcomeCode, results, recommendations, control, run.State ?? new Dictionary<string, string>())
+        {
+            AlarmIntents = run.AlarmIntents is { Count: > 0 } intents
+                ? intents.Select(intent => new AlarmIntentDraft(intent.Id, intent.Action, intent.Source)).ToArray()
+                : null
+        };
     }
 
     private static RuleValue InputValue(LogicInputValue input, LogicDataRequirement requirement)
