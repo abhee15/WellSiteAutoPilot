@@ -59,7 +59,7 @@ internal static class ForeSiteReference
         ResourceKind: ForeSiteAdapter.WellResourceKind,
         Documentation: new(
             "// Inside the Integration Gateway: IAssetConfigurationProvider provider\nvar request = new AssetConfigurationReadRequest(assetExternalId);\nvar result = await provider.ReadConfigurationAsync(request, cancellationToken);",
-            AdapterReferenceExamples.AdapterBoundary + " Hosted-module configuration binding is not currently exposed. This read does not discover or import Assets.",
+            "Hosted-module configuration binding is not currently exposed. This read does not discover or import Assets.",
             AdapterReferenceExamples.Serialize(new AssetConfigurationReadRequest("101")),
             AdapterReferenceExamples.Serialize(new AssetConfigurationResult("101", "Example well", "foresite.well",
                 new("1", "EXAMPLE_FACILITY", "Example field", "Example lease", null), null,

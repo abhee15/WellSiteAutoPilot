@@ -31,6 +31,8 @@ export const englishMessages = {
   'adapterReference.supported': 'Supported data and operations',
   'adapterReference.data': 'Data or function',
   'adapterReference.shape': 'Response schema',
+  'adapterReference.boundary':
+    'Typed adapter interface inside the Integration Gateway. The runtime supplies authorized connection and asset context; modules never receive provider settings or credentials.',
   'adapterReference.scope':
     'This is the implemented subset of the provider API. Supported fields and operations can grow as the adapter is extended.',
   'adapterReference.variant': 'Supported data example',

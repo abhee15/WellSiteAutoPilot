@@ -20,7 +20,7 @@ internal static class AdapterOperationChecks
                 Check(operation.Request.Fields.Count > 0 && operation.Response.Fields.Count > 0, "Missing schema fields.");
                 Check(operation.Limits.MaximumQuantities == 1 && operation.Limits.MaximumReplyBytes > 0, "Missing read bounds.");
                 var docs = operation.Documentation ?? throw new InvalidOperationException("Missing typed API documentation");
-                Check(!string.IsNullOrWhiteSpace(docs.Invocation) && docs.ExecutionBoundary.Contains("Integration Gateway", StringComparison.Ordinal), "Missing invocation/boundary");
+                Check(!string.IsNullOrWhiteSpace(docs.Invocation) && !string.IsNullOrWhiteSpace(docs.ExecutionBoundary), "Missing invocation/boundary");
                 using var input = JsonDocument.Parse(docs.RequestExampleJson);
                 using var output = JsonDocument.Parse(docs.ResponseExampleJson);
                 foreach (var field in operation.Request.Fields.Where(field => field.Required && !field.Name.Contains('.')))
