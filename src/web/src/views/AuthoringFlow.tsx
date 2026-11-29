@@ -567,7 +567,25 @@ export function AuthoringFlow({ draftId, initialProvider }: { draftId?: string; 
               <GuidedLivePreview
                 draftId={draft.id ?? ''}
                 revision={draft.revision ?? 0}
-                inputs={inputs.map((input) => ({ id: text(input.id), quantity: text(input.quantity) }))}
+                inputs={inputs.map((input) => ({
+                  id: text(input.id),
+                  quantity: text(input.quantity),
+                  name: inputName(input),
+                }))}
+                onSaveScenario={(scenario) => {
+                  editScenarios((previous) => [
+                    ...previous,
+                    {
+                      ...scenario,
+                      name:
+                        scenario.name +
+                        (previous.some((item) => item.name === scenario.name)
+                          ? ' (' + (previous.length + 1) + ')'
+                          : ''),
+                    },
+                  ]);
+                  setSelected('tests');
+                }}
               />
             ) : (
               <Notice tone="info" announce={false}>

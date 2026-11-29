@@ -232,12 +232,10 @@ it('treats no returned input checks as unverified compatibility rather than fail
   );
   vi.stubGlobal('fetch', fetch);
   try {
-    render(<GuidedLivePreview draftId="draft-no-checks" revision={1} inputs={[]} />);
-    fireEvent.click(screen.getByText('Preview with a sample asset'));
-    expect(screen.getByText(/currently supports imported wells/i)).toBeTruthy();
+    render(<GuidedLivePreview draftId="draft-no-checks" revision={1} inputs={[]} onSaveScenario={() => {}} />);
     fireEvent.change(screen.getByLabelText('Asset name or ID'), { target: { value: 'pump' } });
     fireEvent.click(screen.getByRole('button', { name: 'Find assets' }));
-    const assets = await screen.findByRole('combobox', { name: 'Sample asset' });
+    const assets = await screen.findByRole('combobox', { name: 'Asset' });
     fireEvent.change(assets, { target: { value: 'asset-1' } });
     expect(await screen.findByText(/No input checks were returned for this asset/i)).toBeTruthy();
     expect(screen.queryByText(/satisfies all checked input requirements/i)).toBeNull();
@@ -267,14 +265,64 @@ it('says an asset without one active source cannot be checked, instead of a gene
   );
   vi.stubGlobal('fetch', fetch);
   try {
-    render(<GuidedLivePreview draftId="draft-no-source" revision={1} inputs={[]} />);
-    fireEvent.click(screen.getByText('Preview with a sample asset'));
+    render(<GuidedLivePreview draftId="draft-no-source" revision={1} inputs={[]} onSaveScenario={() => {}} />);
     fireEvent.change(screen.getByLabelText('Asset name or ID'), { target: { value: 'demo' } });
     fireEvent.click(screen.getByRole('button', { name: 'Find assets' }));
-    fireEvent.change(await screen.findByRole('combobox', { name: 'Sample asset' }), { target: { value: 'asset-9' } });
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Asset' }), { target: { value: 'asset-9' } });
     expect(await screen.findByText(/no single active imported source/i)).toBeTruthy();
     expect(screen.queryByText('Could not check this asset.')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('states the preview is read-only and saves a live run as a scenario with the observed outcome', async () => {
+  const fetch = vi.fn(
+    async () =>
+      new Response(
+        JSON.stringify([{ id: 'w1', name: 'Well 7', isActive: true, ownerConnectionId: 'source', path: [] }]),
+      ),
+  );
+  vi.stubGlobal('fetch', fetch);
+  vi.mocked(checkGuidedModuleAssetCompatibility).mockResolvedValue({ data: { inputs: [] } } as never);
+  vi.mocked(previewGuidedModuleRulesWithLiveInputs).mockResolvedValue({
+    data: {
+      result: { outcomeCode: 'LOW_FILLAGE' },
+      readings: [
+        { inputId: 'fillage', quantity: 'PumpFillage', value: 55, unit: '%', timestampUtc: '2026-11-12T15:00:00Z' },
+        { inputId: 'spm', quantity: 'SPM', value: null, unit: 'SPM', timestampUtc: '2026-11-12T14:00:00Z' },
+      ],
+    },
+  } as never);
+  const onSaveScenario = vi.fn();
+  try {
+    render(
+      <GuidedLivePreview
+        draftId="d"
+        revision={1}
+        inputs={[
+          { id: 'fillage', quantity: 'PumpFillage', name: 'Pump fillage' },
+          { id: 'spm', quantity: 'SPM', name: 'Strokes' },
+        ]}
+        onSaveScenario={onSaveScenario}
+      />,
+    );
+    expect(screen.queryByText(/sample asset/i)).toBeNull();
+    fireEvent.change(screen.getByLabelText('Asset name or ID'), { target: { value: 'well' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Find assets' }));
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Asset' }), { target: { value: 'w1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Run live preview' }));
+    expect(await screen.findByText(/^Data as of .*, Well 7$/)).toBeTruthy();
+    expect(screen.getByText(/Some readings were unavailable/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Save as test scenario' }));
+    expect(onSaveScenario).toHaveBeenCalledWith({
+      name: 'Captured from Well 7, 2026-11-12',
+      values: [{ name: 'Pump fillage', value: 55 }],
+      settings: [],
+      expectedOutcome: 'LOW_FILLAGE',
+    });
+    expect(fetch).toHaveBeenCalledTimes(1);
   } finally {
     vi.unstubAllGlobals();
   }
@@ -321,12 +369,16 @@ it('previews a saved revision with an imported well', async () => {
   } as never);
   try {
     render(
-      <GuidedLivePreview draftId="live-draft" revision={3} inputs={[{ id: 'fillage', quantity: 'PumpFillage' }]} />,
+      <GuidedLivePreview
+        draftId="live-draft"
+        revision={3}
+        inputs={[{ id: 'fillage', quantity: 'PumpFillage', name: 'Pump fillage' }]}
+        onSaveScenario={() => {}}
+      />,
     );
-    fireEvent.click(screen.getByText('Preview with a sample asset'));
     fireEvent.change(screen.getByLabelText('Asset name or ID'), { target: { value: 'well' } });
     fireEvent.click(screen.getByRole('button', { name: 'Find assets' }));
-    const wells = await screen.findByRole('combobox', { name: 'Sample asset' });
+    const wells = await screen.findByRole('combobox', { name: 'Asset' });
     expect(screen.queryByRole('option', { name: 'Manual well' })).toBeNull();
     expect(compatibility).not.toHaveBeenCalled();
     fireEvent.change(wells, { target: { value: 'other' } });
