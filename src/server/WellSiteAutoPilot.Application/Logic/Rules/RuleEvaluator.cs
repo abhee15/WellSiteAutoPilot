@@ -30,18 +30,26 @@ public static class RuleEvaluator
         new("avg", ["a"], 1, 8, "The average of the numbers."),
         new("abs", ["value"], 1, 1, "The number without its sign."),
         new("round", ["value", "decimals"], 1, 2, "Rounds a number to 0 to 10 decimals (default 0); halves round away from zero."),
+        new("ceil", ["value", "decimals"], 1, 2, "Rounds a number up to 0 to 10 decimals (default 0)."),
+        new("floor", ["value", "decimals"], 1, 2, "Rounds a number down to 0 to 10 decimals (default 0)."),
         new("clamp", ["value", "lowest", "highest"], 3, 3, "Holds a number between a lowest and a highest value."),
-        new("if", ["condition", "then", "otherwise"], 3, 3, "The second value when the condition is true, otherwise the third. Both must be the same kind.")
+        new("if", ["condition", "then", "otherwise"], 3, 3, "The second value when the condition is true, otherwise the third.         Both must be the same kind."),
+                new("hasValue", ["input"], 1, 1, "True when an optional input has a value in this run. Only optional inputs can be tested.")
     ];
 
     private static readonly Dictionary<string, RuleFunction> FunctionsByName =
-        Functions.ToDictionary(function => function.Name, StringComparer.Ordinal);
+                Functions.ToDictionary(function => function.Name, StringComparer.OrdinalIgnoreCase);
 
     public static IReadOnlyCollection<string> FunctionNames => FunctionsByName.Keys;
 
     /// <summary>Returns the kind the expression produces, or throws with the reason it cannot be used.</summary>
-    public static RuleValueKind Check(RuleNode node, IReadOnlyDictionary<string, RuleValueKind> known)
+    public static RuleValueKind Check(RuleNode node, IReadOnlyDictionary<string, RuleValueKind> known) =>
+        Check(node, new RuleScope(known));
+
+    /// <summary>Returns the kind the expression produces in a scope that also knows optional inputs and enum value sets.</summary>
+    public static RuleValueKind Check(RuleNode node, RuleScope scope)
     {
+        var known = scope.Kinds;
         switch (node)
         {
             case RuleLiteral literal:
@@ -52,22 +60,22 @@ public static class RuleEvaluator
                         $"'{reference.Name}' is not a value in this module.", reference.Position);
                 return kind;
             case RuleUnary unary:
-                var operand = Check(unary.Operand, known);
+                var operand = Check(unary.Operand, scope);
                 Require(operand, unary.Operator == "not" ? RuleValueKind.Boolean : RuleValueKind.Number, unary.Operator, unary.Position);
                 return operand;
             case RuleBinary binary:
-                return CheckBinary(binary, known);
+                return CheckBinary(binary, scope);
             case RuleCall call:
-                return CheckCall(call, known);
+                return CheckCall(call, scope);
             default:
                 throw new RuleExpressionException("RULE_EXPRESSION_SYNTAX", "Unsupported expression.");
         }
     }
 
-    private static RuleValueKind CheckBinary(RuleBinary binary, IReadOnlyDictionary<string, RuleValueKind> known)
+    private static RuleValueKind CheckBinary(RuleBinary binary, RuleScope scope)
     {
-        var left = Check(binary.Left, known);
-        var right = Check(binary.Right, known);
+        var left = Check(binary.Left, scope);
+        var right = Check(binary.Right, scope);
         switch (binary.Operator)
         {
             case "+" or "-" or "*" or "/":
@@ -81,6 +89,8 @@ public static class RuleEvaluator
             case "==" or "!=":
                 if (left != right)
                     throw new RuleExpressionException("RULE_EXPRESSION_TYPE", "Both sides of a comparison must be the same kind.", binary.Position);
+                                    CheckEnumLiteral(binary.Left, binary.Right, scope);
+                                    CheckEnumLiteral(binary.Right, binary.Left, scope);
                 return RuleValueKind.Boolean;
             default:
                 Require(left, RuleValueKind.Boolean, binary.Operator, binary.Position);
@@ -89,7 +99,15 @@ public static class RuleEvaluator
         }
     }
 
-    private static RuleValueKind CheckCall(RuleCall call, IReadOnlyDictionary<string, RuleValueKind> known)
+    private static void CheckEnumLiteral(RuleNode side, RuleNode other, RuleScope scope)
+    {
+        if (side is RuleReference reference && other is RuleLiteral { Value.Kind: RuleValueKind.Text } literal &&
+            scope.Enums.TryGetValue(reference.Name, out var allowed) && !allowed.Contains(literal.Value.Text!, StringComparer.Ordinal))
+            throw new RuleExpressionException("RULE_EXPRESSION_ENUM_VALUE",
+                $"'{literal.Value.Text}' is not one of the values of '{reference.Name}': {string.Join(", ", allowed)}.");
+    }
+
+    private static RuleValueKind CheckCall(RuleCall call, RuleScope scope)
     {
         if (!FunctionsByName.TryGetValue(call.Name, out var function))
             throw new RuleExpressionException("RULE_EXPRESSION_UNKNOWN_FUNCTION",
@@ -98,7 +116,17 @@ public static class RuleEvaluator
             throw new RuleExpressionException("RULE_EXPRESSION_ARGUMENTS",
                 $"'{call.Name}' takes {function.MinimumArguments}{(function.MaximumArguments == function.MinimumArguments ? string.Empty : $" to {function.MaximumArguments}")} values.", call.Position);
 
-        var kinds = call.Arguments.Select(argument => Check(argument, known)).ToList();
+        if (call.Name == "hasvalue")
+        {
+            if (call.Arguments[0] is not RuleReference named || !scope.Kinds.ContainsKey(named.Name))
+                throw new RuleExpressionException("RULE_EXPRESSION_UNKNOWN_NAME", "hasValue needs the name of an input.", call.Position);
+            if (!scope.Optional.Contains(named.Name))
+                throw new RuleExpressionException("RULE_EXPRESSION_NOT_OPTIONAL",
+                    $"'{named.Name}' is a required input, so it always has a value. Mark it optional to test it.", named.Position);
+            return RuleValueKind.Boolean;
+        }
+
+        var kinds = call.Arguments.Select(argument => Check(argument, scope)).ToList();
         if (call.Name == "if")
         {
             Require(kinds[0], RuleValueKind.Boolean, "if", call.Position);
@@ -128,7 +156,7 @@ public static class RuleEvaluator
                 return values.TryGetValue(reference.Name, out var value)
                     ? value
                     : throw new RuleExpressionException("RULE_EXPRESSION_MISSING_VALUE",
-                        $"'{reference.Name}' has no value.", reference.Position);
+                        $"'{reference.Name}' has no value in this run. Test an optional input with hasValue({reference.Name}) before using it.", reference.Position);
             case RuleUnary unary:
                 var operand = Evaluate(unary.Operand, values);
                 return unary.Operator == "not" ? RuleValue.OfBoolean(!operand.Boolean) : RuleValue.OfNumber(-operand.Number);
@@ -174,6 +202,8 @@ public static class RuleEvaluator
 
     private static RuleValue EvaluateCall(RuleCall call, IReadOnlyDictionary<string, RuleValue> values)
     {
+        if (call.Name == "hasvalue")
+            return RuleValue.OfBoolean(call.Arguments[0] is RuleReference named && values.ContainsKey(named.Name));
         if (call.Name == "if")
             return Evaluate(call.Arguments[0], values).Boolean
                 ? Evaluate(call.Arguments[1], values)
@@ -186,9 +216,28 @@ public static class RuleEvaluator
             "max" => RuleValue.OfNumber(numbers.Max()),
             "avg" => RuleValue.OfNumber(numbers.Sum() / numbers.Count),
             "abs" => RuleValue.OfNumber(Math.Abs(numbers[0])),
-            "round" => RuleValue.OfNumber(Math.Round(numbers[0],
-                numbers.Count > 1 ? (int)Math.Clamp(numbers[1], 0m, 10m) : 0, MidpointRounding.AwayFromZero)),
+            "round" => RuleValue.OfNumber(Math.Round(numbers[0], Places(numbers), MidpointRounding.AwayFromZero)),
+            "ceil" => RuleValue.OfNumber(Scaled(numbers, Math.Ceiling)),
+            "floor" => RuleValue.OfNumber(Scaled(numbers, Math.Floor)),
             _ => RuleValue.OfNumber(Math.Min(Math.Max(numbers[0], numbers[1]), numbers[2]))
         };
     }
+
+    private static int Places(List<decimal> numbers) => numbers.Count > 1 ? (int)Math.Clamp(numbers[1], 0m, 10m) : 0;
+
+    private static decimal Scaled(List<decimal> numbers, Func<decimal, decimal> round)
+    {
+        var factor = (decimal)Math.Pow(10, Places(numbers));
+        return round(numbers[0] * factor) / factor;
+    }
+}
+
+/// <summary>What an expression may read: value kinds, which inputs are optional, and the value set of each enum.</summary>
+public sealed class RuleScope(IReadOnlyDictionary<string, RuleValueKind> kinds, ISet<string>? optional = null,
+    IReadOnlyDictionary<string, IReadOnlyList<string>>? enums = null)
+{
+    public IReadOnlyDictionary<string, RuleValueKind> Kinds { get; } = kinds;
+    public ISet<string> Optional { get; } = optional ?? new HashSet<string>(StringComparer.Ordinal);
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> Enums { get; } =
+        enums ?? new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
 }

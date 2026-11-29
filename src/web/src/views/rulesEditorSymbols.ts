@@ -16,6 +16,7 @@ export type EditorSymbol = {
 };
 
 const withUnit = (kind: string, unit: string | null) => (unit ? `${kind} · ${unit}` : kind);
+const quoted = (values: string[]) => values.map((value) => `"${value}"`).join(', ');
 
 /** The names an expression can use at this place. A calculation only sees the calculations written before it. */
 export function symbolsFor(catalogue: RulesCatalogue, context: ExpressionContext): EditorSymbol[] {
@@ -25,7 +26,10 @@ export function symbolsFor(catalogue: RulesCatalogue, context: ExpressionContext
       name: item.name,
       kind: 'variable' as const,
       detail: item.unit ?? '',
-      info: withUnit(t('flow.editorInput'), item.unit),
+      info:
+        withUnit(t('flow.editorInput'), item.unit) +
+        (item.required === false ? ' · ' + t('flow.editorOptional') : '') +
+        (item.values ? ' · ' + quoted(item.values) : ''),
     })),
     ...catalogue.parameters.map((item) => ({
       name: item.name,
@@ -33,7 +37,14 @@ export function symbolsFor(catalogue: RulesCatalogue, context: ExpressionContext
       detail: item.unit ?? '',
       info:
         withUnit(t('flow.editorSetting'), item.unit) +
-        (item.default === null ? '' : ' · ' + t('flow.editorDefault', { value: item.default })),
+        (item.values ? ' · ' + quoted(item.values) : '') +
+        (item.kind === 'enum'
+          ? item.defaultValue
+            ? ' · ' + t('flow.editorDefault', { value: item.defaultValue })
+            : ''
+          : item.default === null
+            ? ''
+            : ' · ' + t('flow.editorDefault', { value: item.default })),
     })),
     ...catalogue.calculations.slice(0, earlier).map((item) => ({
       name: item.name,

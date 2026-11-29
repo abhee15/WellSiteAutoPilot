@@ -17,7 +17,8 @@ public sealed record LogicInputValue(
     string Unit,
     DateTimeOffset TimestampUtc,
     string Quality,
-    string Source);
+    string Source,
+    string? Text = null);
 
 public sealed record LogicModuleExecutionContext(
     Guid ExecutionId,

@@ -326,7 +326,7 @@ public static partial class LogicModuleManifestValidator
         {
             RequireIdentifier(requirement.Id, "Data requirement ID");
             RequireIdentifier(requirement.AssetRole, "Data requirement asset role");
-            RequireIdentifier(requirement.Quantity, "Quantity");
+            RequireQuantity(requirement.Quantity);
 
             if (!ids.Add(requirement.Id))
             {
@@ -351,13 +351,23 @@ public static partial class LogicModuleManifestValidator
 
             if (requirement.Access == "History"
                     ? !HistoryAggregation.IsValidDeclaration(requirement.WindowMinutes, requirement.Aggregation,
-                        requirement.MinimumSamples, requirement.MinimumCoveragePercent)
+                        requirement.MinimumSamples, requirement.MinimumCoveragePercent, requirement.WindowMinutesFrom, requirement.Where)
                     : requirement.WindowMinutes is not null || requirement.Aggregation is not null ||
-                        requirement.MinimumSamples is not null || requirement.MinimumCoveragePercent is not null)
+                      requirement.MinimumSamples is not null || requirement.MinimumCoveragePercent is not null ||
+                      requirement.WindowMinutesFrom is not null || requirement.Where is not null)
             {
                 Fail(
                     "MODULE_DATA_HISTORY_INVALID",
-                    $"Data requirement '{requirement.Id}' needs a window of {HistoryAggregation.MinimumWindowMinutes} to {HistoryAggregation.MaximumWindowMinutes} minutes and an aggregation ({string.Join(", ", HistoryAggregation.Aggregations)}) when it reads History, optionally a minimum of 1 to {HistoryPaging.MaximumSamples} samples and 1 to 100 percent coverage, and none of these when it reads Current.");
+                    $"Data requirement '{requirement.Id}' needs a window of {HistoryAggregation.MinimumWindowMinutes} to {HistoryAggregation.MaximumWindowMinutes} minutes (or the setting that chooses it) and an aggregation ({string.Join(", ", HistoryAggregation.Aggregations)}) when it reads History, optionally a minimum of 1 to {HistoryPaging.MaximumSamples} samples and 1 to 100 percent coverage, a true or false filter only with {string.Join(", ", HistoryAggregation.FilterableAggregations)}, and none of these when it reads Current.");
+            }
+
+            if (requirement.Values is { } values && (requirement.Access != "Current" || values.Count is 0 or > 32 ||
+                values.Any(value => string.IsNullOrWhiteSpace(value) || value.Length > 64) ||
+                values.Distinct(StringComparer.Ordinal).Count() != values.Count))
+            {
+                Fail(
+                    "MODULE_DATA_ENUM_INVALID",
+                    $"Data requirement '{requirement.Id}' is an enum read as Current with 1 to 32 different values of up to 64 characters.");
             }
 
             if (requirement.MaximumAgeSeconds is <= 0)
@@ -399,6 +409,16 @@ public static partial class LogicModuleManifestValidator
                     $"Command requirement '{requirement.Id}' references unknown asset role '{requirement.AssetRole}'.");
             }
         }
+    }
+
+    // A setpoint quantity may be group-qualified ("GROUP:Element"); each part is an identifier.
+    private static void RequireQuantity(string value)
+    {
+        RequireText(value, "Quantity");
+        foreach (var part in value.Split(':'))
+            RequireIdentifier(part, "Quantity");
+        if (value.Count(c => c == ':') > 1)
+            Fail("MODULE_IDENTIFIER_INVALID", "Quantity contains unsupported characters.");
     }
 
     private static void RequireIdentifier(string value, string name)

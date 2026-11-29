@@ -71,6 +71,10 @@ public sealed record EngineeringValue(
     /// <summary>Present on a value reduced from a history window: what the window held and how much of it the value rests on.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public HistoryProvenance? History { get; init; }
+
+    /// <summary>The value of an enum or text quantity, when the provider declares it as one; Value and StructuredValue are then empty.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Text { get; init; }
 }
 
 /// <summary>
@@ -89,8 +93,11 @@ public static class MeasurementPayloadLimits
     public const int MaximumReplyBytes = 262144;
     public const int MaximumResultBytes = 524288;
 
+    public const int MaximumTextLength = 128;
+
     public static bool IsValid(EngineeringValue value) =>
-        (value.Value is null) != (value.StructuredValue is null) &&
+        (value.Value is not null ? 1 : 0) + (value.StructuredValue is not null ? 1 : 0) + (value.Text is not null ? 1 : 0) == 1 &&
+        (value.Text is null || value.Text.Length is > 0 and <= MaximumTextLength && !value.Text.Any(char.IsControl)) &&
         (value.StructuredValue is null ||
          value.StructuredValue.SchemaId is { Length: > 0 and <= 128 } &&
          value.StructuredValue.Data.ValueKind != System.Text.Json.JsonValueKind.Undefined &&

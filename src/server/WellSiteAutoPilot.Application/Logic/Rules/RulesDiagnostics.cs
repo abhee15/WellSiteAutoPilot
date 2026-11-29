@@ -1,7 +1,20 @@
+using WellSiteAutoPilot.Domain.Logic;
+
 namespace WellSiteAutoPilot.Application.Logic.Rules;
 
-/// <summary>An input the module declares, as an expression reads it.</summary>
-public sealed record RulesInput(string Name, string? Unit);
+/// <summary>
+/// An input the module declares, as an expression reads it: a number, or an enum of text with its allowed Values.
+/// An input that is not Required may have no value in a run, and an expression tests that with hasValue.
+/// </summary>
+public sealed record RulesInput(string Name, string? Unit, string Kind = RulesInput.NumberKind, bool Required = true,
+    IReadOnlyList<string>? Values = null)
+{
+    public const string NumberKind = "number";
+    public const string EnumKind = "enum";
+
+    public static RulesInput From(LogicDataRequirement requirement) => new(requirement.Name, requirement.CanonicalUnit,
+        requirement.IsEnum ? EnumKind : NumberKind, requirement.IsRequired, requirement.Values);
+}
 
 /// <summary>A problem in a definition. Start and End are character offsets inside the expression at Path, when known.</summary>
 public sealed record RulesDiagnostic(string Code, string Severity, string Message, string Path, int? Start, int? End);
@@ -37,7 +50,7 @@ public static class RulesDiagnostics
             return new([new(ex.Code, Error, ex.Message, string.Empty, null, null)], Catalogue(RulesDefinition.Empty, inputs));
         }
 
-        var issues = RulesEngine.Validate(definition, inputs.Select(input => input.Name).ToArray());
+        var issues = RulesEngine.Validate(definition, inputs);
         var diagnostics = issues
             .Select(issue => new RulesDiagnostic(issue.Code, Error, issue.Message, issue.Path,
                 issue.Start < 0 ? null : issue.Start, issue.Start < 0 ? null : issue.End))

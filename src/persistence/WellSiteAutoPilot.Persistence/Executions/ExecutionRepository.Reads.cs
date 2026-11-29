@@ -48,7 +48,7 @@ public sealed partial class ExecutionRepository
                 if (!(input.Access == "Current" && rule.AllowsCurrentRead(input.Quantity, input.RequiredCapability, input.SchemaId) ||
                     input.Access == "History" && input.RequiredCapability is null && input.SchemaId is null &&
                     rule.AllowsHistoryRead(input.Quantity) && WellSiteAutoPilot.Application.Logic.HistoryAggregation.IsValidDeclaration(
-                        input.WindowMinutes, input.Aggregation, input.MinimumSamples, input.MinimumCoveragePercent)))
+                        input.WindowMinutes, input.Aggregation, input.MinimumSamples, input.MinimumCoveragePercent, null, input.Where)))
                     throw ReadFailure("EXECUTION_READ_QUANTITY_UNSUPPORTED");
                 using var mapping = JsonDocument.Parse(input.ProviderMappingJson);
                 if (mapping.RootElement.ValueKind != JsonValueKind.Object || mapping.RootElement.EnumerateObject().Any())
@@ -62,7 +62,7 @@ public sealed partial class ExecutionRepository
             result.Add(new(input.RequirementId, input.AssetId, input.ProviderId, input.ProviderAssetExternalId,
                 input.Quantity, input.Access, input.CanonicalUnit, input.MaximumAgeSeconds, input.AllowUncertainQuality,
                 input.ProviderMappingJson, source, input.RequiredCapability, input.SchemaId,
-                input.WindowMinutes, input.Aggregation, input.MinimumSamples, input.MinimumCoveragePercent));
+                input.WindowMinutes, input.Aggregation, input.MinimumSamples, input.MinimumCoveragePercent, input.Where));
         }
         return result.ToArray();
     }
@@ -125,7 +125,8 @@ public sealed partial class ExecutionRepository
         await transaction.CommitAsync(cancellationToken);
         // The window ends at the request time, not at each read, so a retry or replay of the run reads the same window.
         return new(connection.AdapterKey, connection.Id, connection.Revision, binding.ExternalId, input.Quantity, settings, input.RequiredCapability,
-            input.WindowMinutes, input.Aggregation, input.MinimumSamples, input.MinimumCoveragePercent, request.Execution.RequestedAtUtc);
+            input.WindowMinutes, input.Aggregation, input.MinimumSamples, input.MinimumCoveragePercent, input.Where,
+            request.Execution.RequestedAtUtc);
     }
 
     // Persisted only on the execution row, never in transport/public projections or module input.

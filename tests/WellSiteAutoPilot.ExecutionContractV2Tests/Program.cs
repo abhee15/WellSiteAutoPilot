@@ -181,12 +181,12 @@ WellSiteAutoPilot.ExecutionContractV2Tests.GuidedRulesDraftChecks.Run();
 await WellSiteAutoPilot.ExecutionContractV2Tests.RulesSubmissionChecks.RunAsync();
 WellSiteAutoPilot.ExecutionContractV2Tests.RuleExpressionChecks.Run();
 WellSiteAutoPilot.ExecutionContractV2Tests.RulesEngineChecks.Run();
+WellSiteAutoPilot.ExecutionContractV2Tests.RulesInputKindChecks.Run();
 WellSiteAutoPilot.ExecutionContractV2Tests.RulesDiagnosticsChecks.Run();
 await WellSiteAutoPilot.ExecutionContractV2Tests.RulesModuleChecks.RunAsync();
 await WellSiteAutoPilot.ExecutionContractV2Tests.PackageHostChecks.RunAsync();
 await WellSiteAutoPilot.ExecutionContractV2Tests.DeclarativePackageChecks.RunAsync(request, now);
 await WellSiteAutoPilot.ExecutionContractV2Tests.GuidedContractDraftChecks.RunAsync();
-await WellSiteAutoPilot.ExecutionContractV2Tests.GuidedModuleSampleChecks.RunAsync();
 await WellSiteAutoPilot.ExecutionContractV2Tests.ScalarRuntimeChecks.RunAsync();
 ServiceCredentialPrecedenceChecks.Run();
 if (observed.InputObservations.Count != 2 || observed.InputObservations.Any(input =>

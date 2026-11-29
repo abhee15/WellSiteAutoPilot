@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { parseScenarios } from '../../src/views/AuthoringTests';
-import { blankRecommendation, logicIncomplete, parseRules } from '../../src/views/rulesModel';
+import {
+  blankRecommendation,
+  logicIncomplete,
+  parameterProblems,
+  parseRules,
+  serializeRules,
+  setParameterKind,
+  updateParameter,
+} from '../../src/views/rulesModel';
 
 const rules = (recommend: object) =>
   parseRules(
@@ -32,6 +40,40 @@ describe('setpoint limits from settings', () => {
     expect(logicIncomplete(rules(base), [])).toBe(true);
     expect(logicIncomplete(rules({ ...base, currentValue: 'MaxSpeed' }), [])).toBe(false);
     expect(logicIncomplete(rules({ ...base, currentValue: 'MaxSpeed', increment: 0 }), [])).toBe(true);
+  });
+});
+
+describe('setting kinds, reason codes and constraints', () => {
+  const stored = () =>
+    parseRules(
+      JSON.stringify({
+        parameters: [
+          { id: 'Mode', kind: 'enum', values: ['A', 'B'], defaultValue: 'A' },
+          { id: 'Flag', kind: 'bool', default: 1 },
+        ],
+        calculations: [],
+        constraints: ['Flag >= 0'],
+        rules: [{ id: 'r', when: 'true', reason: 'x {Flag}', reasonCode: 'CODE', outcomeCode: 'X' }],
+      }),
+    )!;
+
+  it('keeps kinds, reason codes and constraints through a round trip', () => {
+    const again = parseRules(serializeRules(stored()))!;
+    expect(again.parameters[0]).toMatchObject({ kind: 'enum', values: ['A', 'B'], defaultValue: 'A' });
+    expect(again.parameters[1].kind).toBe('bool');
+    expect(again.constraints).toEqual(['Flag >= 0']);
+    expect(again.rules[0].reasonCode).toBe('CODE');
+  });
+
+  it('flags a choice setting whose default is not one of its values', () => {
+    const model = updateParameter(stored(), 0, { defaultValue: 'C' });
+    expect(parameterProblems(model, []).get(0)).toBe('default');
+  });
+
+  it('changes a setting back to a number', () => {
+    const model = setParameterKind(stored(), 0, 'number');
+    expect(model.parameters[0].kind ?? 'number').toBe('number');
+    expect(model.parameters[0].values).toBeUndefined();
   });
 });
 

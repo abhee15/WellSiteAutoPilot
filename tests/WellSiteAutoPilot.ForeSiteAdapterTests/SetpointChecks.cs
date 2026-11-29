@@ -31,7 +31,11 @@ internal static class SetpointChecks
             throw new InvalidOperationException("A setpoint must parse invariant decimals and use the injected clock.");
 
         await Refuses(Recorded, "IdleTime", "FORESITE_QUANTITY_UNSUPPORTED");
-        await Refuses(Recorded, "VFDMinSPM", "FORESITE_SETPOINT_UNIT_MISSING");
+        await Refuses(Recorded.Replace("\"UnitKey\":\"%\"", "\"UnitKey\":null", StringComparison.Ordinal), "POLoadSP", "FORESITE_SETPOINT_UNIT_MISSING");
+        var fallback = await ForeSiteSetpointValue.ReadAsync(new ForeSiteSession(client), "776", "VFDMinSPM", clock, CancellationToken.None);
+        if (fallback is not { Value: 0m, Unit: "spm" })
+            throw new InvalidOperationException("A catalogued setpoint without a source unit must take the catalogue unit.");
+        await GroupChecks(clock);
         await Refuses(Recorded, "LoLim", "EXECUTION_INPUT_SETPOINT_MISSING");
         await Refuses(Recorded, "Nope", "EXECUTION_INPUT_SETPOINT_MISSING");
         await Refuses(Recorded.Replace("\"WellId\":776", "\"WellId\":1", StringComparison.Ordinal), "POLoadSP", "FORESITE_SETPOINT_WELL_MISMATCH");
@@ -51,6 +55,50 @@ internal static class SetpointChecks
             rule.ServesSetpoint("POLoadSP", AdapterReadRules.EngineeringCurrentCapability))
             throw new InvalidOperationException("Setpoints must be served by their capability and the standard element list only.");
         Console.WriteLine("ForeSite setpoints: recorded shape, units, non-numeric and hidden elements, provider errors and response limits passed.");
+    }
+
+    // Groups come from AllSavedSetPointParams, a list of groups; the fixture serves one body for both routes.
+    private const string Groups = """
+        [{"WellId":776,"DataGroupType":"UNICO","DataGroupName":"Unico","DataGroupOrdinal":null,"ErrorMessage":"success","SetPointsList":[
+        {"ElementId":"UMINSPM","Value":"2.5","UnitKey":null,"IsHidden":false},
+        {"ElementId":"TPMPFIL","Value":"70","UnitKey":"%","IsHidden":false}]},
+        {"WellId":776,"DataGroupType":"VSD_SPEED_CFG_2","DataGroupName":"Speed 2","DataGroupOrdinal":null,"ErrorMessage":"success","SetPointsList":[
+        {"ElementId":"Sec4ScaSpd","Value":"8","UnitKey":null,"IsHidden":false},
+        {"ElementId":"Sec4StkLoc","Value":"1-Downstroke","UnitKey":null,"IsHidden":false},
+        {"ElementId":"Sec5StkLoc","Value":"7-Other","UnitKey":null,"IsHidden":false}]}]
+        """;
+
+    private static async Task GroupChecks(TimeProvider clock)
+    {
+        using var client = NewClient(Groups, HttpStatusCode.OK);
+        var session = new ForeSiteSession(client);
+        var unico = await ForeSiteSetpointValue.ReadAsync(session, "776", "UNICO:UMINSPM", clock, CancellationToken.None);
+        if (unico is not { Value: 2.5m, Unit: "spm", Quantity: "UNICO:UMINSPM" })
+            throw new InvalidOperationException("A group-qualified setpoint must be read from its group with the catalogue unit.");
+        var stated = await ForeSiteSetpointValue.ReadAsync(session, "776", "UNICO:TPMPFIL", clock, CancellationToken.None);
+        if (stated is not { Value: 70m, Unit: "%" })
+            throw new InvalidOperationException("The unit the source states wins over the catalogue.");
+        await RefusesGroup("VSD_SPEED_CFG_2:Sec4ScaSpd", "FORESITE_SETPOINT_UNIT_MISSING");
+        await RefusesGroup("UNICO:UMINSPM", "EXECUTION_INPUT_SETPOINT_MISSING", Groups.Replace("\"UNICO\"", "\"OTHER\"", StringComparison.Ordinal));
+
+        var choices = new[] { "0-Upstroke", "1-Downstroke" };
+        ForeSiteSetpointEntry Enum(string element) => new("VSD_SPEED_CFG_2:" + element, element, "VSD_SPEED_CFG_2", null,
+            ForeSiteSetpointContract.EnumKind, choices, false, true);
+        var choice = await ForeSiteSetpointValue.ReadAsync(session, "776", "VSD_SPEED_CFG_2:Sec4StkLoc", Enum("Sec4StkLoc"), clock, CancellationToken.None);
+        if (choice is not { Value: null, Text: "1-Downstroke", Quantity: "VSD_SPEED_CFG_2:Sec4StkLoc", Quality: "Uncertain" } ||
+            !MeasurementPayloadLimits.IsValid(choice))
+            throw new InvalidOperationException("An enum setpoint must be returned as its text.");
+        try { await ForeSiteSetpointValue.ReadAsync(session, "776", "VSD_SPEED_CFG_2:Sec5StkLoc", Enum("Sec5StkLoc"), clock, CancellationToken.None); }
+        catch (ForeSiteMeasurementException ex) when (ex.Code == "FORESITE_SETPOINT_ENUM_VALUE_UNKNOWN") { return; }
+        throw new InvalidOperationException("An enum setpoint outside its declared values must fail the read.");
+    }
+
+    private static async Task RefusesGroup(string quantity, string code, string? body = null)
+    {
+        using var client = NewClient(body ?? Groups, HttpStatusCode.OK);
+        try { await ForeSiteSetpointValue.ReadAsync(new ForeSiteSession(client), "776", quantity, TimeProvider.System, CancellationToken.None); }
+        catch (ForeSiteMeasurementException ex) when (ex.Code == code) { return; }
+        throw new InvalidOperationException("Expected " + code + " for " + quantity);
     }
 
     private static async Task Refuses(string json, string element, string code, HttpStatusCode status = HttpStatusCode.OK, string wellId = "776")
@@ -86,6 +134,8 @@ internal static class SetpointChecks
             {
                 "/prefix/TokenService/CreateToken" => new HttpResponseMessage(HttpStatusCode.OK),
                 "/prefix/Surveillance/Well/SetPointsParams" when request.RequestUri.Query == "?WellId=776&dgType=SetPoints&strOrdinal=&scanOption=0" =>
+                    new HttpResponseMessage(status) { Content = new StringContent(json, Encoding.UTF8, "application/json") },
+                "/prefix/Surveillance/Well/AllSavedSetPointParams" when request.RequestUri.Query == "?WellId=776&scanOption=0" =>
                     new HttpResponseMessage(status) { Content = new StringContent(json, Encoding.UTF8, "application/json") },
                 _ => throw new InvalidOperationException("Unexpected ForeSite request.")
             });

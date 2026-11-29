@@ -61,8 +61,9 @@ public static class RulesPackageBuilder
             throw Invalid("GUIDED_RULES_COMMAND_CONFLICT",
                 "The command '" + conflicting.Key + "' is sent with different setpoints or units. Use one setpoint and unit for each command.");
 
-        var issues = RulesEngine.Validate(definition, names);
-        if (issues.Count != 0)
+        var issues = RulesEngine.Validate(definition, manifest.DataRequirements.Select(RulesInput.From).ToArray())
+            .Concat(RulesEngine.ValidateRequirements(definition, manifest.DataRequirements)).ToArray();
+        if (issues.Length != 0)
             throw Invalid(issues[0].Code, issues[0].Message);
 
         using var schema = JsonDocument.Parse(DeclarativeRulesModule.ParameterSchemaJson(definition));

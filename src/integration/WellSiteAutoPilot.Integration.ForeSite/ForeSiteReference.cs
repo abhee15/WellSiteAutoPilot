@@ -20,7 +20,9 @@ internal static class ForeSiteReference
 
     public static AdapterOperationDocumentation Setpoint(string quantity) =>
         AdapterReferenceExamples.Current("101", quantity, "unit-stated-by-controller", ForeSiteSetpointValue.Source, "Uncertain", ForeSiteSetpointValue.TimestampKind) with
-        { ProviderReference = "GET Surveillance/Well/SetPointsParams?dgType=SetPoints&scanOption=0; Value of element " + quantity + ", with its UnitKey. Timestamp: read time." };
+        { ProviderReference = (ForeSiteSetpointContract.Find(quantity)?.Group is { } group
+            ? "GET Surveillance/Well/AllSavedSetPointParams?scanOption=0; Value of element " + ForeSiteSetpointContract.Find(quantity)!.ElementId + " in group " + group
+            : "GET Surveillance/Well/SetPointsParams?dgType=SetPoints&scanOption=0; Value of element " + quantity) + ", with its UnitKey. Timestamp: read time." };
 
     public static AdapterOperationDocumentation Cards()
     {

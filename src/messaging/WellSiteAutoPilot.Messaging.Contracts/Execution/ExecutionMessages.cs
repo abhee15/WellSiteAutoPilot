@@ -44,7 +44,8 @@ public sealed record ExecutionInputBindingV2(
     bool AllowUncertainQuality,
     string ProviderMappingJson,
     ExecutionReadSourceV3? Source = null, string? RequiredCapability = null, string? SchemaId = null,
-    int? WindowMinutes = null, string? Aggregation = null, int? MinimumSamples = null, int? MinimumCoveragePercent = null);
+    int? WindowMinutes = null, string? Aggregation = null, int? MinimumSamples = null, int? MinimumCoveragePercent = null,
+    string? Where = null);
 
 public sealed record ExecutionRequestedV2(
     Guid ExecutionId,

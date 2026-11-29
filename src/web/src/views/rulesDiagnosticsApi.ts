@@ -8,13 +8,16 @@ export type RulesDiagnostic = {
   end: number | null;
 };
 export type RulesCatalogue = {
-  inputs: { name: string; unit: string | null }[];
+  inputs: { name: string; unit: string | null; kind?: string; required?: boolean; values?: string[] }[];
   parameters: {
     name: string;
     unit: string | null;
     default: number | null;
     minimum: number | null;
     maximum: number | null;
+    kind?: string;
+    values?: string[];
+    defaultValue?: string;
   }[];
   calculations: { name: string; unit: string | null; expression: string }[];
   functions: {
@@ -27,7 +30,13 @@ export type RulesCatalogue = {
   operators: { symbol: string; summary: string }[];
 };
 export type RulesDiagnostics = { diagnostics: RulesDiagnostic[]; catalogue: RulesCatalogue };
-export type RulesRequestInput = { name: string; unit: string | null };
+export type RulesRequestInput = {
+  name: string;
+  unit: string | null;
+  kind?: 'enum';
+  required?: false;
+  values?: string[];
+};
 
 const object = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value);

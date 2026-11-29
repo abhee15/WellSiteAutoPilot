@@ -4,14 +4,27 @@ using System.Text.Json.Serialization;
 
 namespace WellSiteAutoPilot.Application.Logic.Rules;
 
-/// <summary>A setting of the module: a number with a unit, a default, and the range an author or assigner may choose from.</summary>
+/// <summary>
+/// A setting of the module: a number with a unit, a default, and the range an author or assigner may choose from.
+/// Kind is number (the default), bool (default 0 or 1) or enum (Values lists the allowed text and DefaultValue is one of them).
+/// </summary>
 public sealed record RulesParameter(
     string Id,
     string? Unit,
     decimal Default,
     decimal? Minimum,
     decimal? Maximum,
-    bool Assignable);
+    bool Assignable,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Kind = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Values = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DefaultValue = null)
+{
+    public const string NumberKind = "number";
+    public const string BoolKind = "bool";
+    public const string EnumKind = "enum";
+
+    [JsonIgnore] public string EffectiveKind => Kind ?? NumberKind;
+}
 
 /// <summary>A value worked out from inputs, settings and earlier calculations.</summary>
 public sealed record RulesCalculation(string Id, string Expression, string? Unit);
@@ -37,23 +50,29 @@ public sealed record RulesRecommendation(
     decimal? Deadband = null,
     decimal? Increment = null);
 
-/// <summary>One ordered rule. The first rule whose condition is true decides the outcome.</summary>
+/// <summary>
+/// One ordered rule. The first rule whose condition is true decides the outcome. The reason may name calculations,
+/// inputs and settings in braces, such as {Fillage}; ReasonCode is a stable code for the reason.
+/// </summary>
 public sealed record RulesRule(
     string Id,
     string When,
     string Reason,
     string OutcomeCode,
     string? Title,
-    RulesRecommendation? Recommend);
+    RulesRecommendation? Recommend,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReasonCode = null);
 
 /// <summary>
 /// The whole logic of a rules module: settings, calculations and ordered rules. Inputs are not listed here; they
-/// come from the module's declared data requirements.
+/// come from the module's declared data requirements. Constraints are true or false expressions over the settings
+/// that every set of settings must satisfy.
 /// </summary>
 public sealed record RulesDefinition(
     IReadOnlyList<RulesParameter> Parameters,
     IReadOnlyList<RulesCalculation> Calculations,
-    IReadOnlyList<RulesRule> Rules)
+    IReadOnlyList<RulesRule> Rules,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Constraints = null)
 {
     public const string EntryPoint = "wsa.declarative.rules.v1";
     public const string NoMatchOutcome = "NO_RULE_MATCHED";

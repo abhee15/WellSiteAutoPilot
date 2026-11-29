@@ -13,14 +13,40 @@ public static class HistoryAggregation
     public const int MaximumWindowMinutes = 10080;
     public const int DefaultMinimumSamples = 3;
     public const int DefaultMinimumCoveragePercent = 50;
+    public const int MaximumWhereLength = 200;
     public static readonly IReadOnlyList<string> Aggregations = ["last", "min", "max", "average", "sum", "count"];
+    public static readonly IReadOnlyList<string> FilterableAggregations = ["min", "max", "average"];
 
+    /// <summary>What a filter may read: the value of each sample, as "value".</summary>
+    public static readonly IReadOnlyDictionary<string, Rules.RuleValueKind> FilterKinds =
+        new Dictionary<string, Rules.RuleValueKind>(StringComparer.Ordinal) { ["value"] = Rules.RuleValueKind.Number };
+
+    /// <summary>
+    /// A declaration names its window in minutes, or the setting that chooses it (WindowMinutesFrom, resolved before a run),
+    /// and an aggregation. A Where filter keeps the samples it is true for, and applies to min, max and average only.
+    /// </summary>
     public static bool IsValidDeclaration(int? windowMinutes, string? aggregation, int? minimumSamples = null,
-        int? minimumCoveragePercent = null) =>
-        windowMinutes is >= MinimumWindowMinutes and <= MaximumWindowMinutes &&
+        int? minimumCoveragePercent = null, string? windowMinutesFrom = null, string? where = null) =>
+        (windowMinutes is >= MinimumWindowMinutes and <= MaximumWindowMinutes && windowMinutesFrom is null ||
+         windowMinutes is null && !string.IsNullOrWhiteSpace(windowMinutesFrom)) &&
         aggregation is not null && Aggregations.Contains(aggregation, StringComparer.Ordinal) &&
         minimumSamples is null or >= 1 and <= HistoryPaging.MaximumSamples &&
-        minimumCoveragePercent is null or >= 1 and <= 100;
+        minimumCoveragePercent is null or >= 1 and <= 100 &&
+        (where is null || IsValidFilter(where, aggregation));
+
+    private static bool IsValidFilter(string where, string aggregation)
+    {
+        if (where.Length is 0 or > MaximumWhereLength || !FilterableAggregations.Contains(aggregation, StringComparer.Ordinal))
+            return false;
+        try
+        {
+            return Rules.RuleEvaluator.Check(Rules.RuleExpressionParser.Parse(where), FilterKinds) == Rules.RuleValueKind.Boolean;
+        }
+        catch (Rules.RuleExpressionException)
+        {
+            return false;
+        }
+    }
 
     /// <summary>The [start, end) window ending at the as-of instant, on whole seconds because the provider routes refuse fractional bounds.</summary>
     public static (DateTimeOffset StartUtc, DateTimeOffset EndUtc) Window(DateTimeOffset asOf, int windowMinutes)
@@ -37,7 +63,7 @@ public static class HistoryAggregation
     /// holds until the next sample (or the window end), so irregular sampling does not tilt it. Sum and count are over samples.
     /// </summary>
     public static EngineeringValue Reduce(HistoricalReadResult window, string quantity, string aggregation, DateTimeOffset retrievedAtUtc,
-        int? minimumSamples = null, int? minimumCoveragePercent = null)
+        int? minimumSamples = null, int? minimumCoveragePercent = null, string? where = null)
     {
         ArgumentNullException.ThrowIfNull(window);
         if (window.Truncated) throw Failure("EXECUTION_INPUT_HISTORY_TRUNCATED");
@@ -49,6 +75,14 @@ public static class HistoryAggregation
 
         var ordered = window.Samples.OrderBy(sample => sample.TimestampUtc).ThenBy(sample => sample.Value).ToArray();
         var usable = ordered.Where(sample => !IsBad(sample)).ToArray();
+        var excluded = ordered.Length - usable.Length;
+        if (where is not null)
+        {
+            var filter = Rules.RuleExpressionParser.Parse(where);
+            usable = usable.Where(sample => Rules.RuleEvaluator.Evaluate(filter,
+                new Dictionary<string, Rules.RuleValue> { ["value"] = Rules.RuleValue.OfNumber(sample.Value!.Value) }).Boolean).ToArray();
+            if (usable.Length == 0) throw Failure("EXECUTION_INPUT_HISTORY_EMPTY");
+        }
         if (usable.Length < (minimumSamples ?? DefaultMinimumSamples)) throw Failure("EXECUTION_INPUT_HISTORY_SPARSE");
         var covered = window.EndUtc - usable[0].TimestampUtc;
         if (covered.Ticks * 100 < (window.EndUtc - window.StartUtc).Ticks * (minimumCoveragePercent ?? DefaultMinimumCoveragePercent))
@@ -64,7 +98,7 @@ public static class HistoryAggregation
                 "last" => newest.Value!.Value,
                 "min" => values.Min(),
                 "max" => values.Max(),
-                "average" => TimeWeightedAverage(usable, window.EndUtc),
+                "average" => where is null ? TimeWeightedAverage(usable, window.EndUtc) : values.Average(),
                 "sum" => values.Sum(),
                 "count" => values.Length,
                 _ => throw Failure("EXECUTION_INPUT_HISTORY_AGGREGATION_INVALID")
@@ -78,7 +112,7 @@ public static class HistoryAggregation
             usable.All(sample => string.Equals(sample.Quality, "Good", StringComparison.OrdinalIgnoreCase)) ? "Good" : "Uncertain",
             window.Source, retrievedAtUtc, newest.TimestampKind)
         {
-            History = new(window.StartUtc, window.EndUtc, usable.Length, ordered.Length - usable.Length,
+            History = new(window.StartUtc, window.EndUtc, usable.Length, excluded,
                 (int)covered.TotalSeconds, usable[0].TimestampUtc, newest.TimestampUtc)
         };
     }

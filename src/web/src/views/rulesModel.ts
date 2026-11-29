@@ -8,7 +8,14 @@ interface RuleParameter {
   minimum: number | null;
   maximum: number | null;
   assignable: boolean;
+  /** Absent for a number; the server defaults it. */
+  kind?: ParameterKind;
+  values?: string[];
+  defaultValue?: string;
 }
+
+export type ParameterKind = 'number' | 'bool' | 'enum';
+export const parameterKinds: ParameterKind[] = ['number', 'bool', 'enum'];
 
 interface RuleCalculation {
   id: string;
@@ -36,6 +43,7 @@ export interface RuleItem {
   id: string;
   when: string;
   reason: string;
+  reasonCode?: string;
   outcomeCode: string;
   title: string | null;
   recommend: RuleRecommendation | null;
@@ -45,6 +53,7 @@ export interface RulesModel {
   parameters: RuleParameter[];
   calculations: RuleCalculation[];
   rules: RuleItem[];
+  constraints?: string[];
 }
 
 export const emptyRules: RulesModel = { parameters: [], calculations: [], rules: [] };
@@ -60,6 +69,9 @@ const reservedNames = new Set([
   'avg',
   'abs',
   'round',
+  'ceil',
+  'floor',
+  'hasvalue',
   'clamp',
   'if',
 ]);
@@ -90,6 +102,23 @@ function recommendationOf(value: unknown): RuleRecommendation | null {
   };
 }
 
+function parameterOf(item: Record<string, unknown>): RuleParameter {
+  const kind = parameterKinds.find((known) => known === item.kind);
+  return {
+    id: textOf(item.id),
+    unit: typeof item.unit === 'string' ? item.unit : null,
+    default: numberOrNull(item.default),
+    minimum: numberOrNull(item.minimum),
+    maximum: numberOrNull(item.maximum),
+    assignable: item.assignable === true,
+    ...(kind && kind !== 'number' ? { kind } : {}),
+    ...(Array.isArray(item.values)
+      ? { values: item.values.filter((entry): entry is string => typeof entry === 'string') }
+      : {}),
+    ...(typeof item.defaultValue === 'string' ? { defaultValue: item.defaultValue } : {}),
+  };
+}
+
 /** Null when stored text is not a rules definition, so a caller can refuse it rather than save an empty one over it. */
 export function parseRules(json: string | null | undefined): RulesModel | null {
   if (!json) return emptyRules;
@@ -97,15 +126,11 @@ export function parseRules(json: string | null | undefined): RulesModel | null {
     const value = JSON.parse(json) as Record<string, unknown> | null;
     if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
     const parameters = Array.isArray(value.parameters) ? (value.parameters as Record<string, unknown>[]) : [];
+    const constraints = Array.isArray(value.constraints)
+      ? value.constraints.filter((item): item is string => typeof item === 'string')
+      : undefined;
     return {
-      parameters: parameters.map((item) => ({
-        id: typeof item.id === 'string' ? item.id : '',
-        unit: typeof item.unit === 'string' ? item.unit : null,
-        default: numberOrNull(item.default),
-        minimum: numberOrNull(item.minimum),
-        maximum: numberOrNull(item.maximum),
-        assignable: item.assignable === true,
-      })),
+      parameters: parameters.map(parameterOf),
       calculations: listOf(value.calculations).map((item) => ({
         id: textOf(item.id),
         expression: textOf(item.expression),
@@ -115,10 +140,12 @@ export function parseRules(json: string | null | undefined): RulesModel | null {
         id: textOf(item.id),
         when: textOf(item.when),
         reason: textOf(item.reason),
+        ...(typeof item.reasonCode === 'string' ? { reasonCode: item.reasonCode } : {}),
         outcomeCode: textOf(item.outcomeCode),
         title: textOrNull(item.title),
         recommend: recommendationOf(item.recommend),
       })),
+      ...(constraints ? { constraints } : {}),
     };
   } catch {
     return null;
@@ -144,7 +171,7 @@ export function removeParameter(model: RulesModel, index: number): RulesModel {
   return { ...model, parameters: model.parameters.filter((_, at) => at !== index) };
 }
 
-export type ParameterProblem = 'name' | 'duplicate' | 'default' | 'range' | 'outside';
+export type ParameterProblem = 'name' | 'duplicate' | 'default' | 'range' | 'outside' | 'values';
 
 /** What stops a setting from being saved, by position. Settings that are fine are absent. */
 export function parameterProblems(model: RulesModel, takenNames: string[]): Map<number, ParameterProblem> {
@@ -153,7 +180,14 @@ export function parameterProblems(model: RulesModel, takenNames: string[]): Map<
   model.parameters.forEach((item, index) => {
     if (!identifier.test(item.id) || reservedNames.has(item.id.toLowerCase())) problems.set(index, 'name');
     else if (seen.has(item.id)) problems.set(index, 'duplicate');
-    else if (item.default === null) problems.set(index, 'default');
+    else if (item.kind === 'bool') {
+      if (item.default !== 0 && item.default !== 1) problems.set(index, 'default');
+    } else if (item.kind === 'enum') {
+      const values = item.values ?? [];
+      if (values.length === 0 || values.length > 32 || new Set(values).size !== values.length)
+        problems.set(index, 'values');
+      else if (item.defaultValue !== undefined && !values.includes(item.defaultValue)) problems.set(index, 'default');
+    } else if (item.default === null) problems.set(index, 'default');
     else if (item.minimum !== null && item.maximum !== null && item.minimum > item.maximum)
       problems.set(index, 'range');
     else if (
@@ -166,7 +200,17 @@ export function parameterProblems(model: RulesModel, takenNames: string[]): Map<
   return problems;
 }
 
-export const functionNames = ['min', 'max', 'avg', 'abs', 'round', 'clamp', 'if'];
+/** Switching kind drops what the new kind does not use, so a stale range or value list is never saved. */
+export function setParameterKind(model: RulesModel, index: number, kind: ParameterKind): RulesModel {
+  const base = { ...model.parameters[index], default: kind === 'number' ? null : 0, minimum: null, maximum: null };
+  delete base.kind;
+  delete base.values;
+  delete base.defaultValue;
+  const next: RuleParameter = kind === 'number' ? base : { ...base, kind, ...(kind === 'enum' ? { values: [] } : {}) };
+  return { ...model, parameters: model.parameters.map((item, at) => (at === index ? next : item)) };
+}
+
+export const functionNames = ['min', 'max', 'avg', 'abs', 'round', 'ceil', 'floor', 'hasValue', 'clamp', 'if'];
 
 export function addCalculation(model: RulesModel, id: string): RulesModel {
   return { ...model, calculations: [...model.calculations, { id, expression: '', unit: null }] };
