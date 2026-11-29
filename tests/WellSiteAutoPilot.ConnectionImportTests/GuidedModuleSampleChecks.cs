@@ -39,7 +39,7 @@ internal static class GuidedModuleSampleChecks
 
             var content = new GuidedModuleDraftContent(manifest, RulesJson: sample.RulesJson, ScenariosJson: sample.ScenariosJson);
             GuidedRulesDraft.Validate(content);
-            var inputs = manifest.DataRequirements.Select(input => new RulesInput(input.Name, input.CanonicalUnit)).ToArray();
+            var inputs = manifest.DataRequirements.Select(RulesInput.From).ToArray();
             if (RulesDiagnostics.Analyze(sample.RulesJson, inputs).Diagnostics.Count != 0)
                 throw new InvalidOperationException(id + ": the rules must have no diagnostics.");
             var definition = RulesDefinition.Parse(sample.RulesJson);
@@ -48,13 +48,13 @@ internal static class GuidedModuleSampleChecks
             var saved = JsonSerializer.Deserialize<List<Saved>>(sample.ScenariosJson, web)!;
             if (saved.Count == 0 || saved.Any(item => string.IsNullOrWhiteSpace(item.ExpectedOutcome)))
                 throw new InvalidOperationException(id + ": every scenario needs an expected outcome.");
-            var names = inputs.Select(input => input.Name).ToArray();
             var cases = saved.Select(item => new RulesCase(item.Name, item.Values.ToDictionary(v => v.Name, v => v.Value),
                 item.Settings.ToDictionary(s => s.Name, s => s.Value), item.ExpectedOutcome)).ToArray();
-            GuidedRulesCases.Run(definition, names, cases);
+            GuidedRulesCases.Run(definition, inputs, cases);
             foreach (var (item, scenario) in saved.Zip(cases))
             {
-                var run = RulesEngine.Run(definition, scenario.Values, scenario.Settings);
+                var run = RulesEngine.Run(definition, GuidedRulesCases.InputValues(inputs, scenario.Values, null),
+                    GuidedRulesCases.SettingValues(scenario.Settings, null), GuidedRulesCases.ScenarioContext);
                 if (item.ExpectedSetpoint is { } setpoint && run.Proposal?.Setpoint != setpoint)
                     throw new InvalidOperationException(id + ": '" + item.Name + "' proposed the wrong setpoint.");
                 if (item.ExpectedValue is { } value && run.Proposal?.SuggestedValue != value)
@@ -92,8 +92,56 @@ internal static class GuidedModuleSampleChecks
         {
         }
 
+        TargetFillageRunStateChecks();
+
         Console.WriteLine("Guided module samples passed: " + GuidedModuleSamples.Registered.Count +
             " registered, all valid with no diagnostics, every saved scenario proven and each start independent.");
+    }
+
+    /// <summary>Saved scenarios start a fresh day, so the once-a-day guard and the alarm intents are proven here with state from an earlier run.</summary>
+    private static void TargetFillageRunStateChecks()
+    {
+        var sample = GuidedModuleSamples.Find("vsd-target-fillage");
+        var definition = RulesDefinition.Parse(sample.RulesJson);
+        var numbers = new Dictionary<string, decimal>
+        {
+            ["AvgFillage"] = 80, ["AvgSpm"] = 7, ["CyclesYest"] = 8, ["RunTimeYest"] = 1800, ["MinSpm"] = 4, ["MaxSpm"] = 8, ["TargetFillage"] = 70
+        };
+        var inputs = numbers.ToDictionary(item => item.Key, item => RuleValue.OfNumber(item.Value));
+        var settings = new Dictionary<string, RuleValue>
+        {
+            ["CyclesCheckOn"] = RuleValue.OfNumber(1), ["CyclesAllowed"] = RuleValue.OfNumber(5), ["CyclesReduceMaxOn"] = RuleValue.OfNumber(1),
+            ["RuntimeCheckOn"] = RuleValue.OfNumber(1), ["MinRuntimeAllowed"] = RuleValue.OfNumber(10), ["RuntimeReduceMaxOn"] = RuleValue.OfNumber(1)
+        };
+        var time = GuidedRulesCases.ScenarioContext.EvaluationTimeUtc;
+
+        var first = RulesEngine.Run(definition, inputs, settings, new RulesRunContext(time));
+        if (first.OutcomeCode != "REDUCE_MAX_CYCLES" || first.State?[RulesEngine.OncePerPrefix + "CyclesReduceMax"] != "2000-01-01")
+            throw new InvalidOperationException("The cycles reduction must decide and remember the day.");
+        var sameDay = RulesEngine.Run(definition, inputs, settings, new RulesRunContext(time.AddHours(6), first.State));
+        if (sameDay.OutcomeCode != "HOLD_CYCLES_ALREADY_REDUCED" || sameDay.Proposal is not null)
+            throw new InvalidOperationException("A second run on the same day must hold, not reduce again.");
+        var nextDay = RulesEngine.Run(definition, inputs, settings, new RulesRunContext(time.AddDays(1), first.State));
+        if (nextDay.OutcomeCode != "REDUCE_MAX_CYCLES")
+            throw new InvalidOperationException("The cycles reduction must be allowed again the next day.");
+
+        settings["CyclesCheckOn"] = RuleValue.OfNumber(0);
+        var runtime = RulesEngine.Run(definition, inputs, settings, new RulesRunContext(time));
+        var runtimeSameDay = RulesEngine.Run(definition, inputs, settings, new RulesRunContext(time.AddHours(6), runtime.State));
+        if (runtime.OutcomeCode != "REDUCE_MAX_RUNTIME" || runtimeSameDay.OutcomeCode != "HOLD_RUNTIME_ALREADY_REDUCED")
+            throw new InvalidOperationException("The run time reduction must also happen once a day.");
+
+        var low = new Dictionary<string, RuleValue>(inputs)
+        {
+            ["AvgFillage"] = RuleValue.OfNumber(60), ["AvgSpm"] = RuleValue.OfNumber(4), ["MinSpm"] = RuleValue.OfNumber(3)
+        };
+        var alarm = RulesEngine.Run(definition, low, new Dictionary<string, RuleValue>(), new RulesRunContext(time));
+        if (alarm.OutcomeCode != "MIN_FILLAGE_SETPOINT" ||
+            alarm.AlarmIntents?.Single() is not { Id: "VSD_Minimum_Fillage", Action: RulesAlarm.SetAction })
+            throw new InvalidOperationException("The minimum fillage case must ask to raise its alarm.");
+        var quiet = RulesEngine.Run(definition, inputs, new Dictionary<string, RuleValue>(), new RulesRunContext(time));
+        if (quiet.AlarmIntents?.Single() is not { Id: "VSD_Minimum_Fillage", Action: RulesAlarm.ClearAction })
+            throw new InvalidOperationException("Every other outcome must ask to clear the alarm.");
     }
 
     private static void LogicModuleManifestFor(GuidedModuleSample sample, out WellSiteAutoPilot.Domain.Logic.LogicModuleManifest manifest)

@@ -34,8 +34,9 @@
       },
       "requiredCapability": "engineering.history",
       "alias": "AvgFillage",
-      "windowMinutes": 360,
-      "aggregation": "average"
+      "windowMinutes": null,
+      "aggregation": "average",
+      "windowMinutesFrom": "AvgWindowMinutes"
     },
     {
       "id": "in-avg-spm",
@@ -53,8 +54,10 @@
       },
       "requiredCapability": "engineering.history",
       "alias": "AvgSpm",
-      "windowMinutes": 360,
-      "aggregation": "average"
+      "windowMinutes": null,
+      "aggregation": "average",
+      "windowMinutesFrom": "AvgWindowMinutes",
+      "where": "value > 0"
     },
     {
       "id": "in-cycles-yest",
@@ -73,7 +76,8 @@
       "requiredCapability": "engineering.current",
       "alias": "CyclesYest",
       "windowMinutes": null,
-      "aggregation": null
+      "aggregation": null,
+      "required": false
     },
     {
       "id": "in-runtime-yest",
@@ -92,7 +96,8 @@
       "requiredCapability": "engineering.current",
       "alias": "RunTimeYest",
       "windowMinutes": null,
-      "aggregation": null
+      "aggregation": null,
+      "required": false
     },
     {
       "id": "in-min-spm",
