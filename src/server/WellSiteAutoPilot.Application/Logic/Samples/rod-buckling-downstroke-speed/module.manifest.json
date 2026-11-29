@@ -1,0 +1,123 @@
+{
+  "manifestVersion": 2,
+  "moduleId": "lm.rod-buckling-downstroke-speed",
+  "version": "1.0.0",
+  "displayName": "Rod buckling - downstroke speed (Lufkin)",
+  "publisher": "WellSite AutoPilot",
+  "runtime": "DotNet",
+  "executionProfile": "ScheduledOneShot",
+  "entryPoint": "contract.unset",
+  "minimumSdkVersion": "1.2.0",
+  "assetRequirements": [
+    {
+      "role": "well",
+      "minimumCount": 1,
+      "maximumCount": 1,
+      "requiredAssetTypeKey": null,
+      "requiredTraits": []
+    }
+  ],
+  "dataRequirements": [
+    {
+      "id": "in-fillage",
+      "assetRole": "well",
+      "quantity": "PumpFillage",
+      "access": "Current",
+      "canonicalUnit": "%",
+      "maximumAgeSeconds": 900,
+      "allowUncertainQuality": false,
+      "valueSchema": {
+        "schemaId": "authoring.in-fillage.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.current",
+      "alias": "Fillage",
+      "windowMinutes": null,
+      "aggregation": null
+    },
+    {
+      "id": "in-ideal-fillage",
+      "assetRole": "well",
+      "quantity": "IdealPF",
+      "access": "Current",
+      "canonicalUnit": "%",
+      "maximumAgeSeconds": 900,
+      "allowUncertainQuality": true,
+      "valueSchema": {
+        "schemaId": "authoring.in-ideal-fillage.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.setpoint",
+      "alias": "IdealPf",
+      "windowMinutes": null,
+      "aggregation": null
+    },
+    {
+      "id": "in-fillage-deadband",
+      "assetRole": "well",
+      "quantity": "PODeadBand",
+      "access": "Current",
+      "canonicalUnit": "%",
+      "maximumAgeSeconds": 900,
+      "allowUncertainQuality": true,
+      "valueSchema": {
+        "schemaId": "authoring.in-fillage-deadband.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.setpoint",
+      "alias": "PoDeadBand",
+      "windowMinutes": null,
+      "aggregation": null
+    },
+    {
+      "id": "in-section-4-speed",
+      "assetRole": "well",
+      "quantity": "VSD_SPEED_CFG_2:Sec4ScaSpd",
+      "access": "Current",
+      "canonicalUnit": "%",
+      "maximumAgeSeconds": 900,
+      "allowUncertainQuality": true,
+      "valueSchema": {
+        "schemaId": "authoring.in-section-4-speed.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.setpoint",
+      "alias": "Sec4Spd",
+      "windowMinutes": null,
+      "aggregation": null
+    },
+    {
+      "id": "in-section-5-speed",
+      "assetRole": "well",
+      "quantity": "VSD_SPEED_CFG_2:Sec5ScaSpd",
+      "access": "Current",
+      "canonicalUnit": "%",
+      "maximumAgeSeconds": 900,
+      "allowUncertainQuality": true,
+      "valueSchema": {
+        "schemaId": "authoring.in-section-5-speed.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.setpoint",
+      "alias": "Sec5Spd",
+      "windowMinutes": null,
+      "aggregation": null
+    }
+  ],
+  "commandRequirements": [],
+  "description": "Keeps the Lufkin sectional downstroke speeds of sections 4 and 5 stepping down while pump fillage sits in the recovery band, and returns both to their default speed otherwise.",
+  "parameterSchema": null,
+  "requiredAdapterKey": "foresite",
+  "outputRequirements": [],
+  "providerDependencies": null
+}

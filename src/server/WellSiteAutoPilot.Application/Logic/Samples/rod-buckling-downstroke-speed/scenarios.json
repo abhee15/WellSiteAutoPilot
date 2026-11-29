@@ -1,0 +1,141 @@
+[
+  {
+    "name": "Fillage high resets both sections",
+    "values": [{ "name": "Fillage", "value": 80 }, { "name": "IdealPf", "value": 40 }, { "name": "PoDeadBand", "value": 5 }, { "name": "Sec4Spd", "value": 85 }, { "name": "Sec5Spd", "value": 90 }],
+    "settings": [],
+    "expectedOutcome": "RESET_DOWNSTROKE_FILLAGE_HIGH",
+    "expectedGroup": { "Sec4ScaSpd": 100, "Sec5ScaSpd": 100 }
+  },
+  {
+    "name": "Fillage high, sections already at default",
+    "values": [{ "name": "Fillage", "value": 80 }, { "name": "IdealPf", "value": 40 }, { "name": "PoDeadBand", "value": 5 }, { "name": "Sec4Spd", "value": 100 }, { "name": "Sec5Spd", "value": 100 }],
+    "settings": [],
+    "expectedOutcome": "RESET_DOWNSTROKE_FILLAGE_HIGH",
+    "expectedGroup": {}
+  },
+  {
+    "name": "Fillage on the high edge is not high",
+    "values": [{ "name": "Fillage", "value": 75 }, { "name": "IdealPf", "value": 40 }, { "name": "PoDeadBand", "value": 5 }, { "name": "Sec4Spd", "value": 85 }, { "name": "Sec5Spd", "value": 85 }],
+    "settings": [],
+    "expectedOutcome": "RESET_DOWNSTROKE_DEFAULT",
+    "expectedGroup": { "Sec4ScaSpd": 100, "Sec5ScaSpd": 100 }
+  },
+  {
+    "name": "Recovery band steps both sections down",
+    "values": [{ "name": "Fillage", "value": 60 }, { "name": "IdealPf", "value": 40 }, { "name": "PoDeadBand", "value": 5 }, { "name": "Sec4Spd", "value": 100 }, { "name": "Sec5Spd", "value": 100 }],
+    "settings": [],
+    "expectedOutcome": "STEP_DOWNSTROKE_SPEED",
+    "expectedGroup": { "Sec4ScaSpd": 95, "Sec5ScaSpd": 95 }
+  },
+  {
+    "name": "Each section steps from its own speed",
+    "values": [{ "name": "Fillage", "value": 60 }, { "name": "IdealPf", "value": 40 }, { "name": "PoDeadBand", "value": 5 }, { "name": "Sec4Spd", "value": 90 }, { "name": "Sec5Spd", "value": 80 }],
+    "settings": [],
+    "expectedOutcome": "STEP_DOWNSTROKE_SPEED",
+    "expectedGroup": { "Sec4ScaSpd": 85, "Sec5ScaSpd": 75 }
+  },
+  {
+    "name": "Step lands exactly on the floor",
+    "values": [{ "name": "Fillage", "value": 60 }, { "name": "IdealPf", "value": 40 }, { "name": "PoDeadBand", "value": 5 }, { "name": "Sec4Spd", "value": 75 }, { "name": "Sec5Spd", "value": 75 }],
+    "settings": [],
+    "expectedOutcome": "STEP_DOWNSTROKE_SPEED",
+    "expectedGroup": { "Sec4ScaSpd": 70, "Sec5ScaSpd": 70 }
+  },
+  {
+    "name": "One section would pass the floor: both go to it",
+    "values": [{ "name": "Fillage", "value": 60 }, { "name": "IdealPf", "value": 40 }, { "name": "PoDeadBand", "value": 5 }, { "name": "Sec4Spd", "value": 72 }, { "name": "Sec5Spd", "value": 90 }],
+    "settings": [],
+    "expectedOutcome": "DOWNSTROKE_FLOOR_REACHED",
+    "expectedGroup": { "Sec4ScaSpd": 70, "Sec5ScaSpd": 70 }
+  },
+  {
+    "name": "Section 5 alone would pass the floor",
+    "values": [{ "name": "Fillage", "value": 60 }, { "name": "IdealPf", "value": 40 }, { "name": "PoDeadBand", "value": 5 }, { "name": "Sec4Spd", "value": 90 }, { "name": "Sec5Spd", "value": 74 }],
+    "settings": [],
+    "expectedOutcome": "DOWNSTROKE_FLOOR_REACHED",
+    "expectedGroup": { "Sec4ScaSpd": 70, "Sec5ScaSpd": 70 }
+  },
+  {
+    "name": "Both sections already at the floor",
+    "values": [{ "name": "Fillage", "value": 60 }, { "name": "IdealPf", "value": 40 }, { "name": "PoDeadBand", "value": 5 }, { "name": "Sec4Spd", "value": 70 }, { "name": "Sec5Spd", "value": 70 }],
+    "settings": [],
+    "expectedOutcome": "DOWNSTROKE_FLOOR_REACHED",
+    "expectedGroup": {}
+  },
+  {
+    "name": "Fillage on the recovery low edge resets",
+    "values": [{ "name": "Fillage", "value": 45 }, { "name": "IdealPf", "value": 40 }, { "name": "PoDeadBand", "value": 5 }, { "name": "Sec4Spd", "value": 90 }, { "name": "Sec5Spd", "value": 90 }],
+    "settings": [],
+    "expectedOutcome": "RESET_DOWNSTROKE_DEFAULT",
+    "expectedGroup": { "Sec4ScaSpd": 100, "Sec5ScaSpd": 100 }
+  },
+  {
+    "name": "Fillage just inside the recovery low edge steps",
+    "values": [{ "name": "Fillage", "value": 46 }, { "name": "IdealPf", "value": 40 }, { "name": "PoDeadBand", "value": 5 }, { "name": "Sec4Spd", "value": 90 }, { "name": "Sec5Spd", "value": 90 }],
+    "settings": [],
+    "expectedOutcome": "STEP_DOWNSTROKE_SPEED",
+    "expectedGroup": { "Sec4ScaSpd": 85, "Sec5ScaSpd": 85 }
+  },
+  {
+    "name": "Fillage just inside the recovery high edge steps",
+    "values": [{ "name": "Fillage", "value": 64 }, { "name": "IdealPf", "value": 40 }, { "name": "PoDeadBand", "value": 5 }, { "name": "Sec4Spd", "value": 90 }, { "name": "Sec5Spd", "value": 90 }],
+    "settings": [],
+    "expectedOutcome": "STEP_DOWNSTROKE_SPEED",
+    "expectedGroup": { "Sec4ScaSpd": 85, "Sec5ScaSpd": 85 }
+  },
+  {
+    "name": "Fillage on the recovery high edge resets",
+    "values": [{ "name": "Fillage", "value": 65 }, { "name": "IdealPf", "value": 40 }, { "name": "PoDeadBand", "value": 5 }, { "name": "Sec4Spd", "value": 90 }, { "name": "Sec5Spd", "value": 90 }],
+    "settings": [],
+    "expectedOutcome": "RESET_DOWNSTROKE_DEFAULT",
+    "expectedGroup": { "Sec4ScaSpd": 100, "Sec5ScaSpd": 100 }
+  },
+  {
+    "name": "Fillage between the bands resets",
+    "values": [{ "name": "Fillage", "value": 70 }, { "name": "IdealPf", "value": 40 }, { "name": "PoDeadBand", "value": 5 }, { "name": "Sec4Spd", "value": 90 }, { "name": "Sec5Spd", "value": 90 }],
+    "settings": [],
+    "expectedOutcome": "RESET_DOWNSTROKE_DEFAULT",
+    "expectedGroup": { "Sec4ScaSpd": 100, "Sec5ScaSpd": 100 }
+  },
+  {
+    "name": "Low fillage resets, only section 4 differs",
+    "values": [{ "name": "Fillage", "value": 30 }, { "name": "IdealPf", "value": 40 }, { "name": "PoDeadBand", "value": 5 }, { "name": "Sec4Spd", "value": 80 }, { "name": "Sec5Spd", "value": 100 }],
+    "settings": [],
+    "expectedOutcome": "RESET_DOWNSTROKE_DEFAULT",
+    "expectedGroup": { "Sec4ScaSpd": 100 }
+  },
+  {
+    "name": "Ideal band meets the set point band: no recovery band",
+    "values": [{ "name": "Fillage", "value": 64 }, { "name": "IdealPf", "value": 60 }, { "name": "PoDeadBand", "value": 5 }, { "name": "Sec4Spd", "value": 90 }, { "name": "Sec5Spd", "value": 90 }],
+    "settings": [],
+    "expectedOutcome": "RESET_DOWNSTROKE_DEFAULT",
+    "expectedGroup": { "Sec4ScaSpd": 100, "Sec5ScaSpd": 100 }
+  },
+  {
+    "name": "Own set point and dead band move the high edge",
+    "values": [{ "name": "Fillage", "value": 65 }, { "name": "IdealPf", "value": 40 }, { "name": "PoDeadBand", "value": 5 }, { "name": "Sec4Spd", "value": 90 }, { "name": "Sec5Spd", "value": 90 }],
+    "settings": [{ "name": "pumpFillageSp", "value": 50 }, { "name": "pumpFillageDb", "value": 10 }],
+    "expectedOutcome": "RESET_DOWNSTROKE_FILLAGE_HIGH",
+    "expectedGroup": { "Sec4ScaSpd": 100, "Sec5ScaSpd": 100 }
+  },
+  {
+    "name": "Own step and floor settings",
+    "values": [{ "name": "Fillage", "value": 60 }, { "name": "IdealPf", "value": 40 }, { "name": "PoDeadBand", "value": 5 }, { "name": "Sec4Spd", "value": 100 }, { "name": "Sec5Spd", "value": 100 }],
+    "settings": [{ "name": "downStrokeSpeedChg", "value": 10 }, { "name": "maxSpeedDec", "value": 60 }],
+    "expectedOutcome": "STEP_DOWNSTROKE_SPEED",
+    "expectedGroup": { "Sec4ScaSpd": 90, "Sec5ScaSpd": 90 }
+  },
+  {
+    "name": "Own default speed on a reset",
+    "values": [{ "name": "Fillage", "value": 80 }, { "name": "IdealPf", "value": 40 }, { "name": "PoDeadBand", "value": 5 }, { "name": "Sec4Spd", "value": 70 }, { "name": "Sec5Spd", "value": 70 }],
+    "settings": [{ "name": "defaultDownStroke", "value": 90 }],
+    "expectedOutcome": "RESET_DOWNSTROKE_FILLAGE_HIGH",
+    "expectedGroup": { "Sec4ScaSpd": 90, "Sec5ScaSpd": 90 }
+  },
+  {
+    "name": "Step above the default is held",
+    "values": [{ "name": "Fillage", "value": 60 }, { "name": "IdealPf", "value": 40 }, { "name": "PoDeadBand", "value": 5 }, { "name": "Sec4Spd", "value": 100 }, { "name": "Sec5Spd", "value": 100 }],
+    "settings": [{ "name": "defaultDownStroke", "value": 90 }],
+    "expectedOutcome": "HOLD_STEP_ABOVE_DEFAULT"
+  }
+]

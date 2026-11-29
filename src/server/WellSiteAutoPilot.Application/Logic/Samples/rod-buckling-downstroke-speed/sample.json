@@ -1,0 +1,28 @@
+{
+  "id": "rod-buckling-downstroke-speed",
+  "title": "Rod buckling - downstroke speed (Lufkin)",
+  "summary": "Protects a rod-pumped well from rod buckling by slowing the Lufkin sectional downstroke speeds of sections 4 and 5 together. When pump fillage is above the set point plus dead band, or outside the recovery band, both speeds return to their default. While fillage is above the ideal fillage plus dead band and below the set point minus dead band, both step down by one increment per run, and when a step would pass the floor both are set to the floor. Every change is one group of two setpoints with its rollback values.",
+  "adapterKey": "foresite",
+  "category": "Rod pump protection",
+  "tags": ["rod buckling", "Lufkin", "downstroke speed", "pump fillage", "rod pump"],
+  "showcases": [
+    "Group-qualified ForeSite setpoints (VSD_SPEED_CFG_2) as inputs, beside the primary-group fillage setpoints",
+    "A multi-setpoint action group: sections 4 and 5 change together or not at all",
+    "An invariant that holds the whole group, with its own outcome and reason code",
+    "Rollback values recorded with each proposed group",
+    "A cross-setting constraint that keeps the floor at or below the default speed",
+    "Ordered rules with exact edges at every fillage band",
+    "Reasons that quote the live numbers, each with a stable reason code",
+    "Saved scenarios that check every branch and every proposed value"
+  ],
+  "limitations": [
+    "It cannot write the new speeds to ForeSite yet: the VSD_SPEED_CFG_2 scaled speeds are read only, so it only recommends changes and does not apply them on its own.",
+    "The original's safety audits of the speed change, stroke location and override settings (Sec1SpdChg to Sec6SpdChg, Sec4StkLoc, Sec5StkLoc, Sec1WoSpLi to Sec5WoSpLi) are not included: those enum setpoints are not registered ForeSite quantities, so they cannot be read. Check those settings by hand before using this module on a well.",
+    "The original's four review alarms (speed change, stroke location, upstroke and corner override, downstroke override) are not raised or cleared, because they depend on those audits.",
+    "The original's SecSpdChg and Sec6WoSpLi toggles are not changed, because enum setpoints cannot be read or written; the module only moves the section 4 and 5 scaled speeds.",
+    "The original sleeps inside one run and steps repeatedly. This module takes one step per scheduled run from the speeds it reads, so the ramp follows the schedule interval, and it no longer resets to the default before stepping.",
+    "A step that would put a speed above the default holds the group; the original would write it.",
+    "The scaled speed setpoints are provisional: ForeSite's group, unit and meaning for them are not yet confirmed against a controller, and the read fails if the controller states no unit.",
+    "The default settings are examples, not values from a real well. Replace them before use."
+  ]
+}

@@ -1,0 +1,93 @@
+{
+  "parameters": [
+    { "id": "pumpFillageSp", "unit": "%", "default": 70, "minimum": 0, "maximum": 100, "assignable": true },
+    { "id": "pumpFillageDb", "unit": "%", "default": 5, "minimum": 0, "maximum": 50, "assignable": true },
+    { "id": "maxSpeedDec", "unit": "%", "default": 70, "minimum": 0, "maximum": 100, "assignable": true },
+    { "id": "downStrokeSpeedChg", "unit": "%", "default": 5, "minimum": 0.1, "maximum": 100, "assignable": true },
+    { "id": "defaultDownStroke", "unit": "%", "default": 100, "minimum": 0, "maximum": 100, "assignable": true }
+  ],
+  "constraints": [
+    "defaultDownStroke >= maxSpeedDec"
+  ],
+  "calculations": [
+    { "id": "HighBand", "expression": "pumpFillageSp + pumpFillageDb", "unit": "%" },
+    { "id": "RecoveryLow", "expression": "IdealPf + PoDeadBand", "unit": "%" },
+    { "id": "RecoveryHigh", "expression": "pumpFillageSp - pumpFillageDb", "unit": "%" },
+    { "id": "Sec4Adj", "expression": "Sec4Spd - downStrokeSpeedChg", "unit": "%" },
+    { "id": "Sec5Adj", "expression": "Sec5Spd - downStrokeSpeedChg", "unit": "%" },
+    { "id": "StepFits", "expression": "if(Sec4Adj >= maxSpeedDec and Sec5Adj >= maxSpeedDec, 1, 0)", "unit": null },
+    { "id": "Sec4Next", "expression": "if(StepFits == 1, Sec4Adj, maxSpeedDec)", "unit": "%" },
+    { "id": "Sec5Next", "expression": "if(StepFits == 1, Sec5Adj, maxSpeedDec)", "unit": "%" }
+  ],
+  "rules": [
+    {
+      "id": "FillageHigh",
+      "when": "Fillage > HighBand",
+      "reason": "Pump fillage ({Fillage}%) is above the {pumpFillageSp}% set point plus the {pumpFillageDb}% dead band ({HighBand}%): return the section 4 and 5 downstroke speeds to the default {defaultDownStroke}%, together.",
+      "reasonCode": "FILLAGE_ABOVE_SETPOINT_BAND",
+      "outcomeCode": "RESET_DOWNSTROKE_FILLAGE_HIGH",
+      "title": "Reset downstroke speeds: fillage high",
+      "recommend": null,
+      "group": {
+        "members": [
+          { "setpoint": "Sec4ScaSpd", "valueExpression": "defaultDownStroke", "unit": "%", "currentValue": "Sec4Spd", "minimum": null, "maximum": null, "maximumChange": null },
+          { "setpoint": "Sec5ScaSpd", "valueExpression": "defaultDownStroke", "unit": "%", "currentValue": "Sec5Spd", "minimum": null, "maximum": null, "maximumChange": null }
+        ]
+      }
+    },
+    {
+      "id": "StepDown",
+      "when": "Fillage > RecoveryLow and Fillage < RecoveryHigh and StepFits == 1",
+      "reason": "Pump fillage ({Fillage}%) is above the ideal fillage plus dead band ({RecoveryLow}%) and below the set point minus dead band ({RecoveryHigh}%): step the downstroke speeds down by {downStrokeSpeedChg}%, section 4 from {Sec4Spd}% to {Sec4Next}% and section 5 from {Sec5Spd}% to {Sec5Next}%, none below {maxSpeedDec}%.",
+      "reasonCode": "FILLAGE_IN_RECOVERY_BAND",
+      "outcomeCode": "STEP_DOWNSTROKE_SPEED",
+      "title": "Step downstroke speeds down",
+      "recommend": null,
+      "group": {
+        "members": [
+          { "setpoint": "Sec4ScaSpd", "valueExpression": "Sec4Next", "unit": "%", "currentValue": "Sec4Spd", "minimum": null, "maximum": null, "maximumChange": null },
+          { "setpoint": "Sec5ScaSpd", "valueExpression": "Sec5Next", "unit": "%", "currentValue": "Sec5Spd", "minimum": null, "maximum": null, "maximumChange": null }
+        ],
+        "invariants": [
+          {
+            "id": "StepStaysBelowDefault",
+            "expression": "Sec4ScaSpd <= defaultDownStroke and Sec5ScaSpd <= defaultDownStroke",
+            "reason": "A step down would leave a downstroke speed (section 4 {Sec4ScaSpd}%, section 5 {Sec5ScaSpd}%) above the default {defaultDownStroke}%: nothing is changed until the speeds are checked.",
+            "reasonCode": "STEP_ABOVE_DEFAULT",
+            "outcomeCode": "HOLD_STEP_ABOVE_DEFAULT"
+          }
+        ]
+      }
+    },
+    {
+      "id": "StepToFloor",
+      "when": "Fillage > RecoveryLow and Fillage < RecoveryHigh",
+      "reason": "Pump fillage ({Fillage}%) is in the recovery band ({RecoveryLow}% to {RecoveryHigh}%) but a {downStrokeSpeedChg}% step would take section 4 ({Sec4Adj}%) or section 5 ({Sec5Adj}%) below the {maxSpeedDec}% floor: set both downstroke speeds to the floor.",
+      "reasonCode": "STEP_BELOW_FLOOR",
+      "outcomeCode": "DOWNSTROKE_FLOOR_REACHED",
+      "title": "Hold downstroke speeds at the floor",
+      "recommend": null,
+      "group": {
+        "members": [
+          { "setpoint": "Sec4ScaSpd", "valueExpression": "maxSpeedDec", "unit": "%", "currentValue": "Sec4Spd", "minimum": null, "maximum": null, "maximumChange": null },
+          { "setpoint": "Sec5ScaSpd", "valueExpression": "maxSpeedDec", "unit": "%", "currentValue": "Sec5Spd", "minimum": null, "maximum": null, "maximumChange": null }
+        ]
+      }
+    },
+    {
+      "id": "ResetDefault",
+      "when": "true",
+      "reason": "Pump fillage ({Fillage}%) is neither above {HighBand}% nor inside the recovery band ({RecoveryLow}% to {RecoveryHigh}%): return the section 4 and 5 downstroke speeds to the default {defaultDownStroke}%, together.",
+      "reasonCode": "FILLAGE_OUTSIDE_RECOVERY_BAND",
+      "outcomeCode": "RESET_DOWNSTROKE_DEFAULT",
+      "title": "Reset downstroke speeds",
+      "recommend": null,
+      "group": {
+        "members": [
+          { "setpoint": "Sec4ScaSpd", "valueExpression": "defaultDownStroke", "unit": "%", "currentValue": "Sec4Spd", "minimum": null, "maximum": null, "maximumChange": null },
+          { "setpoint": "Sec5ScaSpd", "valueExpression": "defaultDownStroke", "unit": "%", "currentValue": "Sec5Spd", "minimum": null, "maximum": null, "maximumChange": null }
+        ]
+      }
+    }
+  ]
+}
