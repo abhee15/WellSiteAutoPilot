@@ -164,6 +164,8 @@
   .attention-row {
     grid-template-columns: minmax(0, 1fr) auto;
   }
+  /* Every text cell is placed: a row without an action must not let its text take the action column. */
+  .attention-what,
   .attention-notes {
     grid-column: 1;
   }

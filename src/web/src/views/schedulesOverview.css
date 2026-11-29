@@ -1,0 +1,4 @@
+/* The logic name identifies the row, so its column keeps a readable width; the table scrolls if it must. */
+.schedules-table td:first-child {
+  min-width: var(--layout-fact-min);
+}

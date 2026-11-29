@@ -23,6 +23,8 @@ const proposals = Array.from({ length: 6 }, (_, n) => ({
   suggestedValue: 48 + n, unit: 'Hz', quantity: 'PumpSpeed',
   createdAtUtc: new Date(Date.now() - n * 60_000).toISOString(), expiresAtUtc: new Date(Date.now() + 3600_000).toISOString(),
 }));
+// One row the reader cannot decide, so the overview also renders a row without an action.
+proposals[2].canDecide = false;
 const actions = [50, 51].map(n => ({
   id: id(n), recommendationId: id(n - 20), executionId: id(10), assetId: id(1),
   command: `Set frequency ${n}`, value: 48, unit: 'Hz', status: 'Ambiguous',

@@ -36,3 +36,7 @@
   display: grid;
   gap: var(--space-4);
 }
+/* A package hash has no break point; left unwrapped it widens the pane and cuts off its controls. */
+.module-panel code {
+  overflow-wrap: anywhere;
+}
