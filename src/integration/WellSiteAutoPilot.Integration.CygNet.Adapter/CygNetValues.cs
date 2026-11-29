@@ -28,6 +28,19 @@ public static class CygNetValues
         return number;
     }
 
+    /// <summary>
+    /// "Yesterday" points (UDC ending YEST) hold 65535 until the first day has been rolled up; that is no data, not a number.
+    /// Other points can legitimately read 65535, so the rule is limited to these.
+    /// </summary>
+    public static decimal ParseNumber(string? raw, string? udc)
+    {
+        var number = ParseNumber(raw);
+        if (number == 65535m && udc is not null && udc.EndsWith("YEST", StringComparison.OrdinalIgnoreCase))
+            throw new WellSiteAutoPilotException(NoValueCode, FailureKind.DependencyUnavailable,
+                "The point holds 65535, which CygNet uses for a daily value that has not been calculated yet.", retryable: true);
+        return number;
+    }
+
     /// <summary>Unreliable is Bad; any flag beyond the housekeeping ones is Uncertain; otherwise Good.</summary>
     public static string Quality(string? statusFlags)
     {

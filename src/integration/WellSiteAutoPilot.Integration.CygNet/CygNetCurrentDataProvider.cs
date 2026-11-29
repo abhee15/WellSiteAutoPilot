@@ -94,7 +94,7 @@ public sealed class CygNetCurrentDataProvider(CygNetProviderOptions options) : I
                 ?? throw Failure("CYGNET_POINT_NOT_FOUND", FailureKind.DependencyUnavailable,
                     "CygNet has no such point on the facility. Check the UDC in the connection's point mapping.");
 
-            var number = CygNetValues.ParseNumber(Convert.ToString((object?)record.Value, System.Globalization.CultureInfo.InvariantCulture));
+            var number = CygNetValues.ParseNumber(Convert.ToString((object?)record.Value, System.Globalization.            CultureInfo.InvariantCulture), mapping.Udc);
             DateTime timestamp = record.Timestamp;
             if (timestamp == default)
                 throw Failure("CYGNET_TIMESTAMP_INVALID", FailureKind.DependencyUnavailable,
