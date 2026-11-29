@@ -7,8 +7,6 @@ namespace WellSiteAutoPilot.IntegrationGateway.Providers;
 /// <summary>Reads one current value for a saved CygNet connection, after the Server has authorized the read plan.</summary>
 public sealed class CygNetConnectionMeasurements(ICygNetClient client)
 {
-    private static readonly TimeSpan Budget = TimeSpan.FromSeconds(10);
-
     public async Task<HistoricalReadResult> ReadHistoryAsync(ConnectionHistoryRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -18,11 +16,11 @@ public sealed class CygNetConnectionMeasurements(ICygNetClient client)
             CygNetAdapter.ReadConnection(request.Settings, out _) is not { } connection)
             throw new WellSiteAutoPilotException("CYGNET_CONNECTION_INVALID", FailureKind.Validation, "The saved CygNet connection is not valid.");
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        budget.CancelAfter(Budget);
+        budget.CancelAfter(CygNetAdapter.ReadTimeout(client, "history." + request.Read.Quantity.ToLowerInvariant()));
         try { return await new CygNetHistoricalDataProvider(client, connection).ReadHistoryAsync(request.Read, budget.Token); }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new WellSiteAutoPilotException("CYGNET_READ_TIMEOUT", FailureKind.DependencyTimeout, "CygNet did not return history in time.");
+            throw new WellSiteAutoPilotException("CYGNET_READ_TIMEOUT", FailureKind.DependencyTimeout, "CygNet did not return history in time.", retryable: true);
         }
     }
 
@@ -35,7 +33,11 @@ public sealed class CygNetConnectionMeasurements(ICygNetClient client)
             throw new WellSiteAutoPilotException("CYGNET_CONNECTION_INVALID", FailureKind.Validation,
                 "The saved CygNet connection is not valid.");
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        budget.CancelAfter(Budget);
-        return await new CygNetConnectionDataProvider(client, connection).GetCurrentAsync(request.ExternalId, request.Quantity, budget.Token);
+        budget.CancelAfter(CygNetAdapter.ReadTimeout(client, "current." + request.Quantity.ToLowerInvariant()));
+        try { return await new CygNetConnectionDataProvider(client, connection).GetCurrentAsync(request.ExternalId, request.Quantity, budget.Token); }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new WellSiteAutoPilotException("CYGNET_READ_TIMEOUT", FailureKind.DependencyTimeout, "CygNet did not return the value in time.", retryable: true);
+        }
     }
 }

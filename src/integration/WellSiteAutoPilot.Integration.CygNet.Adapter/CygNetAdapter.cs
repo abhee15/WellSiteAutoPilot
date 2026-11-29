@@ -21,6 +21,20 @@ public static class CygNetAdapter
     /// <summary>Longest facility tag a read accepts; a longer discovered facility is not offered.</summary>
     public const int MaximumFacilityTagLength = 128;
 
+    /// <summary>Budget of a current or history read; healthy CygNet reads take well under a second.</summary>
+    public const int ReadTimeoutSeconds = 6;
+
+    /// <summary>
+    /// Longest a native call is waited on. The operation's own <c>Limits.TimeoutSeconds</c> is enforced by cancelling the
+    /// read, so this only bounds a call whose caller gave no deadline.
+    /// </summary>
+    public static TimeSpan NativeCallBackstop { get; } = TimeSpan.FromSeconds(MeasurementReadBudgets.GatewayMaximumSeconds);
+
+    /// <summary>The declared budget of one read operation of the installed backend; the default when the operation is not offered.</summary>
+    public static TimeSpan ReadTimeout(ICygNetClient client, string operationKey) => TimeSpan.FromSeconds(
+        Describe(client).ReadOperations().Where(operation => operation.Key == operationKey && operation.Limits.TimeoutSeconds is not null)
+            .Select(operation => operation.Limits.TimeoutSeconds!.Value).DefaultIfEmpty(ReadTimeoutSeconds).Max());
+
     public static AdapterDescriptor Descriptor { get; } = new(
         Key, "CygNet",
         "Facilities held in one CygNet facility service. The Integration Gateway reads CygNet as the Windows account it runs as, " +
@@ -50,7 +64,7 @@ public static class CygNetAdapter
             EngineeringOperationSchemas.Current("current." + quantity.ToLowerInvariant(), quantity,
                 "Current value of the mapped CygNet point.", quantity, AdapterReadRules.CygNetResourceKind, null,
                 "Point source timestamp in UTC; retrieval time is separate. Never substitute the current time for missing source time.",
-                "Preserves point reliability; missing values are refused. Units follow the configured point mapping.", 10) with
+                "Preserves point reliability; missing values are refused. Units follow the configured point mapping.", ReadTimeoutSeconds) with
             { Documentation = AdapterReferenceExamples.Current("SITE.UIS::EXAMPLE_WELL", quantity, "site-unit", "cygnet:example", "Uncertain", null) with
                 { ProviderReference = "ICygNetClient.ReadCurrentAsync; numeric logical quantities map to configured source UDCs and units. Source mappings are resolved at execution." } }).ToArray(),
         OperationGroups: [new("surveillance", "Surveillance data", "Current measurements read through configured CygNet point mappings. Supported quantities and their units are described inside this capability.", "1.0",
@@ -63,7 +77,7 @@ public static class CygNetAdapter
         {
             Capabilities = Descriptor.Capabilities.Append(new ProviderCapability(ProviderCapabilityKind.HistoricalData, "Time-range point history")).ToArray(),
             Operations = (Descriptor.Operations ?? []).Concat(AdapterReadRules.CygNetQuantities.Order(StringComparer.Ordinal).Select(quantity =>
-                HistoricalReadLimits.Operation("history." + quantity.ToLowerInvariant(), quantity, AdapterReadRules.CygNetResourceKind, 10,
+                HistoricalReadLimits.Operation("history." + quantity.ToLowerInvariant(), quantity,                 AdapterReadRules.CygNetResourceKind, ReadTimeoutSeconds,
                     "Source historian timestamps in UTC; [start, end) instant interval.",
                     "Preserves source reliability. Units come from the point mapping.") with
                     { Documentation = AdapterReferenceExamples.History("SITE.UIS::EXAMPLE_WELL", quantity, "site-unit", "cygnet:example", "Uncertain") with

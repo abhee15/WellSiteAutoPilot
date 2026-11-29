@@ -26,7 +26,7 @@ public sealed class EntryPoint : ILogicModuleV1
         var rod = context.Inputs.SingleOrDefault(i => i.RequirementId == "rod-load");
         if (context.Inputs.Count != 2 || amps is null || rod is null || amps.AssetId != asset.AssetId || rod.AssetId != asset.AssetId)
             return Fail("INPUT_BINDING_INVALID");
-        if (amps.Quantity != "MotorAmps" || rod.Quantity != "RodLoad" || amps.Unit != "A" || rod.Unit != "lbf")
+        if (amps.Quantity != "MotorAmps" || rod.Quantity != "RodLoad" || amps.Unit != "A" || rod.Unit != "lb")
             return Fail("EXECUTION_INPUT_QUANTITY_MISMATCH");
         if (amps.Value < 0 || rod.Value < 0) return Fail("INPUT_VALUE_INVALID");
         if (!TryLimits(context.ParametersJson, out var maxAmps, out var maxRod)) return Fail("PARAMETERS_INVALID");
@@ -38,7 +38,7 @@ public sealed class EntryPoint : ILogicModuleV1
         ];
         var reasons = new List<string>();
         if (amps.Value > maxAmps) reasons.Add(string.Create(CultureInfo.InvariantCulture, $"motor current {amps.Value:0.#} A is above {maxAmps:0.#} A"));
-        if (rod.Value > maxRod) reasons.Add(string.Create(CultureInfo.InvariantCulture, $"rod load {rod.Value:0.#} lbf is above {maxRod:0.#} lbf"));
+        if (rod.Value > maxRod) reasons.Add(string.Create(CultureInfo.InvariantCulture, $"rod load {rod.Value:0.#} lb is above {maxRod:0.#} lb"));
         if (reasons.Count == 0)
             return ValueTask.FromResult(new LogicModuleExecutionResult(Normal, observed, [], [], new Dictionary<string, string>()));
 

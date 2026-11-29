@@ -24,7 +24,7 @@ public sealed record CygNetProviderOptions(
             ["PumpFillage"] = new("RRLPFILAVG", "%"),
             ["CasingPressure"] = new("PRCASXIN", "psi"),
             ["TubingPressure"] = new("PRTUBXIN", "psi"),
-            ["RodLoad"] = new("RRLMXLDDLY", "lbf")
+            ["RodLoad"] = new("RRLMXLDDLY", "lb")
         };
 }
 
@@ -41,10 +41,12 @@ public sealed record CygNetProviderOptions(
 public sealed class CygNetCurrentDataProvider(CygNetProviderOptions options) : ICurrentDataProvider
 {
     private const int MaximumFacilityTagLength = 128;
-    private static readonly TimeSpan ReadBudget = TimeSpan.FromSeconds(10);
 
     // One realtime client per service for the life of the Gateway, not one per read.
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, object> RealtimeClients =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, object> PointConfigurationClients =
         new(StringComparer.OrdinalIgnoreCase);
 
     public async ValueTask<EngineeringValue> GetCurrentAsync(
@@ -63,7 +65,7 @@ public sealed class CygNetCurrentDataProvider(CygNetProviderOptions options) : I
             // The CygNet API is synchronous and cannot be cancelled. Run it off the request thread and bound the wait
             // so a call that never returns cannot hold the request open.
             var service = $"{options.Domain}/{assetExternalId[..assetExternalId.IndexOf("::", StringComparison.Ordinal)]}";
-            return await CygNetCallGate.Shared.RunAsync(service, () => Read(assetExternalId, quantity, mapping), ReadBudget, cancellationToken);
+            return await CygNetCallGate.Shared.RunAsync(service, () => Read(assetExternalId, quantity, mapping), CygNetAdapter.NativeCallBackstop, cancellationToken);
         }
         catch (TimeoutException)
         {
@@ -98,11 +100,16 @@ public sealed class CygNetCurrentDataProvider(CygNetProviderOptions options) : I
                 throw Failure("CYGNET_TIMESTAMP_INVALID", FailureKind.DependencyUnavailable,
                     "CygNet returned a value with no timestamp.");
 
+            dynamic points = PointConfigurationClients.GetOrAdd(uis.ToString()!, _ =>
+                CygNetRuntime.PointConfigurationClient(runtime.AssociatedService(uis, "PNT")));
+            dynamic pointRecord = points.ReadPointRecord((dynamic)pointTag);
+            var unit = CygNetUnits.Resolve(mapping.Unit, (string?)pointRecord.PrimaryUnits);
+
             // Never let a flagged value read as Good: Unreliable is Bad; any other status flag is Uncertain, which a
             // module accepts only when it declares that it allows uncertain quality. Timestamp age is checked by the host.
             var quality = CygNetValues.Quality((string)record.Status.ToString());
             return new EngineeringValue(
-                quantity, number, mapping.Unit, new DateTimeOffset(timestamp.ToUniversalTime()), quality, "cygnet",
+                quantity, number, unit, new DateTimeOffset(timestamp.ToUniversalTime()), quality, "cygnet",
                 DateTimeOffset.UtcNow);
         }
         catch (WellSiteAutoPilotException)

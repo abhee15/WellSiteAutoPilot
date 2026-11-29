@@ -25,8 +25,17 @@ the connection reports `Connection error: a connection to CygNet domain N cannot
 the Provider Simulator; the CygNet offline tests use a test double that lives in the test project.
 
 Default quantity to UDC map: PumpFillage `RRLPFILAVG` %, CasingPressure `PRCASXIN` psi, TubingPressure `PRTUBXIN` psi,
-RodLoad `RRLMXLDDLY` lbf. MotorAmps is unmapped by default (`CYGNET_QUANTITY_UNSUPPORTED`) and needs a `pointMap` entry.
+RodLoad `RRLMXLDDLY` lb. MotorAmps is unmapped by default (`CYGNET_QUANTITY_UNSUPPORTED`) and needs a `pointMap` entry.
 A connection's `pointMap` replaces or adds to the defaults; there is no Gateway-wide override.
+
+Units come from the source. Each current read also reads the point's PNT record and maps its `PrimaryUnits` through
+`CygNetUnits` (`%`, `psi`, `lb`, `lbf`, `spm`, `second`, `A` and a few spellings). A point whose unit, or whose configured unit,
+is not in the table fails with `CYGNET_UNIT_UNMAPPED` (this includes points with a blank unit); a source unit that differs from the
+configured one fails with `CYGNET_UNIT_MISMATCH`. Nothing is converted, and `lb` and `lbf` stay distinct.
+
+Capability claims follow the descriptor. CygNet history is not offered until the native client is validated, so its
+`AdapterReadRules` entry has no `HistoryQuantities`; guided authoring's `CurrentValuesOnly` is derived from that rule.
+Current and history reads take their budget from the operation's declared `Limits.TimeoutSeconds` (6 s).
 
 Server read-source checks use the adapter-declared rules in `AdapterReadRules` rather than hard-coded ForeSite checks.
 
