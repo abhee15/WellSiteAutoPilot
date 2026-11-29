@@ -25,7 +25,7 @@
       "access": "Current",
       "canonicalUnit": "%",
       "maximumAgeSeconds": 900,
-      "allowUncertainQuality": false,
+      "allowUncertainQuality": true,
       "valueSchema": {
         "schemaId": "authoring.in-fillage.number/v1",
         "schema": {

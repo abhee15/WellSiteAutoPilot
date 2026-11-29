@@ -25,7 +25,7 @@
       "access": "History",
       "canonicalUnit": "%",
       "maximumAgeSeconds": 3600,
-      "allowUncertainQuality": false,
+      "allowUncertainQuality": true,
       "valueSchema": {
         "schemaId": "authoring.in-avg-fillage.number/v1",
         "schema": {
@@ -45,7 +45,7 @@
       "access": "History",
       "canonicalUnit": "SPM",
       "maximumAgeSeconds": 3600,
-      "allowUncertainQuality": false,
+      "allowUncertainQuality": true,
       "valueSchema": {
         "schemaId": "authoring.in-avg-spm.number/v1",
         "schema": {
@@ -66,7 +66,7 @@
       "access": "Current",
       "canonicalUnit": "count",
       "maximumAgeSeconds": 86400,
-      "allowUncertainQuality": false,
+      "allowUncertainQuality": true,
       "valueSchema": {
         "schemaId": "authoring.in-cycles-yest.number/v1",
         "schema": {
@@ -86,7 +86,7 @@
       "access": "Current",
       "canonicalUnit": "s",
       "maximumAgeSeconds": 86400,
-      "allowUncertainQuality": false,
+      "allowUncertainQuality": true,
       "valueSchema": {
         "schemaId": "authoring.in-runtime-yest.number/v1",
         "schema": {
@@ -106,7 +106,7 @@
       "access": "Current",
       "canonicalUnit": "SPM",
       "maximumAgeSeconds": 900,
-      "allowUncertainQuality": false,
+      "allowUncertainQuality": true,
       "valueSchema": {
         "schemaId": "authoring.in-min-spm.number/v1",
         "schema": {
@@ -125,7 +125,7 @@
       "access": "Current",
       "canonicalUnit": "SPM",
       "maximumAgeSeconds": 900,
-      "allowUncertainQuality": false,
+      "allowUncertainQuality": true,
       "valueSchema": {
         "schemaId": "authoring.in-max-spm.number/v1",
         "schema": {
@@ -144,7 +144,7 @@
       "access": "Current",
       "canonicalUnit": "%",
       "maximumAgeSeconds": 900,
-      "allowUncertainQuality": false,
+      "allowUncertainQuality": true,
       "valueSchema": {
         "schemaId": "authoring.in-target-fillage.number/v1",
         "schema": {
