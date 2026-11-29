@@ -86,6 +86,10 @@ internal static class DailyAverageChecks
         try { await ReadAsync(Envelope(Row), Request2 with { Quantity = "Bad-Name" }); throw new InvalidOperationException("An invalid quantity name must be rejected."); }
         catch (ForeSiteMeasurementException) { }
 
+        // A well with no daily records is answered with "Values": null, which is an empty window, so the field is missing rather than the reply invalid.
+        result = await ReadAsync("{\"FullErrorMessage\":null,\"Units\":null,\"Values\":null}");
+        if (result.Days.Count != 0) throw new InvalidOperationException("A null Values array must read as no production days.");
+        await Reject("{\"Values\":3}", "FORESITE_DAILY_RESPONSE_INVALID");
         await Reject(Envelope(Row + "," + Row), "FORESITE_DAILY_RESPONSE_INVALID");
         await Reject(Envelope(Row + "," + Row.Replace("\"Id\":7", "\"Id\":8", StringComparison.Ordinal)), "FORESITE_DAILY_RESPONSE_INVALID");
         await Reject(Envelope(Row.Replace("05:00:00Z", "05:00:00", StringComparison.Ordinal)), "FORESITE_DAILY_RESPONSE_INVALID");

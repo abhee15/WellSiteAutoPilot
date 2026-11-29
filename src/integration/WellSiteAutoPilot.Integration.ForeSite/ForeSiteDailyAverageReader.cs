@@ -78,15 +78,16 @@ public sealed class ForeSiteDailyAverageReader(ForeSiteSession session)
         if (root.TryGetProperty("FullErrorMessage", out var error) && error.ValueKind != JsonValueKind.Null &&
             (error.ValueKind != JsonValueKind.String || !string.IsNullOrWhiteSpace(error.GetString())))
             throw new ForeSiteMeasurementException("FORESITE_DAILY_READ_FAILED");
-        if (!root.TryGetProperty("Values", out var values) || values.ValueKind != JsonValueKind.Array)
+        // ForeSite answers a well with no daily records as "Values": null, which is an empty window rather than a malformed reply.
+        if (!root.TryGetProperty("Values", out var values) || values.ValueKind is not (JsonValueKind.Array or JsonValueKind.Null))
             throw InvalidResponse();
-        if (values.GetArrayLength() > MaximumRows)
+        if (values.ValueKind == JsonValueKind.Array && values.GetArrayLength() > MaximumRows)
             throw new ForeSiteMeasurementException("FORESITE_DAILY_ROW_LIMIT");
 
         var days = new List<ForeSiteDailyAverageRecord>();
         var ids = new HashSet<long>();
         var observed = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var row in values.EnumerateArray())
+        foreach (var row in values.ValueKind == JsonValueKind.Array ? values.EnumerateArray() : Enumerable.Empty<JsonElement>())
         {
             cancellationToken.ThrowIfCancellationRequested();
             ValidateObject(row);
