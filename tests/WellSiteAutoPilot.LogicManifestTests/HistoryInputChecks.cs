@@ -42,7 +42,7 @@ internal static class HistoryInputChecks
         });
         LogicModuleManifestValidator.Validate(manifest with
         {
-            DataRequirements = [input with { Access = "Current", WindowMinutes = null, Aggregation = null, RequiredCapability = "engineering.setpoint" }]
+            DataRequirements = [input with { Access = "Current", WindowMinutes = null, Aggregation = null, RequiredCapability = "engineering.setpoint", MaximumAgeSeconds = null }]
         });
 
         var foreSite = AdapterReadRules.Find("foresite")!;
@@ -92,12 +92,21 @@ internal static class HistoryInputChecks
         });
         LogicModuleManifestValidator.Validate(manifest with
         {
-            DataRequirements = [input with { Access = "Current", WindowMinutes = null, Aggregation = null, Quantity = "UNICO:UMINSPM", RequiredCapability = "engineering.setpoint", Required = false }]
+            DataRequirements = [input with { Access = "Current", WindowMinutes = null, Aggregation = null, Quantity = "UNICO:UMINSPM", RequiredCapability = "engineering.setpoint", MaximumAgeSeconds = null, Required = false }]
         });
         LogicModuleManifestValidator.Validate(manifest with
         {
             DataRequirements = [input with { Access = "Current", WindowMinutes = null, Aggregation = null, CanonicalUnit = null, Values = ["0-Upstroke", "1-Downstroke"] }]
         });
+        try
+        {
+            LogicModuleManifestValidator.Validate(manifest with
+            {
+                DataRequirements = [input with { Access = "Current", WindowMinutes = null, Aggregation = null, RequiredCapability = "engineering.setpoint", MaximumAgeSeconds = 900 }]
+            });
+            throw new InvalidOperationException("A setpoint input declared a maximum age it cannot honour.");
+        }
+        catch (WellSiteAutoPilotException failure) when (failure.Code == "MODULE_DATA_MAX_AGE_UNVERIFIABLE") { }
         foreach (var bad in new[] { "UNICO:", ":UMINSPM", "A:B:C" })
             try { LogicModuleManifestValidator.Validate(manifest with { DataRequirements = [input with { Access = "Current", WindowMinutes = null, Aggregation = null, Quantity = bad }] }); throw new InvalidOperationException("A malformed quantity was accepted: " + bad); }
             catch (WellSiteAutoPilotException) { }

@@ -376,6 +376,14 @@ public static partial class LogicModuleManifestValidator
                     "MODULE_DATA_MAX_AGE_INVALID",
                     $"Data requirement '{requirement.Id}' maximum age must be greater than zero.");
             }
+
+            // A setpoint carries no timestamp, so it is stamped when read and any age limit would always pass.
+            if (requirement.MaximumAgeSeconds is not null && requirement.RequiredCapability == AdapterReadRules.EngineeringSetpointCapability)
+            {
+                Fail(
+                    "MODULE_DATA_MAX_AGE_UNVERIFIABLE",
+                    $"Data requirement '{requirement.Id}' reads a setpoint, which has no source time, so it cannot declare a maximum age.");
+            }
         }
     }
 

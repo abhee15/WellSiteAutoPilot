@@ -43,7 +43,6 @@
       "quantity": "IdealPF",
       "access": "Current",
       "canonicalUnit": "%",
-      "maximumAgeSeconds": 900,
       "allowUncertainQuality": true,
       "valueSchema": {
         "schemaId": "authoring.in-ideal-fillage.number/v1",
@@ -62,7 +61,6 @@
       "quantity": "PODeadBand",
       "access": "Current",
       "canonicalUnit": "%",
-      "maximumAgeSeconds": 900,
       "allowUncertainQuality": true,
       "valueSchema": {
         "schemaId": "authoring.in-fillage-deadband.number/v1",
@@ -81,7 +79,6 @@
       "quantity": "VSD_SPEED_CFG_2:Sec4ScaSpd",
       "access": "Current",
       "canonicalUnit": "%",
-      "maximumAgeSeconds": 900,
       "allowUncertainQuality": true,
       "valueSchema": {
         "schemaId": "authoring.in-section-4-speed.number/v1",
@@ -100,7 +97,6 @@
       "quantity": "VSD_SPEED_CFG_2:Sec5ScaSpd",
       "access": "Current",
       "canonicalUnit": "%",
-      "maximumAgeSeconds": 900,
       "allowUncertainQuality": true,
       "valueSchema": {
         "schemaId": "authoring.in-section-5-speed.number/v1",

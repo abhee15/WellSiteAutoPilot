@@ -104,7 +104,6 @@
       "quantity": "UNICO:UMINSPM",
       "access": "Current",
       "canonicalUnit": "SPM",
-      "maximumAgeSeconds": 900,
       "allowUncertainQuality": true,
       "valueSchema": {
         "schemaId": "authoring.in-up-min-spm.number/v1",
@@ -123,7 +122,6 @@
       "quantity": "UNICO:DMINSPM",
       "access": "Current",
       "canonicalUnit": "SPM",
-      "maximumAgeSeconds": 900,
       "allowUncertainQuality": true,
       "valueSchema": {
         "schemaId": "authoring.in-down-min-spm.number/v1",
@@ -142,7 +140,6 @@
       "quantity": "UNICO:UMAXSPM",
       "access": "Current",
       "canonicalUnit": "SPM",
-      "maximumAgeSeconds": 900,
       "allowUncertainQuality": true,
       "valueSchema": {
         "schemaId": "authoring.in-up-max-spm.number/v1",
@@ -161,7 +158,6 @@
       "quantity": "UNICO:DMAXSPM",
       "access": "Current",
       "canonicalUnit": "SPM",
-      "maximumAgeSeconds": 900,
       "allowUncertainQuality": true,
       "valueSchema": {
         "schemaId": "authoring.in-down-max-spm.number/v1",
@@ -180,7 +176,6 @@
       "quantity": "UNICO:TPMPFIL",
       "access": "Current",
       "canonicalUnit": "%",
-      "maximumAgeSeconds": 900,
       "allowUncertainQuality": true,
       "valueSchema": {
         "schemaId": "authoring.in-target-fillage.number/v1",
@@ -199,7 +194,6 @@
       "quantity": "MinPFA",
       "access": "Current",
       "canonicalUnit": "%",
-      "maximumAgeSeconds": 900,
       "allowUncertainQuality": true,
       "valueSchema": {
         "schemaId": "authoring.in-min-pfa.number/v1",
