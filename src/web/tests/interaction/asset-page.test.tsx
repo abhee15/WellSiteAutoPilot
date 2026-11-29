@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { App } from '../../src/App';
+import { AssetDetail } from '../../src/views/AssetDetail';
 
 const userId = '66666666-6666-4666-8666-666666666666';
 const parentId = '77777777-7777-4777-8777-777777777771';
@@ -170,4 +171,13 @@ it('focusing on a root asset shows only that hierarchy and can be undone', async
   expect(screen.getByRole('button', { name: 'Open North Well from the hierarchy' })).toBeTruthy();
   screen.getByRole('button', { name: 'Show all assets' }).click();
   expect(await screen.findByRole('button', { name: 'Open Other Pad from the hierarchy' })).toBeTruthy();
+});
+
+it('an asset owned by a connection names the connection once and does not repeat it as a location', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => response([])));
+  const asset = { id: assetId, assetTypeId: typeId, name: 'North Well', isActive: true };
+  render(<AssetDetail asset={asset} assets={[asset]} typeName="Well" canReadRuns={false} canReadRecommendations={false}
+    onSelect={() => undefined} onClose={() => undefined} owner={{ connectionId: userId, name: 'ForeSite Production' }} />);
+  expect(await screen.findByText(/Owned by connection/)).toBeTruthy();
+  expect(screen.queryByText(/Located under|Top-level/)).toBeNull();
 });
