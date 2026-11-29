@@ -25,6 +25,7 @@ import { formatTimestamp } from '../format';
 import { t } from '../localization';
 import { hashFor } from '../routing';
 import { moduleStage, moduleVersionKey } from './moduleStage';
+import { AuthoringSamples } from './AuthoringSamples';
 import type { ModuleStage } from './moduleStage';
 
 type Manifest = { moduleId?: string; version?: string; displayName?: string; requiredAdapterKey?: string };
@@ -330,6 +331,7 @@ export function AuthoringModules() {
           </div>
         </>
       )}
+      <AuthoringSamples providerName={nameOf} />
     </section>
   );
 }

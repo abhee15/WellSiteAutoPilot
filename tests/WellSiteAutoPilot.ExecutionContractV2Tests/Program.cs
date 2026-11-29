@@ -186,6 +186,7 @@ await WellSiteAutoPilot.ExecutionContractV2Tests.RulesModuleChecks.RunAsync();
 await WellSiteAutoPilot.ExecutionContractV2Tests.PackageHostChecks.RunAsync();
 await WellSiteAutoPilot.ExecutionContractV2Tests.DeclarativePackageChecks.RunAsync(request, now);
 await WellSiteAutoPilot.ExecutionContractV2Tests.GuidedContractDraftChecks.RunAsync();
+await WellSiteAutoPilot.ExecutionContractV2Tests.GuidedModuleSampleChecks.RunAsync();
 await WellSiteAutoPilot.ExecutionContractV2Tests.ScalarRuntimeChecks.RunAsync();
 ServiceCredentialPrecedenceChecks.Run();
 if (observed.InputObservations.Count != 2 || observed.InputObservations.Any(input =>

@@ -1,0 +1,161 @@
+{
+  "manifestVersion": 2,
+  "moduleId": "lm.vsd-target-fillage",
+  "version": "1.0.0",
+  "displayName": "Target fillage - speed window (VFD)",
+  "publisher": "WellSite AutoPilot",
+  "runtime": "DotNet",
+  "executionProfile": "ScheduledOneShot",
+  "entryPoint": "contract.unset",
+  "minimumSdkVersion": "1.2.0",
+  "assetRequirements": [
+    {
+      "role": "well",
+      "minimumCount": 1,
+      "maximumCount": 1,
+      "requiredAssetTypeKey": null,
+      "requiredTraits": []
+    }
+  ],
+  "dataRequirements": [
+    {
+      "id": "in-avg-fillage",
+      "assetRole": "well",
+      "quantity": "PumpFillage",
+      "access": "History",
+      "canonicalUnit": "%",
+      "maximumAgeSeconds": 3600,
+      "allowUncertainQuality": false,
+      "valueSchema": {
+        "schemaId": "authoring.in-avg-fillage.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.history",
+      "alias": "AvgFillage",
+      "windowMinutes": 360,
+      "aggregation": "average"
+    },
+    {
+      "id": "in-avg-spm",
+      "assetRole": "well",
+      "quantity": "CurrentSPM",
+      "access": "History",
+      "canonicalUnit": "SPM",
+      "maximumAgeSeconds": 3600,
+      "allowUncertainQuality": false,
+      "valueSchema": {
+        "schemaId": "authoring.in-avg-spm.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.history",
+      "alias": "AvgSpm",
+      "windowMinutes": 360,
+      "aggregation": "average"
+    },
+    {
+      "id": "in-cycles-yest",
+      "assetRole": "well",
+      "quantity": "CyclesYesterday",
+      "access": "Current",
+      "canonicalUnit": "count",
+      "maximumAgeSeconds": 86400,
+      "allowUncertainQuality": false,
+      "valueSchema": {
+        "schemaId": "authoring.in-cycles-yest.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.current",
+      "alias": "CyclesYest",
+      "windowMinutes": null,
+      "aggregation": null
+    },
+    {
+      "id": "in-runtime-yest",
+      "assetRole": "well",
+      "quantity": "RunTimeYesterday",
+      "access": "Current",
+      "canonicalUnit": "s",
+      "maximumAgeSeconds": 86400,
+      "allowUncertainQuality": false,
+      "valueSchema": {
+        "schemaId": "authoring.in-runtime-yest.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.current",
+      "alias": "RunTimeYest",
+      "windowMinutes": null,
+      "aggregation": null
+    },
+    {
+      "id": "in-min-spm",
+      "assetRole": "well",
+      "quantity": "VFDMinSPM",
+      "access": "Current",
+      "canonicalUnit": "SPM",
+      "maximumAgeSeconds": 900,
+      "allowUncertainQuality": false,
+      "valueSchema": {
+        "schemaId": "authoring.in-min-spm.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.setpoint",
+      "alias": "MinSpm",
+      "windowMinutes": null,
+      "aggregation": null
+    },
+    {
+      "id": "in-max-spm",
+      "assetRole": "well",
+      "quantity": "VFDMaxSPM",
+      "access": "Current",
+      "canonicalUnit": "SPM",
+      "maximumAgeSeconds": 900,
+      "allowUncertainQuality": false,
+      "valueSchema": {
+        "schemaId": "authoring.in-max-spm.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.setpoint",
+      "alias": "MaxSpm",
+      "windowMinutes": null,
+      "aggregation": null
+    },
+    {
+      "id": "in-target-fillage",
+      "assetRole": "well",
+      "quantity": "IdealPF",
+      "access": "Current",
+      "canonicalUnit": "%",
+      "maximumAgeSeconds": 900,
+      "allowUncertainQuality": false,
+      "valueSchema": {
+        "schemaId": "authoring.in-target-fillage.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.setpoint",
+      "alias": "TargetFillage",
+      "windowMinutes": null,
+      "aggregation": null
+    }
+  ],
+  "commandRequirements": [],
+  "description": "Trims the VFD minimum and maximum pump speed toward a target pump fillage, one step per run, and keeps the speed window wide enough to work in.",
+  "parameterSchema": null,
+  "requiredAdapterKey": "foresite",
+  "outputRequirements": [],
+  "providerDependencies": null
+}

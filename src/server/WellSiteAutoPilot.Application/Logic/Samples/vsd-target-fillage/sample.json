@@ -1,0 +1,27 @@
+{
+  "id": "vsd-target-fillage",
+  "title": "Target fillage - speed window (VFD)",
+  "summary": "Keeps a rod-pumped well's pump fillage near its target by trimming the VFD minimum and maximum speed, one small step per run. It first checks yesterday's cycles and run time, repairs a speed window that is too narrow or below its limit, and then lowers the minimum or maximum speed depending on whether fillage and speed are above or below target.",
+  "adapterKey": "foresite",
+  "category": "Rod pump optimisation",
+  "tags": ["VFD", "pump fillage", "speed window", "rod pump"],
+  "showcases": [
+    "Averages of recent history as inputs",
+    "Adjustable settings with limits and defaults",
+    "Calculations built from inputs and settings",
+    "Ordered rules where the first match wins",
+    "Setpoint recommendations kept inside a limit",
+    "Hold and no-change outcomes with reasons",
+    "Saved scenarios that check every branch"
+  ],
+  "limitations": [
+    "It cannot write the new speeds to ForeSite yet, so it only recommends changes; it does not apply them on its own.",
+    "It does not raise or clear the minimum fillage alarm that the original raised.",
+    "The averaging window is fixed at six hours and cannot be set per well.",
+    "Yesterday's cycles and run time must always be available, even when their checks are switched off.",
+    "Switches are entered as 0 or 1 and a disabled limit as -1, because settings have no on/off or optional type yet.",
+    "It has no memory between runs, so the cycle and run time checks can lower the maximum speed on every run in a day. Schedule it once a day.",
+    "Reasons are fixed text; they do not quote the live numbers.",
+    "The default settings are examples, not values from a real well. Replace them before use."
+  ]
+}

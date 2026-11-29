@@ -1,0 +1,1372 @@
+[
+  {
+    "name": "Too many cycles, toggle on: lower max speed",
+    "values": [
+      {
+        "name": "AvgFillage",
+        "value": 80
+      },
+      {
+        "name": "AvgSpm",
+        "value": 7
+      },
+      {
+        "name": "CyclesYest",
+        "value": 8
+      },
+      {
+        "name": "RunTimeYest",
+        "value": 80000
+      },
+      {
+        "name": "MinSpm",
+        "value": 4
+      },
+      {
+        "name": "MaxSpm",
+        "value": 8
+      },
+      {
+        "name": "TargetFillage",
+        "value": 70
+      }
+    ],
+    "settings": [
+      {
+        "name": "CyclesAllowed",
+        "value": 5
+      },
+      {
+        "name": "CyclesAllowedToggle",
+        "value": 1
+      }
+    ],
+    "expectedOutcome": "REDUCE_MAX_CYCLES",
+    "expectedSetpoint": "VFDMaxSPM",
+    "expectedValue": 7.8
+  },
+  {
+    "name": "Too many cycles, toggle off: hold",
+    "values": [
+      {
+        "name": "AvgFillage",
+        "value": 80
+      },
+      {
+        "name": "AvgSpm",
+        "value": 7
+      },
+      {
+        "name": "CyclesYest",
+        "value": 8
+      },
+      {
+        "name": "RunTimeYest",
+        "value": 80000
+      },
+      {
+        "name": "MinSpm",
+        "value": 4
+      },
+      {
+        "name": "MaxSpm",
+        "value": 8
+      },
+      {
+        "name": "TargetFillage",
+        "value": 70
+      }
+    ],
+    "settings": [
+      {
+        "name": "CyclesAllowed",
+        "value": 5
+      },
+      {
+        "name": "CyclesAllowedToggle",
+        "value": 0
+      }
+    ],
+    "expectedOutcome": "HOLD_CYCLES_EXCEEDED"
+  },
+  {
+    "name": "Cycles equal to allowed: not exceeded",
+    "values": [
+      {
+        "name": "AvgFillage",
+        "value": 80
+      },
+      {
+        "name": "AvgSpm",
+        "value": 7
+      },
+      {
+        "name": "CyclesYest",
+        "value": 5
+      },
+      {
+        "name": "RunTimeYest",
+        "value": 80000
+      },
+      {
+        "name": "MinSpm",
+        "value": 4
+      },
+      {
+        "name": "MaxSpm",
+        "value": 8
+      },
+      {
+        "name": "TargetFillage",
+        "value": 70
+      }
+    ],
+    "settings": [
+      {
+        "name": "CyclesAllowed",
+        "value": 5
+      },
+      {
+        "name": "CyclesAllowedToggle",
+        "value": 1
+      }
+    ],
+    "expectedOutcome": "NO_CHANGE"
+  },
+  {
+    "name": "Cycle check disabled: many cycles ignored",
+    "values": [
+      {
+        "name": "AvgFillage",
+        "value": 80
+      },
+      {
+        "name": "AvgSpm",
+        "value": 7
+      },
+      {
+        "name": "CyclesYest",
+        "value": 99
+      },
+      {
+        "name": "RunTimeYest",
+        "value": 80000
+      },
+      {
+        "name": "MinSpm",
+        "value": 4
+      },
+      {
+        "name": "MaxSpm",
+        "value": 8
+      },
+      {
+        "name": "TargetFillage",
+        "value": 70
+      }
+    ],
+    "settings": [
+      {
+        "name": "CyclesAllowed",
+        "value": -1
+      },
+      {
+        "name": "CyclesAllowedToggle",
+        "value": 1
+      }
+    ],
+    "expectedOutcome": "NO_CHANGE"
+  },
+  {
+    "name": "Allowed 0 cycles, toggle off, 5 cycles: hold",
+    "values": [
+      {
+        "name": "AvgFillage",
+        "value": 80
+      },
+      {
+        "name": "AvgSpm",
+        "value": 7
+      },
+      {
+        "name": "CyclesYest",
+        "value": 5
+      },
+      {
+        "name": "RunTimeYest",
+        "value": 80000
+      },
+      {
+        "name": "MinSpm",
+        "value": 4
+      },
+      {
+        "name": "MaxSpm",
+        "value": 8
+      },
+      {
+        "name": "TargetFillage",
+        "value": 70
+      }
+    ],
+    "settings": [
+      {
+        "name": "CyclesAllowed",
+        "value": 0
+      },
+      {
+        "name": "CyclesAllowedToggle",
+        "value": 0
+      }
+    ],
+    "expectedOutcome": "HOLD_CYCLES_EXCEEDED"
+  },
+  {
+    "name": "Allowed 1 cycle, toggle on, 3 cycles: lower max speed",
+    "values": [
+      {
+        "name": "AvgFillage",
+        "value": 80
+      },
+      {
+        "name": "AvgSpm",
+        "value": 7
+      },
+      {
+        "name": "CyclesYest",
+        "value": 3
+      },
+      {
+        "name": "RunTimeYest",
+        "value": 80000
+      },
+      {
+        "name": "MinSpm",
+        "value": 4
+      },
+      {
+        "name": "MaxSpm",
+        "value": 8
+      },
+      {
+        "name": "TargetFillage",
+        "value": 70
+      }
+    ],
+    "settings": [
+      {
+        "name": "CyclesAllowed",
+        "value": 1
+      },
+      {
+        "name": "CyclesAllowedToggle",
+        "value": 1
+      }
+    ],
+    "expectedOutcome": "REDUCE_MAX_CYCLES",
+    "expectedSetpoint": "VFDMaxSPM",
+    "expectedValue": 7.8
+  },
+  {
+    "name": "Cycles: lower max is clamped to min plus span",
+    "values": [
+      {
+        "name": "AvgFillage",
+        "value": 80
+      },
+      {
+        "name": "AvgSpm",
+        "value": 7
+      },
+      {
+        "name": "CyclesYest",
+        "value": 8
+      },
+      {
+        "name": "RunTimeYest",
+        "value": 80000
+      },
+      {
+        "name": "MinSpm",
+        "value": 4
+      },
+      {
+        "name": "MaxSpm",
+        "value": 5.1
+      },
+      {
+        "name": "TargetFillage",
+        "value": 70
+      }
+    ],
+    "settings": [
+      {
+        "name": "CyclesAllowed",
+        "value": 5
+      },
+      {
+        "name": "CyclesAllowedToggle",
+        "value": 1
+      }
+    ],
+    "expectedOutcome": "REDUCE_MAX_CYCLES",
+    "expectedSetpoint": "VFDMaxSPM",
+    "expectedValue": 5
+  },
+  {
+    "name": "Cycles: max already at span floor, no change",
+    "values": [
+      {
+        "name": "AvgFillage",
+        "value": 80
+      },
+      {
+        "name": "AvgSpm",
+        "value": 7
+      },
+      {
+        "name": "CyclesYest",
+        "value": 8
+      },
+      {
+        "name": "RunTimeYest",
+        "value": 80000
+      },
+      {
+        "name": "MinSpm",
+        "value": 4
+      },
+      {
+        "name": "MaxSpm",
+        "value": 5
+      },
+      {
+        "name": "TargetFillage",
+        "value": 70
+      }
+    ],
+    "settings": [
+      {
+        "name": "CyclesAllowed",
+        "value": 5
+      },
+      {
+        "name": "CyclesAllowedToggle",
+        "value": 1
+      }
+    ],
+    "expectedOutcome": "REDUCE_MAX_CYCLES"
+  },
+  {
+    "name": "Too many cycles takes priority over min below limit",
+    "values": [
+      {
+        "name": "AvgFillage",
+        "value": 80
+      },
+      {
+        "name": "AvgSpm",
+        "value": 7
+      },
+      {
+        "name": "CyclesYest",
+        "value": 8
+      },
+      {
+        "name": "RunTimeYest",
+        "value": 80000
+      },
+      {
+        "name": "MinSpm",
+        "value": 2
+      },
+      {
+        "name": "MaxSpm",
+        "value": 8
+      },
+      {
+        "name": "TargetFillage",
+        "value": 70
+      }
+    ],
+    "settings": [
+      {
+        "name": "CyclesAllowed",
+        "value": 5
+      },
+      {
+        "name": "CyclesAllowedToggle",
+        "value": 1
+      }
+    ],
+    "expectedOutcome": "REDUCE_MAX_CYCLES",
+    "expectedSetpoint": "VFDMaxSPM",
+    "expectedValue": 7.8
+  },
+  {
+    "name": "Short run time, toggle on: lower max speed",
+    "values": [
+      {
+        "name": "AvgFillage",
+        "value": 80
+      },
+      {
+        "name": "AvgSpm",
+        "value": 7
+      },
+      {
+        "name": "CyclesYest",
+        "value": 2
+      },
+      {
+        "name": "RunTimeYest",
+        "value": 36000
+      },
+      {
+        "name": "MinSpm",
+        "value": 4
+      },
+      {
+        "name": "MaxSpm",
+        "value": 8
+      },
+      {
+        "name": "TargetFillage",
+        "value": 70
+      }
+    ],
+    "settings": [
+      {
+        "name": "MinRuntimeAllowed",
+        "value": 20
+      },
+      {
+        "name": "MinRuntimeToggle",
+        "value": 1
+      }
+    ],
+    "expectedOutcome": "REDUCE_MAX_RUNTIME",
+    "expectedSetpoint": "VFDMaxSPM",
+    "expectedValue": 7.8
+  },
+  {
+    "name": "Short run time, toggle off: hold",
+    "values": [
+      {
+        "name": "AvgFillage",
+        "value": 80
+      },
+      {
+        "name": "AvgSpm",
+        "value": 7
+      },
+      {
+        "name": "CyclesYest",
+        "value": 2
+      },
+      {
+        "name": "RunTimeYest",
+        "value": 36000
+      },
+      {
+        "name": "MinSpm",
+        "value": 4
+      },
+      {
+        "name": "MaxSpm",
+        "value": 8
+      },
+      {
+        "name": "TargetFillage",
+        "value": 70
+      }
+    ],
+    "settings": [
+      {
+        "name": "MinRuntimeAllowed",
+        "value": 20
+      },
+      {
+        "name": "MinRuntimeToggle",
+        "value": 0
+      }
+    ],
+    "expectedOutcome": "HOLD_RUNTIME_SHORT"
+  },
+  {
+    "name": "Run time equal to allowed: not short",
+    "values": [
+      {
+        "name": "AvgFillage",
+        "value": 80
+      },
+      {
+        "name": "AvgSpm",
+        "value": 7
+      },
+      {
+        "name": "CyclesYest",
+        "value": 2
+      },
+      {
+        "name": "RunTimeYest",
+        "value": 36000
+      },
+      {
+        "name": "MinSpm",
+        "value": 4
+      },
+      {
+        "name": "MaxSpm",
+        "value": 8
+      },
+      {
+        "name": "TargetFillage",
+        "value": 70
+      }
+    ],
+    "settings": [
+      {
+        "name": "MinRuntimeAllowed",
+        "value": 10
+      },
+      {
+        "name": "MinRuntimeToggle",
+        "value": 1
+      }
+    ],
+    "expectedOutcome": "NO_CHANGE"
+  },
+  {
+    "name": "Run time check disabled: zero run time ignored",
+    "values": [
+      {
+        "name": "AvgFillage",
+        "value": 80
+      },
+      {
+        "name": "AvgSpm",
+        "value": 7
+      },
+      {
+        "name": "CyclesYest",
+        "value": 2
+      },
+      {
+        "name": "RunTimeYest",
+        "value": 0
+      },
+      {
+        "name": "MinSpm",
+        "value": 4
+      },
+      {
+        "name": "MaxSpm",
+        "value": 8
+      },
+      {
+        "name": "TargetFillage",
+        "value": 70
+      }
+    ],
+    "settings": [
+      {
+        "name": "MinRuntimeAllowed",
+        "value": -1
+      },
+      {
+        "name": "MinRuntimeToggle",
+        "value": 1
+      }
+    ],
+    "expectedOutcome": "NO_CHANGE"
+  },
+  {
+    "name": "Run time 0.5 h, toggle on: lower max speed",
+    "values": [
+      {
+        "name": "AvgFillage",
+        "value": 80
+      },
+      {
+        "name": "AvgSpm",
+        "value": 7
+      },
+      {
+        "name": "CyclesYest",
+        "value": 2
+      },
+      {
+        "name": "RunTimeYest",
+        "value": 1800
+      },
+      {
+        "name": "MinSpm",
+        "value": 4
+      },
+      {
+        "name": "MaxSpm",
+        "value": 8
+      },
+      {
+        "name": "TargetFillage",
+        "value": 70
+      }
+    ],
+    "settings": [
+      {
+        "name": "MinRuntimeAllowed",
+        "value": 1
+      },
+      {
+        "name": "MinRuntimeToggle",
+        "value": 1
+      }
+    ],
+    "expectedOutcome": "REDUCE_MAX_RUNTIME",
+    "expectedSetpoint": "VFDMaxSPM",
+    "expectedValue": 7.8
+  },
+  {
+    "name": "Run time check: 30 against allowed 10",
+    "values": [
+      {
+        "name": "AvgFillage",
+        "value": 80
+      },
+      {
+        "name": "AvgSpm",
+        "value": 7
+      },
+      {
+        "name": "CyclesYest",
+        "value": 2
+      },
+      {
+        "name": "RunTimeYest",
+        "value": 30
+      },
+      {
+        "name": "MinSpm",
+        "value": 4
+      },
+      {
+        "name": "MaxSpm",
+        "value": 8
+      },
+      {
+        "name": "TargetFillage",
+        "value": 70
+      }
+    ],
+    "settings": [
+      {
+        "name": "MinRuntimeAllowed",
+        "value": 10
+      },
+      {
+        "name": "MinRuntimeToggle",
+        "value": 0
+      }
+    ],
+    "expectedOutcome": "HOLD_RUNTIME_SHORT"
+  },
+  {
+    "name": "Min speed below limit: raise to the limit",
+    "values": [
+      {
+        "name": "AvgFillage",
+        "value": 80
+      },
+      {
+        "name": "AvgSpm",
+        "value": 7
+      },
+      {
+        "name": "CyclesYest",
+        "value": 2
+      },
+      {
+        "name": "RunTimeYest",
+        "value": 80000
+      },
+      {
+        "name": "MinSpm",
+        "value": 2
+      },
+      {
+        "name": "MaxSpm",
+        "value": 8
+      },
+      {
+        "name": "TargetFillage",
+        "value": 70
+      }
+    ],
+    "settings": [],
+    "expectedOutcome": "FIX_MIN_SPEED",
+    "expectedSetpoint": "VFDMinSPM",
+    "expectedValue": 3
+  },
+  {
+    "name": "Min below limit takes priority over max below span",
+    "values": [
+      {
+        "name": "AvgFillage",
+        "value": 80
+      },
+      {
+        "name": "AvgSpm",
+        "value": 7
+      },
+      {
+        "name": "CyclesYest",
+        "value": 2
+      },
+      {
+        "name": "RunTimeYest",
+        "value": 80000
+      },
+      {
+        "name": "MinSpm",
+        "value": 2
+      },
+      {
+        "name": "MaxSpm",
+        "value": 2.5
+      },
+      {
+        "name": "TargetFillage",
+        "value": 70
+      }
+    ],
+    "settings": [],
+    "expectedOutcome": "FIX_MIN_SPEED",
+    "expectedSetpoint": "VFDMinSPM",
+    "expectedValue": 3
+  },
+  {
+    "name": "Max below min plus span: raise max",
+    "values": [
+      {
+        "name": "AvgFillage",
+        "value": 80
+      },
+      {
+        "name": "AvgSpm",
+        "value": 7
+      },
+      {
+        "name": "CyclesYest",
+        "value": 2
+      },
+      {
+        "name": "RunTimeYest",
+        "value": 80000
+      },
+      {
+        "name": "MinSpm",
+        "value": 4
+      },
+      {
+        "name": "MaxSpm",
+        "value": 4.5
+      },
+      {
+        "name": "TargetFillage",
+        "value": 70
+      }
+    ],
+    "settings": [],
+    "expectedOutcome": "FIX_MAX_SPEED",
+    "expectedSetpoint": "VFDMaxSPM",
+    "expectedValue": 5
+  },
+  {
+    "name": "Max left at 4.8 is repaired to min plus span",
+    "values": [
+      {
+        "name": "AvgFillage",
+        "value": 80
+      },
+      {
+        "name": "AvgSpm",
+        "value": 7
+      },
+      {
+        "name": "CyclesYest",
+        "value": 2
+      },
+      {
+        "name": "RunTimeYest",
+        "value": 80000
+      },
+      {
+        "name": "MinSpm",
+        "value": 4
+      },
+      {
+        "name": "MaxSpm",
+        "value": 4.8
+      },
+      {
+        "name": "TargetFillage",
+        "value": 70
+      }
+    ],
+    "settings": [],
+    "expectedOutcome": "FIX_MAX_SPEED",
+    "expectedSetpoint": "VFDMaxSPM",
+    "expectedValue": 5
+  },
+  {
+    "name": "Max exactly min plus span: no repair",
+    "values": [
+      {
+        "name": "AvgFillage",
+        "value": 80
+      },
+      {
+        "name": "AvgSpm",
+        "value": 6
+      },
+      {
+        "name": "CyclesYest",
+        "value": 2
+      },
+      {
+        "name": "RunTimeYest",
+        "value": 80000
+      },
+      {
+        "name": "MinSpm",
+        "value": 4
+      },
+      {
+        "name": "MaxSpm",
+        "value": 5
+      },
+      {
+        "name": "TargetFillage",
+        "value": 70
+      }
+    ],
+    "settings": [],
+    "expectedOutcome": "NO_CHANGE"
+  },
+  {
+    "name": "Low fillage, slow, min at limit: send min fillage",
+    "values": [
+      {
+        "name": "AvgFillage",
+        "value": 50
+      },
+      {
+        "name": "AvgSpm",
+        "value": 4
+      },
+      {
+        "name": "CyclesYest",
+        "value": 2
+      },
+      {
+        "name": "RunTimeYest",
+        "value": 80000
+      },
+      {
+        "name": "MinSpm",
+        "value": 3
+      },
+      {
+        "name": "MaxSpm",
+        "value": 8
+      },
+      {
+        "name": "TargetFillage",
+        "value": 70
+      }
+    ],
+    "settings": [],
+    "expectedOutcome": "MIN_FILLAGE_SETPOINT",
+    "expectedSetpoint": "MinPFA",
+    "expectedValue": 30
+  },
+  {
+    "name": "Low fillage, slow: lower min speed",
+    "values": [
+      {
+        "name": "AvgFillage",
+        "value": 50
+      },
+      {
+        "name": "AvgSpm",
+        "value": 5
+      },
+      {
+        "name": "CyclesYest",
+        "value": 2
+      },
+      {
+        "name": "RunTimeYest",
+        "value": 80000
+      },
+      {
+        "name": "MinSpm",
+        "value": 4
+      },
+      {
+        "name": "MaxSpm",
+        "value": 8
+      },
+      {
+        "name": "TargetFillage",
+        "value": 70
+      }
+    ],
+    "settings": [],
+    "expectedOutcome": "REDUCE_MIN_SPEED",
+    "expectedSetpoint": "VFDMinSPM",
+    "expectedValue": 3.9
+  },
+  {
+    "name": "Lower min speed is clamped to the limit",
+    "values": [
+      {
+        "name": "AvgFillage",
+        "value": 50
+      },
+      {
+        "name": "AvgSpm",
+        "value": 5
+      },
+      {
+        "name": "CyclesYest",
+        "value": 2
+      },
+      {
+        "name": "RunTimeYest",
+        "value": 80000
+      },
+      {
+        "name": "MinSpm",
+        "value": 3.05
+      },
+      {
+        "name": "MaxSpm",
+        "value": 8
+      },
+      {
+        "name": "TargetFillage",
+        "value": 70
+      }
+    ],
+    "settings": [],
+    "expectedOutcome": "REDUCE_MIN_SPEED",
+    "expectedSetpoint": "VFDMinSPM",
+    "expectedValue": 3
+  },
+  {
+    "name": "Min step of 1 stops at the limit",
+    "values": [
+      {
+        "name": "AvgFillage",
+        "value": 50
+      },
+      {
+        "name": "AvgSpm",
+        "value": 5
+      },
+      {
+        "name": "CyclesYest",
+        "value": 2
+      },
+      {
+        "name": "RunTimeYest",
+        "value": 80000
+      },
+      {
+        "name": "MinSpm",
+        "value": 3.5
+      },
+      {
+        "name": "MaxSpm",
+        "value": 8
+      },
+      {
+        "name": "TargetFillage",
+        "value": 70
+      }
+    ],
+    "settings": [
+      {
+        "name": "MinSpmReduceStep",
+        "value": 1
+      }
+    ],
+    "expectedOutcome": "REDUCE_MIN_SPEED",
+    "expectedSetpoint": "VFDMinSPM",
+    "expectedValue": 3
+  },
+  {
+    "name": "Low fillage, speed at target: lower max speed",
+    "values": [
+      {
+        "name": "AvgFillage",
+        "value": 50
+      },
+      {
+        "name": "AvgSpm",
+        "value": 6
+      },
+      {
+        "name": "CyclesYest",
+        "value": 2
+      },
+      {
+        "name": "RunTimeYest",
+        "value": 80000
+      },
+      {
+        "name": "MinSpm",
+        "value": 4
+      },
+      {
+        "name": "MaxSpm",
+        "value": 8
+      },
+      {
+        "name": "TargetFillage",
+        "value": 70
+      }
+    ],
+    "settings": [],
+    "expectedOutcome": "REDUCE_MAX_SPEED",
+    "expectedSetpoint": "VFDMaxSPM",
+    "expectedValue": 7.8
+  },
+  {
+    "name": "Low fillage, fast: max clamped to min plus span",
+    "values": [
+      {
+        "name": "AvgFillage",
+        "value": 50
+      },
+      {
+        "name": "AvgSpm",
+        "value": 5
+      },
+      {
+        "name": "CyclesYest",
+        "value": 2
+      },
+      {
+        "name": "RunTimeYest",
+        "value": 80000
+      },
+      {
+        "name": "MinSpm",
+        "value": 4
+      },
+      {
+        "name": "MaxSpm",
+        "value": 5.1
+      },
+      {
+        "name": "TargetFillage",
+        "value": 70
+      }
+    ],
+    "settings": [],
+    "expectedOutcome": "REDUCE_MAX_SPEED",
+    "expectedSetpoint": "VFDMaxSPM",
+    "expectedValue": 5
+  },
+  {
+    "name": "Low fillage, fast: max at span floor, no change",
+    "values": [
+      {
+        "name": "AvgFillage",
+        "value": 50
+      },
+      {
+        "name": "AvgSpm",
+        "value": 5
+      },
+      {
+        "name": "CyclesYest",
+        "value": 2
+      },
+      {
+        "name": "RunTimeYest",
+        "value": 80000
+      },
+      {
+        "name": "MinSpm",
+        "value": 4
+      },
+      {
+        "name": "MaxSpm",
+        "value": 5
+      },
+      {
+        "name": "TargetFillage",
+        "value": 70
+      }
+    ],
+    "settings": [],
+    "expectedOutcome": "MAX_AT_SPAN_LIMIT"
+  },
+  {
+    "name": "High fillage, slow: lower max speed",
+    "values": [
+      {
+        "name": "AvgFillage",
+        "value": 80
+      },
+      {
+        "name": "AvgSpm",
+        "value": 5
+      },
+      {
+        "name": "CyclesYest",
+        "value": 2
+      },
+      {
+        "name": "RunTimeYest",
+        "value": 80000
+      },
+      {
+        "name": "MinSpm",
+        "value": 4
+      },
+      {
+        "name": "MaxSpm",
+        "value": 8
+      },
+      {
+        "name": "TargetFillage",
+        "value": 70
+      }
+    ],
+    "settings": [],
+    "expectedOutcome": "REDUCE_MAX_SPEED_HIGH_FILLAGE",
+    "expectedSetpoint": "VFDMaxSPM",
+    "expectedValue": 7.8
+  },
+  {
+    "name": "Fillage at target, slow: lower max speed",
+    "values": [
+      {
+        "name": "AvgFillage",
+        "value": 70
+      },
+      {
+        "name": "AvgSpm",
+        "value": 5
+      },
+      {
+        "name": "CyclesYest",
+        "value": 2
+      },
+      {
+        "name": "RunTimeYest",
+        "value": 80000
+      },
+      {
+        "name": "MinSpm",
+        "value": 4
+      },
+      {
+        "name": "MaxSpm",
+        "value": 8
+      },
+      {
+        "name": "TargetFillage",
+        "value": 70
+      }
+    ],
+    "settings": [],
+    "expectedOutcome": "REDUCE_MAX_SPEED_HIGH_FILLAGE",
+    "expectedSetpoint": "VFDMaxSPM",
+    "expectedValue": 7.8
+  },
+  {
+    "name": "High fillage, slow: max clamped to min plus span",
+    "values": [
+      {
+        "name": "AvgFillage",
+        "value": 80
+      },
+      {
+        "name": "AvgSpm",
+        "value": 4.2
+      },
+      {
+        "name": "CyclesYest",
+        "value": 2
+      },
+      {
+        "name": "RunTimeYest",
+        "value": 80000
+      },
+      {
+        "name": "MinSpm",
+        "value": 4
+      },
+      {
+        "name": "MaxSpm",
+        "value": 5.1
+      },
+      {
+        "name": "TargetFillage",
+        "value": 70
+      }
+    ],
+    "settings": [],
+    "expectedOutcome": "REDUCE_MAX_SPEED_HIGH_FILLAGE",
+    "expectedSetpoint": "VFDMaxSPM",
+    "expectedValue": 5
+  },
+  {
+    "name": "High fillage, slow: max at span floor, no change",
+    "values": [
+      {
+        "name": "AvgFillage",
+        "value": 80
+      },
+      {
+        "name": "AvgSpm",
+        "value": 4.2
+      },
+      {
+        "name": "CyclesYest",
+        "value": 2
+      },
+      {
+        "name": "RunTimeYest",
+        "value": 80000
+      },
+      {
+        "name": "MinSpm",
+        "value": 4
+      },
+      {
+        "name": "MaxSpm",
+        "value": 5
+      },
+      {
+        "name": "TargetFillage",
+        "value": 70
+      }
+    ],
+    "settings": [],
+    "expectedOutcome": "MAX_AT_SPAN_LIMIT"
+  },
+  {
+    "name": "High fillage, fast: no change",
+    "values": [
+      {
+        "name": "AvgFillage",
+        "value": 80
+      },
+      {
+        "name": "AvgSpm",
+        "value": 7
+      },
+      {
+        "name": "CyclesYest",
+        "value": 2
+      },
+      {
+        "name": "RunTimeYest",
+        "value": 80000
+      },
+      {
+        "name": "MinSpm",
+        "value": 4
+      },
+      {
+        "name": "MaxSpm",
+        "value": 8
+      },
+      {
+        "name": "TargetFillage",
+        "value": 70
+      }
+    ],
+    "settings": [],
+    "expectedOutcome": "NO_CHANGE"
+  },
+  {
+    "name": "Fillage and speed at target: no change",
+    "values": [
+      {
+        "name": "AvgFillage",
+        "value": 70
+      },
+      {
+        "name": "AvgSpm",
+        "value": 6
+      },
+      {
+        "name": "CyclesYest",
+        "value": 2
+      },
+      {
+        "name": "RunTimeYest",
+        "value": 80000
+      },
+      {
+        "name": "MinSpm",
+        "value": 4
+      },
+      {
+        "name": "MaxSpm",
+        "value": 8
+      },
+      {
+        "name": "TargetFillage",
+        "value": 70
+      }
+    ],
+    "settings": [],
+    "expectedOutcome": "NO_CHANGE"
+  },
+  {
+    "name": "Target speed rounds half up (6.005 to 6.01)",
+    "values": [
+      {
+        "name": "AvgFillage",
+        "value": 80
+      },
+      {
+        "name": "AvgSpm",
+        "value": 6
+      },
+      {
+        "name": "CyclesYest",
+        "value": 2
+      },
+      {
+        "name": "RunTimeYest",
+        "value": 80000
+      },
+      {
+        "name": "MinSpm",
+        "value": 4
+      },
+      {
+        "name": "MaxSpm",
+        "value": 8.01
+      },
+      {
+        "name": "TargetFillage",
+        "value": 70
+      }
+    ],
+    "settings": [],
+    "expectedOutcome": "REDUCE_MAX_SPEED_HIGH_FILLAGE",
+    "expectedSetpoint": "VFDMaxSPM",
+    "expectedValue": 7.81
+  }
+]

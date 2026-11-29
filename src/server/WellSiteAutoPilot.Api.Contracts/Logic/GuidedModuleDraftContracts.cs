@@ -24,6 +24,10 @@ public sealed record GuidedProviderResponse(string AdapterKey, string DisplayNam
 
 public sealed record GuidedExternalSourceResponse(string Key, string DisplayName);
 
+/// <summary>A catalogue entry for a working example module. Starting one makes a new draft from it.</summary>
+public sealed record GuidedModuleSampleResponse(string Id, string Title, string Summary, string AdapterKey, string Category,
+    IReadOnlyList<string> Tags, IReadOnlyList<string> Showcases, IReadOnlyList<string> Limitations);
+
 public sealed record GuidedPressureReadingRequest(decimal? CasingPsi, decimal? TubingPsi);
 
 public sealed record PreviewGuidedModuleDraftRequest(int ExpectedRevision, decimal? Value, string ParametersJson, GuidedPressureReadingRequest? Pressure = null);

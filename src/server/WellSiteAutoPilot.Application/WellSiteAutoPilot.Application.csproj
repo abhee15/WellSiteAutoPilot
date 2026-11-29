@@ -3,6 +3,9 @@
     <PackageReference Include="NJsonSchema" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Logic\Samples\**\*.json" LogicalName="Samples/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../WellSiteAutoPilot.Domain/WellSiteAutoPilot.Domain.csproj" />
     <ProjectReference Include="../../platform/WellSiteAutoPilot.Failures/WellSiteAutoPilot.Failures.csproj" />
     <ProjectReference Include="../../modules/WellSiteAutoPilot.ModuleSdk/WellSiteAutoPilot.ModuleSdk.csproj" />
