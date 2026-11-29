@@ -1,0 +1,29 @@
+[
+  {
+    "name": "Setpoints differ: all three are proposed together",
+    "values": [{ "name": "HiLimNow", "value": 21000 }, { "name": "PoLoadNow", "value": 33 }, { "name": "MinSpmNow", "value": 1 }],
+    "settings": [],
+    "expectedOutcome": "APPLY_BASIC_SETPOINTS",
+    "expectedGroup": { "HiLim": 22000, "POLoadSP": 35, "VFDMinSPM": 2 }
+  },
+  {
+    "name": "One setpoint differs: only that one is changed",
+    "values": [{ "name": "HiLimNow", "value": 22000 }, { "name": "PoLoadNow", "value": 35 }, { "name": "MinSpmNow", "value": 3 }],
+    "settings": [],
+    "expectedOutcome": "APPLY_BASIC_SETPOINTS",
+    "expectedGroup": { "VFDMinSPM": 2 }
+  },
+  {
+    "name": "All three already at their targets",
+    "values": [{ "name": "HiLimNow", "value": 22000 }, { "name": "PoLoadNow", "value": 35 }, { "name": "MinSpmNow", "value": 2 }],
+    "settings": [],
+    "expectedOutcome": "SETPOINTS_ALREADY_SET"
+  },
+  {
+    "name": "Targets set to the top of their ranges",
+    "values": [{ "name": "HiLimNow", "value": 22000 }, { "name": "PoLoadNow", "value": 35 }, { "name": "MinSpmNow", "value": 2 }],
+    "settings": [{ "name": "HiLimTarget", "value": 24000 }, { "name": "PoLoadTarget", "value": 40 }, { "name": "MinSpmTarget", "value": 5 }],
+    "expectedOutcome": "APPLY_BASIC_SETPOINTS",
+    "expectedGroup": { "HiLim": 24000, "POLoadSP": 40, "VFDMinSPM": 5 }
+  }
+]
