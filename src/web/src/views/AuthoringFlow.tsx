@@ -29,6 +29,7 @@ import { hashFor } from '../routing';
 import { loadAdapterOperations } from './adapterOperations';
 import { CalculationsEditor, RulesEditor } from './AuthoringLogic';
 import { AuditsEditor, RunStateEditor } from './AuthoringRunState';
+import { CardHead } from './AuthoringCard';
 import { GuidedLivePreview } from './GuidedLivePreview';
 import { TestsEditor, parseScenarios, type Scenario } from './AuthoringTests';
 import { ParametersEditor, hasParameterProblems } from './AuthoringParameters';
@@ -535,81 +536,82 @@ export function AuthoringFlow({ draftId, initialProvider }: { draftId?: string; 
                 </button>
               ))}
             </nav>
-            <fieldset className="authoring-workbench-editor" disabled={approved}>
-              {selected === 'parameters' && (
-                <ParametersEditor rules={rules} takenNames={inputNames} onChange={editRules} />
+            <div className="authoring-workbench-main">
+              <fieldset className="authoring-workbench-editor" disabled={approved}>
+                {selected === 'parameters' && (
+                  <ParametersEditor rules={rules} takenNames={inputNames} onChange={editRules} />
+                )}
+                {selected === 'calculations' && (
+                  <CalculationsEditor rules={rules} inputNames={inputNames} onChange={editRules} />
+                )}
+                {selected === 'tests' && (
+                  <TestsEditor
+                    draftId={draft?.id ?? null}
+                    revision={draft?.revision ?? null}
+                    saved={!dirty}
+                    inputs={inputs.map(rulesInputOf)}
+                    rules={rules}
+                    scenarios={scenarios}
+                    onAddScenario={(scenario) => editScenarios((previous) => [...previous, scenario])}
+                    onRemoveScenario={(index) => editScenarios((previous) => previous.filter((_, at) => at !== index))}
+                    onChangeExpected={(index, expectedOutcome) =>
+                      editScenarios((previous) =>
+                        previous.map((item, at) => (at === index ? { ...item, expectedOutcome } : item)),
+                      )
+                    }
+                  />
+                )}
+                {selected === 'audits' && <AuditsEditor rules={rules} inputNames={inputNames} onChange={editRules} />}
+                {selected === 'state' && <RunStateEditor rules={rules} onChange={editRules} />}
+                {selected === 'rules' && (
+                  <RulesEditor rules={rules} inputNames={inputNames} commands={commands} onChange={editRules} />
+                )}
+                {selected === 'inputs' && (
+                  <InputsEditor
+                    providerKey={providerKey}
+                    externalSources={provider?.externalSources ?? []}
+                    manifest={manifest}
+                    hints={hints}
+                    onEdit={edit}
+                    onHint={changeHint}
+                  />
+                )}
+              </fieldset>
+              {selected === 'tests' && draft && !dirty && rules.rules.length > 0 && (
+                <Section title={t('flow.liveTitle')} hint={t('flow.liveReadOnly')}>
+                  {scenariosChanged ? (
+                    <Notice tone="info" announce={false}>
+                      {t('flow.liveNeedsSaved')}
+                    </Notice>
+                  ) : (
+                    <GuidedLivePreview
+                      draftId={draft.id ?? ''}
+                      revision={draft.revision ?? 0}
+                      inputs={inputs.map((input) => ({
+                        id: text(input.id),
+                        quantity: text(input.quantity),
+                        name: inputName(input),
+                      }))}
+                      onSaveScenario={(scenario) =>
+                        editScenarios((previous) => [
+                          ...previous,
+                          {
+                            ...scenario,
+                            name:
+                              scenario.name +
+                              (previous.some((item) => item.name === scenario.name)
+                                ? ' (' + (previous.length + 1) + ')'
+                                : ''),
+                          },
+                        ])
+                      }
+                    />
+                  )}
+                </Section>
               )}
-              {selected === 'calculations' && (
-                <CalculationsEditor rules={rules} inputNames={inputNames} onChange={editRules} />
-              )}
-              {selected === 'tests' && (
-                <TestsEditor
-                  draftId={draft?.id ?? null}
-                  revision={draft?.revision ?? null}
-                  saved={!dirty}
-                  inputs={inputs.map(rulesInputOf)}
-                  rules={rules}
-                  scenarios={scenarios}
-                  onAddScenario={(scenario) => editScenarios((previous) => [...previous, scenario])}
-                  onRemoveScenario={(index) => editScenarios((previous) => previous.filter((_, at) => at !== index))}
-                  onChangeExpected={(index, expectedOutcome) =>
-                    editScenarios((previous) =>
-                      previous.map((item, at) => (at === index ? { ...item, expectedOutcome } : item)),
-                    )
-                  }
-                />
-              )}
-              {selected === 'audits' && <AuditsEditor rules={rules} inputNames={inputNames} onChange={editRules} />}
-              {selected === 'state' && <RunStateEditor rules={rules} onChange={editRules} />}
-              {selected === 'rules' && (
-                <RulesEditor rules={rules} inputNames={inputNames} commands={commands} onChange={editRules} />
-              )}
-              {selected === 'inputs' && (
-                <InputsEditor
-                  providerKey={providerKey}
-                  externalSources={provider?.externalSources ?? []}
-                  manifest={manifest}
-                  hints={hints}
-                  onEdit={edit}
-                  onHint={changeHint}
-                />
-              )}
-            </fieldset>
+            </div>
           </>
         )}
-        <aside className="authoring-live-pane" aria-label={t('flow.liveTitle')}>
-          <Section title={t('flow.liveTitle')} hint={t('flow.liveReadOnly')}>
-            {draft && !dirty && !scenariosChanged && rules.rules.length > 0 ? (
-              <GuidedLivePreview
-                draftId={draft.id ?? ''}
-                revision={draft.revision ?? 0}
-                inputs={inputs.map((input) => ({
-                  id: text(input.id),
-                  quantity: text(input.quantity),
-                  name: inputName(input),
-                }))}
-                onSaveScenario={(scenario) => {
-                  editScenarios((previous) => [
-                    ...previous,
-                    {
-                      ...scenario,
-                      name:
-                        scenario.name +
-                        (previous.some((item) => item.name === scenario.name)
-                          ? ' (' + (previous.length + 1) + ')'
-                          : ''),
-                    },
-                  ]);
-                  setSelected('tests');
-                }}
-              />
-            ) : (
-              <Notice tone="info" announce={false}>
-                {t('flow.liveNeedsSaved')}
-              </Notice>
-            )}
-          </Section>
-        </aside>
       </div>
     </div>
   );
@@ -692,47 +694,38 @@ function InputsEditor({
             const id = text(input.id);
             return (
               <li key={id} className="authoring-flow-input">
-                <div className="authoring-card-head">
-                  <span className="authoring-tag">{t('flow.tagWellData')}</span>
-                  <strong>{inputName(input)}</strong>
-                  <span className="authoring-card-unit">
-                    {input.requiredCapability === historyCapability
+                <CardHead
+                  tag={t('flow.tagWellData')}
+                  name={inputName(input)}
+                  meta={[
+                    input.requiredCapability === historyCapability
                       ? input.windowMinutes == null
                         ? t(aggregationLabels[text(input.aggregation) as HistoryAggregation])
                         : t('flow.historySummary', {
                             aggregation: t(aggregationLabels[text(input.aggregation) as HistoryAggregation]),
                             minutes: String(input.windowMinutes),
                           })
-                      : t(sourceLabels[sourceOf(input.requiredCapability)])}
-                  </span>
-                  {text(input.alias) && <span className="authoring-card-unit">{text(input.quantity)}</span>}
-                  {Array.isArray(input.values) && (
-                    <span className="authoring-card-unit">
-                      {t('flow.inputChoices', { values: (input.values as string[]).join(', ') })}
-                    </span>
-                  )}
-                  {text(input.windowMinutesFrom) && (
-                    <span className="authoring-card-unit">
-                      {t('flow.inputWindowFrom', { name: text(input.windowMinutesFrom) })}
-                    </span>
-                  )}
-                  {text(input.where) && (
-                    <span className="authoring-card-unit">{t('flow.inputFilter', { filter: text(input.where) })}</span>
-                  )}
-                  {text(input.canonicalUnit) && (
-                    <span className="authoring-card-unit">{text(input.canonicalUnit)}</span>
-                  )}
-                  <ActionButton
-                    label={t('flow.removeInput')}
-                    icon={Trash2}
-                    iconOnly
-                    variant="quiet"
-                    onClick={() => {
-                      onEdit(removeInput(manifest, id));
-                      onHint(id, null);
-                    }}
-                  />
-                </div>
+                      : t(sourceLabels[sourceOf(input.requiredCapability)]),
+                    text(input.alias) && text(input.quantity),
+                    Array.isArray(input.values) &&
+                      t('flow.inputChoices', { values: (input.values as string[]).join(', ') }),
+                    text(input.windowMinutesFrom) && t('flow.inputWindowFrom', { name: text(input.windowMinutesFrom) }),
+                    text(input.where) && t('flow.inputFilter', { filter: text(input.where) }),
+                    text(input.canonicalUnit),
+                  ]}
+                  actions={
+                    <ActionButton
+                      label={t('flow.removeInput')}
+                      icon={Trash2}
+                      iconOnly
+                      variant="quiet"
+                      onClick={() => {
+                        onEdit(removeInput(manifest, id));
+                        onHint(id, null);
+                      }}
+                    />
+                  }
+                />
                 <div className="authoring-card-body">
                   <NumberField
                     label={t('flow.maximumAge')}

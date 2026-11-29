@@ -2,6 +2,7 @@ import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { ActionButton } from '../components/ActionButton';
 import { AddByName, AlarmFields } from './AuthoringLogic';
+import { CardHead } from './AuthoringCard';
 import { SelectField, TextField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
 import { Section } from '../components/Section';
@@ -89,18 +90,20 @@ export function AuditsEditor({
         <ul className="authoring-flow-inputs">
           {audits.map((item, index) => (
             <li key={index} className="authoring-flow-input">
-              <div className="authoring-card-head">
-                <span className="authoring-tag">{t('flow.tagAudit')}</span>
-                <strong>{item.id}</strong>
-                {item.expected && <span className="authoring-card-unit">{'= ' + item.expected}</span>}
-                <ActionButton
-                  label={t('flow.removeAudit')}
-                  icon={Trash2}
-                  iconOnly
-                  variant="quiet"
-                  onClick={() => onChange(removeAudit(rules, index))}
-                />
-              </div>
+              <CardHead
+                tag={t('flow.tagAudit')}
+                name={item.id}
+                meta={[item.expected && '= ' + item.expected]}
+                actions={
+                  <ActionButton
+                    label={t('flow.removeAudit')}
+                    icon={Trash2}
+                    iconOnly
+                    variant="quiet"
+                    onClick={() => onChange(removeAudit(rules, index))}
+                  />
+                }
+              />
               <div className="authoring-card-body">
                 <ListField
                   label={t('flow.auditElements')}
@@ -179,17 +182,19 @@ export function RunStateEditor({ rules, onChange }: { rules: RulesModel; onChang
         <ul className="authoring-flow-inputs">
           {state.map((item, index) => (
             <li key={index} className="authoring-flow-input">
-              <div className="authoring-card-head">
-                <span className="authoring-tag">{t('flow.tagState')}</span>
-                <strong>{item.name}</strong>
-                <ActionButton
-                  label={t('flow.removeState')}
-                  icon={Trash2}
-                  iconOnly
-                  variant="quiet"
-                  onClick={() => onChange(removeState(rules, index))}
-                />
-              </div>
+              <CardHead
+                tag={t('flow.tagState')}
+                name={item.name}
+                actions={
+                  <ActionButton
+                    label={t('flow.removeState')}
+                    icon={Trash2}
+                    iconOnly
+                    variant="quiet"
+                    onClick={() => onChange(removeState(rules, index))}
+                  />
+                }
+              />
               <div className="authoring-card-body">
                 <SelectField
                   label={t('flow.stateKind')}
@@ -214,10 +219,10 @@ export function RunStateEditor({ rules, onChange }: { rules: RulesModel; onChang
       />
       <ListField
         label={t('flow.clearAlarms')}
+        helper={t('execution.alarmIntentsNotSent')}
         value={rules.clearAlarms ?? []}
         onChange={(ids) => onChange(setClearAlarms(rules, ids))}
       />
-      <p className="authoring-result-line">{t('execution.alarmIntentsNotSent')}</p>
     </Section>
   );
 }

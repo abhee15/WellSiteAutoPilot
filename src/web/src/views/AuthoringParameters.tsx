@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { ActionButton } from '../components/ActionButton';
+import { CardHead } from './AuthoringCard';
 import { CheckboxField, NumberField, SelectField, TextField } from '../components/FormFields';
 import { Section } from '../components/Section';
 import { t } from '../localization';
@@ -61,20 +62,20 @@ export function ParametersEditor({
             const problem = problems.get(index);
             return (
               <li key={index} className="authoring-flow-input">
-                <div className="authoring-card-head">
-                  <span className="authoring-tag">{t('flow.tagSetting')}</span>
-                  <strong>{item.id || t('flow.unnamed')}</strong>
-                  {item.default !== null && (
-                    <span className="authoring-card-unit">{item.default + (item.unit ? ' ' + item.unit : '')}</span>
-                  )}
-                  <ActionButton
-                    label={t('flow.removeParameter')}
-                    icon={Trash2}
-                    iconOnly
-                    variant="quiet"
-                    onClick={() => onChange(removeParameter(rules, index))}
-                  />
-                </div>
+                <CardHead
+                  tag={t('flow.tagSetting')}
+                  name={item.id || t('flow.unnamed')}
+                  meta={[item.default !== null && item.default + (item.unit ? ' ' + item.unit : '')]}
+                  actions={
+                    <ActionButton
+                      label={t('flow.removeParameter')}
+                      icon={Trash2}
+                      iconOnly
+                      variant="quiet"
+                      onClick={() => onChange(removeParameter(rules, index))}
+                    />
+                  }
+                />
                 <div className="authoring-card-body">
                   <TextField
                     label={t('flow.parameterName')}
