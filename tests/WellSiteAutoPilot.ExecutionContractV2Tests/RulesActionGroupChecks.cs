@@ -97,6 +97,9 @@ internal static class RulesActionGroupChecks
         Reject(Retune.Replace("\"outcomeCode\": \"HOLD_SPEED_WINDOW\"", "\"outcomeCode\": \"hold\"", StringComparison.Ordinal), Inputs, "RULES_OUTCOME_INVALID");
         Reject(Retune.Replace("\"id\": \"MinWindow\"", "\"id\": \"Min Window\"", StringComparison.Ordinal), Inputs, "RULES_ID_INVALID");
 
+        Expect(RulesDefinition.Parse(Retune.Replace(" \"recommend\": null,", "", StringComparison.Ordinal)).Rules[0].Group is not null,
+            "A group rule must parse without an explicit recommend.");
+
         var single = RulesDefinition.Parse(Retune);
         var oneMember = single with { Rules = [single.Rules[0] with { Group = single.Rules[0].Group! with { Members = [single.Rules[0].Group!.Members[0]] } }] };
         Expect(RulesEngine.Validate(oneMember, Inputs).Any(issue => issue.Code == "RULES_GROUP_SIZE"), "A group needs at least two setpoints.");
