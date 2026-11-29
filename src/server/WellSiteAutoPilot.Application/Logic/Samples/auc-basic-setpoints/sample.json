@@ -15,7 +15,7 @@
   ],
   "limitations": [
     "The script picks random values (high load limit 20000 to 24000 lb, pumpoff load 30 to 40%, VFD minimum SPM 0 to 5). A module must be repeatable, so these are settings with those ranges as their bounds, defaulting to 22000, 35 and 2.",
-    "The script's three random reference parameters and its run log are not reproduced: the reason text on each proposal is the record of why.",
+    "The scripts' reference parameters (three random numbers in one, the module's own inputs doubled in the other) and their run log are not reproduced: the reason text on each proposal is the record of why, and a calculation is the place for a derived number.",
     "The script labels VFDMinSPM in Hz and may write it without its unit. This module reads and proposes it in SPM like the other samples; if the controller reports another unit the read fails rather than guesses.",
     "The script writes in Autonomous mode only and otherwise just saves. Here the run mode is the control gate's: it recommends until the gate is enabled for the well, and real controller writes stay off.",
     "The script saves the run and its setpoints back to the ForeSite autonomous control record. This module cannot yet write that record back.",
