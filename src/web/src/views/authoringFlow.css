@@ -252,6 +252,10 @@
   gap: var(--space-12) var(--space-16);
 }
 
+.authoring-card-body-wide {
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--layout-field-min) * 1.5), 1fr));
+}
+
 .authoring-card-body > .ui-field:has(.ui-field-message) {
   grid-column: span 2;
 }
