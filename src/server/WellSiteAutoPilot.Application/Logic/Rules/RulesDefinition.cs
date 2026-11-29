@@ -60,7 +60,7 @@ public sealed record RulesRule(
     string Reason,
     string OutcomeCode,
     string? Title,
-    RulesRecommendation? Recommend,
+    RulesRecommendation? Recommend = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReasonCode = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RulesAlarm? Alarm = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? Set = null,

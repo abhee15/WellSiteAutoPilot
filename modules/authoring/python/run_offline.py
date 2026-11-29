@@ -41,11 +41,13 @@ def evaluate(context: dict, manifest: dict) -> dict:
                 code = "EXECUTION_INPUT_STALE"
             if code:
                 return {"outcomeCode": code, "failureCode": code, "engineeringResults": [],
-                        "recommendations": [], "controlIntents": [], "stateUpdates": {}}
+                        "recommendations": [], "controlIntents": [], "stateUpdates": {},
+                        "alarmIntents": None, "actionGroups": None}
         return result
     except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
         return {"outcomeCode": "CONTEXT_INVALID", "failureCode": "CONTEXT_INVALID", "engineeringResults": [],
-                "recommendations": [], "controlIntents": [], "stateUpdates": {}}
+                "recommendations": [], "controlIntents": [], "stateUpdates": {},
+                "alarmIntents": None, "actionGroups": None}
 
 def run(path: Path, manifest_path: Path | None = None) -> tuple[dict, int]:
     if path.stat().st_size > 262144:
