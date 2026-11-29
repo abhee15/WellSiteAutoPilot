@@ -136,7 +136,7 @@ guided_content = {"manifestJson":json.dumps(guided_manifest), "definition":{"par
     "outcomeCode":"LOW_FILLAGE","title":"Low fillage","detail":"Review pump fillage."}}
 request("POST", "/guided-module-drafts", GROUP_ONLY, guided_content, expected=403)
 providers = request("GET", "/guided-module-drafts/providers", OPERATOR)
-assert [item["adapterKey"] for item in providers] == ["cygnet", "foresite", "simulator"] and providers[0]["currentValuesOnly"] and providers[2]["currentValuesOnly"], providers
+assert [item["adapterKey"] for item in providers] == ["cygnet", "foresite", "simulator"] and not providers[0]["currentValuesOnly"] and providers[2]["currentValuesOnly"], providers
 assert [source["key"] for source in providers[1]["externalSources"]] == ["wami"] and providers[0]["externalSources"] == [], providers
 request("GET", "/guided-module-drafts/providers", GROUP_ONLY, expected=403)
 for bad_key in (None, "nonesuch"):
