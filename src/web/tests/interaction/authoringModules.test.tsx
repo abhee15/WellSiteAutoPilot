@@ -4,8 +4,10 @@ import {
   deleteGuidedModuleDraft,
   listGuidedModuleDrafts,
   listGuidedModuleProviders,
+  listGuidedModuleSamples,
   listLogicModules,
   listPendingGuidedModuleSubmissions,
+  startGuidedModuleSample,
 } from '../../src/api/generated/v1/sdk.gen';
 import { AuthoringModules } from '../../src/views/AuthoringModules';
 import { moduleStage } from '../../src/views/moduleStage';
@@ -14,8 +16,10 @@ vi.mock('../../src/api/generated/v1/sdk.gen', () => ({
   deleteGuidedModuleDraft: vi.fn(),
   listGuidedModuleDrafts: vi.fn(),
   listGuidedModuleProviders: vi.fn(),
+  listGuidedModuleSamples: vi.fn(),
   listLogicModules: vi.fn(),
   listPendingGuidedModuleSubmissions: vi.fn(),
+  startGuidedModuleSample: vi.fn(),
 }));
 
 const draft = (id: string, name: string, provider: string, extra: object = {}) => ({
@@ -36,6 +40,7 @@ const draft = (id: string, name: string, provider: string, extra: object = {}) =
 afterEach(cleanup);
 
 beforeEach(() => {
+  vi.mocked(listGuidedModuleSamples).mockResolvedValue({ data: [] } as never);
   vi.mocked(listGuidedModuleProviders).mockResolvedValue({
     data: [
       { adapterKey: 'foresite', displayName: 'ForeSite' },
@@ -130,6 +135,49 @@ test('explains how to start when there are no modules', async () => {
   render(<AuthoringModules />);
   expect(await screen.findByText(/Create your first module/)).toBeTruthy();
   expect(screen.getByRole('link', { name: 'New module' })).toBeTruthy();
+});
+
+test('offers each sample with what it shows and cannot do, and starting one opens the new draft', async () => {
+  vi.mocked(listGuidedModuleDrafts).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listGuidedModuleSamples).mockResolvedValue({
+    data: [
+      {
+        id: 'vsd-target-fillage',
+        title: 'Target fillage - speed window (VFD)',
+        summary: 'Keeps fillage near target.',
+        adapterKey: 'foresite',
+        category: 'Rod pump optimisation',
+        tags: [],
+        showcases: ['Ordered rules where the first match wins'],
+        limitations: ['It cannot write the new speeds to ForeSite yet.'],
+      },
+    ],
+  } as never);
+  vi.mocked(startGuidedModuleSample).mockResolvedValue({ data: { id: 'new-draft' } } as never);
+  render(<AuthoringModules />);
+  const table = await screen.findByRole('table', { name: 'Start from a sample' });
+  expect(table.textContent).toContain('Keeps fillage near target.');
+  expect(table.textContent).toContain('ForeSite');
+  expect(screen.getByText('Ordered rules where the first match wins')).toBeTruthy();
+  expect(screen.getByText('It cannot write the new speeds to ForeSite yet.')).toBeTruthy();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Use the sample Target fillage - speed window (VFD)' }));
+  await waitFor(() => expect(window.location.hash).toBe('#authoring/draft%3Anew-draft'));
+  expect(startGuidedModuleSample).toHaveBeenCalledWith({ path: { sampleId: 'vsd-target-fillage' } });
+});
+
+test('says so and stays on the list when a sample cannot be started', async () => {
+  vi.mocked(listGuidedModuleDrafts).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listGuidedModuleSamples).mockResolvedValue({
+    data: [{ id: 's1', title: 'Sample one', summary: 'One.', adapterKey: 'foresite', showcases: [], limitations: [] }],
+  } as never);
+  vi.mocked(startGuidedModuleSample).mockResolvedValue({ error: { status: 400 } } as never);
+  window.location.hash = '#authoring';
+  render(<AuthoringModules />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Use the sample Sample one' }));
+  expect(await screen.findByText('The sample could not be started. Try again.')).toBeTruthy();
+  expect(window.location.hash).toBe('#authoring');
+  expect((screen.getByRole('button', { name: 'Use the sample Sample one' }) as HTMLButtonElement).disabled).toBe(false);
 });
 
 test('a stage is never guessed when the other lists could not be read', () => {

@@ -35,6 +35,7 @@ vi.mock('../../src/api/generated/v1/sdk.gen', () => ({
   listConnectionAdapters: vi.fn().mockResolvedValue({ data: [] }),
   listGuidedModuleDrafts: vi.fn(),
   listGuidedModuleProviders: vi.fn(),
+  listGuidedModuleSamples: vi.fn().mockResolvedValue({ data: [] }),
   listLogicModules: vi.fn(),
   listPendingGuidedModuleSubmissions: vi.fn(),
   previewGuidedModuleInputHistory: vi.fn(),

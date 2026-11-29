@@ -35,6 +35,23 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
         return draft;
     }
 
+    /// <summary>Makes a new draft from a catalogue sample. Each start gets its own module id, so a sample can be started twice.</summary>
+    public async Task<GuidedModuleDraft> StartSampleAsync(string sampleId, AccessSubject subject, SecurityActorContext actor,
+        CancellationToken cancellationToken = default)
+    {
+        var sample = GuidedModuleSamples.Find(sampleId);
+        LogicModuleManifest manifest;
+        using (var source = new MemoryStream(global::System.Text.Encoding.UTF8.GetBytes(sample.ManifestJson)))
+            manifest = await LogicModuleManifestReader.ReadDraftAsync(source, cancellationToken);
+        var unique = manifest with
+        {
+            ModuleId = manifest.ModuleId + "-" + Guid.NewGuid().ToString("N")[..6],
+            EntryPoint = GuidedContractDraft.UnsetEntryPoint
+        };
+        return await CreateAsync(new GuidedModuleDraftContent(unique, RulesJson: sample.RulesJson, ScenariosJson: sample.ScenariosJson),
+            subject, actor, cancellationToken);
+    }
+
     public async Task<DeclarativeThresholdEvidence> PreviewAsync(Guid id, int expectedRevision, decimal? value,
         string parametersJson, AccessSubject subject, GuidedPressureReading? pressure = null,
         CancellationToken cancellationToken = default)

@@ -1273,6 +1273,19 @@ v1.MapGet("/guided-module-drafts/providers",
     .WithName("ListGuidedModuleProviders").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
     .Produces<GuidedProviderResponse[]>();
 
+v1.MapGet("/guided-module-samples",
+    () => GuidedModuleSamples.List().Select(item => new GuidedModuleSampleResponse(item.Info.Id, item.Info.Title, item.Info.Summary,
+        item.Info.AdapterKey, item.Info.Category, item.Info.Tags, item.Info.Showcases, item.Info.Limitations)).ToArray())
+    .WithName("ListGuidedModuleSamples").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
+    .Produces<GuidedModuleSampleResponse[]>();
+
+v1.MapPost("/guided-module-samples/{sampleId}/start",
+    async (string sampleId, GuidedModuleDraftService drafts, RequestAccessContext access, HttpContext context,
+        CancellationToken cancellationToken) =>
+        ToGuidedDraft(await drafts.StartSampleAsync(sampleId, access.Subject, access.CreateActor(context), cancellationToken)))
+    .WithName("StartGuidedModuleSample").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
+    .Produces<GuidedModuleDraftResponse>();
+
 v1.MapPost("/guided-module-drafts",
     async (SaveGuidedModuleDraftRequest request, GuidedModuleDraftService drafts, RequestAccessContext access,
         HttpContext context, CancellationToken cancellationToken) =>
