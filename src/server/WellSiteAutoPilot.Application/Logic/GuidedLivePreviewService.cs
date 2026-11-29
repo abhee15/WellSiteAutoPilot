@@ -87,6 +87,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         var values = new Dictionary<string, decimal>(StringComparer.Ordinal);
         var asOf = clock.GetUtcNow();
         var texts = new Dictionary<string, string>(StringComparer.Ordinal);
+        var emptyHistory = new List<string>();
         string? failure = null;
         foreach (var input in manifest.DataRequirements)
         {
@@ -124,6 +125,11 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
             {
                 // An optional input with no value is left out of the run.
             }
+            catch (WellSiteAutoPilotException exception) when (input.Access == "History" && exception.Code == "EXECUTION_INPUT_HISTORY_EMPTY")
+            {
+                // A run holds on a required window with no samples; the preview shows that hold, not a failed read.
+                emptyHistory.Add(input.Name);
+            }
             catch (WellSiteAutoPilotException exception) when (exception.Kind is FailureKind.Validation or
                 FailureKind.DependencyUnavailable or FailureKind.DependencyTimeout)
             {
@@ -133,7 +139,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
 
         await RequireCurrentDraftSourceAsync(draftId, expectedRevision, assetId, subject, initial, cancellationToken);
         var result = failure is null
-            ? await drafts.PreviewRulesAsync(draftId, expectedRevision, values, new Dictionary<string, decimal>(), subject, texts, null, cancellationToken)
+            ? await drafts.PreviewRulesAsync(draftId, expectedRevision, values, new Dictionary<string, decimal>(), subject, texts, null, emptyHistory, cancellationToken)
             : null;
         return new(result, failure, readings);
     }

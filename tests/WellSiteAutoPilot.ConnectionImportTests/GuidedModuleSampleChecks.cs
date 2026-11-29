@@ -92,6 +92,17 @@ internal static class GuidedModuleSampleChecks
                 if (preview.OutcomeCode != item.ExpectedOutcome)
                     throw new InvalidOperationException(id + ": '" + item.Name + "' differs in the rules preview.");
             }
+
+            // A live read whose required History window held no samples holds the run instead of failing the preview.
+            if (stored.Content.Manifest.DataRequirements.FirstOrDefault(input => input.Access == "History" && input.IsRequired) is { } window)
+            {
+                var named = saved.Zip(cases).First(pair => pair.Second.PreviousState is null).Second;
+                var without = named.Values.Where(pair => pair.Key != window.Name).ToDictionary(pair => pair.Key, pair => pair.Value);
+                var held = await service.PreviewRulesAsync(stored.Id, stored.Revision, without, named.Settings, subject,
+                    textSettings: named.TextSettings, emptyHistory: [window.Name]);
+                if (held.OutcomeCode != RulesEngine.HistoryWindowEmpty)
+                    throw new InvalidOperationException(id + ": an empty required history window must hold the preview.");
+            }
         }
 
         try
