@@ -58,6 +58,9 @@ var mapped = CygNetAdapter.ReadConnection(new Dictionary<string, string?>
     { ["domain"] = "1", ["siteService"] = "A.B", ["pointMap"] = "motoramps=MTRAMPS|A; PumpFillage=RRLPFILCUR|%" }, out _);
 Expect(mapped?.PointMap is { Count: 2 } map && map["MotorAmps"] == new CygNetPointMapping("MTRAMPS", "A") && map["PumpFillage"].Udc == "RRLPFILCUR",
     "point mapping is parsed per connection");
+Expect(CygNetAdapter.ReadConnection(new Dictionary<string, string?>
+    { ["domain"] = "1", ["siteService"] = "A.B", ["pointMap"] = "MotorTemperature=MTRTEMP|F;RodLoad=RRLMXLDDLY|lb" }, out _)?.PointMap is { Count: 2 },
+    "shared surveillance quantities beyond the starter set can be mapped");
 foreach (var bad in new[] { "Bogus=X|A", "MotorAmps=X", "MotorAmps=X Y|A", "MotorAmps=X|A;MotorAmps=Y|A", "MotorAmps=X|" })
     Expect(CygNetAdapter.ReadConnection(new Dictionary<string, string?> { ["domain"] = "1", ["siteService"] = "A.B", ["pointMap"] = bad }, out var why) is null && why is not null,
         "bad point mapping is refused: " + bad);
@@ -122,8 +125,8 @@ var tag = "CYG_DEMO.UIS::WELL_001";
 var fillage = await CygNetAdapter.ReadCurrentAsync(sim, connection, tag, "PumpFillage");
 Expect(fillage.Value == 82.5m && fillage.Unit == "%" && fillage.Quality == "Good" && fillage.Source == StubCygNetClient.Source &&
        fillage.TimestampUtc == clock.GetUtcNow().AddSeconds(-5), "healthy fillage read");
-foreach (var quantity in AdapterReadRules.CygNetQuantities)
-    Expect((await CygNetAdapter.ReadCurrentAsync(sim, connection, tag, quantity)).Value is not null, "every declared quantity reads: " + quantity);
+foreach (var quantity in new[] { "PumpFillage", "CasingPressure", "TubingPressure", "MotorAmps", "RodLoad" })
+    Expect((await CygNetAdapter.ReadCurrentAsync(sim, connection, tag, quantity)).Value is not null, "every stub-served quantity reads: " + quantity);
 var stale = await CygNetAdapter.ReadCurrentAsync(sim, connection, "CYG_DEMO.UIS::WELL_005", "PumpFillage");
 Expect(stale.Quality == "Uncertain" && stale.TimestampUtc == clock.GetUtcNow().AddSeconds(-600), "stale uncertain read keeps its quality and time");
 await ExpectCode("CYGNET_QUANTITY_UNSUPPORTED", () => CygNetAdapter.ReadCurrentAsync(sim, connection, tag, "SurfaceCards"));
@@ -228,7 +231,7 @@ var defaultGap = await CygNetAdapter.CheckAsync(new MissingPointClient(sim, "Mot
 Expect(defaultGap.Outcome == AdapterTestOutcomes.Healthy && defaultGap.Message.Contains("MotorAmps point not found", StringComparison.Ordinal),
     "a default point missing on the sample is reported but not an error");
 var unmappedCheck = await CygNetAdapter.CheckAsync(new UnmappedClient(sim, "MotorAmps"), connection, Account, clock, CancellationToken.None);
-Expect(unmappedCheck.Message.Contains("MotorAmps not mapped", StringComparison.Ordinal), "an unmapped quantity is named");
+Expect(unmappedCheck.Message.Contains("other quantities have no point mapped", StringComparison.Ordinal), "unmapped quantities are summarised: " + unmappedCheck.Message);
 
 // (5) Bounded calls: a hung CygNet holds a few slots, then calls fail fast
 var gate = new CygNetCallGate(slots: 2);

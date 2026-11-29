@@ -137,11 +137,12 @@ public static class AdapterReadRules
         "PumpFillage", "TargetPumpFillage", "CurrentSPM", "CasingPressure", "TubingPressure"
     };
 
-    /// <summary>Quantities CygNet connections can serve. Which point (UDC) backs each is the Gateway's decision.</summary>
-    public static readonly IReadOnlySet<string> CygNetQuantities = new HashSet<string>(StringComparer.Ordinal)
-    {
-        "PumpFillage", "CasingPressure", "TubingPressure", "MotorAmps", "RodLoad"
-    };
+    /// <summary>
+    /// Quantities CygNet connections can serve: the platform's shared surveillance vocabulary plus RodLoad, so one module can run
+    /// against either provider. Which point (UDC) backs each is the connection's point map; a quantity with no point is refused at read.
+    /// </summary>
+    public static readonly IReadOnlySet<string> CygNetQuantities =
+        new HashSet<string>(ForeSiteSurveillanceCatalogue.Quantities.Append("RodLoad"), StringComparer.Ordinal);
 
     private static readonly AdapterReadRule[] Rules =
     [
