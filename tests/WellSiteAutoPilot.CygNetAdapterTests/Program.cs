@@ -17,6 +17,8 @@ await AlarmProbeChecks.RejectInvalidScopeAsync();
 HistoryValueChecks.Run();
 await HistoryChecks.RunAsync();
 await PointCatalogChecks.RunAsync();
+UnitChecks.Run();
+await ReadBudgetChecks.RunAsync();
 const string Account = @"CORP\svc-wsa";
 var clock = new FixedClock(new DateTimeOffset(2026, 3, 1, 12, 0, 0, TimeSpan.Zero));
 var sim = new StubCygNetClient(clock);

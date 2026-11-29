@@ -39,7 +39,7 @@ public sealed class StubCygNetClient(TimeProvider? clock = null, StubCygNetProfi
         ["CasingPressure"] = new(casing, "psi", AgeSeconds: age),
         ["TubingPressure"] = new(tubing, "psi", AgeSeconds: age),
         ["MotorAmps"] = new(amps, "A", AgeSeconds: age),
-        ["RodLoad"] = new(rod, "lbf", AgeSeconds: age)
+        ["RodLoad"] = new(rod, "lb", AgeSeconds: age)
     };
 
     private static readonly Dictionary<string, Dictionary<string, Point>> Points = new(StringComparer.OrdinalIgnoreCase)

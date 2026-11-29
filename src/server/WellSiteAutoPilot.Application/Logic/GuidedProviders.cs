@@ -4,8 +4,11 @@ using WellSiteAutoPilot.Integration.Contracts.Providers;
 namespace WellSiteAutoPilot.Application.Logic;
 
 /// <summary>A provider an author can write a module for. The list comes from what the Server can actually read, not from connections.</summary>
-public sealed record GuidedProviderOption(string AdapterKey, string DisplayName, bool CurrentValuesOnly,
-    IReadOnlyList<GuidedExternalSource> ExternalSources);
+public sealed record GuidedProviderOption(string AdapterKey, string DisplayName, IReadOnlyList<GuidedExternalSource> ExternalSources)
+{
+    /// <summary>Derived from the provider's read rule, so what authoring offers cannot drift from what the Server serves.</summary>
+    public bool CurrentValuesOnly => AdapterReadRules.Find(AdapterKey)!.CurrentValuesOnly;
+}
 
 /// <summary>A source other than the primary provider that one input can be marked as read from.</summary>
 public sealed record GuidedExternalSource(string Key, string DisplayName);
@@ -16,10 +19,10 @@ public static class GuidedProviders
     public static IReadOnlyList<GuidedProviderOption> List() =>
     [
         // WAMI's model file comes from the ForeSite well, so only ForeSite modules can name it.
-        new(AdapterReadRules.ForeSiteKey, "ForeSite", CurrentValuesOnly: false, [new("wami", "WAMI")]),
-        new(AdapterReadRules.CygNetKey, "CygNet", CurrentValuesOnly: true, []),
+        new(AdapterReadRules.ForeSiteKey,         "ForeSite", [new("wami", "WAMI")]),
+                new(AdapterReadRules.CygNetKey, "CygNet", []),
         // The only provider that publishes commands, so the one a rule can send a setpoint change through.
-        new(AdapterReadRules.SimulatorKey, "Provider simulator", CurrentValuesOnly: true, [])
+        new(AdapterReadRules.SimulatorKey, "Provider simulator", [])
     ];
 
     /// <summary>The external sources a module written for this provider may use; none for an unknown provider.</summary>

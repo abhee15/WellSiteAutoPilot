@@ -55,7 +55,7 @@ public sealed partial class CygNetApiClient
                     }
                 }
                 return CygNetHistoryValues.ProjectReverse(request, mapping.Unit, mapping.Udc, Entries(), cancellationToken: cancellationToken);
-            }, cancellationToken, TimeSpan.FromSeconds(10));
+            }, cancellationToken, CygNetAdapter.NativeCallBackstop);
         }
         catch (OperationCanceledException) { throw; }
         catch (CygNetReadException) { throw; }
