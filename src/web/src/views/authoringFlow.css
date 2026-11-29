@@ -76,6 +76,11 @@
   grid-column: 2;
 }
 
+.authoring-code-pane {
+  min-width: 0;
+  grid-column: 1 / 3;
+}
+
 @media (width > 75em) {
   .authoring-workbench-body {
     grid-template-columns: var(--layout-column-min) minmax(0, 1fr) minmax(

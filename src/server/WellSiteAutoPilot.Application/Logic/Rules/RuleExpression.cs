@@ -46,13 +46,16 @@ public sealed class RuleExpressionException(string code, string message, int pos
 
 public abstract record RuleNode;
 
+/// <summary>An operator an expression may use, with a plain-words explanation.</summary>
+public sealed record RuleOperator(string Symbol, string Summary);
+
 public sealed record RuleLiteral(RuleValue Value) : RuleNode;
 
 public sealed record RuleReference(string Name, int Position) : RuleNode;
 
-public sealed record RuleUnary(string Operator, RuleNode Operand) : RuleNode;
+public sealed record RuleUnary(string Operator, RuleNode Operand, int Position = -1) : RuleNode;
 
-public sealed record RuleBinary(string Operator, RuleNode Left, RuleNode Right) : RuleNode;
+public sealed record RuleBinary(string Operator, RuleNode Left, RuleNode Right, int Position = -1) : RuleNode;
 
 public sealed record RuleCall(string Name, IReadOnlyList<RuleNode> Arguments, int Position) : RuleNode;
 
@@ -78,6 +81,48 @@ public static class RuleExpressionParser
         var node = parser.ParseOr(0);
         parser.ExpectEnd();
         return node;
+    }
+
+    /// <summary>The operators the parser accepts, tightest binding last, for editors to offer and explain.</summary>
+    public static IReadOnlyList<RuleOperator> Operators { get; } =
+    [
+        new("or", "True when either side is true. Also written ||."),
+        new("and", "True when both sides are true. Also written &&."),
+        new("not", "Turns true into false and false into true. Also written !."),
+        new("<", "True when the left number is below the right."),
+        new("<=", "True when the left number is below or equal to the right."),
+        new(">", "True when the left number is above the right."),
+        new(">=", "True when the left number is above or equal to the right."),
+        new("==", "True when both sides are equal."),
+        new("!=", "True when the sides differ."),
+        new("+", "Adds two numbers."),
+        new("-", "Subtracts two numbers, or negates one."),
+        new("*", "Multiplies two numbers."),
+        new("/", "Divides two numbers.")
+    ];
+
+    /// <summary>Where the token that starts at a position ends, so an editor can mark exactly what an error points at.</summary>
+    public static int TokenEnd(string text, int position)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var end = position + 1;
+        if (position >= 0 && position < text.Length && text[position] == '"')
+            return text.IndexOf('"', position + 1) is var close and >= 0 ? close + 1 : text.Length;
+        try
+        {
+            foreach (var token in Tokenize(text))
+            {
+                if (token.Position != position) continue;
+                end = position + token.Text.Length;
+                break;
+            }
+        }
+        catch (RuleExpressionException)
+        {
+            // The text cannot be split into tokens, so the error itself is the one character it points at.
+        }
+
+        return Math.Clamp(end, position, text.Length);
     }
 
     /// <summary>The names an expression reads, in the order they first appear.</summary>
@@ -213,8 +258,9 @@ public static class RuleExpressionParser
             var left = ParseAnd(depth + 1);
             while (IsWord("or") || IsSymbol("||"))
             {
+                var position = Current.Position;
                 _index++;
-                left = Count(new RuleBinary("or", left, ParseAnd(depth + 1)));
+                left = Count(new RuleBinary("or", left, ParseAnd(depth + 1), position));
             }
 
             return left;
@@ -226,8 +272,9 @@ public static class RuleExpressionParser
             var left = ParseNot(depth + 1);
             while (IsWord("and") || IsSymbol("&&"))
             {
+                var position = Current.Position;
                 _index++;
-                left = Count(new RuleBinary("and", left, ParseNot(depth + 1)));
+                left = Count(new RuleBinary("and", left, ParseNot(depth + 1), position));
             }
 
             return left;
@@ -238,8 +285,9 @@ public static class RuleExpressionParser
             CheckDepth(depth);
             if (IsWord("not") || IsSymbol("!"))
             {
+                var position = Current.Position;
                 _index++;
-                return Count(new RuleUnary("not", ParseNot(depth + 1)));
+                return Count(new RuleUnary("not", ParseNot(depth + 1), position));
             }
 
             return ParseComparison(depth + 1);
@@ -252,12 +300,13 @@ public static class RuleExpressionParser
             if (Current.Kind == TokenKind.Symbol && Current.Text is "<" or "<=" or ">" or ">=" or "==" or "!=")
             {
                 var op = Current.Text;
+                var position = Current.Position;
                 _index++;
                 var right = ParseAdditive(depth + 1);
                 if (Current.Kind == TokenKind.Symbol && Current.Text is "<" or "<=" or ">" or ">=" or "==" or "!=")
                     throw new RuleExpressionException("RULE_EXPRESSION_SYNTAX",
                         "Compare two values at a time; combine comparisons with and / or.", Current.Position);
-                return Count(new RuleBinary(op, left, right));
+                return Count(new RuleBinary(op, left, right, position));
             }
 
             return left;
@@ -270,8 +319,9 @@ public static class RuleExpressionParser
             while (IsSymbol("+") || IsSymbol("-"))
             {
                 var op = Current.Text;
+                var position = Current.Position;
                 _index++;
-                left = Count(new RuleBinary(op, left, ParseMultiplicative(depth + 1)));
+                left = Count(new RuleBinary(op, left, ParseMultiplicative(depth + 1), position));
             }
 
             return left;
@@ -284,8 +334,9 @@ public static class RuleExpressionParser
             while (IsSymbol("*") || IsSymbol("/"))
             {
                 var op = Current.Text;
+                var position = Current.Position;
                 _index++;
-                left = Count(new RuleBinary(op, left, ParseUnary(depth + 1)));
+                left = Count(new RuleBinary(op, left, ParseUnary(depth + 1), position));
             }
 
             return left;
@@ -296,8 +347,9 @@ public static class RuleExpressionParser
             CheckDepth(depth);
             if (IsSymbol("-"))
             {
+                var position = Current.Position;
                 _index++;
-                return Count(new RuleUnary("-", ParseUnary(depth + 1)));
+                return Count(new RuleUnary("-", ParseUnary(depth + 1), position));
             }
 
             return ParsePrimary(depth + 1);

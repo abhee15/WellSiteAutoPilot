@@ -145,6 +145,14 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
             : GuidedContractDraft.ValidateAsync(content.Manifest, cancellationToken);
     }
 
+    /// <summary>Checks rules text the author is still typing and says where each problem is. Nothing is saved.</summary>
+    public async Task<Rules.RulesDiagnosticsResult> ValidateRulesAsync(Guid id, string? rulesJson,
+        IReadOnlyList<Rules.RulesInput> inputs, AccessSubject subject, CancellationToken cancellationToken = default)
+    {
+        await GetAsync(id, subject, cancellationToken);
+        return Rules.RulesDiagnostics.Analyze(rulesJson, inputs);
+    }
+
     /// <summary>Runs the draft's rules against values the author types. Nothing is read from a well and nothing is saved.</summary>
     public async Task<Rules.RulesRunResult> PreviewRulesAsync(Guid id, int expectedRevision,
         IReadOnlyDictionary<string, decimal> values, IReadOnlyDictionary<string, decimal> settings,
