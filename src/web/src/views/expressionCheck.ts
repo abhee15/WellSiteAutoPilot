@@ -36,6 +36,8 @@ const functionArity: Record<string, [number, number]> = {
   avg: [1, 8],
   abs: [1, 1],
   round: [1, 2],
+  ceil: [1, 2],
+  floor: [1, 2],
   clamp: [3, 3],
   if: [3, 3],
 };
@@ -265,10 +267,22 @@ class Checker {
     return fn === 'hasprevious' ? 'boolean' : kind;
   }
 
+  /** hasValue(Name) takes one input or setting name, not an expression. */
+  private valueCall(name: Token): ExpressionKind {
+    const argument = this.current;
+    if (argument.type !== 'name') return fail('arguments', name.position, 'hasvalue|1');
+    this.index++;
+    if (!this.isSymbol(')')) fail('call', this.current.position);
+    this.index++;
+    if (!this.known.has(argument.text)) fail('unknownName', argument.position, argument.text);
+    return 'boolean';
+  }
+
   private call(name: Token): ExpressionKind {
     this.index++;
     const fn = name.text.toLowerCase();
     if (fn === 'previous' || fn === 'hasprevious') return this.stateCall(name, fn);
+    if (fn === 'hasvalue') return this.valueCall(name);
     const kinds: ExpressionKind[] = [];
     if (!this.isSymbol(')')) {
       kinds.push(this.or());
