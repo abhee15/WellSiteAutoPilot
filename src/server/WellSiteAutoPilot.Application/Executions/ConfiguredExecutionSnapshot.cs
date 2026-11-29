@@ -60,7 +60,7 @@ public static class ConfiguredExecutionSnapshot
                     requirement.MaximumAgeSeconds,
                     requirement.AllowUncertainQuality,
                     binding.ProviderMappingJson, requirement.RequiredCapability, requirement.ValueSchema?.SchemaId,
-                    requirement.WindowMinutes, requirement.Aggregation);
+                    requirement.WindowMinutes, requirement.Aggregation, requirement.MinimumSamples, requirement.MinimumCoveragePercent);
             })
             .ToArray();
 

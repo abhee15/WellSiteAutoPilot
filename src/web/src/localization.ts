@@ -302,6 +302,9 @@ export const englishMessages = {
   'execution.inputOutcome': 'Input outcome',
   'execution.retrieved': 'Retrieved at',
   'execution.unverifiedScan': 'Unverified scan time; measurement freshness is unknown',
+  'execution.historyWindow': 'History window',
+  'execution.historyCoverage': '{count} samples covering {covered} of {window} min',
+  'execution.historyExcluded': '{count} bad-quality samples left out',
   'sourceChanges.heading': 'Source changes',
   'sourceChanges.diagnostic':
     'Check the source and review potential configuration impacts. This review does not update assets or block execution.',

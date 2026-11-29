@@ -26,7 +26,9 @@ internal static class HistoryInputChecks
         {
             input with { WindowMinutes = 4 }, input with { WindowMinutes = 10081 }, input with { WindowMinutes = null },
             input with { Aggregation = "median" }, input with { Aggregation = null },
-            input with { Access = "Current" }, input with { Access = "Current", WindowMinutes = null }
+            input with { Access = "Current" }, input with { Access = "Current", WindowMinutes = null },
+            input with { MinimumSamples = 0 }, input with { MinimumCoveragePercent = 101 },
+            input with { Access = "Current", WindowMinutes = null, Aggregation = null, MinimumSamples = 3 }
         })
         {
             try { LogicModuleManifestValidator.Validate(manifest with { DataRequirements = [invalid] }); }
@@ -63,23 +65,85 @@ internal static class HistoryInputChecks
         var (start, end) = HistoryAggregation.Window(Now.AddMilliseconds(750), 60);
         if (end != Now || start != Now.AddHours(-1)) throw new InvalidOperationException("The history window is not whole-second and ends now.");
 
-        var samples = new[] { Sample(10, 3, "Unknown"), Sample(30, 1, "Unknown"), Sample(20, 2, "Unknown") };
-        Expect(samples, "last", 30m, "%");
+        var samples = new[] { Sample(20, 10, "Unknown"), Sample(10, 50, "Unknown"), Sample(30, 40, "Unknown") };
+        Expect(samples, "last", 20m, "%");
         Expect(samples, "min", 10m, "%");
         Expect(samples, "max", 30m, "%");
-        Expect(samples, "average", 20m, "%");
+        Expect(samples, "average", 24m, "%");
         Expect(samples, "sum", 60m, "%");
         Expect(samples, "count", 3m, "count");
         var reduced = HistoryAggregation.Reduce(Window(samples), "PumpFillage", "last", Now);
-        if (reduced.TimestampUtc != Now.AddMinutes(-1) || reduced.Quality != "Uncertain")
+        if (reduced.TimestampUtc != Now.AddMinutes(-10) || reduced.Quality != "Uncertain")
             throw new InvalidOperationException("The reduced value must carry the newest sample time and the weakest quality.");
+        if (reduced.History != new HistoryProvenance(Now.AddHours(-1), Now, 3, 0, 3000, Now.AddMinutes(-50), Now.AddMinutes(-10)))
+            throw new InvalidOperationException("The reduced value must report its window, sample count and coverage.");
+        if (HistoryAggregation.Reduce(Window(samples.Select(sample => sample with { Quality = "Good" }).ToArray()),
+                "PumpFillage", "last", Now).Quality != "Good")
+            throw new InvalidOperationException("A window of good samples must stay Good.");
         Reject(Window([]), "EXECUTION_INPUT_HISTORY_EMPTY");
         Reject(Window(samples) with { Truncated = true }, "EXECUTION_INPUT_HISTORY_TRUNCATED");
         Reject(Window([.. samples, Sample(1, 4, "Good") with { Unit = "psi" }]), "EXECUTION_INPUT_UNIT_MISMATCH");
-        if (HistoryAggregation.Reduce(Window([Sample(1, 1, "Good"), Sample(2, 2, "Bad")]), "PumpFillage", "last", Now).Quality != "Bad")
-            throw new InvalidOperationException("A bad sample must not be averaged into a usable quality.");
+
+        Reject(Window([samples[0], samples[1]]), "EXECUTION_INPUT_HISTORY_SPARSE");
+        Reject(Window([Sample(1, 5, "Good"), Sample(2, 4, "Good"), Sample(3, 3, "Good")]), "EXECUTION_INPUT_HISTORY_COVERAGE_LOW");
+        Reject(Window(samples), "EXECUTION_INPUT_HISTORY_SPARSE", minimumSamples: 4);
+        Reject(Window(samples), "EXECUTION_INPUT_HISTORY_COVERAGE_LOW", minimumCoveragePercent: 90);
+        if (HistoryAggregation.Reduce(Window([samples[0], samples[1]]), "PumpFillage", "max", Now, minimumSamples: 2).Value != 20m)
+            throw new InvalidOperationException("A declared lower sample minimum was not honoured.");
+
+        var withBad = new[] { Sample(10, 50, "Good"), Sample(999, 45, "Bad"), Sample(30, 40, "Good"), Sample(20, 10, "Good") };
+        var filtered = HistoryAggregation.Reduce(Window(withBad), "PumpFillage", "max", Now);
+        if (filtered.Value != 30m || filtered.Quality != "Good" || filtered.History!.SampleCount != 3 || filtered.History.ExcludedSampleCount != 1)
+            throw new InvalidOperationException("A bad sample must be left out of the value and counted.");
+        Reject(Window([Sample(10, 50, "Good"), Sample(20, 40, "Bad"), Sample(30, 30, "Bad")]), "EXECUTION_INPUT_HISTORY_SPARSE");
+
+        var irregular = new[] { Sample(100, 50, "Good"), Sample(0, 10, "Good"), Sample(0, 9, "Good") };
+        if (HistoryAggregation.Reduce(Window(irregular), "PumpFillage", "average", Now).Value is not { } weighted || Math.Round(weighted, 4) != 80m)
+            throw new InvalidOperationException("The average must weight each value by how long it held, not count samples.");
+        var shuffled = HistoryAggregation.Reduce(Window([irregular[2], irregular[0], irregular[1]]), "PumpFillage", "average", Now);
+        if (shuffled.Value != HistoryAggregation.Reduce(Window(irregular), "PumpFillage", "average", Now).Value)
+            throw new InvalidOperationException("Reducing the same window twice must give the same value regardless of sample order.");
+
+        PagingChecks();
+        if (HistoryAggregation.IsValidDeclaration(60, "average", 0) || HistoryAggregation.IsValidDeclaration(60, "average", null, 101) ||
+            HistoryAggregation.IsValidDeclaration(60, "average", HistoryPaging.MaximumSamples + 1) ||
+            !HistoryAggregation.IsValidDeclaration(60, "average", 5, 80))
+            throw new InvalidOperationException("The history minimums are not validated as declared.");
         Console.WriteLine("History input contract and aggregation checks passed.");
     }
+
+    private static void PagingChecks()
+    {
+        var request = new HistoricalReadRequest("1", "PumpFillage", Now.AddHours(-1), Now);
+        var starts = new List<DateTimeOffset>();
+        var all = Enumerable.Range(0, 6).Select(index => Sample(index, 55 - index * 5, "Good")).ToArray();
+        var merged = HistoryPaging.ReadAsync(request, page =>
+        {
+            starts.Add(page.StartUtc);
+            var take = all.Where(sample => sample.TimestampUtc >= page.StartUtc).Take(2).ToArray();
+            var more = all.Count(sample => sample.TimestampUtc >= page.StartUtc) > 2;
+            return Task.FromResult(Window(take) with
+            {
+                StartUtc = page.StartUtc, Truncated = more, NextStartUtc = more ? take[^1].TimestampUtc.AddSeconds(1) : null
+            });
+        }).GetAwaiter().GetResult();
+        if (merged.Samples.Count != 6 || merged.Truncated || merged.StartUtc != request.StartUtc || starts.Count != 3 ||
+            merged.Samples.Select(sample => sample.TimestampUtc).Distinct().Count() != 6)
+            throw new InvalidOperationException("Pages were not followed to a complete, duplicate-free window.");
+
+        var endless = HistoryPaging.ReadAsync(request, page => Task.FromResult(Window([Sample(1, 55, "Good")]) with
+            { StartUtc = page.StartUtc, Truncated = true, NextStartUtc = page.StartUtc.AddSeconds(1) })).GetAwaiter().GetResult();
+        if (!endless.Truncated || endless.Samples.Count != HistoryPaging.MaximumPages)
+            throw new InvalidOperationException("The page cap must stop paging and report the window as truncated.");
+
+        var stuck = HistoryPaging.ReadAsync(request, page => Task.FromResult(Window([Sample(1, 55, "Good")]) with
+            { StartUtc = page.StartUtc, Truncated = true, NextStartUtc = page.StartUtc })).GetAwaiter().GetResult();
+        var noCursor = HistoryPaging.ReadAsync(request, page => Task.FromResult(Window([Sample(1, 55, "Good")]) with
+            { StartUtc = page.StartUtc, Truncated = true })).GetAwaiter().GetResult();
+        if (!stuck.Truncated || stuck.Samples.Count != 1 || !noCursor.Truncated || noCursor.Samples.Count != 1)
+            throw new InvalidOperationException("A truncated page without a forward cursor must end paging as truncated.");
+    }
+
 
     private static EngineeringValue Sample(decimal value, int minutesAgo, string quality) =>
         new("PumpFillage", value, "%", Now.AddMinutes(-minutesAgo), quality, "test");
@@ -94,9 +158,9 @@ internal static class HistoryInputChecks
             throw new InvalidOperationException("History aggregation " + aggregation + " returned " + result.Value + " " + result.Unit);
     }
 
-    private static void Reject(HistoricalReadResult window, string code)
+    private static void Reject(HistoricalReadResult window, string code, int? minimumSamples = null, int? minimumCoveragePercent = null)
     {
-        try { HistoryAggregation.Reduce(window, "PumpFillage", "last", Now); }
+        try { HistoryAggregation.Reduce(window, "PumpFillage", "last", Now, minimumSamples, minimumCoveragePercent); }
         catch (WellSiteAutoPilotException failure) when (failure.Code == code) { return; }
         throw new InvalidOperationException("The window was not refused with " + code);
     }

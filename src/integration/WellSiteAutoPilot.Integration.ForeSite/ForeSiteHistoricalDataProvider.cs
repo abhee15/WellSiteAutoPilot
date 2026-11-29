@@ -75,11 +75,12 @@ public sealed class ForeSiteHistoricalDataProvider(ForeSiteSession session) : IB
                 // The recorded trend contract has no quality field. Do not invent Good.
                 samples.Add(new(request.Quantity, value * scale, unit, time.ToUniversalTime(), "Unknown", "foresite:trends", retrieved, "HistorianSample"));
             }
-            var ordered = samples.OrderBy(sample => sample.TimestampUtc).Take(request.MaximumSamples).ToArray();
-            var truncated = samples.Count > ordered.Length;
+            var ordered = samples.OrderBy(sample => sample.TimestampUtc).ToArray();
+            var (page, next) = Page(ordered, request.MaximumSamples);
+            var truncated = page.Length < ordered.Length;
             var result = new HistoricalReadResult(request.Quantity, "foresite:trends", Text(item, "PointUDC"), "Raw",
-                request.StartUtc.ToUniversalTime(), request.EndUtc.ToUniversalTime(), ordered, truncated,
-                truncated ? ["SOURCE_QUALITY_UNAVAILABLE", "SAMPLE_LIMIT_REACHED"] : ["SOURCE_QUALITY_UNAVAILABLE"]);
+                request.StartUtc.ToUniversalTime(), request.EndUtc.ToUniversalTime(), page, truncated,
+                truncated ? ["SOURCE_QUALITY_UNAVAILABLE", "SAMPLE_LIMIT_REACHED"] : ["SOURCE_QUALITY_UNAVAILABLE"], next);
             if (JsonSerializer.SerializeToUtf8Bytes(result).Length > MeasurementPayloadLimits.MaximumReplyBytes)
                 throw new ForeSiteMeasurementException("FORESITE_PAYLOAD_TOO_LARGE");
             return result;
@@ -107,6 +108,22 @@ public sealed class ForeSiteHistoricalDataProvider(ForeSiteSession session) : IB
         if (reported == catalogued.Unit) return (reported, 1m);
         if (reported == "h" && catalogued.Unit == "s") return ("s", 3600m);
         throw new ForeSiteMeasurementException("FORESITE_UNIT_MISMATCH");
+    }
+
+    /// <summary>
+    /// The route takes whole-second bounds, so a page ends before the first whole second that no kept sample shares.
+    /// The next page starts there and neither repeats nor skips a sample.
+    /// </summary>
+    private static (EngineeringValue[] Page, DateTimeOffset? NextStartUtc) Page(EngineeringValue[] ordered, int limit)
+    {
+        if (ordered.Length <= limit) return (ordered, null);
+        for (var cut = limit; cut > 0; cut--)
+        {
+            var ticks = ordered[cut].TimestampUtc.UtcTicks;
+            var next = new DateTimeOffset(ticks - ticks % TimeSpan.TicksPerSecond, TimeSpan.Zero);
+            if (next > ordered[cut - 1].TimestampUtc) return (ordered[..cut], next);
+        }
+        return (ordered[..limit], null);
     }
 
     private static void RejectDuplicates(JsonElement value)

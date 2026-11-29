@@ -1,4 +1,5 @@
 import type { ExecutionResponse, ExecutionStatus } from '../api/generated/v1/types.gen';
+import { t } from '../localization';
 
 /** Statuses of a run that has not finished. `satisfies` has the compiler check each name against the server's ExecutionStatus. */
 export const IN_FLIGHT_EXECUTION_STATUSES: readonly string[] =
@@ -219,14 +220,39 @@ export function prettyExecutionOutput(output?: string | null): string {
   try { return JSON.stringify(JSON.parse(output), null, 2); } catch { return output; }
 }
 
+export type HistoryWindow = { windowStartUtc: string; windowEndUtc: string; sampleCount: number;
+  excludedSampleCount: number; coveredSeconds: number; firstSampleUtc: string; lastSampleUtc: string };
 type InputObservation = { requirementId: string; assetId: string; quantity: string;
   value: number | null; unit: string | null; timestampUtc: string | null; quality: string; source: string;
-  outcomeCode?: string; retrievedAtUtc?: string | null; timestampKind?: string | null };
+  outcomeCode?: string; retrievedAtUtc?: string | null; timestampKind?: string | null; history?: HistoryWindow };
+
+/** One line saying how much of the window a history value rests on. */
+export function historySummary(history: Partial<HistoryWindow>): string {
+  const covered = t('execution.historyCoverage', { count: history.sampleCount ?? 0, covered: Math.round((history.coveredSeconds ?? 0) / 60),
+    window: Math.round((Date.parse(history.windowEndUtc ?? '') - Date.parse(history.windowStartUtc ?? '')) / 60000) || 0 });
+  return (history.excludedSampleCount ?? 0) > 0
+    ? `${covered} · ${t('execution.historyExcluded', { count: history.excludedSampleCount ?? 0 })}` : covered;
+}
+
+function inputHistoryWindows(value: unknown): Map<string, HistoryWindow> {
+  const windows = new Map<string, HistoryWindow>();
+  if (!Array.isArray(value)) return windows;
+  const count = (number: unknown): number is number => typeof number === 'number' && Number.isInteger(number) && number >= 0;
+  const stamp = (text: unknown): text is string => typeof text === 'string' && text.length <= 64 && Number.isFinite(Date.parse(text));
+  for (const item of value.slice(0, 100)) {
+    const window = item?.window;
+    if (typeof item?.requirementId === 'string' && typeof item?.assetId === 'string' && window && count(window.sampleCount) &&
+      count(window.excludedSampleCount) && count(window.coveredSeconds) && stamp(window.windowStartUtc) &&
+      stamp(window.windowEndUtc) && stamp(window.firstSampleUtc) && stamp(window.lastSampleUtc))
+      windows.set(`${item.requirementId}:${item.assetId}`, window);
+  }
+  return windows;
+}
 /** Bounded, defensive view of worker telemetry; never render arbitrary output as HTML. */
 export function executionInputObservations(output?: string | null): InputObservation[] {
   if (!output || output.length > 1048576) return [];
   try {
-    const value = JSON.parse(output) as { inputObservations?: unknown; inputDiagnostics?: unknown };
+    const value = JSON.parse(output) as { inputObservations?: unknown; inputDiagnostics?: unknown; inputHistory?: unknown };
     if (Array.isArray(value.inputDiagnostics)) {
       const boundedText = (text: unknown, maximum: number): text is string =>
         typeof text === 'string' && text.length > 0 && text.length <= maximum && ![...text].some(character => character.charCodeAt(0) < 32);
@@ -246,11 +272,16 @@ export function executionInputObservations(output?: string | null): InputObserva
           retrievedAtUtc: o.retrievedAtUtc, timestampKind: o.timestampKind }));
     }
     if (!Array.isArray(value.inputObservations)) return [];
+    const windows = inputHistoryWindows(value.inputHistory);
     return value.inputObservations.slice(0, 100).filter((o: InputObservation) =>
       !!o && typeof o === 'object' && Number.isFinite(o.value) &&
       ['requirementId', 'assetId', 'quantity', 'unit', 'timestampUtc', 'quality', 'source'].every(key =>
         typeof o[key as keyof InputObservation] === 'string' &&
-        String(o[key as keyof InputObservation]).length <= 512));
+        String(o[key as keyof InputObservation]).length <= 512))
+      .map((o: InputObservation) => {
+        const history = windows.get(`${o.requirementId}:${o.assetId}`);
+        return history ? { ...o, history } : o;
+      });
   } catch { return []; }
 }
 

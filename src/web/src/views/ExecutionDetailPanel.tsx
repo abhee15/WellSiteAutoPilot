@@ -21,6 +21,7 @@ import {
   IN_FLIGHT_EXECUTION_STATUSES,
   previewExecutionOutput,
   executionInputObservations,
+  historySummary,
   executionProvenance,
   structuredExecutionValues,
   ageWhenRead,
@@ -248,6 +249,8 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
                 {age && <small>{age}</small>}
                 {o.timestampKind === 'UnverifiedScan' && <small>{t('execution.unverifiedScan')}</small>}</dd></div>
               {o.retrievedAtUtc && <div><dt>{t('execution.retrieved')}</dt><dd>{formatDetailTimestamp(o.retrievedAtUtc)}</dd></div>}
+              {o.history && <div><dt>{t('execution.historyWindow')}</dt><dd>{historySummary(o.history)}
+                <small>{formatDetailTimestamp(o.history.windowStartUtc)} – {formatDetailTimestamp(o.history.windowEndUtc)}</small></dd></div>}
               <div><dt>{t('shadow.source')}</dt><dd>{o.source === '—' ? '—' : sourceName(o.source, connectionNames)}</dd></div>
               {input.text && <div><dt>{t('execution.inputOutcome')}</dt><dd title={input.code ?? undefined}>{input.text}</dd></div>}
             </dl>

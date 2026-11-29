@@ -160,6 +160,19 @@ test('input observations fail closed on malformed or oversized output and cap vi
   ] })), []);
 });
 
+test('history provenance joins its input by requirement and asset and ignores malformed windows', () => {
+  const row = { requirementId: 'fillage', assetId: id, quantity: 'PumpFillage',
+    value: 82, unit: '%', quality: 'Good', timestampUtc: '2026-10-16T12:00:00Z', source: 'foresite' };
+  const window = { windowStartUtc: '2026-10-16T11:00:00Z', windowEndUtc: '2026-10-16T12:00:00Z', sampleCount: 12,
+    excludedSampleCount: 2, coveredSeconds: 3000, firstSampleUtc: '2026-10-16T11:10:00Z', lastSampleUtc: '2026-10-16T11:58:00Z' };
+  const [joined] = detail.executionInputObservations(JSON.stringify({ inputObservations: [row],
+    inputHistory: [{ requirementId: 'fillage', assetId: id, window }] }));
+  assert.deepEqual(joined.history, window);
+  assert.equal(detail.historySummary(joined.history), '12 samples covering 50 of 60 min · 2 bad-quality samples left out');
+  const [bare] = detail.executionInputObservations(JSON.stringify({ inputObservations: [row],
+    inputHistory: [{ requirementId: 'fillage', assetId: id, window: { ...window, sampleCount: -1 } }] }));
+  assert.equal(bare.history, undefined);
+});
 
 test('failed input diagnostics show bounded missing/uncertain evidence without treating scan time as freshness', () => {
   const row = { requirementId: 'fillage', assetId: id, connectionId: secondId, quantity: 'PumpFillage',

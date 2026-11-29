@@ -1424,7 +1424,7 @@ v1.MapPost("/guided-module-drafts/{id:guid}/rules-live-preview",
         return new GuidedRulesLivePreviewResponse(request.ExpectedRevision, result.FailureCode,
             result.Result is null ? null : ToRulesPreview(request.ExpectedRevision, result.Result),
             result.Readings.Select(item => new GuidedLiveReadingResponse(item.InputId, item.Quantity, item.Value,
-                item.Unit, item.TimestampUtc, item.Quality, item.TimestampKind)).ToArray());
+                item.Unit, item.TimestampUtc, item.Quality, item.TimestampKind, ToLiveHistory(item.History))).ToArray());
     })
     .WithName("PreviewGuidedModuleRulesWithLiveInputs").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
     .Produces<GuidedRulesLivePreviewResponse>();
@@ -1507,7 +1507,7 @@ v1.MapPost("/guided-module-drafts/{id:guid}/live-preview",
         return new GuidedLivePreviewResponse(request.ExpectedRevision, evidence.PackageSha256,
             evidence.Result?.OutcomeCode, evidence.FailureCode, evidence.Result?.EngineeringResults.SingleOrDefault()?.Value,
             result.Readings.Select(item => new GuidedLiveReadingResponse(item.InputId, item.Quantity, item.Value,
-                item.Unit, item.TimestampUtc, item.Quality, item.TimestampKind)).ToArray());
+                item.Unit, item.TimestampUtc, item.Quality, item.TimestampKind, ToLiveHistory(item.History))).ToArray());
     })
     .WithName("PreviewGuidedModuleWithLiveInputs").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
     .Produces<GuidedLivePreviewResponse>();
@@ -2191,6 +2191,10 @@ static async Task<GuidedModuleDraftContent> ReadGuidedDraftAsync(SaveGuidedModul
         request.SampleCases?.Select(item => new GuidedSampleCase(item.Name, item.Value, item.CasingPsi, item.TubingPsi, item.ExpectedOutcome)).ToArray(),
         ToSourceHints(request.SourceHints));
 }
+
+static GuidedLiveHistoryResponse? ToLiveHistory(WellSiteAutoPilot.Integration.Contracts.Providers.HistoryProvenance? history) =>
+    history is null ? null : new(history.WindowStartUtc, history.WindowEndUtc, history.SampleCount, history.ExcludedSampleCount,
+        history.CoveredSeconds, history.FirstSampleUtc, history.LastSampleUtc);
 
 static GuidedRulesPreviewResponse ToRulesPreview(int revision, WellSiteAutoPilot.Application.Logic.Rules.RulesRunResult result) =>
     new(revision, result.OutcomeCode, result.RuleId, result.Title,

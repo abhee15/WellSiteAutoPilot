@@ -65,20 +65,26 @@ public sealed class GatewayAdapterClient(HttpClient client, IConfiguration confi
     }
 
     // The window is reduced here, at the Server edge, so the worker still receives one validated number per input.
+    // It ends at the run's pinned as-of instant, so a retry or replay reads the same window.
     private async Task<EngineeringValue> GetWindowAsync(AuthorizedExecutionRead read, CancellationToken cancellationToken)
     {
-        if (read.WindowMinutes is not { } minutes || !HistoryAggregation.IsValidDeclaration(minutes, read.Aggregation))
+        if (read.WindowMinutes is not { } minutes || read.AsOfUtc is not { } asOf ||
+            !HistoryAggregation.IsValidDeclaration(minutes, read.Aggregation, read.MinimumSamples, read.MinimumCoveragePercent))
             throw ReadFailure("EXECUTION_READ_PLAN_INVALID");
-        var now = (clock ?? TimeProvider.System).GetUtcNow();
-        var (start, end) = HistoryAggregation.Window(now, minutes);
-        using var request = Authorized(HttpMethod.Post, $"{Base}/{Uri.EscapeDataString(read.AdapterKey)}/history");
-        request.Content = JsonContent.Create(new ConnectionHistoryRequest(read.ConnectionId, read.ConnectionRevision,
-            Settings(read), new HistoricalReadRequest(read.ExternalId, read.Quantity, start, end)));
-        var window = await SendReadAsync<HistoricalReadResult>(request, cancellationToken);
-        if (window.Quantity != read.Quantity || window.StartUtc != start || window.EndUtc != end ||
-            window.Samples.Any(sample => sample.TimestampUtc < start || sample.TimestampUtc >= end))
-            throw ReadFailure("EXECUTION_READ_GATEWAY_INVALID");
-        return HistoryAggregation.Reduce(window, read.Quantity, read.Aggregation!, now);
+        var (start, end) = HistoryAggregation.Window(asOf, minutes);
+        var window = await HistoryPaging.ReadAsync(new HistoricalReadRequest(read.ExternalId, read.Quantity, start, end), async page =>
+        {
+            using var request = Authorized(HttpMethod.Post, $"{Base}/{Uri.EscapeDataString(read.AdapterKey)}/history");
+            request.Content = JsonContent.Create(new ConnectionHistoryRequest(read.ConnectionId, read.ConnectionRevision,
+                Settings(read), page));
+            var result = await SendReadAsync<HistoricalReadResult>(request, cancellationToken);
+            if (result.Quantity != read.Quantity || result.StartUtc != page.StartUtc || result.EndUtc != end ||
+                result.Samples.Any(sample => sample.TimestampUtc < page.StartUtc || sample.TimestampUtc >= end))
+                throw ReadFailure("EXECUTION_READ_GATEWAY_INVALID");
+            return result;
+        });
+        return HistoryAggregation.Reduce(window, read.Quantity, read.Aggregation!, (clock ?? TimeProvider.System).GetUtcNow(),
+            read.MinimumSamples, read.MinimumCoveragePercent);
     }
 
     private static Dictionary<string, string?> Settings(AuthorizedExecutionRead read) =>

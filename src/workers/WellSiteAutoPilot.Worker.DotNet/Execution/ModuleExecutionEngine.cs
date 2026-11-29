@@ -221,7 +221,8 @@ public sealed class ModuleExecutionEngine(
                     var input = await ReadInputAsync(request.ExecutionId, binding, evaluationTimeUtc,
                         value => measurement = value, cancellationToken);
                     diagnostics.Record(binding, measurement, "ACCEPTED");
-                    return input;
+                    return (Input: input, History: measurement?.History is { } window
+                        ? new InputHistoryObservation(binding.RequirementId, binding.AssetId, window) : null);
                 }
                 catch (Exception error)
                 {
@@ -237,7 +238,9 @@ public sealed class ModuleExecutionEngine(
 
         try
         {
-            var inputs = await Task.WhenAll(inputTasks);
+            var observed = await Task.WhenAll(inputTasks);
+            var inputs = observed.Select(item => item.Input).ToArray();
+            var history = observed.Select(item => item.History).OfType<InputHistoryObservation>().ToArray();
 
             var context = new LogicModuleExecutionContext(
                 request.ExecutionId,
@@ -255,7 +258,7 @@ public sealed class ModuleExecutionEngine(
 
             var result = await logicModule.ExecuteAsync(context, cancellationToken);
             EnsureModuleSucceeded(result);
-            return new ObservedExecutionResult(result, inputs);
+            return new ObservedExecutionResult(result, inputs) { InputHistory = history.Length == 0 ? null : history };
         }
         catch (Exception error)
         {
@@ -330,11 +333,26 @@ internal sealed record StructuredObservedExecutionOutputV2(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     StructuredCalculationTraceV1? CalculationTrace);
 
+/// <summary>The history window a reduced input rests on, kept beside the input so a run shows how much data its value was built from.</summary>
+public sealed record InputHistoryObservation(string RequirementId, Guid AssetId,
+    WellSiteAutoPilot.Integration.Contracts.Providers.HistoryProvenance Window);
+
+internal sealed record ObservedExecutionOutputV1(
+    string OutcomeCode,
+    IReadOnlyCollection<EngineeringResultValue> EngineeringResults,
+    IReadOnlyCollection<RecommendationIntentDraft> Recommendations,
+    IReadOnlyCollection<ControlIntentDraft> ControlIntents,
+    IReadOnlyDictionary<string, string> StateUpdates,
+    IReadOnlyCollection<LogicInputValue> InputObservations,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyCollection<InputHistoryObservation>? InputHistory);
+
 public sealed record ObservedExecutionResult(LogicModuleExecutionResult Result,
     IReadOnlyCollection<LogicInputValue> InputObservations)
 {
     public LogicModuleExecutionResultV2? StructuredResult { get; init; }
     public IReadOnlyCollection<StructuredInputValue>? StructuredInputs { get; init; }
+    public IReadOnlyCollection<InputHistoryObservation>? InputHistory { get; init; }
 
     public string SerializeOutput()
     {
@@ -343,11 +361,9 @@ public sealed record ObservedExecutionResult(LogicModuleExecutionResult Result,
             ? System.Text.Json.JsonSerializer.Serialize(new StructuredObservedExecutionOutputV2(
                 structured.OutcomeCode, structured.EngineeringResults, structured.Recommendations,
                 structured.ControlIntents, structured.StateUpdates, StructuredInputs, 2, structured.CalculationTrace), options)
-            : System.Text.Json.JsonSerializer.Serialize(new
-            {
+            : System.Text.Json.JsonSerializer.Serialize(new ObservedExecutionOutputV1(
                 Result.OutcomeCode, Result.EngineeringResults, Result.Recommendations,
-                Result.ControlIntents, Result.StateUpdates, InputObservations
-            }, options);
+                Result.ControlIntents, Result.StateUpdates, InputObservations, InputHistory), options);
         if (System.Text.Encoding.UTF8.GetByteCount(json) > WellSiteAutoPilot.Integration.Contracts.Providers.MeasurementPayloadLimits.MaximumResultBytes)
             throw new WellSiteAutoPilotException("MODULE_ENVELOPE_TOO_LARGE", FailureKind.Validation, "Execution evidence exceeds the supported limit.");
         return json;

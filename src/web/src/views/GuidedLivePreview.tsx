@@ -19,6 +19,7 @@ import { Notice } from '../components/Notice';
 import { formatTimestamp } from '../format';
 import { t } from '../localization';
 import { outcomeLabel } from '../words';
+import { historySummary } from './executionDetail';
 import { GuidedQuantityDiscovery, type HistoryBounds, type UtcWindow } from './GuidedQuantityDiscovery';
 import { GuidedSurfaceCardsPreview } from './GuidedSurfaceCardsPreview';
 import { fetchSearch, SEARCH_PAGE_SIZE, type SearchHit } from './assetBrowseApi';
@@ -533,6 +534,14 @@ function LiveRulesResult({
             {' · '}
             {reading.quality} {' · '}
             {formatTimestamp(reading.timestampUtc)}
+            {reading.history && (
+              <small>
+                {' · '}
+                {historySummary(reading.history)}
+                {' · '}
+                {formatTimestamp(reading.history.windowStartUtc)} – {formatTimestamp(reading.history.windowEndUtc)}
+              </small>
+            )}
           </li>
         ))}
       </ul>
