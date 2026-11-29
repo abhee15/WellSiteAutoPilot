@@ -155,9 +155,9 @@ test('offers each sample with what it shows and cannot do, and starting one open
   } as never);
   vi.mocked(startGuidedModuleSample).mockResolvedValue({ data: { id: 'new-draft' } } as never);
   render(<AuthoringModules />);
-  const table = await screen.findByRole('table', { name: 'Start from a sample' });
-  expect(table.textContent).toContain('Keeps fillage near target.');
-  expect(table.textContent).toContain('ForeSite');
+  const list = await screen.findByRole('list', { name: 'Start from a sample' });
+  expect(list.textContent).toContain('Keeps fillage near target.');
+  expect(list.textContent).toContain('ForeSite');
   expect(screen.getByText('Ordered rules where the first match wins')).toBeTruthy();
   expect(screen.getByText('It cannot write the new speeds to ForeSite yet.')).toBeTruthy();
 
