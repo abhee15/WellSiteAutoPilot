@@ -45,8 +45,9 @@ export function AssetDetail({
   const assetId = asset.id ?? '';
   const ancestors = assetAncestors(assets, assetId);
   const children = assetChildren(assets, assetId);
-  // The path starts at the owning Connection, so equally named Assets in two Connections stay distinguishable.
-  const where = [...(owner && owner.connectionId !== null ? [owner.name] : []), ...ancestors.map(a => a.name ?? '—')];
+  // The owning connection has its own line, so the location is only the parents inside it.
+  const where = ancestors.map(a => a.name ?? '—');
+  const showLocation = where.length > 0 || !owner || owner.connectionId === null;
   const [offset, setOffset] = useState(0);
   const loadLogic = useCallback((signal: AbortSignal) => fetchAssetLogic(assetId, offset, signal), [assetId, offset]);
   const logic = useLiveResource(`${assetId}:${offset}`, loadLogic, ['configured-logic', 'assets', 'executions']);
@@ -84,10 +85,10 @@ export function AssetDetail({
               {t('assetOwner.ownedBy')}{' '}
               {canOpenConnection ? <a href={hashFor('connections', owner.connectionId)}>{owner.name}</a> : owner.name}</>}
           </p>}
-          <p className="asset-page-meta">
+          {showLocation && <p className="asset-page-meta">
             {where.length === 0 ? t('assetPage.topLevel')
               : t('assetPage.locatedUnder', { path: where.join(' › ') })}
-          </p>
+          </p>}
         </div>
         <CloseButton label={t('assets.clearSelection')} onClick={onClose} />
       </header>
