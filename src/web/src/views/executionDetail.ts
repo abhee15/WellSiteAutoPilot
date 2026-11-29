@@ -138,7 +138,7 @@ export function humanizeName(value: string): string {
 export type OutputEntry = { label: string; value: string };
 /** Output fields with their own presentation (readings, and the module's result collections), so the generic rows skip them. */
 const OUTPUT_KEYS_SHOWN_ELSEWHERE = new Set(['inputDiagnostics', 'inputObservations', 'outcomeCode', 'engineeringResults',
-  'recommendations', 'controlIntents', 'stateUpdates']);
+  'recommendations', 'controlIntents', 'stateUpdates', 'alarmIntents']);
 const MAX_OUTPUT_ENTRIES = 20;
 const MAX_OUTPUT_VALUE = 200;
 /**
@@ -168,6 +168,7 @@ export type ResultSummary = {
   recommendations: Array<{ title: string; detail: string | null; assetId: string | null; value: number | null; unit: string | null }>;
   controlIntents: Array<{ command: string; assetId: string | null; value: number | null; unit: string | null; reasonCode: string | null }>;
   stateUpdates: OutputEntry[];
+  alarmIntents: Array<{ alarmId: string; action: 'set' | 'clear'; source: string | null }>;
 };
 const MAX_RESULT_ITEMS = 64;
 const text = (value: unknown, maximum = 256): string | null =>
@@ -182,7 +183,7 @@ const records = (value: unknown): Array<Record<string, unknown>> => Array.isArra
  * shape yields nothing for that collection, and the raw output stays available under Technical details.
  */
 export function executionResultSummary(output?: string | null): ResultSummary {
-  const empty: ResultSummary = { engineering: [], recommendations: [], controlIntents: [], stateUpdates: [] };
+  const empty: ResultSummary = { engineering: [], recommendations: [], controlIntents: [], stateUpdates: [], alarmIntents: [] };
   if (!output || output.length > 1048576) return empty;
   try {
     const parsed: unknown = JSON.parse(output);
@@ -210,6 +211,11 @@ export function executionResultSummary(output?: string | null): ResultSummary {
           unit: text(item.unit, 32), reasonCode: text(item.reasonCode, 128) }];
       }),
       stateUpdates,
+      alarmIntents: records(body.alarmIntents).flatMap(item => {
+        const alarmId = text(item.alarmId, 128);
+        return alarmId === null || (item.action !== 'set' && item.action !== 'clear') ? []
+          : [{ alarmId, action: item.action, source: text(item.source, 128) }];
+      }),
     };
   } catch { return empty; }
 }

@@ -20,6 +20,14 @@ public sealed record RulesProposal(
     string? Command = null,
     string? ReasonCode = null);
 
+public sealed record RulesAuditResult(string Id, bool Passed, IReadOnlyList<string> Missing, IReadOnlyList<string> Mismatched);
+
+/// <summary>An alarm the run asks to raise or clear. Evidence only: nothing is written to an alarm system.</summary>
+public sealed record RulesAlarmIntent(string Id, string Action, string Source);
+
+/// <summary>What a run may know beyond its inputs: when it evaluates, and the state the last completed run left for this logic and asset.</summary>
+public sealed record RulesRunContext(DateTimeOffset EvaluationTimeUtc, IReadOnlyDictionary<string, string>? PreviousState = null);
+
 public sealed record RulesRunResult(
     string OutcomeCode,
     string? RuleId,
@@ -28,12 +36,18 @@ public sealed record RulesRunResult(
     IReadOnlyDictionary<string, decimal> Calculations,
     IReadOnlyList<RulesTraceStep> Trace,
     string? Reason = null,
-    string? ReasonCode = null);
+    string? ReasonCode = null,
+    IReadOnlyList<RulesAuditResult>? Audits = null,
+    IReadOnlyList<RulesAlarmIntent>? AlarmIntents = null,
+    IReadOnlyDictionary<string, string>? State = null);
 
 /// <summary>Checks a definition against the module's inputs, and runs it. Pure: no I/O, no clock, no randomness.</summary>
 public static class RulesEngine
 {
     public const int MaximumReasonLength = 500;
+    public const int MaximumStateValueLength = 256;
+    public const string AuditElementMissing = "AUDIT_ELEMENT_MISSING";
+    public const string OncePerPrefix = "oncePer:";
 
     public static IReadOnlyList<RulesIssue> Validate(RulesDefinition definition, IReadOnlyCollection<string> inputNames) =>
         Validate(definition, inputNames.Select(name => new RulesInput(name, null)).ToArray());
@@ -52,14 +66,19 @@ public static class RulesEngine
             if (!input.Required) optional.Add(input.Name);
             if (isEnum) enums[input.Name] = input.Values ?? [];
         }
-        var scope = new RuleScope(kindMap, optional, enums);
+        var stateKinds = new Dictionary<string, RuleValueKind>(StringComparer.Ordinal);
+        ValidateState(definition, stateKinds, issues);
+        var scope = new RuleScope(kindMap, optional, enums, stateKinds);
         var kinds = kindMap;
 
         if (definition.Parameters.Count > RulesDefinition.MaximumItems ||
             definition.Calculations.Count > RulesDefinition.MaximumItems ||
             definition.Rules.Count > RulesDefinition.MaximumItems ||
-            definition.Constraints?.Count > RulesDefinition.MaximumItems)
-            issues.Add(new("RULES_TOO_MANY_ITEMS", "", "A module may have at most 32 settings, calculations, rules and constraints."));
+            definition.Constraints?.Count > RulesDefinition.MaximumItems ||
+            definition.Audits?.Count > RulesDefinition.MaximumItems ||
+            definition.State?.Count > RulesDefinition.MaximumItems ||
+            definition.ClearAlarms?.Count > RulesDefinition.MaximumItems)
+            issues.Add(new("RULES_TOO_MANY_ITEMS", "", "A module may have at most 32 settings, calculations, rules, constraints, audits, state items and cleared alarms."));
 
         for (var i = 0; i < definition.Parameters.Count; i++)
         {
@@ -96,7 +115,8 @@ public static class RulesEngine
         }
 
         ValidateConstraints(definition, settingKinds, enums, issues);
-
+        ValidateAudits(definition, inputs, settingKinds, issues);
+        ValidateAlarmList(definition.ClearAlarms, "clearAlarms", issues);
         for (var i = 0; i < definition.Calculations.Count; i++)
         {
             var path = $"calculations[{i}]";
@@ -129,10 +149,141 @@ public static class RulesEngine
             if (rule.Title is { Length: > 160 })
                 issues.Add(new("RULES_TITLE_TOO_LONG", path + ".title", "The title is too long."));
             if (rule.Recommend is { } recommend) ValidateRecommendation(recommend, scope, path + ".recommend", issues);
+            if (rule.Alarm is { } alarm) ValidateAlarm(alarm, path + ".alarm", issues);
+            if (rule.OncePer is not (null or RulesDefinition.DayGuard))
+                issues.Add(new("RULES_ONCE_PER_INVALID", path + ".oncePer", "A rule can run once per \"day\" (UTC), the only guard today."));
+            ValidateSet(rule.Set, scope, path + ".set", issues);
         }
 
         return issues;
     }
+
+    private static void ValidateState(RulesDefinition definition, Dictionary<string, RuleValueKind> stateKinds, List<RulesIssue> issues)
+    {
+        for (var i = 0; i < (definition.State?.Count ?? 0); i++)
+        {
+            var item = definition.State![i];
+            var path = $"state[{i}]";
+            if (!IsIdentifier(item.Name) || stateKinds.ContainsKey(item.Name) ||
+                RuleEvaluator.FunctionNames.Contains(item.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                issues.Add(new("RULES_STATE_NAME_INVALID", path + ".name", "A state name is letters, digits and underscores, starts with a letter, and is used once."));
+                continue;
+            }
+
+            switch (item.Kind)
+            {
+                case RulesStateItem.NumberKind: stateKinds[item.Name] = RuleValueKind.Number; break;
+                case RulesStateItem.BoolKind: stateKinds[item.Name] = RuleValueKind.Boolean; break;
+                case RulesStateItem.TextKind: stateKinds[item.Name] = RuleValueKind.Text; break;
+                default:
+                    issues.Add(new("RULES_STATE_KIND_INVALID", path + ".kind", "A state item is a number, a bool or text."));
+                    break;
+            }
+        }
+    }
+
+    private static void ValidateSet(IReadOnlyDictionary<string, string>? set, RuleScope scope, string path, List<RulesIssue> issues)
+    {
+        if (set is not { Count: > 0 }) return;
+        if (set.Count > RulesDefinition.MaximumItems)
+            issues.Add(new("RULES_TOO_MANY_ITEMS", path, "A rule may set at most 32 state items."));
+        foreach (var (name, expression) in set)
+        {
+            var itemPath = path + "." + name;
+            if (!scope.State.TryGetValue(name, out var stateKind))
+            {
+                issues.Add(new("RULES_STATE_UNKNOWN", itemPath, $"'{name}' is not a state item of this module."));
+                continue;
+            }
+
+            var kind = Check(expression, scope, itemPath, issues);
+            if (kind is { } found && found != stateKind)
+                issues.Add(new("RULES_STATE_SET_TYPE", itemPath, $"'{name}' keeps {stateKind.ToString().ToLowerInvariant()} values, but this expression produces {found.ToString().ToLowerInvariant()}.", 0, expression.Length));
+        }
+    }
+
+    private static void ValidateAlarm(RulesAlarm alarm, string path, List<RulesIssue> issues)
+    {
+        if (!IsAlarmId(alarm.Id))
+            issues.Add(new("RULES_ALARM_ID_INVALID", path + ".id", "An alarm id is letters, digits, underscores and hyphens, up to 64 characters."));
+        if (alarm.Action is not (RulesAlarm.SetAction or RulesAlarm.ClearAction))
+            issues.Add(new("RULES_ALARM_ACTION_INVALID", path + ".action", "An alarm action is \"set\" or \"clear\"."));
+    }
+
+    private static void ValidateAlarmList(IReadOnlyList<string>? ids, string path, List<RulesIssue> issues)
+    {
+        if (ids is null) return;
+        for (var i = 0; i < ids.Count; i++)
+        {
+            if (!IsAlarmId(ids[i]) || ids.Take(i).Contains(ids[i], StringComparer.Ordinal))
+                issues.Add(new("RULES_ALARM_ID_INVALID", $"{path}[{i}]", "An alarm id is letters, digits, underscores and hyphens, up to 64 characters, and is listed once."));
+        }
+    }
+
+    private static readonly string[] AuditTemplateNames = ["Audit", "Elements", "Failed", "Expected"];
+
+    private static void ValidateAudits(RulesDefinition definition, IReadOnlyCollection<RulesInput> inputs,
+        Dictionary<string, RuleValueKind> settingKinds, List<RulesIssue> issues)
+    {
+        if (definition.AuditMode is not (null or RulesDefinition.FirstFailMode or RulesDefinition.ReportAllMode))
+            issues.Add(new("RULES_AUDIT_MODE_INVALID", "auditMode", "The audit mode is \"first\" (stop at the first failed audit) or \"all\" (report every failed audit)."));
+        if (definition.Audits is not { Count: > 0 } audits) return;
+        var byName = new Dictionary<string, RulesInput>(StringComparer.Ordinal);
+        foreach (var input in inputs) byName.TryAdd(input.Name, input);
+        var templateNames = byName.Values.Where(input => input.Required).Select(input => input.Name)
+            .Concat(settingKinds.Keys).Concat(AuditTemplateNames).ToHashSet(StringComparer.Ordinal);
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        for (var i = 0; i < audits.Count; i++)
+        {
+            var audit = audits[i];
+            var path = $"audits[{i}]";
+            if (!IsIdentifier(audit.Id) || !ids.Add(audit.Id))
+                issues.Add(new("RULES_AUDIT_ID_INVALID", path + ".id", "An audit needs a unique name of letters, digits and underscores."));
+            if (audit.Mode is not (null or RulesAudit.AllMode))
+                issues.Add(new("RULES_AUDIT_MODE_INVALID", path + ".mode", "The audit mode is \"all\": every element must equal the expected value."));
+
+            var resolved = new List<RulesInput>();
+            if (audit.Elements.Count is < 1 or > RulesDefinition.MaximumItems ||
+                audit.Elements.Distinct(StringComparer.Ordinal).Count() != audit.Elements.Count)
+                issues.Add(new("RULES_AUDIT_ELEMENTS_INVALID", path + ".elements", "An audit lists 1 to 32 different inputs."));
+            for (var j = 0; j < audit.Elements.Count; j++)
+            {
+                if (byName.TryGetValue(audit.Elements[j], out var element)) resolved.Add(element);
+                else
+                    issues.Add(new("RULES_AUDIT_ELEMENT_UNKNOWN", $"{path}.elements[{j}]", $"'{audit.Elements[j]}' is not an input of this module."));
+            }
+
+            if (resolved.Select(element => element.Kind).Distinct().Count() > 1)
+                issues.Add(new("RULES_AUDIT_ELEMENTS_MIXED", path + ".elements", "An audit compares inputs of one kind: all numbers or all enums."));
+            else if (resolved.Count > 0 && !ExpectedFits(resolved, audit.Expected))
+                issues.Add(new("RULES_AUDIT_EXPECTED_INVALID", path + ".expected",
+                    resolved[0].Kind == RulesInput.EnumKind
+                        ? "The expected value must be one of the values of every enum input the audit lists."
+                        : "The expected value must be a number."));
+
+            var failure = audit.OnFail;
+            var failPath = path + ".onFail";
+            if (!IsOutcomeCode(failure.OutcomeCode))
+                issues.Add(new("RULES_OUTCOME_INVALID", failPath + ".outcomeCode", "The outcome code is upper case letters, digits and underscores."));
+            if (failure.ReasonCode is not null && (!IsOutcomeCode(failure.ReasonCode) || failure.ReasonCode == AuditElementMissing))
+                issues.Add(new("RULES_REASON_CODE_INVALID", failPath + ".reasonCode", "The reason code is upper case letters, digits and underscores, and " + AuditElementMissing + " is kept for an input with no value."));
+            if (failure.Reason is { } reason)
+            {
+                if (reason.Length is 0 or > MaximumReasonLength)
+                    issues.Add(new("RULES_REASON_REQUIRED", failPath + ".reason", "An audit reason is up to 500 characters."));
+                else
+                    ValidateTemplate(reason, templateNames, failPath + ".reason", issues);
+            }
+
+            if (failure.Alarm is { } alarm) ValidateAlarm(alarm, failPath + ".alarm", issues);
+        }
+    }
+
+    private static bool ExpectedFits(List<RulesInput> elements, string expected) =>
+        elements[0].Kind == RulesInput.EnumKind
+            ? elements.All(element => (element.Values ?? []).Contains(expected, StringComparer.Ordinal))
+            : decimal.TryParse(expected, NumberStyles.Number, CultureInfo.InvariantCulture, out _);
 
     /// <summary>
     /// Checks what the inputs ask of the settings: a History window named by a setting must be a number setting whose
@@ -222,12 +373,18 @@ public static class RulesEngine
         }
     }
 
-    private static void ValidateTemplate(string reason, Dictionary<string, RuleValueKind> kinds, string path, List<RulesIssue> issues)
+    private static void ValidateTemplate(string reason, Dictionary<string, RuleValueKind> kinds, string path, List<RulesIssue> issues) =>
+        ValidateTemplate(reason, kinds.ContainsKey, path, issues);
+
+    private static void ValidateTemplate(string reason, ISet<string> names, string path, List<RulesIssue> issues) =>
+        ValidateTemplate(reason, names.Contains, path, issues);
+
+    private static void ValidateTemplate(string reason, Func<string, bool> isKnown, string path, List<RulesIssue> issues)
     {
         try
         {
             foreach (var name in RuleTemplate.Names(reason))
-                if (!kinds.ContainsKey(name))
+                if (!isKnown(name))
                     issues.Add(new("RULES_REASON_UNKNOWN_NAME", path, $"'{{{name}}}' is not an input, setting or calculation of this module."));
         }
         catch (RuleExpressionException ex)
@@ -286,7 +443,7 @@ public static class RulesEngine
     /// may be chosen as a boolean or as 0 or 1, and an enum setting as one of its values.
     /// </summary>
     public static RulesRunResult Run(RulesDefinition definition, IReadOnlyDictionary<string, RuleValue> inputs,
-        IReadOnlyDictionary<string, RuleValue> settings)
+        IReadOnlyDictionary<string, RuleValue> settings, RulesRunContext? context = null)
     {
         var trace = new List<RulesTraceStep>();
         var calculated = new Dictionary<string, decimal>(StringComparer.Ordinal);
@@ -305,6 +462,20 @@ public static class RulesEngine
             if (!RuleEvaluator.Evaluate(RuleExpressionParser.Parse(constraint), settingValues).Boolean)
                 throw new RuleExpressionException("RULES_CONSTRAINT_VIOLATED", $"The settings do not satisfy '{constraint}'.");
 
+        var previous = context?.PreviousState ?? new Dictionary<string, string>();
+        foreach (var item in definition.State ?? [])
+        {
+            if (!previous.TryGetValue(item.Name, out var stored)) continue;
+            var value = ParseState(item, stored);
+            values[RuleEvaluator.PreviousKey(item.Name)] = value;
+            trace.Add(new("state", item.Name, "previous " + value));
+        }
+
+        var audits = RunAudits(definition, values, trace, out var auditFailure);
+        if (auditFailure is { } failed)
+            return new(failed.OutcomeCode, failed.Id, null, null, calculated, trace, failed.Reason, failed.ReasonCode, audits,
+                Intents(definition, failed.Alarms), Carry(definition, previous, new Dictionary<string, string>()));
+
         foreach (var calculation in definition.Calculations)
         {
             var result = RuleEvaluator.Evaluate(RuleExpressionParser.Parse(calculation.Expression), values);
@@ -318,13 +489,127 @@ public static class RulesEngine
             var matched = RuleEvaluator.Evaluate(RuleExpressionParser.Parse(rule.When), values).Boolean;
             trace.Add(new("rule", rule.Id, matched ? "matched" : "not matched"));
             if (!matched) continue;
+            var updates = new Dictionary<string, string>(StringComparer.Ordinal);
+            if (rule.OncePer is not null)
+            {
+                if (context is null)
+                    throw new RuleExpressionException("RULES_STATE_CONTEXT_REQUIRED", $"Rule '{rule.Id}' runs once per day, so the run needs the time it is evaluated.");
+                var today = context.EvaluationTimeUtc.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                if (previous.TryGetValue(OncePerPrefix + rule.Id, out var last) && last == today)
+                {
+                    trace.Add(new("guard", rule.Id, "skipped, it already decided on " + today + " (UTC)"));
+                    continue;
+                }
+
+                updates[OncePerPrefix + rule.Id] = today;
+            }
+
             var reason = RuleTemplate.Render(rule.Reason, values, MaximumReasonLength);
             var proposal = rule.Recommend is { } recommend ? Propose(recommend, reason, rule.ReasonCode, values, trace) : null;
-            return new(rule.OutcomeCode, rule.Id, rule.Title, proposal, calculated, trace, reason, rule.ReasonCode);
+            foreach (var (name, expression) in rule.Set ?? new Dictionary<string, string>())
+            {
+                var stored = FormatState(RuleEvaluator.Evaluate(RuleExpressionParser.Parse(expression), values));
+                updates[name] = stored;
+                trace.Add(new("state", name, "set " + stored));
+            }
+
+            var alarms = rule.Alarm is { } alarm ? new[] { new RulesAlarmIntent(alarm.Id, alarm.Action, "rule:" + rule.Id) } : [];
+            return new(rule.OutcomeCode, rule.Id, rule.Title, proposal, calculated, trace, reason, rule.ReasonCode, audits,
+                Intents(definition, alarms), Carry(definition, previous, updates));
         }
 
-        return new(RulesDefinition.NoMatchOutcome, null, null, null, calculated, trace);
+        return new(RulesDefinition.NoMatchOutcome, null, null, null, calculated, trace, null, null, audits,
+            Intents(definition, []), Carry(definition, previous, new Dictionary<string, string>()));
     }
+
+    private sealed record AuditFailureDetail(string Id, string OutcomeCode, string Reason, string? ReasonCode, IReadOnlyList<RulesAlarmIntent> Alarms);
+
+    private static List<RulesAuditResult> RunAudits(RulesDefinition definition, Dictionary<string, RuleValue> values,
+        List<RulesTraceStep> trace, out AuditFailureDetail? failure)
+    {
+        failure = null;
+        var results = new List<RulesAuditResult>();
+        var failures = new List<(RulesAudit Audit, RulesAuditResult Result)>();
+        foreach (var audit in definition.Audits ?? [])
+        {
+            var missing = audit.Elements.Where(name => !values.ContainsKey(name)).ToList();
+            var mismatched = audit.Elements.Where(name => values.TryGetValue(name, out var value) && !MatchesExpected(value, audit.Expected)).ToList();
+            var result = new RulesAuditResult(audit.Id, missing.Count == 0 && mismatched.Count == 0, missing, mismatched);
+            results.Add(result);
+            trace.Add(new("audit", audit.Id, result.Passed ? "passed"
+                : (missing.Count > 0 ? "no value for " + string.Join(", ", missing) + (mismatched.Count > 0 ? "; " : "") : "") +
+                  (mismatched.Count > 0 ? string.Join(", ", mismatched) + " not " + audit.Expected : "")));
+            if (result.Passed) continue;
+            failures.Add((audit, result));
+            if (definition.AuditMode != RulesDefinition.ReportAllMode) break;
+        }
+
+        if (failures.Count == 0) return results;
+        var reasons = failures.Select(item => AuditReason(item.Audit, item.Result, values)).ToList();
+        var first = failures[0];
+        var reason = string.Join(" ", reasons);
+        failure = new(first.Audit.Id, first.Audit.OnFail.OutcomeCode,
+            reason.Length <= MaximumReasonLength ? reason : reason[..MaximumReasonLength],
+            first.Result.Missing.Count > 0 ? AuditElementMissing : first.Audit.OnFail.ReasonCode,
+            failures.Where(item => item.Audit.OnFail.Alarm is not null)
+                .Select(item => new RulesAlarmIntent(item.Audit.OnFail.Alarm!.Id, item.Audit.OnFail.Alarm.Action, "audit:" + item.Audit.Id)).ToList());
+        return results;
+    }
+
+    private static bool MatchesExpected(RuleValue value, string expected) => value.Kind switch
+    {
+        RuleValueKind.Number => decimal.TryParse(expected, NumberStyles.Number, CultureInfo.InvariantCulture, out var number) && value.Number == number,
+        RuleValueKind.Text => string.Equals(value.Text, expected, StringComparison.Ordinal),
+        _ => false
+    };
+
+    private static string AuditReason(RulesAudit audit, RulesAuditResult result, Dictionary<string, RuleValue> values)
+    {
+        if (result.Missing.Count > 0)
+            return $"Audit {audit.Id}: no value for {string.Join(", ", result.Missing)}.";
+        var named = new Dictionary<string, RuleValue>(values, StringComparer.Ordinal)
+        {
+            ["Audit"] = RuleValue.OfText(audit.Id),
+            ["Elements"] = RuleValue.OfText(string.Join(", ", audit.Elements)),
+            ["Failed"] = RuleValue.OfText(string.Join(", ", result.Mismatched)),
+            ["Expected"] = RuleValue.OfText(audit.Expected)
+        };
+        return RuleTemplate.Render(audit.OnFail.Reason ?? "Audit {Audit} failed: {Failed} must be {Expected}.", named, MaximumReasonLength);
+    }
+
+    /// <summary>The alarm intents of a run: those the deciding rule or failed audits asked for, and a clear for each listed alarm not being raised.</summary>
+    private static List<RulesAlarmIntent> Intents(RulesDefinition definition, IReadOnlyCollection<RulesAlarmIntent> requested)
+    {
+        var intents = requested.DistinctBy(item => (item.Id, item.Action)).ToList();
+        foreach (var id in definition.ClearAlarms ?? [])
+            if (!intents.Any(item => item.Id == id))
+                intents.Add(new(id, RulesAlarm.ClearAction, "clearAlarms"));
+        return intents;
+    }
+
+    /// <summary>The state a run leaves: what was declared and kept from the last completed run, changed by what this run set, plus the day each guarded rule last decided.</summary>
+    private static Dictionary<string, string> Carry(RulesDefinition definition, IReadOnlyDictionary<string, string> previous,
+        Dictionary<string, string> updates)
+    {
+        var state = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var key in (definition.State ?? []).Select(item => item.Name)
+                     .Concat(definition.Rules.Where(rule => rule.OncePer is not null).Select(rule => OncePerPrefix + rule.Id)))
+            if (previous.TryGetValue(key, out var kept)) state[key] = kept;
+        foreach (var update in updates) state[update.Key] = update.Value;
+        return state;
+    }
+
+    private static RuleValue ParseState(RulesStateItem item, string stored) => item.Kind switch
+    {
+        RulesStateItem.NumberKind when decimal.TryParse(stored, NumberStyles.Number, CultureInfo.InvariantCulture, out var number) => RuleValue.OfNumber(number),
+        RulesStateItem.BoolKind when stored is "true" or "false" => RuleValue.OfBoolean(stored == "true"),
+        RulesStateItem.TextKind when stored.Length <= MaximumStateValueLength => RuleValue.OfText(stored),
+        _ => throw new RuleExpressionException("RULES_STATE_INVALID", $"The stored value of '{item.Name}' is not a valid {item.Kind}, so the run cannot trust it.")
+    };
+
+    private static string FormatState(RuleValue value) => value.Kind == RuleValueKind.Text && value.Text.Length > MaximumStateValueLength
+        ? throw new RuleExpressionException("RULES_STATE_INVALID", "A state value is at most 256 characters.")
+        : value.ToString();
 
     private static Dictionary<string, RuleValue> SettingValues(RulesDefinition definition,
         IReadOnlyDictionary<string, RuleValue> settings, List<RulesTraceStep>? trace)
@@ -475,6 +760,9 @@ public static class RulesEngine
     private static bool IsIdentifier(string? value) =>
         value is { Length: > 0 and <= 64 } && char.IsAsciiLetter(value[0]) &&
         value.All(c => char.IsAsciiLetterOrDigit(c) || c == '_');
+
+    private static bool IsAlarmId(string? value) =>
+        value is { Length: > 0 and <= 64 } && value.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-');
 
     private static bool IsOutcomeCode(string? value) =>
         value is { Length: > 0 and <= 128 } && value != RulesDefinition.NoMatchOutcome &&

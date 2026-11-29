@@ -111,8 +111,33 @@ and the sink never accepted the command; otherwise it stays ambiguous for a pers
 else through `resolve`, which records their attestation and note (`OPERATOR_RESOLVED_APPLIED` / `_NOT_APPLIED`).
 Ambiguous actions keep counting against the configuration's rate limit.
 
+## Run state, audits and alarm intents
+
+Declarative rules (`calculations` and `rules`) can carry three more capabilities. None of them writes to a controller.
+
+- **Audits.** `audits: [{id, elements, expected, onFail: {outcomeCode, reasonCode?, reason?, alarm?}}]` run before any
+  calculation: every listed input must equal `expected` (an enum string or a number). A missing element is the distinct
+  failure `AUDIT_ELEMENT_MISSING`. `auditMode: "first"` (the default) holds on the first failed audit; `"all"` reports every
+  failed audit, and reasons may use `{Audit}`, `{Elements}`, `{Failed}` and `{Expected}`. A failed audit ends the run with
+  its outcome; the trace and run evidence show which audit decided.
+- **Run state.** `state: [{name, kind}]` declares values (`number`, `bool` or `text`) that a rule changes with
+  `set: {Name: expression}` and any expression reads with `previous(Name)` and `hasPrevious(Name)`. The value is what the last
+  **completed** run of the same configured logic, revision and asset left in `stateUpdates` of its output; failed, cancelled and
+  in-flight runs never contribute, and nothing is committed until the run completes. A missing value fails the run closed
+  unless the expression is guarded by `hasPrevious`. State is single-asset, needs no schema change, and is advanced by every
+  completed run in every mode, including manual and Shadow runs.
+- **Once per day.** A rule with `oncePer: "day"` decides at most once per UTC day for that asset (assets and revisions carry no
+  time zone). A later run the same day skips the rule, with a `guard` step in the trace, and evaluates the rules after it.
+- **Alarms.** The input capability `engineering.alarm` reads the count of active ForeSite alarms (`ActiveAlarmCount`, or
+  `ActiveAlarmCount:<typeId>`), including suppressed ones, with quality Uncertain. Rules and audits request
+  `alarm: {id, action: "set" | "clear"}` and a definition may list `clearAlarms`. These are recorded as `alarmIntents` in the
+  run output and shown on the run as "Not sent - alarm writes are not enabled": the command seam carries setpoints only, so no
+  alarm is ever written to ForeSite, whatever the mode.
+
 ## Known limits
 
+- Alarm intents are evidence only until a provider alarm command exists; they never pass the autonomy gate.
+- Run state is single-asset and `oncePer` uses the UTC day, not a site time zone.
 - `control.manage` is deployment-wide and held by the protected Admin role; other roles opt in through the role catalog. It is not
   yet scoped to Assets or configurations.
 - A person cannot approve an Autonomous recommendation the gate blocked.

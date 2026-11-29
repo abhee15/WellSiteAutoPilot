@@ -57,7 +57,8 @@ public sealed record ExecutionRequestedV2(
     string ParametersJson,
     IReadOnlyCollection<ExecutionAssetBindingV2> Assets,
     IReadOnlyCollection<ExecutionInputBindingV2> Inputs,
-    DateTimeOffset RequestedAtUtc);
+    DateTimeOffset RequestedAtUtc,
+    IReadOnlyDictionary<string, string>? PreviousState = null);
 
 public sealed record ExecutionCompletedV2(
     Guid ExecutionId,

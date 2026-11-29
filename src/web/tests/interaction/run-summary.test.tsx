@@ -123,6 +123,15 @@ it('lists recommendations, control intents and state updates when a module produ
   expect(screen.queryByText('No recommendations, control intents, or state updates.')).toBeNull();
 });
 
+it('shows alarm intents as not sent, with the rule that asked for each', () => {
+  const output = { outcomeCode: 'REDUCE', alarmIntents: [{ alarmId: 'VSD_Minimum_Fillage', action: 'set', source: 'rule:Reduce' }, { alarmId: 'Old', action: 'clear', source: 'clearAlarms' }] };
+  render(<ExecutionDetailContent detail={{ ...detail, outputJson: JSON.stringify(output) } as never} assets={assets as never} />);
+  const alarms = screen.getByRole('region', { name: 'Alarm intents' });
+  expect(within(alarms).getByText('VSD_Minimum_Fillage')).toBeTruthy();
+  expect(within(alarms).getByText('Requested by rule:Reduce')).toBeTruthy();
+  expect(within(alarms).getByText('Not sent - alarm writes are not enabled.')).toBeTruthy();
+});
+
 it('leaves out an input retrieval time that was never recorded instead of showing a dash', () => {
   const output = { inputDiagnostics: [{ requirementId: 'pump-fillage', assetId: 'asset-1', connectionId: null, quantity: 'PumpFillage',
     value: 99.6, unit: '%', timestampUtc: '2026-10-28T02:51:35Z', retrievedAtUtc: null, timestampKind: null, quality: 'Good', outcomeCode: 'WELL_INPUT_CHECK_COMPLETED' }] };

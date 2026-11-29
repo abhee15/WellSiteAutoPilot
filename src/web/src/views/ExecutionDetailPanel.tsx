@@ -166,7 +166,7 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
   const observations = executionInputObservations(detail.outputJson);
   const resultRows = describeExecutionOutput(detail.outputJson);
   const result = executionResultSummary(detail.outputJson);
-  const hasOtherOutputs = result.recommendations.length + result.controlIntents.length + result.stateUpdates.length > 0;
+  const hasOtherOutputs = result.recommendations.length + result.controlIntents.length + result.stateUpdates.length + result.alarmIntents.length > 0;
   const quantity = (value: number | null, unit: string | null) => value === null ? null
     : new Intl.NumberFormat(undefined, { maximumSignificantDigits: 17 }).format(value) + (unit ? ` ${unit}` : '');
   const linkedLogic = Boolean(detail.logicInstanceId && context.logicName);
@@ -298,6 +298,14 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
           </li>;
         })}</ul>
         {detail.mode === 'Shadow' && <p className="run-result-note">{t('execution.intentsNotSent')}</p>}
+      </section>}
+      {result.alarmIntents.length > 0 && <section className="run-section" aria-label={t('execution.alarmIntents')}>
+        <h4>{t('execution.alarmIntents')}</h4>
+        <ul>{result.alarmIntents.map((item, index) => <li key={index}>
+          <strong>{item.alarmId}</strong> · {t(item.action === 'set' ? 'execution.alarmSet' : 'execution.alarmClear')}
+          {item.source && <div className="run-result-note">{t('execution.alarmSource', { source: item.source })}</div>}
+        </li>)}</ul>
+        <p className="run-result-note">{t('execution.alarmIntentsNotSent')}</p>
       </section>}
       {result.stateUpdates.length > 0 && <section className="run-section" aria-label={t('execution.stateUpdates')}>
         <h4>{t('execution.stateUpdates')}</h4>

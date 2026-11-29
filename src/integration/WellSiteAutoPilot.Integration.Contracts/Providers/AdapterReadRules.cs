@@ -13,8 +13,13 @@ public sealed record AdapterReadRule(
     bool ServesDailyQuantities = false,
     IReadOnlySet<string>? HistoryQuantities = null,
     IReadOnlySet<string>? WellTestQuantities = null,
-    IReadOnlySet<string>? SetpointQuantities = null)
+    IReadOnlySet<string>? SetpointQuantities = null,
+    bool ServesAlarmCounts = false)
 {
+    /// <summary>True when this adapter serves the count of its active alarms, for the whole well or one alarm type.</summary>
+    public bool ServesAlarmCount(string? quantity, string? requiredCapability) =>
+        ServesAlarmCounts && requiredCapability == AdapterReadRules.EngineeringAlarmCapability &&
+        ForeSiteAlarmContract.TryParseCount(quantity, out _);
     /// <summary>True when this adapter's history reader serves this quantity as a window a module may reduce to one number.</summary>
     /// The rule an adapter's own descriptor implies: what it declares it reads, and no more. Null when it declares no
     /// current reads on exactly one resource kind, so such an adapter can never be authored against.
@@ -34,7 +39,8 @@ public sealed record AdapterReadRule(
             ServesDailyQuantities: reads.Any(operation => operation.CapabilityId == AdapterReadRules.EngineeringDailyCapability),
             HistoryQuantities: Quantities(AdapterReadRules.EngineeringHistoryCapability),
             WellTestQuantities: Quantities(AdapterReadRules.EngineeringWellTestCapability),
-            SetpointQuantities: Quantities(AdapterReadRules.EngineeringSetpointCapability));
+            SetpointQuantities: Quantities(AdapterReadRules.EngineeringSetpointCapability),
+            ServesAlarmCounts: reads.Any(operation => operation.CapabilityId == AdapterReadRules.EngineeringAlarmCapability));
     }
 
     /// <summary>True when this adapter's history reader serves this quantity as a window a module may reduce to one number.</summary>
@@ -52,7 +58,7 @@ public sealed record AdapterReadRule(
         quantity is not null && schemaType == "number" && (
             requiredCapability == AdapterReadRules.EngineeringCurrentCapability && CurrentQuantities.Contains(quantity) ||
             ServesDaily(quantity, requiredCapability) || ServesWellTest(quantity, requiredCapability) ||
-            ServesSetpoint(quantity, requiredCapability));
+            ServesSetpoint(quantity, requiredCapability) || ServesAlarmCount(quantity, requiredCapability));
 
     /// <summary>
     /// True when this adapter serves the provider's own daily field (any identifier-shaped name from its daily record)
@@ -82,7 +88,7 @@ public sealed record AdapterReadRule(
                 CurrentQuantities.Contains(quantity) ||
             // A daily, well-test or setpoint value is served by its capability alone: a V2 module adds a schema, a rules module declares none.
             ServesDaily(quantity, requiredCapability) || ServesWellTest(quantity, requiredCapability) ||
-            ServesSetpoint(quantity, requiredCapability) ||
+            ServesSetpoint(quantity, requiredCapability) || ServesAlarmCount(quantity, requiredCapability) ||
             StructuredCurrentReads?.Any(read => read.Quantity == quantity && read.RequiredCapability == requiredCapability &&
                                                 read.SchemaId == schemaId) == true);
 }
@@ -108,13 +114,16 @@ public static class AdapterReadRules
     /// <summary>A draft input that reduces a window of one provider quantity to a number; an executable rules module declares none.</summary>
     public const string EngineeringHistoryCapability = "engineering.history";
 
+    /// <summary>How many alarms the provider reports active on the well, or of one alarm type (see <see cref="ForeSiteAlarmContract"/>); stamped at the read.</summary>
+    public const string EngineeringAlarmCapability = "engineering.alarm";
+
     /// <summary>True for the capabilities that read one scalar number.</summary>
     public static bool IsScalarCapability(string? capability) =>
-        capability is EngineeringCurrentCapability or EngineeringDailyCapability or EngineeringWellTestCapability or EngineeringSetpointCapability;
+        capability is EngineeringCurrentCapability or EngineeringDailyCapability or EngineeringWellTestCapability or EngineeringSetpointCapability or EngineeringAlarmCapability;
 
     /// <summary>True for the scalar capabilities a rules module declares by capability alone, with no schema.</summary>
     public static bool IsSchemalessScalarCapability(string? capability) =>
-        capability is EngineeringDailyCapability or EngineeringWellTestCapability or EngineeringSetpointCapability;
+        capability is EngineeringDailyCapability or EngineeringWellTestCapability or EngineeringSetpointCapability or EngineeringAlarmCapability;
 
     public const string ForeSiteKey = "foresite";
     public const string CygNetKey = "cygnet";
@@ -140,7 +149,8 @@ public static class AdapterReadRules
             [new StructuredCurrentRead(ForeSiteSurfaceCard.Quantity, StructuredCurrentCapability, ForeSiteSurfaceCard.SchemaId)],
             ServesDailyQuantities: true, HistoryQuantities: ForeSiteSurveillanceCatalogue.Quantities,
             WellTestQuantities: new HashSet<string>(ForeSiteLatestWellTestContract.QuantityFields, StringComparer.Ordinal),
-            SetpointQuantities: new HashSet<string>(ForeSiteSetpointContract.Quantities, StringComparer.Ordinal)),
+            SetpointQuantities: new HashSet<string>(ForeSiteSetpointContract.Quantities, StringComparer.Ordinal),
+            ServesAlarmCounts: true),
         new(CygNetKey, CygNetResourceKind, CygNetQuantities),
         new(SimulatorKey, SimulatorResourceKind, SimulatorQuantities)
     ];

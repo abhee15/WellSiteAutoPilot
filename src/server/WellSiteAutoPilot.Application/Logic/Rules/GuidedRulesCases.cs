@@ -37,6 +37,8 @@ public static class GuidedRulesCases
 
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
 
+    /// <summary>Scenarios and previews run as the first run of a day for the asset: a fixed time and no state left by an earlier run.</summary>
+    public static RulesRunContext ScenarioContext { get; } = new(new DateTimeOffset(2000, 1, 1, 0, 0, 0, TimeSpan.Zero));
     /// <summary>
     /// The typed input values of one scenario. Each required input needs a value, an optional one may be left out, and
     /// nothing else may be given; an enum input is one of its values.
@@ -102,7 +104,7 @@ public static class GuidedRulesCases
             try
             {
                 run = RulesEngine.Run(definition, InputValues(inputs, item.Values, item.TextValues),
-                    SettingValues(item.Settings, item.TextSettings));
+                    SettingValues(item.Settings, item.TextSettings), ScenarioContext);
             }
             catch (RuleExpressionException ex) when (ex.Code == ValuesInvalid)
             {

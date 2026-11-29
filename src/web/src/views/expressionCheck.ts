@@ -14,6 +14,7 @@ type ExpressionIssueCode =
   | 'chain'
   | 'unknownName'
   | 'unknownFunction'
+  | 'unknownState'
   | 'arguments'
   | 'needs'
   | 'sameKind'
@@ -100,6 +101,7 @@ class Checker {
   constructor(
     private readonly tokens: Token[],
     private readonly known: Map<string, ExpressionKind>,
+    private readonly state: Map<string, ExpressionKind>,
   ) {}
 
   private get current() {
@@ -251,8 +253,22 @@ class Checker {
     }
   }
 
+  /** previous(Name) and hasPrevious(Name) take one declared run-state name, not an expression. */
+  private stateCall(name: Token, fn: string): ExpressionKind {
+    const argument = this.current;
+    if (argument.type !== 'name') return fail('arguments', name.position, fn + '|1');
+    this.index++;
+    if (!this.isSymbol(')')) fail('call', this.current.position);
+    this.index++;
+    const kind = this.state.get(argument.text);
+    if (kind === undefined) fail('unknownState', argument.position, argument.text);
+    return fn === 'hasprevious' ? 'boolean' : kind;
+  }
+
   private call(name: Token): ExpressionKind {
     this.index++;
+    const fn = name.text.toLowerCase();
+    if (fn === 'previous' || fn === 'hasprevious') return this.stateCall(name, fn);
     const kinds: ExpressionKind[] = [];
     if (!this.isSymbol(')')) {
       kinds.push(this.or());
@@ -263,7 +279,6 @@ class Checker {
     }
     if (!this.isSymbol(')')) fail('call', this.current.position);
     this.index++;
-    const fn = name.text.toLowerCase();
     const arity = Object.hasOwn(functionArity, fn) ? functionArity[fn] : undefined;
     if (!arity) return fail('unknownFunction', name.position, fn);
     if (kinds.length < arity[0] || kinds.length > arity[1])
@@ -283,12 +298,16 @@ class Checker {
 }
 
 /** The kind an expression produces, or what is wrong and where. Empty text is not an error here. */
-export function checkExpression(text: string, names: readonly string[]): ExpressionCheck | null {
+export function checkExpression(
+  text: string,
+  names: readonly string[],
+  state: ReadonlyMap<string, ExpressionKind> = new Map(),
+): ExpressionCheck | null {
   if (text.trim() === '') return null;
   const known = new Map<string, ExpressionKind>();
   for (const name of names) known.set(name, 'number');
   try {
-    return { kind: new Checker(tokenize(text), known).finish() };
+    return { kind: new Checker(tokenize(text), known, new Map(state)).finish() };
   } catch (error) {
     if (error instanceof Failure) return { issue: error.issue };
     throw error;

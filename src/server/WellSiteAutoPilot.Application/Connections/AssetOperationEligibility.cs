@@ -38,6 +38,8 @@ public static class AssetOperationEligibilityEvaluator
                 return rule?.ServesWellTest(operation.Quantity, operation.CapabilityId) == true;
             if (operation.CapabilityId == AdapterReadRules.EngineeringSetpointCapability)
                 return rule?.ServesSetpoint(operation.Quantity, operation.CapabilityId) == true;
+            if (operation.CapabilityId == AdapterReadRules.EngineeringAlarmCapability)
+                return rule?.ServesAlarmCount(operation.Quantity, operation.CapabilityId) == true;
             return rule?.AllowsCurrentRead(operation.Quantity,
                 operation.StructuredSchemaId is null ? null : operation.CapabilityId, operation.StructuredSchemaId) == true;
         }

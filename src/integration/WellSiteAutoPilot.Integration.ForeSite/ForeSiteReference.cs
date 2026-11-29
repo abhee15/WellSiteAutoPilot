@@ -24,6 +24,10 @@ internal static class ForeSiteReference
             ? "GET Surveillance/Well/AllSavedSetPointParams?scanOption=0; Value of element " + ForeSiteSetpointContract.Find(quantity)!.ElementId + " in group " + group
             : "GET Surveillance/Well/SetPointsParams?dgType=SetPoints&scanOption=0; Value of element " + quantity) + ", with its UnitKey. Timestamp: read time." };
 
+    public static AdapterOperationDocumentation AlarmCount() =>
+        AdapterReferenceExamples.Current("101", ForeSiteAlarmContract.CountQuantity, ForeSiteAlarmContract.CountUnit, ForeSiteAlarmCountValue.Source, "Uncertain", ForeSiteAlarmCountValue.TimestampKind) with
+        { ProviderReference = "GET Alarms/CurrentAlarms/{wellId}; the number of returned records, or of those with AlarmTypeId for ActiveAlarmCount:{typeId}. Timestamp: read time." };
+
     public static AdapterOperationDocumentation Cards()
     {
         var time = AdapterReferenceExamples.ExampleTime;

@@ -17,6 +17,7 @@ export const dailyCapability = 'engineering.daily';
 export const wellTestCapability = 'engineering.welltest';
 /** A controller setpoint's configured value; see AdapterReadRules. */
 export const setpointCapability = 'engineering.setpoint';
+export const alarmCapability = 'engineering.alarm';
 /** A window of one reading reduced to a number; see AdapterReadRules. */
 export const historyCapability = 'engineering.history';
 export const historyAggregations = ['last', 'min', 'max', 'average', 'sum', 'count'] as const;
@@ -38,7 +39,8 @@ export function sourceOptionsFrom(adapters: readonly AdapterOperationsResponse[]
         (operation.capabilityId !== scalarCurrentCapability &&
           operation.capabilityId !== dailyCapability &&
           operation.capabilityId !== wellTestCapability &&
-          operation.capabilityId !== setpointCapability) ||
+          operation.capabilityId !== setpointCapability &&
+          operation.capabilityId !== alarmCapability) ||
         operation.structuredSchemaId != null ||
         !operation.quantity
       )

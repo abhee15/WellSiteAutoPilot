@@ -86,6 +86,7 @@ public static class ForeSiteAdapter
             .. ForeSiteSurveillanceOperations.History,
             ForeSiteDailyAverageReader.Operation,
             ForeSiteActiveAlarmReader.Operation,
+            ForeSiteAlarmCountOperations.Count,
             ForeSiteReference.ConfigurationOperation,
             ForeSiteSavedSetpointReader.Operation,
             ForeSiteWellTestReference.Latest
@@ -113,7 +114,7 @@ public static class ForeSiteAdapter
             new("well-configuration", "Well configuration data", "Well identity and classification details and passive saved setpoint groups.", "1.0", ["configuration.well-details", ForeSiteSavedSetpointReader.Operation.Key]),
             new("well-test", "Well test", "Inspect the identity, dates and reported status of the latest test, and read its numeric values.", "1.0", [ForeSiteWellTestReference.Latest.Key, .. ForeSiteWellTestOperations.Keys]),
             new("setpoints", "Configured setpoints", "Read the value a controller setpoint is currently configured to in ForeSite, without a controller scan.", "1.0", [.. ForeSiteSetpointOperations.Keys]),
-            new("alarms", "Alarms", "Current well alarms as reported by ForeSite.", "1.0", [ForeSiteActiveAlarmReader.Operation.Key]),
+            new("alarms", "Alarms", "Current well alarms as reported by ForeSite.", "1.0", [ForeSiteActiveAlarmReader.Operation.Key, ForeSiteAlarmCountOperations.Count.Key]),
             new("cards", "Card data", "Structured CURRENT and FULL surface cards, preserving paired position/load arrays, source units and capture timestamps. Downhole cards are not exposed.", "1.0", ["current.surface-cards"])
         ], ExternalSources: [new("wami", "WAMI")]);
 

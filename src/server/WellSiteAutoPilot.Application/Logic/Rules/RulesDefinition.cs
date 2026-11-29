@@ -61,19 +61,69 @@ public sealed record RulesRule(
     string OutcomeCode,
     string? Title,
     RulesRecommendation? Recommend,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReasonCode = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReasonCode = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RulesAlarm? Alarm = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? Set = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? OncePer = null);
+
+/// <summary>
+/// An alarm a rule or audit asks to raise or clear. It is only an intent shown with the run; nothing is written to the alarm system.
+/// </summary>
+public sealed record RulesAlarm(string Id, string Action)
+{
+    public const string SetAction = "set";
+    public const string ClearAction = "clear";
+}
+
+/// <summary>A value the module keeps between runs of the same logic on the same asset. Kind is number, bool or text.</summary>
+public sealed record RulesStateItem(string Name, string Kind)
+{
+    public const string NumberKind = "number";
+    public const string BoolKind = "bool";
+    public const string TextKind = "text";
+}
+
+/// <summary>What happens when an audit fails: the outcome that holds the run, a stable reason code, an optional templated reason and an alarm to raise.</summary>
+public sealed record RulesAuditFailure(
+    string OutcomeCode,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReasonCode = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Reason = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RulesAlarm? Alarm = null);
+
+/// <summary>
+/// A check that runs before the rules: every listed input must equal Expected (a number, or one of the values of an enum
+/// input). Mode is "all", the only one today. An input with no value fails the audit with its own code.
+/// </summary>
+public sealed record RulesAudit(
+    string Id,
+    IReadOnlyList<string> Elements,
+    string Expected,
+    RulesAuditFailure OnFail,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Mode = null)
+{
+    public const string AllMode = "all";
+}
 
 /// <summary>
 /// The whole logic of a rules module: settings, calculations and ordered rules. Inputs are not listed here; they
 /// come from the module's declared data requirements. Constraints are true or false expressions over the settings
-/// that every set of settings must satisfy.
+/// that every set of settings must satisfy. Audits run before the rules: AuditMode "first" (the default) stops at the
+/// first failed audit and "all" checks every audit and reports each failure. State names the values kept between runs,
+/// and ClearAlarms the alarms every run asks to clear.
 /// </summary>
 public sealed record RulesDefinition(
     IReadOnlyList<RulesParameter> Parameters,
     IReadOnlyList<RulesCalculation> Calculations,
     IReadOnlyList<RulesRule> Rules,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Constraints = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Constraints = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<RulesAudit>? Audits = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AuditMode = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<RulesStateItem>? State = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? ClearAlarms = null)
 {
+    public const string FirstFailMode = "first";
+    public const string ReportAllMode = "all";
+    public const string DayGuard = "day";
     public const string EntryPoint = "wsa.declarative.rules.v1";
     public const string NoMatchOutcome = "NO_RULE_MATCHED";
     public const int MaximumDefinitionBytes = 32768;

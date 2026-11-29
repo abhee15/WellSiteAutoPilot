@@ -1,0 +1,223 @@
+import { Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { ActionButton } from '../components/ActionButton';
+import { AddByName, AlarmFields } from './AuthoringLogic';
+import { SelectField, TextField } from '../components/FormFields';
+import { Notice } from '../components/Notice';
+import { Section } from '../components/Section';
+import { t } from '../localization';
+import type { MessageKey } from '../localization';
+import {
+  addAudit,
+  addState,
+  removeAudit,
+  removeState,
+  setClearAlarms,
+  stateKinds,
+  updateAudit,
+  updateState,
+} from './rulesModel';
+import type { AuditMode, RulesModel, StateKind } from './rulesModel';
+
+const stateKindLabels: Record<StateKind, MessageKey> = {
+  number: 'flow.stateKindNumber',
+  bool: 'flow.stateKindBool',
+  text: 'flow.stateKindText',
+};
+
+const listOf = (value: string) =>
+  value
+    .split(',')
+    .map((item) => item.trim())
+    .filter((item) => item !== '');
+
+const code = (value: string) => value.toUpperCase().replace(/ /g, '_');
+
+/** A comma-separated list that keeps what is being typed, so a trailing comma is not eaten before the next name. */
+function ListField({
+  label,
+  helper,
+  value,
+  onChange,
+}: {
+  label: string;
+  helper?: string;
+  value: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const [text, setText] = useState(value.join(', '));
+  return (
+    <TextField
+      label={label}
+      helper={helper}
+      value={text}
+      onChange={(event) => {
+        setText(event.target.value);
+        onChange(listOf(event.target.value));
+      }}
+    />
+  );
+}
+
+/** Checks that run before the rules: every listed input must equal the expected value, or the run holds. */
+export function AuditsEditor({
+  rules,
+  inputNames,
+  onChange,
+}: {
+  rules: RulesModel;
+  inputNames: string[];
+  onChange: (next: RulesModel) => void;
+}) {
+  const audits = rules.audits ?? [];
+  return (
+    <Section title={t('flow.auditsTitle')}>
+      <Notice tone="info" announce={false}>
+        {inputNames.length === 0 ? t('flow.rulesNeedInputs') : t('flow.auditsGuide')}
+      </Notice>
+      {audits.length > 0 && (
+        <SelectField
+          label={t('flow.auditMode')}
+          value={rules.auditMode ?? 'first'}
+          onChange={(event) => onChange({ ...rules, auditMode: event.target.value as AuditMode })}
+        >
+          <option value="first">{t('flow.auditModeFirst')}</option>
+          <option value="all">{t('flow.auditModeAll')}</option>
+        </SelectField>
+      )}
+      {audits.length > 0 && (
+        <ul className="authoring-flow-inputs">
+          {audits.map((item, index) => (
+            <li key={index} className="authoring-flow-input">
+              <div className="authoring-card-head">
+                <span className="authoring-tag">{t('flow.tagAudit')}</span>
+                <strong>{item.id}</strong>
+                {item.expected && <span className="authoring-card-unit">{'= ' + item.expected}</span>}
+                <ActionButton
+                  label={t('flow.removeAudit')}
+                  icon={Trash2}
+                  iconOnly
+                  variant="quiet"
+                  onClick={() => onChange(removeAudit(rules, index))}
+                />
+              </div>
+              <div className="authoring-card-body">
+                <ListField
+                  label={t('flow.auditElements')}
+                  helper={inputNames.join(', ')}
+                  value={item.elements}
+                  onChange={(elements) => onChange(updateAudit(rules, index, { elements }))}
+                />
+                <TextField
+                  label={t('flow.auditExpected')}
+                  value={item.expected}
+                  maxLength={128}
+                  onChange={(event) => onChange(updateAudit(rules, index, { expected: event.target.value }))}
+                />
+                <TextField
+                  label={t('flow.outcomeCode')}
+                  value={item.onFail.outcomeCode}
+                  maxLength={128}
+                  onChange={(event) =>
+                    onChange(
+                      updateAudit(rules, index, { onFail: { ...item.onFail, outcomeCode: code(event.target.value) } }),
+                    )
+                  }
+                />
+                <TextField
+                  label={t('flow.reasonCode')}
+                  value={item.onFail.reasonCode ?? ''}
+                  maxLength={128}
+                  onChange={(event) =>
+                    onChange(
+                      updateAudit(rules, index, {
+                        onFail: { ...item.onFail, reasonCode: code(event.target.value) || undefined },
+                      }),
+                    )
+                  }
+                />
+                <TextField
+                  label={t('flow.reason')}
+                  helper={t('flow.auditReasonHelp')}
+                  value={item.onFail.reason ?? ''}
+                  maxLength={500}
+                  onChange={(event) =>
+                    onChange(
+                      updateAudit(rules, index, {
+                        onFail: { ...item.onFail, reason: event.target.value || undefined },
+                      }),
+                    )
+                  }
+                />
+              </div>
+              <AlarmFields
+                alarm={item.onFail.alarm}
+                onChange={(alarm) => onChange(updateAudit(rules, index, { onFail: { ...item.onFail, alarm } }))}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+      <AddByName
+        label={t('flow.parameterName')}
+        action={t('flow.addAudit')}
+        onAdd={(name) => onChange(addAudit(rules, name))}
+      />
+    </Section>
+  );
+}
+
+/** Values kept between runs of one logic on one asset, and the alarms every run clears. */
+export function RunStateEditor({ rules, onChange }: { rules: RulesModel; onChange: (next: RulesModel) => void }) {
+  const state = rules.state ?? [];
+  return (
+    <Section title={t('flow.stateTitle')}>
+      <Notice tone="info" announce={false}>
+        {t('flow.stateGuide')}
+      </Notice>
+      {state.length > 0 && (
+        <ul className="authoring-flow-inputs">
+          {state.map((item, index) => (
+            <li key={index} className="authoring-flow-input">
+              <div className="authoring-card-head">
+                <span className="authoring-tag">{t('flow.tagState')}</span>
+                <strong>{item.name}</strong>
+                <ActionButton
+                  label={t('flow.removeState')}
+                  icon={Trash2}
+                  iconOnly
+                  variant="quiet"
+                  onClick={() => onChange(removeState(rules, index))}
+                />
+              </div>
+              <div className="authoring-card-body">
+                <SelectField
+                  label={t('flow.stateKind')}
+                  value={item.kind}
+                  onChange={(event) => onChange(updateState(rules, index, { kind: event.target.value as StateKind }))}
+                >
+                  {stateKinds.map((kind) => (
+                    <option key={kind} value={kind}>
+                      {t(stateKindLabels[kind])}
+                    </option>
+                  ))}
+                </SelectField>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <AddByName
+        label={t('flow.parameterName')}
+        action={t('flow.addState')}
+        onAdd={(name) => onChange(addState(rules, name))}
+      />
+      <ListField
+        label={t('flow.clearAlarms')}
+        value={rules.clearAlarms ?? []}
+        onChange={(ids) => onChange(setClearAlarms(rules, ids))}
+      />
+      <p className="authoring-result-line">{t('execution.alarmIntentsNotSent')}</p>
+    </Section>
+  );
+}

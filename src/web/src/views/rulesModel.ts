@@ -39,6 +39,11 @@ export interface RuleRecommendation {
   increment: number | null;
 }
 
+export interface RuleAlarm {
+  id: string;
+  action: 'set' | 'clear';
+}
+
 export interface RuleItem {
   id: string;
   when: string;
@@ -47,13 +52,38 @@ export interface RuleItem {
   outcomeCode: string;
   title: string | null;
   recommend: RuleRecommendation | null;
+  alarm?: RuleAlarm;
+  /** Run state to store when this rule decides, by state name. */
+  set?: Record<string, string>;
+  oncePer?: 'day';
 }
+
+export type StateKind = 'number' | 'bool' | 'text';
+export const stateKinds: StateKind[] = ['number', 'bool', 'text'];
+
+export interface RuleStateItem {
+  name: string;
+  kind: StateKind;
+}
+
+export interface RuleAudit {
+  id: string;
+  elements: string[];
+  expected: string;
+  onFail: { outcomeCode: string; reasonCode?: string; reason?: string; alarm?: RuleAlarm };
+}
+
+export type AuditMode = 'first' | 'all';
 
 export interface RulesModel {
   parameters: RuleParameter[];
   calculations: RuleCalculation[];
   rules: RuleItem[];
   constraints?: string[];
+  audits?: RuleAudit[];
+  auditMode?: AuditMode;
+  state?: RuleStateItem[];
+  clearAlarms?: string[];
 }
 
 export const emptyRules: RulesModel = { parameters: [], calculations: [], rules: [] };
@@ -72,6 +102,8 @@ const reservedNames = new Set([
   'ceil',
   'floor',
   'hasvalue',
+  'previous',
+  'hasprevious',
   'clamp',
   'if',
 ]);
@@ -119,6 +151,55 @@ function parameterOf(item: Record<string, unknown>): RuleParameter {
   };
 }
 
+function alarmOf(value: unknown): RuleAlarm | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const item = value as Record<string, unknown>;
+  return typeof item.id === 'string' && (item.action === 'set' || item.action === 'clear')
+    ? { id: item.id, action: item.action }
+    : undefined;
+}
+
+const stringsOf = (value: unknown) =>
+  Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : undefined;
+
+function auditOf(item: Record<string, unknown>): RuleAudit {
+  const fail = (typeof item.onFail === 'object' && item.onFail !== null ? item.onFail : {}) as Record<string, unknown>;
+  const alarm = alarmOf(fail.alarm);
+  return {
+    id: textOf(item.id),
+    elements: stringsOf(item.elements) ?? [],
+    expected: textOf(item.expected),
+    onFail: {
+      outcomeCode: textOf(fail.outcomeCode),
+      ...(typeof fail.reasonCode === 'string' ? { reasonCode: fail.reasonCode } : {}),
+      ...(typeof fail.reason === 'string' ? { reason: fail.reason } : {}),
+      ...(alarm ? { alarm } : {}),
+    },
+  };
+}
+
+function ruleOf(item: Record<string, unknown>): RuleItem {
+  const alarm = alarmOf(item.alarm);
+  const set =
+    typeof item.set === 'object' && item.set !== null && !Array.isArray(item.set)
+      ? Object.fromEntries(
+          Object.entries(item.set).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
+        )
+      : undefined;
+  return {
+    id: textOf(item.id),
+    when: textOf(item.when),
+    reason: textOf(item.reason),
+    ...(typeof item.reasonCode === 'string' ? { reasonCode: item.reasonCode } : {}),
+    outcomeCode: textOf(item.outcomeCode),
+    title: textOrNull(item.title),
+    recommend: recommendationOf(item.recommend),
+    ...(alarm ? { alarm } : {}),
+    ...(set ? { set } : {}),
+    ...(item.oncePer === 'day' ? { oncePer: 'day' as const } : {}),
+  };
+}
+
 /** Null when stored text is not a rules definition, so a caller can refuse it rather than save an empty one over it. */
 export function parseRules(json: string | null | undefined): RulesModel | null {
   if (!json) return emptyRules;
@@ -126,8 +207,13 @@ export function parseRules(json: string | null | undefined): RulesModel | null {
     const value = JSON.parse(json) as Record<string, unknown> | null;
     if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
     const parameters = Array.isArray(value.parameters) ? (value.parameters as Record<string, unknown>[]) : [];
-    const constraints = Array.isArray(value.constraints)
-      ? value.constraints.filter((item): item is string => typeof item === 'string')
+    const constraints = stringsOf(value.constraints);
+    const clearAlarms = stringsOf(value.clearAlarms);
+    const state = Array.isArray(value.state)
+      ? listOf(value.state).flatMap((item) => {
+          const kind = stateKinds.find((known) => known === item.kind);
+          return kind ? [{ name: textOf(item.name), kind }] : [];
+        })
       : undefined;
     return {
       parameters: parameters.map(parameterOf),
@@ -136,16 +222,12 @@ export function parseRules(json: string | null | undefined): RulesModel | null {
         expression: textOf(item.expression),
         unit: textOrNull(item.unit),
       })),
-      rules: listOf(value.rules).map((item) => ({
-        id: textOf(item.id),
-        when: textOf(item.when),
-        reason: textOf(item.reason),
-        ...(typeof item.reasonCode === 'string' ? { reasonCode: item.reasonCode } : {}),
-        outcomeCode: textOf(item.outcomeCode),
-        title: textOrNull(item.title),
-        recommend: recommendationOf(item.recommend),
-      })),
+      rules: listOf(value.rules).map(ruleOf),
       ...(constraints ? { constraints } : {}),
+      ...(Array.isArray(value.audits) ? { audits: listOf(value.audits).map(auditOf) } : {}),
+      ...(value.auditMode === 'first' || value.auditMode === 'all' ? { auditMode: value.auditMode } : {}),
+      ...(state ? { state } : {}),
+      ...(clearAlarms ? { clearAlarms } : {}),
     };
   } catch {
     return null;
@@ -154,7 +236,13 @@ export function parseRules(json: string | null | undefined): RulesModel | null {
 
 /** Nothing authored means nothing to store. */
 export function serializeRules(model: RulesModel): string | null {
-  if (model.parameters.length === 0 && model.calculations.length === 0 && model.rules.length === 0) return null;
+  if (
+    model.parameters.length === 0 &&
+    model.calculations.length === 0 &&
+    model.rules.length === 0 &&
+    !model.audits?.length
+  )
+    return null;
   return JSON.stringify(model);
 }
 
@@ -210,7 +298,20 @@ export function setParameterKind(model: RulesModel, index: number, kind: Paramet
   return { ...model, parameters: model.parameters.map((item, at) => (at === index ? next : item)) };
 }
 
-export const functionNames = ['min', 'max', 'avg', 'abs', 'round', 'ceil', 'floor', 'hasValue', 'clamp', 'if'];
+export const functionNames = [
+  'min',
+  'max',
+  'avg',
+  'abs',
+  'round',
+  'ceil',
+  'floor',
+  'hasValue',
+  'previous',
+  'hasPrevious',
+  'clamp',
+  'if',
+];
 
 export function addCalculation(model: RulesModel, id: string): RulesModel {
   return { ...model, calculations: [...model.calculations, { id, expression: '', unit: null }] };
@@ -265,6 +366,70 @@ export const blankRecommendation: RuleRecommendation = {
 };
 
 const outcomePattern = /^[A-Z][A-Z0-9_]{0,127}$/;
+const alarmPattern = /^[A-Za-z0-9_-]{1,64}$/;
+
+export function addAudit(model: RulesModel, id: string): RulesModel {
+  const audit: RuleAudit = { id, elements: [], expected: '', onFail: { outcomeCode: '' } };
+  return { ...model, audits: [...(model.audits ?? []), audit] };
+}
+
+export function updateAudit(model: RulesModel, index: number, patch: Partial<RuleAudit>): RulesModel {
+  return { ...model, audits: (model.audits ?? []).map((item, at) => (at === index ? { ...item, ...patch } : item)) };
+}
+
+export function removeAudit(model: RulesModel, index: number): RulesModel {
+  const audits = (model.audits ?? []).filter((_, at) => at !== index);
+  return audits.length === 0 ? omit(omit(model, 'audits'), 'auditMode') : { ...model, audits };
+}
+
+const omit = <T extends object, K extends keyof T>(value: T, key: K): Omit<T, K> => {
+  const { [key]: dropped, ...rest } = value;
+  void dropped;
+  return rest;
+};
+
+const updateRuleAt = (model: RulesModel, index: number, rule: RuleItem): RulesModel => ({
+  ...model,
+  rules: model.rules.map((item, at) => (at === index ? rule : item)),
+});
+
+/** Declared run state with the kind an expression sees: a true or false state is boolean. */
+export function stateKindsOf(model: RulesModel): Map<string, 'number' | 'boolean' | 'text'> {
+  return new Map((model.state ?? []).map((item) => [item.name, item.kind === 'bool' ? 'boolean' : item.kind]));
+}
+
+export function addState(model: RulesModel, name: string): RulesModel {
+  return { ...model, state: [...(model.state ?? []), { name, kind: 'number' }] };
+}
+
+export function updateState(model: RulesModel, index: number, patch: Partial<RuleStateItem>): RulesModel {
+  return { ...model, state: (model.state ?? []).map((item, at) => (at === index ? { ...item, ...patch } : item)) };
+}
+
+/** Removing a state also drops what rules set on it, so a saved definition never names a state that is gone. */
+export function removeState(model: RulesModel, index: number): RulesModel {
+  const name = model.state?.[index]?.name;
+  const state = (model.state ?? []).filter((_, at) => at !== index);
+  const rules = model.rules.map((rule) => {
+    if (!rule.set || name === undefined || !(name in rule.set)) return rule;
+    const remaining = Object.fromEntries(Object.entries(rule.set).filter(([key]) => key !== name));
+    return Object.keys(remaining).length === 0 ? omit(rule, 'set') : { ...rule, set: remaining };
+  });
+  return state.length === 0 ? { ...omit(model, 'state'), rules } : { ...model, state, rules };
+}
+
+/** An empty expression means the rule leaves that state as it was. */
+export function setRuleState(model: RulesModel, index: number, name: string, expression: string): RulesModel {
+  const rule = model.rules[index];
+  const set = { ...rule.set, [name]: expression };
+  if (expression === '') delete set[name];
+  const next = omit(rule, 'set');
+  return updateRuleAt(model, index, Object.keys(set).length === 0 ? next : { ...next, set });
+}
+
+export function setClearAlarms(model: RulesModel, ids: string[]): RulesModel {
+  return ids.length === 0 ? omit(model, 'clearAlarms') : { ...model, clearAlarms: ids };
+}
 
 /** Names a calculation or rule may read, in the order they are worked out. */
 export function namesBefore(model: RulesModel, inputNames: string[], calculationIndex: number | null): string[] {
@@ -293,6 +458,23 @@ export function logicIncomplete(model: RulesModel, takenNames: string[]): boolea
     if ((recommend?.maximumChange != null || recommend?.maximumChangeFrom) && !recommend.currentValue) return true;
     if (recommend?.deadband != null && (recommend.deadband <= 0 || !recommend.currentValue)) return true;
     if (recommend?.increment != null && recommend.increment <= 0) return true;
+    if (rule.alarm && !alarmPattern.test(rule.alarm.id)) return true;
   }
+  const stateNames = new Set<string>();
+  for (const item of model.state ?? []) {
+    if (!identifier.test(item.name) || reservedNames.has(item.name.toLowerCase()) || names.has(item.name)) return true;
+    if (stateNames.has(item.name)) return true;
+    stateNames.add(item.name);
+  }
+  const auditIds = new Set<string>();
+  for (const audit of model.audits ?? []) {
+    if (!identifier.test(audit.id) || auditIds.has(audit.id)) return true;
+    auditIds.add(audit.id);
+    if (audit.elements.length === 0 || audit.expected.trim() === '' || !outcomePattern.test(audit.onFail.outcomeCode))
+      return true;
+    if (audit.onFail.alarm && !alarmPattern.test(audit.onFail.alarm.id)) return true;
+  }
+  if (new Set(model.clearAlarms ?? []).size !== (model.clearAlarms ?? []).length) return true;
+  if ((model.clearAlarms ?? []).some((id) => !alarmPattern.test(id))) return true;
   return false;
 }
