@@ -185,6 +185,8 @@ Expect(text.Code == CygNetValues.NotNumericCode && text.SafeDetail.Contains("poi
 Expect(CygNetValues.Quality("Initialized, Updated") == "Good" && CygNetValues.Quality("Initialized, Updated, StringData") == "Good" &&
        CygNetValues.Quality("Initialized, Updated, ConfigurableBit1") == "Uncertain" && CygNetValues.Quality("Updated, Unreliable") == "Bad" &&
        CygNetValues.Quality(null) == "Good", "status flags map to quality");
+Expect(Throws(() => CygNetValues.ParseNumber("65535", "RRLSTKYEST")).Code == CygNetValues.NoValueCode && CygNetValues.ParseNumber("65535", "RRLPFILAVG") == 65535m &&
+       CygNetValues.ParseNumber("12", "RRLSTKYEST") == 12m, "65535 on a yesterday point is no data; elsewhere it is a number");
 await ExpectCode(CygNetValues.NoValueCode, () => CygNetAdapter.ReadCurrentAsync(sim, connection, "CYG_DEMO.UIS::WELL_006", "PumpFillage"));
 
 // (2) Freshness diagnostics in the test and discovery results
