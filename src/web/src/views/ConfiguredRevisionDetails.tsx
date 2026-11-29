@@ -6,6 +6,7 @@ import { assetIdentityLabel } from './runContext';
 import { describeSettings } from './revisionSettings';
 import { scheduleText } from './logicSummary';
 import { CollapsibleSection } from '../components/Section';
+import '../components/detailFacts.css';
 
 /** Read-only, module-driven settings. No assumption about parameter count, shape or provider. */
 export function ConfiguredRevisionDetails({ revision, assets, owners = [] }: {
@@ -14,7 +15,7 @@ export function ConfiguredRevisionDetails({ revision, assets, owners = [] }: {
   const lines = describeSettings(revision.parametersJson, revision.moduleManifestJson) ?? [];
   const name = (id?: string) => assetIdentityLabel(id, assets, owners);
   return <div className="configured-revision-details">
-    <dl className="logic-facts" aria-label={revision.view ? t('setup.revisionSettings') : undefined}>
+    <dl className="detail-facts" aria-label={revision.view ? t('setup.revisionSettings') : undefined}>
       <div><dt>{t('configured.module')}</dt><dd>{revision.moduleId} v{revision.moduleVersion}</dd></div>
       <div><dt>{t('logicDetail.mode')}</dt><dd>{revision.mode === 'Shadow' ? t('logicDetail.shadowMode') : revision.mode === 'Recommendation' ? t('logicDetail.recommendationMode') : t('logicDetail.autonomousMode')}</dd></div>
       <div><dt>{t('configured.schedule')}</dt><dd>{scheduleText(revision.schedule)}</dd></div>
@@ -40,7 +41,7 @@ export function ConfiguredRevisionDetails({ revision, assets, owners = [] }: {
         <strong>{binding.requirementId}</strong> · {binding.providerId} · {name(binding.assetId)}
       </li>)}</ul>
     </CollapsibleSection>
-    <CollapsibleSection title={t('assetDetail.technical')} quiet><dl className="logic-facts">
+    <CollapsibleSection title={t('assetDetail.technical')} quiet><dl className="detail-facts">
       <div><dt>{t('logicDetail.revisionId')}</dt><dd><code>{revision.id}</code></dd></div>
       <div><dt>{t('logicDetail.created')}</dt><dd>{formatTimestamp(revision.createdAtUtc)}</dd></div>
     </dl></CollapsibleSection>

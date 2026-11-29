@@ -3,40 +3,107 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { OverviewPage } from '../../src/views/OverviewPage';
 import { SummaryCard } from '../../src/components/common';
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 const response = (value: unknown) => new Response(JSON.stringify(value), { status: 200 });
 const permissions = ['recommendations.read', 'executions.read', 'assets.read', 'configured-logic.read'];
-const props = { permissions, systemInfo: null, isLoaded: true,
-  assets: [{ id: 'a1', name: 'North Well' }], configuredLogic: [{ id: 'c1', name: 'Pressure watch' }],
-  executions: [{ logicInstanceId: 'c1', status: 'Completed', requestedAtUtc: new Date().toISOString() }] };
+const props = {
+  permissions,
+  systemInfo: null,
+  isLoaded: true,
+  assets: [{ id: 'a1', name: 'North Well' }],
+  configuredLogic: [{ id: 'c1', name: 'Pressure watch' }],
+  executions: [{ logicInstanceId: 'c1', status: 'Completed', requestedAtUtc: new Date().toISOString() }],
+};
 
 it('puts what needs a person first, with a link to act on it', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => response([
-    { id: 'r1', assetId: 'a1', executionId: 'e1', command: 'Set frequency', suggestedValue: 48, unit: 'Hz', canDecide: true, status: 'Pending', expiresAtUtc: new Date(Date.now() + 3600_000).toISOString() }])));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      response([
+        {
+          id: 'r1',
+          assetId: 'a1',
+          executionId: 'e1',
+          command: 'Set frequency',
+          suggestedValue: 48,
+          unit: 'Hz',
+          canDecide: true,
+          status: 'Pending',
+          expiresAtUtc: new Date(Date.now() + 3600_000).toISOString(),
+        },
+      ]),
+    ),
+  );
   render(<OverviewPage {...(props as never)} />);
-  expect(await screen.findByText('Awaiting decision')).toBeTruthy();
+  expect(await screen.findByRole('region', { name: 'Awaiting your decision' })).toBeTruthy();
   expect(screen.getByText('Set frequency: 48 Hz')).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Review change' }).getAttribute('href')).toBe('#recommendations/r1');
 });
 
-it('says so when nothing needs attention without the generic Shadow footer', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => response([])));
-  render(<OverviewPage {...(props as never)} executions={[
-    { logicInstanceId: 'c1', status: 'Completed', requestedAtUtc: new Date().toISOString() }] as never} />);
+it('shows repeated identical proposals for one asset as a single reviewable row', async () => {
+  const proposal = (id: string, minutes: number) => ({
+    id,
+    assetId: 'a1',
+    configuredLogicId: 'c1',
+    executionId: 'e' + id,
+    command: 'Set frequency',
+    suggestedValue: 48,
+    unit: 'Hz',
+    canDecide: true,
+    status: 'Pending',
+    createdAtUtc: new Date(Date.now() - minutes * 60_000).toISOString(),
+    expiresAtUtc: new Date(Date.now() + 3600_000).toISOString(),
+  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => response([proposal('r1', 30), proposal('r2', 5), proposal('r3', 60)])),
+  );
+  render(<OverviewPage {...(props as never)} />);
+  const group = within(await screen.findByRole('region', { name: 'Awaiting your decision' }));
+  expect(group.getAllByRole('listitem')).toHaveLength(1);
+  expect(group.getByText(/Pressure watch · 3 runs proposed this/)).toBeTruthy();
+  expect(group.getByRole('link', { name: 'Review change' }).getAttribute('href')).toBe('#recommendations/r2');
+});
+
+it('says so when nothing needs attention  without the generic Shadow footer', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => response([])),
+  );
+  render(
+    <OverviewPage
+      {...(props as never)}
+      executions={[{ logicInstanceId: 'c1', status: 'Completed', requestedAtUtc: new Date().toISOString() }] as never}
+    />,
+  );
   expect(await screen.findByText('Nothing needs your attention right now.')).toBeTruthy();
   expect(screen.queryByText(/nothing is sent to equipment/)).toBeNull();
 });
 
 it('guides a brand-new installation to the first asset', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => response([])));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => response([])),
+  );
   render(<OverviewPage {...(props as never)} assets={[]} configuredLogic={[]} executions={[]} />);
   expect(await screen.findByText(/No assets yet/)).toBeTruthy();
 });
 
 it('links each Overview KPI to its authorized page, including when the count is zero', () => {
-  vi.stubGlobal('fetch', vi.fn(async () => response([])));
-  render(<OverviewPage {...(props as never)} permissions={[...permissions, 'connections.read']}
-    systemHealth={{ unhealthyCount: 0 } as never} />);
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => response([])),
+  );
+  render(
+    <OverviewPage
+      {...(props as never)}
+      permissions={[...permissions, 'connections.read']}
+      systemHealth={{ unhealthyCount: 0 } as never}
+    />,
+  );
   const glance = within(screen.getByRole('region', { name: 'At a glance' }));
   const destinations = [
     ['Assets', '#assets'],
@@ -54,10 +121,16 @@ it('links each Overview KPI to its authorized page, including when the count is 
 });
 
 it('never links to an inaccessible Status page, but permits status-only readers', () => {
-  vi.stubGlobal('fetch', vi.fn(async () => response([])));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => response([])),
+  );
   const view = render(<OverviewPage {...(props as never)} permissions={['executions.read']} />);
-  expect(within(screen.getByRole('region', { name: 'At a glance' }))
-    .queryByRole('link', { name: /Services needing attention/ })).toBeNull();
+  expect(
+    within(screen.getByRole('region', { name: 'At a glance' })).queryByRole('link', {
+      name: /Services needing attention/,
+    }),
+  ).toBeNull();
   view.unmount();
   render(<OverviewPage {...(props as never)} permissions={['connections.read']} />);
   const glance = within(screen.getByRole('region', { name: 'At a glance' }));
@@ -77,13 +150,24 @@ it('preserves SummaryCard filter buttons when a card does not navigate', () => {
 });
 
 const run = (executionId: string, extra: Record<string, unknown> = {}) => ({
-  executionId, assetId: 'a1', moduleId: 'esp-optimizer', status: 'Completed',
-  requestedAtUtc: new Date(Date.now() - 60_000).toISOString(), ...extra });
+  executionId,
+  assetId: 'a1',
+  moduleId: 'esp-optimizer',
+  status: 'Completed',
+  requestedAtUtc: new Date(Date.now() - 60_000).toISOString(),
+  ...extra,
+});
 
 it('lists the latest five runs, newest first, naming the asset and linking to the run', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => response([])));
-  const runs = Array.from({ length: 7 }, (_, index) => run(`e${index}`, {
-    requestedAtUtc: new Date(Date.now() - (index + 1) * 600_000).toISOString() }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => response([])),
+  );
+  const runs = Array.from({ length: 7 }, (_, index) =>
+    run(`e${index}`, {
+      requestedAtUtc: new Date(Date.now() - (index + 1) * 600_000).toISOString(),
+    }),
+  );
   render(<OverviewPage {...(props as never)} executions={[...runs].reverse() as never} />);
   const list = (await screen.findByRole('region', { name: 'Latest runs' })).querySelectorAll('li');
   expect(list).toHaveLength(5);
@@ -93,22 +177,53 @@ it('lists the latest five runs, newest first, naming the asset and linking to th
 });
 
 it('shows the bound assets for configured multi-asset runs that have no single asset ID', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => response([])));
-  render(<OverviewPage {...(props as never)}
-    assets={[{ id: 'a1', name: 'North Well' }, { id: 'a2', name: 'South Well' }] as never}
-    configuredLogic={[{ id: 'c1', name: 'Pressure watch', revisions: [
-      { id: 'rev2', revisionNumber: 2, assetBindings: [
-        { role: 'primary', assetId: 'a1' }, { role: 'secondary', assetId: 'a2' },
-      ] },
-    ] }] as never}
-    executions={[run('e1', { assetId: null, assetExternalId: null,
-      logicInstanceId: 'c1', configurationRevisionId: 'rev2' })] as never} />);
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => response([])),
+  );
+  render(
+    <OverviewPage
+      {...(props as never)}
+      assets={
+        [
+          { id: 'a1', name: 'North Well' },
+          { id: 'a2', name: 'South Well' },
+        ] as never
+      }
+      configuredLogic={
+        [
+          {
+            id: 'c1',
+            name: 'Pressure watch',
+            revisions: [
+              {
+                id: 'rev2',
+                revisionNumber: 2,
+                assetBindings: [
+                  { role: 'primary', assetId: 'a1' },
+                  { role: 'secondary', assetId: 'a2' },
+                ],
+              },
+            ],
+          },
+        ] as never
+      }
+      executions={
+        [
+          run('e1', { assetId: null, assetExternalId: null, logicInstanceId: 'c1', configurationRevisionId: 'rev2' }),
+        ] as never
+      }
+    />,
+  );
   const panel = await screen.findByRole('region', { name: 'Latest runs' });
   expect(panel.querySelector('a[href="#operations/e1"]')?.textContent).toBe('North Well, South Well');
 });
 
 it('still lists a run that has no request time, without a time, and never throws', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => response([])));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => response([])),
+  );
   render(<OverviewPage {...(props as never)} executions={[run('e1', { requestedAtUtc: undefined })] as never} />);
   const item = (await screen.findByRole('region', { name: 'Latest runs' })).querySelector('li') as HTMLElement;
   expect(item.querySelector('time')).toBeNull();
@@ -116,7 +231,10 @@ it('still lists a run that has no request time, without a time, and never throws
 });
 
 it('leaves the panel out when there are no runs to show', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => response([])));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => response([])),
+  );
   render(<OverviewPage {...(props as never)} executions={[]} />);
   await screen.findByText('Nothing needs your attention right now.');
   expect(screen.queryByText(/no recorded runs yet/)).toBeNull();
@@ -128,27 +246,46 @@ it('resolves missing configured run asset names outside the 100-asset snapshot w
   const owner = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
   const http = vi.fn(async (url: string) => {
     if (url === '/api/v1/assets/' + well) return response({ id: well, name: 'RPOC_00002', ownerConnectionId: owner });
-    if (url === '/api/v1/assets/owners') return response([{ connectionId: owner, connectionName: 'ForeSite Production', assetCount: 1500 }]);
+    if (url === '/api/v1/assets/owners')
+      return response([{ connectionId: owner, connectionName: 'ForeSite Production', assetCount: 1500 }]);
     return response([]);
   });
   vi.stubGlobal('fetch', http);
-  render(<OverviewPage {...(props as never)} assets={[]}
-    userId="11111111-1111-4111-8111-111111111111"
-    configuredLogic={[{ id: 'cfg', revisions: [{ id: 'rev', assetBindings: [{ assetId: well }] }] }] as never}
-    executions={[run('e1', { assetId: null, assetExternalId: null,
-      logicInstanceId: 'cfg', configurationRevisionId: 'rev' })] as never} />);
+  render(
+    <OverviewPage
+      {...(props as never)}
+      assets={[]}
+      userId="11111111-1111-4111-8111-111111111111"
+      configuredLogic={[{ id: 'cfg', revisions: [{ id: 'rev', assetBindings: [{ assetId: well }] }] }] as never}
+      executions={
+        [
+          run('e1', { assetId: null, assetExternalId: null, logicInstanceId: 'cfg', configurationRevisionId: 'rev' }),
+        ] as never
+      }
+    />,
+  );
   expect(await screen.findByText('RPOC_00002 (ForeSite Production)')).toBeTruthy();
   expect(http.mock.calls.some(([url]) => url === '/api/v1/assets/' + well)).toBe(true);
 });
 
 it('keeps KPIs above Latest runs and offers one Inspect action for multiple unconfirmed commands', async () => {
   const actionId = '22222222-2222-4222-8222-222222222222';
-  const actions = [actionId, '33333333-3333-4333-8333-333333333333'].map(id => ({
-    id, recommendationId: '44444444-4444-4444-8444-444444444444',
-    executionId: 'e1', assetId: 'a1', command: 'Set speed', value: 48, unit: 'Hz',
-    gateCode: 'SINK_AMBIGUOUS', status: 'Ambiguous', createdAtUtc: new Date().toISOString(),
+  const actions = [actionId, '33333333-3333-4333-8333-333333333333'].map((id) => ({
+    id,
+    recommendationId: '44444444-4444-4444-8444-444444444444',
+    executionId: 'e1',
+    assetId: 'a1',
+    command: 'Set speed',
+    value: 48,
+    unit: 'Hz',
+    gateCode: 'SINK_AMBIGUOUS',
+    status: 'Ambiguous',
+    createdAtUtc: new Date().toISOString(),
   }));
-  vi.stubGlobal('fetch', vi.fn(async (url: string) => response(url.startsWith('/api/v1/control/actions?') ? actions : [])));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => response(url.startsWith('/api/v1/control/actions?') ? actions : [])),
+  );
   render(<OverviewPage {...(props as never)} executions={[run('e1')] as never} />);
   const link = await screen.findByRole('link', { name: 'Inspect actions' });
   expect(screen.getAllByRole('link', { name: 'Inspect actions' })).toHaveLength(1);
@@ -159,7 +296,9 @@ it('keeps KPIs above Latest runs and offers one Inspect action for multiple unco
 });
 
 it('keeps a passive metric quiet and pairs an attention count with a shape and text', () => {
-  const { rerender } = render(<SummaryCard label="Services needing attention" value="2" detail="" href="#status" tone="warning" />);
+  const { rerender } = render(
+    <SummaryCard label="Services needing attention" value="2" detail="" href="#status" tone="warning" />,
+  );
   const card = screen.getByRole('link', { name: 'Services needing attention 2' });
   expect(card.querySelector('.status-indicator')?.getAttribute('data-tone')).toBe('warning');
   expect(card.querySelector('.summary-card-cue')?.getAttribute('aria-hidden')).toBe('true');

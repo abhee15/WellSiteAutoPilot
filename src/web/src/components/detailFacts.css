@@ -1,0 +1,49 @@
+/* One look for label/value facts and section titles inside detail panes: semantic tokens only. */
+.detail-facts {
+  margin: var(--space-8) 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--layout-fact-min)), 1fr));
+  align-content: start;
+  gap: var(--space-12) var(--space-16);
+}
+.detail-facts > div {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.detail-facts dt {
+  color: var(--color-text-detail-label);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-regular);
+}
+.detail-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-control);
+  font-weight: var(--font-weight-regular);
+}
+.detail-facts small {
+  display: block;
+  color: var(--color-text-subtle);
+  font-size: var(--font-size-caption);
+}
+
+/* Section titles in a detail pane are quiet small-caps labels; the pane's own title carries the weight. */
+.detail-section-title,
+.logic-detail-section h4,
+.logic-detail-overview > h4,
+.run-section h4,
+.execution-recommendations h4 {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-medium);
+  text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-wide);
+}
+.logic-detail-section p,
+.run-section p {
+  font-size: var(--font-size-control);
+}

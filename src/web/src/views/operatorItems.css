@@ -12,7 +12,7 @@
 .operator-item-context > small { flex-basis: 100%; color: var(--color-text-muted); font-size: var(--font-size-body-small); }
 .operator-item-context > strong { font-weight: var(--font-weight-medium); }
 .operator-items .status-indicator { white-space: normal; }
-.execution-recommendations { padding: var(--space-12) var(--space-16); }
+.execution-recommendations { padding-block: var(--space-12); }
 .execution-recommendations h4 { margin: 0; }
 .run-quick-filters { display: flex; flex-wrap: wrap; gap: var(--space-8); }
 .run-quick-filter[aria-pressed='true'] {

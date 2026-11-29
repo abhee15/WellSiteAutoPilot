@@ -89,7 +89,7 @@ test('logic overview presents active facts, and holds no secrets or revision tab
     },
   ));
   assert.match(html, /role="region"/);
-  assert.match(html, /class="logic-facts"/);
+  assert.match(html, /class="detail-facts"/);
   assert.match(html, /Live revision/);
   assert.match(html, /wfd\.fillage/);
   assert.match(html, /wfd\.fillage v1\.0/);
