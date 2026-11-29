@@ -55,8 +55,12 @@ public sealed record RulesGroupResult(
     public const string HeldStatus = "held";
 }
 
-/// <summary>What a run may know beyond its inputs: when it evaluates, and the state the last completed run left for this logic and asset.</summary>
-public sealed record RulesRunContext(DateTimeOffset EvaluationTimeUtc, IReadOnlyDictionary<string, string>? PreviousState = null);
+/// <summary>
+/// What a run may know beyond its inputs: when it evaluates, the state the last completed run left for this logic and asset,
+/// and the History inputs whose window had no samples, which hold the run instead of failing it.
+/// </summary>
+public sealed record RulesRunContext(DateTimeOffset EvaluationTimeUtc, IReadOnlyDictionary<string, string>? PreviousState = null,
+    IReadOnlyCollection<string>? EmptyHistoryInputs = null);
 
 public sealed record RulesRunResult(
     string OutcomeCode,
@@ -78,6 +82,7 @@ public static class RulesEngine
     public const int MaximumReasonLength = 500;
     public const int MaximumStateValueLength = 256;
     public const string AuditElementMissing = "AUDIT_ELEMENT_MISSING";
+    public const string HistoryWindowEmpty = "HISTORY_WINDOW_EMPTY";
     public const string OncePerPrefix = "oncePer:";
 
     public static IReadOnlyList<RulesIssue> Validate(RulesDefinition definition, IReadOnlyCollection<string> inputNames) =>
@@ -90,6 +95,7 @@ public static class RulesEngine
         var optional = new HashSet<string>(StringComparer.Ordinal);
         var enums = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
         var settingKinds = new Dictionary<string, RuleValueKind>(StringComparer.Ordinal);
+        var optionalSettings = new HashSet<string>(StringComparer.Ordinal);
         foreach (var input in inputs)
         {
             var isEnum = input.Kind == RulesInput.EnumKind;
@@ -125,9 +131,19 @@ public static class RulesEngine
                 issues.Add(new("RULES_PARAMETER_KIND_INVALID", path + ".kind", "A setting is a number, a bool or an enum."));
             if (!Declare(kinds, p.Id, path, issues, kind)) continue;
             settingKinds[p.Id] = kind;
+            if (p.Optional)
+            {
+                optionalSettings.Add(p.Id);
+                optional.Add(p.Id);
+                if (p.Default is not null || p.DefaultValue is not null)
+                    issues.Add(new("RULES_OPTIONAL_DEFAULT", path, "An optional setting has no default."));
+            }
+            else if (kind != RuleValueKind.Text && p.Default is null)
+                issues.Add(new("RULES_DEFAULT_REQUIRED", path, "A setting needs a default, or mark it optional."));
+
             if (kind == RuleValueKind.Boolean)
             {
-                if (p.Default is not (0m or 1m))
+                if (p.Default is not (null or 0m or 1m))
                     issues.Add(new("RULES_DEFAULT_OUT_OF_RANGE", path, "A bool setting defaults to 0 (false) or 1 (true)."));
                 continue;
             }
@@ -141,11 +157,11 @@ public static class RulesEngine
 
             if (p.Minimum is { } min && p.Maximum is { } max && min > max)
                 issues.Add(new("RULES_RANGE_INVALID", path, "The allowed minimum is above the allowed maximum."));
-            if ((p.Minimum is { } lo && p.Default < lo) || (p.Maximum is { } hi && p.Default > hi))
+            if (p.Default is { } value && ((p.Minimum is { } lo && value < lo) || (p.Maximum is { } hi && value > hi)))
                 issues.Add(new("RULES_DEFAULT_OUT_OF_RANGE", path, "The default is outside the allowed range."));
         }
 
-        ValidateConstraints(definition, settingKinds, enums, issues);
+        ValidateConstraints(definition, settingKinds, enums, optionalSettings, issues);
         ValidateAudits(definition, inputs, settingKinds, issues);
         ValidateAlarmList(definition.ClearAlarms, "clearAlarms", issues);
         for (var i = 0; i < definition.Calculations.Count; i++)
@@ -337,12 +353,12 @@ public static class RulesEngine
             if (requirement.WindowMinutesFrom is { } from)
             {
                 var parameter = definition.Parameters.FirstOrDefault(p => p.Id == from);
-                if (parameter is null || parameter.EffectiveKind != RulesParameter.NumberKind)
+                if (parameter is null || parameter.EffectiveKind != RulesParameter.NumberKind || parameter.Default is not { } initial)
                     issues.Add(new("RULES_WINDOW_SETTING_INVALID", path + ".windowMinutesFrom",
-                        $"'{from}' is not a number setting of this module."));
+                        $"'{from}' is not a number setting with a default in this module."));
                 else if (parameter.Minimum is not { } low || parameter.Maximum is not { } high ||
                     low < HistoryAggregation.MinimumWindowMinutes || high > HistoryAggregation.MaximumWindowMinutes ||
-                    parameter.Default < low || parameter.Default > high)
+                    initial < low || initial > high)
                     issues.Add(new("RULES_WINDOW_SETTING_RANGE", path + ".windowMinutesFrom",
                         $"'{from}' needs a minimum and maximum within {HistoryAggregation.MinimumWindowMinutes} to {HistoryAggregation.MaximumWindowMinutes} minutes."));
             }
@@ -372,10 +388,10 @@ public static class RulesEngine
     }
 
     private static void ValidateConstraints(RulesDefinition definition, Dictionary<string, RuleValueKind> settingKinds,
-        Dictionary<string, IReadOnlyList<string>> enums, List<RulesIssue> issues)
+        Dictionary<string, IReadOnlyList<string>> enums, HashSet<string> optionalSettings, List<RulesIssue> issues)
     {
         if (definition.Constraints is not { Count: > 0 } constraints) return;
-        var scope = new RuleScope(settingKinds, enums: enums);
+        var scope = new RuleScope(settingKinds, optionalSettings, enums);
         Dictionary<string, RuleValue>? defaults;
         try
         {
@@ -572,6 +588,15 @@ public static class RulesEngine
             trace.Add(new("state", item.Name, "previous " + value));
         }
 
+        if (context?.EmptyHistoryInputs is { Count: > 0 } empty)
+        {
+            foreach (var name in empty) trace.Add(new("history", name, "no samples in the window"));
+            var names = string.Join(", ", empty);
+            return new(HistoryWindowEmpty, null, null, null, calculated, trace,
+                $"The history window of {names} had no samples, so no rule was evaluated and nothing is proposed.", null, null,
+                Intents(definition, []), Carry(definition, previous, new Dictionary<string, string>()));
+        }
+
         var audits = RunAudits(definition, values, trace, out var auditFailure);
         if (auditFailure is { } failed)
             return new(failed.OutcomeCode, failed.Id, null, null, calculated, trace, failed.Reason, failed.ReasonCode, audits,
@@ -726,6 +751,7 @@ public static class RulesEngine
         var values = new Dictionary<string, RuleValue>(StringComparer.Ordinal);
         foreach (var parameter in definition.Parameters)
         {
+            if (parameter.Optional && !settings.ContainsKey(parameter.Id)) continue;
             var value = parameter.EffectiveKind switch
             {
                 RulesParameter.BoolKind => BoolSetting(parameter, settings),
@@ -740,7 +766,7 @@ public static class RulesEngine
 
     private static RuleValue NumberSetting(RulesParameter parameter, IReadOnlyDictionary<string, RuleValue> settings)
     {
-        var value = parameter.Default;
+        var value = parameter.Default ?? 0m;
         if (settings.TryGetValue(parameter.Id, out var chosen))
             value = chosen.Kind == RuleValueKind.Number ? chosen.Number : throw OutOfRange(parameter);
         if ((parameter.Minimum is { } min && value < min) || (parameter.Maximum is { } max && value > max))
@@ -750,7 +776,7 @@ public static class RulesEngine
 
     private static RuleValue BoolSetting(RulesParameter parameter, IReadOnlyDictionary<string, RuleValue> settings)
     {
-        if (!settings.TryGetValue(parameter.Id, out var chosen)) return RuleValue.OfBoolean(parameter.Default != 0m);
+        if (!settings.TryGetValue(parameter.Id, out var chosen)) return RuleValue.OfBoolean(parameter.Default is not (null or 0m));
         return chosen.Kind switch
         {
             RuleValueKind.Boolean => chosen,

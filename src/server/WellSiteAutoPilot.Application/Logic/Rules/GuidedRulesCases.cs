@@ -7,6 +7,9 @@ namespace WellSiteAutoPilot.Application.Logic.Rules;
 /// <summary>
 /// A scenario the author runs before submitting: input values, optional setting values, and what should happen. Enum inputs
 /// and enum settings are given in the text dictionaries; an optional input left out has no value in that scenario.
+/// PreviousState is what the last completed run left, by state name, for previous() and hasPrevious(). A scenario may also
+/// assert the action group (ExpectedGroupStatus is proposed, held or NONE; ExpectedGroup the changed setpoints and their values)
+/// and the state the run leaves (ExpectedState, by name).
 /// </summary>
 public sealed record RulesCase(
     string Name,
@@ -14,7 +17,11 @@ public sealed record RulesCase(
     IReadOnlyDictionary<string, decimal> Settings,
     string? ExpectedOutcome,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? TextValues = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? TextSettings = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? TextSettings = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? PreviousState = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ExpectedGroupStatus = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, decimal>? ExpectedGroup = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? ExpectedState = null);
 
 /// <summary>What one scenario did when it ran, kept as review evidence.</summary>
 public sealed record RulesCaseEvidence(
@@ -27,7 +34,11 @@ public sealed record RulesCaseEvidence(
     RulesProposal? Proposal,
     IReadOnlyDictionary<string, decimal> Calculations,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? TextValues = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? TextSettings = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? TextSettings = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? PreviousState = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ExpectedGroupStatus = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, decimal>? ExpectedGroup = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? ExpectedState = null);
 
 public static class GuidedRulesCases
 {
@@ -104,7 +115,7 @@ public static class GuidedRulesCases
             try
             {
                 run = RulesEngine.Run(definition, InputValues(inputs, item.Values, item.TextValues),
-                    SettingValues(item.Settings, item.TextSettings), ScenarioContext);
+                    SettingValues(item.Settings, item.TextSettings), ContextOf(definition, item));
             }
             catch (RuleExpressionException ex) when (ex.Code == ValuesInvalid)
             {
@@ -120,12 +131,55 @@ public static class GuidedRulesCases
             if (!string.IsNullOrWhiteSpace(expected) && !string.Equals(expected, actual, StringComparison.Ordinal))
                 throw Invalid("GUIDED_RULES_EXPECTATION_FAILED",
                     "Scenario '" + item.Name.Trim() + "' expected " + expected + " but produced " + actual + ".");
+            var mismatch = GroupMismatch(item, run) ?? StateMismatch(item, run);
+            if (mismatch is not null)
+                throw Invalid("GUIDED_RULES_EXPECTATION_FAILED", "Scenario '" + item.Name.Trim() + "' " + mismatch);
             evidence.Add(new(item.Name.Trim(), item.Values, item.Settings, string.IsNullOrWhiteSpace(expected) ? null : expected,
-                run.OutcomeCode, run.RuleId, run.Proposal, run.Calculations, item.TextValues, item.TextSettings));
+                run.OutcomeCode, run.RuleId, run.Proposal, run.Calculations, item.TextValues, item.TextSettings,
+                item.PreviousState, item.ExpectedGroupStatus, item.ExpectedGroup, item.ExpectedState));
         }
 
         return evidence;
     }
+
+    /// <summary>The context a scenario runs in: the first run of a day, or the run after the one that left PreviousState.</summary>
+    public static RulesRunContext ContextOf(RulesDefinition definition, RulesCase scenario)
+    {
+        if (scenario.PreviousState is not { } previous) return ScenarioContext;
+        var known = (definition.State ?? []).Select(item => item.Name)
+            .Concat(definition.Rules.Where(rule => rule.OncePer is not null).Select(rule => RulesEngine.OncePerPrefix + rule.Id))
+            .ToHashSet(StringComparer.Ordinal);
+        if (previous.Keys.FirstOrDefault(name => !known.Contains(name)) is { } unknown)
+            throw new RuleExpressionException(ValuesInvalid, $"'{unknown}' is not a state item of this module.");
+        return ScenarioContext with { PreviousState = previous };
+    }
+
+    private static string? GroupMismatch(RulesCase item, RulesRunResult run)
+    {
+        var status = run.Group?.Status ?? NoOutcome;
+        if (item.ExpectedGroupStatus is { } wanted && !string.Equals(wanted, status, StringComparison.Ordinal))
+            return "expected group " + wanted + " but produced " + status + ".";
+        if (item.ExpectedGroup is not { } group) return null;
+        var changed = run.Group is { Status: RulesGroupResult.ProposedStatus } proposed
+            ? proposed.Members.Where(member => member.Changed).ToDictionary(member => member.Setpoint, member => member.SuggestedValue)
+            : [];
+        return changed.Count == group.Count && group.All(pair => changed.TryGetValue(pair.Key, out var value) && value == pair.Value)
+            ? null
+            : "expected the group to change " + Describe(group) + " but it changed " + Describe(changed) + ".";
+    }
+
+    private static string? StateMismatch(RulesCase item, RulesRunResult run)
+    {
+        if (item.ExpectedState is not { } wanted) return null;
+        var state = run.State ?? new Dictionary<string, string>();
+        foreach (var (name, value) in wanted)
+            if (!state.TryGetValue(name, out var actual) || actual != value)
+                return "expected state " + name + " to be " + value + " but it was " + (actual ?? "not set") + ".";
+        return null;
+    }
+
+    private static string Describe(IReadOnlyDictionary<string, decimal> values) =>
+        values.Count == 0 ? "nothing" : string.Join(", ", values.Select(pair => pair.Key + " " + pair.Value));
 
     public static string ToJson(IReadOnlyList<RulesCaseEvidence> evidence) => JsonSerializer.Serialize(evidence, Options);
 

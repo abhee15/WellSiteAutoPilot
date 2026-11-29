@@ -12,6 +12,8 @@ interface RuleParameter {
   kind?: ParameterKind;
   values?: string[];
   defaultValue?: string;
+  /** A number setting with no default; rules test it with hasValue. */
+  optional?: boolean;
 }
 
 export type ParameterKind = 'number' | 'bool' | 'enum';
@@ -185,6 +187,7 @@ function parameterOf(item: Record<string, unknown>): RuleParameter {
       ? { values: item.values.filter((entry): entry is string => typeof entry === 'string') }
       : {}),
     ...(typeof item.defaultValue === 'string' ? { defaultValue: item.defaultValue } : {}),
+    ...(item.optional === true ? { optional: true } : {}),
   };
 }
 
@@ -314,8 +317,9 @@ export function parameterProblems(model: RulesModel, takenNames: string[]): Map<
       if (values.length === 0 || values.length > 32 || new Set(values).size !== values.length)
         problems.set(index, 'values');
       else if (item.defaultValue !== undefined && !values.includes(item.defaultValue)) problems.set(index, 'default');
-    } else if (item.default === null) problems.set(index, 'default');
-    else if (item.minimum !== null && item.maximum !== null && item.minimum > item.maximum)
+    } else if (item.default === null) {
+      if (!item.optional) problems.set(index, 'default');
+    } else if (item.minimum !== null && item.maximum !== null && item.minimum > item.maximum)
       problems.set(index, 'range');
     else if (
       (item.minimum !== null && item.default < item.minimum) ||
@@ -333,6 +337,7 @@ export function setParameterKind(model: RulesModel, index: number, kind: Paramet
   delete base.kind;
   delete base.values;
   delete base.defaultValue;
+  delete base.optional;
   const next: RuleParameter = kind === 'number' ? base : { ...base, kind, ...(kind === 'enum' ? { values: [] } : {}) };
   return { ...model, parameters: model.parameters.map((item, at) => (at === index ? next : item)) };
 }

@@ -34,7 +34,7 @@ public static class RuleEvaluator
         new("floor", ["value", "decimals"], 1, 2, "Rounds a number down to 0 to 10 decimals (default 0)."),
         new("clamp", ["value", "lowest", "highest"], 3, 3, "Holds a number between a lowest and a highest value."),
         new("if", ["condition", "then", "otherwise"], 3, 3, "The second value when the condition is true, otherwise the third.         Both must be the same kind."),
-                new("hasValue", ["input"], 1, 1, "True when an optional input has a value in this run. Only optional inputs can be tested."),
+        new("hasValue", ["input"], 1, 1, "True when an optional input or setting has a value in this run. Only optional ones can be tested."),
         new("previous", ["state"], 1, 1, "The value a state item had at the end of the last completed run of this logic on this asset. Fails the run when there is none; test hasPrevious first."),
         new("hasPrevious", ["state"], 1, 1, "True when the last completed run of this logic on this asset left a value for the state item.")
     ];
@@ -127,7 +127,7 @@ public static class RuleEvaluator
                 throw new RuleExpressionException("RULE_EXPRESSION_UNKNOWN_NAME", "hasValue needs the name of an input.", call.Position);
             if (!scope.Optional.Contains(named.Name))
                 throw new RuleExpressionException("RULE_EXPRESSION_NOT_OPTIONAL",
-                    $"'{named.Name}' is a required input, so it always has a value. Mark it optional to test it.", named.Position);
+                    $"'{named.Name}' always has a value in a run. Mark the input or setting optional to test it.", named.Position);
             return RuleValueKind.Boolean;
         }
 
@@ -169,7 +169,7 @@ public static class RuleEvaluator
                 return values.TryGetValue(reference.Name, out var value)
                     ? value
                     : throw new RuleExpressionException("RULE_EXPRESSION_MISSING_VALUE",
-                        $"'{reference.Name}' has no value in this run. Test an optional input with hasValue({reference.Name}) before using it.", reference.Position);
+                        $"'{reference.Name}' has no value in this run. Test an optional input or setting with hasValue({reference.Name}) before using it.", reference.Position);
             case RuleUnary unary:
                 var operand = Evaluate(unary.Operand, values);
                 return unary.Operator == "not" ? RuleValue.OfBoolean(!operand.Boolean) : RuleValue.OfNumber(-operand.Number);

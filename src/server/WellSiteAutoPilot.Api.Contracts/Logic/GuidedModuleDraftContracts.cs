@@ -127,9 +127,15 @@ public sealed record GuidedRulesPreviewResponse(int Revision, string OutcomeCode
     GuidedRulesProposalResponse? Proposal, IReadOnlyList<GuidedRuleValue> Calculations,
     IReadOnlyList<GuidedRulesTraceResponse> Trace);
 
+/// <summary>
+/// A saved scenario. PreviousState is what the last run left, by state name; ExpectedGroupStatus (proposed, held or NONE),
+/// ExpectedGroup (the setpoints the group changes and their values) and ExpectedState (state the run leaves) are optional assertions.
+/// </summary>
 public sealed record GuidedRulesCaseRequest(string Name, IReadOnlyList<GuidedRuleValue> Values,
     IReadOnlyList<GuidedRuleValue>? Settings = null, string? ExpectedOutcome = null,
-    IReadOnlyList<GuidedRuleText>? TextValues = null, IReadOnlyList<GuidedRuleText>? TextSettings = null);
+    IReadOnlyList<GuidedRuleText>? TextValues = null, IReadOnlyList<GuidedRuleText>? TextSettings = null,
+    IReadOnlyDictionary<string, string>? PreviousState = null, string? ExpectedGroupStatus = null,
+    IReadOnlyDictionary<string, decimal>? ExpectedGroup = null, IReadOnlyDictionary<string, string>? ExpectedState = null);
 
 public sealed record SubmitGuidedRulesRequest(int ExpectedRevision, IReadOnlyList<GuidedRulesCaseRequest> Cases);
 
@@ -148,10 +154,11 @@ public sealed record ValidateGuidedRulesRequest(string RulesJson, IReadOnlyList<
 /// <summary>A problem in rules text. Start and End are character offsets inside the expression at Path, when known.</summary>
 public sealed record GuidedRulesDiagnosticResponse(string Code, string Severity, string Message, string Path, int? Start, int? End);
 
-public sealed record GuidedRulesParameterSymbolResponse(string Name, string? Unit, decimal Default, decimal? Minimum, decimal? Maximum,
+public sealed record GuidedRulesParameterSymbolResponse(string Name, string? Unit, decimal? Default, decimal? Minimum, decimal? Maximum,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Kind = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Values = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DefaultValue = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DefaultValue = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Optional = null);
 
 public sealed record GuidedRulesCalculationSymbolResponse(string Name, string? Unit, string Expression);
 

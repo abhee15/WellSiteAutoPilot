@@ -43,7 +43,9 @@ export function symbolsFor(catalogue: RulesCatalogue, context: ExpressionContext
             ? ' · ' + t('flow.editorDefault', { value: item.defaultValue })
             : ''
           : item.default === null
-            ? ''
+            ? item.optional
+              ? ' · ' + t('flow.editorOptional')
+              : ''
             : ' · ' + t('flow.editorDefault', { value: item.default })),
     })),
     ...catalogue.calculations.slice(0, earlier).map((item) => ({

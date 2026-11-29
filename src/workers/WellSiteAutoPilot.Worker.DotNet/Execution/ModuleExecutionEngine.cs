@@ -234,6 +234,13 @@ public sealed class ModuleExecutionEngine(
                     diagnostics.Record(binding, measurement, error.Code);
                     return (Input: null, History: null);
                 }
+                catch (WellSiteAutoPilotException error) when (rules is not null && binding.Access == "History" &&
+                    error.Code == "EXECUTION_INPUT_HISTORY_EMPTY")
+                {
+                    // The rules hold the run with a named outcome rather than fail it.
+                    diagnostics.Record(binding, measurement, error.Code);
+                    return (Input: null, History: null);
+                }
                 catch (Exception error)
                 {
                     diagnostics.Record(binding, measurement, ExecutionFailureDiagnostics.FailureCode(error));

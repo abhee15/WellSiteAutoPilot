@@ -96,12 +96,19 @@ public sealed class DeclarativeRulesModule : ILogicModuleV1
 
         var asset = context.Assets.Single();
         var values = new Dictionary<string, RuleValue>(StringComparer.Ordinal);
+        var emptyHistory = new List<string>();
         foreach (var requirement in _manifest.DataRequirements)
         {
             var matches = context.Inputs.Where(input => input.AssetId == asset.AssetId &&
                 string.Equals(input.RequirementId, requirement.Id, StringComparison.OrdinalIgnoreCase)).ToArray();
             // An optional input the run could not read is simply absent, so only hasValue may refer to it.
             if (matches.Length == 0 && !requirement.IsRequired) continue;
+            // The host leaves out a required History input only when its window held no samples; the run is then held, not failed.
+            if (matches.Length == 0 && requirement.Access == "History")
+            {
+                emptyHistory.Add(requirement.Name);
+                continue;
+            }
             if (matches.Length != 1)
                 Fail("MODULE_DECLARATIVE_INPUT_UNAVAILABLE", "A required input is unavailable.");
             LogicModuleInputValidation.Validate(matches[0], requirement, context.EvaluationTimeUtc);
@@ -136,7 +143,8 @@ public sealed class DeclarativeRulesModule : ILogicModuleV1
         RulesRunResult run;
         try
         {
-            run = RulesEngine.Run(Definition, values, settings, new RulesRunContext(context.EvaluationTimeUtc, context.PreviousState));
+            run = RulesEngine.Run(Definition, values, settings,
+                new RulesRunContext(context.EvaluationTimeUtc, context.PreviousState, emptyHistory));
         }
         catch (RuleExpressionException ex)
         {
@@ -200,23 +208,24 @@ public sealed class DeclarativeRulesModule : ILogicModuleV1
         {
             var unit = string.IsNullOrWhiteSpace(parameter.Unit) ? string.Empty : " " + parameter.Unit;
             var property = new Dictionary<string, object>();
+            var initial = parameter.Optional ? "No default." : null;
             switch (parameter.EffectiveKind)
             {
                 case RulesParameter.BoolKind:
                     property["type"] = "boolean";
-                    property["description"] = $"Default {(parameter.Default != 0m ? "true" : "false")}.";
+                    property["description"] = initial ?? $"Default {(parameter.Default is not (null or 0m) ? "true" : "false")}.";
                     break;
                 case RulesParameter.EnumKind:
                     property["type"] = "string";
                     property["enum"] = parameter.Values ?? [];
-                    property["description"] = $"Default {parameter.DefaultValue ?? (parameter.Values is { Count: > 0 } listed ? listed[0] : null)}.";
+                    property["description"] = initial ?? $"Default {parameter.DefaultValue ?? (parameter.Values is { Count: > 0 } listed ? listed[0] : null)}.";
                     break;
                 default:
                     property["type"] = "number";
                     if (parameter.Minimum is { } min) property["minimum"] = min;
                     if (parameter.Maximum is { } max) property["maximum"] = max;
                     var range = parameter.Minimum is { } lo && parameter.Maximum is { } hi ? $" Allowed {lo} to {hi}{unit}." : string.Empty;
-                    property["description"] = $"Default {parameter.Default}{unit}.{range}";
+                    property["description"] = (initial ?? $"Default {parameter.Default}{unit}.") + range;
                     break;
             }
             properties[parameter.Id] = property;

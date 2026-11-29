@@ -19,7 +19,17 @@ export interface Scenario {
   textValues?: { name: string; value: string }[];
   textSettings?: { name: string; value: string }[];
   expectedOutcome: string;
+  /** Carried by saved scenarios from earlier runs and shown read-only; the checks honour them. */
+  previousState?: Record<string, string>;
+  expectedGroupStatus?: string;
+  expectedGroup?: Record<string, number>;
+  expectedState?: Record<string, string>;
 }
+
+const pairs = (value: Record<string, string | number> | undefined) =>
+  Object.entries(value ?? {})
+    .map(([name, entry]) => name + ' = ' + entry)
+    .join(', ');
 
 export function parseScenarios(json: string | null | undefined): Scenario[] {
   if (!json) return [];
@@ -235,6 +245,24 @@ export function TestsEditor({
                     </option>
                   ))}
                 </SelectField>
+                {item.previousState && (
+                  <p className="authoring-result-line">
+                    <strong>{t('flow.scenarioPrevious')}</strong>
+                    {' ' + pairs(item.previousState)}
+                  </p>
+                )}
+                {(item.expectedGroupStatus || item.expectedGroup) && (
+                  <p className="authoring-result-line">
+                    <strong>{t('flow.scenarioGroup')}</strong>
+                    {' ' + [item.expectedGroupStatus, pairs(item.expectedGroup)].filter(Boolean).join(' · ')}
+                  </p>
+                )}
+                {item.expectedState && (
+                  <p className="authoring-result-line">
+                    <strong>{t('flow.scenarioState')}</strong>
+                    {' ' + pairs(item.expectedState)}
+                  </p>
+                )}
               </div>
             </li>
           ))}

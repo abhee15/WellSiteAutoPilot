@@ -70,6 +70,19 @@ describe('setting kinds, reason codes and constraints', () => {
     expect(parameterProblems(model, []).get(0)).toBe('default');
   });
 
+  it('keeps an optional setting with no default and does not flag it', () => {
+    const model = parseRules(
+      JSON.stringify({
+        parameters: [{ id: 'Cap', unit: 'spm', default: null, optional: true }],
+        calculations: [],
+        rules: [],
+      }),
+    )!;
+    expect(parameterProblems(model, []).size).toBe(0);
+    expect(parseRules(serializeRules(model))!.parameters[0]).toMatchObject({ default: null, optional: true });
+    expect(parameterProblems(updateParameter(model, 0, { optional: undefined }), []).get(0)).toBe('default');
+  });
+
   it('changes a setting back to a number', () => {
     const model = setParameterKind(stored(), 0, 'number');
     expect(model.parameters[0].kind ?? 'number').toBe('number');
