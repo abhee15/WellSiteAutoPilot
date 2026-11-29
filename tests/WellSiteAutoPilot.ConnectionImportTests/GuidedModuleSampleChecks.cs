@@ -11,7 +11,7 @@ using WellSiteAutoPilot.IntegrationGateway.Adapters;
 internal static class GuidedModuleSampleChecks
 {
     private sealed record Saved(string Name, List<Named> Values, List<Named> Settings, string ExpectedOutcome,
-        string? ExpectedSetpoint, decimal? ExpectedValue);
+        string? ExpectedSetpoint, decimal? ExpectedValue, Dictionary<string, decimal>? ExpectedGroup);
 
     private sealed record Named(string Name, decimal Value);
 
@@ -59,6 +59,14 @@ internal static class GuidedModuleSampleChecks
                     throw new InvalidOperationException(id + ": '" + item.Name + "' proposed the wrong setpoint.");
                 if (item.ExpectedValue is { } value && run.Proposal?.SuggestedValue != value)
                     throw new InvalidOperationException(id + ": '" + item.Name + "' proposed " + run.Proposal?.SuggestedValue + " not " + value + ".");
+                if (item.ExpectedGroup is { } group)
+                {
+                    var changed = run.Group is { Status: RulesGroupResult.ProposedStatus } proposed
+                        ? proposed.Members.Where(member => member.Changed).ToDictionary(member => member.Setpoint, member => member.SuggestedValue)
+                        : [];
+                    if (changed.Count != group.Count || group.Any(pair => !changed.TryGetValue(pair.Key, out var suggested) || suggested != pair.Value))
+                        throw new InvalidOperationException(id + ": '" + item.Name + "' changed the wrong setpoints together.");
+                }
             }
 
             // Starting twice gives two independent drafts; the saved content is the bundle's and runs through the rules preview.
@@ -93,6 +101,7 @@ internal static class GuidedModuleSampleChecks
         }
 
         TargetFillageRunStateChecks();
+        RodBucklingGroupChecks();
 
         Console.WriteLine("Guided module samples passed: " + GuidedModuleSamples.Registered.Count +
             " registered, all valid with no diagnostics, every saved scenario proven and each start independent.");
@@ -142,6 +151,43 @@ internal static class GuidedModuleSampleChecks
         var quiet = RulesEngine.Run(definition, inputs, new Dictionary<string, RuleValue>(), new RulesRunContext(time));
         if (quiet.AlarmIntents?.Single() is not { Id: "VSD_Minimum_Fillage", Action: RulesAlarm.ClearAction })
             throw new InvalidOperationException("Every other outcome must ask to clear the alarm.");
+    }
+
+    /// <summary>The two sections change together with their rollback, a failed invariant holds both, and no alarm is asked for.</summary>
+    private static void RodBucklingGroupChecks()
+    {
+        var definition = RulesDefinition.Parse(GuidedModuleSamples.Find("rod-buckling-downstroke-speed").RulesJson);
+        var inputs = new Dictionary<string, RuleValue>
+        {
+            ["Fillage"] = RuleValue.OfNumber(60), ["IdealPf"] = RuleValue.OfNumber(40), ["PoDeadBand"] = RuleValue.OfNumber(5),
+            ["Sec4Spd"] = RuleValue.OfNumber(90), ["Sec5Spd"] = RuleValue.OfNumber(80)
+        };
+        var time = GuidedRulesCases.ScenarioContext.EvaluationTimeUtc;
+
+        var step = RulesEngine.Run(definition, inputs, new Dictionary<string, RuleValue>(), new RulesRunContext(time));
+        if (step.OutcomeCode != "STEP_DOWNSTROKE_SPEED" || step.Proposal is not null ||
+            step.Group is not { Status: RulesGroupResult.ProposedStatus } group ||
+            group.Members.Select(member => (member.Setpoint, member.PreviousValue, member.SuggestedValue))
+                .SequenceEqual([("Sec4ScaSpd", 90m, 85m), ("Sec5ScaSpd", 80m, 75m)]) is false ||
+            group.Rollback.Select(item => (item.Setpoint, item.Value)).SequenceEqual([("Sec5ScaSpd", 80m), ("Sec4ScaSpd", 90m)]) is false ||
+            step.AlarmIntents is { Count: > 0 })
+            throw new InvalidOperationException("The step must propose both sections together with a reverse-order rollback and no alarm.");
+
+        var held = RulesEngine.Run(definition, inputs,
+            new Dictionary<string, RuleValue> { ["defaultDownStroke"] = RuleValue.OfNumber(80) }, new RulesRunContext(time));
+        if (held.OutcomeCode != "HOLD_STEP_ABOVE_DEFAULT" || held.ReasonCode != "STEP_ABOVE_DEFAULT" || held.Proposal is not null ||
+            held.Group is not { Status: RulesGroupResult.HeldStatus, FailedInvariant: "StepStaysBelowDefault", Rollback.Count: 0 })
+            throw new InvalidOperationException("A step above the default must hold both sections with its reason code.");
+
+        try
+        {
+            RulesEngine.Run(definition, inputs, new Dictionary<string, RuleValue> { ["maxSpeedDec"] = RuleValue.OfNumber(100), ["defaultDownStroke"] = RuleValue.OfNumber(90) },
+                new RulesRunContext(time));
+            throw new InvalidOperationException("A floor above the default speed was accepted.");
+        }
+        catch (RuleExpressionException ex) when (ex.Code == "RULES_CONSTRAINT_VIOLATED")
+        {
+        }
     }
 
     private static void LogicModuleManifestFor(GuidedModuleSample sample, out WellSiteAutoPilot.Domain.Logic.LogicModuleManifest manifest)
