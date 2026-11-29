@@ -75,7 +75,8 @@ public static class HistoryAggregation
 
         var ordered = window.Samples.OrderBy(sample => sample.TimestampUtc).ThenBy(sample => sample.Value).ToArray();
         var usable = ordered.Where(sample => !IsBad(sample)).ToArray();
-        var excluded = ordered.Length - usable.Length;
+        var badTimes = ordered.Where(IsBad).Select(sample => sample.TimestampUtc).ToArray();
+        var excluded = badTimes.Length;
         if (where is not null)
         {
             var filter = Rules.RuleExpressionParser.Parse(where);
@@ -84,7 +85,8 @@ public static class HistoryAggregation
             if (usable.Length == 0) throw Failure("EXECUTION_INPUT_HISTORY_EMPTY");
         }
         if (usable.Length < (minimumSamples ?? DefaultMinimumSamples)) throw Failure("EXECUTION_INPUT_HISTORY_SPARSE");
-        var covered = window.EndUtc - usable[0].TimestampUtc;
+        var holds = Holds(usable, badTimes, window.EndUtc);
+        var covered = TimeSpan.FromTicks(holds.Sum());
         if (covered.Ticks * 100 < (window.EndUtc - window.StartUtc).Ticks * (minimumCoveragePercent ?? DefaultMinimumCoveragePercent))
             throw Failure("EXECUTION_INPUT_HISTORY_COVERAGE_LOW");
 
@@ -98,7 +100,7 @@ public static class HistoryAggregation
                 "last" => newest.Value!.Value,
                 "min" => values.Min(),
                 "max" => values.Max(),
-                "average" => where is null ? TimeWeightedAverage(usable, window.EndUtc) : values.Average(),
+                "average" => where is null ? TimeWeightedAverage(usable, holds) : values.Average(),
                 "sum" => values.Sum(),
                 "count" => values.Length,
                 _ => throw Failure("EXECUTION_INPUT_HISTORY_AGGREGATION_INVALID")
@@ -117,17 +119,28 @@ public static class HistoryAggregation
         };
     }
 
-    private static decimal TimeWeightedAverage(EngineeringValue[] samples, DateTimeOffset end)
+    /// <summary>
+    /// How long each usable sample is trusted to hold: until the next usable sample or the window end, but never across a
+    /// sample the source marked bad, so a stretch of bad data is not counted as covered or averaged as if it were steady.
+    /// </summary>
+    private static long[] Holds(EngineeringValue[] usable, DateTimeOffset[] badTimes, DateTimeOffset end)
     {
-        var weighted = 0m;
-        for (var index = 0; index < samples.Length; index++)
+        var holds = new long[usable.Length];
+        for (var index = 0; index < usable.Length; index++)
         {
-            var until = index + 1 < samples.Length ? samples[index + 1].TimestampUtc : end;
-            weighted += samples[index].Value!.Value * (until - samples[index].TimestampUtc).Ticks;
+            var until = index + 1 < usable.Length ? usable[index + 1].TimestampUtc : end;
+            var bad = badTimes.Where(time => time > usable[index].TimestampUtc && time < until).DefaultIfEmpty(until).Min();
+            holds[index] = (bad - usable[index].TimestampUtc).Ticks;
         }
-        return weighted / (end - samples[0].TimestampUtc).Ticks;
+        return holds;
     }
 
+    private static decimal TimeWeightedAverage(EngineeringValue[] samples, long[] holds)
+    {
+        var weighted = 0m;
+        for (var index = 0; index < samples.Length; index++) weighted += samples[index].Value!.Value * holds[index];
+        return weighted / holds.Sum();
+    }
     private static bool IsBad(EngineeringValue sample) =>
         !(string.Equals(sample.Quality, "Good", StringComparison.OrdinalIgnoreCase) ||
           string.Equals(sample.Quality, "Uncertain", StringComparison.OrdinalIgnoreCase) ||
