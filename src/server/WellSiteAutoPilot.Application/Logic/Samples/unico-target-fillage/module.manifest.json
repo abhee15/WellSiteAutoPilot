@@ -1,0 +1,223 @@
+{
+  "manifestVersion": 2,
+  "moduleId": "lm.unico-target-fillage",
+  "version": "1.0.0",
+  "displayName": "Target fillage - Unico drive",
+  "publisher": "WellSite AutoPilot",
+  "runtime": "DotNet",
+  "executionProfile": "ScheduledOneShot",
+  "entryPoint": "contract.unset",
+  "minimumSdkVersion": "1.2.0",
+  "assetRequirements": [
+    {
+      "role": "well",
+      "minimumCount": 1,
+      "maximumCount": 1,
+      "requiredAssetTypeKey": null,
+      "requiredTraits": []
+    }
+  ],
+  "dataRequirements": [
+    {
+      "id": "in-avg-fillage",
+      "assetRole": "well",
+      "quantity": "PumpFillage",
+      "access": "History",
+      "canonicalUnit": "%",
+      "maximumAgeSeconds": 3600,
+      "allowUncertainQuality": true,
+      "valueSchema": {
+        "schemaId": "authoring.in-avg-fillage.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.history",
+      "alias": "AvgFillage",
+      "windowMinutes": null,
+      "aggregation": "average",
+      "windowMinutesFrom": "AvgWindowMinutes"
+    },
+    {
+      "id": "in-avg-spm",
+      "assetRole": "well",
+      "quantity": "CurrentSPM",
+      "access": "History",
+      "canonicalUnit": "SPM",
+      "maximumAgeSeconds": 3600,
+      "allowUncertainQuality": true,
+      "valueSchema": {
+        "schemaId": "authoring.in-avg-spm.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.history",
+      "alias": "AvgSpm",
+      "windowMinutes": null,
+      "aggregation": "average",
+      "windowMinutesFrom": "AvgWindowMinutes"
+    },
+    {
+      "id": "in-cycles-yest",
+      "assetRole": "well",
+      "quantity": "CyclesYesterday",
+      "access": "Current",
+      "canonicalUnit": "count",
+      "maximumAgeSeconds": 172800,
+      "allowUncertainQuality": true,
+      "valueSchema": {
+        "schemaId": "authoring.in-cycles-yest.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.daily",
+      "alias": "CyclesYest",
+      "windowMinutes": null,
+      "aggregation": null,
+      "required": false
+    },
+    {
+      "id": "in-runtime-yest",
+      "assetRole": "well",
+      "quantity": "RunTimeYesterday",
+      "access": "Current",
+      "canonicalUnit": "s",
+      "maximumAgeSeconds": 172800,
+      "allowUncertainQuality": true,
+      "valueSchema": {
+        "schemaId": "authoring.in-runtime-yest.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.daily",
+      "alias": "RunTimeYest",
+      "windowMinutes": null,
+      "aggregation": null,
+      "required": false
+    },
+    {
+      "id": "in-up-min-spm",
+      "assetRole": "well",
+      "quantity": "UNICO:UMINSPM",
+      "access": "Current",
+      "canonicalUnit": "SPM",
+      "maximumAgeSeconds": 900,
+      "allowUncertainQuality": true,
+      "valueSchema": {
+        "schemaId": "authoring.in-up-min-spm.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.setpoint",
+      "alias": "UpMinSpm",
+      "windowMinutes": null,
+      "aggregation": null
+    },
+    {
+      "id": "in-down-min-spm",
+      "assetRole": "well",
+      "quantity": "UNICO:DMINSPM",
+      "access": "Current",
+      "canonicalUnit": "SPM",
+      "maximumAgeSeconds": 900,
+      "allowUncertainQuality": true,
+      "valueSchema": {
+        "schemaId": "authoring.in-down-min-spm.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.setpoint",
+      "alias": "DownMinSpm",
+      "windowMinutes": null,
+      "aggregation": null
+    },
+    {
+      "id": "in-up-max-spm",
+      "assetRole": "well",
+      "quantity": "UNICO:UMAXSPM",
+      "access": "Current",
+      "canonicalUnit": "SPM",
+      "maximumAgeSeconds": 900,
+      "allowUncertainQuality": true,
+      "valueSchema": {
+        "schemaId": "authoring.in-up-max-spm.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.setpoint",
+      "alias": "UpMaxSpm",
+      "windowMinutes": null,
+      "aggregation": null
+    },
+    {
+      "id": "in-down-max-spm",
+      "assetRole": "well",
+      "quantity": "UNICO:DMAXSPM",
+      "access": "Current",
+      "canonicalUnit": "SPM",
+      "maximumAgeSeconds": 900,
+      "allowUncertainQuality": true,
+      "valueSchema": {
+        "schemaId": "authoring.in-down-max-spm.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.setpoint",
+      "alias": "DownMaxSpm",
+      "windowMinutes": null,
+      "aggregation": null
+    },
+    {
+      "id": "in-target-fillage",
+      "assetRole": "well",
+      "quantity": "UNICO:TPMPFIL",
+      "access": "Current",
+      "canonicalUnit": "%",
+      "maximumAgeSeconds": 900,
+      "allowUncertainQuality": true,
+      "valueSchema": {
+        "schemaId": "authoring.in-target-fillage.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.setpoint",
+      "alias": "TargetFillage",
+      "windowMinutes": null,
+      "aggregation": null
+    },
+    {
+      "id": "in-min-pfa",
+      "assetRole": "well",
+      "quantity": "MinPFA",
+      "access": "Current",
+      "canonicalUnit": "%",
+      "maximumAgeSeconds": 900,
+      "allowUncertainQuality": true,
+      "valueSchema": {
+        "schemaId": "authoring.in-min-pfa.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.setpoint",
+      "alias": "MinPfa",
+      "windowMinutes": null,
+      "aggregation": null,
+      "required": false
+    }
+  ],
+  "commandRequirements": [],
+  "description": "Steps the Unico drive's minimum and maximum pump speed (up and down together) toward a target pump fillage, and sets the minimum fillage setpoint when the minimum speed is already at its limit.",
+  "parameterSchema": null,
+  "requiredAdapterKey": "foresite",
+  "outputRequirements": [],
+  "providerDependencies": null
+}

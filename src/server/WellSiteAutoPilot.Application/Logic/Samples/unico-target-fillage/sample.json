@@ -1,0 +1,31 @@
+{
+  "id": "unico-target-fillage",
+  "title": "Target fillage - Unico drive",
+  "summary": "Keeps a rod-pumped well's pump fillage near its target by trimming the Unico drive's minimum and maximum pump speed, one small step per run, always moving the up and down speeds together as one group. It first checks yesterday's cycles and run time (each can be switched on and may lower the maximum speed), repairs a speed window that is too narrow or below its limit, and then lowers the minimum or maximum speed depending on whether fillage and speed are above or below target. When the minimum speed is already at its limit and fillage is still low, it proposes the minimum fillage setpoint. It only acts for Gibbs analysis.",
+  "adapterKey": "foresite",
+  "category": "Rod pump optimisation",
+  "tags": ["Unico", "pump fillage", "speed window", "rod pump", "action group"],
+  "showcases": [
+    "Group-qualified ForeSite setpoints (UNICO:UMINSPM, DMINSPM, UMAXSPM, DMAXSPM, TPMPFIL) read as inputs",
+    "Multi-setpoint action groups: the up and down speeds change together, with a rollback record",
+    "Group invariants that hold the whole change, with their own outcome and reason code, when the speed span would be lost",
+    "Averages of recent history as inputs, over a window length chosen in a setting",
+    "Optional inputs: yesterday's cycles and run time, and the minimum fillage setpoint, are checked with hasValue",
+    "Run time is read from ForeSite in seconds and converted to hours explicitly; the original script compared those seconds with an hours limit, which this port fixes",
+    "On/off switches, a text choice for the analysis method, and checks that a setting of -1 turns off",
+    "A cross-setting constraint on the speed floor and span",
+    "Ordered rules where the first match wins, each with a reason that quotes the live numbers and a stable reason code",
+    "Saved scenarios that check every branch"
+  ],
+  "limitations": [
+    "It cannot write the new speeds or minimum fillage to ForeSite yet, so it only recommends changes; it does not apply them on its own. The UNICO group setpoints are not writable in the ForeSite registry.",
+    "The UNICO setpoint groups, units and meanings (UMINSPM, DMINSPM, UMAXSPM, DMAXSPM, TPMPFIL) are provisional, and the MinPFA group and unit are not confirmed against a controller. Check them before use.",
+    "The analysis method (Gibbs) is not a ForeSite quantity this module can read, so it is a setting the operator sets and must keep in line with the well. It defaults to Other, which holds.",
+    "Only the up speeds drive the decisions; the down speeds are read for the rollback record and assumed to follow the up speeds, as in the original script.",
+    "A cycles or run time reduction can repeat on every run until the span is reached: there is no once-a-day guard, as in the original script.",
+    "Yesterday's run time arrives from ForeSite in seconds. The original script compared it with an hours limit as if it were hours; here it is divided by 3600 and the limit is in hours.",
+    "An empty history window fails the run instead of holding, and a stopped pump (zero averages) holds.",
+    "A rollback plan is recorded with each group as evidence; ForeSite cannot apply or roll back the speeds together.",
+    "The default settings are examples, not values from a real well. Replace them before use."
+  ]
+}
