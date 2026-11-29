@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using WellSiteAutoPilot.Application.Assets.Views;
 using WellSiteAutoPilot.Application.ConfiguredLogic;
+using WellSiteAutoPilot.Application.Connections;
+using WellSiteAutoPilot.Integration.Contracts.Providers;
 using WellSiteAutoPilot.Application.Logic;
 using WellSiteAutoPilot.Domain.Logic;
 using WellSiteAutoPilot.Persistence.ConfiguredLogic;
@@ -133,7 +135,7 @@ internal static class AssetViewChecks
                 var modules = new LogicModuleCatalogService(new LogicModuleCatalogRepository(db), TimeProvider.System);
                 await modules.RegisterAsync(new RegisterLogicModuleCommand(manifest, new string('a', 64), LogicModuleTrustStatus.TrustedPublisher));
                 var service = new ConfiguredLogicService(new ConfiguredLogicRepository(db), new AssetRepository(db),
-                    new LogicModuleCatalogRepository(db), TimeProvider.System, new AssetViewRepository(db), new ConnectionRepository(db));
+                    new LogicModuleCatalogRepository(db), TimeProvider.System, new AssetViewRepository(db), new ConnectionRepository(db), new FakeAdapters());
                 var command = new CreateConfiguredLogicCommand("View fixture assignment", manifest, "{}", [], [], null,
                     new ConfiguredLogicViewBindingCommand(viewId, 2, "well"));
                 await RejectAsync(() => service.CreateAuthorizedAsync(command with { AssetBindings = null! }, subject, actor), FailureCodes.ValidationFailed);
@@ -252,6 +254,26 @@ internal static class AssetViewChecks
             await using var db = new WellSiteAutoPilotDbContext(options);
             return await action(new AssetViewRepository(db));
         }
+    }
+
+    private sealed class FakeAdapters : IGatewayAdapters
+    {
+        private static readonly AdapterDescriptor ForeSite = new("foresite", "ForeSite", "Test adapter.", 1, [],
+            [new ProviderCapability(ProviderCapabilityKind.CurrentData, "Current")],
+            Operations: [EngineeringOperationSchemas.Current("current.pumpfillage", "Pump fillage", "Test read.", "PumpFillage",
+                "foresite.well", "%", "UTC", "Source", 6)]);
+
+        public Task<IReadOnlyList<AdapterDescriptor>> ListAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<AdapterDescriptor>>([ForeSite]);
+
+        public Task<IReadOnlyList<AdapterSettingProblem>?> ValidateAsync(string adapterKey,
+            IReadOnlyDictionary<string, string?> settings, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<AdapterTestResult?> TestAsync(string adapterKey, IReadOnlyDictionary<string, string?> settings,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<DiscoveryResult?> DiscoverAsync(string adapterKey, IReadOnlyDictionary<string, string?> settings,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 
     private static async Task RejectAsync(Func<Task> operation, string? code = null)

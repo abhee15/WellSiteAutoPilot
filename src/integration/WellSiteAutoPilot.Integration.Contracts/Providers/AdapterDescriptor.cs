@@ -36,7 +36,8 @@ public sealed record AdapterDescriptor(
     int MinimumScheduleSeconds = 0,
     IReadOnlyList<AdapterCommandDefinition>? Commands = null,
     IReadOnlyList<AdapterOperationDescriptor>? Operations = null,
-    IReadOnlyList<AdapterCapabilityGroup>? OperationGroups = null)
+    IReadOnlyList<AdapterCapabilityGroup>? OperationGroups = null,
+    IReadOnlyList<AdapterExternalSource>? ExternalSources = null)
 {
     /// <summary>Explicit read declarations only. Import and control capabilities are never Operations rows.</summary>
     public IReadOnlyList<AdapterOperationDescriptor> ReadOperations() => (Operations ?? [])
@@ -97,5 +98,8 @@ public sealed record AdapterDescriptor(
 /// <paramref name="IdentityMetadataKey"/> identifies the companion source-ID fact used for stable group identity.
 /// </summary>
 public sealed record DiscoveryField(string Key, string Label, string? EmptyGroupName = null, bool AsAttribute = true, string? IdentityMetadataKey = null);
+
+/// <summary>A source other than the adapter's own provider that a module written for this adapter may mark an input as read from.</summary>
+public sealed record AdapterExternalSource(string Key, string DisplayName);
 
 public sealed record AdapterSettingProblem(string FieldKey, string Message);

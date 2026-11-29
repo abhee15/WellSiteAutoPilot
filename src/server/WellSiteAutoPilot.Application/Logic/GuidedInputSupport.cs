@@ -18,13 +18,14 @@ public static class GuidedInputSupport
     public const string QuantityUnregistered = "GUIDED_LIVE_QUANTITY_UNREGISTERED";
 
     /// <summary>Null when the input can be checked on this connection; otherwise the reason code.</summary>
-    public static string? UnsupportedReason(string? requiredAdapterKey, string adapterKey, string resourceKind, LogicDataRequirement input)
+    public static string? UnsupportedReason(string? requiredAdapterKey, string adapterKey, AdapterReadRule? rule, string resourceKind,
+        LogicDataRequirement input)
     {
         ArgumentNullException.ThrowIfNull(input);
         if (input.Access is not ("Current" or "History")) return AccessUnsupported;
         if (requiredAdapterKey is not null && !string.Equals(requiredAdapterKey, adapterKey, StringComparison.OrdinalIgnoreCase))
             return AdapterMismatch;
-        if (AdapterReadRules.Find(adapterKey) is not { } rule || resourceKind != rule.ResourceKind) return Generic;
+        if (rule is null || resourceKind != rule.ResourceKind) return Generic;
         if (input.Access == "History")
         {
             if (input.RequiredCapability is not (null or AdapterReadRules.EngineeringHistoryCapability)) return CapabilityUnsupported;

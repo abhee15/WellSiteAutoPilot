@@ -7,9 +7,10 @@ using WellSiteAutoPilot.ModuleSdk;
 namespace WellSiteAutoPilot.Application.Logic;
 
 public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts, TimeProvider clock,
-    LogicModulePackageService packages, LogicModuleApprovalService approvals, ILogicModuleCatalogRepository catalog)
+    LogicModulePackageService packages, LogicModuleApprovalService approvals, ILogicModuleCatalogRepository catalog,
+    GuidedProviderCatalogue providers)
 {
-    public Task<IReadOnlyList<GuidedModuleDraft>> ListAsync(AccessSubject subject, int offset, int limit,
+    public async Task<IReadOnlyList<GuidedModuleDraft>> ListAsync(AccessSubject subject, int offset, int limit,
         string? adapterKey = null, CancellationToken cancellationToken = default)
     {
         if (offset < 0 || limit is < 1 or > 100)
@@ -17,17 +18,18 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
                 "Provide a nonnegative offset and a page size from 1 to 100.");
         string? provider = null;
         if (!string.IsNullOrWhiteSpace(adapterKey))
-            provider = GuidedProviders.List().FirstOrDefault(item => string.Equals(item.AdapterKey, adapterKey, StringComparison.OrdinalIgnoreCase))?.AdapterKey ??
+            provider = (await providers.FindAsync(adapterKey, cancellationToken))?.AdapterKey ??
                 throw new WellSiteAutoPilotException("GUIDED_DRAFT_PROVIDER_UNKNOWN", FailureKind.Validation,
                     "That provider is not supported for module authoring.");
-        return drafts.ListOwnedAsync(subject, offset, limit, provider, cancellationToken);
+        return await drafts.ListOwnedAsync(subject, offset, limit, provider, cancellationToken);
     }
 
     public async Task<GuidedModuleDraft> CreateAsync(GuidedModuleDraftContent content, AccessSubject subject, SecurityActorContext actor,
         CancellationToken cancellationToken = default)
     {
-        content = GuidedProviders.Canonicalize(content);
-        await ValidateContentAsync(content, cancellationToken);
+        var provider = await providers.RequireAsync(content, cancellationToken);
+        content = provider.Canonicalize(content);
+        await ValidateContentAsync(content, provider, cancellationToken);
         var draft = new GuidedModuleDraft(Guid.NewGuid(), subject.UserId, 1, content);
         await drafts.AddOwnedAsync(draft, subject, actor, cancellationToken);
         return draft;
@@ -134,11 +136,12 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
             : new(run, run.ToString("D"), asset, now, parametersJson, "{}", Observation(requirements.Single(), value));
     }
 
-    private static Task ValidateContentAsync(GuidedModuleDraftContent content, CancellationToken cancellationToken)
+    private static Task ValidateContentAsync(GuidedModuleDraftContent content, GuidedProviderOption provider,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(content);
         GuidedSampleCases.Validate(content);
-        GuidedSourceHints.Validate(content);
+        GuidedSourceHints.Validate(content, provider.ExternalSources);
         Rules.GuidedRulesDraft.Validate(content);
         return content.Definition is { } definition
             ? DeclarativeThresholdPackageBuilder.BuildAsync(content.Manifest, definition, cancellationToken)
@@ -196,9 +199,10 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
     {
         var draft = await GetAsync(id, subject, cancellationToken);
         await RequireNotInstalledAsync(draft, cancellationToken);
-        content = GuidedProviders.Canonicalize(content);
+        var provider = await providers.RequireAsync(content, cancellationToken);
+        content = provider.Canonicalize(content);
         var edited = draft.Edit(expectedRevision, content);
-        await ValidateContentAsync(content, cancellationToken);
+        await ValidateContentAsync(content, provider, cancellationToken);
         await drafts.UpdateOwnedAsync(edited, expectedRevision, subject, actor, cancellationToken);
         return edited;
     }

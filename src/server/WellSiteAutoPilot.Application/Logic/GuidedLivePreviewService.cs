@@ -26,7 +26,8 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         var module = artifact.Package.DeclarativeModule!;
         var initial = await ReadContextAsync(subject, assetId, cancellationToken);
         var manifest = artifact.Package.Manifest;
-        if (manifest.DataRequirements.Any(input => !SupportsCurrentInput(manifest, initial, input)))
+        var rule = await ReadRuleAsync(initial, cancellationToken);
+        if (manifest.DataRequirements.Any(input => UnsupportedReason(manifest, initial, rule, input) is not null))
             throw new WellSiteAutoPilotException("GUIDED_LIVE_INPUT_UNSUPPORTED", FailureKind.Validation,
                 "This connection does not support the draft inputs.");
 
@@ -81,6 +82,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         var initial = await ReadContextAsync(subject, assetId, cancellationToken);
         await RequireMatchingAssetAsync(manifest, initial, subject, cancellationToken);
 
+        var rule = await ReadRuleAsync(initial, cancellationToken);
         var readings = new List<GuidedLiveReading>(manifest.DataRequirements.Count);
         var values = new Dictionary<string, decimal>(StringComparer.Ordinal);
         string? failure = null;
@@ -92,7 +94,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
                 continue;
             }
 
-            if (UnsupportedReason(manifest, initial, input) is { } reason)
+            if (UnsupportedReason(manifest, initial, rule, input) is { } reason)
             {
                 failure ??= reason;
                 continue;
@@ -135,6 +137,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         var manifest = draft.Content.Manifest;
         var source = await ReadContextAsync(subject, assetId, cancellationToken);
         var matchesAsset = await MatchesAssetAsync(manifest, source, subject, cancellationToken);
+        var rule = await ReadRuleAsync(source, cancellationToken);
         var results = new List<GuidedInputCompatibility>(manifest.DataRequirements.Count);
         foreach (var input in manifest.DataRequirements)
         {
@@ -144,7 +147,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
             // An external input is not read from this asset's provider, so there is nothing here to check yet.
             else if (external is not null)
                 results.Add(new(input.Id, input.Quantity, "External", external.ExternalSource));
-            else if (UnsupportedReason(manifest, source, input) is { } reason)
+            else if (UnsupportedReason(manifest, source, rule, input) is { } reason)
                 results.Add(new(input.Id, input.Quantity, "Unsupported", reason));
             else
             {
@@ -189,11 +192,12 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         }
     }
 
-    private static string? UnsupportedReason(LogicModuleManifest manifest, PreviewSource source, LogicDataRequirement input) =>
-        GuidedInputSupport.UnsupportedReason(manifest.RequiredAdapterKey, source.Connection.AdapterKey, source.Binding.ResourceKind, input);
+    private async Task<AdapterReadRule?> ReadRuleAsync(PreviewSource source, CancellationToken cancellationToken) =>
+        AdapterReadRule.FromDescriptor((await adapters.ListAsync(cancellationToken))
+            .SingleOrDefault(item => item.Key == source.Connection.AdapterKey));
 
-    private static bool SupportsCurrentInput(LogicModuleManifest manifest, PreviewSource source, LogicDataRequirement input) =>
-        UnsupportedReason(manifest, source, input) is null;
+    private static string? UnsupportedReason(LogicModuleManifest manifest, PreviewSource source, AdapterReadRule? rule, LogicDataRequirement input) =>
+        GuidedInputSupport.UnsupportedReason(manifest.RequiredAdapterKey, source.Connection.AdapterKey, rule, source.Binding.ResourceKind, input);
 
     private Task<EngineeringValue> ReadCurrentAsync(PreviewSource source, string quantity, CancellationToken cancellationToken,
         string? capability = null) =>
@@ -345,10 +349,10 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
             !string.Equals(requiredAdapter, initial.Connection.AdapterKey, StringComparison.OrdinalIgnoreCase))
             return new(false, []);
 
-        if (capability == "Surveillance")
-            return await DiscoverSurveillanceAsync(draftId, expectedRevision, assetId, subject, initial, cancellationToken);
-
         var adapter = (await adapters.ListAsync(cancellationToken)).SingleOrDefault(item => item.Key == initial.Connection.AdapterKey);
+        if (capability == "Surveillance")
+            return await DiscoverSurveillanceAsync(draftId, expectedRevision, assetId, subject, initial, adapter, cancellationToken);
+
         await RequireCurrentDraftSourceAsync(draftId, expectedRevision, assetId, subject, initial, cancellationToken);
         if (capability == "WellTest")
         {
@@ -371,7 +375,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
             item.Limits.MaximumSamples is > 0 &&
             (capability == "WellTrend"
                 ? item.CapabilityId == "engineering.history" && item.Quantity is not null
-                : initial.Connection.AdapterKey == "foresite" && item.Key == ForeSiteDailyAverageContract.OperationKey &&
+                : item.Key == ForeSiteDailyAverageContract.OperationKey &&
                   item.ContractVersion == ForeSiteDailyAverageContract.Version)).ToArray() ?? [];
 
         // Keep provider work bounded: a catalogue-sized number of reads, a few at a time.
@@ -439,10 +443,10 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
     }
 
     private async Task<GuidedQuantityDiscovery> DiscoverSurveillanceAsync(Guid draftId, int expectedRevision,
-        Guid assetId, AccessSubject subject, PreviewSource initial, CancellationToken cancellationToken)
+        Guid assetId, AccessSubject subject, PreviewSource initial, AdapterDescriptor? adapter, CancellationToken cancellationToken)
     {
-        if (initial.Connection.AdapterKey != AdapterReadRules.ForeSiteKey ||
-            AdapterReadRules.Find(initial.Connection.AdapterKey) is not { } rule || rule.ResourceKind != initial.Binding.ResourceKind)
+        if (AdapterReadRule.FromDescriptor(adapter) is not { } rule || rule.ResourceKind != initial.Binding.ResourceKind ||
+            !rule.CurrentQuantities.SetEquals(ForeSiteSurveillanceCatalogue.Quantities))
             return new(false, []);
 
         var report = await history.ReadSurveillanceAsync(initial.Connection, initial.Binding.ExternalId, cancellationToken);
@@ -469,7 +473,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         var operation = adapter?.ReadOperations().SingleOrDefault(item =>
             item.Key == ForeSiteLatestWellTestContract.OperationKey && item.ContractVersion == ForeSiteLatestWellTestContract.Version &&
             item.ResourceKind == initial.Binding.ResourceKind);
-        if (initial.Connection.AdapterKey != "foresite" || operation is null)
+        if (operation is null)
             return new(false, []);
 
         var request = new LatestWellTestReadRequest(initial.Binding.ExternalId);
@@ -504,7 +508,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         draft.RequireRevision(expectedRevision);
         var initial = await ReadContextAsync(subject, assetId, cancellationToken);
         await RequireMatchingAssetAsync(draft.Content.Manifest, initial, subject, cancellationToken);
-        var rule = AdapterReadRules.Find(initial.Connection.AdapterKey);
+        var rule = await ReadRuleAsync(initial, cancellationToken);
         if (rule is null || rule.ResourceKind != initial.Binding.ResourceKind ||
             !rule.AllowsCurrentRead(ForeSiteSurfaceCard.Quantity, AdapterReadRules.StructuredCurrentCapability, ForeSiteSurfaceCard.SchemaId) ||
             (draft.Content.Manifest.RequiredAdapterKey is { } requiredAdapter &&

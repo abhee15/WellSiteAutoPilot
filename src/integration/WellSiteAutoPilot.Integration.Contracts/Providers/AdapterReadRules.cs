@@ -16,6 +16,28 @@ public sealed record AdapterReadRule(
     IReadOnlySet<string>? SetpointQuantities = null)
 {
     /// <summary>True when this adapter's history reader serves this quantity as a window a module may reduce to one number.</summary>
+    /// The rule an adapter's own descriptor implies: what it declares it reads, and no more. Null when it declares no
+    /// current reads on exactly one resource kind, so such an adapter can never be authored against.
+    /// </summary>
+    public static AdapterReadRule? FromDescriptor(AdapterDescriptor? descriptor)
+    {
+        var reads = descriptor?.ReadOperations().Where(operation => operation.ResourceKind is not null && operation.Quantity is not null).ToArray() ?? [];
+        var kinds = reads.Where(operation => operation.Capability == ProviderCapabilityKind.CurrentData)
+            .Select(operation => operation.ResourceKind!).Distinct(StringComparer.Ordinal).ToArray();
+        if (kinds.Length != 1) return null;
+        reads = [.. reads.Where(operation => operation.ResourceKind == kinds[0])];
+        HashSet<string> Quantities(string capability) => reads
+            .Where(operation => operation.CapabilityId == capability).Select(operation => operation.Quantity!).ToHashSet(StringComparer.Ordinal);
+        return new(descriptor!.Key, kinds[0], Quantities(AdapterReadRules.EngineeringCurrentCapability),
+            [.. reads.Where(operation => operation.CapabilityId == AdapterReadRules.StructuredCurrentCapability && operation.StructuredSchemaId is not null)
+                .Select(operation => new StructuredCurrentRead(operation.Quantity!, operation.CapabilityId, operation.StructuredSchemaId!))],
+            ServesDailyQuantities: reads.Any(operation => operation.CapabilityId == AdapterReadRules.EngineeringDailyCapability),
+            HistoryQuantities: Quantities(AdapterReadRules.EngineeringHistoryCapability),
+            WellTestQuantities: Quantities(AdapterReadRules.EngineeringWellTestCapability),
+            SetpointQuantities: Quantities(AdapterReadRules.EngineeringSetpointCapability));
+    }
+
+    /// <summary>True when this adapter's history reader serves this quantity as a window a module may reduce to one number.</summary>
     public bool AllowsHistoryRead(string? quantity) => quantity is not null && HistoryQuantities?.Contains(quantity) == true;
 
     /// <summary>True when the adapter serves neither history nor daily quantities, so a module can only read its current values.</summary>

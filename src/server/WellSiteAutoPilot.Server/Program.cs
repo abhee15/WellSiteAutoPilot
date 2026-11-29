@@ -208,6 +208,7 @@ builder.Services.AddScoped<ExecutionService>();
 builder.Services.AddScoped<ManualShadowRequestService>();
 builder.Services.AddScoped<LogicModuleCatalogService>();
 builder.Services.AddScoped<LogicModulePackageService>();
+builder.Services.AddScoped<GuidedProviderCatalogue>();
 builder.Services.AddScoped<GuidedModuleDraftService>();
 builder.Services.AddScoped<GuidedLivePreviewService>();
 builder.Services.AddScoped<IGuidedHistoryGateway>(services =>
@@ -1266,8 +1267,9 @@ v1.MapGet("/guided-module-drafts",
     .Produces<GuidedModuleDraftResponse[]>();
 
 v1.MapGet("/guided-module-drafts/providers",
-    () => GuidedProviders.List().Select(item => new GuidedProviderResponse(item.AdapterKey, item.DisplayName, item.CurrentValuesOnly,
-        item.ExternalSources.Select(source => new GuidedExternalSourceResponse(source.Key, source.DisplayName)).ToArray())).ToArray())
+    async (GuidedProviderCatalogue catalogue, CancellationToken cancellationToken) =>
+        (await catalogue.ListAsync(cancellationToken)).Select(item => new GuidedProviderResponse(item.AdapterKey, item.DisplayName, item.CurrentValuesOnly,
+            item.ExternalSources.Select(source => new GuidedExternalSourceResponse(source.Key, source.DisplayName)).ToArray())).ToArray())
     .WithName("ListGuidedModuleProviders").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
     .Produces<GuidedProviderResponse[]>();
 
