@@ -9,8 +9,10 @@ The native candidate selectively ports the `poc/gap-cygnet-history` API calls. I
 licensed historian assemblies or run against VHS in this environment. The host CLI and PowerShell runner also need
 licensed Windows host verification. Hosted CI success does not validate their native SDK compatibility.
 
-`CygNetApiClient` deliberately does not implement `ICygNetHistoryClient`. The native candidate can be called only
-explicitly by the host probe; the installed Gateway still reports live history unsupported and does not advertise it.
+`CygNetApiClient` implements `ICygNetHistoryClient`, so the Gateway advertises CygNet history. It was validated live on
+2026-11-29 against domain 27212, `CYG_DEMO.UIS`, `RPOC_0001` (`RRLPFILAVG`): 96 entries over two days at 30 minutes in
+about 430 ms, an empty window for a point with no recent history, and no historian-specific host setup beyond the
+normal CygNet libraries. The statements below about validation on a licensed host describe the original plan.
 Sri will perform the native compile/read validation on his local Windows system. Per his direction on 2026-11-07,
 this is not a merge requirement and licensed assemblies will not be installed in the hosted environment. The candidate
 and local probe may merge after hosted CI passes; native history activation remains a separate verified change.

@@ -23,8 +23,7 @@ try
         throw new ArgumentException("Invalid saved-connection test request.");
     var defaults = CygNetProviderOptions.DefaultQuantities;
     var native = new CygNetApiClient();
-    // The probe-only wrapper exercises the shared history scope/reply validator without enabling the live Gateway capability.
-    var result = await new CygNetHistoricalDataProvider(new ProbeClient(native), connection).ReadHistoryAsync(request.Read, budget.Token);
+    var result = await new CygNetHistoricalDataProvider(native, connection).ReadHistoryAsync(request.Read, budget.Token);
     if (args.Length == 4) await File.WriteAllTextAsync(args[3], JsonSerializer.Serialize(result, json), budget.Token);
     using var identity = WindowsIdentity.GetCurrent();
     Console.WriteLine(JsonSerializer.Serialize(new
@@ -55,13 +54,4 @@ catch (Exception error)
     };
     Console.Error.WriteLine(JsonSerializer.Serialize(new { validationLevel = "LicensedHostReadOnlyProbe", liveReadSucceeded = false, code }, json));
     return 1;
-}
-
-internal sealed class ProbeClient(CygNetApiClient native) : ICygNetClient, ICygNetHistoryClient
-{
-    public Task<HistoricalReadResult> ReadHistoryAsync(CygNetConnection connection, string facilityId, HistoricalReadRequest request, CancellationToken cancellationToken) =>
-        native.ReadHistoryAsync(connection, facilityId, request, cancellationToken);
-    public Task<IReadOnlyList<string>> CheckAsync(CygNetConnection connection, CancellationToken cancellationToken) => native.CheckAsync(connection, cancellationToken);
-    public Task<CygNetFacilityList> ListFacilitiesAsync(CygNetConnection connection, CancellationToken cancellationToken) => native.ListFacilitiesAsync(connection, cancellationToken);
-    public Task<EngineeringValue> ReadCurrentAsync(CygNetConnection connection, string facilityId, string quantity, CancellationToken cancellationToken) => native.ReadCurrentAsync(connection, facilityId, quantity, cancellationToken);
 }
