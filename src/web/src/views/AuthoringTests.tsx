@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import { Trash2 } from 'lucide-react';
 import { previewGuidedModuleRules } from '../api/generated/v1/sdk.gen';
 import type { GuidedRulesPreviewResponse } from '../api/generated/v1/types.gen';
 import { ActionButton } from '../components/ActionButton';
+import { CardHead } from './AuthoringCard';
 import { NumberField, SelectField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
 import { Section } from '../components/Section';
@@ -199,40 +201,52 @@ export function TestsEditor({
       </div>
       {message && <Notice tone="error">{message}</Notice>}
       {scenarios.length > 0 && (
-        <div className="authoring-flow-input">
-          <div className="authoring-card-head">
-            <span className="authoring-tag">{t('flow.scenarios')}</span>
-          </div>
+        <ul className="authoring-flow-inputs">
           {scenarios.map((item, index) => (
-            <div key={item.name} className="authoring-card-head">
-              <strong>{item.name}</strong>
-              <span className="authoring-card-unit">
-                {[...item.values, ...(item.textValues ?? [])].map((value) => value.name + ' ' + value.value).join(', ')}
-              </span>
-              <SelectField
-                label={t('flow.scenarioExpects')}
-                value={item.expectedOutcome}
-                onChange={(event) => onChangeExpected(index, event.target.value)}
-              >
-                <option value="NONE">{t('flow.testNoRule')}</option>
-                {[...new Set(rules.rules.map((rule) => rule.outcomeCode))].map((code) => (
-                  <option key={code} value={code}>
-                    {code}
-                  </option>
-                ))}
-              </SelectField>
-              <ActionButton iconOnly label={t('flow.removeScenario')} onClick={() => onRemoveScenario(index)} />
-            </div>
+            <li key={item.name} className="authoring-flow-input">
+              <CardHead
+                tag={t('flow.scenarioName')}
+                name={item.name}
+                meta={[
+                  [...item.values, ...(item.textValues ?? [])]
+                    .map((value) => value.name + ' ' + value.value)
+                    .join(', '),
+                ]}
+                actions={
+                  <ActionButton
+                    iconOnly
+                    icon={Trash2}
+                    variant="quiet"
+                    label={t('flow.removeScenario')}
+                    onClick={() => onRemoveScenario(index)}
+                  />
+                }
+              />
+              <div className="authoring-card-body">
+                <SelectField
+                  label={t('flow.scenarioExpects')}
+                  value={item.expectedOutcome}
+                  onChange={(event) => onChangeExpected(index, event.target.value)}
+                >
+                  <option value="NONE">{t('flow.testNoRule')}</option>
+                  {[...new Set(rules.rules.map((rule) => rule.outcomeCode))].map((code) => (
+                    <option key={code} value={code}>
+                      {code}
+                    </option>
+                  ))}
+                </SelectField>
+              </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
       {result && (
         <div className="authoring-flow-input" aria-live="polite">
-          <div className="authoring-card-head">
-            <span className="authoring-tag">{t('flow.testOutcome')}</span>
-            <strong>{result.outcomeCode === 'NO_RULE_MATCHED' ? t('flow.testNoRule') : result.outcomeCode}</strong>
-            {result.ruleId && <span className="authoring-card-unit">{result.ruleId}</span>}
-          </div>
+          <CardHead
+            tag={t('flow.testOutcome')}
+            name={result.outcomeCode === 'NO_RULE_MATCHED' ? t('flow.testNoRule') : (result.outcomeCode ?? '')}
+            meta={[result.ruleId]}
+          />
           {proposal && (
             <p className="authoring-result-line">
               <strong>{proposal.setpoint}</strong>

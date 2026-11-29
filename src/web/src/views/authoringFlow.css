@@ -18,8 +18,8 @@
 
 .authoring-flow-inputs {
   display: grid;
-  gap: var(--space-8);
-  margin: 0 0 var(--space-12);
+  gap: var(--space-12);
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -71,27 +71,39 @@
   align-items: start;
 }
 
-.authoring-live-pane {
-  min-width: 0;
-  grid-column: 2;
-}
-
 .authoring-code-pane {
   min-width: 0;
-  grid-column: 1 / 3;
+  grid-column: 1 / -1;
 }
 
-@media (width > 75em) {
-  .authoring-workbench-body {
-    grid-template-columns: var(--layout-column-min) minmax(0, 1fr) minmax(
-        var(--layout-panel-min),
-        var(--layout-list-max-large)
-      );
-  }
+.authoring-workbench-main {
+  display: grid;
+  gap: var(--space-16);
+  min-width: 0;
+}
 
-  .authoring-live-pane {
-    grid-column: 3;
-  }
+.authoring-workbench-editor > .ui-section,
+.authoring-workbench-main > .ui-section {
+  display: grid;
+  gap: var(--space-12);
+}
+
+.authoring-workbench-editor > .ui-section > .ui-section-title,
+.authoring-workbench-main > .ui-section > .ui-section-title {
+  margin: 0;
+}
+
+.authoring-workbench-editor > .ui-section > .ui-section-hint,
+.authoring-workbench-main > .ui-section > .ui-section-hint {
+  margin: calc(-1 * var(--space-8)) 0 0;
+}
+
+.authoring-workbench-main > fieldset + .ui-section {
+  border-block-start: var(--border-width-thin) solid var(--color-border-subtle);
+}
+
+.authoring-workbench-main .guided-authoring-review {
+  padding: 0;
 }
 
 .authoring-outline {
@@ -105,7 +117,6 @@
 
 .authoring-workbench-editor {
   min-width: 0;
-  max-width: var(--layout-readable);
   margin: 0;
   padding: 0;
   border: 0;
@@ -176,19 +187,53 @@
 }
 
 .authoring-card-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-4) var(--space-12);
+}
+
+.authoring-card-title {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-10);
+  gap: var(--space-8);
+  min-width: 0;
 }
 
-.authoring-card-head > .ui-action-button:first-of-type {
-  margin-inline-start: auto;
+.authoring-card-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-medium);
 }
 
-.authoring-card-unit {
+.authoring-card-actions {
+  display: flex;
+  gap: var(--space-4);
+}
+
+.authoring-card-meta {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-12);
+  margin: 0;
   color: var(--color-text-muted);
   font-size: var(--font-size-body-small);
+  overflow-wrap: anywhere;
+}
+
+.authoring-flow-input > .authoring-rule-facts {
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+}
+
+.authoring-placeholder {
+  padding: 0 var(--space-6);
+  border-radius: var(--radius-6);
+  background: var(--color-surface-canvas);
+  color: var(--color-text-secondary);
 }
 
 .authoring-tag {
@@ -201,14 +246,18 @@
 }
 
 .authoring-card-body {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: var(--space-16);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--layout-field-min), 1fr));
+  align-items: start;
+  gap: var(--space-12) var(--space-16);
 }
 
-.authoring-card-body .ui-field {
-  flex: 0 0 var(--layout-field-min);
+.authoring-card-body > .ui-field:has(.ui-field-message) {
+  grid-column: span 2;
+}
+
+.authoring-card-body > .ui-field:has(.ui-choice) {
+  grid-column: 1 / -1;
 }
 
 .authoring-add {
@@ -271,8 +320,4 @@
 
 .authoring-trace span {
   color: var(--color-text-muted);
-}
-
-.authoring-flow-input + .authoring-flow-input {
-  margin-block-start: var(--space-8);
 }

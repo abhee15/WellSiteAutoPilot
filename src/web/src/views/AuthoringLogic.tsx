@@ -3,6 +3,8 @@ import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 import { ActionButton } from '../components/ActionButton';
 import { CheckboxField, NumberField, SelectField, TextField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
+import { CardHead, PlaceholderText } from './AuthoringCard';
+import '../components/detailFacts.css';
 import { CollapsibleSection, Section } from '../components/Section';
 import { t } from '../localization';
 import {
@@ -25,7 +27,7 @@ import {
   updateInvariant,
   updateRule,
 } from './rulesModel';
-import type { RuleAlarm, RuleGroup, RuleItem, RuleRecommendation, RulesModel } from './rulesModel';
+import type { RuleAlarm, RuleGroup, RuleRecommendation, RulesModel } from './rulesModel';
 import type { AdapterCommandResponse } from '../api/generated/v1/types.gen';
 import { checkExpression } from './expressionCheck';
 import type { ExpressionIssue, ExpressionKind } from './expressionCheck';
@@ -176,18 +178,20 @@ export function CalculationsEditor({
         <ul className="authoring-flow-inputs">
           {rules.calculations.map((item, index) => (
             <li key={index} className="authoring-flow-input">
-              <div className="authoring-card-head">
-                <span className="authoring-tag">{t('flow.tagDerived')}</span>
-                <strong>{item.id}</strong>
-                {item.expression && <span className="authoring-card-unit">{'= ' + item.expression}</span>}
-                <ActionButton
-                  label={t('flow.removeCalculation')}
-                  icon={Trash2}
-                  iconOnly
-                  variant="quiet"
-                  onClick={() => onChange(removeCalculation(rules, index))}
-                />
-              </div>
+              <CardHead
+                tag={t('flow.tagDerived')}
+                name={item.id}
+                meta={[item.expression && '= ' + item.expression]}
+                actions={
+                  <ActionButton
+                    label={t('flow.removeCalculation')}
+                    icon={Trash2}
+                    iconOnly
+                    variant="quiet"
+                    onClick={() => onChange(removeCalculation(rules, index))}
+                  />
+                }
+              />
               <div className="authoring-card-body">
                 <TextField
                   label={t('flow.parameterUnit')}
@@ -424,18 +428,20 @@ function GroupFields({
       <ul className="authoring-flow-inputs">
         {members.map((member, index) => (
           <li key={index} className="authoring-flow-input">
-            <div className="authoring-card-head">
-              <span className="authoring-tag">{t('flow.tagGroupMember')}</span>
-              <strong>{member.setpoint}</strong>
-              <ActionButton
-                label={t('flow.removeGroupMember')}
-                icon={Trash2}
-                iconOnly
-                variant="quiet"
-                disabled={members.length <= 2}
-                onClick={() => onChange({ ...group, members: members.filter((_, at) => at !== index) })}
-              />
-            </div>
+            <CardHead
+              tag={t('flow.tagGroupMember')}
+              name={member.setpoint}
+              actions={
+                <ActionButton
+                  label={t('flow.removeGroupMember')}
+                  icon={Trash2}
+                  iconOnly
+                  variant="quiet"
+                  disabled={members.length <= 2}
+                  onClick={() => onChange({ ...group, members: members.filter((_, at) => at !== index) })}
+                />
+              }
+            />
             <RecommendationFields
               recommend={member}
               names={names}
@@ -458,17 +464,19 @@ function GroupFields({
         <ul className="authoring-flow-inputs">
           {(group.invariants ?? []).map((item, index) => (
             <li key={index} className="authoring-flow-input">
-              <div className="authoring-card-head">
-                <span className="authoring-tag">{t('flow.tagInvariant')}</span>
-                <strong>{item.id}</strong>
-                <ActionButton
-                  label={t('flow.removeInvariant')}
-                  icon={Trash2}
-                  iconOnly
-                  variant="quiet"
-                  onClick={() => onChange(removeInvariant(group, index))}
-                />
-              </div>
+              <CardHead
+                tag={t('flow.tagInvariant')}
+                name={item.id}
+                actions={
+                  <ActionButton
+                    label={t('flow.removeInvariant')}
+                    icon={Trash2}
+                    iconOnly
+                    variant="quiet"
+                    onClick={() => onChange(removeInvariant(group, index))}
+                  />
+                }
+              />
               <ExpressionField
                 label={t('flow.invariantMustHold')}
                 value={item.expression}
@@ -516,11 +524,6 @@ function GroupFields({
   );
 }
 
-function ruleSentence(item: RuleItem): string {
-  const reason = item.reason ? ' - ' + item.reason : '';
-  return item.when ? t('flow.ruleSentence', { when: item.when }) + reason : t('flow.ruleIncomplete');
-}
-
 /** Ordered rules: the first whose condition is true decides, with its reason and an optional setpoint proposal. */
 export function RulesEditor({
   rules,
@@ -546,35 +549,60 @@ export function RulesEditor({
         <ul className="authoring-flow-inputs">
           {rules.rules.map((item, index) => (
             <li key={index} className="authoring-flow-input">
-              <div className="authoring-card-head">
-                <span className="authoring-tag">{t('flow.tagRule') + ' ' + (index + 1)}</span>
-                <strong>{item.id}</strong>
-                {item.outcomeCode && <span className="authoring-card-unit">{item.outcomeCode}</span>}
-                <ActionButton
-                  label={t('flow.moveUp')}
-                  icon={ArrowUp}
-                  iconOnly
-                  variant="quiet"
-                  disabled={index === 0}
-                  onClick={() => onChange(moveRule(rules, index, -1))}
-                />
-                <ActionButton
-                  label={t('flow.moveDown')}
-                  icon={ArrowDown}
-                  iconOnly
-                  variant="quiet"
-                  disabled={index === rules.rules.length - 1}
-                  onClick={() => onChange(moveRule(rules, index, 1))}
-                />
-                <ActionButton
-                  label={t('flow.removeRule')}
-                  icon={Trash2}
-                  iconOnly
-                  variant="quiet"
-                  onClick={() => onChange(removeRule(rules, index))}
-                />
-              </div>
-              <p className="authoring-result-line">{ruleSentence(item)}</p>
+              <CardHead
+                tag={t('flow.tagRule') + ' ' + (index + 1)}
+                name={item.id}
+                meta={[item.outcomeCode]}
+                actions={
+                  <>
+                    <ActionButton
+                      label={t('flow.moveUp')}
+                      icon={ArrowUp}
+                      iconOnly
+                      variant="quiet"
+                      disabled={index === 0}
+                      onClick={() => onChange(moveRule(rules, index, -1))}
+                    />
+                    <ActionButton
+                      label={t('flow.moveDown')}
+                      icon={ArrowDown}
+                      iconOnly
+                      variant="quiet"
+                      disabled={index === rules.rules.length - 1}
+                      onClick={() => onChange(moveRule(rules, index, 1))}
+                    />
+                    <ActionButton
+                      label={t('flow.removeRule')}
+                      icon={Trash2}
+                      iconOnly
+                      variant="quiet"
+                      onClick={() => onChange(removeRule(rules, index))}
+                    />
+                  </>
+                }
+              />
+              <dl className="detail-facts authoring-rule-facts">
+                {item.when ? (
+                  <>
+                    <div>
+                      <dt>{t('flow.when')}</dt>
+                      <dd>{item.when}</dd>
+                    </div>
+                    {item.reason && (
+                      <div>
+                        <dt>{t('flow.reason')}</dt>
+                        <dd>
+                          <PlaceholderText text={item.reason} />
+                        </dd>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div>
+                    <dd>{t('flow.ruleIncomplete')}</dd>
+                  </div>
+                )}
+              </dl>
               <CollapsibleSection title={t('flow.ruleEdit')} open={item.when === ''}>
                 <ExpressionField
                   label={t('flow.when')}
