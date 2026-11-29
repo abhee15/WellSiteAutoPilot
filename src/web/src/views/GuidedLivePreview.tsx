@@ -16,6 +16,7 @@ import type {
 import { ActionButton } from '../components/ActionButton';
 import { SelectField, TextField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
+import { CollapsibleSection } from '../components/Section';
 import { formatTimestamp } from '../format';
 import { t } from '../localization';
 import { outcomeLabel } from '../words';
@@ -384,16 +385,25 @@ export function GuidedLivePreview({
         onClick={() => void preview()}
       />
       {assetId && !sourceUnavailable && (
-        <GuidedQuantityDiscovery
-          key={`${draftId}:${revision}:${assetId}`}
-          {...{ draftId, revision, assetId, inputs, busy }}
-          onHistory={(inputId, bounds) => void previewHistory(inputId, bounds)}
-          onDaily={(window, quantity) => void previewProductionDays(window, quantity)}
-          onChange={() => {
-            setAssetPreview(null);
-            setFailed(false);
-          }}
-        />
+        <CollapsibleSection title={t('guided.exploreTitle')} hint={t('guided.exploreHint')} quiet>
+          <GuidedQuantityDiscovery
+            key={`${draftId}:${revision}:${assetId}`}
+            {...{ draftId, revision, assetId, inputs, busy }}
+            onHistory={(inputId, bounds) => void previewHistory(inputId, bounds)}
+            onDaily={(window, quantity) => void previewProductionDays(window, quantity)}
+            onChange={() => {
+              setAssetPreview(null);
+              setFailed(false);
+            }}
+          />
+          <div className="guided-authoring-actions">
+            <ActionButton
+              label={t('guided.readSurfaceCards')}
+              disabled={busy}
+              onClick={() => void previewSurfaceCards()}
+            />
+          </div>
+        </CollapsibleSection>
       )}
       {assetPreview?.kind === 'historyTimeError' && <Notice tone="error">{t(assetPreview.message)}</Notice>}
       {historyResult && history && (
@@ -434,15 +444,6 @@ export function GuidedLivePreview({
           ) : (
             <p>{t('guided.historyEmpty')}</p>
           )}
-        </div>
-      )}
-      {assetId && !sourceUnavailable && (
-        <div className="guided-authoring-actions">
-          <ActionButton
-            label={t('guided.readSurfaceCards')}
-            disabled={busy}
-            onClick={() => void previewSurfaceCards()}
-          />
         </div>
       )}
       {productionDays && (
