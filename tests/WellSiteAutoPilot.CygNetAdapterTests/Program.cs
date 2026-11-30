@@ -52,8 +52,8 @@ Expect(foreSiteRule.AllowsCurrentRead("PumpFillage", null, null) &&
 Expect(cygNetRule.AllowsHistoryRead("PumpFillage") && cygNetRule.AllowsHistoryRead("RodLoad") && !cygNetRule.AllowsHistoryRead("Nope") &&
     !cygNetRule.CurrentValuesOnly && !cygNetRule.ServesDailyQuantities && cygNetRule.SetpointQuantities is null,
     "CygNet serves history for its scalar quantities only, with no daily, setpoint or well-test reads");
-Expect(cygNetRule.CurrentQuantities.SetEquals(ForeSiteSurveillanceCatalogue.Quantities.Append("RodLoad")),
-    "CygNet's served quantities change only deliberately when the shared surveillance vocabulary changes");
+Expect(cygNetRule.CurrentQuantities.SetEquals(AdapterReadRules.CygNetQuantities) && cygNetRule.CurrentQuantities.Count == 12,
+    "CygNet serves its own vocabulary, which no longer grows when ForeSite's catalogue does");
 Expect(foreSiteRule.ServesDailyQuantities && !foreSiteRule.CurrentValuesOnly &&
     foreSiteRule.HistoryQuantities!.SetEquals(ForeSiteSurveillanceCatalogue.Quantities) &&
     foreSiteRule.SetpointQuantities!.SetEquals(ForeSiteSetpointContract.Quantities) &&
@@ -77,8 +77,8 @@ var mapped = CygNetAdapter.ReadConnection(new Dictionary<string, string?>
 Expect(mapped?.PointMap is { Count: 2 } map && map["MotorAmps"] == new CygNetPointMapping("MTRAMPS", "A") && map["PumpFillage"].Udc == "RRLPFILCUR",
     "point mapping is parsed per connection");
 Expect(CygNetAdapter.ReadConnection(new Dictionary<string, string?>
-    { ["domain"] = "1", ["siteService"] = "A.B", ["pointMap"] = "MotorTemperature=MTRTEMP|F;RodLoad=RRLMXLDDLY|lb" }, out _)?.PointMap is { Count: 2 },
-    "shared surveillance quantities beyond the starter set can be mapped");
+    { ["domain"] = "1", ["siteService"] = "A.B", ["pointMap"] = "FlowLinePressure=FLP|psi;RodLoad=RRLMXLDDLY|lb" }, out _)?.PointMap is { Count: 2 },
+    "quantities beyond the starter set can be mapped");
 foreach (var bad in new[] { "Bogus=X|A", "MotorAmps=X", "MotorAmps=X Y|A", "MotorAmps=X|A;MotorAmps=Y|A", "MotorAmps=X|" })
     Expect(CygNetAdapter.ReadConnection(new Dictionary<string, string?> { ["domain"] = "1", ["siteService"] = "A.B", ["pointMap"] = bad }, out var why) is null && why is not null,
         "bad point mapping is refused: " + bad);
