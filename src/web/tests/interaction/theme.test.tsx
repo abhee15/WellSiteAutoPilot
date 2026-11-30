@@ -103,3 +103,11 @@ it('offers the appearance choice in the account menu and applies it at once', ()
   expect(window.localStorage.getItem('wsa.theme.v1')).toBe('contrast');
   expect((screen.getByRole('radio', { name: 'High contrast', hidden: true }) as HTMLInputElement).checked).toBe(true);
 });
+
+it('says in the menu that a Windows contrast theme overrides the choice', () => {
+  const system = device('(forced-colors: active)');
+  render(<UserMenu user={null} isLoading={false} />);
+  expect(screen.getByText(/A Windows contrast theme is on/)).toBeTruthy();
+  act(() => system.set('(forced-colors: active)', false));
+  expect(screen.getByText(/System follows the device setting/)).toBeTruthy();
+});

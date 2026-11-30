@@ -5,7 +5,7 @@ import type { CurrentUserResponse } from '../api/generated/v1/types.gen';
 import { t } from '../localization';
 import { ChevronMark } from './Chevron';
 import { RadioGroup } from './FormFields';
-import { chooseTheme, themeChoices, useThemeChoice } from '../theme';
+import { chooseTheme, themeChoices, useForcedColors, useThemeChoice } from '../theme';
 import type { ThemeChoice } from '../theme';
 
 export function UserMenu({
@@ -19,6 +19,7 @@ export function UserMenu({
     (isLoading ? t('session.loading') : t('session.unavailable'));
 
   const themeChoice = useThemeChoice();
+  const forcedColors = useForcedColors();
   const themeNames: Record<ThemeChoice, string> = {
     light: t('theme.light'),
     dark: t('theme.dark'),
@@ -72,7 +73,7 @@ export function UserMenu({
         )}
         <RadioGroup
           label={t('theme.label')}
-          helper={t('theme.help')}
+          helper={t(forcedColors ? 'theme.forcedColors' : 'theme.help')}
           value={themeChoice}
           options={themeChoices.map((value) => ({ value, label: themeNames[value] }))}
           onChange={(value) => chooseTheme(value as ThemeChoice)}

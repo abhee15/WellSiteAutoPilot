@@ -10,3 +10,9 @@
 .ui-notice[data-tone='success'] { background: var(--color-surface-status-success); border-color: var(--color-border-status-success); }
 .ui-notice[data-tone='success'] > .ui-notice-icon { color: var(--color-text-status-success); }
 .panel > .ui-notice { margin: var(--space-12) var(--space-18); }
+
+@media (forced-colors: active) {
+  .ui-notice[data-tone] > .ui-notice-icon {
+    color: CanvasText;
+  }
+}

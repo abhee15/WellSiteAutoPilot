@@ -122,3 +122,15 @@
     padding-bottom: var(--space-4);
   }
 }
+
+/* Forced colors paint transparent borders, which would underline every tab. */
+@media (forced-colors: active) {
+  .tab-strip-item {
+    border-bottom-color: Canvas;
+  }
+
+  .tab-strip-item[aria-current='page'],
+  .tab-strip-item[aria-selected='true'] {
+    border-bottom-color: Highlight;
+  }
+}

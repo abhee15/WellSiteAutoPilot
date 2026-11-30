@@ -43,6 +43,11 @@ The account menu offers Light (default), Dark, High contrast and System. The cho
 same way (guarded by `tests/interaction/theme.test.tsx`). Style with semantic tokens and never test the theme in a
 component. A drawing that reads token values into script (a canvas) redraws when `useTheme()` changes.
 
+Windows contrast themes (`forced-colors`) replace colours and drop gradients and shadows. State must survive that:
+mark selection with `data-selected`, `aria-current` or `aria-pressed` so the shared outline applies, and give any new
+mark drawn only with a background or gradient its own `@media (forced-colors: active)` rule beside it, using system
+colour keywords. The real-browser accessibility gate emulates this mode.
+
 ## Tab and page-section navigation (migration contract)
 
 See [Tab navigation design-system inventory and contract — Phase 1](tab-navigation-design-system-phase1.md) for the source audit, proposed component APIs, behavioral preservation matrix, responsive decisions, and future CI guard requirements. **Phase 3 implementation:** `TabStrip`, `PageTabNav`, and `SectionTabs` are shared throughout Logic, Assets, Administration, and Configured Logic details. URL-addressable sections are links; local detail panels are manual-activation tabs. The old `DetailTabs` component and page-specific tab CSS have been removed. The global consistency guard rejects duplicate tab markup and legacy tab CSS.

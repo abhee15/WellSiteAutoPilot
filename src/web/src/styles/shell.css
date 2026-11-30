@@ -286,3 +286,13 @@ button:disabled {
   align-items: center;
   gap: var(--space-12);
 }
+
+@media (forced-colors: active) {
+  .live-status-dot {
+    background: CanvasText;
+  }
+
+  .user-avatar {
+    border: var(--border-width-thin) solid CanvasText;
+  }
+}

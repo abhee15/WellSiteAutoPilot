@@ -346,3 +346,10 @@
 .health-row small {
   margin-top: var(--space-4);
 }
+
+/* Icons keep their own colour under forced colors; the shape already tells the tones apart. */
+@media (forced-colors: active) {
+  .status-indicator[data-tone] .status-indicator-icon {
+    color: CanvasText;
+  }
+}

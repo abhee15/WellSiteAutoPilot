@@ -88,3 +88,21 @@ export function useTheme(): Theme {
     () => 'light',
   );
 }
+
+const forcedColorsQuery = '(forced-colors: active)';
+
+function subscribeForcedColors(listener: () => void) {
+  if (typeof window.matchMedia !== 'function') return () => {};
+  const query = window.matchMedia(forcedColorsQuery);
+  query.addEventListener('change', listener);
+  return () => query.removeEventListener('change', listener);
+}
+
+/** Whether a Windows contrast theme is on. It replaces the app's colours, whichever theme is chosen. */
+export function useForcedColors(): boolean {
+  return useSyncExternalStore(
+    subscribeForcedColors,
+    () => matches(forcedColorsQuery),
+    () => false,
+  );
+}

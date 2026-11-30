@@ -146,3 +146,13 @@
     display: none;
   }
 }
+
+@media (forced-colors: active) {
+  .nav-scrim {
+    background: transparent;
+  }
+
+  .nav-phone .navigation {
+    border-inline-end: var(--border-width-thick) solid CanvasText;
+  }
+}

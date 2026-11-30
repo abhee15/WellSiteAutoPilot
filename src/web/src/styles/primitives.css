@@ -294,3 +294,31 @@ select:not([multiple], [size]) {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Windows contrast themes (forced colors) replace every colour and drop background images, so a selection drawn
+   with a fill disappears. State is redrawn here with the person's own system colours. */
+@media (forced-colors: active) {
+  :is([data-selected='true'], [aria-current]:not([aria-current='false'], .tab-strip-item), [aria-pressed='true']) {
+    outline: var(--border-width-thick) solid Highlight;
+    outline-offset: calc(-1 * var(--border-width-thick));
+  }
+
+  /* Focus on a selected item stays distinct from the selection itself. */
+  :is([data-selected='true'], [aria-current]:not([aria-current='false']), [aria-pressed='true']):focus-visible {
+    outline-style: dashed;
+  }
+
+  /* The chevron image keeps its own colour, so the native dropdown arrow is used instead. */
+  select:not([multiple], [size]) {
+    appearance: auto;
+    background-image: none;
+  }
+
+  button:disabled,
+  input:disabled,
+  select:disabled,
+  textarea:disabled {
+    border-color: GrayText;
+    color: GrayText;
+  }
+}
