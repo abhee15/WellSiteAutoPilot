@@ -58,6 +58,10 @@ label.split-note { display: flex; align-items: center; gap: var(--space-8); }
 
 /* Space is shared by ratio, not capped: the list gets two parts and the details three (.split-panes above), on every
    split page, so a wide window fills up instead of leaving the right-hand side empty. */
+/* On a wide window an open run takes less than the table beside it: the table has the most columns of any list. */
+@media (width >= 105em) {
+  .operations-layout[data-has-selection='true'] > .split-panes { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}
 /* The panes fill what is left of the window under the header and tabs (--pane-top is measured by
    useSplitPaneViewport), and each scrolls on its own: the page itself does not scroll, and the list keeps
    its place while a long set of details is read. On a phone the list and details replace each other and the page scrolls. */

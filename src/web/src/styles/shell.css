@@ -1,4 +1,5 @@
 :root {
+  font-size: var(--font-size-root);
   font-family: var(--font-family-ui);
   background: var(--color-surface-canvas);
   color: var(--color-text-primary);
@@ -233,6 +234,23 @@ button:disabled {
 .content {
   min-width: 0;
   padding: var(--space-28);
+}
+
+/* Beyond this width columns drift too far apart to read across, so the page stays together in the middle. */
+.content > .page-header,
+.page-body > * {
+  max-inline-size: var(--layout-page-max);
+  margin-inline: auto;
+}
+
+/* The header is a flex item: without a width, the automatic margins would shrink it to its text. */
+.content > .page-header {
+  width: 100%;
+}
+
+/* Running text keeps a readable line length however wide its panel is. */
+:where(.page-body p) {
+  max-inline-size: var(--layout-line-max);
 }
 
 .page-header {

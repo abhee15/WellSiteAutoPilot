@@ -39,7 +39,53 @@ const cases = [
     ['phone-nav', '?open=1', 320],
     ['phone-nav', '?open=1', 390],
     ['phone-nav', '', 1440],
+    // Large screens: [page, query, width, height]. The height matters, because the interface scales by the smaller side.
+    ['operator-review', '?page=overview', 1920, 950],
+    ['operator-review', '?page=overview', 2560, 1330],
+    ['operator-review', '?page=overview', 3840, 2050],
+    ['operator-review', '?page=overview', 5120, 1330],
+    ['operator-review', '', 2560, 1330],
+    ['operator-review', '', 3840, 2050],
+    ['record-tables', '?page=runs&open=1', 2560, 1330],
+    ['schedules', '', 3440, 1330],
 ];
+/** The interface is the reader's own size up to 1920 x 1080 and grows to one and a half times that at 3840 x 2160. */
+const largeScreenCheck = `(() => {
+  const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const expected = Math.min(24, Math.max(16, 8 + Math.min(innerWidth * 0.004167, innerHeight * 0.007407)));
+  const failures = [];
+  if (Math.abs(root - expected) > 0.1) failures.push('text size ' + root + 'px, expected ' + expected.toFixed(2));
+  if (document.documentElement.scrollWidth > innerWidth) failures.push('the page scrolls sideways');
+  const shown = element => element.getClientRects().length > 0;
+  const content = document.querySelector('.content');
+  const style = getComputedStyle(content);
+  const start = content.getBoundingClientRect().left + parseFloat(style.paddingLeft);
+  const end = content.getBoundingClientRect().right - parseFloat(style.paddingRight);
+  const limit = 120 * root;
+  // Every part of the page uses the room it has, up to the maximum, and sits in the middle of it. A scrollbar
+  // gutter narrows the body, hence the tolerance.
+  for (const part of document.querySelectorAll('.content > .page-header, .page-body > *')) {
+    if (!shown(part) || ['absolute', 'fixed'].includes(getComputedStyle(part).position)) continue;
+    const box = part.getBoundingClientRect();
+    const name = part.className || part.tagName;
+    if (box.width > limit + 1) failures.push(name + ' is wider than the page maximum');
+    if (box.width < Math.min(limit, end - start) - 24) failures.push(name + ' is only ' + Math.round(box.width) + 'px wide');
+    if (Math.abs((box.left - start) - (end - box.right)) > 24) failures.push(name + ' is off centre');
+  }
+  const attention = document.querySelector('.overview-attention');
+  const latest = document.querySelector('.overview-latest');
+  if (document.querySelector('.overview-workspace')) {
+    if (!attention || !latest) failures.push('overview panels missing');
+    else if (latest.getBoundingClientRect().left < attention.getBoundingClientRect().right)
+      failures.push('overview panels are not side by side');
+  }
+  const panes = document.querySelector('.operations-layout[data-has-selection="true"] > .split-panes');
+  if (panes) {
+    const [list, detail] = [...panes.children].map(pane => pane.getBoundingClientRect().width);
+    if (list <= detail) failures.push('the runs table is narrower than the open run');
+  }
+  return failures;
+})()`;
 /**
  * Rules that cannot be judged on these pages. heading-order: each page renders one component without the heading
  * that frames it in the real application (for example a panel's h3 with no h2 above it), so the order is an
@@ -124,11 +170,11 @@ async function settled() {
 }
 
 try {
-    for (const [page, query, width] of cases) {
-        const key = `${page}${query}@${width}`;
+    for (const [page, query, width, height] of cases) {
+        const key = `${page}${query}@${width}${height ? `x${height}` : ''}`;
         await channel.send('Emulation.setDeviceMetricsOverride', {
             width,
-            height: 900,
+            height: height ?? 900,
             deviceScaleFactor: 1,
             mobile: false,
         });
@@ -252,6 +298,15 @@ try {
             const screenshot = await channel.send('Page.captureScreenshot', { format: 'png' });
             writeFileSync(
                 join(output, `phone-nav-${query ? 'open' : 'closed'}-${width}.png`),
+                Buffer.from(screenshot.data, 'base64'),
+            );
+        }
+        if (height) {
+            const failures = await evaluate(largeScreenCheck);
+            if (failures.length) problems.push(`${key} (large screens): ${failures.slice(0, 5).join(' | ')}`);
+            const screenshot = await channel.send('Page.captureScreenshot', { format: 'png' });
+            writeFileSync(
+                join(output, `large-${page}${query.replace(/\W+/g, '-')}-${width}.png`),
                 Buffer.from(screenshot.data, 'base64'),
             );
         }
