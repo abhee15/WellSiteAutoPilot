@@ -7,13 +7,11 @@ public sealed partial class CygNetApiClient : ICygNetPointCatalogClient
 {
     private static readonly ConcurrentDictionary<string, object> PointConfigurationClients = new(StringComparer.OrdinalIgnoreCase);
 
-    public async Task<CygNetPointList> ListPointsAsync(CygNetConnection connection, string facilityId, CancellationToken cancellationToken)
+    public async Task<CygNetPointList> ListPointsAsync(CygNetConnection connection, CygNetFacilityTag facility, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(connection);
         cancellationToken.ThrowIfCancellationRequested();
-        if (!CygNetPointCatalog.IsFacilityId(facilityId) ||
-            connection.TagFor(facilityId).Length > CygNetAdapter.MaximumFacilityTagLength ||
-            connection.FacilityFilter is { } filter && !CygNetAdapter.Matches(filter, facilityId))
+        if (!connection.Allows(facility))
             throw new CygNetReadException("CYGNET_FACILITY_INVALID", "The facility is outside this CygNet connection.");
 
         try
@@ -21,13 +19,13 @@ public sealed partial class CygNetApiClient : ICygNetPointCatalogClient
             return await Run(connection, () =>
             {
                 var runtime = CygNetRuntime.Require();
-                dynamic client = PointConfigurationClients.GetOrAdd($"{connection.Domain}/{connection.SiteService}", _ =>
-                    CygNetRuntime.PointConfigurationClient(runtime.AssociatedService(Service(runtime, connection), "PNT")));
-                var escapedService = connection.SiteService.Replace("'", "''", StringComparison.Ordinal);
-                var escapedFacility = facilityId.Replace("'", "''", StringComparison.Ordinal);
+                dynamic client = PointConfigurationClients.GetOrAdd($"{connection.Domain}/{facility.SiteService}", _ =>
+                    CygNetRuntime.PointConfigurationClient(runtime.AssociatedService(Service(runtime, facility, connection.Domain), "PNT")));
+                var escapedService = facility.SiteService.Replace("'", "''", StringComparison.Ordinal);
+                var escapedFacility = facility.Id.Replace("'", "''", StringComparison.Ordinal);
                 var query = $"siteservice = '{escapedService}' AND facilityid = '{escapedFacility}'";
-                var facilityTag = connection.TagFor(facilityId);
-                var facility = runtime.FacilityTag(facilityTag);
+                var facilityTag = facility.ToString();
+                var facilityKey = runtime.FacilityTag(facilityTag);
                 var tags = new List<(string Udc, object Tag)>();
                 foreach (dynamic tag in client.GetPointTagList(query, CancellationToken.None))
                 {
@@ -39,7 +37,7 @@ public sealed partial class CygNetApiClient : ICygNetPointCatalogClient
                         throw new CygNetReadException("CYGNET_CATALOG_RESPONSE_INVALID", "CygNet returned an invalid point code.");
 
                     // Use the authorized facility to construct the record key. A provider tag must never select another facility.
-                    tags.Add((udc, runtime.PointTag(facility, udc)));
+                    tags.Add((udc, runtime.PointTag(facilityKey, udc)));
                 }
                 return Describe(truncated: false);
 
@@ -59,7 +57,7 @@ public sealed partial class CygNetApiClient : ICygNetPointCatalogClient
                     }
                     return new CygNetPointList(facilityTag, points, truncated);
                 }
-            }, cancellationToken, TimeSpan.FromSeconds(15));
+            }, cancellationToken, TimeSpan.FromSeconds(15), facility.SiteService);
         }
         catch (OperationCanceledException) { throw; }
         catch (CygNetUnavailableException) { throw; }

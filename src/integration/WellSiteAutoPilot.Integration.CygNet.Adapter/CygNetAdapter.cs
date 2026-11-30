@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Net.Http;
 using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
@@ -6,7 +6,7 @@ using WellSiteAutoPilot.Integration.Contracts.Providers;
 namespace WellSiteAutoPilot.Integration.CygNet.Adapter;
 
 /// <summary>
-/// What AutoPilot knows about a CygNet connection: a domain, the site.service of one facility service and an optional
+/// What AutoPilot knows about a CygNet connection: a domain, optionally the site.service of one facility service (otherwise every facility service in the domain) and an optional
 /// facility filter. Read-only: it never writes to CygNet. The CygNet API itself sits behind <see cref="ICygNetClient"/>.
 /// </summary>
 public static class CygNetAdapter
@@ -37,14 +37,15 @@ public static class CygNetAdapter
 
     public static AdapterDescriptor Descriptor { get; } = new(
         Key, "CygNet COM",
-        "Facilities held in one CygNet facility service. The Integration Gateway reads CygNet as the Windows account it runs as, " +
+        "Facilities held in the CygNet facility services of one domain. The Integration Gateway reads CygNet as the Windows account it runs as, " +
         "so that account needs a CygNet licence and access to the domain.",
         1,
         [
             new AdapterSettingField(DomainSetting, "Domain",
                 "The CygNet domain number, for example 22567.", AdapterSettingKind.WholeNumber, true, 5),
             new AdapterSettingField(SiteServiceSetting, "Site and service",
-                "The facility service as SITE.SERVICE, for example WSANET.UIS.", AdapterSettingKind.Text, true, 65),
+                "Optional. Limit this connection to one facility service as SITE.SERVICE, for example WSANET.UIS. Leave empty to read every facility service in the domain.",
+                AdapterSettingKind.Text, false, 65),
             new AdapterSettingField(FacilityFilterSetting, "Facility filter",
                 "Optional. Only facilities whose id matches are listed. Use * for any characters and ? for one, for example WELL_*.",
                 AdapterSettingKind.Text, false, 64),
@@ -104,11 +105,17 @@ public static class CygNetAdapter
             problem = "The domain must be a whole number from 1 to 65534.";
             return null;
         }
-        var parts = (rawSiteService ?? string.Empty).Trim().Split('.');
-        if (parts.Length != 2 || !IsName(parts[0]) || !IsName(parts[1]))
+        var scope = (rawSiteService ?? string.Empty).Trim();
+        string? site = null, service = null;
+        if (scope.Length > 0)
         {
-            problem = "The site and service must be written SITE.SERVICE, using only letters, digits, underscores and hyphens.";
-            return null;
+            var parts = scope.Split('.');
+            if (parts.Length != 2 || !IsName(parts[0]) || !IsName(parts[1]))
+            {
+                problem = "The site and service must be written SITE.SERVICE, using only letters, digits, underscores and hyphens, or left empty.";
+                return null;
+            }
+            (site, service) = (parts[0], parts[1]);
         }
         var filter = rawFilter?.Trim();
         if (!string.IsNullOrEmpty(filter) && !filter.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' or '.' or '*' or '?'))
@@ -118,7 +125,7 @@ public static class CygNetAdapter
         }
         var pointMap = ParsePointMap(rawPointMap, out problem);
         if (problem is not null) return null;
-        return new CygNetConnection(domain, parts[0], parts[1], string.IsNullOrEmpty(filter) ? null : filter, pointMap);
+        return new CygNetConnection(domain, site, service, string.IsNullOrEmpty(filter) ? null : filter, pointMap);
     }
 
     private static Dictionary<string, CygNetPointMapping>? ParsePointMap(string? raw, out string? problem)
@@ -144,7 +151,7 @@ public static class CygNetAdapter
         return map;
     }
 
-    private static bool IsName(string? value) =>
+    internal static bool IsName(string? value) =>
         !string.IsNullOrEmpty(value) && value.Length <= 32 &&
         value.All(character => char.IsAsciiLetterOrDigit(character) || character is '_' or '-');
 
@@ -164,7 +171,7 @@ public static class CygNetAdapter
         try
         {
             var sampleIds = await client.CheckAsync(connection, cancellationToken);
-            var healthy = $"CygNet answered and this account can reach {connection.SiteService} in domain {connection.Domain}.";
+            var healthy = $"CygNet answered and this account can reach {(connection.ScopeSiteService ?? "the facility services")} in domain {connection.Domain}.";
             var report = await SampleAsync(client, connection, sampleIds, clock, cancellationToken);
             if (report is null) return new(AdapterTestOutcomes.Healthy, healthy, actingAs);
             var wrong = report.Broken.Where(quantity => connection.PointMap?.ContainsKey(quantity) == true).ToArray();
@@ -227,7 +234,8 @@ public static class CygNetAdapter
             var list = await client.ListFacilitiesAsync(connection, cancellationToken);
             var result = MapFacilities(connection, list, actingAs);
             if (!result.Complete && result.Items.Count == 0) return result;
-            var report = await SampleAsync(client, connection, CygNetFreshness.Pick(result.Items.Select(item => item.DisplayName).ToArray()), clock, cancellationToken);
+            var report = await SampleAsync(client, connection, CygNetFreshness.Pick(
+                [.. result.Items.Select(item => CygNetFacilityTag.TryParse(item.ExternalId, out var tag) ? tag : (CygNetFacilityTag?)null).OfType<CygNetFacilityTag>()]), clock, cancellationToken);
             return report is null ? result : result with { Warnings = [.. result.Warnings, "Data freshness. " + report.Summary] };
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -273,49 +281,49 @@ public static class CygNetAdapter
         var skipped = 0;
         foreach (var facility in list.Facilities)
         {
-            var id = facility.Id?.Trim();
-            if (string.IsNullOrEmpty(id) || id.Any(char.IsControl) || id.Contains("::", StringComparison.Ordinal) ||
-                connection.TagFor(id).Length > MaximumFacilityTagLength)
+            if (!CygNetFacilityTag.TryParse(facility.Tag.ToString(), out _))
             {
                 skipped++;
                 continue;
             }
-            if (connection.FacilityFilter is { } filter && !Matches(filter, id)) continue;
-            usable.Add(facility with { Id = id });
+            if (!connection.Allows(facility.Tag)) continue;
+            usable.Add(facility);
         }
         if (skipped > 0) warnings.Add($"{skipped} facility(ies) had no usable id and were skipped.");
         if (list.Truncated)
             warnings.Add("CygNet has more facilities than were read. Narrow the facility filter to list the rest.");
+        if (list.UnreadableServices is { Count: > 0 } unreadable)
+            warnings.Add($"{unreadable.Count} facility service(s) could not be read and were left out: {string.Join(", ", unreadable)}.");
 
         var identities = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (usable.Any(facility => !identities.Add(facility.Id)))
+        if (usable.Any(facility => !identities.Add(facility.Tag.ToString())))
             return Incomplete("CygNet returned duplicate facility identities. Nothing was imported.", actingAs);
 
         var mapped = usable
-            .OrderBy(facility => facility.Id, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(facility => facility.Tag.ToString(), StringComparer.OrdinalIgnoreCase)
             .Select(facility =>
             {
-                var tag = connection.TagFor(facility.Id);
+                var tag = facility.Tag.ToString();
                 var facts = new Dictionary<string, string>(StringComparer.Ordinal)
                 {
                     ["domain"] = connection.Domain.ToString(CultureInfo.InvariantCulture),
-                    ["site"] = connection.Site,
-                    ["service"] = connection.Service,
-                    ["facilityId"] = facility.Id,
+                    ["site"] = facility.Tag.Site,
+                    ["service"] = facility.Tag.Service,
+                    ["facilityId"] = facility.Tag.Id,
                     ["facilityTag"] = tag
                 };
                 if (!string.IsNullOrWhiteSpace(facility.Description)) facts["description"] = facility.Description.Trim();
                 if (!string.IsNullOrWhiteSpace(facility.Type)) facts["facilityType"] = facility.Type.Trim();
                 if (!string.IsNullOrWhiteSpace(facility.Category)) facts["category"] = facility.Category.Trim();
-                return new DiscoveredAsset(tag, facility.Id, ResourceKind, null, facts);
+                return new DiscoveredAsset(tag, facility.Tag.Id, ResourceKind, null, facts);
             }).ToArray();
 
-        return new DiscoveryResult(skipped == 0 && !list.Truncated, mapped, warnings, actingAs, UnavailableFields: []);
+        return new DiscoveryResult(skipped == 0 && !list.Truncated && list.UnreadableServices is not { Count: > 0 }, mapped, warnings, actingAs, UnavailableFields: []);
     }
 
     // Best effort: a failed, slow or cancelled sample never fails the check or the discovery it rides on, which already succeeded.
     private static async Task<CygNetFreshnessReport?> SampleAsync(
-        ICygNetClient client, CygNetConnection connection, IReadOnlyList<string> ids, TimeProvider? clock, CancellationToken cancellationToken)
+        ICygNetClient client, CygNetConnection connection, IReadOnlyList<CygNetFacilityTag> ids, TimeProvider? clock, CancellationToken cancellationToken)
     {
         try
         {
@@ -356,15 +364,12 @@ public static class CygNetAdapter
         ArgumentNullException.ThrowIfNull(connection);
         if (!AdapterReadRules.CygNetQuantities.Contains(quantity ?? string.Empty))
             throw Failure("CYGNET_QUANTITY_UNSUPPORTED", FailureKind.Validation, "This quantity is not available from CygNet.");
-        var prefix = connection.SiteService + "::";
-        if (externalId is null || externalId.Length > MaximumFacilityTagLength || externalId.Any(char.IsControl) ||
-            !externalId.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) || externalId.Length == prefix.Length ||
-            externalId.IndexOf("::", prefix.Length, StringComparison.Ordinal) >= 0)
+        if (!connection.TryResolve(externalId, out var facility))
             throw Failure("CYGNET_FACILITY_INVALID", FailureKind.Validation,
-                "The asset external id is not a facility tag of this CygNet connection (SITE.SERVICE::FACILITYID).");
+                "The asset external id is not a facility tag this CygNet connection can read (SITE.SERVICE::FACILITYID).");
         try
         {
-            var value = await client.ReadCurrentAsync(connection, externalId[prefix.Length..], quantity!, cancellationToken);
+            var value = await client.ReadCurrentAsync(connection, facility, quantity!, cancellationToken);
             if (value.Value is null || value.TimestampUtc == default)
                 throw Failure("CYGNET_VALUE_INVALID", FailureKind.DependencyUnavailable, "CygNet returned a value that cannot be used.");
             return value;

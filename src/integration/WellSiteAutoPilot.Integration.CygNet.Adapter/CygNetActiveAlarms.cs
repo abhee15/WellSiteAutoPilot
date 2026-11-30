@@ -17,7 +17,7 @@ public sealed record CygNetActiveAlarmResult(string AssetExternalId, string Udc,
 
 public interface ICygNetAlarmClient
 {
-    Task<CygNetPointAlarmBatch> ReadPointAlarmsAsync(CygNetConnection connection, string facilityId, string udc,
+    Task<CygNetPointAlarmBatch> ReadPointAlarmsAsync(CygNetConnection connection, CygNetFacilityTag facility, string udc,
         CancellationToken cancellationToken);
 }
 

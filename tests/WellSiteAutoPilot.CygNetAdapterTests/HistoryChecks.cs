@@ -1,4 +1,4 @@
-using WellSiteAutoPilot.Failures;
+﻿using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
 using WellSiteAutoPilot.Integration.CygNet.Adapter;
 using WellSiteAutoPilot.IntegrationGateway.Adapters;
@@ -44,10 +44,10 @@ internal static class HistoryChecks
     private static void Check(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
     private sealed class Fixture(HistoricalReadResult result) : ICygNetClient, ICygNetHistoryClient
     {
-        public Task<HistoricalReadResult> ReadHistoryAsync(CygNetConnection connection, string facilityId, HistoricalReadRequest request, CancellationToken cancellationToken) => Task.FromResult(result);
-        public Task<IReadOnlyList<string>> CheckAsync(CygNetConnection connection, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<HistoricalReadResult> ReadHistoryAsync(CygNetConnection connection, CygNetFacilityTag facility, HistoricalReadRequest request, CancellationToken cancellationToken) => Task.FromResult(result);
+        public Task<IReadOnlyList<CygNetFacilityTag>> CheckAsync(CygNetConnection connection, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<CygNetFacilityList> ListFacilitiesAsync(CygNetConnection connection, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task<EngineeringValue> ReadCurrentAsync(CygNetConnection connection, string facilityId, string quantity, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<EngineeringValue> ReadCurrentAsync(CygNetConnection connection, CygNetFacilityTag facility, string quantity, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
 }

@@ -1,4 +1,4 @@
-using WellSiteAutoPilot.Failures;
+﻿using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
 using WellSiteAutoPilot.Integration.CygNet;
 using WellSiteAutoPilot.Integration.CygNet.Adapter;
@@ -35,7 +35,7 @@ Expect(descriptor.Capabilities.Select(c => c.Kind).Order().SequenceEqual(
     "capabilities are exactly discovery and current data");
 Expect(new AdapterCatalog().Find("cygnet-com") == descriptor, "the Gateway catalog lists CygNet");
 Expect(AdapterSettingsValidator.Validate(descriptor, settings).Count == 0, "valid settings pass");
-Expect(AdapterSettingsValidator.Validate(descriptor, new Dictionary<string, string?>()).Count == 2, "domain and site.service are required");
+Expect(AdapterSettingsValidator.Validate(descriptor, new Dictionary<string, string?>()).Count == 1, "only the domain is required");
 Expect(AdapterReadRules.Find("cygnet-com")?.ResourceKind == "cygnet.facility" && AdapterReadRules.Find("nope") is null, "read rules");
 var cygNetRule = AdapterReadRules.Find("cygnet-com")!;
 Expect(cygNetRule.AllowsCurrentRead("MotorAmps", null, null) && !cygNetRule.AllowsCurrentRead("MotorAmps", "structured.current", null) &&
@@ -63,6 +63,11 @@ var connection = CygNetAdapter.ReadConnection(settings, out var problem)!;
 Expect(connection is { Domain: 27212, Site: "CYG_DEMO", Service: "UIS", FacilityFilter: null } && problem is null, "connection parsed");
 Expect(CygNetAdapter.ReadConnection(new Dictionary<string, string?> { ["domain"] = "x", ["siteService"] = "A.B" }, out _) is null, "bad domain");
 Expect(CygNetAdapter.ReadConnection(new Dictionary<string, string?> { ["domain"] = "1", ["siteService"] = "AB" }, out _) is null, "bad site.service");
+var domainWide = CygNetAdapter.ReadConnection(new Dictionary<string, string?> { ["domain"] = "1", ["siteService"] = " " }, out _);
+Expect(domainWide is { Site: null, Service: null, ScopeSiteService: null } && domainWide.Allows(Tags("W1")[0] with { Site = "OTHER" }) &&
+    domainWide.TryResolve("OTHER.UIS::W1", out var otherTag) && otherTag.SiteService == "OTHER.UIS", "a connection without a site.service covers every facility service in the domain");
+Expect(CygNetAdapter.ReadConnection(settings, out _) is { } scoped && !scoped.Allows(Tags("W1")[0] with { Site = "OTHER" }) && !scoped.TryResolve("OTHER.UIS::W1", out _),
+    "a scoped connection refuses a facility outside its site.service");
 Expect(CygNetAdapter.ReadConnection(new Dictionary<string, string?> { ["domain"] = "1", ["siteService"] = "A.B", ["facilityFilter"] = "W;DROP" }, out _) is null, "bad filter");
 Expect(CygNetAdapter.Matches("well_*", "WELL_001") && CygNetAdapter.Matches("RPOC_00?1", "RPOC_0001") && !CygNetAdapter.Matches("WELL_*", "TANK_01"), "wildcards");
 var mapped = CygNetAdapter.ReadConnection(new Dictionary<string, string?>
@@ -121,12 +126,15 @@ Expect(filtered.Items.Count == 6 && filtered.Items.All(i => i.DisplayName.Starts
 var viaGateway = await new AdapterDiscoverer(null!, null!, sim).DiscoverAsync(descriptor, settings, CancellationToken.None);
 Expect(viaGateway.Items.Count == 8, "gateway discoverer routes cygnet");
 
-var truncated = CygNetAdapter.MapFacilities(connection, new CygNetFacilityList([new("A1"), new("A2")], Truncated: true), Account);
+var truncated = CygNetAdapter.MapFacilities(connection, new CygNetFacilityList([Fac("A1"), Fac("A2")], Truncated: true), Account);
 Expect(!truncated.Complete && truncated.Items.Count == 2 && truncated.Warnings.Any(w => w.Contains("more facilities", StringComparison.Ordinal)),
     "truncation is reported, never silent");
-var skipped = CygNetAdapter.MapFacilities(connection, new CygNetFacilityList([new("A1"), new(" "), new("B::C")]), Account);
+var partial = CygNetAdapter.MapFacilities(connection, new CygNetFacilityList([Fac("A1")], UnreadableServices: ["CYG4T.UIS"]), Account);
+Expect(!partial.Complete && partial.Items.Count == 1 && partial.Warnings.Any(w => w.Contains("CYG4T.UIS", StringComparison.Ordinal)),
+    "a facility service that cannot be read is named in the discovery, never silently dropped");
+var skipped = CygNetAdapter.MapFacilities(connection, new CygNetFacilityList([Fac("A1"), Fac(" "), Fac("B::C")]), Account);
 Expect(!skipped.Complete && skipped.Items.Count == 1, "unusable ids are skipped and flagged");
-var duplicate = CygNetAdapter.MapFacilities(connection, new CygNetFacilityList([new("A1"), new("a1")]), Account);
+var duplicate = CygNetAdapter.MapFacilities(connection, new CygNetFacilityList([Fac("A1"), Fac("a1")]), Account);
 Expect(!duplicate.Complete && duplicate.Items.Count == 0, "duplicates fail closed");
 var down = await CygNetAdapter.DiscoverAsync(new FailingClient(new CygNetUnavailableException("No backend.")), connection, Account);
 Expect(!down.Complete && down.Items.Count == 0 && down.Warnings.Count > 0, "a failed list is an incomplete result");
@@ -157,12 +165,15 @@ catch (WellSiteAutoPilotException error)
 
 // Sample modules against simulated values
 var assetId = Guid.NewGuid();
+CygNetFacility Fac(string id) => new(new CygNetFacilityTag("CYG_DEMO", "UIS", id));
+CygNetFacilityTag[] Tags(params string[] ids) => [.. ids.Select(id => new CygNetFacilityTag("CYG_DEMO", "UIS", id))];
+
 async Task<LogicModuleExecutionResult> Run(ILogicModuleV1 module, string facility, string json, params (string Id, string Quantity)[] inputs)
 {
     var values = new List<LogicInputValue>();
     foreach (var (id, quantity) in inputs)
     {
-        var v = await sim.ReadCurrentAsync(connection, facility, quantity, CancellationToken.None);
+        var v = await sim.ReadCurrentAsync(connection, new CygNetFacilityTag("CYG_DEMO", "UIS", facility), quantity, CancellationToken.None);
         values.Add(new LogicInputValue(id, assetId, quantity, v.Value!.Value, v.Unit, v.TimestampUtc, v.Quality, v.Source));
     }
     return await module.ExecuteAsync(new LogicModuleExecutionContext(Guid.NewGuid(), module.Identity, "test", clock.GetUtcNow(), json,
@@ -221,7 +232,7 @@ var surprised = await CygNetAdapter.CheckAsync(new FailingClient(surprise), conn
 var surprisedFound = await CygNetAdapter.DiscoverAsync(new FailingClient(surprise), connection, Account, null, logged.Add, CancellationToken.None);
 Expect(surprised.Outcome == AdapterTestOutcomes.NeedsAttention && !surprisedFound.Complete && logged.Count == 2 && logged.All(e => ReferenceEquals(e, surprise)),
     "an unexpected failure is reported to the log hook and the caller still gets a result");
-Expect(CygNetFreshness.Pick(["A", "B", "C", "D", "E"]).SequenceEqual(["A", "C", "E"]) && CygNetFreshness.Pick(["A", "B"]).Count == 2, "samples are spread over the list");
+Expect(CygNetFreshness.Pick(Tags("A", "B", "C", "D", "E")).SequenceEqual(Tags("A", "C", "E")) && CygNetFreshness.Pick(Tags("A", "B")).Count == 2, "samples are spread over the list");
 var noValue = await CygNetAdapter.CheckAsync(sim, connection with { FacilityFilter = "WELL_006" }, Account, clock, null, CancellationToken.None);
 Expect(noValue.Outcome == AdapterTestOutcomes.Healthy && noValue.Message.Contains("no value yet", StringComparison.Ordinal), "points without values are reported, not fatal");
 Expect(CygNetValues.FormatAge(TimeSpan.FromSeconds(45)) == "45 s" && CygNetValues.FormatAge(TimeSpan.FromMinutes(16)) == "16 min" &&
@@ -229,14 +240,14 @@ Expect(CygNetValues.FormatAge(TimeSpan.FromSeconds(45)) == "45 s" && CygNetValue
 
 // (3) Identities across site.service, domain and case
 var otherService = connection with { Site = "OTHER", Service = "UIS" };
-var inOther = CygNetAdapter.MapFacilities(otherService, new CygNetFacilityList([new("WELL_001")]), Account);
-var inDemo = CygNetAdapter.MapFacilities(connection, new CygNetFacilityList([new("WELL_001")]), Account);
+var inOther = CygNetAdapter.MapFacilities(otherService, new CygNetFacilityList([new(new CygNetFacilityTag("OTHER", "UIS", "WELL_001"))]), Account);
+var inDemo = CygNetAdapter.MapFacilities(connection, new CygNetFacilityList([Fac("WELL_001")]), Account);
 Expect(inOther.Items[0].ExternalId == "OTHER.UIS::WELL_001" && inDemo.Items[0].ExternalId == "CYG_DEMO.UIS::WELL_001",
     "the same facility id in two services has two external ids");
 await ExpectCode("CYGNET_FACILITY_INVALID", () => CygNetAdapter.ReadCurrentAsync(sim, otherService, inDemo.Items[0].ExternalId, "PumpFillage"));
-Expect(CygNetAdapter.MapFacilities(connection, new CygNetFacilityList([new("Well_1"), new("WELL_1")]), Account).Items.Count == 0,
+Expect(CygNetAdapter.MapFacilities(connection, new CygNetFacilityList([Fac("Well_1"), Fac("WELL_1")]), Account).Items.Count == 0,
     "ids that differ only by case are treated as a collision");
-Expect(CygNetAdapter.MapFacilities(connection with { Domain = 1 }, new CygNetFacilityList([new("WELL_001")]), Account).Items[0].Metadata["domain"] == "1",
+Expect(CygNetAdapter.MapFacilities(connection with { Domain = 1 }, new CygNetFacilityList([Fac("WELL_001")]), Account).Items[0].Metadata["domain"] == "1",
     "the domain is a fact, so two domains can be told apart");
 
 // (4) Point mapping validation through the connection test
@@ -317,14 +328,14 @@ sealed class FixedClock(DateTimeOffset now) : TimeProvider
 
 sealed class FailingClient(Exception error) : ICygNetClient
 {
-    public Task<IReadOnlyList<string>> CheckAsync(CygNetConnection connection, CancellationToken cancellationToken) =>
-        Task.FromException<IReadOnlyList<string>>(error);
+    public Task<IReadOnlyList<CygNetFacilityTag>> CheckAsync(CygNetConnection connection, CancellationToken cancellationToken) =>
+        Task.FromException<IReadOnlyList<CygNetFacilityTag>>(error);
 
     public Task<CygNetFacilityList> ListFacilitiesAsync(CygNetConnection connection, CancellationToken cancellationToken) =>
         Task.FromException<CygNetFacilityList>(error);
 
     public Task<EngineeringValue> ReadCurrentAsync(
-        CygNetConnection connection, string facilityId, string quantity, CancellationToken cancellationToken) =>
+        CygNetConnection connection, CygNetFacilityTag facility, string quantity, CancellationToken cancellationToken) =>
         Task.FromException<EngineeringValue>(error);
 }
 
@@ -332,24 +343,24 @@ sealed class FailingClient(Exception error) : ICygNetClient
 // Reports one quantity's point as missing on every facility, as CygNet does for a UDC the facility lacks.
 sealed class MissingPointClient(ICygNetClient inner, string quantity) : ICygNetClient
 {
-    public Task<IReadOnlyList<string>> CheckAsync(CygNetConnection connection, CancellationToken cancellationToken) => inner.CheckAsync(connection, cancellationToken);
+    public Task<IReadOnlyList<CygNetFacilityTag>> CheckAsync(CygNetConnection connection, CancellationToken cancellationToken) => inner.CheckAsync(connection, cancellationToken);
 
     public Task<CygNetFacilityList> ListFacilitiesAsync(CygNetConnection connection, CancellationToken cancellationToken) => inner.ListFacilitiesAsync(connection, cancellationToken);
 
-    public Task<EngineeringValue> ReadCurrentAsync(CygNetConnection connection, string facilityId, string q, CancellationToken cancellationToken) =>
+    public Task<EngineeringValue> ReadCurrentAsync(CygNetConnection connection, CygNetFacilityTag facility, string q, CancellationToken cancellationToken) =>
         q == quantity
             ? Task.FromException<EngineeringValue>(new CygNetReadException("CYGNET_POINT_NOT_FOUND", "No such point."))
-            : inner.ReadCurrentAsync(connection, facilityId, q, cancellationToken);
+            : inner.ReadCurrentAsync(connection, facility, q, cancellationToken);
 }
 
 sealed class UnmappedClient(ICygNetClient inner, string quantity) : ICygNetClient
 {
-    public Task<IReadOnlyList<string>> CheckAsync(CygNetConnection connection, CancellationToken cancellationToken) => inner.CheckAsync(connection, cancellationToken);
+    public Task<IReadOnlyList<CygNetFacilityTag>> CheckAsync(CygNetConnection connection, CancellationToken cancellationToken) => inner.CheckAsync(connection, cancellationToken);
 
     public Task<CygNetFacilityList> ListFacilitiesAsync(CygNetConnection connection, CancellationToken cancellationToken) => inner.ListFacilitiesAsync(connection, cancellationToken);
 
-    public Task<EngineeringValue> ReadCurrentAsync(CygNetConnection connection, string facilityId, string q, CancellationToken cancellationToken) =>
+    public Task<EngineeringValue> ReadCurrentAsync(CygNetConnection connection, CygNetFacilityTag facility, string q, CancellationToken cancellationToken) =>
         q == quantity
             ? Task.FromException<EngineeringValue>(new CygNetReadException("CYGNET_QUANTITY_UNSUPPORTED", "Not mapped."))
-            : inner.ReadCurrentAsync(connection, facilityId, q, cancellationToken);
+            : inner.ReadCurrentAsync(connection, facility, q, cancellationToken);
 }

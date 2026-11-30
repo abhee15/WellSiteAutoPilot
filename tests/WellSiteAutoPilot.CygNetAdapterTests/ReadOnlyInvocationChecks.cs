@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 
 /// <summary>
 /// CygNet clients are reached through dynamic calls, so an interface cannot stop a write. This scan is the guard: every member the
@@ -10,13 +10,13 @@ internal static partial class ReadOnlyInvocationChecks
     private static readonly HashSet<string> ProviderReads = new(StringComparer.Ordinal)
     {
         "GetAlarmsForPoints", "GetAmbientDomain", "GetAssociatedService", "GetFacilityTagList", "GetHistoricalEntriesReverse",
-        "GetPointTagList", "GetPointValueRecord", "ReadFacilityRecords", "ReadPointRecord", "ReadPointRecords",
+        "GetPointTagList", "GetPointValueRecord", "GetServiceList", "ReadFacilityRecords", "ReadPointRecord", "ReadPointRecords",
     };
 
     // Framework or in-project members whose names look like provider verbs.
     private static readonly HashSet<string> Benign = new(StringComparer.Ordinal)
     {
-        "GetOrAdd", "GetType", "GetValueOrDefault", "GetValue", "GetCurrentAsync", "Add", "CreateInstance", "TryAdd",
+        "GetOrAdd", "GetType", "GetValueOrDefault", "GetValue", "GetValues", "GetCurrentAsync", "Add", "AddRange", "CreateInstance", "TryAdd",
     };
 
     private static readonly Regex Verb = VerbPattern();

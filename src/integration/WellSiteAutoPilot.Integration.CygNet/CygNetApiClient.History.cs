@@ -12,16 +12,14 @@ public sealed partial class CygNetApiClient : ICygNetHistoryClient
             new(StringComparer.OrdinalIgnoreCase);
     }
 
-    public async Task<HistoricalReadResult> ReadHistoryAsync(CygNetConnection connection, string facilityId,
+    public async Task<HistoricalReadResult> ReadHistoryAsync(CygNetConnection connection, CygNetFacilityTag facility,
         HistoricalReadRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(connection);
         HistoricalReadLimits.Validate(request);
         cancellationToken.ThrowIfCancellationRequested();
         if (!AdapterReadRules.CygNetQuantities.Contains(request.Quantity) ||
-            !string.Equals(connection.TagFor(facilityId), request.AssetExternalId, StringComparison.OrdinalIgnoreCase) ||
-            string.IsNullOrWhiteSpace(facilityId) || facilityId.Any(character => character is ':' or '/' or '\\' or '*' or '?' || char.IsControl(character)) ||
-            connection.FacilityFilter is { } filter && !CygNetAdapter.Matches(filter, facilityId))
+            !string.Equals(facility.ToString(), request.AssetExternalId, StringComparison.OrdinalIgnoreCase) || !connection.Allows(facility))
             throw new CygNetReadException("CYGNET_HISTORY_SCOPE_INVALID", "The history request does not match this connection and facility.");
         var mapping = connection.PointMap?.TryGetValue(request.Quantity, out var local) == true
             ? local : CygNetProviderOptions.DefaultQuantities.TryGetValue(request.Quantity, out var configured)
@@ -34,9 +32,9 @@ public sealed partial class CygNetApiClient : ICygNetHistoryClient
             return await Run(connection, () =>
             {
                 var runtime = CygNetRuntime.Require();
-                dynamic historian = Historians.Clients.GetOrAdd($"{connection.Domain}/{connection.SiteService}", _ =>
-                    runtime.HistorianClient(runtime.AssociatedService(Service(runtime, connection), "VHS")));
-                var name = runtime.HistorianName($"{connection.SiteService}:{facilityId}_{mapping.Udc}");
+                dynamic historian = Historians.Clients.GetOrAdd($"{connection.Domain}/{facility.SiteService}", _ =>
+                    runtime.HistorianClient(runtime.AssociatedService(Service(runtime, facility, connection.Domain), "VHS")));
+                var name = runtime.HistorianName($"{facility.SiteService}:{facility.Id}_{mapping.Udc}");
                 IEnumerable<CygNetHistoryEntry> Entries()
                 {
                     foreach (dynamic entry in historian.GetHistoricalEntriesReverse(name, request.StartUtc.UtcDateTime, request.EndUtc.UtcDateTime, false))
@@ -53,7 +51,7 @@ public sealed partial class CygNetApiClient : ICygNetHistoryClient
                     }
                 }
                 return CygNetHistoryValues.ProjectReverse(request, mapping.Unit, mapping.Udc, Entries(), cancellationToken: cancellationToken);
-            }, cancellationToken, CygNetAdapter.NativeCallBackstop);
+            }, cancellationToken, CygNetAdapter.NativeCallBackstop, facility.SiteService);
         }
         catch (OperationCanceledException) { throw; }
         catch (CygNetReadException) { throw; }

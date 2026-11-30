@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Json;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
 using WellSiteAutoPilot.Integration.CygNet.Adapter;
@@ -13,48 +13,48 @@ namespace WellSiteAutoPilot.IntegrationGateway.Providers;
 /// </summary>
 public sealed class SimulatedCygNetClient(HttpClient http) : ICygNetClient, ICygNetHistoryClient
 {
-    public async Task<IReadOnlyList<string>> CheckAsync(CygNetConnection connection, CancellationToken cancellationToken) =>
-        (await FacilitiesAsync(cancellationToken)).Select(item => item.Id).Take(3).ToArray();
+    public async Task<IReadOnlyList<CygNetFacilityTag>> CheckAsync(CygNetConnection connection, CancellationToken cancellationToken) =>
+        (await FacilitiesAsync(connection, cancellationToken)).Select(item => item.Tag).Take(3).ToArray();
 
     public async Task<CygNetFacilityList> ListFacilitiesAsync(CygNetConnection connection, CancellationToken cancellationToken) =>
-        new(await FacilitiesAsync(cancellationToken));
+        new(await FacilitiesAsync(connection, cancellationToken));
 
     public async Task<EngineeringValue> ReadCurrentAsync(
-        CygNetConnection connection, string facilityId, string quantity, CancellationToken cancellationToken)
+        CygNetConnection connection, CygNetFacilityTag facility, string quantity, CancellationToken cancellationToken)
     {
         using var response = await Send(
-            $"/cygnet/sim/facilities/{Uri.EscapeDataString(facilityId)}/current/{Uri.EscapeDataString(quantity)}", cancellationToken);
+            $"/cygnet/sim/facilities/{Uri.EscapeDataString(facility.Id)}/current/{Uri.EscapeDataString(quantity)}", cancellationToken);
         if (response.StatusCode == HttpStatusCode.NotFound)
             throw new CygNetReadException("CYGNET_POINT_NOT_FOUND", "CygNet has no such point for this facility.");
         if (!response.IsSuccessStatusCode) throw Unavailable();
         var value = await response.Content.ReadFromJsonAsync<EngineeringValue>(cancellationToken) ?? throw Unavailable();
-        return value with { Source = "cygnet:simulator:" + facilityId, RetrievedAtUtc = DateTimeOffset.UtcNow };
+        return value with { Source = "cygnet:simulator:" + facility.Id, RetrievedAtUtc = DateTimeOffset.UtcNow };
     }
 
-    public async Task<HistoricalReadResult> ReadHistoryAsync(CygNetConnection connection, string facilityId,
+    public async Task<HistoricalReadResult> ReadHistoryAsync(CygNetConnection connection, CygNetFacilityTag facility,
         HistoricalReadRequest request, CancellationToken cancellationToken)
     {
         var query = $"startUtc={Uri.EscapeDataString(request.StartUtc.ToString("O", System.Globalization.CultureInfo.InvariantCulture))}" +
             $"&endUtc={Uri.EscapeDataString(request.EndUtc.ToString("O", System.Globalization.CultureInfo.InvariantCulture))}&max={request.MaximumSamples}";
         using var response = await Send(
-            $"/cygnet/sim/facilities/{Uri.EscapeDataString(facilityId)}/history/{Uri.EscapeDataString(request.Quantity)}?{query}", cancellationToken);
+            $"/cygnet/sim/facilities/{Uri.EscapeDataString(facility.Id)}/history/{Uri.EscapeDataString(request.Quantity)}?{query}", cancellationToken);
         if (response.StatusCode == HttpStatusCode.NotFound)
             throw new CygNetReadException("CYGNET_POINT_NOT_FOUND", "CygNet has no such point for this facility.");
         if (!response.IsSuccessStatusCode) throw Unavailable();
         var all = await response.Content.ReadFromJsonAsync<EngineeringValue[]>(cancellationToken) ?? throw Unavailable();
-        var source = "cygnet:simulator:" + facilityId;
+        var source = "cygnet:simulator:" + facility.Id;
         var page = all.Take(request.MaximumSamples).Select(sample => sample with { Source = source, RetrievedAtUtc = DateTimeOffset.UtcNow }).ToArray();
         var truncated = all.Length > page.Length;
         return new HistoricalReadResult(request.Quantity, source, null, "Raw", request.StartUtc, request.EndUtc, page, truncated,
             [], truncated ? all[page.Length].TimestampUtc : null);
     }
 
-    private async Task<IReadOnlyList<CygNetFacility>> FacilitiesAsync(CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<CygNetFacility>> FacilitiesAsync(CygNetConnection connection, CancellationToken cancellationToken)
     {
         using var response = await Send("/cygnet/sim/facilities", cancellationToken);
         if (!response.IsSuccessStatusCode) throw Unavailable();
         var ids = await response.Content.ReadFromJsonAsync<string[]>(cancellationToken) ?? throw Unavailable();
-        return ids.Select(id => new CygNetFacility(id, "Simulated " + id, "RRL", "Rod pump")).ToArray();
+        return ids.Select(id => new CygNetFacility(new CygNetFacilityTag(connection.Site ?? "SIM", connection.Service ?? "UIS", id), "Simulated " + id, "RRL", "Rod pump")).ToArray();
     }
 
     private async Task<HttpResponseMessage> Send(string path, CancellationToken cancellationToken)

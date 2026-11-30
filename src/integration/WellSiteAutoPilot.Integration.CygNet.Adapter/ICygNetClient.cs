@@ -1,30 +1,61 @@
-using WellSiteAutoPilot.Integration.Contracts.Providers;
+﻿using WellSiteAutoPilot.Integration.Contracts.Providers;
 
 namespace WellSiteAutoPilot.Integration.CygNet.Adapter;
 
 /// <summary>The CygNet point (UDC on the facility) that serves one logical quantity, and its engineering unit.</summary>
 public sealed record CygNetPointMapping(string Udc, string Unit);
 
-/// <summary>
-/// One CygNet facility service: a domain plus the site and service that hold the facilities.
-/// <see cref="PointMap"/> optionally overrides which point serves a quantity for this connection.
-/// </summary>
-public sealed record CygNetConnection(
-    int Domain, string Site, string Service, string? FacilityFilter = null,
-    IReadOnlyDictionary<string, CygNetPointMapping>? PointMap = null)
+/// <summary>A facility's full CygNet tag, SITE.SERVICE::FACILITYID: the facility service that owns it and its id there.</summary>
+public readonly record struct CygNetFacilityTag(string Site, string Service, string Id)
 {
-    /// <summary>CygNet's own spelling of the service, for example SITE1.UIS.</summary>
+    /// <summary>CygNet's own spelling of the owning service, for example SITE1.UIS.</summary>
     public string SiteService => Site + "." + Service;
 
-    /// <summary>The full tag of a facility in this service, for example SITE1.UIS::WELL0001.</summary>
-    public string TagFor(string facilityId) => SiteService + "::" + facilityId;
+    public override string ToString() => SiteService + "::" + Id;
+
+    /// <summary>Reads SITE.SERVICE::FACILITYID. False for anything else, including an id with separators, wildcards or control characters.</summary>
+    public static bool TryParse(string? text, out CygNetFacilityTag tag)
+    {
+        tag = default;
+        if (text is null || text.Length > CygNetAdapter.MaximumFacilityTagLength) return false;
+        var split = text.IndexOf("::", StringComparison.Ordinal);
+        if (split < 0) return false;
+        var service = text[..split].Split('.');
+        var id = text[(split + 2)..];
+        if (service.Length != 2 || !CygNetAdapter.IsName(service[0]) || !CygNetAdapter.IsName(service[1]) || !CygNetPointCatalog.IsFacilityId(id))
+            return false;
+        tag = new CygNetFacilityTag(service[0], service[1], id);
+        return true;
+    }
 }
 
-/// <summary>A facility as CygNet reports it. Only the identity is required; <see cref="Category"/> is the CygNet facility category, used to group assets.</summary>
-public sealed record CygNetFacility(string Id, string? Description = null, string? Type = null, string? Category = null);
+/// <summary>
+/// A CygNet domain, optionally narrowed to one facility service (<see cref="Site"/> and <see cref="Service"/> both set or both null).
+/// Without that scope every facility service the domain reports is read. <see cref="PointMap"/> optionally overrides which point
+/// serves a quantity for this connection.
+/// </summary>
+public sealed record CygNetConnection(
+    int Domain, string? Site = null, string? Service = null, string? FacilityFilter = null,
+    IReadOnlyDictionary<string, CygNetPointMapping>? PointMap = null)
+{
+    /// <summary>The one facility service this connection is limited to, for example SITE1.UIS, or null for the whole domain.</summary>
+    public string? ScopeSiteService => Site is null || Service is null ? null : Site + "." + Service;
+
+    /// <summary>The tag when it names a facility this connection may read: inside its service scope and matching its facility filter.</summary>
+    public bool TryResolve(string? externalId, out CygNetFacilityTag tag) =>
+        CygNetFacilityTag.TryParse(externalId, out tag) && Allows(tag);
+
+    public bool Allows(CygNetFacilityTag tag) =>
+        CygNetAdapter.IsName(tag.Site) && CygNetAdapter.IsName(tag.Service) && CygNetPointCatalog.IsFacilityId(tag.Id) &&
+        (ScopeSiteService is null || string.Equals(ScopeSiteService, tag.SiteService, StringComparison.OrdinalIgnoreCase)) &&
+        (FacilityFilter is not { } filter || CygNetAdapter.Matches(filter, tag.Id));
+}
+
+/// <summary>A facility as CygNet reports it. Only the tag is required; <see cref="Category"/> is the CygNet facility category, used to group assets.</summary>
+public sealed record CygNetFacility(CygNetFacilityTag Tag, string? Description = null, string? Type = null, string? Category = null);
 
 /// <summary><see cref="Truncated"/> is true when the client stopped before the end of the service's facilities.</summary>
-public sealed record CygNetFacilityList(IReadOnlyList<CygNetFacility> Facilities, bool Truncated = false);
+public sealed record CygNetFacilityList(IReadOnlyList<CygNetFacility> Facilities, bool Truncated = false, IReadOnlyList<string>? UnreadableServices = null);
 
 /// <summary>
 /// The CygNet libraries sit behind this seam, so everything above it is built and tested without them. Implementations
@@ -33,15 +64,15 @@ public sealed record CygNetFacilityList(IReadOnlyList<CygNetFacility> Facilities
 /// </summary>
 public interface ICygNetClient
 {
-    /// <summary>Reaches the facility service. Throws when it cannot.</summary>
-    /// <remarks>Returns some facility ids (after the connection's filter) for the caller to sample reads on.</remarks>
-    Task<IReadOnlyList<string>> CheckAsync(CygNetConnection connection, CancellationToken cancellationToken);
+    /// <summary>Reaches the domain's facility services (or the connection's one service). Throws when it cannot.</summary>
+    /// <remarks>Returns some facility tags (after the connection's filter) for the caller to sample reads on.</remarks>
+    Task<IReadOnlyList<CygNetFacilityTag>> CheckAsync(CygNetConnection connection, CancellationToken cancellationToken);
 
     Task<CygNetFacilityList> ListFacilitiesAsync(CygNetConnection connection, CancellationToken cancellationToken);
 
     /// <summary>Reads one current value. <paramref name="quantity"/> is the logical quantity; the client decides which point serves it.</summary>
     Task<EngineeringValue> ReadCurrentAsync(
-        CygNetConnection connection, string facilityId, string quantity, CancellationToken cancellationToken);
+        CygNetConnection connection, CygNetFacilityTag facility, string quantity, CancellationToken cancellationToken);
 }
 
 /// <summary>A reason the connection cannot be used that is already worded for a person.</summary>
@@ -80,13 +111,13 @@ public sealed class CygNetUnconfiguredClient : ICygNetClient
         "CygNet connections need an Integration Gateway running on Windows on a server that has CygNet installed. " +
         "This Gateway cannot reach a CygNet domain.";
 
-    public Task<IReadOnlyList<string>> CheckAsync(CygNetConnection connection, CancellationToken cancellationToken) =>
-        Task.FromException<IReadOnlyList<string>>(new CygNetUnavailableException(Message));
+    public Task<IReadOnlyList<CygNetFacilityTag>> CheckAsync(CygNetConnection connection, CancellationToken cancellationToken) =>
+        Task.FromException<IReadOnlyList<CygNetFacilityTag>>(new CygNetUnavailableException(Message));
 
     public Task<CygNetFacilityList> ListFacilitiesAsync(CygNetConnection connection, CancellationToken cancellationToken) =>
         Task.FromException<CygNetFacilityList>(new CygNetUnavailableException(Message));
 
     public Task<EngineeringValue> ReadCurrentAsync(
-        CygNetConnection connection, string facilityId, string quantity, CancellationToken cancellationToken) =>
+        CygNetConnection connection, CygNetFacilityTag facility, string quantity, CancellationToken cancellationToken) =>
         Task.FromException<EngineeringValue>(new CygNetReadException("CYGNET_BACKEND_UNCONFIGURED", Message));
 }

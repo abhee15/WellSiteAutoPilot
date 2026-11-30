@@ -1,4 +1,4 @@
-using WellSiteAutoPilot.Integration.Contracts.Providers;
+﻿using WellSiteAutoPilot.Integration.Contracts.Providers;
 
 namespace WellSiteAutoPilot.Integration.CygNet.Adapter;
 
@@ -20,7 +20,9 @@ public sealed class StubCygNetClient(TimeProvider? clock = null, StubCygNetProfi
 
     private sealed record Point(decimal Value, string Unit, string Quality = "Good", int AgeSeconds = 5);
 
-    private static readonly CygNetFacility[] Facilities =
+    private sealed record Facility(string Id, string Description, string Type, string Category);
+
+    private static readonly Facility[] Facilities =
     [
         new("BATTERY_A", "Pad A battery", "BATTERY", "Pad A"),
         new("WELL_001", "Pad A well 1 (healthy)", "WELL", "Pad A"),
@@ -56,28 +58,29 @@ public sealed class StubCygNetClient(TimeProvider? clock = null, StubCygNetProfi
 
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
 
-    public Task<IReadOnlyList<string>> CheckAsync(CygNetConnection connection, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<CygNetFacilityTag>> CheckAsync(CygNetConnection connection, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(connection);
         cancellationToken.ThrowIfCancellationRequested();
         // Wells only (batteries and tanks have no rod-lift points), and the unfinished well only when asked for by the filter.
         var wells = Facilities.Select(f => f.Id).Where(id => id.StartsWith("WELL_", StringComparison.Ordinal) &&
-            (connection.FacilityFilter is { } filter ? CygNetAdapter.Matches(filter, id) : id != NoValueWell)).ToArray();
-        return Task.FromResult<IReadOnlyList<string>>(CygNetFreshness.Pick(wells));
+            (connection.FacilityFilter is { } filter ? CygNetAdapter.Matches(filter, id) : id != NoValueWell)).Select(id => TagOf(connection, id)).ToArray();
+        return Task.FromResult<IReadOnlyList<CygNetFacilityTag>>(CygNetFreshness.Pick(wells));
     }
 
     public Task<CygNetFacilityList> ListFacilitiesAsync(CygNetConnection connection, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(connection);
         cancellationToken.ThrowIfCancellationRequested();
-        return Task.FromResult(new CygNetFacilityList(Facilities));
+        return Task.FromResult(new CygNetFacilityList(
+            [.. Facilities.Select(f => new CygNetFacility(TagOf(connection, f.Id), f.Description, f.Type, f.Category))]));
     }
 
-    public async Task<HistoricalReadResult> ReadHistoryAsync(CygNetConnection connection, string facilityId,
+    public async Task<HistoricalReadResult> ReadHistoryAsync(CygNetConnection connection, CygNetFacilityTag facility,
         HistoricalReadRequest request, CancellationToken cancellationToken)
     {
         HistoricalReadLimits.Validate(request);
-        var current = await ReadCurrentAsync(connection, facilityId, request.Quantity, cancellationToken);
+        var current = await ReadCurrentAsync(connection, facility, request.Quantity, cancellationToken);
         // Fixed five-minute source samples. Truncation is explicit; no invented daily averages.
         var count = (int)Math.Ceiling((request.EndUtc - request.StartUtc).TotalMinutes / 5);
         var samples = Enumerable.Range(0, Math.Min(count, request.MaximumSamples)).Select(index => current with
@@ -91,18 +94,21 @@ public sealed class StubCygNetClient(TimeProvider? clock = null, StubCygNetProfi
     }
 
     public Task<EngineeringValue> ReadCurrentAsync(
-        CygNetConnection connection, string facilityId, string quantity, CancellationToken cancellationToken)
+        CygNetConnection connection, CygNetFacilityTag facility, string quantity, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(connection);
         cancellationToken.ThrowIfCancellationRequested();
         if (!AdapterReadRules.CygNetQuantities.Contains(quantity))
             throw new CygNetReadException("CYGNET_QUANTITY_UNSUPPORTED", "This quantity is not available from CygNet.");
-        if (string.Equals(facilityId, NoValueWell, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(facility.Id, NoValueWell, StringComparison.OrdinalIgnoreCase))
             throw new CygNetReadException(CygNetValues.NoValueCode, "The point exists but has not received a value yet.", retryable: true);
-        if (!Points.TryGetValue(facilityId, out var points) || !points.TryGetValue(quantity, out var point))
+        if (!Points.TryGetValue(facility.Id, out var points) || !points.TryGetValue(quantity, out var point))
             throw new CygNetReadException("CYGNET_POINT_NOT_FOUND", "CygNet returned no value for the point.", retryable: true);
         var now = _clock.GetUtcNow();
         return Task.FromResult(new EngineeringValue(
             quantity, point.Value, point.Unit, now.AddSeconds(-point.AgeSeconds - (profile == StubCygNetProfile.DemoStale ? DemoStaleSeconds : 0)), point.Quality, Source, now));
     }
+
+    // The stub serves the same facilities for any site and service: it places them in the connection's scope, or a default one.
+    private static CygNetFacilityTag TagOf(CygNetConnection connection, string id) => new(connection.Site ?? "SITE", connection.Service ?? "UIS", id);
 }

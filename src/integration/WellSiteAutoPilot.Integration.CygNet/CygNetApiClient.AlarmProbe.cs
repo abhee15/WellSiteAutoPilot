@@ -10,21 +10,18 @@ public sealed record CygNetAlarmProbeResult(int RecordCount, int SetCount, int C
 public sealed partial class CygNetApiClient
 {
     // The probe reports managed identity and clock evidence without returning provider identifiers or values.
-    public static Task<CygNetAlarmProbeResult> ProbePointAlarmsAsync(CygNetConnection connection, string facilityId, string udc,
+    public static Task<CygNetAlarmProbeResult> ProbePointAlarmsAsync(CygNetConnection connection, CygNetFacilityTag facility, string udc,
         DateTimeOffset? referenceTime, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(connection);
-        if (!CygNetPointCatalog.IsFacilityId(facilityId) ||
-            connection.TagFor(facilityId).Length > CygNetAdapter.MaximumFacilityTagLength ||
-            connection.FacilityFilter is { } filter && !CygNetAdapter.Matches(filter, facilityId) ||
-            !CygNetPointCatalog.IsUdc(udc))
+        if (!connection.Allows(facility) || !CygNetPointCatalog.IsUdc(udc))
             throw new CygNetReadException("CYGNET_ALARM_PROBE_SCOPE_INVALID", "The probe needs a facility and point within the selected connection.");
 
         cancellationToken.ThrowIfCancellationRequested();
         return Run(connection, () =>
         {
-            var facilityTag = connection.TagFor(facilityId);
-            var (requested, records) = GetPointAlarmRecords(connection, facilityTag, udc);
+            var facilityTag = facility.ToString();
+            var (requested, records) = GetPointAlarmRecords(connection, facility, udc);
             var evidence = new CygNetAlarmProbeEvidence(referenceTime);
             foreach (dynamic record in records)
             {
@@ -39,7 +36,7 @@ public sealed partial class CygNetApiClient
                     CygNetActiveAlarms.MatchesScopedPointTag(facilityTag, udc, tag.ToString()));
             }
             return evidence.Build(truncated: false);
-        }, cancellationToken, TimeSpan.FromSeconds(15));
+        }, cancellationToken, TimeSpan.FromSeconds(15), facility.SiteService);
     }
 }
 

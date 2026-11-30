@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Builder;
@@ -166,11 +166,12 @@ internal static class PointCatalogChecks
         private int alarmCalls;
         public int AlarmCalls => Volatile.Read(ref alarmCalls);
 
-        public async Task<CygNetPointAlarmBatch> ReadPointAlarmsAsync(CygNetConnection connection, string facilityId, string udc,
+        public async Task<CygNetPointAlarmBatch> ReadPointAlarmsAsync(CygNetConnection connection, CygNetFacilityTag facility, string udc,
             CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref alarmCalls);
-            Check(connection is { Domain: 1, SiteService: "SITE.UIS", FacilityFilter: "WELL_*" } && udc == "RRLPFILCUR",
+            var facilityId = facility.Id;
+            Check(connection is { Domain: 1, ScopeSiteService: "SITE.UIS", FacilityFilter: "WELL_*" } && udc == "RRLPFILCUR",
                 "CAS backend received the wrong connection or point.");
             if (simulator is not null)
             {
@@ -181,31 +182,32 @@ internal static class PointCatalogChecks
 
             var set = new CygNetPointAlarm(true, 2, new DateTime(2023, 1, 1, 12, 0, 0, DateTimeKind.Unspecified));
             var cleared = new CygNetPointAlarm(false, 1, new DateTime(2025, 1, 1, 12, 0, 0, DateTimeKind.Utc));
-            var tag = connection.TagFor(facilityId);
+            var tag = facility.ToString();
             return facilityId switch
             {
                 "WELL_ALARM" => new(tag, udc, [set, cleared, new(true, 3, default)], false),
                 "WELL_ALARM_EMPTY" => new(tag, udc, [cleared], false),
                 "WELL_ALARM_TRUNCATED" => new(tag, udc, Enumerable.Repeat(set, CygNetActiveAlarms.MaximumRecords).ToArray(), true),
-                "WELL_ALARM_MISMATCH" => new(connection.TagFor("OTHER"), udc, [set], false),
+                "WELL_ALARM_MISMATCH" => new("SITE.UIS::OTHER", udc, [set], false),
                 _ => throw Missing()
             };
         }
 
         private static CygNetReadException Missing() => new("CYGNET_CAS_READ_FAILED", "Synthetic CAS unavailable.");
 
-        public Task<CygNetPointList> ListPointsAsync(CygNetConnection connection, string facilityId, CancellationToken cancellationToken)
+        public Task<CygNetPointList> ListPointsAsync(CygNetConnection connection, CygNetFacilityTag facility, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref calls);
-            Check(connection is { Domain: 1, SiteService: "SITE.UIS", FacilityFilter: "WELL_*" }, "Point backend received the wrong connection.");
-            var tag = connection.TagFor(facilityId);
+            var facilityId = facility.Id;
+            Check(connection is { Domain: 1, ScopeSiteService: "SITE.UIS", FacilityFilter: "WELL_*" }, "Point backend received the wrong connection.");
+            var tag = facility.ToString();
             return Task.FromResult(facilityId switch
             {
                 "WELL_OK" => new CygNetPointList(tag, [new("RRLSTKYEST", null, ""), new("prcasxin", "Casing Pressure", "psi")], false),
                 "WELL_EMPTY" => new(tag, [], false),
                 "WELL_TRUNCATED" => new(tag, Points(CygNetPointCatalog.MaximumPoints), true),
                 "WELL_OVERSIZED" => new(tag, Points(CygNetPointCatalog.MaximumPoints + 1), false),
-                "WELL_MISMATCH" => new(connection.TagFor("OTHER_FACILITY"), [new("Point", null, null)], false),
+                "WELL_MISMATCH" => new("SITE.UIS::OTHER_FACILITY", [new("Point", null, null)], false),
                 "WELL_WRONG_SERVICE" => new("OTHER.UIS::" + facilityId, [new("Point", null, null)], false),
                 "WELL_DUPLICATE" => new(tag, [new("Point", null, null), new("POINT", null, null)], false),
                 "WELL_BAD_CODE" => new(tag, [new("point.*", null, null)], false),
@@ -216,8 +218,8 @@ internal static class PointCatalogChecks
         private static CygNetPointMetadata[] Points(int count) => Enumerable.Range(1, count)
             .Select(index => new CygNetPointMetadata("POINT_" + index.ToString(System.Globalization.CultureInfo.InvariantCulture), new string('日', 96), new string('日', 32))).ToArray();
 
-        public Task<IReadOnlyList<string>> CheckAsync(CygNetConnection connection, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<IReadOnlyList<CygNetFacilityTag>> CheckAsync(CygNetConnection connection, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<CygNetFacilityList> ListFacilitiesAsync(CygNetConnection connection, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task<EngineeringValue> ReadCurrentAsync(CygNetConnection connection, string facilityId, string quantity, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<EngineeringValue> ReadCurrentAsync(CygNetConnection connection, CygNetFacilityTag facility, string quantity, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }
