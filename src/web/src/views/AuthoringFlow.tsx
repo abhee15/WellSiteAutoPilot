@@ -22,6 +22,7 @@ import { CheckboxField, NumberField, SelectField, TextField } from '../component
 import { PanelLoading } from '../components/LoadingIndicator';
 import { Notice } from '../components/Notice';
 import { Section } from '../components/Section';
+import { PanelHeader } from '../components/common';
 import { SectionTabs } from '../components/SectionTabs';
 import { t } from '../localization';
 import type { MessageKey } from '../localization';
@@ -371,50 +372,52 @@ export function AuthoringFlow({ draftId, initialProvider }: { draftId?: string; 
 
   if (!draft) {
     return (
-      <div className="authoring-flow">
-        <Section title={t('flow.newModule')}>
-          <form
-            className="authoring-flow-fields"
-            onSubmit={(event) => {
-              event.preventDefault();
-              // Nothing is stored until the author saves, so abandoning a new module leaves no empty draft behind.
-              setManifest(blankContractManifest(name.trim(), providerKey));
-              setDraft({});
-              setDirty(true);
-            }}
+      <section className="panel authoring-new" aria-label={t('flow.newModule')}>
+        <PanelHeader
+          title={t('flow.newModule')}
+          actions={<ActionLink href={hashFor('authoring')} label={t('flow.allModules')} variant="secondary" />}
+        />
+        <form
+          className="authoring-flow-fields"
+          onSubmit={(event) => {
+            event.preventDefault();
+            // Nothing is stored until the author saves, so abandoning a new module leaves no empty draft behind.
+            setManifest(blankContractManifest(name.trim(), providerKey));
+            setDraft({});
+            setDirty(true);
+          }}
+        >
+          <TextField
+            label={t('flow.name')}
+            maxLength={128}
+            value={name}
+            helper={
+              name.trim() !== '' && takenNames.has(nameKey(name))
+                ? t('flow.nameTaken', { name: name.trim() })
+                : undefined
+            }
+            onChange={(event) => setName(event.target.value)}
+          />
+          <SelectField
+            label={t('flow.provider')}
+            value={providerKey}
+            onChange={(event) => setProviderKey(event.target.value)}
           >
-            <TextField
-              label={t('flow.name')}
-              maxLength={128}
-              value={name}
-              helper={
-                name.trim() !== '' && takenNames.has(nameKey(name))
-                  ? t('flow.nameTaken', { name: name.trim() })
-                  : undefined
-              }
-              onChange={(event) => setName(event.target.value)}
-            />
-            <SelectField
-              label={t('flow.provider')}
-              value={providerKey}
-              onChange={(event) => setProviderKey(event.target.value)}
-            >
-              <option value="">{t('flow.chooseProvider')}</option>
-              {providers.map((item) => (
-                <option key={item.adapterKey} value={item.adapterKey ?? ''}>
-                  {item.displayName ?? item.adapterKey}
-                </option>
-              ))}
-            </SelectField>
-            <ActionButton
-              type="submit"
-              label={t('flow.create')}
-              variant="primary"
-              disabled={!name.trim() || !providerKey}
-            />
-          </form>
-        </Section>
-      </div>
+            <option value="">{t('flow.chooseProvider')}</option>
+            {providers.map((item) => (
+              <option key={item.adapterKey} value={item.adapterKey ?? ''}>
+                {item.displayName ?? item.adapterKey}
+              </option>
+            ))}
+          </SelectField>
+          <ActionButton
+            type="submit"
+            label={t('flow.create')}
+            variant="primary"
+            disabled={!name.trim() || !providerKey}
+          />
+        </form>
+      </section>
     );
   }
 

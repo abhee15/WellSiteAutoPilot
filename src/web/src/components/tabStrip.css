@@ -16,10 +16,29 @@
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
-  scroll-padding-inline: var(--space-8);
+  /* A focused tab is scrolled clear of the faded edge. */
+  scroll-padding-inline: var(--space-28);
   scrollbar-width: thin;
   white-space: nowrap;
   padding-top: var(--space-4);
+}
+
+.tab-strip[data-more-start] {
+  mask-image: linear-gradient(to right, transparent, var(--color-text-primary) var(--space-28));
+}
+
+.tab-strip[data-more-end] {
+  mask-image: linear-gradient(to left, transparent, var(--color-text-primary) var(--space-28));
+}
+
+.tab-strip[data-more-start][data-more-end] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    var(--color-text-primary) var(--space-28),
+    var(--color-text-primary) calc(100% - var(--space-28)),
+    transparent
+  );
 }
 
 .tab-strip-item {
@@ -83,13 +102,21 @@
 }
 
 @media (pointer: coarse) {
-  .tab-strip-item { min-height: var(--size-touch-target); }
+  .tab-strip-item {
+    min-height: var(--size-touch-target);
+  }
 }
 
 @media (width <= 40em) {
-  .tab-bar[data-compact-on-narrow] { flex-wrap: wrap; }
-  .tab-bar[data-compact-on-narrow] > .tab-strip { flex-basis: 100%; }
-  .tab-bar[data-compact-on-narrow] .tab-strip-item { padding-inline: var(--space-12); }
+  .tab-bar[data-compact-on-narrow] {
+    flex-wrap: wrap;
+  }
+  .tab-bar[data-compact-on-narrow] > .tab-strip {
+    flex-basis: 100%;
+  }
+  .tab-bar[data-compact-on-narrow] .tab-strip-item {
+    padding-inline: var(--space-12);
+  }
   .tab-bar[data-compact-on-narrow] > .tab-bar-action {
     margin-inline-start: auto;
     padding-bottom: var(--space-4);

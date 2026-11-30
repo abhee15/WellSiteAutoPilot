@@ -112,6 +112,16 @@ it('opens a new module without storing anything until the author saves', async (
   });
 });
 
+it('titles the new module form below the page title and offers the way back', async () => {
+  vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listGuidedModuleDrafts).mockResolvedValue({ data: [] } as never);
+  await atHash('#authoring/new', async () => {
+    render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
+    expect(await screen.findByRole('heading', { level: 2, name: 'New module' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'All modules' }).getAttribute('href')).toBe('#authoring');
+  });
+});
+
 it('opens an approved version read-only and offers a new version instead of editing', async () => {
   vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
   vi.mocked(listLogicModules).mockResolvedValue({

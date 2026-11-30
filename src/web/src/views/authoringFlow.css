@@ -12,6 +12,14 @@
   justify-items: start;
 }
 
+.authoring-new {
+  max-width: var(--layout-form-wide);
+}
+
+.authoring-new > .authoring-flow-fields {
+  padding: var(--space-16) var(--space-panel-inline);
+}
+
 .authoring-flow-fields > .ui-field {
   width: 100%;
 }

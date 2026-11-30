@@ -27,7 +27,9 @@ const proposals = Array.from({ length: 6 }, (_, n) => ({
 proposals[2].canDecide = false;
 const actions = [50, 51].map(n => ({
   id: id(n), recommendationId: id(n - 20), executionId: id(10), assetId: id(1),
-  command: `Set frequency ${n}`, value: 48, unit: 'Hz', status: 'Ambiguous',
+  command: n === 50
+    ? 'Reduce the variable speed drive frequency gradually until pump fillage recovers above the configured target'
+    : `Set frequency ${n}`, value: 48, unit: 'Hz', status: 'Ambiguous',
   gateCode: 'SINK_AMBIGUOUS', canManage: false, createdAtUtc: new Date(Date.now() - 120_000).toISOString(),
 }));
 const response = (value: unknown) => new Response(JSON.stringify(value), { status: 200 });

@@ -178,3 +178,14 @@
     align-self: center;
   }
 }
+/* On a phone the action goes under the text, which then has the whole row. */
+@container (width < 25em) {
+  .attention-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .attention-action {
+    grid-column: 1;
+    grid-row: auto;
+    justify-self: start;
+  }
+}
