@@ -2017,6 +2017,8 @@ export const englishMessages = {
   'nav.groupAdminister': 'Administer',
   'nav.collapse': 'Collapse side panel',
   'nav.expand': 'Expand side panel',
+  'nav.menu': 'Menu',
+  'nav.closeMenu': 'Close menu',
   'nav.access': 'Access',
   'nav.connections': 'Connections',
   'nav.status': 'Status',

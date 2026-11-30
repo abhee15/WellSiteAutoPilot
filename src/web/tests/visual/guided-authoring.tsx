@@ -29,8 +29,8 @@ client.setConfig({
 function AuthoringFixture() {
   const nav = useNavCollapsed();
   return (
-    <div className={nav.collapsed ? 'app-shell nav-collapsed' : 'app-shell'}>
-      <aside className="navigation">
+    <div className={nav.narrow ? 'app-shell nav-phone' : 'app-shell'}>
+      <aside className="navigation" hidden={nav.narrow}>
         <nav aria-label="Primary">
           <NavigationLink section="assets" current="authoring">
             {t('nav.assets')}

@@ -15,9 +15,3 @@
   text-transform: uppercase;
   color: var(--color-text-muted);
 }
-
-@media (width < 48em) {
-  .nav-group-label {
-    display: none;
-  }
-}

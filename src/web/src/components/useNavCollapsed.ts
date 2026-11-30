@@ -12,8 +12,9 @@ function narrowMatch(): MediaQueryList | null {
 }
 
 /**
- * Whether the side panel is shown as a narrow icon rail. The person's choice is remembered in this
- * browser (default: expanded); narrow windows always use the rail so the page keeps its room.
+ * Whether the side panel is shown as a narrow icon rail, and whether the window is narrow. The person's choice is
+ * remembered in this browser (default: expanded). The app shows narrow windows a drawer instead of a rail
+ * (useNavigationDrawer), so the page keeps its room and every destination keeps its label.
  */
 export function useNavCollapsed() {
   const [preferred, setPreferred] = useState(readStored);

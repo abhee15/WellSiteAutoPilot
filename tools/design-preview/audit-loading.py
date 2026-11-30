@@ -71,7 +71,9 @@ with sync_playwright() as p:
                             assert abs(item['loader']['cx']-item['state']['cx']) <= 2, (scene, width, 'horizontal center', item)
                             assert abs(item['loader']['cy']-item['state']['cy']) <= 2, (scene, width, 'vertical center', item)
                             assert item['state']['height'] >= 160, (scene, width, 'collapsed loading region', item)
-                        nav = page.get_by_role('link', name='Overview', exact=True)
+                        # Phones reach the destinations through the Menu button; wider windows show them.
+                        nav = (page.get_by_role('button', name='Menu', exact=True) if width < 768
+                               else page.get_by_role('link', name='Overview', exact=True))
                         assert nav.is_enabled() and nav.evaluate('e=>!e.closest("[inert]")')
                     def release():
                         pending = list(held)
