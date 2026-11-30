@@ -6,9 +6,11 @@ This repository is the source of truth for product requirements, architecture, i
 
 ## Current status
 
-Architecture and requirements baseline are being established before feature implementation.
+V1 is in active development on `develop`. The Server, Integration Gateway (CygNet, ForeSite and PetroVisor
+adapters plus the simulator), .NET Logic Worker, web UI and installer are built and run in CI. The Python Logic
+Worker is still a placeholder. See `docs/development/roadmap.md` for the plan and what remains.
 
-## Planned V1 runtime
+## V1 runtime
 
 - WellSite AutoPilot Server
 - Integration Gateway

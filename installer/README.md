@@ -16,7 +16,8 @@ NSIS
       -> health validation
 ```
 
-The installer pipeline will be introduced with the first runnable application skeleton so every useful development build can produce a downloadable Windows installer artifact.
+CI builds the NSIS installer on every run and smoke-tests it by installing twice (a fresh install, then an
+upgrade over it).
 
 ## Service accounts
 
