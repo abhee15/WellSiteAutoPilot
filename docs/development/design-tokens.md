@@ -124,9 +124,9 @@ safety or operating state; keep readable labels and accessible focus/contrast.
    `tests/contrast.test.mjs`): no raw colors or lengths outside `tokens.css`, no undefined or unused tokens, and
    readable contrast for declared pairs.
 4. Never delete or weaken a guard test to bypass a failure. A visible change is reviewed with rendered screenshots.
-5. Do not add dark/light switch controls as part of tokenization. Themes and
-   high-contrast variants can evolve later from the semantic layer, with
-   accessibility and industrial operator review.
+5. Themes live only in the semantic layer: a `:root[data-theme='…']` block in `tokens.css` remaps every
+   `--color-*` token (and the chevron) onto palette primitives defined in `:root`. Components never test which
+   theme is active. The token and contrast guards run once per theme. See `themes-plan.md`.
 
 ## Feature design review
 

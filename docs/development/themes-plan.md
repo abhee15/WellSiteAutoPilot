@@ -1,0 +1,37 @@
+# Themes and front-end hardening: plan
+
+Status: in progress. This records the design decisions so each pull request can be checked against them.
+
+## Decisions
+
+- **Themes:** Light, Dark, High contrast, and System. **Light stays the default**, so no screen changes until a
+  person chooses. This keeps the agreed light baseline in `design-tokens.md`. Industrial display guidance favours
+  muted grey backgrounds with saturated colour kept for abnormal states, so the dark palette needs review by
+  operators before a release.
+- **System** follows `prefers-contrast: more` first, then `prefers-color-scheme: dark`, otherwise Light.
+- **High contrast** is black on white, for bright sunlight. Dark serves dim control rooms. People who need other
+  contrast colours use Windows contrast themes, which the app supports through `forced-colors`.
+- **The choice is stored per device** (`localStorage`), because consoles are shared and lighting belongs to the
+  room. Invalid or unavailable storage falls back to the default.
+- **No flash on load:** a small same-origin script in `<head>` sets the theme before the app starts. It is a file,
+  not inline, so a `script-src 'self'` content security policy can allow it.
+- **Status is never colour alone.** Labels and icon shapes stay in every theme.
+- **`localization.ts` stays one file** while there is one language: one object gives duplicate-key type errors and
+  the `MessageKey` type. Revisit when a second language arrives.
+
+## Steps
+
+1. Token and contrast guards run per theme.
+2. Split `styles.css` into ordered partials with identical built output.
+3. Dark and High contrast palettes with the Appearance control in the account menu.
+4. Forced-colors support with an emulated browser check.
+5. Stricter accessibility and React lint rules.
+6. Browser security headers on the server, and automated dependency update proposals.
+
+## Traps found in review
+
+- The focus ring colour is also the selection bar, so it needs 3:1 on the selected-row fill too.
+- The accent colour fills buttons, tints checkboxes and badges.
+- The select chevron is an image with a fixed colour; each theme supplies its own.
+- The code editor's default cursor and selection colours assume a light background.
+- Style order settles ties, so splitting a style sheet must keep the order.
