@@ -1,11 +1,12 @@
 import { ActionButton } from '../components/ActionButton';
-import { FormActions, SelectField } from '../components/FormFields';
+import { CheckboxField, ConfirmPanel, FormActions, SelectField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
 import { RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import type { AssetResponse, AssetTypeResponse, ConfiguredLogicRevisionResponse, ExecutionResponse,
+import type { AssetResponse, AssetTypeResponse, ConfiguredLogicRevisionResponse, ExecutionMode, ExecutionResponse,
   LogicModuleResponse } from '../api/generated/v1/types.gen';
 import { t } from '../localization';
+import type { MessageKey } from '../localization';
 import { statusLabel } from '../words';
 import { ConfiguredShadowPanel } from './ConfiguredShadowPanel';
 import { ConfiguredLogicSetupPanel } from './ConfiguredLogicSetupPanel';
@@ -27,6 +28,16 @@ import { useLiveResource } from './useLiveResource';
 import './configuredLogicDetail.css';
 
 type VerifiedRevision = VerifiedConfiguration['revisions'][number];
+/** Activation copy follows the revision's own mode, so the last cue before going live names what it will do. */
+const ACTIVATION_COPY: Record<ExecutionMode, { question: MessageKey; meaning: MessageKey; done: MessageKey }> = {
+  Shadow: { question: 'setup.confirmShadow', meaning: 'setup.confirmShadowMeaning', done: 'setup.activatedShadow' },
+  Recommendation: { question: 'setup.confirmRecommendation', meaning: 'setup.confirmRecommendationMeaning',
+    done: 'setup.activatedRecommendation' },
+  Autonomous: { question: 'setup.confirmAutonomous', meaning: 'setup.confirmAutonomousMeaning', done: 'setup.activatedAutonomous' },
+};
+// An unrecognised mode gets the most cautious copy and the Autonomous acknowledgment.
+const activationCopy = (mode?: string | null) => ACTIVATION_COPY[mode as ExecutionMode] ?? ACTIVATION_COPY.Autonomous;
+const needsAcknowledgment = (mode?: string | null) => mode !== 'Shadow' && mode !== 'Recommendation';
 type Props = {
   selectedId: string | null; canManage: boolean; userId?: string | null; canRequestShadow?: boolean; modules: LogicModuleResponse[];
   assets: AssetResponse[]; assetTypes: AssetTypeResponse[]; owners?: readonly OwnerGroup[]; executions?: readonly ExecutionResponse[];
@@ -54,6 +65,7 @@ export function ConfiguredLogicWorkspace({ selectedId, canManage, userId, canReq
   const [blocked, setBlocked] = useState(false);
   const [denied, setDenied] = useState(false);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [acknowledged, setAcknowledged] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const mayManage = canManage && (!selectedId || detail?.canManage === true);
@@ -158,7 +170,7 @@ export function ConfiguredLogicWorkspace({ selectedId, canManage, userId, canReq
         (action === 'activate' && fresh.activeRevisionId !== revision.id))
         throw new SetupApiError('conflict');
       if (c.signal.aborted) return;
-      setDetail(fresh); setConfirmId(null); setNotice(t(action === 'activate' ? 'setup.activated' : 'setup.validated'));
+      setDetail(fresh); setConfirmId(null); setNotice(t(action === 'activate' ? activationCopy(revision.mode).done : 'setup.validated'));
       void onChanged();
     } catch (reason) {
       if (c.signal.aborted) return;
@@ -247,14 +259,21 @@ export function ConfiguredLogicWorkspace({ selectedId, canManage, userId, canReq
               {selected.status === 'Draft' && <ActionButton label={t('setup.validate', { number: selected.revisionNumber ?? '—' })}
                 disabled={mutationBlocked} onClick={() => void transition(selected, 'validate')} />}
               {selected.status === 'Validated' && <ActionButton label={t('setup.reviewActivation', { number: selected.revisionNumber ?? '—' })}
-                disabled={mutationBlocked} onClick={() => setConfirmId(selected.id)} />}
-              {confirmId === selected.id && <div role="group" aria-label={t('setup.confirmHeading')}>
-                <p>{t('setup.confirmText', { number: selected.revisionNumber ?? '—' })}</p>
+                disabled={mutationBlocked} onClick={() => { setAcknowledged(false); setConfirmId(selected.id); }} />}
+              {confirmId === selected.id && <ConfirmPanel title={t(activationCopy(selected.mode).question,
+                { number: selected.revisionNumber ?? '—' })} focusOnOpen>
+                <p>{t(activationCopy(selected.mode).meaning)}</p>
+                <p>{t('setup.confirmScope', { count: new Set(selected.assetBindings?.map(binding => binding.assetId) ?? []).size })}</p>
+                <p>{t('setup.confirmSupersedes')}</p>
+                {needsAcknowledgment(selected.mode) && <CheckboxField label={t('setup.confirmAutonomousAck')} checked={acknowledged}
+                  disabled={busy} required onChange={event => setAcknowledged(event.target.checked)} />}
                 <FormActions>
                   <ActionButton label={t('setup.cancelActivation')} disabled={busy} onClick={() => setConfirmId(null)} />
-                  <ActionButton label={t('setup.confirm')} variant="primary" disabled={mutationBlocked} onClick={() => void transition(selected, 'activate')} />
+                  <ActionButton label={t('setup.confirm')} variant="primary"
+                    disabled={mutationBlocked || (needsAcknowledgment(selected.mode) && !acknowledged)}
+                    onClick={() => void transition(selected, 'activate')} />
                 </FormActions>
-              </div>}
+              </ConfirmPanel>}
             </div>}
           </section>
           {canReadControl && selected.mode !== 'Shadow' && <AutonomyPolicyPanel key={detail.id} configuredLogicId={detail.id}

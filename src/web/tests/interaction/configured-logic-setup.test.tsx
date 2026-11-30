@@ -211,10 +211,52 @@ describe('Configured logic setup journey', () => {
     await user.click(await screen.findByRole('button', { name: 'Validate revision 1' }));
     expect(await screen.findByRole('status')).toHaveProperty('textContent', expect.stringContaining('validated and verified'));
     await user.click(screen.getByRole('button', { name: 'Review activation of revision 1' }));
+    expect(screen.getByRole('heading', { name: 'Activate revision 1 in shadow mode?' })).toBe(document.activeElement);
+    expect(screen.getByText(/sends nothing to the equipment/)).toBeTruthy();
+    expect(screen.getByText('Assets in scope: 1')).toBeTruthy();
+    expect(screen.queryByRole('checkbox')).toBeNull();
     expect(http.mock.calls.filter(c => c[1]?.method === 'POST')).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: 'Activate reviewed revision' }));
-    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('activated and verified'));
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('activated and verified in shadow mode'));
     expect(http.mock.calls.find(c => c[0].endsWith('/activate'))?.[1]?.headers).toEqual({ 'If-Match': '"none"' });
+  });
+  async function reviewActivation(mode: 'Recommendation' | 'Autonomous') {
+    const revision = { ...validated.revisions[0], mode };
+    let current: VerifiedConfiguration = { ...validated, revisions: [revision] };
+    const http = vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST' && url.endsWith('/activate')) {
+        current = { ...current, activeRevisionId: revisionId, revisions: [{ ...revision, status: 'Active' }] };
+        return response(current.revisions[0]);
+      }
+      return response(current);
+    });
+    vi.stubGlobal('fetch', http); await workspace();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Review activation of revision 1' }));
+    return { user, http };
+  }
+  it('names Recommendation mode and its approval step before activation', async () => {
+    const { user } = await reviewActivation('Recommendation');
+    expect(screen.getByRole('heading', { name: 'Activate revision 1 in recommendation mode?' })).toBeTruthy();
+    expect(screen.getByText(/must approve a proposal before anything is sent/)).toBeTruthy();
+    expect(screen.queryByText(/shadow mode/)).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Activate reviewed revision' }));
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('activated and verified in recommendation mode'));
+  });
+  it('requires an explicit acknowledgment before activating an Autonomous revision', async () => {
+    const { user, http } = await reviewActivation('Autonomous');
+    expect(screen.getByRole('heading', { name: 'Activate revision 1 in autonomous mode?' })).toBeTruthy();
+    expect(screen.getByText(/without a person deciding/)).toBeTruthy();
+    const activate = screen.getByRole('button', { name: 'Activate reviewed revision' });
+    expect(activate).toHaveProperty('disabled', true);
+    await user.click(activate);
+    expect(http.mock.calls.some(c => c[1]?.method === 'POST')).toBe(false);
+    await user.click(screen.getByRole('checkbox', { name: /can change equipment set points/ }));
+    expect(activate).toHaveProperty('disabled', false);
+    await user.click(activate);
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('activated and verified in autonomous mode'));
+    expect(http.mock.calls.filter(c => c[0].endsWith('/activate'))).toHaveLength(1);
   });
   it('locks conflicting activation until an explicit persisted reload and never auto-retries', async () => {
     const user = userEvent.setup(); let drift = false;
