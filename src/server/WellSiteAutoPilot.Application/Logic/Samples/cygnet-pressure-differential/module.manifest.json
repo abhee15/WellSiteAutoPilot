@@ -1,0 +1,66 @@
+{
+  "manifestVersion": 2,
+  "moduleId": "lm.cygnet-pressure-differential",
+  "version": "1.0.0",
+  "displayName": "Casing and tubing pressure check (CygNet)",
+  "publisher": "WellSite AutoPilot",
+  "runtime": "DotNet",
+  "executionProfile": "ScheduledOneShot",
+  "entryPoint": "contract.unset",
+  "minimumSdkVersion": "1.2.0",
+  "assetRequirements": [
+    {
+      "role": "well",
+      "minimumCount": 1,
+      "maximumCount": 1,
+      "requiredAssetTypeKey": null,
+      "requiredTraits": []
+    }
+  ],
+  "dataRequirements": [
+    {
+      "id": "in-casing",
+      "assetRole": "well",
+      "quantity": "CasingPressure",
+      "access": "Current",
+      "canonicalUnit": "psi",
+      "maximumAgeSeconds": 3600,
+      "allowUncertainQuality": false,
+      "valueSchema": {
+        "schemaId": "authoring.in-casing.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.current",
+      "alias": "Casing",
+      "windowMinutes": null,
+      "aggregation": null
+    },
+    {
+      "id": "in-tubing",
+      "assetRole": "well",
+      "quantity": "TubingPressure",
+      "access": "Current",
+      "canonicalUnit": "psi",
+      "maximumAgeSeconds": 3600,
+      "allowUncertainQuality": false,
+      "valueSchema": {
+        "schemaId": "authoring.in-tubing.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.current",
+      "alias": "Tubing",
+      "windowMinutes": null,
+      "aggregation": null
+    }
+  ],
+  "commandRequirements": [],
+  "description": "Compares a CygNet well's casing and tubing pressures and flags a differential that is too large or a casing pressure below the tubing pressure. Advisory only; it sends nothing to CygNet.",
+  "parameterSchema": null,
+  "requiredAdapterKey": "cygnet",
+  "outputRequirements": [],
+  "providerDependencies": null
+}

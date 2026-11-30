@@ -1,0 +1,20 @@
+{
+  "id": "cygnet-rod-load-check",
+  "title": "Rod load limit check (CygNet)",
+  "summary": "Reads a CygNet well's maximum rod load (by default the controller's daily maximum load point) and compares it with the rod string's limit, saying whether it is within, near or over it. It shows a daily-cadence CygNet point, with a data age that matches, and a derived warning level and percent of limit.",
+  "adapterKey": "cygnet",
+  "category": "Rod pump surveillance",
+  "tags": ["CygNet", "rod load", "rod string", "surveillance", "limit"],
+  "showcases": [
+    "A CygNet point that updates daily, read with a two-day maximum data age",
+    "Calculations for the warning level and the percent of the limit, quoted in the reasons",
+    "A warning band between the warning level and the limit",
+    "Saved scenarios that check both boundaries"
+  ],
+  "limitations": [
+    "It only reports; it does not recommend a setpoint change and sends nothing to CygNet.",
+    "The default point is RRLMXLDDLY, the controller's daily maximum load, so the reading is yesterday's peak, not the live load.",
+    "The rod load limit is a setting, not read from the well's rod string design. Set it from the design before use.",
+    "The default limit and warning level are examples, not values from a real well."
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "id": "cygnet-low-fillage-review",
+  "title": "Low pump fillage review (CygNet)",
+  "summary": "Reads a CygNet well's current pump fillage (by default the rod-lift controller's average fillage point) and says whether it is normal, low or critically low, with the reading in the reason. It is the smallest module that runs on live CygNet data: one input, two thresholds, three outcomes. Use it to prove a CygNet connection end to end and as a starting point for other single-point checks.",
+  "adapterKey": "cygnet",
+  "category": "Rod pump surveillance",
+  "tags": ["CygNet", "pump fillage", "surveillance", "threshold"],
+  "showcases": [
+    "A current CygNet point read as an input through the connection's point map",
+    "Two bounded settings with a constraint that keeps the critical level at or below the review level",
+    "Ordered rules where the first match wins, each with a reason that quotes the live reading",
+    "A maximum data age of one hour, so a point CygNet still holds from long ago is refused instead of trusted",
+    "Saved scenarios that check every band and the boundary"
+  ],
+  "limitations": [
+    "It only reports; it does not recommend a setpoint change and sends nothing to CygNet.",
+    "Which CygNet point backs PumpFillage is the connection's point map; the default is RRLPFILAVG. A site with different points must set the map on the connection.",
+    "CygNet marks a point good even when nothing has updated it for years, so the one-hour data age is the real freshness check. A point that updates less often than that fails the read.",
+    "The default thresholds are examples, not values from a real well. Replace them before use."
+  ]
+}

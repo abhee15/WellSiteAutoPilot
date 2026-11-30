@@ -1,0 +1,40 @@
+{
+  "parameters": [
+    { "id": "RodLoadLimit", "unit": "lb", "default": 30000, "minimum": 1000, "maximum": 100000, "assignable": true },
+    { "id": "WarnPercent", "unit": "%", "default": 90, "minimum": 1, "maximum": 100, "assignable": true }
+  ],
+  "constraints": [],
+  "calculations": [
+    { "id": "WarnLoad", "expression": "round(RodLoadLimit * WarnPercent / 100, 0)", "unit": "lb" },
+    { "id": "PercentOfLimit", "expression": "round(RodLoad / RodLoadLimit * 100, 1)", "unit": "%" }
+  ],
+  "rules": [
+    {
+      "id": "Over",
+      "when": "RodLoad > RodLoadLimit",
+      "reason": "Maximum rod load is {RodLoad} lb, {PercentOfLimit}% of the {RodLoadLimit} lb limit. Reduce the load or inspect the rod string.",
+      "reasonCode": "ROD_LOAD_OVER_LIMIT",
+      "outcomeCode": "ROD_LOAD_OVER_LIMIT",
+      "title": "Rod load is over the limit",
+      "recommend": null
+    },
+    {
+      "id": "Near",
+      "when": "RodLoad >= WarnLoad",
+      "reason": "Maximum rod load is {RodLoad} lb, {PercentOfLimit}% of the {RodLoadLimit} lb limit and at or above the {WarnLoad} lb warning level.",
+      "reasonCode": "ROD_LOAD_NEAR_LIMIT",
+      "outcomeCode": "ROD_LOAD_NEAR_LIMIT",
+      "title": "Rod load is near the limit",
+      "recommend": null
+    },
+    {
+      "id": "Within",
+      "when": "true",
+      "reason": "Maximum rod load is {RodLoad} lb, {PercentOfLimit}% of the {RodLoadLimit} lb limit.",
+      "reasonCode": "ROD_LOAD_WITHIN_LIMIT",
+      "outcomeCode": "ROD_LOAD_WITHIN_LIMIT",
+      "title": "Rod load is within the limit",
+      "recommend": null
+    }
+  ]
+}

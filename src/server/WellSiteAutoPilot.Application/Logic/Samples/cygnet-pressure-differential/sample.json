@@ -1,0 +1,21 @@
+{
+  "id": "cygnet-pressure-differential",
+  "title": "Casing and tubing pressure check (CygNet)",
+  "summary": "Reads a CygNet well's current casing and tubing pressures, works out the differential in a calculation, and flags a casing pressure that is well below the tubing pressure or a differential above a limit. It shows a module that combines two CygNet points and keeps the arithmetic visible in the reason.",
+  "adapterKey": "cygnet",
+  "category": "Rod pump surveillance",
+  "tags": ["CygNet", "casing pressure", "tubing pressure", "differential", "surveillance"],
+  "showcases": [
+    "Two current CygNet points read together as inputs",
+    "A calculation that turns the two readings into a differential, rounded to 0.1 psi",
+    "A tolerance setting so a small negative differential from gauge noise is not flagged",
+    "Reasons that quote both readings and the differential",
+    "Saved scenarios that check the boundaries on both sides"
+  ],
+  "limitations": [
+    "It only reports; it does not recommend a setpoint change and sends nothing to CygNet.",
+    "The default points are PRCASXIN and PRTUBXIN. On the CygNet demo they have not updated since 2023, so with the one-hour data age the read fails there; map them to live points to use it.",
+    "Both readings are in psi as the connection's point map declares them; a point in another unit fails the read rather than being converted silently.",
+    "The default limits are examples, not values from a real well. Replace them before use."
+  ]
+}

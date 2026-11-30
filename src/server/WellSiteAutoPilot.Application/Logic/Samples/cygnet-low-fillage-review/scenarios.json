@@ -1,0 +1,32 @@
+[
+  {
+    "name": "Healthy fillage",
+    "values": [{ "name": "Fillage", "value": 82.5 }],
+    "settings": [],
+    "expectedOutcome": "PUMP_FILLAGE_NORMAL"
+  },
+  {
+    "name": "Exactly at the review level is normal",
+    "values": [{ "name": "Fillage", "value": 40 }],
+    "settings": [],
+    "expectedOutcome": "PUMP_FILLAGE_NORMAL"
+  },
+  {
+    "name": "Below the review level",
+    "values": [{ "name": "Fillage", "value": 31 }],
+    "settings": [],
+    "expectedOutcome": "PUMP_FILLAGE_LOW"
+  },
+  {
+    "name": "Below the critical level",
+    "values": [{ "name": "Fillage", "value": 12 }],
+    "settings": [],
+    "expectedOutcome": "PUMP_FILLAGE_CRITICAL"
+  },
+  {
+    "name": "A stricter review level of 60 flags 55",
+    "values": [{ "name": "Fillage", "value": 55 }],
+    "settings": [{ "name": "LowFillage", "value": 60 }],
+    "expectedOutcome": "PUMP_FILLAGE_LOW"
+  }
+]

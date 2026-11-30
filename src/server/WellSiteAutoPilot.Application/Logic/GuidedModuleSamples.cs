@@ -24,7 +24,8 @@ public sealed record GuidedModuleSample(GuidedModuleSampleInfo Info, string Mani
 /// </summary>
 public static class GuidedModuleSamples
 {
-    public static readonly IReadOnlyList<string> Registered = ["vsd-target-fillage", "rod-buckling-downstroke-speed", "unico-target-fillage", "auc-basic-setpoints"];
+    public static readonly IReadOnlyList<string> Registered = ["vsd-target-fillage", "rod-buckling-downstroke-speed", "unico-target-fillage", "auc-basic-setpoints",
+        "cygnet-low-fillage-review", "cygnet-pressure-differential", "cygnet-rod-load-check"];
 
     private static readonly Lazy<IReadOnlyList<GuidedModuleSample>> Loaded = new(() => Registered.Select(Load).ToArray());
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
