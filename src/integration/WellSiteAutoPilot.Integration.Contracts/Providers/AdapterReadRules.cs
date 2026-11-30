@@ -1,4 +1,4 @@
-namespace WellSiteAutoPilot.Integration.Contracts.Providers;
+﻿namespace WellSiteAutoPilot.Integration.Contracts.Providers;
 
 /// <summary>
 /// What an adapter lets the Server read directly from one imported source object: the resource kind its discovery
@@ -138,11 +138,14 @@ public static class AdapterReadRules
     };
 
     /// <summary>
-    /// Quantities CygNet connections can serve: the platform's shared surveillance vocabulary plus RodLoad, so one module can run
-    /// against either provider. Which point (UDC) backs each is the connection's point map; a quantity with no point is refused at read. Current and history reads both use this set.
+    /// CygNet's own vocabulary of quantities a connection's point map can back with a point (UDC). It is deliberately not
+    /// ForeSite's catalogue: a quantity with no point is refused at read, and CygNet grows its own names as data groups are modelled.
     /// </summary>
-    public static readonly IReadOnlySet<string> CygNetQuantities =
-        new HashSet<string>(ForeSiteSurveillanceCatalogue.Quantities.Append("RodLoad"), StringComparer.Ordinal);
+    public static readonly IReadOnlySet<string> CygNetQuantities = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "CasingPressure", "TubingPressure", "TubingHeadTemperature", "FlowLinePressure", "PumpFillage", "AveragePumpFillage",
+        "CurrentSPM", "MotorAmps", "MotorVolts", "RodLoad", "DailyMaximumLoad", "DailyMinimumLoad"
+    };
 
     private static readonly AdapterReadRule[] Rules =
     [
