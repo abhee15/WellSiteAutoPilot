@@ -148,6 +148,13 @@ Those widths are for `@media` (the window). `@container` widths belong to the on
 width at which that component's own content stops fitting, keep it in `em`, and keep it in the component's stylesheet.
 Reuse a value already used by the same component before adding another.
 
+## List and detail pages
+
+The list takes two parts and the details three (`.split-panes`, `.connections-layout`), never a fixed list width. The
+details pane is a card even when nothing is selected, and says what to choose with `.empty-state`. Page tabs sit inside
+`.split-layout`, so the first panel starts at the same height everywhere. The Overview alone has a maximum width
+(`--layout-overview-max`); tables fill the window.
+
 ## Navigation shell
 
 - Tablets and wider (>= 48em) show the side panel; the person can collapse it to an icon rail.

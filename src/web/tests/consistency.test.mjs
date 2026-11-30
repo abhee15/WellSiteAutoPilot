@@ -77,6 +77,16 @@ test('split layouts share space by ratio and give each pane the window height', 
     'each pane gets the window height and scrolls on its own, so the open details stay in view');
 });
 
+test('every list and detail page uses the same 2:3 columns, and an empty details pane is still a card', () => {
+  const columns = /grid-template-columns: minmax\(var\(--layout-panel-min\), 2fr\) minmax\(0, 3fr\)/;
+  for (const [file, selector] of [['views/splitLayout.css', '.split-panes'], ['views/connections.css', '.connections-layout']]) {
+    const rule = source(join(root, file)).match(new RegExp(`^\\${selector} \\{[^}]*\\}`, 'm'))?.[0] ?? '';
+    assert.match(rule, columns, `${selector} must give the list two parts and the details three`);
+  }
+  assert.match(source(join(root, 'views/splitLayout.css')),
+    /\.split-layout:not\(\.runs-layout\) > \.split-panes > \.split-selected \{ background: var\(--color-surface-panel\)/);
+});
+
 test('a detail card is white and the boxes inside it carry the tint, as on the Activity details', () => {
   const styles = source(join(root, 'styles.css'));
   const card = styles.match(/^\.execution-detail \{[^}]*\}/m)?.[0] ?? '';

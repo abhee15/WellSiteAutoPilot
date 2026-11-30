@@ -1,6 +1,8 @@
 /* Overview home: semantic tokens only. */
 .overview-workspace {
   container-type: inline-size;
+  /* A summary page is read across: on very wide screens related values stay close instead of spreading out. */
+  max-width: var(--layout-overview-max);
 }
 .overview-top {
   display: grid;

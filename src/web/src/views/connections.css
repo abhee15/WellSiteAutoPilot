@@ -1,6 +1,6 @@
 /* Connections: a list beside the selected connection's form. */
-.connections-layout { display: grid; grid-template-columns: minmax(var(--layout-column-min), 1fr) minmax(0, 2fr); gap: var(--space-12); align-items: start; }
-@media (width < 48em) { .connections-layout { grid-template-columns: 1fr; } }
+.connections-layout { display: grid; grid-template-columns: minmax(var(--layout-panel-min), 2fr) minmax(0, 3fr); gap: var(--space-12); align-items: start; }
+@media (width <= 56.25em) { .connections-layout { grid-template-columns: 1fr; } }
 .connection-list { list-style: none; margin: 0; padding: 0; }
 .connection-list li + li { border-top: var(--border-width-thin) solid var(--color-border-row); }
 .connection-row { display: grid; gap: var(--space-4); width: 100%; text-align: start; padding: var(--space-12) var(--space-18); background: transparent; border: 0; border-inline-start: var(--border-width-thick) solid transparent; color: var(--color-text-primary); font: inherit; cursor: pointer; }

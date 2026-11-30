@@ -968,7 +968,6 @@ button:disabled {
 }
 
 /* Administration uses the same shared page navigation as Logic and Assets. */
-.administration-content { margin-top: var(--space-16); }
 .role-fields {
   display: grid;
   gap: var(--space-16);
