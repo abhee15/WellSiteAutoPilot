@@ -457,6 +457,11 @@ jobs:
             if ($page.StatusCode -ne 200 -or $page.Content -notmatch "WellSite AutoPilot") {
               throw "Published Server did not serve the WellSite AutoPilot UI."
             }
+            if ("$($page.Headers['Content-Security-Policy'])" -notmatch "script-src 'self';" -or
+                "$($page.Headers['X-Content-Type-Options'])" -ne "nosniff" -or
+                "$($page.Headers['X-Frame-Options'])" -ne "DENY") {
+              throw "Published Server did not send its browser security headers with the UI."
+            }
           }
           finally {
             if ($server -and -not $server.HasExited) {
