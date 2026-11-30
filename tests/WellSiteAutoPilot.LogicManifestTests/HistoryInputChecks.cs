@@ -52,9 +52,9 @@ internal static class HistoryInputChecks
         if (GuidedInputSupport.UnsupportedReason(null, "foresite", foreSite, foreSite.ResourceKind, input with { RequiredCapability = "engineering.history" }) is not null ||
             GuidedInputSupport.UnsupportedReason(null, "simulator", AdapterReadRules.Find("simulator"), "simulator.well", input) is null)
             throw new InvalidOperationException("Guided support did not follow the adapter's history rule.");
-        if (AdapterReadRules.Find("cygnet")!.AllowsHistoryRead("PumpFillage") ||
-            GuidedInputSupport.UnsupportedReason(null, "cygnet", AdapterReadRules.Find("cygnet"), AdapterReadRules.CygNetResourceKind, input) is null)
-            throw new InvalidOperationException("CygNet history must not be claimed until its history reader is real.");
+        if (!AdapterReadRules.Find("cygnet")!.AllowsHistoryRead("PumpFillage") || AdapterReadRules.Find("cygnet")!.AllowsHistoryRead("Nope") ||
+            GuidedInputSupport.UnsupportedReason(null, "cygnet", AdapterReadRules.Find("cygnet"), AdapterReadRules.CygNetResourceKind, input) is not null)
+            throw new InvalidOperationException("CygNet history, now served by its history reader, was not accepted for the shared vocabulary.");
 
         var (start, end) = HistoryAggregation.Window(Now.AddMilliseconds(750), 60);
         if (end != Now || start != Now.AddHours(-1)) throw new InvalidOperationException("The history window is not whole-second and ends now.");

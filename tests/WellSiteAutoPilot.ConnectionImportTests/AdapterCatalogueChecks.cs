@@ -5,6 +5,7 @@ using WellSiteAutoPilot.Domain.Logic;
 using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
 using WellSiteAutoPilot.IntegrationGateway.Adapters;
+using WellSiteAutoPilot.IntegrationGateway.Providers;
 
 /// <summary>The descriptors are the only capability catalogue: nothing in the Server names an adapter.</summary>
 internal static class AdapterCatalogueChecks
@@ -24,7 +25,7 @@ internal static class AdapterCatalogueChecks
 
     public static async Task RunAsync()
     {
-        var catalogue = new AdapterCatalog(additionalAdapters: [new AdapterRegistration(Fake, [])]);
+        var catalogue = new AdapterCatalog(new SimulatedCygNetClient(new HttpClient()), [new AdapterRegistration(Fake, [])]);
         var providers = new GuidedProviderCatalogue(new Gateway(catalogue.List()));
 
         var options = await providers.ListAsync();
@@ -35,7 +36,7 @@ internal static class AdapterCatalogueChecks
             "A descriptor-only adapter was not offered with its own name, capabilities and external sources.");
         Check(options.Single(item => item.AdapterKey == "foresite").CurrentValuesOnly == false &&
             options.Single(item => item.AdapterKey == "foresite").ExternalSources.Single().Key == "wami" &&
-            options.Single(item => item.AdapterKey == "cygnet").CurrentValuesOnly,
+            options.Single(item => item.AdapterKey == "cygnet").CurrentValuesOnly == false,
             "Existing adapters lost their authoring capabilities.");
 
         var draft = new GuidedModuleDraftContent(
