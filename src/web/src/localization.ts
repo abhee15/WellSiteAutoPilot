@@ -2234,6 +2234,7 @@ export const englishMessages = {
   'nav.logic': 'Logic setup',
   'nav.authoring': 'Module authoring',
   'session.loading': 'Loading user…',
+  'page.openingSection': 'Opening page…',
   'session.opening': 'Opening your workspace…',
   'session.unavailable': 'Session unavailable',
   'session.label': 'Current user: {name}',

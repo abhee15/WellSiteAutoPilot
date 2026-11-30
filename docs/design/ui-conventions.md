@@ -155,6 +155,12 @@ details pane is a card even when nothing is selected, and says what to choose wi
 `.split-layout`, so the first panel starts at the same height everywhere. The Overview alone has a maximum width
 (`--layout-overview-max`); tables fill the window.
 
+## Loading sections
+
+Every section except the Overview is loaded with `lazy()` in `App.tsx`, inside one `Suspense` that shows the shared
+loading indicator. Styles are built into one sheet (`cssCodeSplit: false`), so which section is opened first never
+changes which rule wins.
+
 ## Navigation shell
 
 - Tablets and wider (>= 48em) show the side panel; the person can collapse it to an icon rail.
