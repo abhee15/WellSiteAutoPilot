@@ -168,6 +168,14 @@ try {
             if (columns.some((count) => count !== 1))
                 problems.push(`${key}: attention columns do not line up ${JSON.stringify(columns)}`);
         }
+        if (page === 'operator-review' && query === '?page=overview' && width === 390) {
+            // On a phone the text has the whole row; the action sits under it instead of squeezing it.
+            const narrow = await evaluate(`[...document.querySelectorAll('.attention-row')].filter(row => {
+        const text = row.querySelector('.attention-what').getBoundingClientRect().width;
+        return text < row.getBoundingClientRect().width - 1;
+      }).length`);
+            if (narrow) problems.push(`${key}: ${narrow} attention row(s) share their text width with the action`);
+        }
         const container = containedPanels[page];
         if (container) {
             const spill = await evaluate(`(() => {
