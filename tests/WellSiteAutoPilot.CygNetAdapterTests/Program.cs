@@ -21,6 +21,7 @@ await GenericReadRouteChecks.RunAsync();
 await SimulatedHistoryChecks.RunAsync();
 UnitChecks.Run();
 await ReadBudgetChecks.RunAsync();
+ReadOnlyInvocationChecks.Run();
 const string Account = @"CORP\svc-wsa";
 var clock = new FixedClock(new DateTimeOffset(2026, 3, 1, 12, 0, 0, TimeSpan.Zero));
 var sim = new StubCygNetClient(clock);
