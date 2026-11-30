@@ -24,6 +24,9 @@ const cases = [
     ...['runs', 'access', 'roles', 'asset-types', 'modules'].flatMap((name) =>
         [390, 820, 1440].map((width) => ['record-tables', `?page=${name}`, width]),
     ),
+    ...['runs', 'modules'].flatMap((name) =>
+        [390, 1440].map((width) => ['record-tables', `?page=${name}&open=1`, width]),
+    ),
     ['shared-forms', '', 1440],
     ['shared-forms', '', 390],
     ['guided-authoring', '', 1440],
@@ -35,7 +38,7 @@ const cases = [
 /**
  * Rules that cannot be judged on these pages. heading-order: each page renders one component without the heading
  * that frames it in the real application (for example a panel's h3 with no h2 above it), so the order is an
- * artifact of the fixture. Heading structure is still checked on the rendered components in the jsdom axe tests.
+ * artifact of the fixture. record-tables frames whole pages under an h1, so every rule applies there.
  */
 const fixtureRules = { 'heading-order': { enabled: false } };
 /** `${page}${query}@${width}` -> { rule, reason }[] for violations that are understood and tracked, never for new ones. */
@@ -164,7 +167,7 @@ try {
       })()`);
             if (spill) problems.push(`${key}: ${spill}`);
         }
-        if (fittingTables.has(page) && query !== '?page=overview') {
+        if (fittingTables.has(page) && query !== '?page=overview' && !query.includes('open=1')) {
             const wide = await evaluate(`(() => {
         const found = [...document.querySelectorAll('.table-wrap')].filter(element => element.getClientRects().length);
         if (!found.length || !document.querySelector('.table-wrap tbody td')) return 'nothing matched';
@@ -175,7 +178,7 @@ try {
         }
         await evaluate(axeSource);
         const violations =
-            await evaluate(`axe.run(document, { resultTypes: ['violations'], rules: ${JSON.stringify(fixtureRules)} }).then(result =>
+            await evaluate(`axe.run(document, { resultTypes: ['violations'], rules: ${JSON.stringify(page === 'record-tables' ? {} : fixtureRules)} }).then(result =>
       result.violations.map(v => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.map(n => ({ target: n.target.join(' '), summary: n.failureSummary })) })))`);
         const allowed = new Set((knownViolations[key] ?? []).map((item) => item.rule));
         for (const violation of violations) {

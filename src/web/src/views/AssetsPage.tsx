@@ -241,6 +241,8 @@ export function AssetsPage({
             </DataTable>
           </section>
           <section className="split-selected" id="asset-type-details" tabIndex={-1} aria-label={t('assetTypes.selected')}>
+            {/* The pane's own heading keeps heading levels in order when the list is hidden. */}
+            <h2 className="visually-hidden">{t('assetTypes.detailPane')}</h2>
             <ActionButton label={t('assetTypes.browse')} className="split-back" onClick={() => selectType(null)} />
             {selectedType && <AssetTypeDetail key={selectedType.id} type={selectedType}
               count={typeCounts.get(selectedType.id ?? '') ?? 0}
@@ -366,6 +368,8 @@ export function AssetsPage({
                 )}
             </section>
             <section className="split-selected" tabIndex={-1} aria-label={t('assets.selected')}>
+              {/* The pane's own heading keeps heading levels in order when the list is hidden. */}
+              <h2 className="visually-hidden">{t('assets.detailPane')}</h2>
               <ActionButton label={t('assets.browse')} className="split-back" onClick={() => select(null)} />
               {selectedAuthorized ? <AssetDetail
                 key={selectedAuthorized.id}

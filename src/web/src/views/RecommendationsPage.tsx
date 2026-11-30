@@ -4,7 +4,6 @@ import { TabBar, TabStrip } from '../components/TabStrip';
 import { Notice } from '../components/Notice';
 import { ContextLink } from '../components/ContextLink';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
 import { hashFor, useHashDetail } from '../routing';
 import { useChangeRefresh, usePollingRefresh } from '../live/LiveUpdates';
 import type { AssetResponse, ConfiguredLogicResponse, RecommendationSummaryResponse } from '../api/generated/v1/types.gen';
@@ -33,6 +32,7 @@ import { Status } from '../components/Status';
 import { ActionButton } from '../components/ActionButton';
 import { EmptyRow, SummaryCard } from '../components/common';
 import { humanize } from './auditPresentation';
+import { PageRefresh } from '../components/PageRefresh';
 import { useSplitPaneFocus } from '../components/useSplitPaneFocus';
 import { useAssetIdentityDirectory } from './useAssetIdentityDirectory';
 import { assetIdentityLabel } from './runContext';
@@ -318,19 +318,13 @@ export function RecommendationsPage({
           canReadAssets={Boolean(permissions?.includes('assets.read'))} canReadRuns={Boolean(permissions?.includes('executions.read'))} />
       </div>
       {queueSelected && <>
+      <PageRefresh label={t('inbox.reload')} updatedAt={lastUpdated} busy={isLoading} disabled={!userId}
+        onRefresh={() => void refresh()} />
       <div {...splitFocus} className="split-layout runs-layout recs-layout" data-has-selection={reviewOpen}>
       <div className="split-panes">
       <section className="panel split-browse">
         <div className="panel-header">
           <h2>{t('inbox.recentRuns')}</h2>
-          <div className="execution-detail-actions">
-            {lastUpdated && (
-              <span className="last-updated">{t('inbox.updated')} {formatDetailTimestamp(
-                lastUpdated.toISOString(),
-              )}</span>
-            )}
-            <ActionButton icon={RefreshCw} iconOnly label={t('inbox.reload')} busy={isLoading} disabled={!userId} onClick={() => void refresh()} />
-          </div>
         </div>
       <section className="summary-grid recommendation-summary" data-detail-open={reviewOpen} aria-label={t('inbox.summary')}>
         {RECOMMENDATION_INBOX_FILTERS.map(kind => (

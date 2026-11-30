@@ -48,6 +48,13 @@ See [Tab navigation design-system inventory and contract — Phase 1](tab-naviga
 
 See [Phase 4 component consistency audit](design-system-consistency-phase4.md) for the cross-screen inventory, ownership, first header migration and remaining form/notice/selection work. Form fields and notices follow the existing [Control UI audit](control-ui-audit.md) D1 ownership; do not build a competing kit.
 
+## Page header and headings
+
+- "Updated" and Refresh for a whole page sit in the page header: pages that own their data use `PageRefresh`. A button
+  that reloads one panel stays on that panel.
+- Headings do not skip levels, including when a phone shows only the detail pane (give the pane a visually hidden `h2`).
+  The list and detail panes have different accessible names.
+
 ## Layout
 
 Panel headers, edge table cells, filters and content states share `--space-panel-inline`. Do not override shared action, tab, link or loading appearance in a page stylesheet. See [panel loading, link, border and alignment contracts](panel-loading-link-border-contracts.md) for behavior, border roles, guards and remaining migration scope.

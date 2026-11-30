@@ -29,8 +29,6 @@
 .connection-tree, .connection-tree ul { list-style: none; margin: 0; padding-inline-start: var(--space-14); }
 .connection-tree { padding-inline-start: 0; max-height: var(--layout-list-max); overflow: auto; }
 
-.status-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-12); }
-.status-updated { color: var(--color-text-subtle); overflow-wrap: anywhere; }
 .connection-facets { display: flex; flex-wrap: wrap; gap: var(--space-12); }
 .connection-actions-workflow { border-top: var(--border-width-thin) solid var(--color-border-row); padding-top: var(--space-12); }
 .connection-manage { display: grid; gap: var(--space-8); border-top: var(--border-width-thin) solid var(--color-border-row); padding-top: var(--space-12); }

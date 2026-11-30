@@ -1,20 +1,21 @@
 import type { Section } from './NavigationLink';
 import { t } from '../localization';
-import { formatClock } from '../format';
 import { LiveStatus } from './LiveStatus';
-import { ActionButton } from './ActionButton';
-import { RefreshCw } from 'lucide-react';
+import { PageRefresh } from './PageRefresh';
 
 export function PageHeader({
   section,
   isRefreshing,
   lastUpdated,
   onRefresh,
+  slotRef,
 }: {
   section: Section;
   isRefreshing: boolean;
   lastUpdated: Date | null;
   onRefresh?: () => void;
+  /** Receives the element a page's own PageRefresh renders into. */
+  slotRef?: (element: HTMLElement | null) => void;
 }) {
   const copy = {
     overview: {
@@ -51,15 +52,9 @@ export function PageHeader({
       <h1>{copy.title}</h1>
       <div className="header-actions">
         <LiveStatus />
-        {lastUpdated && (
-          <span className="last-updated">
-            {t('page.updated')} {formatClock(lastUpdated)}
-          </span>
-        )}
-        {onRefresh && (
-          <ActionButton icon={RefreshCw} iconOnly busy={isRefreshing}
-            label={isRefreshing ? t('page.refreshing') : t('page.refresh')} onClick={onRefresh} />
-        )}
+        <PageRefresh updatedAt={lastUpdated} onRefresh={onRefresh} busy={isRefreshing}
+          label={isRefreshing ? t('page.refreshing') : t('page.refresh')} />
+        <div className="page-header-slot" ref={slotRef} />
       </div>
     </header>
   );

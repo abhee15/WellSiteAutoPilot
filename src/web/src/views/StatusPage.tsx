@@ -1,6 +1,5 @@
+import { PageRefresh } from '../components/PageRefresh';
 import { ContextLink } from '../components/ContextLink';
-import { RefreshCw } from 'lucide-react';
-import { ActionButton } from '../components/ActionButton';
 import './connections.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../localization';
@@ -76,10 +75,8 @@ export function StatusPage({ canSeeServices, canSeeConnections }: { canSeeServic
 
   return (
     <div className="status-page">
-      <div className="status-actions">
-        {updatedAt && <small className="status-updated">{t('status.updated', { when: formatTimestamp(updatedAt) })}</small>}
-        <ActionButton icon={RefreshCw} iconOnly label={t('status.refresh')} onClick={() => void reload()} />
-      </div>
+      <PageRefresh label={t('status.refresh')} onRefresh={() => void reload()}
+        updatedAt={updatedAt ? new Date(updatedAt) : null} />
       {canSeeServices && (
         <section aria-labelledby="status-services">
           <h2 id="status-services">{t('status.services')}</h2>
