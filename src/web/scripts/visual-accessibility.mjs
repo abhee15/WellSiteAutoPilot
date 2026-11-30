@@ -72,6 +72,17 @@ const largeScreenCheck = `(() => {
     if (box.width < Math.min(limit, end - start) - 24) failures.push(name + ' is only ' + Math.round(box.width) + 'px wide');
     if (Math.abs((box.left - start) - (end - box.right)) > 24) failures.push(name + ' is off centre');
   }
+  // A part that is narrower by its own rule starts where the page column starts; it is not centred on its own.
+  const body = document.querySelector('.page-body');
+  const probe = body.appendChild(document.createElement('div'));
+  probe.style.cssText = 'max-inline-size: 20rem; block-size: 1px';
+  const bodyBox = body.getBoundingClientRect();
+  const bodyStyle = getComputedStyle(body);
+  const inner = body.clientWidth - parseFloat(bodyStyle.paddingLeft) - parseFloat(bodyStyle.paddingRight);
+  const column = bodyBox.left + parseFloat(bodyStyle.paddingLeft) + Math.max(0, (inner - limit) / 2);
+  const offset = probe.getBoundingClientRect().left - column;
+  probe.remove();
+  if (Math.abs(offset) > 1) failures.push('a narrow part starts ' + Math.round(offset) + 'px from the page column');
   const attention = document.querySelector('.overview-attention');
   const latest = document.querySelector('.overview-latest');
   if (document.querySelector('.overview-workspace')) {
