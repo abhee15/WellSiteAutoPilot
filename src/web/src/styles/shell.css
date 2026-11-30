@@ -241,7 +241,7 @@ button:disabled {
 .page-body > * {
   max-inline-size: var(--layout-page-max);
   /* Not `auto`, which would also centre a part that is narrower by its own rule, such as a short form. */
-  margin-inline: max(0px, (100% - var(--layout-page-max)) / 2);
+  margin-inline: max(0%, (100% - var(--layout-page-max)) / 2);
 }
 
 /* The header is a flex item: without a width, the automatic margins would shrink it to its text. */
