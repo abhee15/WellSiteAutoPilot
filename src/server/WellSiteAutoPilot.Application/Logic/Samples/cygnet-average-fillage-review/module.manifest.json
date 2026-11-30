@@ -1,0 +1,49 @@
+{
+  "manifestVersion": 2,
+  "moduleId": "lm.cygnet-average-fillage-review",
+  "version": "1.0.0",
+  "displayName": "Average pump fillage review (CygNet)",
+  "publisher": "WellSite AutoPilot",
+  "runtime": "DotNet",
+  "executionProfile": "ScheduledOneShot",
+  "entryPoint": "contract.unset",
+  "minimumSdkVersion": "1.2.0",
+  "assetRequirements": [
+    {
+      "role": "well",
+      "minimumCount": 1,
+      "maximumCount": 1,
+      "requiredAssetTypeKey": null,
+      "requiredTraits": []
+    }
+  ],
+  "dataRequirements": [
+    {
+      "id": "in-avg-fillage",
+      "assetRole": "well",
+      "quantity": "PumpFillage",
+      "access": "History",
+      "canonicalUnit": "%",
+      "maximumAgeSeconds": 3600,
+      "allowUncertainQuality": false,
+      "valueSchema": {
+        "schemaId": "authoring.in-avg-fillage.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.history",
+      "alias": "AvgFillage",
+      "windowMinutes": null,
+      "aggregation": "average",
+      "windowMinutesFrom": "AvgWindowMinutes",
+      "where": "value > 0"
+    }
+  ],
+  "commandRequirements": [],
+  "description": "Averages a CygNet well's pump fillage over a recent window, ignoring zero readings from while the well is stopped, and says whether the average is normal, low or critically low. Advisory only; it sends nothing to CygNet.",
+  "parameterSchema": null,
+  "requiredAdapterKey": "cygnet",
+  "outputRequirements": [],
+  "providerDependencies": null
+}

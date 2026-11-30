@@ -1,0 +1,19 @@
+{
+  "id": "cygnet-average-fillage-review",
+  "title": "Average pump fillage review (CygNet)",
+  "summary": "Averages a CygNet well's pump fillage over a recent window, leaves out zero readings from while the well was stopped, and says whether the average is normal, low or critically low. It is the history half of the speed-window fillage modules, on CygNet and advisory only: use it to prove that CygNet history reaches a module.",
+  "adapterKey": "cygnet",
+  "category": "Rod pump surveillance",
+  "tags": ["CygNet", "pump fillage", "history", "surveillance"],
+  "showcases": [
+    "A CygNet history read averaged over a window the module's own setting chooses",
+    "A filter that drops zero readings, so a stopped well does not drag the average down",
+    "Ordered rules where the first match wins, each with a reason that quotes the average and the window"
+  ],
+  "limitations": [
+    "It only reports; it does not recommend a setpoint change and sends nothing to CygNet.",
+    "Which CygNet point backs PumpFillage is the connection's point map; the default is RRLPFILAVG. A site with different points must set the map on the connection.",
+    "The average uses the samples CygNet's historian holds for the window; a point that is not archived has no history and the read fails.",
+    "The default thresholds are examples, not values from a real well. Replace them before use."
+  ]
+}

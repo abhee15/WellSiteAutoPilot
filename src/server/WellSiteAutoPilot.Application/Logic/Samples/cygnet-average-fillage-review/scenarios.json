@@ -1,0 +1,32 @@
+[
+  {
+    "name": "Healthy average",
+    "values": [{ "name": "AvgFillage", "value": 82.5 }],
+    "settings": [],
+    "expectedOutcome": "AVG_FILLAGE_NORMAL"
+  },
+  {
+    "name": "Exactly at the review level is normal",
+    "values": [{ "name": "AvgFillage", "value": 40 }],
+    "settings": [],
+    "expectedOutcome": "AVG_FILLAGE_NORMAL"
+  },
+  {
+    "name": "Below the review level",
+    "values": [{ "name": "AvgFillage", "value": 31 }],
+    "settings": [],
+    "expectedOutcome": "AVG_FILLAGE_LOW"
+  },
+  {
+    "name": "Below the critical level",
+    "values": [{ "name": "AvgFillage", "value": 12 }],
+    "settings": [],
+    "expectedOutcome": "AVG_FILLAGE_CRITICAL"
+  },
+  {
+    "name": "A stricter review level of 60 flags 55",
+    "values": [{ "name": "AvgFillage", "value": 55 }],
+    "settings": [{ "name": "LowFillage", "value": 60 }],
+    "expectedOutcome": "AVG_FILLAGE_LOW"
+  }
+]

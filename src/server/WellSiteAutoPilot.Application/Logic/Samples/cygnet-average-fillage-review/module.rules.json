@@ -1,0 +1,40 @@
+{
+  "parameters": [
+    { "id": "AvgWindowMinutes", "unit": "min", "default": 360, "minimum": 60, "maximum": 1440, "assignable": true },
+    { "id": "LowFillage", "unit": "%", "default": 40, "minimum": 0, "maximum": 100, "assignable": true },
+    { "id": "CriticalFillage", "unit": "%", "default": 20, "minimum": 0, "maximum": 100, "assignable": true }
+  ],
+  "constraints": [
+    "CriticalFillage <= LowFillage"
+  ],
+  "calculations": [],
+  "rules": [
+    {
+      "id": "Critical",
+      "when": "AvgFillage < CriticalFillage",
+      "reason": "Average pump fillage is {AvgFillage}% over {AvgWindowMinutes} minutes, below the {CriticalFillage}% critical level. Check the well for pump-off, a gas-locked pump or a worn pump now.",
+      "reasonCode": "AVG_FILLAGE_CRITICAL",
+      "outcomeCode": "AVG_FILLAGE_CRITICAL",
+      "title": "Average pump fillage is critically low",
+      "recommend": null
+    },
+    {
+      "id": "Low",
+      "when": "AvgFillage < LowFillage",
+      "reason": "Average pump fillage is {AvgFillage}% over {AvgWindowMinutes} minutes, below the {LowFillage}% review level. Review the well's pumping speed and fluid level.",
+      "reasonCode": "AVG_FILLAGE_LOW",
+      "outcomeCode": "AVG_FILLAGE_LOW",
+      "title": "Average pump fillage is low",
+      "recommend": null
+    },
+    {
+      "id": "Normal",
+      "when": "true",
+      "reason": "Average pump fillage is {AvgFillage}% over {AvgWindowMinutes} minutes, at or above the {LowFillage}% review level.",
+      "reasonCode": "AVG_FILLAGE_NORMAL",
+      "outcomeCode": "AVG_FILLAGE_NORMAL",
+      "title": "Average pump fillage is normal",
+      "recommend": null
+    }
+  ]
+}
