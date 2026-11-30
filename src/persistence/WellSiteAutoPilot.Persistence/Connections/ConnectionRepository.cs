@@ -235,30 +235,43 @@ public sealed class ConnectionRepository(WellSiteAutoPilotDbContext dbContext, T
         if (actor.UserId != subject.UserId || string.IsNullOrWhiteSpace(actor.IdentityName) || actor.IdentityName.Length > 256)
             throw new WellSiteAutoPilotException("SECURITY_REQUEST_SUBJECT_INVALID", FailureKind.Authorization,
                 "A bound authenticated actor is required.");
-        try
+        // Serializable writes can lose a race with the connection monitor's row locks; every stage rebuilds its state, so it is safe to rerun.
+        for (var attempt = 1; ; attempt++)
         {
-            await using var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
-            await GrantWriteGuard.RequireDeploymentAsync(dbContext, subject, WellSitePermissions.ConnectionsManage, Time,
-                cancellationToken);
-            await stage();
-            await dbContext.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-        }
-        catch (Exception exception) when (exception.GetBaseException() is PostgresException
-            { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: NameIndex })
-        {
-            dbContext.ChangeTracker.Clear();
-            throw new WellSiteAutoPilotException(ConnectionFailureCodes.NameConflict, FailureKind.Conflict,
-                "Another connection already has that name.", innerException: exception);
-        }
-        catch (Exception exception) when (exception.GetBaseException() is PostgresException postgres &&
-            postgres.SqlState is PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected)
-        {
-            dbContext.ChangeTracker.Clear();
-            throw new WellSiteAutoPilotException("SECURITY_ACCESS_CONFLICT", FailureKind.Conflict,
-                "Access or the connection changed concurrently. Reload before retrying.", innerException: exception);
+            try
+            {
+                await using var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+                await GrantWriteGuard.RequireDeploymentAsync(dbContext, subject, WellSitePermissions.ConnectionsManage, Time,
+                    cancellationToken);
+                await stage();
+                await dbContext.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                return;
+            }
+            catch (Exception exception) when (exception.GetBaseException() is PostgresException
+                { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: NameIndex })
+            {
+                dbContext.ChangeTracker.Clear();
+                throw new WellSiteAutoPilotException(ConnectionFailureCodes.NameConflict, FailureKind.Conflict,
+                    "Another connection already has that name.", innerException: exception);
+            }
+            catch (Exception exception) when (IsSerializationConflict(exception) && attempt < MaximumWriteAttempts)
+            {
+                dbContext.ChangeTracker.Clear();
+            }
+            catch (Exception exception) when (IsSerializationConflict(exception))
+            {
+                dbContext.ChangeTracker.Clear();
+                throw new WellSiteAutoPilotException("SECURITY_ACCESS_CONFLICT", FailureKind.Conflict,
+                    "Access or the connection changed concurrently. Reload before retrying.", innerException: exception);
+            }
         }
     }
+
+    private const int MaximumWriteAttempts = 3;
+
+    private static bool IsSerializationConflict(Exception exception) => exception.GetBaseException() is PostgresException postgres &&
+        postgres.SqlState is PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected;
 
     private void Audit(string action, Guid id, AccessSubject subject, SecurityActorContext actor, object details) =>
         dbContext.AuditEvents.Add(new AuditEventEntity
