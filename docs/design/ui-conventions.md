@@ -157,8 +157,8 @@ details pane is a card even when nothing is selected, and says what to choose wi
 
 ## Loading sections
 
-Every section except the Overview is loaded with `lazy()` in `App.tsx`, inside one `Suspense` that shows the shared
-loading indicator. Styles are built into one sheet (`cssCodeSplit: false`), so which section is opened first never
+Every section except the Overview is loaded with `lazySection()` in `App.tsx`, inside one `Suspense` that shows the
+shared loading indicator. A section that cannot be fetched offers **Reload page**. Styles are built into one sheet (`cssCodeSplit: false`), so which section is opened first never
 changes which rule wins.
 
 ## Navigation shell

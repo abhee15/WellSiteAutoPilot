@@ -7,7 +7,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { Notice } from './components/Notice';
 import { loadWorkspaceSnapshot, SNAPSHOT_KEYS_BY_AREA } from './views/workspaceSnapshot';
 import type { SnapshotKey } from './views/workspaceSnapshot';
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, useMemo } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import type {
   AssetResponse,
   AssetCreationCapabilitiesResponse,
@@ -20,6 +20,7 @@ import type {
 } from './api/generated/v1/types.gen';
 import { t } from './localization';
 import { UserMenu } from './components/UserMenu';
+import { lazySection } from './components/lazySection';
 import { NavigationLink } from './components/NavigationLink';
 import { useNavCollapsed } from './components/useNavCollapsed';
 import { useNavigationDrawer } from './components/useNavigationDrawer';
@@ -40,14 +41,14 @@ import { OverviewPage } from './views/OverviewPage';
 
 // Each section's code is fetched when it is first opened, so the first screen does not wait for all of them.
 // The Overview, where most people land, is part of the first load.
-const OperationsPage = lazy(() => import('./views/OperationsPage').then(module => ({ default: module.OperationsPage })));
-const RecommendationsPage = lazy(() => import('./views/RecommendationsPage').then(module => ({ default: module.RecommendationsPage })));
-const ConnectionsPage = lazy(() => import('./views/ConnectionsPage').then(module => ({ default: module.ConnectionsPage })));
-const StatusPage = lazy(() => import('./views/StatusPage').then(module => ({ default: module.StatusPage })));
-const AdministrationWorkspace = lazy(() => import('./views/AdministrationWorkspace').then(module => ({ default: module.AdministrationWorkspace })));
-const AssetsPage = lazy(() => import('./views/AssetsPage').then(module => ({ default: module.AssetsPage })));
-const LogicPage = lazy(() => import('./views/LogicPage').then(module => ({ default: module.LogicPage })));
-const ModuleAuthoringWorkspace = lazy(() => import('./views/GuidedAuthoringPage').then(module => ({ default: module.ModuleAuthoringWorkspace })));
+const OperationsPage = lazySection(() => import('./views/OperationsPage').then(module => module.OperationsPage));
+const RecommendationsPage = lazySection(() => import('./views/RecommendationsPage').then(module => module.RecommendationsPage));
+const ConnectionsPage = lazySection(() => import('./views/ConnectionsPage').then(module => module.ConnectionsPage));
+const StatusPage = lazySection(() => import('./views/StatusPage').then(module => module.StatusPage));
+const AdministrationWorkspace = lazySection(() => import('./views/AdministrationWorkspace').then(module => module.AdministrationWorkspace));
+const AssetsPage = lazySection(() => import('./views/AssetsPage').then(module => module.AssetsPage));
+const LogicPage = lazySection(() => import('./views/LogicPage').then(module => module.LogicPage));
+const ModuleAuthoringWorkspace = lazySection(() => import('./views/GuidedAuthoringPage').then(module => module.ModuleAuthoringWorkspace));
 
 export function App() {
   const [section, setSection] = useState<Section>(() => sectionFromHash());
