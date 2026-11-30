@@ -1,0 +1,71 @@
+using System.Security.Cryptography;
+using System.Text;
+using WellSiteAutoPilot.Integration.Contracts.Providers;
+
+namespace WellSiteAutoPilot.ExecutionContractV2Tests;
+
+/// <summary>
+/// Pins every read decision the ForeSite and simulator rules make across a fixed probe matrix. Provider-neutral work on how rules
+/// are built (descriptor-derived, per adapter) must leave these byte-identical: change the pin only when a provider's behaviour
+/// is meant to change.
+/// </summary>
+internal static class ReadRuleGoldenChecks
+{
+    private const string ForeSiteFingerprint = "02C7A5725A92ACEE";
+    private const string SimulatorFingerprint = "4D452AE61B352DE5";
+
+    private static readonly string?[] Capabilities =
+    [
+        null, AdapterReadRules.EngineeringCurrentCapability, AdapterReadRules.EngineeringDailyCapability,
+        AdapterReadRules.EngineeringWellTestCapability, AdapterReadRules.EngineeringSetpointCapability,
+        AdapterReadRules.EngineeringHistoryCapability, AdapterReadRules.EngineeringAlarmCapability,
+        AdapterReadRules.StructuredCurrentCapability, "unknown.capability"
+    ];
+
+    private static readonly string?[] SchemaIds = [null, ForeSiteSurfaceCard.SchemaId, "other/v1"];
+
+    public static void Run()
+    {
+        Check("foresite", ForeSiteFingerprint);
+        Check("simulator", SimulatorFingerprint);
+        Console.WriteLine("Read rule golden checks passed.");
+    }
+
+    private static void Check(string adapterKey, string expected)
+    {
+        var rule = AdapterReadRules.Find(adapterKey) ?? throw new InvalidOperationException(adapterKey + " has no read rule.");
+        var actual = Fingerprint(rule);
+        if (actual != expected)
+            throw new InvalidOperationException($"The {adapterKey} read rule's decisions changed (fingerprint {actual}).");
+    }
+
+    private static string Fingerprint(AdapterReadRule rule)
+    {
+        var text = new StringBuilder();
+        text.Append(rule.AdapterKey).Append('|').Append(rule.ResourceKind).Append('|').Append(rule.CurrentValuesOnly).Append('\n');
+        var quantities = ForeSiteSurveillanceCatalogue.Quantities
+            .Concat(AdapterReadRules.SimulatorQuantities).Concat(ForeSiteSetpointContract.Quantities)
+            .Concat(ForeSiteLatestWellTestContract.QuantityFields)
+            .Concat([ForeSiteSurfaceCard.Quantity, "RodLoad", "Bogus", "WellId", "Id", "", "1Bad", "Has Space", "ProducedOil_24h",
+                ForeSiteAlarmContract.CountQuantity, ForeSiteAlarmContract.CountOfType(12), "ActiveAlarmCount:0", "ActiveAlarmCount:x"])
+            .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        foreach (var quantity in quantities)
+        {
+            text.Append(quantity).Append(':')
+                .Append(rule.AllowsHistoryRead(quantity) ? 'H' : '-')
+                .Append(rule.ServesDaily(quantity, AdapterReadRules.EngineeringDailyCapability) ? 'D' : '-')
+                .Append(rule.ServesWellTest(quantity, AdapterReadRules.EngineeringWellTestCapability) ? 'W' : '-')
+                .Append(rule.ServesSetpoint(quantity, AdapterReadRules.EngineeringSetpointCapability) ? 'S' : '-')
+                .Append(rule.ServesAlarmCount(quantity, AdapterReadRules.EngineeringAlarmCapability) ? 'A' : '-');
+            foreach (var capability in Capabilities)
+            {
+                foreach (var schemaId in SchemaIds)
+                    text.Append(rule.AllowsCurrentRead(quantity, capability, schemaId) ? '1' : '0');
+                text.Append(rule.AllowsScalarCurrentDeclaration(quantity, capability, "number") ? '1' : '0')
+                    .Append(rule.AllowsScalarCurrentDeclaration(quantity, capability, "object") ? '1' : '0');
+            }
+            text.Append('\n');
+        }
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())))[..16];
+    }
+}

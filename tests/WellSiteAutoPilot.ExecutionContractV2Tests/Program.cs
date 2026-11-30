@@ -192,6 +192,7 @@ await WellSiteAutoPilot.ExecutionContractV2Tests.DeclarativePackageChecks.RunAsy
 await WellSiteAutoPilot.ExecutionContractV2Tests.GuidedContractDraftChecks.RunAsync();
 await WellSiteAutoPilot.ExecutionContractV2Tests.ScalarRuntimeChecks.RunAsync();
 ServiceCredentialPrecedenceChecks.Run();
+WellSiteAutoPilot.ExecutionContractV2Tests.ReadRuleGoldenChecks.Run();
 if (observed.InputObservations.Count != 2 || observed.InputObservations.Any(input =>
     input.Quality != "Good" || input.TimestampUtc != now || string.IsNullOrWhiteSpace(input.Source)))
     throw new InvalidOperationException("Execution input provenance was not preserved.");
