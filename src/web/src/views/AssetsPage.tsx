@@ -174,7 +174,7 @@ export function AssetsPage({
   return (
     <div {...splitFocus} className={onTypesTab ? 'split-layout runs-layout asset-types-layout' : 'split-layout'}
       data-has-selection={onTypesTab ? Boolean(selectedType) : Boolean(selectedAuthorized)}>
-      <PageTabNav label={t('assets.tabs')}
+      <PageTabNav label={t('assets.tabs')} compactOnNarrow
         tabs={[
           { id: 'assets', label: t('assets.tabAssets'), href: hashFor('assets'), count: lazy ? `${assets.length}+` : assets.length },
           { id: TYPES_TAB, label: t('assets.tabTypes'), href: hashFor('assets', TYPES_TAB), count: listedTypes.length },
@@ -197,7 +197,7 @@ export function AssetsPage({
             {(canManageTypes || canHideTypes) && <div className="split-note">
               <CheckboxField label={t('assetTypes.showHidden')} checked={showHidden} onChange={event => setShowHidden(event.target.checked)} />
             </div>}
-            <DataTable label={t('assetTypes.tableLabel')}>
+            <DataTable label={t('assetTypes.tableLabel')} stack="compact">
               <thead>
                 <tr>
                   <th>{t('assetTypes.colDisplayName')}</th>
@@ -225,14 +225,14 @@ export function AssetsPage({
                         aria-label={t('assetTypes.openDetails', { name: typeName })}
                         onClick={() => selectType(open ? null : type.id ?? null)}>
                         {type.displayName}</button></td>
-                      <td>{type.key}</td>
-                      <td>{lazy ? '—' : count > 0
+                      <td data-label={t('assetTypes.colKey')}>{type.key}</td>
+                      <td data-label={t('assets.typeCount')}>{lazy ? '—' : count > 0
                         ? <button type="button" className="asset-select"
                           aria-label={t('assets.showOfType', { count, name: typeName })}
                           onClick={() => showTypeAssets(typeName)}>{count}</button>
                         : 0}</td>
-                      <td className="run-col-secondary">{type.schemaVersion}</td>
-                      <td><Status value={type.isActive ? 'Active' : 'Hidden'} label={type.isActive ? undefined : t('assetTypes.hidden')} /></td>
+                      <td className="run-col-secondary" data-label={t('assetTypes.colSchemaVersion')}>{type.schemaVersion}</td>
+                      <td data-label={t('assetTypes.colStatus')}><Status value={type.isActive ? 'Active' : 'Hidden'} label={type.isActive ? undefined : t('assetTypes.hidden')} /></td>
                     </tr>
                   );
                 })}

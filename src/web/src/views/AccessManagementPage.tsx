@@ -137,7 +137,7 @@ export function AccessManagementPage({ currentUserId, onAssignRole }: AccessMana
     {failed && <Notice tone="error">{t('access.denied')}</Notice>}
     {!loading && !failed && users.length === 0 &&
       <Notice>{t(isFiltered ? 'access.noMatches' : 'access.noUsers')}</Notice>}
-    {!loading && !failed && users.length > 0 && <DataTable label={t('access.tableLabel')}>
+    {!loading && !failed && users.length > 0 && <DataTable label={t('access.tableLabel')} stack="wide">
         <thead><tr><th>{t('access.identity')}</th><th>{t('access.directAssignments')}</th>
           <th>{t('session.account')}</th><th className="user-col-secondary">{t('access.lastSeen')}</th>
           <th className="user-col-actions">{t('access.actions')}</th></tr></thead>
@@ -156,11 +156,11 @@ export function AccessManagementPage({ currentUserId, onAssignRole }: AccessMana
             </button>
             {user.displayName && <small>{user.identityName}</small>}
           </td>
-          <td>{user.activeDirectGrantCount > 0 ? user.activeDirectGrantCount : t('access.noDirectRole')}</td>
-          <td><Status value={user.isActive ? 'Active' : 'Inactive'}
+          <td data-label={t('access.directAssignments')}>{user.activeDirectGrantCount > 0 ? user.activeDirectGrantCount : t('access.noDirectRole')}</td>
+          <td data-label={t('session.account')}><Status value={user.isActive ? 'Active' : 'Inactive'}
             label={user.isActive ? t('session.active') : t('session.inactive')} /></td>
-          <td className="user-col-secondary">{formatDetailTimestamp(user.lastSeenAtUtc)}</td>
-          <td className="user-col-actions">{canAssign(user) && <ActionButton label={t('access.assignRole')}
+          <td className="user-col-secondary" data-label={t('access.lastSeen')}>{formatDetailTimestamp(user.lastSeenAtUtc)}</td>
+          <td className="user-col-actions" data-stack="full">{canAssign(user) && <ActionButton label={t('access.assignRole')}
             aria-label={t('access.assignRoleTo', { name: user.displayName || user.identityName })}
             onClick={() => onAssignRole?.(user)} />}</td>
         </tr>)}</tbody>

@@ -9,7 +9,7 @@ import type {
 import { t } from '../localization';
 import { EmptyRow, PanelHeader } from '../components/common';
 import { Status, StatusIndicator } from '../components/Status';
-import { formatTimestamp, shortId } from '../format';
+import { formatTimestamp } from '../format';
 import { outcomeLabel } from '../words';
 import { describeRunContext, executionAssetLabel } from './runContext';
 import { useAssetIdentityDirectory } from './useAssetIdentityDirectory';
@@ -135,7 +135,8 @@ function RecentOperationsPage({
                       aria-expanded={hasSelection &&
                         selectedExecutionId === execution.executionId}
                       aria-label={t('execution.inspectFor', {
-                        id: shortId(execution.executionId),
+                        asset: executionAssetLabel(execution, context),
+                        time: formatTimestamp(execution.requestedAtUtc),
                       })}
                       onClick={() => setSelectedExecutionId(current =>
                         current === execution.executionId ? null : execution.executionId ?? null)}
@@ -145,6 +146,7 @@ function RecentOperationsPage({
                     {execution.quantity && <small>{execution.quantity}</small>}
                     <span className="run-compact-context">
                       <small>{context.logicName ?? execution.moduleId} · v{execution.moduleVersion}</small>
+                      <small>{formatTimestamp(execution.requestedAtUtc)}</small>
                       <small><OutcomeCell execution={execution} /></small>
                     </span>
                   </td>

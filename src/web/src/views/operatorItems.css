@@ -28,18 +28,12 @@
 
 .run-pending-compact { display: none; }
 .operations-layout[data-has-selection='true'] .run-pending-compact { display: block; }
-@media (width <= 40em) { .operations-layout .run-pending-compact { display: block; } }
 
 .operator-item-proposal { flex-basis: 100%; font-weight: var(--font-weight-medium); }
 .run-compact-context { display: none; }
-@container (width < 45em) {
-  .operations-layout[data-has-selection='true'] .run-compact-context { display: block; }
-}
-@media (width <= 40em) {
+/* Runs stack into cards when the list itself is too narrow for six columns (phone, tablet, or beside open details). */
+@container (width < 48em) {
   .operations-layout .run-compact-context { display: block; }
-}
-
-@media (width <= 40em) {
   .operations-layout .activity-table, .operations-layout .activity-table tbody { display: block; width: 100%; }
   .operations-layout .activity-table thead { position: absolute; width: var(--border-width-thin); height: var(--border-width-thin); overflow: hidden; clip-path: inset(50%); }
   .operations-layout .activity-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); padding: var(--space-12) var(--space-panel-inline); border-bottom: var(--border-width-thin) solid var(--color-border-subtle); }

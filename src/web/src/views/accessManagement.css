@@ -36,10 +36,6 @@
     grid-template-columns: minmax(var(--layout-panel-min), 2fr) minmax(0, 3fr);
   }
 }
-@media (width <= 40em) {
-  .users-directory-layout .user-col-secondary,
-  .users-directory-layout .user-col-actions { display: none; }
-}
 .access-user-detail { min-width: 0; }
 .access-user-detail-header {
   display: flex; align-items: center; justify-content: space-between;

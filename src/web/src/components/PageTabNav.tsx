@@ -40,7 +40,7 @@ export function PageTabNav<T extends string>({ label, tabs, activeId, action, on
         aria-label={tab.count === undefined ? tab.label : tab.label + ' ' + tab.count}
         aria-current={tab.id === activeId ? 'page' : undefined}
         onClick={() => onNavigate?.(tab.id)}>
-        <span>{tab.label}</span>
+        <span>{tab.label}</span>{' '}
         {tab.count !== undefined && <span className="tab-strip-count">{tab.count}</span>}
       </a>)}
     </TabStrip>

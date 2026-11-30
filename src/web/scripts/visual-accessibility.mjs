@@ -13,6 +13,7 @@ const cases = [
     ['adapter-operations', '?nav=expanded', 1440],
     ['adapter-operations', '?mode=examples', 390],
     ['operator-review', '', 1440],
+    ['operator-review', '', 901],
     ['operator-review', '?page=overview', 390],
     ['schedules', '', 390],
     ['schedules', '', 820],
@@ -20,6 +21,9 @@ const cases = [
     ['operator-review', '?page=overview', 820],
     ['module-panel', '', 390],
     ['module-panel', '', 1440],
+    ...['runs', 'access', 'roles', 'asset-types', 'modules'].flatMap((name) =>
+        [390, 820, 1440].map((width) => ['record-tables', `?page=${name}`, width]),
+    ),
     ['shared-forms', '', 1440],
     ['shared-forms', '', 390],
     ['guided-authoring', '', 1440],
@@ -52,6 +56,9 @@ const maximumTextLines = 4;
 const containedPanels = {
     'module-panel': '.module-panel',
 };
+
+/** Record tables stack when narrow, so no column or row action sits off screen behind a sideways scroll. */
+const fittingTables = new Set(['record-tables', 'schedules', 'operator-review']);
 
 const output = join(root, 'artifacts', 'visual-accessibility');
 const session = await startVisualBrowser(output);
@@ -156,6 +163,15 @@ try {
         return widest <= edge + 1 ? '' : 'content ends ' + Math.round(widest - edge) + 'px past the pane';
       })()`);
             if (spill) problems.push(`${key}: ${spill}`);
+        }
+        if (fittingTables.has(page) && query !== '?page=overview') {
+            const wide = await evaluate(`(() => {
+        const found = [...document.querySelectorAll('.table-wrap')].filter(element => element.getClientRects().length);
+        if (!found.length || !document.querySelector('.table-wrap tbody td')) return 'nothing matched';
+        return found.filter(element => element.scrollWidth > element.clientWidth + 1)
+          .map(element => 'table needs ' + element.scrollWidth + 'px in ' + element.clientWidth + 'px').join('; ');
+      })()`);
+            if (wide) problems.push(`${key}: ${wide}`);
         }
         await evaluate(axeSource);
         const violations =

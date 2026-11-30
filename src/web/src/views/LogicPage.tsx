@@ -174,7 +174,7 @@ export function LogicPage({
             <ModulePackageUpload canManage={permissions.includes('logic.manage')} onUploaded={async module => {
               await onRefresh(); setAboutModuleId(module.id ?? null);
             }} />
-            {!isLoaded ? <PanelLoading label={t('views.loading')} /> : <DataTable label={t('logicCatalog.tableLabel')}>
+            {!isLoaded ? <PanelLoading label={t('views.loading')} /> : <DataTable label={t('logicCatalog.tableLabel')} stack="compact">
                 <thead>
                   <tr>
                     <th>{t('logicCatalog.colModule')}</th>
@@ -205,9 +205,9 @@ export function LogicPage({
                         <small>{t('moduleGroup.versions', { count: allVersions.length })}</small>
                         {group.versions.length < allVersions.length && <small>{t('moduleGroup.matches', { count: group.versions.length })}</small>}
                       </td>
-                      <td><Status value={moduleStateToken(module)} label={moduleStateLabel(module)} /><small>{t('moduleGroup.shown', { version: module.version ?? '—' })}</small></td>
-                      <td className="run-col-secondary">{module.publisher}</td>
-                      <td className="run-col-secondary">{runtimeLabel(module.runtime)} · {profileLabel(module.executionProfile)}</td>
+                      <td data-label={t('logicCatalog.colStatus')}><Status value={moduleStateToken(module)} label={moduleStateLabel(module)} /><small>{t('moduleGroup.shown', { version: module.version ?? '—' })}</small></td>
+                      <td className="run-col-secondary" data-label={t('logicCatalog.colPublisher')}>{module.publisher}</td>
+                      <td className="run-col-secondary" data-label={t('logicCatalog.colRuntime')}>{runtimeLabel(module.runtime)} · {profileLabel(module.executionProfile)}</td>
                     </tr>;
                   })}
                   {visibleModules.length === 0 && (

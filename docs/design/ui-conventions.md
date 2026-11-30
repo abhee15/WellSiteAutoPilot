@@ -9,7 +9,7 @@ Material guidance on dense data applications.
 | Need | Use |
 |---|---|
 | Any button | `ActionButton` (`primary` once per area, `secondary`, `quiet`; `iconOnly` for symbols) |
-| Table | `DataTable` (`label` is required and becomes the accessible name; `variant="embedded"` for a small fact table inside running content). It owns the scroll wrapper; pages add layout hooks through `className` only |
+| Table | `DataTable` (`label` is required and becomes the accessible name; `variant="embedded"` for a small fact table inside running content). It owns the scroll wrapper; `stack="compact"` or `"wide"` turns rows into labelled cards when the table is too narrow (label each cell with `data-label`); pages add layout hooks through `className` only |
 | Standalone contextual destination in a row/card | `ContextLink`; use `appearance="record"` for record names/timestamps in tables and fact lists. Inline prose links stay native and underlined; workflow entry beside buttons uses `ActionLink` |
 | Initial panel content is unavailable | `PanelLoading`; center within the affected panel, keep navigation usable, retain populated content on background refresh |
 | Navigation presented alongside action buttons | `ActionLink` from `ActionButton.tsx`; same shared action styles and sizing, native anchor semantics. Never use the compact `.action-link` row style for toolbar actions. |
@@ -67,7 +67,7 @@ One class has one owner file: its base rules, state tones and responsive variant
 add layout hooks but not restate a shared class. `!important` is not used. The one exception is the `.empty-state` padding and
 alignment, which must beat every table layout (including the narrow card layouts) without depending on stylesheet order;
 `tests/css-tokens.test.mjs` pins it. The three narrow-screen table layouts (activity feed, operations, recommendations) differ
-in structure on purpose and stay with their pages.
+in structure on purpose and stay with their pages. Every other record table uses `DataTable`'s `stack`.
 
 ## Type
 
