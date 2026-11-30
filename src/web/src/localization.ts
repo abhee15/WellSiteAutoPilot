@@ -524,7 +524,7 @@ export const englishMessages = {
     'This preview does not change user access. Final server validation and an audited save are required.',
   'grants.confirm': 'I reviewed the role, permissions, and asset boundaries.',
   'grants.continue': 'Continue to final review',
-  'execution.inspectFor': 'Inspect execution {id}',
+  'execution.inspectFor': '{asset}: inspect run requested {time}',
   'execution.backToList': 'Back to runs',
   'execution.heading': 'Run details',
   'execution.refresh': 'Refresh',
@@ -1991,7 +1991,7 @@ export const englishMessages = {
   'access.showingUsers': 'Showing {count} users',
   'access.moreUsersAvailable': 'Showing {count} users · more available',
   'access.assignRole': 'Assign role',
-  'access.assignRoleTo': 'Assign a role to {name}',
+  'access.assignRoleTo': 'Assign role to {name}',
   'access.groupNote':
     'Direct assignments exclude access granted through verified directory groups. No direct assignment does not mean no access.',
   'access.actions': 'Actions',

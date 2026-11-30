@@ -259,7 +259,7 @@ export function RoleCatalogPage() {
               search={{ value: query, label: t('roles.search'), placeholder: t('roles.searchPlaceholder'), onChange: setQuery }}
               isFiltered={query.trim() !== ''} onClear={() => setQuery('')}
               note={query.trim() !== '' ? t('roles.count', { shown: visible.length, total: roles.length }) : undefined} />
-            <DataTable label={t('roles.heading')}>
+            <DataTable label={t('roles.heading')} stack="wide">
                 <thead><tr>
                   <th scope="col">{t('roles.name')}</th>
                   <th scope="col" className="run-col-secondary">{t('roles.type')}</th>
@@ -271,11 +271,11 @@ export function RoleCatalogPage() {
                   {visible.map(role => (
                     <tr key={role.roleId} data-selected={editor?.kind === 'edit' && editor.original.roleId === role.roleId}>
                       <td><strong>{role.name}</strong><small>{role.description}</small></td>
-                      <td className="run-col-secondary">{role.isSystem ? t('roles.systemRole') : t('roles.customRole')}</td>
-                      <td className="run-col-secondary">{role.permissions.length}</td>
-                      <td><Status value={role.isActive ? 'Active' : 'Inactive'}
+                      <td className="run-col-secondary" data-label={t('roles.type')}>{role.isSystem ? t('roles.systemRole') : t('roles.customRole')}</td>
+                      <td className="run-col-secondary" data-label={t('roles.permissions')}>{role.permissions.length}</td>
+                      <td data-label={t('roles.status')}><Status value={role.isActive ? 'Active' : 'Inactive'}
                         label={role.isActive ? t('roles.active') : t('roles.inactive')} /></td>
-                      <td><div className="row-actions">
+                      <td data-stack="full"><div className="row-actions">
                         <ActionButton label={t('roles.clone')}
                           onClick={() => { setEditor({ kind: 'new', template: role }); setNotice(null); }} />
                         {!role.isSystem && <ActionButton label={t('roles.edit')}

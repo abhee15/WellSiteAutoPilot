@@ -4,3 +4,27 @@
 .data-table-embedded { border-collapse: collapse; width: 100%; }
 .data-table-embedded th, .data-table-embedded td { text-align: start; padding: var(--space-8); vertical-align: top; }
 .data-table-embedded td:first-child { overflow-wrap: normal; }
+
+/* Stacked rows: the table follows its own width, so a narrow list pane stacks like a phone. The header row stays for
+   screen readers. A page's rule that hides a column beside open details is more specific and still applies. */
+.table-wrap-stack { container: data-table / inline-size; }
+
+@container data-table (width < 34em) {
+  .activity-table.data-table-stack-compact, .activity-table.data-table-stack-compact tbody { display: block; width: 100%; min-width: 0; }
+  .activity-table.data-table-stack-compact thead { position: absolute; width: var(--border-width-thin); height: var(--border-width-thin); overflow: hidden; clip-path: inset(50%); }
+  .activity-table.data-table-stack-compact tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: var(--space-8) var(--space-12); padding: var(--space-12) var(--space-panel-inline); border-bottom: var(--border-width-thin) solid var(--color-border-subtle); }
+  .activity-table.data-table-stack-compact tbody tr:last-child { border-bottom: 0; }
+  .activity-table.data-table-stack-compact tbody td { display: block; min-width: 0; padding: 0; border: 0; overflow-wrap: anywhere; }
+  .activity-table.data-table-stack-compact tbody td:first-child, .activity-table.data-table-stack-compact tbody td[data-stack='full'], .activity-table.data-table-stack-compact tbody td[colspan] { grid-column: 1 / -1; }
+  .activity-table.data-table-stack-compact tbody td[data-label]::before { content: attr(data-label); display: block; color: var(--color-text-muted); font-size: var(--font-size-caption); }
+}
+
+@container data-table (width < 48em) {
+  .activity-table.data-table-stack-wide, .activity-table.data-table-stack-wide tbody { display: block; width: 100%; min-width: 0; }
+  .activity-table.data-table-stack-wide thead { position: absolute; width: var(--border-width-thin); height: var(--border-width-thin); overflow: hidden; clip-path: inset(50%); }
+  .activity-table.data-table-stack-wide tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: var(--space-8) var(--space-12); padding: var(--space-12) var(--space-panel-inline); border-bottom: var(--border-width-thin) solid var(--color-border-subtle); }
+  .activity-table.data-table-stack-wide tbody tr:last-child { border-bottom: 0; }
+  .activity-table.data-table-stack-wide tbody td { display: block; min-width: 0; padding: 0; border: 0; overflow-wrap: anywhere; }
+  .activity-table.data-table-stack-wide tbody td:first-child, .activity-table.data-table-stack-wide tbody td[data-stack='full'], .activity-table.data-table-stack-wide tbody td[colspan] { grid-column: 1 / -1; }
+  .activity-table.data-table-stack-wide tbody td[data-label]::before { content: attr(data-label); display: block; color: var(--color-text-muted); font-size: var(--font-size-caption); }
+}

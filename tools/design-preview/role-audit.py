@@ -14,7 +14,7 @@ JS="""()=>{
   alerts:[...document.querySelectorAll('[role=alert],.status-error')].filter(vis).map(name)}}"""
 # step: (label, hash, [actions]) ; action = ('click', role, name_regex) | ('row',) first table row | ('wait',ms)
 SCEN=[
- ('Runs: open a run','#operations',[('click','button',r'Inspect execution')]),
+ ('Runs: open a run','#operations',[('click','button',r'inspect run')]),
  ('Assets: open a well','#assets',[('click','button',r'Open Well 7-12H')]),
  ('Assets: open a pad','#assets',[('click','button',r'Open Permian Pad 7')]),
  ('Asset types: details of Well','#assets',[('click','tab',r'Asset types'),('click','button',r'Show details of Well')]),
@@ -23,7 +23,7 @@ SCEN=[
  ('Logic: Configure logic form','#logic',[('click','button',r'Configure logic')]),
  ('Modules: about 1.2.0 (trusted)','#logic',[('click','tab',r'Modules'),('click','button',r'About ESP')]),
  ('Connections: open one','#connections',[('click','button',r'ForeSite')]),
- ('Access: assign a role','#access',[('click','button',r'Assign a role to Morgan')]),
+ ('Access: assign a role','#access',[('click','button',r'Assign role to Morgan')]),
  ('Access: Roles edit','#access',[('click','tab',r'Roles and permissions'),('click','button',r'^Edit$')]),
 ]
 out={}
@@ -55,6 +55,6 @@ for label in labels:
     print('###',label)
     for persona in out:
         r=out[persona][label]
-        btn=[x for x in r['buttons'] if not x.startswith(('Open ','Inspect execution','Hide children'))]
+        btn=[x for x in r['buttons'] if not (x.startswith(('Open ','Hide children')) or 'inspect run' in x)]
         print(f"  [{persona}] {r['note']} h={r['h'][:4]} alerts={r['alerts']}\n      btn={btn}")
 for persona in out: print(persona,'errors:',out[persona]['_errors'])

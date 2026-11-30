@@ -65,7 +65,7 @@ JS=r"""
 """
 SCEN=[('#overview',[]),('#operations',[]),('#assets',[]),('#assets',[('tab','Asset types')]),('#assets',[('tab','Views')]),('#assets',[('btn','Filters')]),
  ('#logic',[]),('#logic',[('btn','Filters')]),('#logic',[('tab','Modules')]),('#logic',[('btn','Configure Logic')]),('#logic',[('btn','Inspect revisions')]),
- ('#connections',[]),('#connections',[('btn','ForeSite')]),('#recommendations',[]),('#status',[]),('#access',[]),('#access',[('tab','Roles and permissions')]),('#access',[('tab','Activity')]),('#operations',[('btn','Inspect execution')]),('#assets',[('btn','Open Well 7-12H')])]
+ ('#connections',[]),('#connections',[('btn','ForeSite')]),('#recommendations',[]),('#status',[]),('#access',[]),('#access',[('tab','Roles and permissions')]),('#access',[('tab','Activity')]),('#operations',[('btn','inspect run')]),('#assets',[('btn','Open Well 7-12H')])]
 agg={}
 DOC_SCROLL={}
 LAZY=[{'id':'00000000-0000-0000-0000-%012d'%i,'assetTypeId':'00000000-0000-0000-0000-0000000000aa','name':'Asset %d'%i,'parentAssetId':None,'attributeValuesJson':'{}','isActive':True,'createdAtUtc':'2026-01-01T00:00:00Z'} for i in range(1,101)]

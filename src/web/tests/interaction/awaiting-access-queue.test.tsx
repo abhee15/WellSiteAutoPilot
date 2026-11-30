@@ -58,10 +58,10 @@ afterEach(() => { cleanup(); window.location.hash = ''; });
 describe('user access directory', () => {
   it('shows direct role counts and offers assignment only for other active users', async () => {
     render(<AdministrationWorkspace currentUserId={adminId} />);
-    expect(await screen.findByRole('button', { name: 'Assign a role to FIELD\\newhire' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Assign a role to FIELD\\operator' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Assign a role to FIELD\\admin' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Assign a role to FIELD\\left' })).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Assign role to FIELD\\newhire' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Assign role to FIELD\\operator' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Assign role to FIELD\\admin' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Assign role to FIELD\\left' })).toBeNull();
     expect(screen.getByText(/does not mean no access/)).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: 'Direct assignments' })).toBeTruthy();
   });
@@ -69,12 +69,12 @@ describe('user access directory', () => {
   it('filters direct assignments independently from active status, without claiming no access', async () => {
     const user = userEvent.setup();
     render(<AdministrationWorkspace currentUserId={adminId} />);
-    await screen.findByRole('button', { name: 'Assign a role to FIELD\\operator' });
+    await screen.findByRole('button', { name: 'Assign role to FIELD\\operator' });
     expect(screen.queryByRole('checkbox', { name: 'Only users with no direct role' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Filters' }));
     await user.selectOptions(screen.getByRole('combobox', { name: 'Direct assignments' }), 'without');
     await screen.findByText('FIELD\\newhire');
-    expect(screen.queryByRole('button', { name: 'Assign a role to FIELD\\operator' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Assign role to FIELD\\operator' })).toBeNull();
     expect(screen.getByText('FIELD\\left')).toBeTruthy(); // independent from account status
     expect(vi.mocked(loadSecurityUserPage).mock.calls.at(-1)?.[0].directAssignments).toBe('without');
 
@@ -95,14 +95,14 @@ describe('user access directory', () => {
       return { items: [directory[1]], nextCursor: 'YWJj' };
     });
     render(<AdministrationWorkspace currentUserId={adminId} />);
-    await screen.findByRole('button', { name: 'Assign a role to FIELD\\newhire' });
+    await screen.findByRole('button', { name: 'Assign role to FIELD\\newhire' });
     await user.click(screen.getByRole('button', { name: 'Load more users' }));
-    await screen.findByRole('button', { name: 'Assign a role to FIELD\\operator' });
+    await screen.findByRole('button', { name: 'Assign role to FIELD\\operator' });
     expect(vi.mocked(loadSecurityUserPage).mock.calls.at(-1)?.[1]).toBe('YWJj');
 
     await user.type(screen.getByRole('searchbox', { name: 'Search users by name or account' }), 'newhire');
     await vi.waitFor(() => expect(vi.mocked(loadSecurityUserPage).mock.calls.at(-1)?.[0].search).toBe('newhire'));
-    expect(screen.queryByRole('button', { name: 'Assign a role to FIELD\\operator' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Assign role to FIELD\\operator' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));
     await vi.waitFor(() => expect(vi.mocked(loadSecurityUserPage).mock.calls.at(-1)?.[0].search).toBe(''));
   });
@@ -110,7 +110,7 @@ describe('user access directory', () => {
   it('opens the grants tab with the chosen user already selected', async () => {
     const user = userEvent.setup();
     render(<AdministrationWorkspace currentUserId={adminId} />);
-    await user.click(await screen.findByRole('button', { name: 'Assign a role to FIELD\\newhire' }));
+    await user.click(await screen.findByRole('button', { name: 'Assign role to FIELD\\newhire' }));
     const picker = await screen.findByRole('combobox', { name: 'User to administer' });
     await vi.waitFor(() => expect((picker as HTMLSelectElement).value).toBe(waitingId));
     await vi.waitFor(() => expect(loadGrants).toHaveBeenCalledWith(waitingId, expect.anything()));
@@ -121,7 +121,7 @@ describe('user access directory', () => {
     // Simulate a searched/paged directory user who is not in the Grants tab's first 100 rows.
     vi.mocked(loadSecurityUsers).mockResolvedValue(directory.filter(item => item.userId !== waitingId));
     render(<AdministrationWorkspace currentUserId={adminId} />);
-    await user.click(await screen.findByRole('button', { name: 'Assign a role to FIELD\\newhire' }));
+    await user.click(await screen.findByRole('button', { name: 'Assign role to FIELD\\newhire' }));
     const picker = await screen.findByRole('combobox', { name: 'User to administer' });
     await vi.waitFor(() => expect((picker as HTMLSelectElement).value).toBe(waitingId));
     expect(Array.from((picker as HTMLSelectElement).options).some(option => option.value === waitingId)).toBe(true);
@@ -255,7 +255,7 @@ describe('user access directory', () => {
   it('does not preselect a user when the Grants tab is opened directly', async () => {
     const user = userEvent.setup();
     render(<AdministrationWorkspace currentUserId={adminId} />);
-    await screen.findByRole('button', { name: 'Assign a role to FIELD\\newhire' });
+    await screen.findByRole('button', { name: 'Assign role to FIELD\\newhire' });
     await user.click(screen.getByRole('link', { name: 'Scoped grants' }));
     const picker = await screen.findByRole('combobox', { name: 'User to administer' });
     expect((picker as HTMLSelectElement).value).toBe('');
