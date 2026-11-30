@@ -151,11 +151,12 @@ public static class CygNetAdapter
     /// <summary>Tries the connection: reaches the facility service. Failures are results, never exceptions.</summary>
     public static Task<AdapterTestResult> CheckAsync(
         ICygNetClient client, CygNetConnection connection, string actingAs, CancellationToken cancellationToken = default) =>
-        CheckAsync(client, connection, actingAs, null, cancellationToken);
+        CheckAsync(client, connection, actingAs, null, null, cancellationToken);
 
     /// <summary>As above, with the clock the sampled data ages are measured against (tests pass a fixed one).</summary>
     public static async Task<AdapterTestResult> CheckAsync(
-        ICygNetClient client, CygNetConnection connection, string actingAs, TimeProvider? clock, CancellationToken cancellationToken)
+        ICygNetClient client, CygNetConnection connection, string actingAs, TimeProvider? clock, Action<Exception>? unexpected,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(connection);
@@ -196,8 +197,9 @@ public static class CygNetAdapter
         {
             return new(AdapterTestOutcomes.Unreachable, new CygNetConnectionException(connection.Domain).Message, actingAs);
         }
-        catch (Exception)
+        catch (Exception exception)
         {
+            unexpected?.Invoke(exception);
             return new(AdapterTestOutcomes.NeedsAttention, "The CygNet check failed. See the Gateway log for what CygNet said.", actingAs);
         }
     }
@@ -210,11 +212,12 @@ public static class CygNetAdapter
     /// </summary>
     public static Task<DiscoveryResult> DiscoverAsync(
         ICygNetClient client, CygNetConnection connection, string actingAs, CancellationToken cancellationToken = default) =>
-        DiscoverAsync(client, connection, actingAs, null, cancellationToken);
+        DiscoverAsync(client, connection, actingAs, null, null, cancellationToken);
 
     /// <summary>As above, with the clock the sampled data ages are measured against.</summary>
     public static async Task<DiscoveryResult> DiscoverAsync(
-        ICygNetClient client, CygNetConnection connection, string actingAs, TimeProvider? clock, CancellationToken cancellationToken)
+        ICygNetClient client, CygNetConnection connection, string actingAs, TimeProvider? clock, Action<Exception>? unexpected,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(connection);
@@ -247,8 +250,9 @@ public static class CygNetAdapter
         {
             return Incomplete("CygNet could not be reached.", actingAs);
         }
-        catch (Exception)
+        catch (Exception exception)
         {
+            unexpected?.Invoke(exception);
             return Incomplete("CygNet facility discovery failed. See the Gateway log for what CygNet said.", actingAs);
         }
     }
