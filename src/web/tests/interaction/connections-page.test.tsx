@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+﻿import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ConnectionsPage } from '../../src/views/ConnectionsPage';
@@ -10,7 +10,7 @@ vi.mock('../../src/views/connections', async importOriginal => ({
   ...await importOriginal<typeof import('../../src/views/connections')>(),
   loadConnections: vi.fn(), loadAdapters: vi.fn(), createConnection: vi.fn(), updateConnection: vi.fn(),
   setConnectionEnabled: vi.fn(), testConnection: vi.fn(), deleteConnection: vi.fn(), discoverConnection: vi.fn(),
-  previewImport: vi.fn(), importFromConnection: vi.fn(), searchDiscovered: vi.fn(),
+  previewImport: vi.fn(), importFromConnection: vi.fn(), searchDiscovered: vi.fn(), loadSuggestions: vi.fn(),
 }));
 
 const snapshotId = '11111111-1111-4111-8111-111111111111';
@@ -505,4 +505,24 @@ it('shows inventory and hierarchy only after Discover and clears them when redis
   expect(screen.queryByText('Discovered wells')).toBeNull();
   expect(screen.queryByText('Import into assets')).toBeNull();
   expect(api.discoverConnection).toHaveBeenCalledTimes(2);
+});
+
+it('offers the values the server already knows for a setting, and still accepts any other value', async () => {
+  const cygnet: Adapter = {
+    ...adapter, key: 'cygnet-com', displayName: 'CygNet (COM)',
+    fields: [{ key: 'domain', label: 'Domain', helpText: 'The CygNet domain number.', kind: 'WholeNumber', required: true, maxLength: 5, hasSuggestions: true }],
+  };
+  vi.mocked(api.loadAdapters).mockResolvedValue([cygnet]);
+  vi.mocked(api.loadConnections).mockResolvedValue([]);
+  vi.mocked(api.loadSuggestions).mockResolvedValue([{ value: '27212', label: '27212 (known to this server)' }]);
+  render(<ConnectionsPage canManage />);
+  await userEvent.click(await screen.findByText('New connection'));
+  await userEvent.selectOptions(screen.getByLabelText('System'), 'cygnet-com');
+  const input = await screen.findByLabelText('Domain (required)') as HTMLInputElement;
+  await waitFor(() => expect(input.getAttribute('list')).toBeTruthy());
+  const options = document.getElementById(input.getAttribute('list')!)!.querySelectorAll('option');
+  expect(Array.from(options).map(option => option.value)).toEqual(['27212']);
+  expect(api.loadSuggestions).toHaveBeenCalledWith('cygnet-com', 'domain', expect.anything());
+  await userEvent.type(input, '22567');
+  expect(input.value).toBe('22567');
 });

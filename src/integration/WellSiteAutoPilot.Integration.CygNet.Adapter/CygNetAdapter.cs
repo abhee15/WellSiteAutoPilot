@@ -42,7 +42,7 @@ public static class CygNetAdapter
         1,
         [
             new AdapterSettingField(DomainSetting, "Domain",
-                "The CygNet domain number, for example 22567.", AdapterSettingKind.WholeNumber, true, 5),
+                "The CygNet domain number, for example 22567.", AdapterSettingKind.WholeNumber, true, 5, HasSuggestions: true),
             new AdapterSettingField(SiteServiceSetting, "Site and service",
                 "Optional. Limit this connection to one facility service as SITE.SERVICE, for example WSANET.UIS. Leave empty to read every facility service in the domain.",
                 AdapterSettingKind.Text, false, 65),

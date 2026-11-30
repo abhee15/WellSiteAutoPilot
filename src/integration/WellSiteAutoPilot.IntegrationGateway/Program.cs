@@ -1,4 +1,4 @@
-using Asp.Versioning;
+﻿using Asp.Versioning;
 using Microsoft.Extensions.Hosting.WindowsServices;
 using WellSiteAutoPilot.Http;
 using WellSiteAutoPilot.Http.ServiceCallers;
@@ -208,12 +208,17 @@ v1.MapPost(
     .Produces<DiscoveryResult>(StatusCodes.Status200OK)
     .Produces(StatusCodes.Status404NotFound);
 
-// Domains this server's CygNet client already knows, so a connection can offer them instead of asking for a number.
-v1.MapGet("/adapters/cygnet-com/host-domains",
-    () => Results.Ok(WellSiteAutoPilot.Integration.CygNet.CygNetRegistryDomains.Read()))
-    .WithName("ListCygNetHostDomains")
+// Values the host can offer for a setting (for CygNet, the domains this server's client already knows).
+v1.MapGet("/adapters/{adapterKey}/settings/{fieldKey}/suggestions",
+    (string adapterKey, string fieldKey, AdapterCatalog catalog) =>
+        catalog.Find(adapterKey) is { } descriptor && AdapterSettingSuggester.Suggest(descriptor, fieldKey) is { } suggestions
+            ? Results.Ok(suggestions)
+            : Results.NotFound())
+    .WithName("ListAdapterSettingSuggestions")
     .RequireAuthorization(ServiceCaller.ServerPolicy)
-    .Produces<IReadOnlyList<WellSiteAutoPilot.Integration.CygNet.Adapter.CygNetHostDomain>>(StatusCodes.Status200OK);
+    .Produces<IReadOnlyList<AdapterSettingSuggestion>>(StatusCodes.Status200OK)
+    .Produces(StatusCodes.Status404NotFound);
+
 // Control commands. Server caller only: a worker, and therefore any module, can never reach these routes.
 // Only the simulator carries commands; every other adapter answers 404 until its owner supplies a behaviour sheet.
 v1.MapPost(

@@ -1,4 +1,4 @@
-import { SectionTabs } from '../components/SectionTabs';
+﻿import { SectionTabs } from '../components/SectionTabs';
 import { AdaptersPanel } from './AdaptersPanel';
 import './connections.css';
 import { ConnectionInventory } from './ConnectionInventory';
@@ -8,7 +8,7 @@ import { Notice } from '../components/Notice';
 import { PanelHeader } from '../components/common';
 import { ConnectionImport } from './ConnectionImport';
 import { ConnectionSourceChanges } from './ConnectionSourceChanges';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../localization';
 import type { MessageKey } from '../localization';
 import { formatTimestamp } from '../format';
@@ -16,9 +16,9 @@ import { useUnsavedChangesGuard } from '../navigationGuard';
 import { useHashDetail } from '../routing';
 import {
   ConnectionsError, connectionStatus, createConnection, deleteConnection, discoverConnection, isDirty, loadAdapters, loadConnections,
-  setConnectionEnabled, testConnection, updateConnection,
+  loadSuggestions, setConnectionEnabled, testConnection, updateConnection,
 } from './connections';
-import type { Adapter, Connection, ConnectionDraft, ConnectionStatus, Discovery, ImportSelection } from './connections';
+import type { Adapter, Connection, ConnectionDraft, ConnectionStatus, Discovery, ImportSelection, SettingSuggestion } from './connections';
 import { PanelLoading } from '../components/LoadingIndicator';
 import { Status } from '../components/Status';
 import { useChangeRefresh } from '../live/LiveUpdates';
@@ -184,6 +184,17 @@ function ConnectionForm({ connection, adapters, canManage, onSaved, onGone }: {
   /** The Delete button is replaced by the question while it is open; Keep hands focus back to it. */
   const cancelDelete = () => { setConfirmDelete(false); requestAnimationFrame(() => deleteButton.current?.focus()); };
   const adapter = adapters.find(item => item.key === adapterKey) ?? null;
+  const [suggestions, setSuggestions] = useState<Record<string, SettingSuggestion[]>>({});
+  // Suggestions only help; when the server cannot offer any, the field stays a plain entry.
+  useEffect(() => {
+    setSuggestions({});
+    if (!adapter || !canManage) return;
+    const abort = new AbortController();
+    for (const field of adapter.fields.filter(item => item.hasSuggestions))
+      loadSuggestions(adapter.key, field.key, abort.signal)
+        .then(offered => setSuggestions(current => ({ ...current, [field.key]: offered })), () => undefined);
+    return () => abort.abort();
+  }, [adapter, canManage]);
   const disabled = !canManage || busy !== null || importBusy;
   const dirty = connection && adapter ? isDirty(connection, adapter, draft) : true;
   // "Unsaved" is narrower than "can be saved": a new, untouched form is saveable-looking but has nothing to lose.
@@ -246,10 +257,18 @@ function ConnectionForm({ connection, adapters, canManage, onSaved, onGone }: {
             <option value="no">{t('connections.no')}</option>
           </SelectField>
         ) : (
-          <TextField key={field.key} id={id} label={label} helper={field.helpText}
-            inputMode={field.kind === 'WholeNumber' ? 'numeric' : field.kind === 'Url' ? 'url' : 'text'}
-            value={value} maxLength={field.maxLength} disabled={disabled} readOnly={locked} aria-describedby={lockedReason}
-            onChange={event => setValue(field.key, event.target.value)} />
+          <Fragment key={field.key}>
+            <TextField id={id} label={label} helper={field.helpText}
+              inputMode={field.kind === 'WholeNumber' ? 'numeric' : field.kind === 'Url' ? 'url' : 'text'}
+              list={suggestions[field.key]?.length ? id + '-known' : undefined}
+              value={value} maxLength={field.maxLength} disabled={disabled} readOnly={locked} aria-describedby={lockedReason}
+              onChange={event => setValue(field.key, event.target.value)} />
+            {suggestions[field.key]?.length ? (
+              <datalist id={id + '-known'}>
+                {suggestions[field.key].map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
+              </datalist>
+            ) : null}
+          </Fragment>
         );
       })}
       {connection && status && (

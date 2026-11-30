@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Text.Json;
 using WellSiteAutoPilot.Application.Executions;
 using WellSiteAutoPilot.Application.Logic;
@@ -14,7 +14,7 @@ namespace WellSiteAutoPilot.Server.Connections;
 /// Asks the Integration Gateway about adapters, presenting the Server's own caller key. The key is read when a
 /// request is made, so a Server without one still starts and only connection features report the gap.
 /// </summary>
-public sealed class GatewayAdapterClient(HttpClient client, IConfiguration configuration, TimeProvider? clock = null) : IGatewayAdapters, IExecutionMeasurementGateway, IGuidedHistoryGateway
+public sealed class GatewayAdapterClient(HttpClient client, IConfiguration configuration, TimeProvider? clock = null) : IGatewayAdapters, IGatewaySettingSuggestions, IExecutionMeasurementGateway, IGuidedHistoryGateway
 {
     private const string Base = "api/internal/v1/adapters";
 
@@ -52,6 +52,16 @@ public sealed class GatewayAdapterClient(HttpClient client, IConfiguration confi
         return response.StatusCode == HttpStatusCode.NotFound
             ? null
             : await response.Content.ReadFromJsonAsync<DiscoveryResult>(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<AdapterSettingSuggestion>?> SuggestAsync(
+        string adapterKey, string fieldKey, CancellationToken cancellationToken = default)
+    {
+        using var request = Authorized(HttpMethod.Get, $"{Base}/{Uri.EscapeDataString(adapterKey)}/settings/{Uri.EscapeDataString(fieldKey)}/suggestions");
+        using var response = await SendAsync(request, cancellationToken, allowNotFound: true);
+        return response.StatusCode == HttpStatusCode.NotFound
+            ? null
+            : await response.Content.ReadFromJsonAsync<AdapterSettingSuggestion[]>(cancellationToken) ?? [];
     }
 
     public async Task<EngineeringValue> GetCurrentAsync(AuthorizedExecutionRead read, CancellationToken cancellationToken = default)

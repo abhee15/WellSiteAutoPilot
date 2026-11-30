@@ -1,7 +1,10 @@
-namespace WellSiteAutoPilot.Api.Contracts.Connections;
+﻿namespace WellSiteAutoPilot.Api.Contracts.Connections;
 
 public sealed record AdapterSettingFieldResponse(
-    string Key, string Label, string HelpText, string Kind, bool Required, int MaxLength);
+    string Key, string Label, string HelpText, string Kind, bool Required, int MaxLength, bool HasSuggestions = false);
+
+/// <summary>A value the host can offer for an adapter setting, with the words to show for it.</summary>
+public sealed record AdapterSettingSuggestionResponse(string Value, string Label);
 
 /// <summary>
 /// One command an adapter can carry out: its shape, never a limit (limits are set per connection by an engineer).

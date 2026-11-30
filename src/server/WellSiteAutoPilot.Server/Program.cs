@@ -1,4 +1,4 @@
-using Asp.Versioning;
+﻿using Asp.Versioning;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Negotiate;
 using Microsoft.AspNetCore.Authorization;
@@ -212,6 +212,8 @@ builder.Services.AddScoped<GuidedProviderCatalogue>();
 builder.Services.AddScoped<GuidedModuleDraftService>();
 builder.Services.AddScoped<GuidedLivePreviewService>();
 builder.Services.AddScoped<IGuidedHistoryGateway>(services =>
+    (GatewayAdapterClient)services.GetRequiredService<IGatewayAdapters>());
+builder.Services.AddScoped<IGatewaySettingSuggestions>(services =>
     (GatewayAdapterClient)services.GetRequiredService<IGatewayAdapters>());
 builder.Services.AddScoped<LogicModuleApprovalService>();
 builder.Services.AddScoped<ConfiguredLogicService>();
@@ -1931,6 +1933,17 @@ v1.MapGet(
     .Produces<AdapterResponse[]>(StatusCodes.Status200OK)
     .Produces<WellSiteProblemDetails>(StatusCodes.Status503ServiceUnavailable, "application/problem+json");
 
+// Values this server's host can offer for an adapter setting, such as the CygNet domains its client already knows. Read-only.
+v1.MapGet("/connections/adapters/{adapterKey}/settings/{fieldKey}/suggestions",
+    async (string adapterKey, string fieldKey, IGatewaySettingSuggestions suggestions, CancellationToken cancellationToken) =>
+        await suggestions.SuggestAsync(adapterKey, fieldKey, cancellationToken) is { } offered
+            ? Results.Ok(offered.Select(item => new AdapterSettingSuggestionResponse(item.Value, item.Label)).ToArray())
+            : Results.NotFound())
+    .WithName("ListAdapterSettingSuggestions")
+    .RequireAuthorization(WellSitePolicies.ConnectionsManage)
+    .Produces<AdapterSettingSuggestionResponse[]>(StatusCodes.Status200OK)
+    .Produces(StatusCodes.Status404NotFound)
+    .Produces<WellSiteProblemDetails>(StatusCodes.Status503ServiceUnavailable, "application/problem+json");
 // Read-only metadata. These endpoints make no live provider read and grant no asset access.
 v1.MapGet("/connections/adapter-operations",
     async (ConnectionService connections, CancellationToken cancellationToken) =>
