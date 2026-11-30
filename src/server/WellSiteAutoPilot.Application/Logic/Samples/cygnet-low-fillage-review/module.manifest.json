@@ -41,7 +41,7 @@
   "commandRequirements": [],
   "description": "Reviews a CygNet well's current pump fillage against a low and a critical threshold and says which band it is in. Advisory only; it sends nothing to CygNet.",
   "parameterSchema": null,
-  "requiredAdapterKey": "cygnet",
+  "requiredAdapterKey": "cygnet-com",
   "outputRequirements": [],
   "providerDependencies": null
 }

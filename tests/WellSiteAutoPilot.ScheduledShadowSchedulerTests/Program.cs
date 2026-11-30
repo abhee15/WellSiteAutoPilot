@@ -570,7 +570,7 @@ if (await executionRepository.ScheduledOccurrenceExistsAsync(
             manifest,
             """{"targetFillage":75}""",
             [new ConfiguredLogicAssetBindingCommand("well", liveWell.Id, "{}")],
-            [new ConfiguredLogicDataBindingCommand("pump-fillage", liveWell.Id, "cygnet", "SITE::WELL", "{}")],
+            [new ConfiguredLogicDataBindingCommand("pump-fillage", liveWell.Id, "cygnet-com", "SITE::WELL", "{}")],
             new ConfiguredLogicScheduleCommand(true, 60, scheduleStart, "UTC")));
     var liveRevision = liveLogic.Revisions.Single();
     await configuredLogicService.ValidateRevisionAsync(liveLogic.Id, liveRevision.Id);

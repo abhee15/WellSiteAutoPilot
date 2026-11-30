@@ -43,7 +43,7 @@ internal static class AssetOperationChecks
         var result = await Inspect();
         Check(result.ConnectionRevision == 4 && result.Operations.All(item => item.State == AssetOperationEligibilityState.SourceCheckRequired), "Metadata claims live availability");
         Check(gateway.ListCalls == 1 && reader.Calls == 2 && access.Calls == 2, "Fresh grant/source checks missing");
-        await Refused(() => Inspect("cygnet"), FailureKind.Validation);
+        await Refused(() => Inspect("cygnet-com"), FailureKind.Validation);
         await Refused(() => Inspect(revision: 3), FailureKind.Conflict);
         Check(gateway.ListCalls == 1, "Invalid context reached gateway");
         await Refused(() => Inspect("", 0), FailureKind.Validation);

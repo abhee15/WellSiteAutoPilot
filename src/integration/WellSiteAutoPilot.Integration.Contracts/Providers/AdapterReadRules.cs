@@ -126,7 +126,7 @@ public static class AdapterReadRules
         capability is EngineeringDailyCapability or EngineeringWellTestCapability or EngineeringSetpointCapability or EngineeringAlarmCapability;
 
     public const string ForeSiteKey = "foresite";
-    public const string CygNetKey = "cygnet";
+    public const string CygNetKey = "cygnet-com";
     public const string CygNetResourceKind = "cygnet.facility";
     public const string SimulatorKey = "simulator";
     public const string SimulatorResourceKind = "simulator.well";

@@ -2,7 +2,7 @@
   "id": "cygnet-average-fillage-review",
   "title": "Average pump fillage review (CygNet)",
   "summary": "Averages a CygNet well's pump fillage over a recent window, leaves out zero readings from while the well was stopped, and says whether the average is normal, low or critically low. It is the history half of the speed-window fillage modules, on CygNet and advisory only: use it to prove that CygNet history reaches a module.",
-  "adapterKey": "cygnet",
+  "adapterKey": "cygnet-com",
   "category": "Rod pump surveillance",
   "tags": ["CygNet", "pump fillage", "history", "surveillance"],
   "showcases": [

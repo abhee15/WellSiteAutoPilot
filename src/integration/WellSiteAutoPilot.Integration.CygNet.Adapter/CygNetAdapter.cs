@@ -36,7 +36,7 @@ public static class CygNetAdapter
             .Select(operation => operation.Limits.TimeoutSeconds!.Value).DefaultIfEmpty(ReadTimeoutSeconds).Max());
 
     public static AdapterDescriptor Descriptor { get; } = new(
-        Key, "CygNet",
+        Key, "CygNet COM",
         "Facilities held in one CygNet facility service. The Integration Gateway reads CygNet as the Windows account it runs as, " +
         "so that account needs a CygNet licence and access to the domain.",
         1,

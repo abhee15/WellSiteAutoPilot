@@ -24,7 +24,7 @@ read = {"assetExternalId": "101", "quantity": "PumpFillage", "startUtc": "2026-1
         "endUtc": "2026-11-01T01:00:00-06:00", "maximumSamples": 1}
 request = {"connectionId": "88888888-8888-4888-8888-888888888881", "connectionRevision": 1,
            "settings": {"baseUrl": "http://127.0.0.1:5091/foresite"}, "read": read}
-for adapter in ("foresite", "cygnet"):
+for adapter in ("foresite", "cygnet-com"):
     call(adapter, request, caller=None, status=401)
     call(adapter, request, caller="worker", status=403)
 call("unknown", request, status=404)
@@ -60,7 +60,7 @@ assert [(x["value"], x["unit"], x["quality"]) for x in stroke_series["samples"]]
     (10.3, "SPM", "Unknown"), (11.4, "SPM", "Unknown")], stroke_series
 cygnet = request | {"settings": {"domain": "1", "siteService": "SITE.UIS"},
                     "read": read | {"assetExternalId": "SITE.UIS::WELL_005"}}
-call("cygnet", cygnet, status=503)
+call("cygnet-com", cygnet, status=503)
 # Scope and bound checks for CygNet history need a live backend and are covered by the CygNet adapter tests.
 print("Gateway bounded history: server/worker/anonymous authorization, explicit provider, scope, UTC/DST, units, quality, truncation and bounds passed (Provider Simulator source; CygNet unavailable without a CygNet build).")
 
@@ -73,7 +73,7 @@ for caller, status in [(None, 401), ("worker", 403), ("server", 200)]:
         assert result["details"]["classificationCode"] == "1" and result["details"]["facilityId"] == "7", result
         assert result["sourceChangedAtUtc"] is None and result["retrievedAtUtc"], result
         assert "settings" not in result and "quality" not in result, result
-call("cygnet", configuration, status=404, operation="configuration")
+call("cygnet-com", configuration, status=404, operation="configuration")
 call("foresite", configuration | {"connectionId": "00000000-0000-0000-0000-000000000000"}, status=503, operation="configuration")
 call("foresite", configuration | {"read": {"assetExternalId": "999"}}, status=503, operation="configuration")
 print("Gateway configuration: explicit provider, server-only authorization, typed projection and source/retrieval semantics passed (synthetic source).")
@@ -86,7 +86,7 @@ def latest_test(well):
 call("foresite", latest_test("101"), caller=None, status=401, operation=test_path)
 call("foresite", latest_test("101"), caller="worker", status=403, operation=test_path)
 call("petrovisor", latest_test("101"), status=404, operation=test_path)
-call("cygnet", latest_test("101"), status=404, operation=test_path)
+call("cygnet-com", latest_test("101"), status=404, operation=test_path)
 call("foresite", latest_test("101") | {"externalId": "102"}, status=400, operation=test_path)
 rrl = call("foresite", latest_test("101"), operation=test_path)
 assert rrl["assetExternalId"] == "101" and rrl["test"]["id"] == "8101", rrl
@@ -123,7 +123,7 @@ daily_read = {"assetExternalId": "101", "startUtc": "2026-10-31T19:00:00-05:00",
 daily = registered | {"input": daily_read}
 call("foresite", daily, caller=None, status=401, operation=daily_path)
 call("foresite", daily, caller="worker", status=403, operation=daily_path)
-call("cygnet", daily, status=404, operation=daily_path)
+call("cygnet-com", daily, status=404, operation=daily_path)
 call("foresite", daily | {"externalId": "102"}, status=400, operation=daily_path)
 call("foresite", daily | {"contractVersion": "2.0"}, status=409, operation=daily_path)
 for invalid in ({"startUtc": "2026-11-01T00:00:00"}, {"startUtc": "2026-11-01T00:00:00.001Z"},
@@ -178,7 +178,7 @@ def alarms_for(well):
 
 call("foresite", alarms_for("101"), caller=None, status=401, operation=alarms_path)
 call("foresite", alarms_for("101"), caller="worker", status=403, operation=alarms_path)
-call("cygnet", alarms_for("101"), status=404, operation=alarms_path)
+call("cygnet-com", alarms_for("101"), status=404, operation=alarms_path)
 call("foresite", alarms_for("101") | {"contractVersion": "2.0"}, status=409, operation=alarms_path)
 call("foresite", alarms_for("101") | {"externalId": "102"}, status=400, operation=alarms_path)
 call("foresite", alarms_for("bad-id"), status=400, operation=alarms_path)
@@ -207,7 +207,7 @@ def setpoints_for(well):
 
 call("foresite", setpoints_for("101"), caller=None, status=401, operation=saved_path)
 call("foresite", setpoints_for("101"), caller="worker", status=403, operation=saved_path)
-call("cygnet", setpoints_for("101"), status=404, operation=saved_path)
+call("cygnet-com", setpoints_for("101"), status=404, operation=saved_path)
 call("foresite", setpoints_for("101") | {"externalId": "102"}, status=400, operation=saved_path)
 call("foresite", setpoints_for("101") | {"contractVersion": "2.0"}, status=409, operation=saved_path)
 call("foresite", setpoints_for("bad-id"), status=400, operation=saved_path)

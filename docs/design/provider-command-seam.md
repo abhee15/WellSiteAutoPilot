@@ -28,7 +28,7 @@ supported interfaces, and record anything missing as an explicit integration gap
 | Operator tools | `POST /control/actions/{id}/verify` and `/resolve` (attestation with a required note), now with a web panel. |
 | Sinks | `SimulatedControlCommandSink` (with fault and readback behaviours for tests) and `GatewayControlCommandSink` (Server; one non-retried call to the Gateway per command, closed answers only). `SetPolicyAsync` accepts the Provider sink only for adapters in `Control:Providers:AllowedAdapters` (default: the simulator). |
 | Provider contracts | `ICommandProvider`, `IVerificationProvider`, `ProviderCommandRequest/Result`, `ProviderVerificationRequest/Result`, and capability kinds `Command` and `Verification` exist in `Integration.Contracts` but no adapter implements them. |
-| Gateway | Callers `server` and `worker`; read routes per adapter (`/adapters/cygnet/current`, `/adapters/foresite/current`), all server-only except worker current-data reads. No command route. |
+| Gateway | Callers `server` and `worker`; read routes per adapter (`/adapters/cygnet-com/current`, `/adapters/foresite/current`), all server-only except worker current-data reads. No command route. |
 | Simulator | `ProviderSimulator` is exercised through the Gateway in CI ("Provider simulator through Gateway"). It has no command surface. |
 
 Two gaps in the existing flow matter once a sink is real. Both are things a simulator hides:

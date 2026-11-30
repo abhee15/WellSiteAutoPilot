@@ -29,8 +29,8 @@ internal static class HistoryChecks
         var unconfigured = new CygNetHistoricalDataProvider(new CygNetUnconfiguredClient(), connection);
         try { await unconfigured.ReadHistoryAsync(request); throw new InvalidOperationException("Unsupported backend fell back."); }
         catch (WellSiteAutoPilotException error) when (error.Code == "CYGNET_HISTORY_UNSUPPORTED") { }
-        Check(new AdapterCatalog(client).Find("cygnet")!.ReadOperations().Any(o => o.Capability == ProviderCapabilityKind.HistoricalData) &&
-            !new AdapterCatalog(new CygNetUnconfiguredClient()).Find("cygnet")!.ReadOperations().Any(o => o.Capability == ProviderCapabilityKind.HistoricalData),
+        Check(new AdapterCatalog(client).Find("cygnet-com")!.ReadOperations().Any(o => o.Capability == ProviderCapabilityKind.HistoricalData) &&
+            !new AdapterCatalog(new CygNetUnconfiguredClient()).Find("cygnet-com")!.ReadOperations().Any(o => o.Capability == ProviderCapabilityKind.HistoricalData),
             "History metadata does not follow installed backend support.");
         var malformed = new CygNetHistoricalDataProvider(new Fixture(result with { Samples = result.Samples.Reverse().ToArray() }), connection);
         try { await malformed.ReadHistoryAsync(request); throw new InvalidOperationException("Unsorted provider samples accepted."); }
