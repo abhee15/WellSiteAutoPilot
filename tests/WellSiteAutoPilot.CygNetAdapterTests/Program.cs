@@ -193,19 +193,25 @@ Expect(Throws(() => CygNetValues.ParseNumber("65535", "RRLSTKYEST")).Code == Cyg
 await ExpectCode(CygNetValues.NoValueCode, () => CygNetAdapter.ReadCurrentAsync(sim, connection, "CYG_DEMO.UIS::WELL_006", "PumpFillage"));
 
 // (2) Freshness diagnostics in the test and discovery results
-var fresh = await CygNetAdapter.CheckAsync(sim, connection, Account, clock, CancellationToken.None);
+var fresh = await CygNetAdapter.CheckAsync(sim, connection, Account, clock, null, CancellationToken.None);
 Expect(fresh.Outcome == AdapterTestOutcomes.Healthy && fresh.Message.Contains("Sampled 3 facility", StringComparison.Ordinal) &&
        fresh.Message.Contains("PumpFillage 5 s to 10 min old", StringComparison.Ordinal) && !fresh.Message.Contains("maximum data age", StringComparison.Ordinal),
     "fresh data reports its age and needs no advice: " + fresh.Message);
 var staleSim = new StubCygNetClient(clock, StubCygNetProfile.DemoStale);
-var old = await CygNetAdapter.CheckAsync(staleSim, connection, Account, clock, CancellationToken.None);
+var old = await CygNetAdapter.CheckAsync(staleSim, connection, Account, clock, null, CancellationToken.None);
 Expect(old.Outcome == AdapterTestOutcomes.Healthy && old.Message.Contains("6.0 years old", StringComparison.Ordinal) &&
        old.Message.Contains("maximum data age must be at least", StringComparison.Ordinal), "stale data is reported with guidance: " + old.Message);
-var found = await CygNetAdapter.DiscoverAsync(staleSim, connection, Account, clock, CancellationToken.None);
+var found = await CygNetAdapter.DiscoverAsync(staleSim, connection, Account, clock, null, CancellationToken.None);
 Expect(found.Complete && found.UnavailableFields is { Count: 0 } && found.Warnings.Any(w => w.StartsWith("Data freshness.", StringComparison.Ordinal)),
     "discovery stays complete and carries the freshness note without marking facts unavailable");
+var surprise = new InvalidOperationException("unexpected");
+var logged = new List<Exception>();
+var surprised = await CygNetAdapter.CheckAsync(new FailingClient(surprise), connection, Account, null, logged.Add, CancellationToken.None);
+var surprisedFound = await CygNetAdapter.DiscoverAsync(new FailingClient(surprise), connection, Account, null, logged.Add, CancellationToken.None);
+Expect(surprised.Outcome == AdapterTestOutcomes.NeedsAttention && !surprisedFound.Complete && logged.Count == 2 && logged.All(e => ReferenceEquals(e, surprise)),
+    "an unexpected failure is reported to the log hook and the caller still gets a result");
 Expect(CygNetFreshness.Pick(["A", "B", "C", "D", "E"]).SequenceEqual(["A", "C", "E"]) && CygNetFreshness.Pick(["A", "B"]).Count == 2, "samples are spread over the list");
-var noValue = await CygNetAdapter.CheckAsync(sim, connection with { FacilityFilter = "WELL_006" }, Account, clock, CancellationToken.None);
+var noValue = await CygNetAdapter.CheckAsync(sim, connection with { FacilityFilter = "WELL_006" }, Account, clock, null, CancellationToken.None);
 Expect(noValue.Outcome == AdapterTestOutcomes.Healthy && noValue.Message.Contains("no value yet", StringComparison.Ordinal), "points without values are reported, not fatal");
 Expect(CygNetValues.FormatAge(TimeSpan.FromSeconds(45)) == "45 s" && CygNetValues.FormatAge(TimeSpan.FromMinutes(16)) == "16 min" &&
        CygNetValues.FormatAge(TimeSpan.FromDays(3)) == "3 days", "ages are short");
@@ -224,13 +230,13 @@ Expect(CygNetAdapter.MapFacilities(connection with { Domain = 1 }, new CygNetFac
 
 // (4) Point mapping validation through the connection test
 var wrongMap = connection with { PointMap = new Dictionary<string, CygNetPointMapping> { ["MotorAmps"] = new("NOSUCH", "A") } };
-var mapCheck = await CygNetAdapter.CheckAsync(new MissingPointClient(sim, "MotorAmps"), wrongMap, Account, clock, CancellationToken.None);
+var mapCheck = await CygNetAdapter.CheckAsync(new MissingPointClient(sim, "MotorAmps"), wrongMap, Account, clock, null, CancellationToken.None);
 Expect(mapCheck.Outcome == AdapterTestOutcomes.NeedsAttention && mapCheck.Message.Contains("point mapping names points that were not found", StringComparison.Ordinal) &&
        mapCheck.Message.Contains("MotorAmps", StringComparison.Ordinal), "a mapped point that exists nowhere needs attention: " + mapCheck.Message);
-var defaultGap = await CygNetAdapter.CheckAsync(new MissingPointClient(sim, "MotorAmps"), connection, Account, clock, CancellationToken.None);
+var defaultGap = await CygNetAdapter.CheckAsync(new MissingPointClient(sim, "MotorAmps"), connection, Account, clock, null, CancellationToken.None);
 Expect(defaultGap.Outcome == AdapterTestOutcomes.Healthy && defaultGap.Message.Contains("MotorAmps point not found", StringComparison.Ordinal),
     "a default point missing on the sample is reported but not an error");
-var unmappedCheck = await CygNetAdapter.CheckAsync(new UnmappedClient(sim, "MotorAmps"), connection, Account, clock, CancellationToken.None);
+var unmappedCheck = await CygNetAdapter.CheckAsync(new UnmappedClient(sim, "MotorAmps"), connection, Account, clock, null, CancellationToken.None);
 Expect(unmappedCheck.Message.Contains("other quantities have no point mapped", StringComparison.Ordinal), "unmapped quantities are summarised: " + unmappedCheck.Message);
 
 // (5) Bounded calls: a hung CygNet holds a few slots, then calls fail fast

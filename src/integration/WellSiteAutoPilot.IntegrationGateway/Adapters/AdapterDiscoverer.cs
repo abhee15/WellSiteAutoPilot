@@ -7,10 +7,15 @@ using WellSiteAutoPilot.Integration.PetroVisor;
 namespace WellSiteAutoPilot.IntegrationGateway.Adapters;
 
 /// <summary>Lists what an adapter's system holds. One branch per adapter that can discover, next to its descriptor.</summary>
-public sealed class AdapterDiscoverer(IHttpClientFactory clients, IPetroVisorSessionFactory petroVisorSessions, ICygNetClient cygNet)
+public sealed partial class AdapterDiscoverer(
+    IHttpClientFactory clients, IPetroVisorSessionFactory petroVisorSessions, ICygNetClient cygNet,
+    ILogger<AdapterDiscoverer>? log = null)
 {
     /// <summary>ForeSite returns every well in one response and can be slow, so discovery gets more time than a test.</summary>
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(120);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "CygNet discovery failed unexpectedly.")]
+    private static partial void LogDiscoveryFailed(ILogger logger, Exception exception);
 
     public async Task<DiscoveryResult> DiscoverAsync(
         AdapterDescriptor descriptor, IReadOnlyDictionary<string, string?> settings, CancellationToken cancellationToken)
@@ -33,7 +38,8 @@ public sealed class AdapterDiscoverer(IHttpClientFactory clients, IPetroVisorSes
             var connection = CygNetAdapter.ReadConnection(settings, out var problem);
             return connection is null
                 ? new(false, [], [problem!], actingAs)
-                : await CygNetAdapter.DiscoverAsync(cygNet, connection, actingAs, timeout.Token);
+                : await CygNetAdapter.DiscoverAsync(cygNet, connection, actingAs, null,
+                    exception => { if (log is not null) LogDiscoveryFailed(log, exception); }, timeout.Token);
         }
         if (descriptor.Key == PetroVisorAdapter.Key)
         {

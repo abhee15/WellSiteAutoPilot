@@ -6,7 +6,9 @@ using WellSiteAutoPilot.Integration.PetroVisor;
 namespace WellSiteAutoPilot.IntegrationGateway.Adapters;
 
 /// <summary>Tries a connection's settings against the outside system. One branch per adapter, kept next to its descriptor.</summary>
-public sealed class AdapterConnectionTester(IHttpClientFactory clients, IPetroVisorSessionFactory petroVisorSessions, ICygNetClient cygNet)
+public sealed partial class AdapterConnectionTester(
+    IHttpClientFactory clients, IPetroVisorSessionFactory petroVisorSessions, ICygNetClient cygNet,
+    ILogger<AdapterConnectionTester>? log = null)
 {
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
@@ -85,12 +87,19 @@ public sealed class AdapterConnectionTester(IHttpClientFactory clients, IPetroVi
         if (connection is null) return new(AdapterTestOutcomes.NeedsAttention, problem!, actingAs);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(Timeout);
-        try { return await CygNetAdapter.CheckAsync(cygNet, connection, actingAs, timeout.Token); }
+        try
+        {
+            return await CygNetAdapter.CheckAsync(cygNet, connection, actingAs, null,
+                exception => { if (log is not null) LogTestFailed(log, exception); }, timeout.Token);
+        }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             return new(AdapterTestOutcomes.Unreachable, new CygNetConnectionException(connection.Domain).Message, actingAs);
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "CygNet connection test failed unexpectedly.")]
+    private static partial void LogTestFailed(ILogger logger, Exception exception);
 
     public const string WindowsClientName = "adapter-test-windows";
 
