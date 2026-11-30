@@ -204,7 +204,10 @@ export function App() {
       {nav.narrow && (
         <NavigationBar buttonRef={menuButtonRef} open={drawerOpen} controls="app-navigation" onShow={showDrawer} />
       )}
-      {drawerOpen && <div className="nav-scrim" onClick={closeDrawer} />}
+      {/* A pointer shortcut only: the keyboard closes the drawer with Escape or its close button. */}
+      {drawerOpen && <div className="nav-scrim" aria-hidden="true" onClick={closeDrawer} />}
+      {/* Delegated: the links inside are keyboard operable, and activating one raises this click. */}
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions */}
       <aside className="navigation" id="app-navigation" ref={drawerRef} hidden={nav.narrow && !drawerOpen}
         onClick={event => followLink(event.target)}>
         <div className="product-mark">

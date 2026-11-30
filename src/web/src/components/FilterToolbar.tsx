@@ -41,6 +41,14 @@ export function FilterToolbar({ label, search, children, chips = [], isFiltered 
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const root = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (!sticky || !open) return;
+    // Only the toolbar's own pane moves. Tall filter and saved-view forms stay reachable in normal flow,
+    // without adding another scroll region or moving the selected Asset details.
+    const pane = root.current?.parentElement;
+    if (pane && pane.scrollHeight > pane.clientHeight) pane.scrollTop = 0;
+  }, [sticky, open]);
+
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
@@ -52,14 +60,6 @@ export function FilterToolbar({ label, search, children, chips = [], isFiltered 
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [open]);
-
-  useLayoutEffect(() => {
-    if (!sticky || !open) return;
-    // Only the toolbar's own pane moves. Tall filter and saved-view forms stay reachable in normal flow,
-    // without adding another scroll region or moving the selected Asset details.
-    const pane = root.current?.parentElement;
-    if (pane && pane.scrollHeight > pane.clientHeight) pane.scrollTop = 0;
-  }, [sticky, open]);
 
   const body = <>
     <div className="filter-toolbar-row">

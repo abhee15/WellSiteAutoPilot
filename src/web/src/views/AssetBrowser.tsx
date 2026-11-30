@@ -173,6 +173,8 @@ export function AssetBrowser({
         const key = ownerKey(owner.connectionId);
         const open = expanded.has(key);
         return (
+          // A Connection heading opens and closes but is never selected, so it states no selected state.
+          // eslint-disable-next-line jsx-a11y/role-has-required-aria-props
           <li key={key} role="treeitem" aria-expanded={open}>
             <AssetOwnerRow owner={owner} expanded={open} canOpenConnection={canOpenConnection}
               onToggle={() => toggle(key)} />

@@ -25,7 +25,10 @@ Status: in progress. This records the design decisions so each pull request can 
 2. Done: `styles.css` is split into ordered partials with identical built output.
 3. Done: Dark and High contrast palettes with the Appearance control in the account menu.
 4. Done: forced-colors support with an emulated browser check.
-5. Stricter accessibility and React lint rules.
+5. Done: `jsx-a11y` recommended rules and the `react-hooks` 7 recommended rules. Three hook rules stay off until
+   the code they flag is reworked, one change per rule: `set-state-in-effect` (38 places, mostly loading state),
+   `refs` (12) and `purity` (10, mostly "now" read while rendering relative times). An inline disable states its
+   reason beside it.
 6. Browser security headers on the server, and automated dependency update proposals.
 
 ## Traps found in review

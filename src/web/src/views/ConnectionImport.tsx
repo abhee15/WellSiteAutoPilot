@@ -174,7 +174,7 @@ function ImportReview({ preview, label, busy, disabled, confirming, onConfirm, o
   preview: ImportPreview; label: (key: string) => string; busy: 'review' | 'import' | null; disabled: boolean; confirming: boolean;
   onConfirm: () => void; onCancel: () => void; onApply: () => void;
 }) {
-  const budget = { left: renderBudget };
+  const shownGroups = firstGroups(preview.groups, renderBudget);
   return (
     <div className="connection-review" aria-label={t('connections.importReviewLabel')} role="group">
       <Notice>
@@ -188,7 +188,7 @@ function ImportReview({ preview, label, busy, disabled, confirming, onConfirm, o
       {preview.warnings.map(warning => <Notice key={warning} tone="warning">{warning}</Notice>)}
       {preview.conflicts.map(conflict => <Notice key={conflict} tone="error">{conflict}</Notice>)}
       {preview.actingAs && <p className="connection-help">{t('connections.findActingAs', { account: preview.actingAs })}</p>}
-      {preview.groups.length > 0 && <ul className="connection-tree">{preview.groups.map(group => <GroupNode key={group.key ?? group.name} group={group} budget={budget} />)}</ul>}
+      {preview.groups.length > 0 && <ul className="connection-tree">{shownGroups.map(group => <GroupNode key={group.key ?? group.name} group={group} />)}</ul>}
       {preview.rootObjectCount > 0 && <p className="connection-help">{t('connections.importRoot', { count: preview.rootObjectCount })}</p>}
       {preview.objectCount === 0 && !preview.adoptingHierarchy
         ? <p className="empty-state">{t('connections.importNothing')}</p>
@@ -206,16 +206,31 @@ function ImportReview({ preview, label, busy, disabled, confirming, onConfirm, o
   );
 }
 
-function GroupNode({ group, budget }: { group: ImportGroup; budget: { left: number } }) {
-  if (budget.left <= 0) return null;
-  budget.left -= 1;
+type ShownGroup = Omit<ImportGroup, 'children'> & { children: ShownGroup[] };
+
+/** The first `limit` groups in reading order (a parent before its children), so a very large preview stays usable. */
+function firstGroups(groups: readonly ImportGroup[], limit: number): ShownGroup[] {
+  let left = limit;
+  const take = (level: readonly ImportGroup[]): ShownGroup[] => {
+    const shown: ShownGroup[] = [];
+    for (const group of level) {
+      if (left <= 0) break;
+      left -= 1;
+      shown.push({ ...group, children: take(group.children) });
+    }
+    return shown;
+  };
+  return take(groups);
+}
+
+function GroupNode({ group }: { group: ShownGroup }) {
   return (
     <li>
       <span>{group.name}{group.isFallback ? ` (${t('connections.importFallbackTag')})` : ''}</span>
       {group.sourceIdentity && <small className="connection-help"> · {t('inventory.sourceId', { id: group.sourceIdentity })}</small>}
       {' '}<small>{t('connections.importGroupCount', { count: group.objectCount })}</small>
       {group.sampleNames.length > 0 && <small className="connection-help"> — {group.sampleNames.join(', ')}</small>}
-      {group.children.length > 0 && <ul>{group.children.map(child => <GroupNode key={child.key ?? child.name} group={child} budget={budget} />)}</ul>}
+      {group.children.length > 0 && <ul>{group.children.map(child => <GroupNode key={child.key ?? child.name} group={child} />)}</ul>}
     </li>
   );
 }

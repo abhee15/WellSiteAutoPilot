@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { useState } from 'react';
+import { StrictMode, useState } from 'react';
 import userEvent from '@testing-library/user-event';
 import { ConnectionInventory } from '../../src/views/ConnectionInventory';
 import { ConnectionImport } from '../../src/views/ConnectionImport';
@@ -203,3 +203,17 @@ it('distinguishes same-named preview groups with their source identities', async
   expect(within(review).getByText(/Source ID: 101/)).toBeTruthy();
   expect(within(review).getByText(/Source ID: 202/)).toBeTruthy();
 });
+
+it('shows the first 400 preview groups in reading order, even when React renders twice', async () => {
+  const group = (name: string, children: api.ImportGroup[] = []): api.ImportGroup => (
+    { name, sourceIdentity: null, key: name, isFallback: false, objectCount: 1, sampleNames: [], children });
+  vi.mocked(api.previewImport).mockResolvedValue({ ...preview, groups: [
+    group('Parent', Array.from({ length: 398 }, (_, index) => group(`Child ${index + 1}`))),
+    group('Next'), group('Beyond')] });
+  render(<StrictMode><Workflow /></StrictMode>);
+  await userEvent.click(screen.getByRole('button', { name: 'Review import' }));
+  const review = await screen.findByLabelText('Import review');
+  expect(review.querySelectorAll('.connection-tree li')).toHaveLength(400);
+  expect(within(review).getByText('Next')).toBeTruthy();
+  expect(within(review).queryByText('Beyond')).toBeNull();
+}, 15000);
