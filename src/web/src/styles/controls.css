@@ -1,0 +1,177 @@
+/* Button primitives. Buttons without a class use the secondary look (zero specificity, so every
+   classed button keeps its own style); .primary-button is the one accent action in a view. */
+:where(button:not([class])),
+.secondary-button {
+  border: var(--border-width-thin) solid var(--color-border-control);
+  background: var(--color-surface-input);
+  color: var(--color-text-control);
+  border-radius: var(--radius-6);
+  padding: var(--space-6) var(--space-14);
+  min-height: var(--size-control);
+  font-size: var(--font-size-body-small);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+:where(button:not([class])):hover:not(:disabled),
+.secondary-button:hover:not(:disabled) {
+  background: var(--color-surface-secondary-hover);
+}
+
+.primary-button {
+  border: var(--border-width-thin) solid var(--color-surface-accent);
+  background: var(--color-surface-accent);
+  color: var(--color-text-on-accent);
+  border-radius: var(--radius-6);
+  padding: var(--space-6) var(--space-14);
+  min-height: var(--size-control);
+  font-size: var(--font-size-body-small);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+.primary-button:hover:not(:disabled) {
+  background: var(--color-surface-accent-hover);
+  border-color: var(--color-surface-accent-hover);
+}
+
+.panel > .primary-button {
+  margin: var(--space-12) var(--space-18) 0;
+}
+
+.summary-grid {
+  display: grid;
+  /* As many equal cards per row as fit, so four cards never leave one stranded on a second row. */
+  grid-template-columns: repeat(auto-fit, minmax(var(--layout-card-min), 1fr));
+  gap: var(--space-12);
+  margin-bottom: var(--space-18);
+}
+
+.panel {
+  border: var(--border-width-thin) solid var(--color-border-subtle);
+  background: var(--color-surface-panel);
+  border-radius: var(--radius-8);
+}
+
+.health-row small {
+  color: var(--color-text-muted);
+}
+
+.panel {
+  margin-bottom: var(--space-18);
+  overflow: hidden;
+}
+
+.panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-16);
+  padding: var(--space-16) var(--space-panel-inline);
+  border-bottom: var(--border-width-thin) solid var(--color-border-subtle);
+}
+
+.panel-header :is(h2, h3) {
+  margin: 0;
+  font-size: var(--font-size-body);
+}
+.panel-header h2 {
+  font-size: var(--font-size-section-heading);
+  font-weight: var(--font-weight-medium);
+}
+.panel-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-10);
+  min-width: 0;
+  margin-inline-start: auto;
+}
+
+.record-count {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-label);
+}
+
+.data-view-controls {
+  padding: var(--space-12) var(--space-18);
+  border-bottom: var(--border-width-thin) solid var(--color-border-subtle);
+}
+
+.data-saved-view-fields {
+  display: grid;
+  grid-template-columns: minmax(var(--layout-field-narrow), 1.2fr) minmax(var(--layout-field-narrow), 1.2fr) repeat(
+      2,
+      auto
+    );
+  gap: var(--space-12);
+  align-items: end;
+  margin-top: var(--space-12);
+}
+
+.data-view-controls label {
+  display: grid;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.data-view-controls label span {
+  color: var(--color-text-subtle);
+  font-size: var(--font-size-tag);
+}
+
+.data-view-controls input,
+.data-view-controls select,
+.data-view-controls button {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--size-control);
+  padding: var(--space-8) var(--space-10);
+  border: var(--border-width-thin) solid var(--color-border-control);
+  border-radius: var(--radius-6);
+  background: var(--color-surface-input);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--font-size-body-small);
+}
+
+.data-view-controls button {
+  cursor: pointer;
+  font-weight: var(--font-weight-medium);
+}
+
+.data-view-controls button:hover:not(:disabled) {
+  background: var(--color-surface-control-hover);
+}
+
+.data-view-controls button:disabled,
+.data-view-controls select:disabled,
+.data-view-controls input:disabled {
+  cursor: not-allowed;
+  opacity: var(--opacity-disabled);
+}
+
+.data-view-note,
+.data-view-notice {
+  margin: var(--space-10) 0 0;
+  color: var(--color-text-subtle);
+  font-size: var(--font-size-tag);
+}
+
+.data-view-notice {
+  color: var(--color-text-warning);
+}
+
+@media (width <= 68.75em) {
+  .data-saved-view-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (width <= 40em) {
+  .data-saved-view-fields {
+    grid-template-columns: 1fr;
+  }
+}

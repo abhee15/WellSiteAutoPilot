@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { isStylePart, oneLine, readStylesheet } from './lib/stylesheet.mjs';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -15,8 +16,9 @@ function walk(dir) {
     return statSync(path).isDirectory() ? (name === 'generated' ? [] : walk(path)) : [path];
   });
 }
-const files = walk(root).filter(path => /\.(tsx|ts|css)$/.test(path));
-const source = path => readFileSync(path, 'utf8');
+// The parts of styles.css are read through it, so every check sees one sheet.
+const files = walk(root).filter(path => /\.(tsx|ts|css)$/.test(path) && !isStylePart(path));
+const source = readStylesheet;
 const rel = path => relative(root, path).replaceAll('\\', '/');
 const code = files.filter(path => /\.tsx?$/.test(path) && !path.endsWith('localization.ts'));
 
@@ -188,7 +190,7 @@ test('all page tabs and in-panel tabs have one semantic owner and one visual fou
 });
 
 test('table text starts on the same gutter as the panel headings and filters above it', () => {
-  const styles = source(join(root, 'styles.css'));
+  const styles = oneLine(source(join(root, 'styles.css')));
   assert.match(styles, /\.activity-table td:first-child \{ padding-inline-start: var\(--space-panel-inline\); \}/);
   assert.match(styles, /\.activity-table td:last-child \{ padding-inline-end: var\(--space-panel-inline\); \}/);
 });
@@ -259,7 +261,7 @@ test('no unclassed, old-style <button>: use ActionButton (or a shared class) so 
 });
 
 test('controls share one height: border-box sizing and a control line height keep inputs, selects and buttons at --size-control', () => {
-  const styles = source(join(root, 'styles.css'));
+  const styles = oneLine(source(join(root, 'styles.css')));
   assert.match(styles, /:where\(input, select, textarea, button\) \{ box-sizing: border-box; \}/);
   assert.match(styles, /:is\(input, select, textarea\)[^{]*\{ line-height: var\(--line-height-control\); \}/);
 });
@@ -393,7 +395,7 @@ test('label and value pairs share one type scale: a <dt> is never caption or tag
     }
   }
   assert.deepEqual(small, []);
-  assert.match(source(join(root, 'styles.css')), /:where\(dt\) \{ font-size: var\(--font-size-label\)/);
+  assert.match(oneLine(source(join(root, 'styles.css'))), /:where\(dt\) \{ font-size: var\(--font-size-label\)/);
 });
 
 test('a tree row keeps its count and actions on the row: only the name flexes, and the row itself never wraps', () => {
@@ -441,7 +443,7 @@ test('narrow toolbars keep the Filters button beside the search as an icon with 
 test('scroll regions contain their absolutely positioned helpers, so a long list never gives the window a scrollbar', () => {
   // `.visually-hidden` is position: absolute. With no positioned ancestor it is placed against the window, escapes every
   // overflow clip, and makes the whole document as tall as the longest list (a page-level scrollbar on Assets).
-  const styles = source(join(root, 'styles.css'));
+  const styles = oneLine(source(join(root, 'styles.css')));
   assert.match(styles, /\.page-body \{ position: relative;/);
   assert.match(source(join(root, 'views/splitLayout.css')), /\.split-panes > \.split-browse, \.split-panes > \.split-selected \{ position: relative;/);
 });

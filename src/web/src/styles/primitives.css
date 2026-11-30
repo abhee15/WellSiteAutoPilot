@@ -1,0 +1,296 @@
+/* Touch screens (industrial tablets): comfortable targets for controls. */
+@media (pointer: coarse) {
+  button,
+  select,
+  input:not([type='checkbox']):not([type='radio']),
+  .navigation nav a,
+  .user-panel-link {
+    min-height: var(--size-touch-target);
+  }
+}
+
+/* Shared control primitives. Zero specificity (:where), so any component rule still wins; they only
+   replace the browser defaults that used to show through (native boxes, small text, default-blue links). */
+:where(a) {
+  color: var(--color-text-link);
+  text-underline-offset: var(--underline-offset);
+}
+
+:where(a:hover) {
+  color: var(--color-text-selected);
+}
+
+:where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='hidden']), select, textarea) {
+  min-height: var(--size-control);
+  padding: var(--space-8) var(--space-10);
+  border: var(--border-width-thin) solid var(--color-border-control);
+  border-radius: var(--radius-6);
+  background: var(--color-surface-input);
+  color: var(--color-text-control);
+  font: inherit;
+  font-size: var(--font-size-body-small);
+}
+
+:where(textarea) {
+  min-height: var(--size-textarea-min);
+}
+
+:where(input, textarea)::placeholder {
+  color: var(--color-text-placeholder);
+  opacity: 1;
+}
+
+:where(input[type='checkbox'], input[type='radio']) {
+  accent-color: var(--color-surface-accent);
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+  margin: 0;
+  flex: none;
+}
+
+:where(input, select, textarea, button, summary, a, [tabindex]):focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+:where(input, select, textarea):disabled {
+  background: var(--color-surface-disabled);
+  color: var(--color-text-disabled);
+  cursor: not-allowed;
+}
+
+/* A disabled primary action reads as unavailable without fading to a washed-out accent. */
+.primary-button:disabled {
+  background: var(--color-surface-disabled);
+  border-color: var(--color-border-subtle);
+  color: var(--color-text-disabled);
+  opacity: 1;
+}
+
+/* Text blocks inside grid/flex forms get their spacing from the container's gap, not default paragraph margins. */
+:where(
+    .connection-form,
+    .connection-import,
+    .connection-found,
+    .connection-manage,
+    .connection-test,
+    .asset-view-editor
+  )
+  p {
+  margin: 0;
+}
+
+/* Form field captions: one size and weight above every control in the forms (filters keep their compact captions). */
+.connection-form label,
+.connection-field,
+.asset-create-form label,
+.setup-form label {
+  font-size: var(--font-size-body-small);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
+}
+/* What is typed or chosen is not a caption: it keeps the control's own weight and colour. */
+.connection-form label input,
+.connection-form label select,
+.connection-field input,
+.connection-field select,
+.asset-create-form label :is(input, select, textarea),
+.setup-form label :is(input, select, textarea) {
+  font-weight: var(--font-weight-regular);
+  color: var(--color-text-control);
+}
+
+/* A link styled as a button looks like a button: no underline, centred label, same height as real buttons. */
+a.secondary-button,
+a.primary-button {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+a.secondary-button:hover {
+  color: var(--color-text-control);
+}
+a.primary-button:hover {
+  color: var(--color-text-on-accent);
+}
+
+/* A name that opens something: link colour, no underline until hovered. */
+
+/* Visible to assistive technology only. */
+/* The header and a page's own Refresh lay out as one row of header actions. */
+.page-refresh,
+.page-header-slot {
+  display: contents;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: var(--border-width-thin);
+  height: var(--border-width-thin);
+  margin: calc(-1 * var(--border-width-thin));
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Inside the filter bars the checkbox dropdown reads like its neighbours. */
+.data-view-controls .multi-select {
+  gap: var(--space-6);
+}
+.data-view-controls .multi-select > span {
+  color: var(--color-text-subtle);
+  font-size: var(--font-size-tag);
+  font-weight: var(--font-weight-regular);
+}
+.data-view-controls .multi-select-clear {
+  width: auto;
+  min-height: var(--size-control-compact);
+}
+
+/* Status: each part sits in a card like every other page, with a heading the size of the other panels'. */
+.status-page {
+  display: grid;
+  gap: var(--space-12);
+  min-width: 0;
+}
+.status-page > section {
+  background: var(--color-surface-panel);
+  border: var(--border-width-thin) solid var(--color-border-subtle);
+  border-radius: var(--radius-8);
+  padding: var(--space-16) var(--space-18);
+}
+.status-page > section > h2 {
+  margin: 0 0 var(--space-8);
+  font-size: var(--font-size-body);
+}
+.health-row-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-12);
+}
+.status-page > section,
+.health-row > div {
+  min-width: 0;
+}
+
+/* The filter bar's generic label, text and input rules must not reach into the checkbox menu. */
+.data-view-controls .multi-select-menu label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+.data-view-controls .multi-select-menu label span {
+  color: var(--color-text-control);
+  font-size: var(--font-size-body-small);
+}
+.data-view-controls .multi-select-menu input[type='checkbox'] {
+  flex: none;
+  width: var(--size-icon);
+  height: var(--size-icon);
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+}
+
+/* Native dropdowns get the same chevron as every other dropdown, not the browser's small one. */
+select:not([multiple], [size]) {
+  appearance: none;
+  background-image: var(--icon-chevron-down);
+  background-repeat: no-repeat;
+  background-position: right var(--space-10) center;
+  background-size: var(--size-icon);
+  padding-inline-end: var(--space-28);
+}
+
+.chevron-mark {
+  flex: none;
+}
+.asset-tree-count .chevron-mark {
+  color: var(--color-text-subtle);
+}
+
+/* Heading scale (zero specificity, so a component can still set its own): page title 32/700 above; panel and detail
+   titles are body size bold; sub-sections inside a detail are body-small bold. The browser default (1.17em) is never used. */
+:where(h3) {
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-medium);
+}
+:where(h4) {
+  font-size: var(--font-size-body-small);
+  font-weight: var(--font-weight-medium);
+}
+
+/* Type scale: three weights (Roboto ships 400, 500 and 700, so a 600 would silently render as 700). Regular for text,
+   medium for headings, controls, tabs and column headers, bold only for emphasis inside a sentence and big figures.
+   Zero specificity so a component can still choose its own. */
+:where(h1, h2, h3, h4, h5, h6) {
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-heading);
+}
+:where(strong, b) {
+  font-weight: var(--font-weight-bold);
+}
+:where(small) {
+  font-size: var(--font-size-caption);
+}
+/* Label and value pairs (<dt>/<dd>) read the same everywhere: the label is the label size in the quiet detail colour,
+   the value is body text. A label is never caption-sized: at 12px it is hard to read beside a 16px value. */
+:where(dt) {
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-regular);
+  color: var(--color-text-detail-label);
+}
+:where(dd) {
+  font-size: var(--font-size-body);
+}
+.primary-button,
+.secondary-button,
+.quiet-button {
+  font-weight: var(--font-weight-medium);
+}
+.activity-table td strong {
+  font-weight: var(--font-weight-medium);
+}
+.activity-table td .activity-sentence strong,
+.activity-detail h3 strong {
+  font-weight: var(--font-weight-bold);
+}
+/* Disclosures ("Filters and saved views") and the side navigation read at the control size, like the content they sit beside. */
+:where(summary) {
+  font-size: var(--font-size-body-small);
+}
+.navigation nav a {
+  font-size: var(--font-size-body-small);
+}
+.navigation nav a.active {
+  font-weight: var(--font-weight-medium);
+}
+
+/* Controls are measured border to border, so a 36px control is 36px whatever its padding and border (filters and
+   selects were 38-42px beside 36px buttons). Zero specificity: a component can still choose its own. */
+:where(input, select, textarea, button) {
+  box-sizing: border-box;
+}
+/* A control's height is its min-height, not its text: with the roomier body line height inherited, padding plus text made
+   filter inputs 38px and selects 42px beside 36px buttons. Fields and the toolbar buttons use the tighter control line height. */
+:is(input, select, textarea):not([type='checkbox']):not([type='radio']),
+.data-view-controls button {
+  line-height: var(--line-height-control);
+}
+
+/* Several actions on one table row sit together with the same gap as other button groups. */
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+@media (width <= 26em) {
+  .summary-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

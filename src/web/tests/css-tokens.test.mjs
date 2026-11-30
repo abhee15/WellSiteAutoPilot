@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isStylePart, readStylesheet } from './lib/stylesheet.mjs';
 
 const files = [];
 const walk = dir => {
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) walk(path);
-    else if (path.endsWith('.css')) files.push(path);
+    else if (path.endsWith('.css') && !isStylePart(path)) files.push(path);
   }
 };
 walk(fileURLToPath(import.meta.resolve('../src')));
@@ -18,7 +19,7 @@ test('every CSS custom property that is used is defined by the design tokens', (
   const defined = new Set();
   const used = [];
   for (const file of files) {
-    const css = readFileSync(file, 'utf8');
+    const css = readStylesheet(file);
     for (const match of css.matchAll(/(--[\w-]+)\s*:/g)) defined.add(match[1]);
     for (const match of css.matchAll(/var\((--[\w-]+)/g)) used.push([match[1], file]);
   }
@@ -49,7 +50,7 @@ test('sizes, spacing, radii and timings come from design tokens, not raw lengths
   const offenders = [];
   for (const file of files) {
     if (file.endsWith('tokens.css')) continue;
-    const css = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/@(media|container)[^{]*/g, '');
+    const css = readStylesheet(file).replace(/\/\*[\s\S]*?\*\//g, '').replace(/@(media|container)[^{]*/g, '');
     css.split('\n').forEach((line, index) => {
       for (const match of line.matchAll(/(?<![\w.-])-?\d*\.?\d+(px|rem|em|ms|s)\b/g)) {
         offenders.push(`${file.split('/src/')[1]}:${index + 1} ${match[0]}`);
@@ -60,12 +61,12 @@ test('sizes, spacing, radii and timings come from design tokens, not raw lengths
 });
 
 test('fading, the base button reset and form captions stay on the shared primitives', () => {
-  const read = name => readFileSync(fileURLToPath(import.meta.resolve(`../src/${name}`)), 'utf8');
+  const read = name => readStylesheet(fileURLToPath(import.meta.resolve(`../src/${name}`)));
   const styles = read('styles.css');
   // A literal opacity would drift from the one disabled look (--opacity-disabled in tokens.css).
   const literal = files
     .filter(file => !file.endsWith('tokens.css'))
-    .flatMap(file => [...readFileSync(file, 'utf8').matchAll(/opacity:\s*(0?\.\d+)\s*;/g)]
+    .flatMap(file => [...readStylesheet(file).matchAll(/opacity:\s*(0?\.\d+)\s*;/g)]
       .map(match => `${file.split('/src/')[1]} opacity ${match[1]}`));
   assert.deepEqual(literal, [], 'Use var(--opacity-disabled), or add a token');
   // `button { font: inherit }` has type specificity and beats the :where() button primitive, leaving bare
@@ -99,7 +100,7 @@ test('!important is not used, except the two declarations that let an empty-stat
   // only allowed exception. A new one means the cascade is being fought: fix the selector instead.
   const found = [];
   for (const file of files) {
-    for (const match of readFileSync(file, 'utf8').matchAll(/^[^\n]*!important[^\n]*$/gm)) {
+    for (const match of readStylesheet(file).matchAll(/^[^\n]*!important[^\n]*$/gm)) {
       found.push(`${file.split(/[\\/]/).pop()}: ${match[0].trim()}`);
     }
   }
@@ -112,7 +113,7 @@ test('!important is not used, except the two declarations that let an empty-stat
 
 test('one class, one stylesheet: the health row and status page are styled only in styles.css', () => {
   // These were split, with flex-wrap and the warning/error tones living in connections.css; keep one owner.
-  const owners = file => /\.(?:health-row|health-row-end|status-page)\b/.test(readFileSync(file, 'utf8'));
+  const owners = file => /\.(?:health-row|health-row-end|status-page)\b/.test(readStylesheet(file));
   assert.deepEqual(files.filter(owners).map(file => file.split(/[\\/]/).pop()), ['styles.css']);
   assert.ok(owners.call(null, files.find(file => file.endsWith('styles.css'))), 'the owner really styles them');
 });

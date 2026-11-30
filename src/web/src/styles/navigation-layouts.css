@@ -1,0 +1,148 @@
+@media (width <= 56.25em) {
+  .summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .page-header {
+    flex-wrap: wrap;
+  }
+
+  .header-actions {
+    margin-inline-start: auto;
+  }
+}
+
+/* Icon rail: chosen with the toggle, and always used in narrow windows (see useNavCollapsed). */
+.app-shell.nav-collapsed {
+  grid-template-columns: var(--layout-nav-width-collapsed) minmax(0, 1fr);
+}
+
+.nav-collapsed .navigation {
+  padding-inline: var(--space-8);
+}
+
+.nav-collapsed .product-name,
+.nav-collapsed .nav-label,
+.nav-collapsed .nav-group-label,
+.nav-collapsed .user-label,
+.nav-collapsed .user-menu-chevron {
+  display: none;
+}
+
+.nav-collapsed .product-mark {
+  justify-content: center;
+}
+
+.nav-collapsed .navigation nav a,
+.nav-collapsed .user-menu > summary {
+  justify-content: center;
+  padding: var(--space-10) var(--space-4);
+}
+
+.nav-collapsed .user-panel {
+  position: fixed;
+  bottom: var(--space-12);
+  inset-inline-start: var(--layout-nav-panel-offset);
+  width: min(var(--layout-popover-width), calc(100vw - var(--layout-nav-panel-offset) - var(--space-18)));
+}
+
+/* Phones (see useNavigationDrawer): a bar with the Menu button, and the side panel as a drawer over the page. */
+.app-shell.nav-phone {
+  display: block;
+  /* Where headers that stick to the top of the window must stop: below the bar. */
+  --inset-sticky-top: var(--layout-nav-bar-height);
+}
+
+.nav-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-height: var(--layout-nav-bar-height);
+  padding: var(--space-6) var(--space-18);
+  border-block-end: var(--border-width-thin) solid var(--color-border-shell);
+  background: var(--color-surface-panel);
+}
+
+/* The sticky bar must not cover whatever the browser scrolls into view. */
+:root:has(.nav-phone) {
+  scroll-padding-top: var(--layout-nav-bar-height);
+}
+
+:root:has(.nav-scrim) {
+  overflow: hidden;
+}
+
+.nav-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: var(--color-surface-scrim);
+}
+
+.nav-phone .navigation {
+  position: fixed;
+  inset-inline-start: 0;
+  z-index: 31;
+  width: min(var(--layout-popover-width), calc(100vw - var(--size-touch-target)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* The whole drawer scrolls, so a short (landscape) screen is not left with a few rows between the name and account. */
+.nav-phone .navigation nav {
+  flex: 1 0 auto;
+  overflow: visible;
+}
+
+.nav-drawer-close {
+  flex: none;
+}
+
+/* .navigation sets its own display, which would otherwise override the hidden attribute. */
+.navigation[hidden] {
+  display: none;
+}
+
+/* Tablet and wider: the window itself never scrolls. The navigation and the page header stay put and the page body
+   below them is the one scroll region (master-detail pages fill it and scroll their panes instead). On phones
+   the page scrolls normally, which is what they expect. */
+@media (width >= 48em) {
+  .app-shell {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+  }
+  .content {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding-bottom: 0;
+    overflow: hidden;
+  }
+  /* position: relative makes this the containing block of the absolutely positioned helpers inside it (.visually-hidden
+     labels in long lists). Without it they are placed against the window, escape this clipping, and give the whole
+     document a scrollbar as tall as the longest list. */
+  .page-body {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    margin-inline: calc(-1 * var(--space-28));
+    padding: 0 var(--space-28) var(--space-28);
+  }
+}
+
+@media (width < 48em) {
+  .content {
+    padding: var(--space-18);
+  }
+
+  .last-updated {
+    display: none;
+  }
+}

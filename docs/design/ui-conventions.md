@@ -190,3 +190,10 @@ content of a panel, pane or detail uses `PanelLoading`; a read inside a section 
 section; append progress is small and inline. The guard rejects a default-size block spinner in any view. See also
 [initial panel loading adoption](panel-loading-adoption.md) for the reproduced gutter mismatch and rendered
 delayed-read/terminal-state checks.
+
+## Application style sheet
+
+`src/styles.css` only imports the parts under `src/styles/`, in order. Add a rule to the part it belongs to, never to
+`styles.css`, and do not reorder the imports: order settles ties, and `primitives.css` stays last. Guards read the
+parts as one sheet (`tests/lib/stylesheet.mjs`).
+
