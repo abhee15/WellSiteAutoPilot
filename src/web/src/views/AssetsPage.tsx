@@ -200,11 +200,11 @@ export function AssetsPage({
             <DataTable label={t('assetTypes.tableLabel')} stack="compact">
               <thead>
                 <tr>
-                  <th>{t('assetTypes.colDisplayName')}</th>
-                  <th>{t('assetTypes.colKey')}</th>
-                  <th>{t('assets.typeCount')}</th>
-                  <th className="run-col-secondary">{t('assetTypes.colSchemaVersion')}</th>
-                  <th>{t('assetTypes.colStatus')}</th>
+                  <th scope="col">{t('assetTypes.colDisplayName')}</th>
+                  <th scope="col">{t('assetTypes.colKey')}</th>
+                  <th scope="col">{t('assets.typeCount')}</th>
+                  <th scope="col" className="run-col-secondary">{t('assetTypes.colSchemaVersion')}</th>
+                  <th scope="col">{t('assetTypes.colStatus')}</th>
                 </tr>
               </thead>
               <tbody>

@@ -71,8 +71,8 @@ export function AssetTypeDetail({ type, count, countKnown = true, canHide = fals
         {fields.length === 0 ? <p className="asset-type-meta">{t('assetTypes.noFields')}</p> : (
           <DataTable label={t('assetTypes.fields')}>
             <thead><tr>
-              <th>{t('assetTypes.fieldName')}</th><th>{t('assetTypes.fieldType')}</th>
-              <th>{t('assetTypes.fieldRule')}</th><th>{t('assetTypes.required')}</th>
+              <th scope="col">{t('assetTypes.fieldName')}</th><th scope="col">{t('assetTypes.fieldType')}</th>
+              <th scope="col">{t('assetTypes.fieldRule')}</th><th scope="col">{t('assetTypes.required')}</th>
             </tr></thead>
             <tbody>
               {fields.map(field => (
