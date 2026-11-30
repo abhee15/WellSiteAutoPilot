@@ -208,6 +208,12 @@ v1.MapPost(
     .Produces<DiscoveryResult>(StatusCodes.Status200OK)
     .Produces(StatusCodes.Status404NotFound);
 
+// Domains this server's CygNet client already knows, so a connection can offer them instead of asking for a number.
+v1.MapGet("/adapters/cygnet-com/host-domains",
+    () => Results.Ok(WellSiteAutoPilot.Integration.CygNet.CygNetRegistryDomains.Read()))
+    .WithName("ListCygNetHostDomains")
+    .RequireAuthorization(ServiceCaller.ServerPolicy)
+    .Produces<IReadOnlyList<WellSiteAutoPilot.Integration.CygNet.Adapter.CygNetHostDomain>>(StatusCodes.Status200OK);
 // Control commands. Server caller only: a worker, and therefore any module, can never reach these routes.
 // Only the simulator carries commands; every other adapter answers 404 until its owner supplies a behaviour sheet.
 v1.MapPost(

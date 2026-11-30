@@ -1,4 +1,4 @@
-﻿using WellSiteAutoPilot.Failures;
+using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
 using WellSiteAutoPilot.Integration.CygNet;
 using WellSiteAutoPilot.Integration.CygNet.Adapter;
@@ -15,6 +15,7 @@ if (args.Length > 0)
 
 await AlarmProbeChecks.RejectInvalidScopeAsync();
 HistoryValueChecks.Run();
+HostDomainChecks.Run();
 await HistoryChecks.RunAsync();
 await PointCatalogChecks.RunAsync();
 await GenericReadRouteChecks.RunAsync();
