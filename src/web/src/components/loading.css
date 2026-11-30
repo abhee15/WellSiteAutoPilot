@@ -73,3 +73,15 @@
 @media (prefers-reduced-motion: reduce) {
   .loading-spinner, .loading-skeleton-row { animation: none; }
 }
+
+/* Forced colors drop gradients, which are all the spinner and placeholder rows are made of. */
+@media (forced-colors: active) {
+  .loading-spinner {
+    forced-color-adjust: none;
+    background: conic-gradient(from 0deg, transparent 0%, CanvasText 100%), linear-gradient(GrayText, GrayText);
+  }
+
+  .loading-skeleton-row {
+    background: GrayText;
+  }
+}

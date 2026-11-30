@@ -68,6 +68,33 @@ const containedPanels = {
 /** Record tables stack when narrow, so no column or row action sits off screen behind a sideways scroll. */
 const fittingTables = new Set(['record-tables', 'schedules', 'operator-review']);
 
+/**
+ * Under a Windows contrast theme (emulated forced colors) fills and gradients are replaced, so each selected item
+ * must still differ from its neighbours: by an outline, or for a tab by the colour of its bottom border.
+ */
+const forcedColorsCheck = `(async () => {
+  await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+  const shown = element => element.getClientRects().length > 0;
+  const selected = [...document.querySelectorAll(
+    '[data-selected="true"], [aria-current]:not([aria-current="false"], .tab-strip-item), [aria-pressed="true"]',
+  )].filter(shown);
+  const failures = selected.filter(element => getComputedStyle(element).outlineStyle === 'none')
+    .map(element => 'no selection outline: ' + element.outerHTML.slice(0, 120));
+  const isCurrent = tab => tab.matches('[aria-current="page"], [aria-selected="true"]');
+  let tabs = 0;
+  for (const strip of document.querySelectorAll('.tab-strip')) {
+    const items = [...strip.querySelectorAll('.tab-strip-item')].filter(shown);
+    const colour = tab => getComputedStyle(tab).borderBottomColor;
+    for (const current of items.filter(isCurrent)) {
+      tabs += 1;
+      if (items.some(other => !isCurrent(other) && colour(other) === colour(current)))
+        failures.push('selected tab looks like the others: ' + current.textContent.trim());
+    }
+  }
+  return { checked: selected.length, tabs, failures };
+})()`;
+const forcedColorsSeen = { checked: 0, tabs: 0 };
+
 const output = join(root, 'artifacts', 'visual-accessibility');
 const session = await startVisualBrowser(output);
 const { channel } = session;
@@ -260,10 +287,28 @@ try {
                 );
                 if (found?.length) problems.push(`${key} (${theme}): colour contrast ${found.slice(0, 5).join(' | ')}`);
             }
-            await evaluate("delete document.documentElement.dataset.theme");
+            await evaluate('delete document.documentElement.dataset.theme');
+            await channel.send('Emulation.setEmulatedMedia', {
+                features: [{ name: 'forced-colors', value: 'active' }],
+            });
+            const forced = await evaluate(forcedColorsCheck);
+            const image = await channel.send('Page.captureScreenshot', { format: 'png' });
+            writeFileSync(
+                join(output, `forced-colors-${page}${query.replace(/\W+/g, '-')}-${width}.png`),
+                Buffer.from(image.data, 'base64'),
+            );
+            await channel.send('Emulation.setEmulatedMedia', { features: [] });
+            forcedColorsSeen.checked += forced.checked;
+            forcedColorsSeen.tabs += forced.tabs;
+            if (forced.failures.length)
+                problems.push(`${key} (forced colors): ${forced.failures.slice(0, 5).join(' | ')}`);
         }
         console.log(`${key}: ${violations.length} violation group(s)`);
     }
+    // A check that matched nothing proves nothing.
+    if (!forcedColorsSeen.checked || !forcedColorsSeen.tabs)
+        problems.push(`forced colors: no selected item or tab was checked ${JSON.stringify(forcedColorsSeen)}`);
+    console.log('forced colors:', JSON.stringify(forcedColorsSeen));
 } finally {
     writeFileSync(join(output, 'report.json'), JSON.stringify(report, null, 2));
     await session.close();

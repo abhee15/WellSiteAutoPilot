@@ -2237,6 +2237,7 @@ export const englishMessages = {
   'nav.authoring': 'Module authoring',
   'theme.label': 'Appearance',
   'theme.help': 'Saved in this browser. System follows the device setting.',
+  'theme.forcedColors': 'A Windows contrast theme is on, so its colors are used. Your choice applies when it is off.',
   'theme.light': 'Light',
   'theme.dark': 'Dark',
   'theme.contrast': 'High contrast',
