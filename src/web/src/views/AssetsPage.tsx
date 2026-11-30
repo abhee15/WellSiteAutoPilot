@@ -164,7 +164,7 @@ export function AssetsPage({
   const splitFocus = useSplitPaneFocus(onTypesTab ? selectedTypeId : selectedAuthorized?.id ?? null);
   const selectType = (id: string | null) => setDetail(id ? TYPE_PREFIX + id : TYPES_TAB);
   // Stable between renders, so the tree's rows are not redrawn just because the page was.
-  const select = useCallback((id: string | null) => { setDetail(id); setAdding(false); }, [setDetail]);
+  const select = useCallback((id: string | null) => { setDetail(id); setAdding(false); }, [setDetail, setAdding]);
   const treeAssets = useMemo(() => focusId ? descendantsOf(assets, focusId) : assets, [assets, focusId]);
   const showTypeAssets = (typeName: string) => {
     setCriteria({ ...DEFAULT_ASSET_INVENTORY_CRITERIA, search: typeName });

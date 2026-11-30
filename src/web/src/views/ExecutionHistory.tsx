@@ -88,6 +88,8 @@ export function ExecutionHistory({ assetId, logicId, runId = null, assets, confi
         </Notice>}
         {history.data?.items?.length === 0 && <p>{t('assetPage.noRuns')}</p>}
         <ul className={focused ? 'asset-page-list execution-history-results' : 'asset-page-list'}>
+          {/* The whole row is a larger pointer target; the button inside it serves the keyboard. */}
+          {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions */}
           {page.map(run => <li key={run.executionId} data-selected={selected === run.executionId}
             className={focused ? 'execution-history-row' : undefined}
             onClick={event => {

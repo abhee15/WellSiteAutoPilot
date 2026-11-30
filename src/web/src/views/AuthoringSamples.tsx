@@ -8,6 +8,10 @@ import { t } from '../localization';
 import { hashFor } from '../routing';
 import './authoringSamples.css';
 
+const openDraft = (id: string) => {
+  window.location.hash = hashFor('authoring', `draft:${id}`);
+};
+
 const items = (values: readonly string[] | null | undefined) => (
   <ul className="authoring-sample-list">
     {(values ?? []).map((value) => (
@@ -41,7 +45,7 @@ export function AuthoringSamples({ providerName }: { providerName: (adapterKey: 
     try {
       const { data } = await startGuidedModuleSample({ path: { sampleId: sample.id ?? '' } });
       if (data?.id) {
-        window.location.hash = hashFor('authoring', `draft:${data.id}`);
+        openDraft(data.id);
         return;
       }
       setFailed(true);

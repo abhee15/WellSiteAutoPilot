@@ -109,6 +109,8 @@ export function AssetTree({
         const key = ownerKey(group.owner.connectionId);
         const expanded = !collapsed.has(key) || selectedRoot === group;
         return (
+          // A Connection heading opens and closes but is never selected, so it states no selected state.
+          // eslint-disable-next-line jsx-a11y/role-has-required-aria-props
           <li key={key} role="treeitem" aria-expanded={expanded}>
             <AssetOwnerRow owner={group.owner} expanded={expanded} canOpenConnection={canOpenConnection}
               onToggle={() => toggle(key)} />
