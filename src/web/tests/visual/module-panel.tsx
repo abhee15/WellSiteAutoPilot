@@ -37,3 +37,11 @@ createRoot(document.getElementById('root')!).render(
     </main>
   </div>,
 );
+
+// The package hash lives in the collapsed technical section; it is opened so its wrapping stays under the check.
+const open = window.setInterval(() => {
+  const technical = document.querySelector<HTMLDetailsElement>('.module-panel details');
+  if (!technical) return;
+  window.clearInterval(open);
+  technical.open = true;
+}, 50);

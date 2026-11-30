@@ -135,7 +135,8 @@
 }
 .attention-row {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) minmax(0, 2fr) auto;
+  /* Every row is its own grid, so the action column has a set width: columns then line up between rows and groups. */
+  grid-template-columns: repeat(3, minmax(0, 1fr)) var(--layout-attention-action);
   align-items: baseline;
   gap: var(--space-4) var(--space-16);
   padding-block: var(--space-10);
