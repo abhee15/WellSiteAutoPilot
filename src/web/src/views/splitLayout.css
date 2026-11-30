@@ -180,6 +180,14 @@ label.split-note { display: flex; align-items: center; gap: var(--space-8); }
   background-image: linear-gradient(to right, var(--color-focus-ring) var(--border-width-thick), transparent 0);
 }
 
+/* Forced colors drop the bar above. Dashed: the module holds the selection, it is not the selected row itself. */
+@media (forced-colors: active) {
+  .configuration-list .configuration-group[data-holds-selection='true'] {
+    outline: var(--border-width-thick) dashed Highlight;
+    outline-offset: calc(-1 * var(--border-width-thick));
+  }
+}
+
 .configuration-group-chip {
   display: inline-block;
   margin-inline-start: var(--space-8);

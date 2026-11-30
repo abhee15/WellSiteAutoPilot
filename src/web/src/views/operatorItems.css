@@ -17,6 +17,7 @@
 .run-quick-filters { display: flex; flex-wrap: wrap; gap: var(--space-8); }
 .run-quick-filter[aria-pressed='true'] {
   background: var(--color-surface-status-info); border-color: var(--color-border-selected);
+  box-shadow: inset 0 0 0 var(--border-width-thin) var(--color-border-selected);
 }
 .operations-layout .filter-toolbar-row { flex-wrap: wrap; }
 @container (width <= 28em) {
