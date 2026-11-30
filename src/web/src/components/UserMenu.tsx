@@ -41,9 +41,8 @@ export function UserMenu({
   return (
     <details className="user-menu" ref={menu}>
       <summary aria-label={t('session.label', { name: displayName })}>
-        <span className="user-avatar" aria-hidden="true">
-          {displayName.charAt(0).toUpperCase()}
-        </span>
+        {/* The initial is drawn by the style sheet: it is decoration, not part of the button's visible text. */}
+        <span className="user-avatar" aria-hidden="true" data-initial={displayName.charAt(0).toUpperCase()} />
         <span className="user-label">{displayName}</span>
         <span className="user-menu-chevron" aria-hidden="true"><ChevronMark direction="up" /></span>
       </summary>

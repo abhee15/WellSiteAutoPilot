@@ -22,6 +22,9 @@ import { t } from './localization';
 import { UserMenu } from './components/UserMenu';
 import { NavigationLink } from './components/NavigationLink';
 import { useNavCollapsed } from './components/useNavCollapsed';
+import { useNavigationDrawer } from './components/useNavigationDrawer';
+import { NavigationBar } from './components/NavigationBar';
+import { CloseButton } from './components/CloseButton';
 import { useSplitPaneViewport } from './components/useSplitPaneViewport';
 import type { Section } from './components/NavigationLink';
 import { PageHeader } from './components/PageHeader';
@@ -51,6 +54,10 @@ export function App() {
   const mainRef = useRef<HTMLElement | null>(null);
   useSplitPaneViewport(mainRef);
   const nav = useNavCollapsed();
+  const focusPage = useCallback(() => mainRef.current?.focus(), []);
+  const { open: drawerOpen, buttonRef: menuButtonRef, panelRef: drawerRef, show: showDrawer, close: closeDrawer,
+    followLink } = useNavigationDrawer(nav.narrow, focusPage);
+  const shellClass = nav.narrow ? 'app-shell nav-phone' : nav.collapsed ? 'app-shell nav-collapsed' : 'app-shell';
   const showSnapshotRefresh = !['recommendations', 'access', 'connections', 'status'].includes(section) &&
     (section !== 'authoring' || !currentUser);
   const activeRefresh = useRef<AbortController | null>(null);
@@ -185,19 +192,26 @@ export function App() {
 
   return (
     <ModuleNames.Provider value={moduleNames}>
-    <div className={nav.collapsed ? 'app-shell nav-collapsed' : 'app-shell'}>
-      <a className="skip-link" href="#main-content" onClick={event => {
+    <div className={shellClass}>
+      <a className="skip-link" href="#main-content" inert={drawerOpen} onClick={event => {
         // The address is the app's router, so move focus instead of changing it.
         event.preventDefault();
         mainRef.current?.focus();
       }}>{t('page.skipToContent')}</a>
-      <aside className="navigation">
+      {nav.narrow && (
+        <NavigationBar buttonRef={menuButtonRef} open={drawerOpen} controls="app-navigation" onShow={showDrawer} />
+      )}
+      {drawerOpen && <div className="nav-scrim" onClick={closeDrawer} />}
+      <aside className="navigation" id="app-navigation" ref={drawerRef} hidden={nav.narrow && !drawerOpen}
+        onClick={event => followLink(event.target)}>
         <div className="product-mark">
           <div className="product-name">
             <span className="product-kicker">Weatherford</span>
             <strong>WellSite AutoPilot</strong>
           </div>
-          {!nav.narrow && (
+          {nav.narrow ? (
+            <CloseButton className="nav-drawer-close" label={t('nav.closeMenu')} onClick={closeDrawer} />
+          ) : (
             <button type="button" className="nav-toggle" aria-expanded={!nav.collapsed} aria-controls="primary-nav"
               aria-label={t(nav.collapsed ? 'nav.expand' : 'nav.collapse')} title={t(nav.collapsed ? 'nav.expand' : 'nav.collapse')}
               onClick={nav.toggle}>
@@ -229,7 +243,7 @@ export function App() {
         <UserMenu user={currentUser} isLoading={isRefreshing} />
       </aside>
 
-      <main className="content" id="main-content" tabIndex={-1} ref={mainRef}>
+      <main className="content" id="main-content" tabIndex={-1} ref={mainRef} inert={drawerOpen}>
         <PageHeader
           section={section}
           isRefreshing={showSnapshotRefresh && isRefreshing}

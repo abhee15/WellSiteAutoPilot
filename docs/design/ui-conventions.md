@@ -144,6 +144,15 @@ the formatters, and a named time zone; `tests/schedule-time-zones.test.mjs` cove
 In `em`, range syntax: `(width <= 40em)` phone, `(width < 48em)` / `(width >= 48em)` tablet, `(width <= 56.25em)` /
 `(width > 56.25em)` split panes, `(width <= 68.75em)` wide forms. A guard test rejects px breakpoints.
 
+## Navigation shell
+
+- Tablets and wider (>= 48em) show the side panel; the person can collapse it to an icon rail.
+- Phones (< 48em) show a bar with a labelled **Menu** button. It opens the side panel as a drawer with every label and
+  group heading; there is no icon-only navigation on phones. While the drawer is open the page is `inert`. The close
+  button, the backdrop and Escape close it and return focus to **Menu**; following a link closes it and focuses the page.
+- Anything that sticks to the top of the window uses `top: var(--inset-sticky-top, 0)` so the phone bar cannot cover it.
+- The `phone-nav` cases in the real-browser gate check that every destination has a visible label at every size.
+
 ## Definition of done for a screen
 
 A screen is reviewed against the list in `control-ui-audit.md` section 5: specified first, shared components only, every

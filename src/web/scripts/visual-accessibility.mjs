@@ -34,11 +34,15 @@ const cases = [
     ['guided-authoring', '', 390],
     ['guided-authoring', '?view=surface-cards', 1440],
     ['guided-authoring', '?view=surface-cards', 768],
+    ['phone-nav', '', 390],
+    ['phone-nav', '?open=1', 320],
+    ['phone-nav', '?open=1', 390],
+    ['phone-nav', '', 1440],
 ];
 /**
  * Rules that cannot be judged on these pages. heading-order: each page renders one component without the heading
  * that frames it in the real application (for example a panel's h3 with no h2 above it), so the order is an
- * artifact of the fixture. record-tables frames whole pages under an h1, so every rule applies there.
+ * artifact of the fixture. record-tables and phone-nav frame whole pages under an h1, so every rule applies there.
  */
 const fixtureRules = { 'heading-order': { enabled: false } };
 /** `${page}${query}@${width}` -> { rule, reason }[] for violations that are understood and tracked, never for new ones. */
@@ -176,9 +180,40 @@ try {
       })()`);
             if (wide) problems.push(`${key}: ${wide}`);
         }
+        if (page === 'phone-nav') {
+            // Every destination has a visible label: in the open drawer on phones, in the side panel otherwise.
+            const shown = width >= 768 || query === '?open=1';
+            const navigation = await evaluate(`(() => {
+        const seen = element => {
+          const box = element.getBoundingClientRect();
+          return box.width > 0 && box.height > 0 && box.left >= 0 && box.right <= innerWidth;
+        };
+        const labels = [...document.querySelectorAll('.navigation .nav-label, .navigation .nav-group-label')];
+        return {
+          labels: labels.length,
+          visible: labels.filter(seen).length,
+          menu: [...document.querySelectorAll('.nav-bar button')].some(seen),
+          overflow: document.documentElement.scrollWidth > innerWidth,
+        };
+      })()`);
+            // Nine destinations under three group headings.
+            const expected = shown ? 12 : 0;
+            if (
+                navigation.labels !== 12 ||
+                navigation.visible !== expected ||
+                navigation.menu !== width < 768 ||
+                navigation.overflow
+            )
+                problems.push(`${key}: unexpected navigation ${JSON.stringify(navigation)}`);
+            const screenshot = await channel.send('Page.captureScreenshot', { format: 'png' });
+            writeFileSync(
+                join(output, `phone-nav-${query ? 'open' : 'closed'}-${width}.png`),
+                Buffer.from(screenshot.data, 'base64'),
+            );
+        }
         await evaluate(axeSource);
         const violations =
-            await evaluate(`axe.run(document, { resultTypes: ['violations'], rules: ${JSON.stringify(page === 'record-tables' ? {} : fixtureRules)} }).then(result =>
+            await evaluate(`axe.run(document, { resultTypes: ['violations'], rules: ${JSON.stringify(['record-tables', 'phone-nav'].includes(page) ? {} : fixtureRules)} }).then(result =>
       result.violations.map(v => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.map(n => ({ target: n.target.join(' '), summary: n.failureSummary })) })))`);
         const allowed = new Set((knownViolations[key] ?? []).map((item) => item.rule));
         for (const violation of violations) {

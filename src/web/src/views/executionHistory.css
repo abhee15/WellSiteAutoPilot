@@ -7,7 +7,7 @@
 .execution-history-focus .execution-history-browse { min-width: 0; padding: 0; }
 .execution-history-focus .execution-history-browse-header {
   position: sticky;
-  top: 0;
+  top: var(--inset-sticky-top, 0);
   z-index: 1;
   background: var(--color-surface-panel);
   padding: var(--space-12) var(--space-18);

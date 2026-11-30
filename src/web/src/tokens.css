@@ -24,6 +24,7 @@
   --palette-slate-500: #5b6676;
   --palette-slate-600: #465163;
   --palette-slate-900: #0f172a;
+  --palette-slate-900-scrim: #0f172a73;
   --palette-accent-50: #eaf0fd;
   --palette-accent-200: #b9ccf5;
   --palette-accent-600: #2557d6;
@@ -43,6 +44,7 @@
   --color-text-primary: var(--palette-slate-900);
   --color-border-shell: var(--palette-slate-200);
   --color-surface-panel: var(--palette-white);
+  --color-surface-scrim: var(--palette-slate-900-scrim);
   --color-text-muted: var(--palette-slate-500);
   --color-text-navigation: var(--palette-slate-500);
   --color-surface-navigation-active: var(--palette-slate-150);
@@ -154,6 +156,7 @@
   --layout-nav-width: 15rem;
   --layout-nav-width-collapsed: 4rem;
   --layout-nav-panel-offset: 4.5rem;
+  --layout-nav-bar-height: 3.75rem;
   --layout-popover-width: 18.75rem;
   --layout-readable: 47.5rem;
   --layout-form: 26.25rem;
