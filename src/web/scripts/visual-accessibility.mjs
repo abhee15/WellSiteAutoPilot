@@ -76,7 +76,8 @@ const forcedColorsCheck = `(async () => {
   await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
   const shown = element => element.getClientRects().length > 0;
   const selected = [...document.querySelectorAll(
-    '[data-selected="true"], [aria-current]:not([aria-current="false"], .tab-strip-item), [aria-pressed="true"]',
+    '[data-selected="true"], [aria-current]:not([aria-current="false"], .tab-strip-item), [aria-pressed="true"], ' +
+    '.configuration-group[data-holds-selection="true"], .filter-toolbar-toggle[aria-expanded="true"]',
   )].filter(shown);
   const failures = selected.filter(element => getComputedStyle(element).outlineStyle === 'none')
     .map(element => 'no selection outline: ' + element.outerHTML.slice(0, 120));

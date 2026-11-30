@@ -43,3 +43,10 @@
     position: sticky; top: 0; z-index: 1; background: var(--color-surface-panel);
   }
 }
+/* Forced colors replace the fill that shows the filters are open. */
+@media (forced-colors: active) {
+  .filter-toolbar-toggle[aria-expanded='true']:not(:focus-visible) {
+    outline: var(--border-width-thick) solid Highlight;
+    outline-offset: calc(-1 * var(--border-width-thick));
+  }
+}

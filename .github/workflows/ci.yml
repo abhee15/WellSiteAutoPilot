@@ -462,6 +462,12 @@ jobs:
                 "$($page.Headers['X-Frame-Options'])" -ne "DENY") {
               throw "Published Server did not send its browser security headers with the UI."
             }
+            $refused = Invoke-WebRequest "http://127.0.0.1:5090/api/v1/security/me" -SkipHttpErrorCheck -UseBasicParsing
+            if ($refused.StatusCode -lt 400 -or
+                "$($refused.Headers['Content-Security-Policy'])" -notmatch "script-src 'self';" -or
+                "$($refused.Headers['X-Content-Type-Options'])" -ne "nosniff") {
+              throw "Published Server did not send its browser security headers with a refused request (status $($refused.StatusCode))."
+            }
           }
           finally {
             if ($server -and -not $server.HasExited) {

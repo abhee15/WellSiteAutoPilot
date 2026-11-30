@@ -4,7 +4,7 @@ import { SelectField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
 import { formatTimestamp } from '../format';
 import { t } from '../localization';
-import { useTheme } from '../theme';
+import { useForcedColors, useTheme } from '../theme';
 
 export function GuidedSurfaceCardsPreview({ preview }: { preview: GuidedSurfaceCardsPreviewResponse }) {
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -17,8 +17,9 @@ export function GuidedSurfaceCardsPreview({ preview }: { preview: GuidedSurfaceC
   const minLoad = load ? Math.min(...load) : 0;
   const maxLoad = load ? Math.max(...load) : 0;
 
-  // The line takes its colour from the theme, so a theme change redraws it.
+  // The line takes its colour from the theme, so a change of theme or of Windows contrast theme redraws it.
   const theme = useTheme();
+  const forcedColors = useForcedColors();
   useEffect(() => {
     const plot = canvas.current;
     if (!plot || !position?.length || !load?.length) return;
@@ -39,7 +40,7 @@ export function GuidedSurfaceCardsPreview({ preview }: { preview: GuidedSurfaceC
       else context.lineTo(x, y);
     });
     context.stroke();
-  }, [position, load, minPosition, maxPosition, minLoad, maxLoad, theme]);
+  }, [position, load, minPosition, maxPosition, minLoad, maxLoad, theme, forcedColors]);
 
   if (!card) return <Notice>{t('guided.surfaceCardsEmpty')}</Notice>;
   return (

@@ -60,7 +60,7 @@
 .hierarchy-builder { display: grid; gap: var(--space-10); }
 .hierarchy-builder h4 { margin: 0; }
 .hierarchy-presets { display: flex; gap: var(--space-8); flex-wrap: wrap; }
-.hierarchy-presets [aria-pressed='true'] { border-color: var(--color-border-selected); background: var(--color-surface-row-hover); }
+.hierarchy-presets [aria-pressed='true'] { border-color: var(--color-border-selected); background: var(--color-surface-row-hover); box-shadow: inset 0 0 0 var(--border-width-thin) var(--color-border-selected); }
 .hierarchy-path { list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-8); padding: var(--space-12); margin: 0; background: var(--color-surface-row-hover); border-radius: var(--radius-6); }
 .hierarchy-path li { overflow-wrap: anywhere; }
 .hierarchy-path li + li::before { content: '›'; padding-inline-end: var(--space-8); color: var(--color-text-subtle); }

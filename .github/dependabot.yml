@@ -13,7 +13,7 @@ updates:
         update-types: [minor, patch]
 
   - package-ecosystem: nuget
-    directory: /
+    directories: [/, /dev]
     target-branch: develop
     schedule:
       interval: monthly
