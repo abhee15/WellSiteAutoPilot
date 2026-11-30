@@ -36,13 +36,20 @@ master-detail list is the one raw button, `asset-select` or `row-link`, because 
 `tests/consistency.test.mjs` pins how many of those each file may hold; the count can only shrink. A shared record-name button
 would retire the list.
 
+## Appearance (themes)
+
+The account menu offers Light (default), Dark, High contrast and System. The choice is stored in this browser.
+`public/theme-init.js` applies it before the first paint and `src/theme.ts` keeps it current; both must resolve the
+same way (guarded by `tests/interaction/theme.test.tsx`). Style with semantic tokens and never test the theme in a
+component. A drawing that reads token values into script (a canvas) redraws when `useTheme()` changes.
+
 ## Tab and page-section navigation (migration contract)
 
 See [Tab navigation design-system inventory and contract — Phase 1](tab-navigation-design-system-phase1.md) for the source audit, proposed component APIs, behavioral preservation matrix, responsive decisions, and future CI guard requirements. **Phase 3 implementation:** `TabStrip`, `PageTabNav`, and `SectionTabs` are shared throughout Logic, Assets, Administration, and Configured Logic details. URL-addressable sections are links; local detail panels are manual-activation tabs. The old `DetailTabs` component and page-specific tab CSS have been removed. The global consistency guard rejects duplicate tab markup and legacy tab CSS.
 
 - **Page-level views:** use the shared `PageTabNav` for URL-addressable sections (Assets, Logic, Administration). It renders labeled native links and `aria-current="page"`, **not** tablist/tab roles. Preserve hashes, counts, permissions and Add/Create actions (the latter remain ordinary `ActionButton` controls outside the navigation strip).
 - **Within a record's detail pane:** use the shared `SectionTabs` for real content tabs and matching tabpanels. Roving keyboard focus must use Left/Right/Home/End; Enter/Space commits a manual-activation tab, especially when selecting it fetches remote history. Preserve draft-edit locks, controlled selection and access filtering.
-- **Appearance:** both use one private `TabStrip` visual foundation, the existing light semantic tokens, shared selected/focus/hover styles and the 14px control type scale. Do not add page-specific tab CSS or a parallel tab library.
+- **Appearance:** both use one private `TabStrip` visual foundation, the existing semantic tokens, shared selected/focus/hover styles and the 14px control type scale. Do not add page-specific tab CSS or a parallel tab library.
 - **Responsiveness:** maintain the existing 2:3 master/detail layout. Put page navigation above the panes, inspector tabs inside the selected pane; size to available pane width and provide horizontally reachable overflow without wrapping labels. Add/Create actions must remain visible. Check desktop, tablet, phone, zoom, keyboard and touch.
 - **Prevention:** after migration, CI must reject ad-hoc tablist markup or tab-strip CSS outside shared components and remove old exceptions. A CSS class merely having a rule or using design tokens is **not** sufficient evidence of component consistency.
 

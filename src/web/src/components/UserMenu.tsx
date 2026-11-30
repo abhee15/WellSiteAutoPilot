@@ -4,6 +4,9 @@ import { hasPermission } from '../security/sessionAccess';
 import type { CurrentUserResponse } from '../api/generated/v1/types.gen';
 import { t } from '../localization';
 import { ChevronMark } from './Chevron';
+import { RadioGroup } from './FormFields';
+import { chooseTheme, themeChoices, useThemeChoice } from '../theme';
+import type { ThemeChoice } from '../theme';
 
 export function UserMenu({
   user,
@@ -15,6 +18,13 @@ export function UserMenu({
   const displayName = user?.displayName?.trim() || user?.identityName ||
     (isLoading ? t('session.loading') : t('session.unavailable'));
 
+  const themeChoice = useThemeChoice();
+  const themeNames: Record<ThemeChoice, string> = {
+    light: t('theme.light'),
+    dark: t('theme.dark'),
+    contrast: t('theme.contrast'),
+    system: t('theme.system'),
+  };
   const menu = useRef<HTMLDetailsElement>(null);
   // Standard disclosure behaviour: Escape closes and returns focus to the button, and so does
   // clicking anywhere outside the menu.
@@ -60,6 +70,13 @@ export function UserMenu({
             <dd>{t('session.permissionCount', { count: user.permissions?.length ?? 0 })}</dd>
           </dl>
         )}
+        <RadioGroup
+          label={t('theme.label')}
+          helper={t('theme.help')}
+          value={themeChoice}
+          options={themeChoices.map((value) => ({ value, label: themeNames[value] }))}
+          onChange={(value) => chooseTheme(value as ThemeChoice)}
+        />
         <p className="user-panel-note">{t('session.authNotice')}</p>
         {hasPermission(user, 'security.manage') && (
           <ContextLink href="#access" label={t('access.menu')} className="user-panel-link" />

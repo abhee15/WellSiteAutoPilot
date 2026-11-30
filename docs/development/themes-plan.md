@@ -21,9 +21,9 @@ Status: in progress. This records the design decisions so each pull request can 
 
 ## Steps
 
-1. Token and contrast guards run per theme.
-2. Split `styles.css` into ordered partials with identical built output.
-3. Dark and High contrast palettes with the Appearance control in the account menu.
+1. Done: token and contrast guards run per theme.
+2. Done: `styles.css` is split into ordered partials with identical built output.
+3. Done: Dark and High contrast palettes with the Appearance control in the account menu.
 4. Forced-colors support with an emulated browser check.
 5. Stricter accessibility and React lint rules.
 6. Browser security headers on the server, and automated dependency update proposals.

@@ -42,3 +42,14 @@ test('a token defined twice in one block, or a theme defined twice, is rejected'
         /Theme defined twice/,
     );
 });
+
+test('the theme script runs before the app, and every theme it can set has a block', () => {
+    const html = readFileSync(resolve(import.meta.dirname, '..', 'index.html'), 'utf8');
+    const init = html.indexOf('<script src="/theme-init.js"></script>');
+    assert.ok(init > 0 && init < html.indexOf('type="module"'), 'theme-init.js must load before the app script');
+    assert.ok(init < html.indexOf('</head>'));
+    assert.deepEqual(
+        themes(tokens).map((theme) => theme.name),
+        ['light', 'dark', 'contrast'],
+    );
+});

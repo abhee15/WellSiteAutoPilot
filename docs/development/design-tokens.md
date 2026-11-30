@@ -127,6 +127,9 @@ safety or operating state; keep readable labels and accessible focus/contrast.
 5. Themes live only in the semantic layer: a `:root[data-theme='…']` block in `tokens.css` remaps every
    `--color-*` token (and the chevron) onto palette primitives defined in `:root`. Components never test which
    theme is active. The token and contrast guards run once per theme. See `themes-plan.md`.
+6. A new colour token needs a value in every theme block, and a new status or selection style must be reviewed in
+   Light, Dark and High contrast. `npm run test:visual:accessibility` also checks colour contrast in the dark and
+   high contrast themes and saves a screenshot of each.
 
 ## Feature design review
 

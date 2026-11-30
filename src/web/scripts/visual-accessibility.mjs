@@ -244,6 +244,24 @@ try {
                     (violation.nodes.length > 5 ? `\n    ... and ${violation.nodes.length - 5} more` : ''),
             );
         }
+        if (width === 390 || width === 1440) {
+            // The other themes only change colours, so they are judged on colour contrast, in place.
+            for (const theme of ['dark', 'contrast']) {
+                const found = await evaluate(`(async () => {
+        document.documentElement.dataset.theme = ${JSON.stringify(theme)};
+        await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+        const result = await axe.run(document, { runOnly: { type: 'rule', values: ['color-contrast'] } });
+        return result.violations.flatMap(v => v.nodes.map(node => node.target.join(' ') + ': ' + node.failureSummary.split('\\n').join(' ')));
+      })()`);
+                const image = await channel.send('Page.captureScreenshot', { format: 'png' });
+                writeFileSync(
+                    join(output, `theme-${theme}-${page}${query.replace(/\W+/g, '-')}-${width}.png`),
+                    Buffer.from(image.data, 'base64'),
+                );
+                if (found?.length) problems.push(`${key} (${theme}): colour contrast ${found.slice(0, 5).join(' | ')}`);
+            }
+            await evaluate("delete document.documentElement.dataset.theme");
+        }
         console.log(`${key}: ${violations.length} violation group(s)`);
     }
 } finally {
