@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Net.Http;
 using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
@@ -69,7 +69,8 @@ public static class CygNetAdapter
             { Documentation = AdapterReferenceExamples.Current("SITE.UIS::EXAMPLE_WELL", quantity, "site-unit", "cygnet:example", "Uncertain", null) with
                 { ProviderReference = "ICygNetClient.ReadCurrentAsync; numeric logical quantities map to configured source UDCs and units. Source mappings are resolved at execution." } }).ToArray(),
         OperationGroups: [new("surveillance", "Surveillance data", "Current measurements read through configured CygNet point mappings. Supported quantities and their units are described inside this capability.", "1.0",
-            AdapterReadRules.CygNetQuantities.Order(StringComparer.Ordinal).Select(quantity => "current." + quantity.ToLowerInvariant()).ToArray())]);
+            AdapterReadRules.CygNetQuantities.Order(StringComparer.Ordinal).Select(quantity => "current." + quantity.ToLowerInvariant()).ToArray())],
+        AssetNoun: new AdapterAssetNoun("facility", "facilities"));
 
     /// <summary>Installed backend support, distinct from connection and individual point availability.</summary>
     public static AdapterDescriptor Describe(ICygNetClient? client)

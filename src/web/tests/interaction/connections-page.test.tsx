@@ -1,4 +1,4 @@
-﻿import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ConnectionsPage } from '../../src/views/ConnectionsPage';
@@ -16,7 +16,7 @@ vi.mock('../../src/views/connections', async importOriginal => ({
 const snapshotId = '11111111-1111-4111-8111-111111111111';
 const adapter: Adapter = {
   key: 'simulator', displayName: 'Provider Simulator', description: 'A built-in simulated provider.',
-  settingsVersion: 1, capabilities: ['Current engineering data'], canDiscover: false, groupingFields: [],
+  settingsVersion: 1, capabilities: ['Current engineering data'], canDiscover: false, groupingFields: [], assetNoun: { singular: 'well', plural: 'wells' },
   fields: [{ key: 'baseUrl', label: 'Simulator address', helpText: 'Where it listens.', kind: 'Url', required: true, maxLength: 256 }],
 };
 const saved = (extra: Partial<Connection> = {}): Connection => ({

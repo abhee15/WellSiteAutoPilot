@@ -1,4 +1,4 @@
-﻿export type AdapterFieldKind = 'Text' | 'Url' | 'WholeNumber' | 'YesNo';
+export type AdapterFieldKind = 'Text' | 'Url' | 'WholeNumber' | 'YesNo';
 
 export type AdapterField = {
   key: string; label: string; helpText: string; kind: AdapterFieldKind; required: boolean; maxLength: number;
@@ -12,7 +12,14 @@ export type Adapter = {
   key: string; displayName: string; description: string; settingsVersion: number;
   fields: AdapterField[]; capabilities: string[];
   canDiscover: boolean; groupingFields: { key: string; label: string }[];
+  assetNoun: { singular: string; plural: string };
 };
+
+/** The words for what this system calls the things discovered in it, as the variables the discovery wording uses. */
+export function assetWords(adapter: Adapter, count?: number): Record<string, string> {
+  const { singular, plural } = adapter.assetNoun;
+  return { asset: singular, assets: plural, Assets: plural.charAt(0).toUpperCase() + plural.slice(1), noun: count === 1 ? singular : plural };
+}
 
 export type DiscoveredObject = { externalId: string; displayName: string; kind: string; metadata: Record<string, string> };
 
@@ -76,6 +83,7 @@ function isAdapter(value: unknown): value is Adapter {
   return typeof value.key === 'string' && value.key.length > 0 && typeof value.displayName === 'string' &&
     typeof value.description === 'string' && Number.isSafeInteger(value.settingsVersion) &&
     Array.isArray(value.capabilities) && value.capabilities.every(x => typeof x === 'string') &&
+    isObject(value.assetNoun) && typeof value.assetNoun.singular === 'string' && typeof value.assetNoun.plural === 'string' &&
     typeof value.canDiscover === 'boolean' && Array.isArray(value.groupingFields) &&
     value.groupingFields.every(f => isObject(f) && typeof f.key === 'string' && typeof f.label === 'string') &&
     Array.isArray(value.fields) && value.fields.every(field => isObject(field) &&

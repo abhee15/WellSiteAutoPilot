@@ -146,8 +146,8 @@ test('a proposal reads in words and says its quantity once', async () => {
   assert.equal(inbox.recommendationProposal({ code: 'REDUCE_SPEED', quantity: 'DriveFrequency', suggestedValue: 48, unit: 'Hz' }),
     'Reduce speed: Drive frequency · 48 Hz');
   const { t } = await vite.ssrLoadModule('/src/localization.ts');
-  assert.equal(t('inventory.selected', { count: 1 }), '1 well selected');
-  assert.equal(t('inventory.selected', { count: 2 }), '2 wells selected');
+  assert.equal(t('inventory.selected', { count: 1, noun: 'facility' }), '1 facility selected');
+  assert.equal(t('inventory.selected', { count: 2, noun: 'facilities' }), '2 facilities selected');
   assert.equal(t('assets.showOfType', { count: 1, name: 'Pad' }), 'Show 1 Pad asset');
 });
 

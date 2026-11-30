@@ -1,4 +1,4 @@
-﻿namespace WellSiteAutoPilot.Integration.Contracts.Providers;
+namespace WellSiteAutoPilot.Integration.Contracts.Providers;
 
 public enum AdapterSettingKind
 {
@@ -21,6 +21,12 @@ public sealed record AdapterSettingField(
     int MaxLength = 256,
     bool HasSuggestions = false);
 
+/// <summary>What a system calls the things found in it: a well in ForeSite, a facility in CygNet.</summary>
+public sealed record AdapterAssetNoun(string Singular, string Plural)
+{
+    public static AdapterAssetNoun Well { get; } = new("well", "wells");
+}
+
 /// <summary>A value the host can offer for a setting, with the words to show for it.</summary>
 public sealed record AdapterSettingSuggestion(string Value, string Label);
 
@@ -29,6 +35,7 @@ public sealed record AdapterSettingSuggestion(string Value, string Label);
 /// provider-neutral. Raise <see cref="SettingsVersion"/> when the fields change, so older connections are reviewed.
 /// <paramref name="MinimumScheduleSeconds"/> is the shortest interval at which the provider should be read on a schedule;
 /// 0 means the adapter sets no floor beyond the Server's own. Set it only from the provider's stated limit.
+/// <paramref name="AssetNoun"/> is how people name what discovery finds; null means well.
 /// <paramref name="Commands"/> are the commands this adapter can carry out (their shape, never a limit); null or empty
 /// means none, and the Command capability is advertised exactly when there are some.
 /// </summary>
@@ -44,7 +51,8 @@ public sealed record AdapterDescriptor(
     IReadOnlyList<AdapterCommandDefinition>? Commands = null,
     IReadOnlyList<AdapterOperationDescriptor>? Operations = null,
     IReadOnlyList<AdapterCapabilityGroup>? OperationGroups = null,
-    IReadOnlyList<AdapterExternalSource>? ExternalSources = null)
+    IReadOnlyList<AdapterExternalSource>? ExternalSources = null,
+    AdapterAssetNoun? AssetNoun = null)
 {
     /// <summary>Explicit read declarations only. Import and control capabilities are never Operations rows.</summary>
     public IReadOnlyList<AdapterOperationDescriptor> ReadOperations() => (Operations ?? [])

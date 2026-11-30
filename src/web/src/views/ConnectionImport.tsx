@@ -5,7 +5,7 @@ import { t } from '../localization';
 import { ActionButton } from '../components/ActionButton';
 import { CheckboxField, FormActions, SelectField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
-import { ConnectionsError, importFromConnection, previewImport } from './connections';
+import { assetWords, ConnectionsError, importFromConnection, previewImport } from './connections';
 import type { Adapter, Connection, ImportGroup, ImportPreview, ImportResult, ImportSelection, ImportHierarchy } from './connections';
 
 const renderBudget = 400;
@@ -148,7 +148,7 @@ export function ConnectionImport({ connection, adapter, selection = null, select
             onChange={event => { setAdoptExistingHierarchy(event.target.checked); setReviewed(null); setConfirming(false); }} />
         </div>}
       </section>
-      {!selection && <Notice>{t('hierarchy.needsSelection')}</Notice>}
+      {!selection && <Notice>{t('hierarchy.needsSelection', assetWords(adapter))}</Notice>}
       {selectedCount !== null && selectedCount > 5000 && <Notice tone="warning">{t('inventory.batchLimit')}</Notice>}
       <div className="hierarchy-review-action">
         <p className="connection-help">{t('hierarchy.reviewHelp')}</p>

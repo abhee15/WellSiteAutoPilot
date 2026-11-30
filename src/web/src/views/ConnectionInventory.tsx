@@ -5,8 +5,8 @@ import { Notice } from '../components/Notice';
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../localization';
 import { formatTimestamp } from '../format';
-import { ConnectionsError, discoveryKey, searchDiscovered } from './connections';
-import type { Connection, Discovery, DiscoveryFacet, DiscoveredObject, ImportSelection } from './connections';
+import { assetWords, ConnectionsError, discoveryKey, searchDiscovered } from './connections';
+import type { Adapter, Connection, Discovery, DiscoveryFacet, DiscoveredObject, ImportSelection } from './connections';
 import { LoadingIndicator } from '../components/LoadingIndicator';
 
 const pageSize = 100;
@@ -15,10 +15,11 @@ const scopeFor = (found: Discovery, query: string, facets: Record<string, string
   snapshotId: found.snapshotId, query: query.trim(), facets: Object.fromEntries(Object.entries(facets).filter(([, values]) => values.length > 0)),
 });
 /** Browses the full kept inventory. An explicit selection survives paging and filtering. */
-export function ConnectionInventory({ connection, found, stale, disabled = false, onSelect }: {
-  connection: Connection; found: Discovery; stale: boolean; disabled?: boolean;
+export function ConnectionInventory({ connection, adapter, found, stale, disabled = false, onSelect }: {
+  connection: Connection; adapter: Adapter; found: Discovery; stale: boolean; disabled?: boolean;
   onSelect: (selection: ImportSelection | null, count: number) => void;
 }) {
+  const words = assetWords(adapter);
   const [query, setQuery] = useState('');
   const [facets, setFacets] = useState<Record<string, string[]>>({});
   const [needsApply, setNeedsApply] = useState(false);
@@ -75,14 +76,14 @@ export function ConnectionInventory({ connection, found, stale, disabled = false
   }
   return <section className="connection-found" aria-label={t('connections.findHeading')}>
     <p className="connection-step">{t('connections.stageDiscover')}</p>
-    <h3>{t('inventory.heading')}</h3>
+    <h3>{t('inventory.heading', words)}</h3>
     {stale && <Notice tone="warning">{t('connections.findStale')}</Notice>}
     <p className="connection-help">{t('connections.findKeptUntil', { time: formatTimestamp(found.expiresAtUtc) })}</p>
     {found.actingAs && <p className="connection-help">{t('connections.findActingAs', { account: found.actingAs })}</p>}
     {!found.complete && <Notice tone="error">{t('connections.findIncomplete')}</Notice>}
     {found.warnings.map(warning => <Notice key={warning} tone="warning">{warning}</Notice>)}
     {found.complete && <dl className="inventory-summary">
-      <div><dt>{t('inventory.totalWells')}</dt><dd>{found.totalCount}</dd></div>
+      <div><dt>{t('inventory.total', words)}</dt><dd>{found.totalCount}</dd></div>
       {found.sourceAssetCount != null && <div><dt>{t('inventory.sourceAssets')}</dt><dd>{found.sourceAssetCount}</dd></div>}
       {device && <div><dt>{t('inventory.deviceCoverage')}</dt><dd>{device.knownCount == null ? t('inventory.deviceUnreported')
         : t('inventory.deviceKnown', { known: device.knownCount, unknown: found.totalCount - device.knownCount })}</dd></div>}
@@ -90,16 +91,16 @@ export function ConnectionInventory({ connection, found, stale, disabled = false
     {found.complete && found.totalCount === 0 && <p className="empty-state">{t('connections.findEmpty')}</p>}
     {found.complete && found.totalCount > 0 && <>
       <fieldset disabled={blocked} className="inventory-controls">
-        <RadioGroup label={t('inventory.selectionHeading')} helper={t('inventory.selectionHelp')} name={'selection-' + connection.id} value={mode}
-          options={[{ value: 'matching', label: t('inventory.allMatching') }, { value: 'individual', label: t('inventory.individual') }]}
+        <RadioGroup label={t('inventory.selectionHeading', words)} helper={t('inventory.selectionHelp')} name={'selection-' + connection.id} value={mode}
+          options={[{ value: 'matching', label: t('inventory.allMatching', words) }, { value: 'individual', label: t('inventory.individual', words) }]}
           onChange={value => choose(value === 'individual' ? 'individual' : 'matching')} />
-        <details className="inventory-filters"><summary>{t('inventory.filters')}</summary>
-          <p className="connection-help">{t('inventory.filterHelp')}</p>
-          <div className="connection-facets">{found.facets.map(facet => <InventoryFacet key={facet.key} facet={facet}
+        <details className="inventory-filters"><summary>{t('inventory.filters', words)}</summary>
+          <p className="connection-help">{t('inventory.filterHelp', words)}</p>
+          <div className="connection-facets">{found.facets.map(facet => <InventoryFacet key={facet.key} facet={facet} words={words}
             selected={facets[facet.key] ?? []} onChange={values => {
               setFacets(current => ({ ...current, [facet.key]: values })); setNeedsApply(true); onSelect(null, 0);
             }} />)}</div>
-          {found.facets.length === 0 && <p className="connection-help">{t('inventory.noFacets')}</p>}
+          {found.facets.length === 0 && <p className="connection-help">{t('inventory.noFacets', words)}</p>}
           <ActionButton label={t('inventory.clearFilters')} disabled={Object.values(facets).every(values => values.length === 0)} onClick={() => { setFacets({}); setNeedsApply(true); onSelect(null, 0); }} />
         </details>
         <div className="connection-control-row">
@@ -109,15 +110,15 @@ export function ConnectionInventory({ connection, found, stale, disabled = false
             }} /></label>
           <ActionButton label={t('inventory.applyFilters')} onClick={() => void search(query, facets)} />
         </div>
-        {dirty && <Notice>{t('inventory.applySearch')}</Notice>}
+        {dirty && <Notice>{t('inventory.applySearch', words)}</Notice>}
         {mode === 'individual' && <div className="connection-actions">
-          <strong>{t('inventory.selected', { count: selected.size })}</strong>
-          <ActionButton label={t('inventory.selectPage')} disabled={dirty || problem !== null} onClick={() => select(new Map([...selected, ...items.map(item => [discoveryKey(item), item] as const)]))} />
-          <ActionButton label={t('inventory.clear')} disabled={dirty || problem !== null} onClick={() => select(new Map())} />
+          <strong>{t('inventory.selected', { ...assetWords(adapter, selected.size), count: selected.size })}</strong>
+          <ActionButton label={t('inventory.selectPage', words)} disabled={dirty || problem !== null} onClick={() => select(new Map([...selected, ...items.map(item => [discoveryKey(item), item] as const)]))} />
+          <ActionButton label={t('inventory.clear', words)} disabled={dirty || problem !== null} onClick={() => select(new Map())} />
         </div>}
         {!dirty && !problem && !searching && <>
           {count === 0 && <p>{t('connections.findNone')}</p>}
-          {count > 0 && <Notice>{t('inventory.page', { from: offset + 1, to: offset + items.length, count })}</Notice>}
+          {count > 0 && <Notice>{t('inventory.page', { ...assetWords(adapter, count), from: offset + 1, to: offset + items.length, count })}</Notice>}
           <div className="inventory-groups">{[...groups].map(([name, wells]) => <details key={name} open>
             <summary>{t('inventory.groupPage', { name, count: wells.length })}</summary>
             <ul className="connection-found-list">{wells.map(item => <li key={discoveryKey(item)}>
@@ -132,22 +133,22 @@ export function ConnectionInventory({ connection, found, stale, disabled = false
               </div>
             </li>)}</ul>
           </details>)}</div>
-          <nav className="connection-actions" aria-label={t('inventory.paging')}>
-            <ActionButton label={t('inventory.previous')} disabled={offset === 0} onClick={() => void search(query, facets, Math.max(0, offset - pageSize))} />
-            <ActionButton label={t('inventory.next')} disabled={offset + items.length >= count} onClick={() => void search(query, facets, offset + pageSize)} />
+          <nav className="connection-actions" aria-label={t('inventory.paging', words)}>
+            <ActionButton label={t('inventory.previous', words)} disabled={offset === 0} onClick={() => void search(query, facets, Math.max(0, offset - pageSize))} />
+            <ActionButton label={t('inventory.next', words)} disabled={offset + items.length >= count} onClick={() => void search(query, facets, offset + pageSize)} />
           </nav>
         </>}
       </fieldset>
       {searching && <LoadingIndicator size="small" label={t('views.loading')} />}
-      {capacityError && <Notice tone="error">{t('inventory.tooMany')}</Notice>}
+      {capacityError && <Notice tone="error">{t('inventory.tooMany', words)}</Notice>}
       {problem && <Notice tone="error">{problem}</Notice>}
     </>}
   </section>;
 }
 
 /** Values refer to the complete discovery, not just the current page or other filters. */
-function InventoryFacet({ facet, selected, onChange }: {
-  facet: DiscoveryFacet; selected: string[]; onChange: (values: string[]) => void;
+function InventoryFacet({ facet, words, selected, onChange }: {
+  facet: DiscoveryFacet; words: Record<string, string>; selected: string[]; onChange: (values: string[]) => void;
 }) {
   const [valueQuery, setValueQuery] = useState('');
   const values = facet.values.filter(value => value.value.toLocaleLowerCase().includes(valueQuery.trim().toLocaleLowerCase()))
@@ -162,7 +163,7 @@ function InventoryFacet({ facet, selected, onChange }: {
         checked={selected.includes(value.value)} onChange={event => onChange(event.target.checked
           ? [...selected, value.value].sort() : selected.filter(item => item !== value.value))} />)}</div>
       {values.length === 0 && <p className="connection-help">{t('inventory.noValues')}</p>}
-      {facet.hasMore && <p className="connection-help">{t('connections.findFacetMore')}</p>}
+      {facet.hasMore && <p className="connection-help">{t('connections.findFacetMore', words)}</p>}
     </fieldset>
   </details>;
 }
