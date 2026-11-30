@@ -862,6 +862,19 @@ public static class RulesEngine
 
     private static ResolvedValue Resolve(RulesRecommendation recommend, Dictionary<string, RuleValue> values, List<RulesTraceStep> trace)
     {
+        try
+        {
+            return ResolveWithinLimits(recommend, values, trace);
+        }
+        catch (OverflowException)
+        {
+            // Limit and increment arithmetic on author values can leave the decimal range, like any expression.
+            throw RuleEvaluator.Overflow();
+        }
+    }
+
+    private static ResolvedValue ResolveWithinLimits(RulesRecommendation recommend, Dictionary<string, RuleValue> values, List<RulesTraceStep> trace)
+    {
         var requested = RuleEvaluator.Evaluate(RuleExpressionParser.Parse(recommend.ValueExpression), values).Number;
         var value = requested;
         var maximumChange = Limit(recommend.MaximumChangeFrom, recommend.MaximumChange, values);
