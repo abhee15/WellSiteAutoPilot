@@ -14,6 +14,9 @@ export default defineConfig(({ command, mode }) => {
       : undefined;
 
   return {
+    // One style sheet for the whole app: sections load their code on demand, and their styles must not arrive in
+    // whatever order the person happens to visit them, because order settles ties between rules.
+    build: { cssCodeSplit: false },
     plugins: [
       react(),
       {

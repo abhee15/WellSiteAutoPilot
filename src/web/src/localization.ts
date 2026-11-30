@@ -108,6 +108,8 @@ export const englishMessages = {
     'The application could not be displayed. Reload the page to continue. If it keeps happening, tell your administrator and include the technical details.',
   'errorBoundary.pageMessage':
     'This page could not be displayed. Try again, or choose another page from the navigation.',
+  'errorBoundary.loadMessage':
+    'This page could not be fetched from the server. The application may have been updated. Reload the page to continue.',
   'errorBoundary.details': 'Technical details',
   'errorBoundary.noDetails': 'No further details were reported.',
   'errorBoundary.retry': 'Try again',
@@ -2234,6 +2236,7 @@ export const englishMessages = {
   'nav.logic': 'Logic setup',
   'nav.authoring': 'Module authoring',
   'session.loading': 'Loading user…',
+  'page.openingSection': 'Opening page…',
   'session.opening': 'Opening your workspace…',
   'session.unavailable': 'Session unavailable',
   'session.label': 'Current user: {name}',

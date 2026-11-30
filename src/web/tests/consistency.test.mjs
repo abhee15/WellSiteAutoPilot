@@ -87,6 +87,16 @@ test('every list and detail page uses the same 2:3 columns, and an empty details
     /\.split-layout:not\(\.runs-layout\) > \.split-panes > \.split-selected \{ background: var\(--color-surface-panel\)/);
 });
 
+test('sections load their code on demand, while the styles stay one sheet in a fixed order', () => {
+  const app = source(join(root, 'App.tsx'));
+  const eager = [...app.matchAll(/^import \{[^}]*\} from '\.\/views\/(\w+)';/gm)].map(match => match[1]);
+  // The shell needs these at once: the landing page and the snapshot it reads.
+  assert.deepEqual(eager.filter(name => /Page|Workspace/.test(name) && !['OverviewPage', 'workspaceSnapshot'].includes(name)), [],
+    'load a section with lazySection(), so the first screen does not wait for it');
+  assert.match(source(join(root, '../vite.config.ts')), /cssCodeSplit: false/,
+    'per-section style sheets would arrive in visiting order, and order settles ties between rules');
+});
+
 test('a detail card is white and the boxes inside it carry the tint, as on the Activity details', () => {
   const styles = source(join(root, 'styles.css'));
   const card = styles.match(/^\.execution-detail \{[^}]*\}/m)?.[0] ?? '';
