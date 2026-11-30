@@ -263,180 +263,185 @@ export function OverviewPage({
 
   return (
     <div className="overview-workspace">
-      <div className="overview-top">
-        <section className="panel overview-attention" aria-label={t('overview.attention')}>
-          <PanelHeader title={t('overview.attention')} />
-          <div className="overview-attention-body">
-            {!attentionReady ? (
-              <LoadingIndicator size="small" label={t('overview.loading')} />
-            ) : (
-              <>
-                {attentionUnavailable && <Notice tone="warning">{t('overview.attentionUnavailable')}</Notice>}
-                {!action &&
-                  !proposalsShown.length &&
-                  !failedShown.length &&
-                  !attentionUnavailable &&
-                  setup.length === 0 && <p>{t('overview.allClear')}</p>}
-                {proposalsShown.length > 0 && (
-                  <AttentionGroup
-                    title={t('overview.groupDecisions')}
-                    count={pending.length}
-                    all={
-                      proposals.length > proposalsShown.length
-                        ? { href: '#recommendations', label: t('overview.allRecommendations') }
-                        : undefined
-                    }
-                  >
-                    {proposalsShown.map(({ latest, count }) => (
-                      <AttentionRow
-                        key={latest.id}
-                        asset={assetIdentityLabel(latest.assetId, directory.assets, directory.owners)}
-                        what={recommendationProposal(latest)}
-                        notes={[
-                          configuredLogic.find((logic) => logic.id === latest.configuredLogicId)?.name ??
-                            moduleName(latest.moduleId),
-                          count > 1 ? t('overview.sameProposal', { count }) : null,
-                          latest.createdAtUtc ? relativeTime(latest.createdAtUtc, now) : null,
-                        ]}
-                        action={
-                          latest.canDecide ? (
-                            <ContextLink href={`#recommendations/${latest.id}`} label={t('operations.reviewChange')} />
-                          ) : undefined
-                        }
-                      />
-                    ))}
-                  </AttentionGroup>
-                )}
-                {action && (
-                  <AttentionGroup title={t('overview.groupActions')} count={controlActions?.length}>
-                    <AttentionRow
-                      asset={assetIdentityLabel(action.assetId, directory.assets, directory.owners)}
-                      what={recommendationProposal({ ...action, suggestedValue: action.value })}
-                      notes={[
-                        t('overview.actionUnconfirmed'),
-                        action.createdAtUtc ? relativeTime(action.createdAtUtc, now) : null,
-                      ]}
-                      action={
-                        <ContextLink
-                          href={hashFor('recommendations', `actions/${action.id}`)}
-                          label={t('overview.inspectActions')}
-                        />
+      <div className="overview-columns">
+        <div className="overview-top">
+          <section className="panel overview-attention" aria-label={t('overview.attention')}>
+            <PanelHeader title={t('overview.attention')} />
+            <div className="overview-attention-body">
+              {!attentionReady ? (
+                <LoadingIndicator size="small" label={t('overview.loading')} />
+              ) : (
+                <>
+                  {attentionUnavailable && <Notice tone="warning">{t('overview.attentionUnavailable')}</Notice>}
+                  {!action &&
+                    !proposalsShown.length &&
+                    !failedShown.length &&
+                    !attentionUnavailable &&
+                    setup.length === 0 && <p>{t('overview.allClear')}</p>}
+                  {proposalsShown.length > 0 && (
+                    <AttentionGroup
+                      title={t('overview.groupDecisions')}
+                      count={pending.length}
+                      all={
+                        proposals.length > proposalsShown.length
+                          ? { href: '#recommendations', label: t('overview.allRecommendations') }
+                          : undefined
                       }
-                    />
-                  </AttentionGroup>
-                )}
-                {failedShown.length > 0 && (
-                  <AttentionGroup
-                    title={t('overview.groupFailed')}
-                    count={failed.length}
-                    all={
-                      failed.length > failedShown.length
-                        ? { href: '#operations', label: t('overview.allRuns') }
-                        : undefined
-                    }
-                  >
-                    {failedShown.map((run) => {
-                      const context = describeRunContext(run, configuredLogic, directory.assets, directory.owners);
-                      return (
+                    >
+                      {proposalsShown.map(({ latest, count }) => (
                         <AttentionRow
-                          key={run.executionId}
-                          asset={executionAssetLabel(run, context)}
-                          what={<Status value={run.status} />}
+                          key={latest.id}
+                          asset={assetIdentityLabel(latest.assetId, directory.assets, directory.owners)}
+                          what={recommendationProposal(latest)}
                           notes={[
-                            context.logicName ?? moduleName(run.moduleId),
-                            run.requestedAtUtc ? relativeTime(run.requestedAtUtc, now) : null,
+                            configuredLogic.find((logic) => logic.id === latest.configuredLogicId)?.name ??
+                              moduleName(latest.moduleId),
+                            count > 1 ? t('overview.sameProposal', { count }) : null,
+                            latest.createdAtUtc ? relativeTime(latest.createdAtUtc, now) : null,
                           ]}
                           action={
-                            <ContextLink href={`#operations/${run.executionId}`} label={t('overview.inspectRun')} />
+                            latest.canDecide ? (
+                              <ContextLink
+                                href={`#recommendations/${latest.id}`}
+                                label={t('operations.reviewChange')}
+                              />
+                            ) : undefined
                           }
                         />
-                      );
-                    })}
-                  </AttentionGroup>
-                )}{' '}
-                {setup.length > 0 && (
-                  <ul className="overview-setup">
-                    {setup.map((item) => (
-                      <li key={item.kind}>
-                        <ContextLink href={item.href} label={attentionText(item)} />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </>
-            )}
-          </div>
-        </section>
-
-        <section className="summary-grid overview-metrics" aria-label={t('overview.glance')}>
-          {canReadAssets && (
-            <SummaryCard
-              label={t('overview.assets')}
-              value={assetTotalLabel(owners, assets.length, SNAPSHOT_ASSET_LIMIT)}
-              detail=""
-              href={hashFor('assets')}
-            />
-          )}
-          {permissions.includes('configured-logic.read') && (
-            <SummaryCard
-              label={t('overview.logic')}
-              value={cappedCount(configuredLogic.length, 100)}
-              detail=""
-              href={hashFor('logic')}
-            />
-          )}
-          {permissions.includes('executions.read') && (
-            <SummaryCard
-              label={t('overview.recentRuns')}
-              value={String(executions.length)}
-              detail={t('overview.recentRunsDetail')}
-              href={hashFor('operations')}
-            />
-          )}
-          {canReadServices && (
-            <SummaryCard
-              label={t('overview.services')}
-              value={unhealthy == null ? t('overview.unknown') : String(unhealthy)}
-              tone={unhealthy != null && unhealthy > 0 ? 'warning' : undefined}
-              detail=""
-              href={hashFor('status')}
-            />
-          )}
-        </section>
-      </div>
-      {permissions.includes('executions.read') && ready && latestRuns.length > 0 && (
-        <section className="panel overview-latest" aria-label={t('overview.latestRuns')}>
-          <PanelHeader
-            title={t('overview.latestRuns')}
-            actions={<ContextLink href="#operations" label={t('overview.allRuns')} />}
-          />
-          <ul className="overview-runs">
-            {latestRuns.map((run) => {
-              const context = describeRunContext(run, configuredLogic, directory.assets, directory.owners);
-              return (
-                <li key={run.executionId}>
-                  <Status value={run.status} />
-                  <ContextLink
-                    appearance="record"
-                    href={`#operations/${run.executionId}`}
-                    label={executionAssetLabel(run, context)}
-                  />
-                  <span className="overview-run-module">{context.logicName ?? moduleName(run.moduleId)}</span>
-                  {run.requestedAtUtc && (
-                    <time
-                      dateTime={run.requestedAtUtc}
-                      title={formatDetailTimestamp(run.requestedAtUtc)}
-                      aria-label={formatDetailTimestamp(run.requestedAtUtc)}
-                    >
-                      {relativeTime(run.requestedAtUtc, Date.now())}
-                    </time>
+                      ))}
+                    </AttentionGroup>
                   )}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
+                  {action && (
+                    <AttentionGroup title={t('overview.groupActions')} count={controlActions?.length}>
+                      <AttentionRow
+                        asset={assetIdentityLabel(action.assetId, directory.assets, directory.owners)}
+                        what={recommendationProposal({ ...action, suggestedValue: action.value })}
+                        notes={[
+                          t('overview.actionUnconfirmed'),
+                          action.createdAtUtc ? relativeTime(action.createdAtUtc, now) : null,
+                        ]}
+                        action={
+                          <ContextLink
+                            href={hashFor('recommendations', `actions/${action.id}`)}
+                            label={t('overview.inspectActions')}
+                          />
+                        }
+                      />
+                    </AttentionGroup>
+                  )}
+                  {failedShown.length > 0 && (
+                    <AttentionGroup
+                      title={t('overview.groupFailed')}
+                      count={failed.length}
+                      all={
+                        failed.length > failedShown.length
+                          ? { href: '#operations', label: t('overview.allRuns') }
+                          : undefined
+                      }
+                    >
+                      {failedShown.map((run) => {
+                        const context = describeRunContext(run, configuredLogic, directory.assets, directory.owners);
+                        return (
+                          <AttentionRow
+                            key={run.executionId}
+                            asset={executionAssetLabel(run, context)}
+                            what={<Status value={run.status} />}
+                            notes={[
+                              context.logicName ?? moduleName(run.moduleId),
+                              run.requestedAtUtc ? relativeTime(run.requestedAtUtc, now) : null,
+                            ]}
+                            action={
+                              <ContextLink href={`#operations/${run.executionId}`} label={t('overview.inspectRun')} />
+                            }
+                          />
+                        );
+                      })}
+                    </AttentionGroup>
+                  )}{' '}
+                  {setup.length > 0 && (
+                    <ul className="overview-setup">
+                      {setup.map((item) => (
+                        <li key={item.kind}>
+                          <ContextLink href={item.href} label={attentionText(item)} />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              )}
+            </div>
+          </section>
+
+          <section className="summary-grid overview-metrics" aria-label={t('overview.glance')}>
+            {canReadAssets && (
+              <SummaryCard
+                label={t('overview.assets')}
+                value={assetTotalLabel(owners, assets.length, SNAPSHOT_ASSET_LIMIT)}
+                detail=""
+                href={hashFor('assets')}
+              />
+            )}
+            {permissions.includes('configured-logic.read') && (
+              <SummaryCard
+                label={t('overview.logic')}
+                value={cappedCount(configuredLogic.length, 100)}
+                detail=""
+                href={hashFor('logic')}
+              />
+            )}
+            {permissions.includes('executions.read') && (
+              <SummaryCard
+                label={t('overview.recentRuns')}
+                value={String(executions.length)}
+                detail={t('overview.recentRunsDetail')}
+                href={hashFor('operations')}
+              />
+            )}
+            {canReadServices && (
+              <SummaryCard
+                label={t('overview.services')}
+                value={unhealthy == null ? t('overview.unknown') : String(unhealthy)}
+                tone={unhealthy != null && unhealthy > 0 ? 'warning' : undefined}
+                detail=""
+                href={hashFor('status')}
+              />
+            )}
+          </section>
+        </div>
+        {permissions.includes('executions.read') && ready && latestRuns.length > 0 && (
+          <section className="panel overview-latest" aria-label={t('overview.latestRuns')}>
+            <PanelHeader
+              title={t('overview.latestRuns')}
+              actions={<ContextLink href="#operations" label={t('overview.allRuns')} />}
+            />
+            <ul className="overview-runs">
+              {latestRuns.map((run) => {
+                const context = describeRunContext(run, configuredLogic, directory.assets, directory.owners);
+                return (
+                  <li key={run.executionId}>
+                    <Status value={run.status} />
+                    <ContextLink
+                      appearance="record"
+                      href={`#operations/${run.executionId}`}
+                      label={executionAssetLabel(run, context)}
+                    />
+                    <span className="overview-run-module">{context.logicName ?? moduleName(run.moduleId)}</span>
+                    {run.requestedAtUtc && (
+                      <time
+                        dateTime={run.requestedAtUtc}
+                        title={formatDetailTimestamp(run.requestedAtUtc)}
+                        aria-label={formatDetailTimestamp(run.requestedAtUtc)}
+                      >
+                        {relativeTime(run.requestedAtUtc, Date.now())}
+                      </time>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+      </div>
     </div>
   );
 }

@@ -164,8 +164,18 @@ Reuse a value already used by the same component before adding another.
 
 The list takes two parts and the details three (`.split-panes`, `.connections-layout`), never a fixed list width. The
 details pane is a card even when nothing is selected, and says what to choose with `.empty-state`. Page tabs sit inside
-`.split-layout`, so the first panel starts at the same height everywhere. The Overview alone has a maximum width
-(`--layout-overview-max`); tables fill the window.
+`.split-layout`, so the first panel starts at the same height everywhere. The one exception: from `105em` an open run
+takes two fifths of the width, so the runs table stops wrapping.
+
+## Large screens
+
+- The interface grows with the window: `--font-size-root` is the person's own size up to 1920 x 1080 and 150% at
+  3840 x 2160. Size things in `rem` or `em` through tokens so they grow with it. The smaller of width and height
+  decides, so an ultrawide screen keeps enough rows. Browser zoom still makes everything larger.
+- Page header and body stop at `--layout-page-max` (120rem) and sit in the middle.
+- Paragraphs in a page stop at `--layout-line-max` (80 characters); `.empty-state` stays centred in its panel.
+- From `90em` of content the Overview shows "Needs your attention" and "Latest runs" side by side.
+- The `large screens` checks in the real-browser gate cover 1920, 2560, 3440 and 3840 wide.
 
 ## Loading sections
 

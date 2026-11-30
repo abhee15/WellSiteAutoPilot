@@ -1,8 +1,6 @@
 /* Overview home: semantic tokens only. */
 .overview-workspace {
   container-type: inline-size;
-  /* A summary page is read across: on very wide screens related values stay close instead of spreading out. */
-  max-width: var(--layout-overview-max);
 }
 .overview-top {
   display: grid;
@@ -30,6 +28,30 @@
 
 .overview-latest {
   margin-top: var(--space-16);
+}
+/* Wide enough for both: what needs attention and the latest runs sit side by side under the totals, instead of
+   each stretching across the whole screen. */
+@container (width >= 90em) {
+  .overview-columns:has(> .overview-latest) {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: var(--space-16);
+    align-items: start;
+  }
+  .overview-columns:has(> .overview-latest) > .overview-top {
+    display: contents;
+  }
+  .overview-columns:has(> .overview-latest) > .overview-top > .overview-metrics {
+    grid-column: 1 / -1;
+  }
+  .overview-columns:has(> .overview-latest) > .overview-top > .overview-attention {
+    grid-column: 1;
+  }
+  .overview-columns > .overview-latest {
+    grid-row: 2;
+    grid-column: 2;
+    margin: 0;
+  }
 }
 .overview-runs {
   list-style: none;

@@ -175,6 +175,10 @@
   --line-height-body: 1.45;
   --line-height-heading: 1.25;
   --line-height-control: 1.25;
+  /* The whole interface is sized in rem, so this one value scales it on large screens: the user's own size up to
+     1920 x 1080, growing to 150% at 3840 x 2160. The smaller of width and height decides, so an ultrawide screen is
+     not enlarged until its rows no longer fit. The fixed half keeps browser zoom making text larger, never smaller. */
+  --font-size-root: clamp(100%, calc(50% + min(0.4167vw, 0.7407vh)), 150%);
   --font-size-body: 1rem;
   --font-size-caption: 0.75rem;
   --font-size-label: 0.875rem;
@@ -207,7 +211,8 @@
   --layout-nav-panel-offset: 4.5rem;
   --layout-nav-bar-height: 3.75rem;
   --layout-attention-action: 10rem;
-  --layout-overview-max: 90rem;
+  --layout-page-max: 120rem;
+  --layout-line-max: 80ch;
   --layout-popover-width: 18.75rem;
   --layout-readable: 47.5rem;
   --layout-form: 26.25rem;

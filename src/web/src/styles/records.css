@@ -103,6 +103,8 @@
 }
 
 .empty-state {
+  /* Centred in its whole panel, not in a column of readable width at the panel's start. */
+  max-inline-size: none;
   padding: var(--space-28) var(--space-16) !important;
   color: var(--color-text-muted);
   text-align: center !important;
