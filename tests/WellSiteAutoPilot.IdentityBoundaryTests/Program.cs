@@ -3,6 +3,7 @@ using System.Security.Principal;
 using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.Server.Security;
 
+SecurityHeaderChecks.Run();
 WindowsAuthenticationDiagnosticChecks.Run();
 DatabaseConnectionChecks.Run();
 TlsCertificateChecks.Run();

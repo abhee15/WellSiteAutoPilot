@@ -1,6 +1,6 @@
 # Themes and front-end hardening: plan
 
-Status: in progress. This records the design decisions so each pull request can be checked against them.
+Status: the six steps below are done; the lint follow-ups in step 5 remain. This records the design decisions so each pull request can be checked against them.
 
 ## Decisions
 
@@ -29,7 +29,9 @@ Status: in progress. This records the design decisions so each pull request can 
    the code they flag is reworked, one change per rule: `set-state-in-effect` (38 places, mostly loading state),
    `refs` (12) and `purity` (10, mostly "now" read while rendering relative times). An inline disable states its
    reason beside it.
-6. Browser security headers on the server, and automated dependency update proposals.
+6. Done: the Server sends a content security policy and related headers (`Security/SecurityHeaders.cs`), and
+   Dependabot proposes monthly updates into `develop` once its file reaches the default branch. HTTP Strict
+   Transport Security is not sent: it depends on how each site manages certificates and needs a deployment decision.
 
 ## Traps found in review
 

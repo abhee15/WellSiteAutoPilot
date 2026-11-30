@@ -290,6 +290,7 @@ builder.Services.AddChangeSignal(builder.Configuration);
 
 var app = builder.Build();
 
+app.UseWellSiteSecurityHeaders();
 app.UseWellSiteHttpErrorHandling();
 
 var swaggerEnabled = app.Environment.IsDevelopment() ||
