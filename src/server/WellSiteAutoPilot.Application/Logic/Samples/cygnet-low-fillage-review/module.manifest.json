@@ -1,0 +1,47 @@
+{
+  "manifestVersion": 2,
+  "moduleId": "lm.cygnet-low-fillage-review",
+  "version": "1.0.0",
+  "displayName": "Low pump fillage review (CygNet)",
+  "publisher": "WellSite AutoPilot",
+  "runtime": "DotNet",
+  "executionProfile": "ScheduledOneShot",
+  "entryPoint": "contract.unset",
+  "minimumSdkVersion": "1.2.0",
+  "assetRequirements": [
+    {
+      "role": "well",
+      "minimumCount": 1,
+      "maximumCount": 1,
+      "requiredAssetTypeKey": null,
+      "requiredTraits": []
+    }
+  ],
+  "dataRequirements": [
+    {
+      "id": "in-fillage",
+      "assetRole": "well",
+      "quantity": "PumpFillage",
+      "access": "Current",
+      "canonicalUnit": "%",
+      "maximumAgeSeconds": 3600,
+      "allowUncertainQuality": false,
+      "valueSchema": {
+        "schemaId": "authoring.in-fillage.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.current",
+      "alias": "Fillage",
+      "windowMinutes": null,
+      "aggregation": null
+    }
+  ],
+  "commandRequirements": [],
+  "description": "Reviews a CygNet well's current pump fillage against a low and a critical threshold and says which band it is in. Advisory only; it sends nothing to CygNet.",
+  "parameterSchema": null,
+  "requiredAdapterKey": "cygnet",
+  "outputRequirements": [],
+  "providerDependencies": null
+}

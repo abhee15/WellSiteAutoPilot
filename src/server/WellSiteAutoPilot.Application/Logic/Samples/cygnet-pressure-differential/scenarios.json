@@ -1,0 +1,38 @@
+[
+  {
+    "name": "Casing a little above tubing",
+    "values": [{ "name": "Casing", "value": 250 }, { "name": "Tubing", "value": 150 }],
+    "settings": [],
+    "expectedOutcome": "DIFFERENTIAL_NORMAL"
+  },
+  {
+    "name": "Differential exactly at the limit is normal",
+    "values": [{ "name": "Casing", "value": 450 }, { "name": "Tubing", "value": 150 }],
+    "settings": [],
+    "expectedOutcome": "DIFFERENTIAL_NORMAL"
+  },
+  {
+    "name": "Differential over the limit",
+    "values": [{ "name": "Casing", "value": 520 }, { "name": "Tubing", "value": 150 }],
+    "settings": [],
+    "expectedOutcome": "DIFFERENTIAL_HIGH"
+  },
+  {
+    "name": "Casing a little below tubing is within tolerance",
+    "values": [{ "name": "Casing", "value": 145 }, { "name": "Tubing", "value": 150 }],
+    "settings": [],
+    "expectedOutcome": "DIFFERENTIAL_NORMAL"
+  },
+  {
+    "name": "Casing well below tubing",
+    "values": [{ "name": "Casing", "value": 100 }, { "name": "Tubing", "value": 150 }],
+    "settings": [],
+    "expectedOutcome": "PRESSURES_INVERTED"
+  },
+  {
+    "name": "A limit of 100 flags a differential of 200",
+    "values": [{ "name": "Casing", "value": 350 }, { "name": "Tubing", "value": 150 }],
+    "settings": [{ "name": "MaxDifferential", "value": 100 }],
+    "expectedOutcome": "DIFFERENTIAL_HIGH"
+  }
+]

@@ -1,0 +1,39 @@
+{
+  "parameters": [
+    { "id": "MaxDifferential", "unit": "psi", "default": 300, "minimum": 0, "maximum": 5000, "assignable": true },
+    { "id": "InversionTolerance", "unit": "psi", "default": 10, "minimum": 0, "maximum": 500, "assignable": true }
+  ],
+  "constraints": [],
+  "calculations": [
+    { "id": "Differential", "expression": "round(Casing - Tubing, 1)", "unit": "psi" }
+  ],
+  "rules": [
+    {
+      "id": "Inverted",
+      "when": "Differential < 0 - InversionTolerance",
+      "reason": "Casing pressure ({Casing} psi) is {Differential} psi against tubing pressure ({Tubing} psi), below the {InversionTolerance} psi tolerance. Check both gauges and look for a tubing leak or a plugged casing line.",
+      "reasonCode": "CASING_BELOW_TUBING",
+      "outcomeCode": "PRESSURES_INVERTED",
+      "title": "Casing pressure is below tubing pressure",
+      "recommend": null
+    },
+    {
+      "id": "TooLarge",
+      "when": "Differential > MaxDifferential",
+      "reason": "Casing pressure ({Casing} psi) is {Differential} psi above tubing pressure ({Tubing} psi), over the {MaxDifferential} psi limit. Review the well for gas build-up in the annulus.",
+      "reasonCode": "DIFFERENTIAL_OVER_LIMIT",
+      "outcomeCode": "DIFFERENTIAL_HIGH",
+      "title": "Casing and tubing pressure differential is high",
+      "recommend": null
+    },
+    {
+      "id": "Normal",
+      "when": "true",
+      "reason": "Casing pressure ({Casing} psi) is {Differential} psi from tubing pressure ({Tubing} psi), within the limits.",
+      "reasonCode": "DIFFERENTIAL_NORMAL",
+      "outcomeCode": "DIFFERENTIAL_NORMAL",
+      "title": "Casing and tubing pressures are consistent",
+      "recommend": null
+    }
+  ]
+}

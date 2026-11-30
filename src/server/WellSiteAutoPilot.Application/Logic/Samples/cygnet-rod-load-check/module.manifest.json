@@ -1,0 +1,47 @@
+{
+  "manifestVersion": 2,
+  "moduleId": "lm.cygnet-rod-load-check",
+  "version": "1.0.0",
+  "displayName": "Rod load limit check (CygNet)",
+  "publisher": "WellSite AutoPilot",
+  "runtime": "DotNet",
+  "executionProfile": "ScheduledOneShot",
+  "entryPoint": "contract.unset",
+  "minimumSdkVersion": "1.2.0",
+  "assetRequirements": [
+    {
+      "role": "well",
+      "minimumCount": 1,
+      "maximumCount": 1,
+      "requiredAssetTypeKey": null,
+      "requiredTraits": []
+    }
+  ],
+  "dataRequirements": [
+    {
+      "id": "in-rod-load",
+      "assetRole": "well",
+      "quantity": "RodLoad",
+      "access": "Current",
+      "canonicalUnit": "lb",
+      "maximumAgeSeconds": 172800,
+      "allowUncertainQuality": false,
+      "valueSchema": {
+        "schemaId": "authoring.in-rod-load.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.current",
+      "alias": "RodLoad",
+      "windowMinutes": null,
+      "aggregation": null
+    }
+  ],
+  "commandRequirements": [],
+  "description": "Compares a CygNet well's maximum rod load with the rod string's limit and says whether it is within, near or over it. Advisory only; it sends nothing to CygNet.",
+  "parameterSchema": null,
+  "requiredAdapterKey": "cygnet",
+  "outputRequirements": [],
+  "providerDependencies": null
+}

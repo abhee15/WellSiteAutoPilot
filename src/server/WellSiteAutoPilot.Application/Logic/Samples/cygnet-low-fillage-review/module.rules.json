@@ -1,0 +1,39 @@
+{
+  "parameters": [
+    { "id": "LowFillage", "unit": "%", "default": 40, "minimum": 0, "maximum": 100, "assignable": true },
+    { "id": "CriticalFillage", "unit": "%", "default": 20, "minimum": 0, "maximum": 100, "assignable": true }
+  ],
+  "constraints": [
+    "CriticalFillage <= LowFillage"
+  ],
+  "calculations": [],
+  "rules": [
+    {
+      "id": "Critical",
+      "when": "Fillage < CriticalFillage",
+      "reason": "Pump fillage is {Fillage}%, below the {CriticalFillage}% critical level. Check the well for pump-off, a gas-locked pump or a worn pump now.",
+      "reasonCode": "PUMP_FILLAGE_CRITICAL",
+      "outcomeCode": "PUMP_FILLAGE_CRITICAL",
+      "title": "Pump fillage is critically low",
+      "recommend": null
+    },
+    {
+      "id": "Low",
+      "when": "Fillage < LowFillage",
+      "reason": "Pump fillage is {Fillage}%, below the {LowFillage}% review level. Review the well's pumping speed and fluid level.",
+      "reasonCode": "PUMP_FILLAGE_LOW",
+      "outcomeCode": "PUMP_FILLAGE_LOW",
+      "title": "Pump fillage is low",
+      "recommend": null
+    },
+    {
+      "id": "Normal",
+      "when": "true",
+      "reason": "Pump fillage is {Fillage}%, at or above the {LowFillage}% review level.",
+      "reasonCode": "PUMP_FILLAGE_NORMAL",
+      "outcomeCode": "PUMP_FILLAGE_NORMAL",
+      "title": "Pump fillage is normal",
+      "recommend": null
+    }
+  ]
+}

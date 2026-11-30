@@ -1,0 +1,38 @@
+[
+  {
+    "name": "Well within the limit",
+    "values": [{ "name": "RodLoad", "value": 18000 }],
+    "settings": [],
+    "expectedOutcome": "ROD_LOAD_WITHIN_LIMIT"
+  },
+  {
+    "name": "Just under the warning level",
+    "values": [{ "name": "RodLoad", "value": 26999 }],
+    "settings": [],
+    "expectedOutcome": "ROD_LOAD_WITHIN_LIMIT"
+  },
+  {
+    "name": "Exactly at the warning level",
+    "values": [{ "name": "RodLoad", "value": 27000 }],
+    "settings": [],
+    "expectedOutcome": "ROD_LOAD_NEAR_LIMIT"
+  },
+  {
+    "name": "Exactly at the limit is near, not over",
+    "values": [{ "name": "RodLoad", "value": 30000 }],
+    "settings": [],
+    "expectedOutcome": "ROD_LOAD_NEAR_LIMIT"
+  },
+  {
+    "name": "Over the limit",
+    "values": [{ "name": "RodLoad", "value": 31500 }],
+    "settings": [],
+    "expectedOutcome": "ROD_LOAD_OVER_LIMIT"
+  },
+  {
+    "name": "A lighter rod string limit of 20000 flags 19000 as near",
+    "values": [{ "name": "RodLoad", "value": 19000 }],
+    "settings": [{ "name": "RodLoadLimit", "value": 20000 }],
+    "expectedOutcome": "ROD_LOAD_NEAR_LIMIT"
+  }
+]
