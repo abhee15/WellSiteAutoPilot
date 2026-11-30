@@ -248,7 +248,6 @@ export function ConfiguredLogicSetupPanel({ modules, assets, assetTypes, owners 
   return <section className="setup-panel" aria-label={t('setup.heading')}>
     {showHeading && <h3>{editDraft ? t('draftEditor.edit', { number: revision?.revisionNumber ?? '—' }) : configuration ? t('setup.newRevision') : t('setup.heading')}</h3>}
     {configuration && <p>{t(editDraft ? 'draftEditor.editHint' : 'draftEditor.copyHint', { number: revision?.revisionNumber ?? '—' })}</p>}
-    <p>{t('setup.modeIntro')}</p>
     {initialViewId && !configuration && <Notice announce={false}>{t('assignment.selectedView', { name: views.find(view => view.id === initialViewId)?.name ?? initialViewId })}</Notice>}
     {initialAssetId && !configuration && <Notice announce={false}>{t('setup.startingFromAsset', { name: allAssets.find(a => a.id === initialAssetId)?.name ?? initialAssetId })}</Notice>}
     {approved.length === 0 && <Notice tone="warning">{t('setup.noModules')}</Notice>}
@@ -297,7 +296,8 @@ export function ConfiguredLogicSetupPanel({ modules, assets, assetTypes, owners 
         {paramFields && parameterValues(paramFields, parameters) !== null && <ActionButton label={t('draftEditor.useFields')}
           onClick={() => { setParamValues(parameterValues(paramFields, parameters)); setParamJson(false); setParamErrors({}); }} />}</>}
         </CollapsibleSection>
-        <CollapsibleSection title={t('draftEditor.targets')} hint={manifest && !viewRef ? t('setupStep.assetsHint') : undefined} open>
+        <CollapsibleSection title={t('draftEditor.targets')} hint={!manifest ? t('setupStep.assetsNeedLogic')
+          : !viewRef ? t('setupStep.assetsHint') : undefined} open>
         {manifest?.assetRequirements.map(r => <fieldset key={r.role}>
           <legend>{t('setup.assetRole', { role: r.role, min: r.minimumCount, max: r.maximumCount })}</legend>
           {canReadViews && <SelectField label={t('setup.targetView')} value={viewRef?.role === r.role ? viewRef.viewId : ''} disabled={viewLoading}
@@ -364,6 +364,7 @@ export function ConfiguredLogicSetupPanel({ modules, assets, assetTypes, owners 
           <option value="Autonomous" disabled={!declaresCommands}>{t('logicDetail.autonomousMode')}</option>
         </SelectField>
         <p>{t(modeHintKeys[mode])}</p>
+        {mode !== 'Shadow' && <p>{t('setup.modeIntro')}</p>}
         {manifest && !declaresCommands && <p>{t('setup.autonomousUnavailable')}</p>}
         {Object.values(bindings).some(ids => ids.length > detailLimit) && <ActionButton label={t('setup.moreTargets')} onClick={() => setDetailLimit(limit => limit + 20)} />}
         {manifest && !mappingPending && !mappingError && <section className="assignment-review" aria-label={t('assignment.review')}>

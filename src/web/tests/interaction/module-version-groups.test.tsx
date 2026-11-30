@@ -27,3 +27,17 @@ it('presents one module family and inspects approval and details for the exact c
   expect(within(region).getByText(/v1.9.0/)).toBeTruthy();
   expect(screen.getAllByRole('button', { name: 'About Pump monitor' })).toHaveLength(1);
 });
+
+it('puts what a module needs before its collapsed technical details', async () => {
+  window.location.hash = '#logic/modules';
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200 })));
+  render(<LogicPage modules={versions} configuredLogic={[]} userId="user" assets={[]} assetTypes={[]}
+    permissions={['logic.read']} onRefresh={async () => {}} />);
+  await userEvent.setup().click(screen.getByRole('button', { name: 'About Pump monitor' }));
+  const region = screen.getByRole('region', { name: 'About Pump monitor' });
+  const technical = within(region).getByText('Technical details').closest('details') as HTMLDetailsElement;
+  expect(technical.open).toBe(false);
+  expect(within(technical).getByText('Package SHA-256:', { exact: false })).toBeTruthy();
+  const commands = within(region).getByText(/It declares/);
+  expect(commands.compareDocumentPosition(technical) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});

@@ -825,6 +825,7 @@ export const englishMessages = {
   'modulePanel.commands': 'It declares commands it could send. In shadow mode nothing is ever sent.',
   'modulePanel.noCommands': 'It declares no commands: it only reads and calculates.',
   'modulePanel.usedBy': 'Used by',
+  'modulePanel.technical': 'Technical details',
   'modulePanel.unused': 'No configured logic uses this module yet.',
   'moduleApproval.group': 'Approval of {name}',
   'moduleApproval.notApproved': 'This version has not been approved, so it cannot be used in any configuration.',
@@ -987,6 +988,7 @@ export const englishMessages = {
   'setupStep.settingsHint': 'Values the logic uses, as JSON. The defaults are fine to start with.',
   'setupStep.settingsFormHint':
     'Values the logic uses. Optional ones can be left empty. The server checks them again when you save.',
+  'setupStep.assetsNeedLogic': 'Choose the logic first to see which assets it needs.',
   'setupStep.assetsHint': 'Which assets this logic looks at. Each role says how many are needed.',
   'setupStep.schedule': 'Run schedule',
   'configured.liveRevision': 'Live revision',

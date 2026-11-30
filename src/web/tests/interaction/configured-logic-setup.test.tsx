@@ -354,3 +354,17 @@ describe('Unsaved-changes guard', () => {
     expect(window.location.hash).toBe('#logic');
   });
 });
+describe('Setup guidance', () => {
+  it('says what to do before a module is chosen and gives mode advice only beyond shadow', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => response([])));
+    const user = userEvent.setup();
+    render(<ConfiguredLogicSetupPanel {...props} />);
+    expect(screen.getByText('Choose the logic first to see which assets it needs.')).toBeTruthy();
+    expect(screen.queryByText(/Start in shadow to watch results/)).toBeNull();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Approved module version' }),
+      JSON.stringify(['sample', '1.0.0']));
+    expect(screen.queryByText('Choose the logic first to see which assets it needs.')).toBeNull();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Run mode' }), 'Recommendation');
+    expect(screen.getByText(/Start in shadow to watch results/)).toBeTruthy();
+  });
+});

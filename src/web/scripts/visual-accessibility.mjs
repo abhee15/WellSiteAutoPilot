@@ -19,6 +19,7 @@ const cases = [
     ['schedules', '', 820],
     ['schedules', '', 1440],
     ['operator-review', '?page=overview', 820],
+    ['operator-review', '?page=overview', 1440],
     ['module-panel', '', 390],
     ['module-panel', '', 1440],
     ...['runs', 'access', 'roles', 'asset-types', 'modules'].flatMap((name) =>
@@ -159,6 +160,13 @@ try {
         });
       })()`);
             if (squeezed.length) problems.push(`${key}: unreadable text: ${squeezed.join('; ')}`);
+        }
+        if (`${page}${query}@${width}` === 'operator-review?page=overview@1440') {
+            // Related values line up down the attention list, whether or not a row offers an action.
+            const columns = await evaluate(`['.attention-what', '.attention-notes'].map(selector => new Set(
+        [...document.querySelectorAll(selector)].map(element => Math.round(element.getBoundingClientRect().left))).size)`);
+            if (columns.some((count) => count !== 1))
+                problems.push(`${key}: attention columns do not line up ${JSON.stringify(columns)}`);
         }
         const container = containedPanels[page];
         if (container) {
