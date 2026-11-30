@@ -1,4 +1,4 @@
-﻿using WellSiteAutoPilot.Api.Contracts.Connections;
+using WellSiteAutoPilot.Api.Contracts.Connections;
 using WellSiteAutoPilot.Application.Connections;
 using WellSiteAutoPilot.Application.Connections.Discovery;
 using WellSiteAutoPilot.Application.Connections.Importing;
@@ -49,7 +49,8 @@ internal static class ConnectionMapping
             command.TargetFields.Select(field => new AdapterSettingFieldResponse(
                 field.Key, field.Label, field.HelpText, field.Kind.ToString(), field.Required, field.MaxLength)).ToArray(),
             command.Verification.ToString(), command.ReadbackQuantity, command.DefaultSettleSeconds, command.MaximumSettleSeconds,
-            command.DefaultDeadlineSeconds, command.MaximumDeadlineSeconds)).ToArray());
+            command.DefaultDeadlineSeconds, command.MaximumDeadlineSeconds)).ToArray(),
+        new AdapterAssetNounResponse((adapter.AssetNoun ?? AdapterAssetNoun.Well).Singular, (adapter.AssetNoun ?? AdapterAssetNoun.Well).Plural));
 
     /// <summary>The summary a person starts from: totals, facets and the first <see cref="ConnectionService.SampleSize"/> objects.</summary>
     public static DiscoveryResponse ToResponse(DiscoverySnapshot snapshot, ImportHierarchyStatus? hierarchy = null) => new(

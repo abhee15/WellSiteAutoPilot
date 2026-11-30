@@ -1,4 +1,4 @@
-﻿import { SectionTabs } from '../components/SectionTabs';
+import { SectionTabs } from '../components/SectionTabs';
 import { AdaptersPanel } from './AdaptersPanel';
 import './connections.css';
 import { ConnectionInventory } from './ConnectionInventory';
@@ -15,7 +15,7 @@ import { formatTimestamp } from '../format';
 import { useUnsavedChangesGuard } from '../navigationGuard';
 import { useHashDetail } from '../routing';
 import {
-  ConnectionsError, connectionStatus, createConnection, deleteConnection, discoverConnection, isDirty, loadAdapters, loadConnections,
+  assetWords, ConnectionsError, connectionStatus, createConnection, deleteConnection, discoverConnection, isDirty, loadAdapters, loadConnections,
   loadSuggestions, setConnectionEnabled, testConnection, updateConnection,
 } from './connections';
 import type { Adapter, Connection, ConnectionDraft, ConnectionStatus, Discovery, ImportSelection, SettingSuggestion } from './connections';
@@ -296,15 +296,15 @@ function ConnectionForm({ connection, adapters, canManage, onSaved, onGone }: {
         <div className="connection-actions connection-actions-workflow" role="group" aria-label={t('connections.checkGroup')}>
           <ActionButton label={busy === 'test' ? t('connections.testing') : t('connections.test')} disabled={disabled || dirty || !connection.isEnabled} onClick={() => void run('test', async () => onSaved(await testConnection(connection)))} />
           {adapter?.canDiscover && (
-            <ActionButton label={busy === 'find' ? t('connections.finding') : t('connections.find')} disabled={disabled || dirty || !connection.isEnabled} onClick={() => void run('find', async () => { setFound(null); setSelection(null); const result = await discoverConnection(connection); setFound(result); setSelection(result.complete ? { value: { snapshotId: result.snapshotId, query: '', facets: {} }, count: result.totalCount } : null); })} />
+            <ActionButton label={busy === 'find' ? t('connections.finding', assetWords(adapter)) : t('connections.find')} disabled={disabled || dirty || !connection.isEnabled} onClick={() => void run('find', async () => { setFound(null); setSelection(null); const result = await discoverConnection(connection); setFound(result); setSelection(result.complete ? { value: { snapshotId: result.snapshotId, query: '', facets: {} }, count: result.totalCount } : null); })} />
           )}
           {dirty ? <span className="connection-help">{t('connections.testDirty')}</span>
             : !connection.isEnabled && <span className="connection-help">{t('connections.testDisabled')}</span>}
         </div>
       )}
-      {busy === 'find' && <Notice>{t('connections.finding')}</Notice>}
+      {busy === 'find' && adapter && <Notice>{t('connections.finding', assetWords(adapter))}</Notice>}
       {canManage && connection && adapter?.canDiscover && !found && busy !== 'find' && <p className="connection-help">{t('inventory.discoverFirst')}</p>}
-      {found && connection && <ConnectionInventory key={'inventory-' + found.snapshotId} connection={connection} found={found} stale={dirty}
+      {found && connection && adapter && <ConnectionInventory key={'inventory-' + found.snapshotId} connection={connection} adapter={adapter} found={found} stale={dirty}
         disabled={disabled} onSelect={(value, count) => setSelection(value ? { value, count } : null)} />}
       {found?.complete && found.totalCount > 0 && canManage && connection && adapter?.canDiscover && adapter.groupingFields.length > 0 && connection.isEnabled && !dirty && (
         <ConnectionImport key={'import-' + found.snapshotId} connection={connection} adapter={adapter} hierarchy={found.hierarchy}

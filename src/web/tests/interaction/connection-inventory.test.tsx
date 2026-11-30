@@ -13,7 +13,8 @@ const snapshotId = '11111111-1111-4111-8111-111111111111';
 const connection: Connection = { id: '22222222-2222-4222-8222-222222222222', name: 'Production ForeSite', adapterKey: 'foresite', settingsVersion: 1,
   settings: {}, isEnabled: true, revision: 1, createdAtUtc: '2026-10-22T10:00:00Z', updatedAtUtc: '2026-10-22T10:00:00Z', lastTest: null, lastTestIsCurrent: false, hasImports: false };
 const adapter: Adapter = { key: 'foresite', displayName: 'ForeSite', description: '', settingsVersion: 1, fields: [], capabilities: [], canDiscover: true,
-  groupingFields: [{ key: 'assetName', label: 'ForeSite asset' }, { key: 'wellType', label: 'Well type' }, { key: 'deviceType', label: 'Device type' }] };
+  groupingFields: [{ key: 'assetName', label: 'ForeSite asset' }, { key: 'wellType', label: 'Well type' }, { key: 'deviceType', label: 'Device type' }],
+  assetNoun: { singular: 'well', plural: 'wells' } };
 const wells = Array.from({ length: 1200 }, (_, index) => ({ kind: 'foresite.well', externalId: String(index + 1),
   displayName: `Well ${String(index + 1).padStart(4, '0')}`, metadata: { assetName: index < 100 ? 'North' : 'South', wellType: 'ESP' } }));
 const discovery: Discovery = { complete: true, actingAs: 'CORP\\gateway', warnings: [], totalCount: 1200, sourceAssetCount: 2,
@@ -21,13 +22,13 @@ const discovery: Discovery = { complete: true, actingAs: 'CORP\\gateway', warnin
   facets: [{ key: 'deviceType', label: 'Device type', hasMore: false, knownCount: 0, values: [{ value: 'Unspecified device', count: 1200 }] }] };
 const preview: api.ImportPreview = { fingerprint: 'reviewed', levels: ['assetName', 'wellType', 'deviceType'], objectCount: 2, groupCount: 4,
   rootObjectCount: 0, fallbackObjectCount: 2, groups: [], warnings: [], conflicts: [], typesToCreate: [], canImport: true, alreadyImported: 0, actingAs: 'CORP\\gateway' };
-function Workflow({ found = discovery }: { found?: Discovery }) {
+function Workflow({ found = discovery, system = adapter }: { found?: Discovery; system?: Adapter }) {
   const [selection, setSelection] = useState<ImportSelection | null>({ snapshotId, query: '', facets: {} });
   const [count, setCount] = useState<number | null>(found.totalCount);
   const [busy, setBusy] = useState(false);
-  return <><ConnectionInventory connection={connection} found={found} stale={false} disabled={busy}
+  return <><ConnectionInventory connection={connection} adapter={system} found={found} stale={false} disabled={busy}
     onSelect={(next, size) => { setSelection(next); setCount(next ? size : null); }} />
-    <ConnectionImport connection={connection} adapter={adapter} selection={selection} selectedCount={count} totalCount={found.totalCount} onBusyChange={setBusy} /></>;
+    <ConnectionImport connection={connection} adapter={system} selection={selection} selectedCount={count} totalCount={found.totalCount} onBusyChange={setBusy} /></>;
 }
 it('retains explicit wells across eleven pages and a filter, then reviews their complete source identity set', async () => {
   vi.mocked(api.searchDiscovered).mockImplementation(async (_connection, selection, _fetcher, page) => {
@@ -54,6 +55,13 @@ it('retains explicit wells across eleven pages and a filter, then reviews their 
   expect(vi.mocked(api.previewImport).mock.calls[0].slice(1)).toEqual([['assetName', 'wellType', 'deviceType'],
     { snapshotId, query: '', facets: {}, objects: [{ kind: 'foresite.well', externalId: '1' }, { kind: 'foresite.well', externalId: '1101' }] }]);
 }, 15000);
+it('names what a system finds in its own words', async () => {
+  render(<Workflow system={{ ...adapter, assetNoun: { singular: 'facility', plural: 'facilities' } }} />);
+  expect(screen.getByText('Discovered facilities')).toBeTruthy();
+  expect(screen.getByText('Filter discovered facilities')).toBeTruthy();
+  expect(screen.getByLabelText('Import all matching facilities')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Next facilities' })).toBeTruthy();
+});
 it('keeps device coverage and a single unknown device facet visible', async () => {
   render(<Workflow />);
   expect(screen.getByText('0 known · 1200 unknown')).toBeTruthy();
