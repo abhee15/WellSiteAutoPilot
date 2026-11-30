@@ -139,7 +139,7 @@ public static class AdapterReadRules
 
     /// <summary>
     /// Quantities CygNet connections can serve: the platform's shared surveillance vocabulary plus RodLoad, so one module can run
-    /// against either provider. Which point (UDC) backs each is the connection's point map; a quantity with no point is refused at read.
+    /// against either provider. Which point (UDC) backs each is the connection's point map; a quantity with no point is refused at read. Current and history reads both use this set.
     /// </summary>
     public static readonly IReadOnlySet<string> CygNetQuantities =
         new HashSet<string>(ForeSiteSurveillanceCatalogue.Quantities.Append("RodLoad"), StringComparer.Ordinal);
@@ -152,7 +152,7 @@ public static class AdapterReadRules
             WellTestQuantities: new HashSet<string>(ForeSiteLatestWellTestContract.QuantityFields, StringComparer.Ordinal),
             SetpointQuantities: new HashSet<string>(ForeSiteSetpointContract.Quantities, StringComparer.Ordinal),
             ServesAlarmCounts: true),
-        new(CygNetKey, CygNetResourceKind, CygNetQuantities),
+        new(CygNetKey, CygNetResourceKind, CygNetQuantities, HistoryQuantities: CygNetQuantities),
         new(SimulatorKey, SimulatorResourceKind, SimulatorQuantities)
     ];
 
