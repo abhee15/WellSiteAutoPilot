@@ -220,7 +220,9 @@ export function LogicPage({
                 </tbody>
               </DataTable>}
           </section>
-          <section className="split-selected" tabIndex={-1} aria-label={t('logic.tabModules')}>
+          <section className="split-selected" tabIndex={-1} aria-label={t('logic.modulePane')}>
+            {/* The pane's own heading keeps heading levels in order when the list is hidden. */}
+            <h2 className="visually-hidden">{t('logic.modulePane')}</h2>
             <ActionButton label={t('logic.back')} className="split-back" onClick={() => setAboutModuleId(null)} />
             {aboutModule ? <ModulePanel key={aboutModule.id} module={aboutModule}
               versions={selectedModuleVersions} onSelectVersion={setAboutModuleId}
@@ -248,7 +250,9 @@ export function LogicPage({
               onClearFilters={() => setConfiguredCriteria(DEFAULT_CONFIGURED_LOGIC_CRITERIA)}
               onSelect={id => { setCreating(false); setSelectedConfiguredId(id); }} />
           </section>
-          <section id="configured-revisions" className="split-selected" tabIndex={-1} aria-label={t('logic.tabConfigured')}>
+          <section id="configured-revisions" className="split-selected" tabIndex={-1} aria-label={t('logic.configurationPane')}>
+            {/* The pane's own heading keeps heading levels in order when the list is hidden. */}
+            <h2 className="visually-hidden">{t('logic.configurationPane')}</h2>
             <ActionButton label={t('logic.back')} className="split-back" onClick={() => { setSelectedConfiguredId(null); setCreating(false); }} />
             {hasConfigurationDetail ? (
               <ConfiguredLogicWorkspace

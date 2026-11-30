@@ -98,7 +98,7 @@ with sync_playwright() as p:
                         assert panels.locator('[role="alert"]').count() > 0, (scene, 'failure hidden')
                     if revision == 'after' and scene == 'status' and terminal == 'ready':
                         rows = page.locator('.health-row').count()
-                        page.locator('.status-actions button').click()
+                        page.locator('.page-header-slot button').click()
                         page.wait_for_function('document.querySelectorAll(".health-row").length > 0')
                         assert page.locator('.health-row').count() == rows
                         assert page.locator('.panel-loading-state').count() == 0, 'background refresh must retain content'

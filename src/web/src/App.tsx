@@ -1,3 +1,4 @@
+import { PageHeaderSlot } from './components/PageRefresh';
 import { ModuleNames } from './components/moduleNames';
 import { canOpenSection, hasPermission, isAwaitingAccess, isSignInRequired, loadSession, sessionAccessKey } from './security/sessionAccess';
 import { AwaitingAccessNotice } from './components/AwaitingAccessNotice';
@@ -176,6 +177,7 @@ export function App() {
   // Later versions win, so a renamed module shows its newest name.
   const moduleNames = useMemo(() => new Map(logicModules.flatMap(module =>
     module.moduleId && module.displayName ? [[module.moduleId, module.displayName] as const] : [])), [logicModules]);
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
   const hasSession = currentUser !== null;
   useEffect(() => {
     setLiveEnabled(hasSession);
@@ -233,8 +235,10 @@ export function App() {
           isRefreshing={showSnapshotRefresh && isRefreshing}
           lastUpdated={showSnapshotRefresh ? lastUpdated : null}
           onRefresh={showSnapshotRefresh ? () => void refresh() : undefined}
+          slotRef={setHeaderSlot}
         />
 
+        <PageHeaderSlot.Provider value={headerSlot}>
         <ErrorBoundary scope="page" key={section}>
         <div className="page-body">
           <UnsavedChangesPrompt />
@@ -332,6 +336,7 @@ export function App() {
           )}
         </div>
         </ErrorBoundary>
+        </PageHeaderSlot.Provider>
       </main>
     </div>
     </ModuleNames.Provider>

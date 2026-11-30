@@ -42,12 +42,25 @@ window.fetch = async (resource) => {
   if (url.pathname === '/api/v1/security/roles') return response(roles);
   if (url.pathname === '/api/v1/security/role-permissions')
     return response([{ key: 'assets.read', category: 'Assets', scopeKind: 'ResourceScoped', isPrivileged: false }]);
+  if (url.pathname === `/api/v1/executions/${id(41)}`)
+    return response({
+      executionId: id(41),
+      assetId: id(40),
+      moduleId: 'permian.esp-frequency-optimizer',
+      moduleVersion: '2.4.1',
+      mode: 'Recommendation',
+      status: 'Completed',
+      requestedAtUtc: now,
+    });
   return response([]);
 };
 const permissions = ['assets.read', 'logic.read', 'executions.read', 'asset-types.manage'];
 const name = new URLSearchParams(window.location.search).get('page') ?? 'runs';
 if (name === 'asset-types') window.location.hash = 'assets/types';
-if (name === 'modules') window.location.hash = 'logic/modules';
+// `open=1` shows a record's detail pane, where heading levels and region names can go wrong.
+const open = new URLSearchParams(window.location.search).has('open');
+if (name === 'modules') window.location.hash = open ? `logic/modules:${id(30)}` : 'logic/modules';
+if (name === 'runs' && open) window.location.hash = `operations/${id(41)}`;
 
 function Page() {
   if (name === 'access') return <AccessManagementPage currentUserId={id(99)} onAssignRole={() => {}} />;

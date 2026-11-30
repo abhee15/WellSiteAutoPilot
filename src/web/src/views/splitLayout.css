@@ -87,8 +87,6 @@ label.split-note { display: flex; align-items: center; gap: var(--space-8); }
 /* Beside the details the list keeps Status and Asset; the logic name is in the details and would wrap letter by letter here. */
 .runs-layout[data-has-selection='true'] .run-col-logic { display: none; }
 
-/* Recommendations: beside a decision the list is narrow and the "Updated" time would wrap. */
-.recs-layout[data-has-selection='true'] .split-browse .panel-header .last-updated { display: none; }
 
 /* Roles: the editor sits beside the list, which keeps its actions column but drops the long ones. */
 .roles-layout .activity-table tbody tr { cursor: default; }

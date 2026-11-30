@@ -177,7 +177,9 @@ function RecentOperationsPage({
             </tbody>
           </DataTable>}
       </section>
-      <section className="split-selected" tabIndex={-1} aria-label={t('execution.heading')}>
+      <section className="split-selected" tabIndex={-1} aria-label={t('operations.selectedPane')}>
+        {/* The pane's own heading keeps heading levels in order when the list is hidden. */}
+        <h2 className="visually-hidden">{t('operations.selectedPane')}</h2>
         <ActionButton label={t('execution.backToList')} className="split-back" onClick={() => setSelectedExecutionId(null)} />
         {selectedExecutionId && (
           <ExecutionDetailPanel
