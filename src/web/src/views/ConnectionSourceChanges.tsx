@@ -83,7 +83,7 @@ export function ConnectionSourceChanges({ connectionId, connectionRevision, canC
           {item.status === 'NotReturned' && <p>{t('sourceChanges.notDeleted')}</p>}
           {item.status === 'New' && <p>{t('sourceChanges.newWell')}</p>}
           {item.evidence.differences.length > 0 && <DataTable variant="embedded" label={t('sourceChanges.differencesLabel', { name: item.name })}><thead><tr>
-            <th>{t('sourceChanges.fact')}</th><th>{t('sourceChanges.accepted')}</th><th>{t('sourceChanges.observed')}</th>
+            <th scope="col">{t('sourceChanges.fact')}</th><th scope="col">{t('sourceChanges.accepted')}</th><th scope="col">{t('sourceChanges.observed')}</th>
           </tr></thead><tbody>{item.evidence.differences.map(diff => <tr key={diff.field}>
             <td>{factLabel(diff.field)}</td><td>{diff.accepted}</td><td>{diff.observed}</td>
           </tr>)}</tbody></DataTable>}

@@ -101,12 +101,12 @@ function RecentOperationsPage({
         {!isLoaded ? <PanelLoading label={t('views.loading')} /> : <DataTable label={t('operations.tableLabel')}>
             <thead>
               <tr>
-                <th>{t('operations.colStatus')}</th>
-                <th>{t('operations.colAsset')}</th>
-                <th className="run-col-logic">{t('operations.colLogicModule')}</th>
-                <th className="run-col-secondary">{t('operations.colMode')}</th>
-                <th className="run-col-secondary">{t('operations.colRequested')}</th>
-                <th className="run-col-secondary">{t('operations.colOutcome')}</th>
+                <th scope="col">{t('operations.colStatus')}</th>
+                <th scope="col">{t('operations.colAsset')}</th>
+                <th scope="col" className="run-col-logic">{t('operations.colLogicModule')}</th>
+                <th scope="col" className="run-col-secondary">{t('operations.colMode')}</th>
+                <th scope="col" className="run-col-secondary">{t('operations.colRequested')}</th>
+                <th scope="col" className="run-col-secondary">{t('operations.colOutcome')}</th>
               </tr>
             </thead>
             <tbody>

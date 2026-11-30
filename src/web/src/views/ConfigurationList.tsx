@@ -88,10 +88,16 @@ export function ConfigurationList({
       <DataTable className="configuration-list" label={t('configured.tableLabel')}>
         <thead>
           <tr>
-            <th>{t('configured.colStatus')}</th>
-            <th>{t('configured.colLogic')}</th>
-            <th className="run-col-secondary">{t('configured.colRevision')}</th>
-            {showRuns && <th className="run-col-secondary">{t('configured.colLastRun')}</th>}
+            <th scope="col">{t('configured.colStatus')}</th>
+            <th scope="col">{t('configured.colLogic')}</th>
+            <th scope="col" className="run-col-secondary">
+              {t('configured.colRevision')}
+            </th>
+            {showRuns && (
+              <th scope="col" className="run-col-secondary">
+                {t('configured.colLastRun')}
+              </th>
+            )}
           </tr>
         </thead>
         {groups.map((group) => {

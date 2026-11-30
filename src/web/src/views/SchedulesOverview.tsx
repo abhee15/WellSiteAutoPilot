@@ -53,12 +53,12 @@ export function SchedulesOverview({ configuredLogic, assets, owners = [], execut
         <DataTable label={t('schedules.heading')} stack="wide" className="schedules-table">
             <thead>
               <tr>
-                <th>{t('schedules.logic')}</th>
-                <th>{t('schedules.frequency')}</th>
-                <th>{t('schedules.nextRun')}</th>
-                <th className="run-col-secondary">{t('schedules.assets')}</th>
-                <th className="run-col-secondary">{t('schedules.mode')}</th>
-                {showRuns && <th className="run-col-secondary">{t('schedules.lastRun')}</th>}
+                <th scope="col">{t('schedules.logic')}</th>
+                <th scope="col">{t('schedules.frequency')}</th>
+                <th scope="col">{t('schedules.nextRun')}</th>
+                <th scope="col" className="run-col-secondary">{t('schedules.assets')}</th>
+                <th scope="col" className="run-col-secondary">{t('schedules.mode')}</th>
+                {showRuns && <th scope="col" className="run-col-secondary">{t('schedules.lastRun')}</th>}
               </tr>
             </thead>
             <tbody>
