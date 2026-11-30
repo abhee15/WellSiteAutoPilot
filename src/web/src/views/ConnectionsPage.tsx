@@ -303,7 +303,7 @@ function ConnectionForm({ connection, adapters, canManage, onSaved, onGone }: {
         </div>
       )}
       {busy === 'find' && adapter && <Notice>{t('connections.finding', assetWords(adapter))}</Notice>}
-      {canManage && connection && adapter?.canDiscover && !found && busy !== 'find' && <p className="connection-help">{t('inventory.discoverFirst')}</p>}
+      {canManage && connection && adapter?.canDiscover && !found && busy !== 'find' && <p className="connection-help">{t('inventory.discoverFirst', assetWords(adapter))}</p>}
       {found && connection && adapter && <ConnectionInventory key={'inventory-' + found.snapshotId} connection={connection} adapter={adapter} found={found} stale={dirty}
         disabled={disabled} onSelect={(value, count) => setSelection(value ? { value, count } : null)} />}
       {found?.complete && found.totalCount > 0 && canManage && connection && adapter?.canDiscover && adapter.groupingFields.length > 0 && connection.isEnabled && !dirty && (

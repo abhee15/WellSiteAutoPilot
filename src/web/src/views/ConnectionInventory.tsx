@@ -95,8 +95,8 @@ export function ConnectionInventory({ connection, adapter, found, stale, disable
           options={[{ value: 'matching', label: t('inventory.allMatching', words) }, { value: 'individual', label: t('inventory.individual', words) }]}
           onChange={value => choose(value === 'individual' ? 'individual' : 'matching')} />
         <details className="inventory-filters"><summary>{t('inventory.filters', words)}</summary>
-          <p className="connection-help">{t('inventory.filterHelp')}</p>
-          <div className="connection-facets">{found.facets.map(facet => <InventoryFacet key={facet.key} facet={facet}
+          <p className="connection-help">{t('inventory.filterHelp', words)}</p>
+          <div className="connection-facets">{found.facets.map(facet => <InventoryFacet key={facet.key} facet={facet} words={words}
             selected={facets[facet.key] ?? []} onChange={values => {
               setFacets(current => ({ ...current, [facet.key]: values })); setNeedsApply(true); onSelect(null, 0);
             }} />)}</div>
@@ -147,8 +147,8 @@ export function ConnectionInventory({ connection, adapter, found, stale, disable
 }
 
 /** Values refer to the complete discovery, not just the current page or other filters. */
-function InventoryFacet({ facet, selected, onChange }: {
-  facet: DiscoveryFacet; selected: string[]; onChange: (values: string[]) => void;
+function InventoryFacet({ facet, words, selected, onChange }: {
+  facet: DiscoveryFacet; words: Record<string, string>; selected: string[]; onChange: (values: string[]) => void;
 }) {
   const [valueQuery, setValueQuery] = useState('');
   const values = facet.values.filter(value => value.value.toLocaleLowerCase().includes(valueQuery.trim().toLocaleLowerCase()))
@@ -163,7 +163,7 @@ function InventoryFacet({ facet, selected, onChange }: {
         checked={selected.includes(value.value)} onChange={event => onChange(event.target.checked
           ? [...selected, value.value].sort() : selected.filter(item => item !== value.value))} />)}</div>
       {values.length === 0 && <p className="connection-help">{t('inventory.noValues')}</p>}
-      {facet.hasMore && <p className="connection-help">{t('connections.findFacetMore')}</p>}
+      {facet.hasMore && <p className="connection-help">{t('connections.findFacetMore', words)}</p>}
     </fieldset>
   </details>;
 }

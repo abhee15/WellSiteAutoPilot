@@ -35,6 +35,7 @@ Expect(descriptor.Capabilities.Select(c => c.Kind).Order().SequenceEqual(
     new[] { ProviderCapabilityKind.AssetDiscovery, ProviderCapabilityKind.CurrentData }.Order()),
     "capabilities are exactly discovery and current data");
 Expect(new AdapterCatalog().Find("cygnet-com") == descriptor, "the Gateway catalog lists CygNet");
+Expect(descriptor.AssetNoun is { Singular: "facility", Plural: "facilities" }, "CygNet names what it finds facilities");
 Expect(AdapterSettingsValidator.Validate(descriptor, settings).Count == 0, "valid settings pass");
 Expect(AdapterSettingsValidator.Validate(descriptor, new Dictionary<string, string?>()).Count == 1, "only the domain is required");
 Expect(AdapterReadRules.Find("cygnet-com")?.ResourceKind == "cygnet.facility" && AdapterReadRules.Find("nope") is null, "read rules");

@@ -2097,9 +2097,9 @@ export const englishMessages = {
     'The integration gateway could not be reached, so this could not be done. Try again shortly.',
   'connections.errDisabled': 'Enable the connection before testing it.',
   'inventory.discoverFirst':
-    'Click Discover to load wells and grouping values from the saved connection. Then choose which wells to import and how to group them.',
+    'Click Discover to load {assets} and grouping values from the saved connection. Then choose which {assets} to import and how to group them.',
   'inventory.filterHelp':
-    'Choose any values within a field; wells must match every field you filter. Counts describe the full discovery. Apply filters when ready. Filters choose wells; grouping levels arrange them.',
+    'Choose any values within a field; {assets} must match every field you filter. Counts describe the full discovery. Apply filters when ready. Filters choose {assets}; grouping levels arrange them.',
   'inventory.facetSelected': '{count} selected',
   'inventory.searchValues': 'Search {field} values',
   'inventory.searchValuesPlaceholder': 'Value…',
@@ -2230,7 +2230,7 @@ export const englishMessages = {
   'connections.findFacetAny': 'Any',
   'connections.findFacetOption': '{value} ({count})',
   'connections.findFacetMore':
-    'Only the 200 most common values are listed. Search wells to find other values; this value search only searches the listed values.',
+    'Only the 200 most common values are listed. Search {assets} to find other values; this value search only searches the listed values.',
   'connections.errUncertain': 'The result is not known. Reload the page to see whether the change was saved.',
   'nav.assets': 'Assets & views',
   'nav.logic': 'Logic setup',
