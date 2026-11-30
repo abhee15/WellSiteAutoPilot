@@ -1,4 +1,4 @@
-using Asp.Versioning;
+﻿using Asp.Versioning;
 using Microsoft.Extensions.Hosting.WindowsServices;
 using WellSiteAutoPilot.Http;
 using WellSiteAutoPilot.Http.ServiceCallers;
@@ -206,6 +206,17 @@ v1.MapPost(
     .WithName("DiscoverAdapterAssets")
     .RequireAuthorization(ServiceCaller.ServerPolicy)
     .Produces<DiscoveryResult>(StatusCodes.Status200OK)
+    .Produces(StatusCodes.Status404NotFound);
+
+// Values the host can offer for a setting (for CygNet, the domains this server's client already knows).
+v1.MapGet("/adapters/{adapterKey}/settings/{fieldKey}/suggestions",
+    (string adapterKey, string fieldKey, AdapterCatalog catalog) =>
+        catalog.Find(adapterKey) is { } descriptor && AdapterSettingSuggester.Suggest(descriptor, fieldKey) is { } suggestions
+            ? Results.Ok(suggestions)
+            : Results.NotFound())
+    .WithName("ListAdapterSettingSuggestions")
+    .RequireAuthorization(ServiceCaller.ServerPolicy)
+    .Produces<IReadOnlyList<AdapterSettingSuggestion>>(StatusCodes.Status200OK)
     .Produces(StatusCodes.Status404NotFound);
 
 // Control commands. Server caller only: a worker, and therefore any module, can never reach these routes.

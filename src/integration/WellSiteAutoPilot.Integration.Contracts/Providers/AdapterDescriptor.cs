@@ -1,4 +1,4 @@
-namespace WellSiteAutoPilot.Integration.Contracts.Providers;
+﻿namespace WellSiteAutoPilot.Integration.Contracts.Providers;
 
 public enum AdapterSettingKind
 {
@@ -8,14 +8,21 @@ public enum AdapterSettingKind
     YesNo = 3
 }
 
-/// <summary>One setting an adapter needs on a connection. Deliberately flat: no nesting, conditions or schema language.</summary>
+/// <summary>
+/// One setting an adapter needs on a connection. Deliberately flat: no nesting, conditions or schema language.
+/// <paramref name="HasSuggestions"/> says the Gateway can offer values for this setting from what the host already knows.
+/// </summary>
 public sealed record AdapterSettingField(
     string Key,
     string Label,
     string HelpText,
     AdapterSettingKind Kind,
     bool Required,
-    int MaxLength = 256);
+    int MaxLength = 256,
+    bool HasSuggestions = false);
+
+/// <summary>A value the host can offer for a setting, with the words to show for it.</summary>
+public sealed record AdapterSettingSuggestion(string Value, string Label);
 
 /// <summary>
 /// What one adapter is and what a connection to it needs. The adapter owns this, so the Server and the web UI stay

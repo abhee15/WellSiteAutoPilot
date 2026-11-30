@@ -1,4 +1,4 @@
-using WellSiteAutoPilot.Integration.Contracts.Providers;
+﻿using WellSiteAutoPilot.Integration.Contracts.Providers;
 
 namespace WellSiteAutoPilot.Application.Connections;
 
@@ -81,4 +81,12 @@ public interface IGatewayAdapters
     /// <summary>Null when the Gateway does not know the adapter or it cannot discover.</summary>
     Task<DiscoveryResult?> DiscoverAsync(
         string adapterKey, IReadOnlyDictionary<string, string?> settings, CancellationToken cancellationToken = default);
+}
+
+/// <summary>Values the Gateway's host can offer for a connection setting.</summary>
+public interface IGatewaySettingSuggestions
+{
+    /// <summary>Null when the Gateway does not know the adapter or offers no values for that setting.</summary>
+    Task<IReadOnlyList<AdapterSettingSuggestion>?> SuggestAsync(
+        string adapterKey, string fieldKey, CancellationToken cancellationToken = default);
 }

@@ -1,8 +1,12 @@
-export type AdapterFieldKind = 'Text' | 'Url' | 'WholeNumber' | 'YesNo';
+﻿export type AdapterFieldKind = 'Text' | 'Url' | 'WholeNumber' | 'YesNo';
 
 export type AdapterField = {
   key: string; label: string; helpText: string; kind: AdapterFieldKind; required: boolean; maxLength: number;
+  /** The server can offer values for this setting from what it already knows. */
+  hasSuggestions?: boolean;
 };
+
+export type SettingSuggestion = { value: string; label: string };
 
 export type Adapter = {
   key: string; displayName: string; description: string; settingsVersion: number;
@@ -77,7 +81,8 @@ function isAdapter(value: unknown): value is Adapter {
     Array.isArray(value.fields) && value.fields.every(field => isObject(field) &&
       typeof field.key === 'string' && field.key.length > 0 && typeof field.label === 'string' &&
       typeof field.helpText === 'string' && typeof field.kind === 'string' && kinds.includes(field.kind) &&
-      typeof field.required === 'boolean' && Number.isSafeInteger(field.maxLength));
+      typeof field.required === 'boolean' && Number.isSafeInteger(field.maxLength) &&
+      (field.hasSuggestions === undefined || typeof field.hasSuggestions === 'boolean'));
 }
 
 function isDiscoveredObjects(value: unknown): value is DiscoveredObject[] {
@@ -183,6 +188,13 @@ export async function loadAdapters(signal: AbortSignal, fetcher: typeof fetch = 
   const body = await send('/connections/adapters', { signal }, fetcher);
   if (!Array.isArray(body) || !body.every(isAdapter)) throw new ConnectionsError('invalidResponse');
   return body;
+}
+
+/** Values the server's host can offer for one adapter setting, for example the CygNet domains it already knows. */
+export async function loadSuggestions(adapterKey: string, fieldKey: string, signal: AbortSignal, fetcher: typeof fetch = fetch): Promise<SettingSuggestion[]> {
+  const body = await send(`/connections/adapters/${encodeURIComponent(adapterKey)}/settings/${encodeURIComponent(fieldKey)}/suggestions`, { signal }, fetcher);
+  if (!Array.isArray(body) || !body.every(item => isObject(item) && typeof item.value === 'string' && typeof item.label === 'string')) throw new ConnectionsError('invalidResponse');
+  return body as SettingSuggestion[];
 }
 
 function asConnection(body: unknown): Connection {

@@ -7,7 +7,7 @@ category and facility type. Reads use the standard authorized read plan via Gate
 
 | Key | Meaning |
 |---|---|
-| `domain` | CygNet domain id (e.g. `27212`) |
+| `domain` | CygNet domain id (e.g. `27212`). The connection form offers the domains this server's CygNet client already knows (ADR-012); any other id can still be typed |
 | `siteService` | Optional. A UIS `site.service` (e.g. `CYG_DEMO.UIS`) limits the connection to that service; blank covers every facility service the domain lists. The FAC service is resolved from each one's association |
 | `facilityFilter` | optional wildcard on facility id (e.g. `RPOC_00*`) |
 | `pointMap` | optional per-connection override: `Quantity=UDC\|unit;...` |

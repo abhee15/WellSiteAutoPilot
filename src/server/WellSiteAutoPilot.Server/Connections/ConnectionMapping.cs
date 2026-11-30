@@ -1,4 +1,4 @@
-using WellSiteAutoPilot.Api.Contracts.Connections;
+﻿using WellSiteAutoPilot.Api.Contracts.Connections;
 using WellSiteAutoPilot.Application.Connections;
 using WellSiteAutoPilot.Application.Connections.Discovery;
 using WellSiteAutoPilot.Application.Connections.Importing;
@@ -40,7 +40,7 @@ internal static class ConnectionMapping
     public static AdapterResponse ToResponse(AdapterDescriptor adapter) => new(
         adapter.Key, adapter.DisplayName, adapter.Description, adapter.SettingsVersion,
         adapter.Fields.Select(field => new AdapterSettingFieldResponse(
-            field.Key, field.Label, field.HelpText, field.Kind.ToString(), field.Required, field.MaxLength)).ToArray(),
+            field.Key, field.Label, field.HelpText, field.Kind.ToString(), field.Required, field.MaxLength, field.HasSuggestions)).ToArray(),
         adapter.Capabilities.Select(capability => capability.Name).ToArray(),
         adapter.CanDiscover,
         (adapter.GroupingFields ?? []).Select(field => new DiscoveryFieldResponse(field.Key, field.Label)).ToArray(),
