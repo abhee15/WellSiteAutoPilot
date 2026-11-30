@@ -124,7 +124,7 @@ internal static class GuidedContractDraftChecks
 
         // A V2 scalar declaration is recognised for authoring-time checks only; assignment rules stay strict until the worker runs it.
         var foresite = AdapterReadRules.Find("foresite")!;
-        var cygnet = AdapterReadRules.Find("cygnet")!;
+        var cygnet = AdapterReadRules.Find("cygnet-com")!;
         Assert(foresite.AllowsScalarCurrentDeclaration("PumpFillage", "engineering.current", "number") &&
             cygnet.AllowsScalarCurrentDeclaration("CasingPressure", "engineering.current", "number"),
             "A registered scalar current quantity was not recognised for authoring.");
@@ -160,8 +160,8 @@ internal static class GuidedContractDraftChecks
         Assert(!GuidedInputSupport.IsScalarSeries(cards), "A structured card input was offered a numeric history preview.");
         Assert(Reason(cards with { ValueSchema = new("authoring.cards/v1", cards.ValueSchema!.Schema) }) == GuidedInputSupport.QuantityUnregistered,
             "A structured input with a schema id the provider does not register was accepted.");
-        Assert(Reason(cards, "cygnet") == GuidedInputSupport.QuantityUnregistered, "Cards were accepted on a connection that does not serve them.");
-        Assert(GuidedInputSupport.UnsupportedReason("cygnet", "foresite", AdapterReadRules.Find("foresite"), AdapterReadRules.Find("foresite")!.ResourceKind, Input("PumpFillage")) == GuidedInputSupport.AdapterMismatch,
+        Assert(Reason(cards, "cygnet-com") == GuidedInputSupport.QuantityUnregistered, "Cards were accepted on a connection that does not serve them.");
+        Assert(GuidedInputSupport.UnsupportedReason("cygnet-com", "foresite", AdapterReadRules.Find("foresite"), AdapterReadRules.Find("foresite")!.ResourceKind, Input("PumpFillage")) == GuidedInputSupport.AdapterMismatch,
             "A module pinned to another adapter was not named.");
 
         // The simulator is a guided provider: a rule can read its simulated wells and be pinned to it.
@@ -180,8 +180,8 @@ internal static class GuidedContractDraftChecks
         {
             WithHints("foresite", new GuidedSourceHint("missing", "wami")),
             WithHints("foresite", new GuidedSourceHint("cards", "wami"), new GuidedSourceHint("cards", "wami")),
-            WithHints("foresite", new GuidedSourceHint("cards", "cygnet")),
-            WithHints("cygnet", new GuidedSourceHint("cards", "wami")),
+            WithHints("foresite", new GuidedSourceHint("cards", "cygnet-com")),
+            WithHints("cygnet-com", new GuidedSourceHint("cards", "wami")),
             WithHints(null, new GuidedSourceHint("cards", "wami"))
         })
             Assert(Throws(() => ValidateHints(bad), "GUIDED_SOURCE_HINT_INVALID"), "An invalid external input was accepted.");

@@ -8,7 +8,7 @@
   "executionProfile": "ScheduledOneShot",
   "entryPoint": "Weatherford.CygNet.PressureDifferentialCheck.EntryPoint",
   "minimumSdkVersion": "1.1.0",
-  "requiredAdapterKey": "cygnet",
+  "requiredAdapterKey": "cygnet-com",
   "description": "Compares current casing and tubing pressure on a CygNet well and recommends a review when casing pressure exceeds tubing pressure by more than a limit (default 150 psi). A point-in-time check, not a trend: trends need history reads, which the CygNet adapter does not offer yet.",
   "parameterSchema": {
     "type": "object",

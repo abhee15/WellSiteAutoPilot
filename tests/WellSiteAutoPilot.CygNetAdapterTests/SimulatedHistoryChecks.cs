@@ -30,7 +30,7 @@ internal static class SimulatedHistoryChecks
             "A full simulated window did not report truncation and the next start.");
         var whole = await provider.ReadHistoryAsync(new("SITE.UIS::WELL_1", "RodLoad", start, start.AddHours(2), 5));
         Check(whole is { Truncated: false, NextStartUtc: null } && whole.Samples.Count == 3, "A short simulated window was reported as truncated.");
-        Check(new AdapterCatalog(client).Find("cygnet")!.ReadOperations().Any(operation => operation.CapabilityId == "engineering.history"),
+        Check(new AdapterCatalog(client).Find("cygnet-com")!.ReadOperations().Any(operation => operation.CapabilityId == "engineering.history"),
             "The simulated CygNet did not publish history operations.");
         Console.WriteLine("Simulated CygNet history: truncation, paging and descriptor checks passed.");
     }

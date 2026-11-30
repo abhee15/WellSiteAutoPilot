@@ -8,7 +8,7 @@
   "executionProfile": "ScheduledOneShot",
   "entryPoint": "Weatherford.CygNet.PumpFillageLowAlert.EntryPoint",
   "minimumSdkVersion": "1.1.0",
-  "requiredAdapterKey": "cygnet",
+  "requiredAdapterKey": "cygnet-com",
   "description": "Recommends a review when a CygNet well's current pump fillage is below a threshold (default 40 %). Recommendation only; sends nothing to CygNet.",
   "parameterSchema": {
     "type": "object",

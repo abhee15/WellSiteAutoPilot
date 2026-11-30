@@ -2,7 +2,7 @@
   "id": "cygnet-pressure-differential",
   "title": "Casing and tubing pressure check (CygNet)",
   "summary": "Reads a CygNet well's current casing and tubing pressures, works out the differential in a calculation, and flags a casing pressure that is well below the tubing pressure or a differential above a limit. It shows a module that combines two CygNet points and keeps the arithmetic visible in the reason.",
-  "adapterKey": "cygnet",
+  "adapterKey": "cygnet-com",
   "category": "Rod pump surveillance",
   "tags": ["CygNet", "casing pressure", "tubing pressure", "differential", "surveillance"],
   "showcases": [

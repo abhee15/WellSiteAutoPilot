@@ -31,7 +31,7 @@ internal static class AlarmCountChecks
             rule.ServesAlarmCount("ActiveAlarmCount:012", AdapterReadRules.EngineeringAlarmCapability) ||
             rule.ServesAlarmCount("ActiveAlarmCount:x", AdapterReadRules.EngineeringAlarmCapability) ||
             rule.ServesAlarmCount("ActiveAlarmCount", AdapterReadRules.EngineeringCurrentCapability) ||
-            AdapterReadRules.Find("cygnet")!.ServesAlarmCount("ActiveAlarmCount", AdapterReadRules.EngineeringAlarmCapability))
+            AdapterReadRules.Find("cygnet-com")!.ServesAlarmCount("ActiveAlarmCount", AdapterReadRules.EngineeringAlarmCapability))
             throw new InvalidOperationException("The alarm count is served by its capability, for ForeSite only, with a positive type id.");
         if (ForeSiteAdapter.Descriptor.ReadOperations().All(operation => operation.CapabilityId != AdapterReadRules.EngineeringAlarmCapability))
             throw new InvalidOperationException("The ForeSite descriptor must publish the alarm count so the guided catalogue finds it.");

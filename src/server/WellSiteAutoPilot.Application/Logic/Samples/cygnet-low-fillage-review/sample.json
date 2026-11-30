@@ -2,7 +2,7 @@
   "id": "cygnet-low-fillage-review",
   "title": "Low pump fillage review (CygNet)",
   "summary": "Reads a CygNet well's current pump fillage (by default the rod-lift controller's average fillage point) and says whether it is normal, low or critically low, with the reading in the reason. It is the smallest module that runs on live CygNet data: one input, two thresholds, three outcomes. Use it to prove a CygNet connection end to end and as a starting point for other single-point checks.",
-  "adapterKey": "cygnet",
+  "adapterKey": "cygnet-com",
   "category": "Rod pump surveillance",
   "tags": ["CygNet", "pump fillage", "surveillance", "threshold"],
   "showcases": [

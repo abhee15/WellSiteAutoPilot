@@ -214,7 +214,7 @@ follows (discovery, import, source bindings) refers to it by id.
 | Field | Rule |
 | --- | --- |
 | Name | Unique, 1 to 100 characters, shown everywhere. |
-| Adapter | One of the adapters this build ships: `simulator` first, then `foresite`, then `cygnet`. Fixed after the connection is first used. |
+| Adapter | One of the adapters this build ships: `simulator` first, then `foresite`, then `cygnet-com`. Fixed after the connection is first used. |
 | Settings | Adapter-declared typed fields, stored as validated JSON. ForeSite: base address. CygNet: agent address, domain, site, service. Validated against the adapter's declaration on save. |
 | Enabled | A disabled connection keeps its bindings but cannot be tested, discovered or imported. |
 | Revision | Increments on every change; edits send the revision they read, and a stale edit is refused. |
