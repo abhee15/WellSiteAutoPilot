@@ -19,6 +19,7 @@ import type {
   RecommendationDecisionErrorKind,
 } from './recommendationDecision';
 import { CollapsibleSection } from '../components/Section';
+import { useModuleName } from '../components/moduleNames';
 
 type Props = {
   item: RecommendationSummaryResponse;
@@ -33,6 +34,7 @@ type Props = {
 export function RecommendationDecisionReviewPanel({
   item, onCancel, onSaved, onConflict, assetName, configuredLogic = [],
 }: Props) {
+  const moduleName = useModuleName();
   const logic = configuredLogic.find(candidate => candidate.id === item.configuredLogicId);
   const revision = logic?.revisions?.find(candidate => candidate.id === item.configurationRevisionId);
   const left = timeLeft(item.expiresAtUtc, Date.now());
@@ -111,7 +113,7 @@ export function RecommendationDecisionReviewPanel({
         <ul>
           {item.assetId && <li><ContextLink appearance="record" href={'#assets/' + item.assetId} label={assetName ?? t('decision.asset')} /></li>}
           <li>{logic ? t('decision.fromLogic', { name: logic.name ?? '—',
-            revision: revision?.revisionNumber ?? '—' }) : t('workspace.fromModule', { name: item.moduleId ?? '—', version: item.moduleVersion ?? '—' })}</li>
+            revision: revision?.revisionNumber ?? '—' }) : t('workspace.fromModule', { name: moduleName(item.moduleId), version: item.moduleVersion ?? '—' })}</li>
           {item.executionId && <li><ContextLink href={'#operations/' + item.executionId} label={t('decision.fromRun')} /></li>}
           {left && <li>{left}</li>}
         </ul>

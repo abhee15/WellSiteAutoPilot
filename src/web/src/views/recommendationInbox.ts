@@ -1,4 +1,5 @@
 import type { RecommendationStatus, RecommendationSummaryResponse } from '../api/generated/v1/types.gen';
+import { humanize } from './auditPresentation';
 
 /** Which review states to show. None chosen means every recommendation. */
 export type RecommendationInboxFilter = 'awaiting' | 'expired' | 'decided';
@@ -125,9 +126,19 @@ export async function fetchRecommendationById(id: string, signal: AbortSignal): 
   return item;
 }
 
+const squash = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/** A command in words: sentences are kept as sent, identifiers such as SET_FREQUENCY are spaced out. */
+export function proposalCommand(command?: string | null): string {
+  if (!command) return '';
+  return /\s/.test(command) ? command : humanize(command);
+}
+
 export function recommendationProposal(item: Pick<RecommendationSummaryResponse, 'command' | 'code' | 'quantity' | 'suggestedValue' | 'unit'>): string {
   const value = item.suggestedValue;
-  const command = item.command ?? item.code ?? '';
+  const command = proposalCommand(item.command ?? item.code);
   const target = typeof value === 'number' && Number.isFinite(value) ? [String(value), item.unit].filter(Boolean).join(' ') : null;
-  return [command, [item.quantity, target].filter(Boolean).join(' · ')].filter(Boolean).join(': ');
+  // The quantity is left out when the command already says it ("Set pump speed" for PumpSpeed).
+  const quantity = item.quantity && !squash(command).includes(squash(item.quantity)) ? humanize(item.quantity) : null;
+  return [command, [quantity, target].filter(Boolean).join(' · ')].filter(Boolean).join(': ');
 }

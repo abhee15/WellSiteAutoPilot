@@ -24,6 +24,7 @@ import {
   inboxCounts,
   recommendationIsAwaiting,
   recommendationIsExpired,
+  proposalCommand,
   RECOMMENDATION_INBOX_FILTERS,
 } from './recommendationInbox';
 import type { RecommendationInboxCriteria } from './recommendationInbox';
@@ -39,6 +40,7 @@ import { groupRecommendationRuns } from './recommendationRuns';
 import { shortId } from '../format';
 import './recommendationRuns.css';
 import './splitLayout.css';
+import { useModuleName } from '../components/moduleNames';
 
 type InboxError = 'accessDenied' | 'invalidResponse' | 'unavailable';
 
@@ -68,6 +70,7 @@ export function RecommendationInboxTable({
   /** Asset names by id, when the assets are loaded; the id alone is shown otherwise. */
   assetNames?: ReadonlyMap<string, string>;
 }) {
+  const moduleName = useModuleName();
   return (
     <DataTable label={t('inbox.tableLabel')} className="recommendation-proposals">
         <thead>
@@ -107,11 +110,11 @@ export function RecommendationInboxTable({
                 ? <strong title={item.assetId}>{assetNames.get(item.assetId ?? '')}</strong>
                 : item.assetId ?? '—'}</td>
               <td className="run-col-secondary">
-                <strong>{item.moduleId ?? '—'}</strong>
+                <strong>{moduleName(item.moduleId)}</strong>
                 <small>{item.moduleVersion ?? '—'}</small>
               </td>
               <td>
-                <strong>{item.command ?? item.code ?? '—'}</strong>
+                <strong>{proposalCommand(item.command ?? item.code) || '—'}</strong>
                 <span className="recommendation-proposal-value">{formatSuggestedValue(item.suggestedValue, item.unit)}</span>
                 {item.quantity && <small>{humanize(item.quantity)}</small>}
                 <small>{t('inbox.expires')} {formatDetailTimestamp(item.expiresAtUtc)}</small>
@@ -157,6 +160,7 @@ export function RecommendationsPage({
   assets?: readonly AssetResponse[];
   configuredLogic?: readonly ConfiguredLogicResponse[];
 }) {
+  const moduleName = useModuleName();
   const [items, setItems] = useState<RecommendationSummaryResponse[]>([]);
   const [criteria, setCriteria] = useState<RecommendationInboxCriteria>(
     DEFAULT_RECOMMENDATION_INBOX_CRITERIA,
@@ -358,7 +362,7 @@ export function RecommendationsPage({
               {!runs.length && !linkedRun && <option value="">{t('inbox.noRuns')}</option>}
               {linkedRun && !selectedGroup && <option value={linkedRun}>{t('overview.runReference', { id: shortId(linkedRun) })}</option>}
               {runs.map(run => <option key={run.key} value={run.key}>
-                {[...new Set(run.items.map(item => configuredLogic.find(logic => logic.id === item.configuredLogicId)?.name ?? item.moduleId).filter(Boolean))].join(', ') || t('inbox.runUnavailable')}
+                {[...new Set(run.items.map(item => configuredLogic.find(logic => logic.id === item.configuredLogicId)?.name ?? (item.moduleId ? moduleName(item.moduleId) : null)).filter(Boolean))].join(', ') || t('inbox.runUnavailable')}
                 {' · '}{run.executionId ? t('overview.runReference', { id: shortId(run.executionId) }) : t('inbox.runUnavailable')}
                 {run.latestAtUtc ? ' · ' + formatDetailTimestamp(run.latestAtUtc) : ''}
               </option>)}

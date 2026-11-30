@@ -24,6 +24,7 @@ import { parseRunHistory } from './assetActivity';
 import { recommendationIsAwaiting } from './recommendationInbox';
 import { RunRecommendations, useRunRecommendations } from './RunRecommendations';
 import { AssetRunHistory } from './AssetRunHistory';
+import { useModuleName } from '../components/moduleNames';
 
 export function OperationsPage(props: Parameters<typeof RecentOperationsPage>[0]) {
   const [detail] = useHashDetail('operations');
@@ -53,6 +54,7 @@ function RecentOperationsPage({
   canReadAssets?: boolean;
   canReadRecommendations?: boolean;
 }) {
+  const moduleName = useModuleName();
   const [connectionNames, setConnectionNames] = useState<ReadonlyMap<string, string>>(new Map());
   useEffect(() => {
     if (!canReadConnections) return;
@@ -88,7 +90,7 @@ function RecentOperationsPage({
       <div {...splitFocus} className="split-layout runs-layout operations-layout" data-has-selection={hasSelection}>
       <div className="split-panes">
       <section className="panel split-browse">
-        <PanelHeader title="Recent executions" count={visibleExecutions.length} />
+        <PanelHeader title={t('operations.recentHeading')} count={visibleExecutions.length} />
         <OperationsViewControls
           userId={userId}
           criteria={viewCriteria}
@@ -145,15 +147,15 @@ function RecentOperationsPage({
                     </button>
                     {execution.quantity && <small>{execution.quantity}</small>}
                     <span className="run-compact-context">
-                      <small>{context.logicName ?? execution.moduleId} · v{execution.moduleVersion}</small>
+                      <small>{context.logicName ?? moduleName(execution.moduleId)} · v{execution.moduleVersion}</small>
                       <small>{formatTimestamp(execution.requestedAtUtc)}</small>
                       <small><OutcomeCell execution={execution} /></small>
                     </span>
                   </td>
                   <td className="run-col-logic">
-                    <strong>{context.logicName ?? execution.moduleId}</strong>
+                    <strong>{context.logicName ?? moduleName(execution.moduleId)}</strong>
                     <small>{context.logicName
-                      ? `${execution.moduleId} v${execution.moduleVersion}${context.revisionNumber ? ' · ' + t('setup.revision', { number: context.revisionNumber }) : ''}`
+                      ? `${moduleName(execution.moduleId)} v${execution.moduleVersion}${context.revisionNumber ? ' · ' + t('setup.revision', { number: context.revisionNumber }) : ''}`
                       : `v${execution.moduleVersion}`}</small>
                   </td>
                   <td className="run-col-secondary">{execution.mode}</td>

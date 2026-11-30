@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 
 // Guards for the shared building blocks. Each one names the component to use instead, so a new screen that
 // reaches for its own markup fails here with a pointer to the right place, rather than drifting from the rest.
@@ -523,4 +524,42 @@ test('in a FormActions row the primary button comes last, so every form reads Ca
     'put Cancel or Discard first and the primary action last; a destructive action goes in FormActions leading');
   assert.equal(primaryNotLast('<FormActions><ActionButton variant="primary" label="a" /><ActionButton label="b" /></FormActions>'), true);
   assert.equal(primaryNotLast('<FormActions><ActionButton label="b" /><ActionButton variant="primary" label="a" /></FormActions>'), false);
+});
+
+test('on-screen words come from the catalogue, not from literals in the markup', () => {
+  // Brand names and unit symbols are the same in every language.
+  const allowed = new Set(['Weatherford', 'WellSite AutoPilot', 'psi']);
+  const attributes = /^(title|label|aria-label|aria-description|placeholder|alt|hint|heading)$/;
+  const literals = (name, text) => {
+    const found = [];
+    const visit = node => {
+      if (ts.isJsxText(node)) found.push(node.text.trim());
+      if (ts.isJsxAttribute(node) && attributes.test(node.name.getText()) && node.initializer) {
+        const value = ts.isJsxExpression(node.initializer) ? node.initializer.expression : node.initializer;
+        if (value && (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value))) found.push(value.text);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX));
+    return found.filter(word => /[A-Za-z]{3}/.test(word) && !allowed.has(word));
+  };
+  assert.deepEqual(code.filter(path => path.endsWith('.tsx'))
+    .flatMap(path => literals(path, source(path)).map(word => `${rel(path)}: ${word}`)), [],
+  "write {t('page.key')} and add the key to localization.ts");
+  assert.deepEqual(literals('x.tsx', '<Panel title="Recent runs">{count} shown</Panel>'), ['Recent runs', 'shown'],
+    'the guard sees a literal attribute and literal text');
+  assert.deepEqual(literals('x.tsx', "<Panel title={t('a.b')}>{count}</Panel>"), []);
+});
+
+test('a counted noun picks its singular or plural from the number', () => {
+  // Messages where the count is only ever more than one, or a separate one-item message exists.
+  const allowed = ['configured.deployments', 'configured.assets', 'logicDetail.activeContext',
+    'logicDetail.reviewedContext', 'grants.refineSearch'];
+  const catalogue = source(join(root, 'localization.ts'));
+  const messages = [...catalogue.matchAll(/^ {2}'([\w.]+)':\s*('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")/gm)];
+  assert.ok(messages.length > 1000, 'the guard reads the catalogue');
+  const fixedPlural = /\{(?:count|total|wells|groups)\} (?:(?:saved|recent|loaded|matching|retained|other|available) )?[a-z]+(?<!s)s\b/;
+  assert.deepEqual(messages.filter(([, key, text]) => !allowed.includes(key) && fixedPlural.test(text)).map(([, key]) => key), [],
+    "write '{count} {count|well|wells}'");
+  assert.match('{count} wells selected', fixedPlural, 'the guard sees a fixed plural');
 });

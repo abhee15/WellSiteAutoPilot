@@ -117,6 +117,9 @@ Asset hierarchy controls opt into `FilterToolbar`'s `sticky` behavior above the 
 
 Wording and formatting have one owner each, so the same value reads the same on every screen:
 
+- **All on-screen words** are message keys. A counted noun picks its form from the number: `{count} {count|well|wells}`.
+- **Module names** come from `useModuleName()`, which shows the identifier only when no name is known; a proposed change is
+  worded by `recommendationProposal` and `proposalCommand`.
 - **Table column headers** are message keys, `<th>{t('page.colName')}</th>`, never literal text. Keys are scoped to the page
   that owns the table (`operations.colStatus`), not borrowed from a form label that happens to read the same.
 - **A status shown as text** goes through `statusLabel` in `words.ts` (`NotReturned` reads "Not returned"). A status badge

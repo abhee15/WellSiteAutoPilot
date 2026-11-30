@@ -13,6 +13,7 @@ import { scheduleText } from './logicSummary';
 import { orderedRevisions } from './configuredLogicViews';
 import '../components/detailFacts.css';
 import './logicSummary.css';
+import { useModuleName } from '../components/moduleNames';
 
 /** Operational observations do not replace the immutable revision snapshot being reviewed. */
 export function ConfiguredLogicRevisionOverview({ logic, assets = [], activity, loading = false, failed = false,
@@ -20,6 +21,7 @@ export function ConfiguredLogicRevisionOverview({ logic, assets = [], activity, 
   logic: ConfiguredLogicResponse; assets?: readonly AssetResponse[]; owners?: readonly OwnerGroup[]; activity?: ConfiguredLogicActivityResponse;
   moduleCatalogId?: string | null; loading?: boolean; failed?: boolean; canReadRuns?: boolean; onHistory?: () => void; onRetry?: () => void;
 }) {
+  const moduleName = useModuleName();
   const revisions = orderedRevisions(logic);
   const active = revisions.find(revision => revision.id === logic.activeRevisionId);
   const shown = active ?? revisions[0];
@@ -38,8 +40,8 @@ export function ConfiguredLogicRevisionOverview({ logic, assets = [], activity, 
       <div><dt>{t(activity && !matching ? 'logicDetail.reviewedRevision' : 'configured.liveRevision')}</dt><dd>{active ? t('setup.revision', { number: active.revisionNumber ?? '—' }) : t('configured.noLive')}</dd></div>
       <div><dt>{t('configured.module')}</dt><dd>{moduleCatalogId
         ? <ContextLink appearance="record" href={hashFor('logic', 'modules:' + moduleCatalogId)}
-            label={`${shown.moduleId} v${shown.moduleVersion}`} />
-        : <>{shown.moduleId} v{shown.moduleVersion}</>}</dd></div>
+            label={`${moduleName(shown.moduleId)} v${shown.moduleVersion}`} />
+        : <>{moduleName(shown.moduleId)} v{shown.moduleVersion}</>}</dd></div>
       <div><dt>{t('logicDetail.mode')}</dt><dd>{shown.mode}</dd></div>
       <div><dt>{t('logicDetail.targetLabel')}</dt><dd>{targets.slice(0, 2).map(id => assetIdentityLabel(id, assets, owners)).join(', ') || '—'}
         {targets.length > 2 && <> · {t('logicDetail.moreTargets', { count: targets.length - 2 })}</>}</dd></div>
