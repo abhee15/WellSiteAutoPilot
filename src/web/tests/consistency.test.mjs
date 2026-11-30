@@ -303,7 +303,7 @@ test('action buttons are the shared ActionButton, not <button className="primary
 });
 
 
-test('breakpoints are in em (they follow the reader\'s text size) and use the range syntax, never px', () => {
+test('breakpoints are in em (they follow the reader\'s text size) and use the range syntax, never px or rem', () => {
   const offenders = [];
   const walk = folder => {
     for (const entry of readdirSync(folder, { withFileTypes: true })) {
@@ -311,7 +311,7 @@ test('breakpoints are in em (they follow the reader\'s text size) and use the ra
       if (entry.isDirectory()) { walk(path); continue; }
       if (!entry.name.endsWith('.css')) continue;
       readFileSync(path, 'utf8').split('\n').forEach((line, index) => {
-        if (/@(media|container)[^{]*\b(min|max)-width\s*:/.test(line) || /@(media|container)[^{]*\d+px/.test(line)) offenders.push(`${relative(root, path)}:${index + 1}`);
+        if (/@(media|container)[^{]*\b(min|max)-width\s*:/.test(line) || /@(media|container)[^{]*\d(px|rem)/.test(line)) offenders.push(`${relative(root, path)}:${index + 1}`);
       });
     }
   };

@@ -1,8 +1,17 @@
 # UI medium items: plan
 
-Status: planning only. Nothing here is implemented. It follows the small items (error boundary, logical
-CSS properties, shared delete confirmation) and comes before the theming program in
-`docs/development/roadmap.md` ("dark and high-contrast themes").
+Status (2026-11-29): mostly implemented. The sections below are the original plan; their "facts" describe the code
+before the work.
+
+| Item | State |
+| --- | --- |
+| 1. Contrast and real-browser accessibility gate | Done: `tests/contrast.test.mjs`, `tests/contrast-pairs.json`, `scripts/visual-accessibility.mjs` |
+| 2. Sticky table headers | Not built |
+| 3. Unsaved-changes guard | Done: `src/navigationGuard.ts`, `UnsavedChangesPrompt` |
+| 4. Prettier baseline | Done: `tests/format-guard.test.mjs` |
+
+It follows the small items (error boundary, logical CSS properties, shared delete confirmation) and comes before the
+theming program in `docs/development/roadmap.md` ("dark and high-contrast themes").
 
 Order matters: item 1 is a prerequisite for theming, because a dark palette cannot be accepted without an
 automated way to prove it is readable.

@@ -26,6 +26,23 @@ test('every CSS custom property that is used is defined by the design tokens', (
   assert.deepEqual(missing, []);
 });
 
+test('every design token is used, so the token file does not collect dead values', () => {
+  const sources = [];
+  const collect = dir => {
+    for (const name of readdirSync(dir)) {
+      const path = join(dir, name);
+      if (statSync(path).isDirectory()) collect(path);
+      else if (/\.(css|tsx?)$/.test(name)) sources.push(readFileSync(path, 'utf8'));
+    }
+  };
+  collect(fileURLToPath(import.meta.resolve('../src')));
+  const all = sources.join('\n');
+  const defined = [...readFileSync(fileURLToPath(import.meta.resolve('../src/tokens.css')), 'utf8')
+    .matchAll(/^\s*(--[\w-]+)\s*:/gm)].map(match => match[1]);
+  const unused = defined.filter(name => !new RegExp(`${name}(?![\\w-])(?!\\s*:)`).test(all));
+  assert.deepEqual(unused, [], 'Remove the token, or use it');
+});
+
 test('sizes, spacing, radii and timings come from design tokens, not raw lengths', () => {
   // Only src/tokens.css may hold raw lengths. Media- and container-query breakpoints are exempt because CSS
   // cannot use custom properties in them.

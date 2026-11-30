@@ -1,6 +1,8 @@
 # WellSite AutoPilot — UX and Workflow Plan
 
-Status: **Proposal for review. No screens are built from this document until it is accepted.**
+Status: **Reference plan, largely built.** Section 2 describes the product before the work; the status notes in
+section 12 and [UI conventions](ui-conventions.md) describe what exists. Where they differ from a proposal here,
+they win.
 Date: 2026-10-17. Inputs: the ACL design prototype, a domain/persona analysis, a backend capability
 map, an audit of the current web UI, and a deep dive on Assets and Logic.
 
@@ -88,17 +90,17 @@ Landing page defaults follow the permissions a person holds (section 5.3), not a
 
 ### 5.1 Navigation (left, grouped by intent)
 
+As built (2026-11-29):
+
 ```
-OPERATE        Overview (attention-first home)
-               Runs                     — what is happening and happened
-               Recommendations          — decisions waiting (badge)
-UNDERSTAND     Assets                   — what exists and where
-               Logic                    — what runs on them
-DIAGNOSE &     Data sources             — bindings and provider health   (Phase 3)
-CONFIGURE      Activity & audit         — who did what                   (Phase 3)
-               Access                   — people and roles               (admin)
-Account (inline, bottom): Preferences · Access · Sign out
+OPERATE        Overview · Runs · Recommendations
+CONFIGURE      Assets & views · Logic setup · Module authoring
+ADMINISTER     Connections · Status · Access
+Account (bottom): session details · Manage access and roles
 ```
+
+Phones show the same list in a drawer behind a Menu button. A separate "Data sources" and "Activity & audit" group,
+and a Preferences entry, are proposals that are not built.
 
 - Order within Operate/Understand follows the prototype's principle: **Assets = what exists,
   Logic = what runs, Runs = what happens.**
@@ -129,7 +131,7 @@ Account (inline, bottom): Preferences · Access · Sign out
 | `configured-logic.manage` | Logic |
 | `security.manage` only | Access |
 
-### 5.4 Top bar and status bar
+### 5.4 Top bar and status bar (not built)
 
 Top bar: breadcrumb (area → asset path → logic), one **attention** button (opens the attention list),
 one **system** indicator. Status bar: live-connection state, time zone, user. There is one attention

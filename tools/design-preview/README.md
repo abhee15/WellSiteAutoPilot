@@ -4,9 +4,13 @@ Renders the built frontend against representative mock API data and captures one
 screenshot per section, so a design change can be reviewed visually before and after.
 Local aid only; it is not part of CI and never talks to a real server or database.
 
+The web app imports the generated API client (`src/web/src/api/generated/v1`, not committed), so generate it first.
+`npm run generate-api` reads `artifacts/openapi/v1/server.json`, which building the server produces.
+
 ```bash
 cd src/web
-npx vite build --outDir /tmp/wsa-preview --emptyOutDir      # no generated API client needed
+npm run generate-api
+npx vite build --outDir /tmp/wsa-preview --emptyOutDir
 node ../../tools/design-preview/mock-server.mjs /tmp/wsa-preview 5199 &
 python3 ../../tools/design-preview/capture.py /tmp/wsa-after http://127.0.0.1:5199
 ```
