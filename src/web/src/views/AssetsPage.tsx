@@ -384,7 +384,7 @@ export function AssetsPage({
                 canOpenConnection={canOpenConnection}
                 onSelect={select}
                 onClose={() => select(null)}
-              /> : <p className="split-note">{t('assets.pickOne')}</p>}
+              /> : <p className="empty-state">{t('assets.pickOne')}</p>}
             </section>
           </div>
         </>

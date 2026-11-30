@@ -1,7 +1,7 @@
 /* Shared two-pane layouts; tab navigation is owned by components/TabStrip. */
 .split-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); min-width: 0; }
 .split-intro, .split-note { margin: 0; padding: var(--space-12) var(--space-18); color: var(--color-text-subtle); }
-.split-panes { display: grid; grid-template-columns: minmax(var(--layout-panel-min), 1fr) minmax(0, 3fr); gap: var(--space-12); align-items: start; }
+.split-panes { display: grid; grid-template-columns: minmax(var(--layout-panel-min), 2fr) minmax(0, 3fr); gap: var(--space-12); align-items: start; }
 .split-back.ui-action-button { display: none; margin: var(--space-12) var(--space-18) 0; }
 .split-results { list-style: none; margin: 0; padding: var(--space-6) 0; display: grid; }
 .split-results li { display: grid; padding: var(--space-6) var(--space-18); }
@@ -38,8 +38,8 @@
 
 /* A checkbox row in a split page lines the box up with its text. */
 label.split-note { display: flex; align-items: center; gap: var(--space-8); }
-/* The selected asset reads as a card, like the browse pane beside it. */
-.split-selected:has(> .asset-page), .split-selected:has(> .setup-panel) { background: var(--color-surface-panel); border: var(--border-width-thin) solid var(--color-border-subtle); border-radius: var(--radius-8); }
+/* The details pane reads as a card, like the browse pane beside it, whether or not anything is selected. */
+.split-layout:not(.runs-layout) > .split-panes > .split-selected { background: var(--color-surface-panel); border: var(--border-width-thin) solid var(--color-border-subtle); border-radius: var(--radius-8); }
 
 /* Runs: the table fills the page until a run is opened, then it narrows to its key columns beside the details. */
 .runs-layout[data-has-selection='false'] .split-panes { grid-template-columns: minmax(0, 1fr); }
@@ -56,11 +56,8 @@ label.split-note { display: flex; align-items: center; gap: var(--space-8); }
 .logic-layout .split-selected .execution-detail { border: 0; border-radius: 0; padding: 0; }
 @media (width > 56.25em) { .runs-layout .split-back.ui-action-button { display: none; } }
 
-/* Space is shared by ratio, not capped: beside an open item the list gets two parts and the details three,
-   so a wide window fills up instead of leaving the right-hand side empty. */
-@media (width > 56.25em) {
-  .runs-layout[data-has-selection='true'] .split-panes { grid-template-columns: minmax(var(--layout-panel-min), 2fr) minmax(0, 3fr); }
-}
+/* Space is shared by ratio, not capped: the list gets two parts and the details three (.split-panes above), on every
+   split page, so a wide window fills up instead of leaving the right-hand side empty. */
 /* The panes fill what is left of the window under the header and tabs (--pane-top is measured by
    useSplitPaneViewport), and each scrolls on its own: the page itself does not scroll, and the list keeps
    its place while a long set of details is read. On a phone the list and details replace each other and the page scrolls. */

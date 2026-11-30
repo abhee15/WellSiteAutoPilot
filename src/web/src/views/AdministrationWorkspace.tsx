@@ -24,7 +24,7 @@ export function AdministrationWorkspace({ currentUserId, assets = [], canReadAss
   // The user chosen by "Assign role" on the Users tab; only the next Grants view consumes it.
   const [assignUser, setAssignUser] = useState<VerifiedSecurityUser | null>(null);
   return (
-    <div>
+    <div className="split-layout">
       <PageTabNav label={t('access.pageTitle')} activeId={tab}
         tabs={[
           { id: 'users' as const, label: t('roles.usersTab'), href: hashFor('access') },
@@ -33,7 +33,7 @@ export function AdministrationWorkspace({ currentUserId, assets = [], canReadAss
           { id: 'activity' as const, label: t('activity.tab'), href: hashFor('access', 'activity') },
         ]}
         onNavigate={next => { if (next === 'grants') setAssignUser(null); }} />
-      <div className="administration-content">
+      <div>
         {tab === 'users'
           ? <AccessManagementPage currentUserId={currentUserId}
             onAssignRole={user => { setAssignUser(user); setTab('grants'); }} />
