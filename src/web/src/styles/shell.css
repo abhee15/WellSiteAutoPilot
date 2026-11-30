@@ -1,6 +1,5 @@
 :root {
   font-family: var(--font-family-ui);
-  color-scheme: light;
   background: var(--color-surface-canvas);
   color: var(--color-text-primary);
 }
@@ -39,6 +38,9 @@ button:disabled {
   /* The side panel stays the height of the window and scrolls on its own, so the signed-in user
      at its foot is never pushed off screen by a long page. The page itself still scrolls normally. */
   position: sticky;
+  /* A sticky box stacks its children together, so it is raised as a whole: otherwise the page content
+     paints over the account menu when the side panel is collapsed and the menu opens beside it. */
+  z-index: 20;
   top: 0;
   align-self: start;
   height: 100vh;
@@ -212,6 +214,16 @@ button:disabled {
 .user-panel dd {
   margin: 0 0 var(--space-8);
   overflow-wrap: anywhere;
+}
+
+/* Two columns, so the account menu still fits a short window with the appearance choice in it. */
+.user-panel .ui-radio-group {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--space-8);
+}
+
+.user-panel .ui-radio-group > .ui-field-message {
+  grid-column: 1 / -1;
 }
 
 .user-panel-note {

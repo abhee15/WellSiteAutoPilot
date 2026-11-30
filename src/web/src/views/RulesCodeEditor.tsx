@@ -42,6 +42,13 @@ const theme = EditorView.theme({
     fontSize: 'var(--font-size-control)',
   },
   '&.cm-focused': { outline: 'var(--border-width-thick) solid var(--color-focus-ring)' },
+  // The editor's own cursor and bracket colours assume a light background.
+  '&.cm-editor .cm-content': { caretColor: 'var(--color-text-control)' },
+  '&.cm-editor .cm-cursor': { borderLeftColor: 'var(--color-text-control)' },
+  '&.cm-editor .cm-matchingBracket': {
+    backgroundColor: 'var(--color-surface-group-hover)',
+    outline: 'var(--border-width-thin) solid var(--color-border-control)',
+  },
   '.cm-scroller': { minHeight: 'var(--layout-pane-height-min)', maxHeight: '70vh' },
   '.cm-gutters': {
     backgroundColor: 'var(--color-surface-canvas)',

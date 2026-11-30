@@ -10,9 +10,11 @@
  * Control and focus colors are deliberately darker than the prototype's hairlines so
  * input boundaries meet the 3:1 non-text contrast guideline; tests/style-tokens.test.mjs
  * enforces the contrast of every text/surface pair below.
- * Do not introduce runtime theme switching or CSS-in-JS here.
+ * Light is the default theme. Dark and high contrast are the blocks at the end of this file. No CSS-in-JS.
  */
 :root {
+  color-scheme: light;
+
   /* Palette primitives (the only raw color values allowed in frontend CSS). */
   --palette-white: #ffffff;
   --palette-slate-50: #f7f8fa;
@@ -38,6 +40,55 @@
   --palette-red-50: #fdecec;
   --palette-red-300: #eba9ac;
   --palette-red-700: #c0262d;
+
+  /* Dark theme primitives (dim control rooms). */
+  --palette-night-950: #0e1217;
+  --palette-night-925: #0f1419;
+  --palette-night-900: #161b22;
+  --palette-night-850: #1b2129;
+  --palette-night-800: #202731;
+  --palette-night-750: #26303c;
+  --palette-night-700: #2c3440;
+  --palette-night-650: #323d4b;
+  --palette-night-600: #4b5563;
+  --palette-night-400: #7c8796;
+  --palette-night-300: #a3adba;
+  --palette-night-200: #c3cad4;
+  --palette-night-100: #e6eaf0;
+  --palette-night-scrim: #000000a6;
+  --palette-night-blue-950: #14223d;
+  --palette-night-blue-700: #3b5ea6;
+  --palette-night-blue-600: #3567dc;
+  --palette-night-blue-650: #2a55bd;
+  --palette-night-blue-400: #7aa5ff;
+  --palette-night-blue-300: #8db4ff;
+  --palette-night-green-950: #0f2a1d;
+  --palette-night-green-700: #2e7a52;
+  --palette-night-green-300: #5ccf94;
+  --palette-night-amber-950: #33240c;
+  --palette-night-amber-700: #94651d;
+  --palette-night-amber-300: #f0b45a;
+  --palette-night-red-950: #36161a;
+  --palette-night-red-700: #a3434a;
+  --palette-night-red-300: #ff8a8f;
+  --palette-night-white: #ffffff;
+
+  /* High contrast primitives (bright sunlight): black on white. */
+  --palette-sun-white: #ffffff;
+  --palette-sun-gray-50: #f0f0f0;
+  --palette-sun-gray-100: #eaeaea;
+  --palette-sun-gray-150: #e0e0e0;
+  --palette-sun-gray-200: #d0d0d0;
+  --palette-sun-gray-600: #595959;
+  --palette-sun-gray-750: #3d3d3d;
+  --palette-sun-gray-900: #1f1f1f;
+  --palette-sun-black: #000000;
+  --palette-sun-scrim: #000000b3;
+  --palette-sun-blue-700: #0033b3;
+  --palette-sun-blue-900: #00227a;
+  --palette-sun-green-800: #00592f;
+  --palette-sun-amber-800: #6b3d00;
+  --palette-sun-red-800: #a3000b;
 
   /* Semantic colors: these are the stable UI contracts used by components. */
   --color-surface-canvas: var(--palette-slate-100);
@@ -190,4 +241,124 @@
   --border-width-spinner-large: 3px;
   /* The chevron on native dropdowns, drawn in the secondary text colour. */
   --icon-chevron-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23465163' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+/* Themes remap the semantic colours only; src/theme.ts sets data-theme. See docs/development/themes-plan.md. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-surface-canvas: var(--palette-night-950);
+  --color-text-primary: var(--palette-night-100);
+  --color-border-shell: var(--palette-night-700);
+  --color-surface-panel: var(--palette-night-900);
+  --color-surface-scrim: var(--palette-night-scrim);
+  --color-text-muted: var(--palette-night-300);
+  --color-text-navigation: var(--palette-night-300);
+  --color-surface-navigation-active: var(--palette-night-750);
+  --color-surface-avatar: var(--palette-night-750);
+  --color-border-control: var(--palette-night-400);
+  --color-text-secondary: var(--palette-night-200);
+  --color-surface-input: var(--palette-night-925);
+  --color-surface-input-readonly: var(--palette-night-850);
+  --color-text-control: var(--palette-night-100);
+  --color-surface-secondary-hover: var(--palette-night-750);
+  --color-border-subtle: var(--palette-night-700);
+  --color-text-subtle: var(--palette-night-300);
+  --color-surface-control-hover: var(--palette-night-750);
+  --color-text-warning: var(--palette-night-amber-300);
+  --color-border-row: var(--palette-night-700);
+  --color-surface-table-head: var(--palette-night-850);
+  --color-text-tertiary: var(--palette-night-300);
+  --color-surface-row-hover: var(--palette-night-800);
+  --color-border-status-neutral: var(--palette-night-600);
+  --color-border-status-success: var(--palette-night-green-700);
+  --color-surface-status-success: var(--palette-night-green-950);
+  --color-text-status-success: var(--palette-night-green-300);
+  --color-border-status-error: var(--palette-night-red-700);
+  --color-surface-status-error: var(--palette-night-red-950);
+  --color-text-status-error: var(--palette-night-red-300);
+  --color-border-status-warning: var(--palette-night-amber-700);
+  --color-surface-status-warning: var(--palette-night-amber-950);
+  --color-text-status-warning: var(--palette-night-amber-300);
+  --color-border-status-info: var(--palette-night-blue-700);
+  --color-surface-status-info: var(--palette-night-blue-950);
+  --color-text-status-info: var(--palette-night-blue-300);
+  --color-surface-accent: var(--palette-night-blue-600);
+  --color-surface-accent-hover: var(--palette-night-blue-650);
+  --color-text-on-accent: var(--palette-night-white);
+  --color-focus-ring: var(--palette-night-blue-400);
+  --color-surface-detail: var(--palette-night-850);
+  --color-text-detail-label: var(--palette-night-300);
+  --color-text-warning-strong: var(--palette-night-amber-300);
+  --color-surface-code: var(--palette-night-800);
+  --color-surface-group-hover: var(--palette-night-650);
+  --color-text-link: var(--palette-night-blue-300);
+  --color-border-review: var(--palette-night-600);
+  --color-border-selected: var(--palette-night-blue-400);
+  --color-text-selected: var(--palette-night-blue-300);
+  --color-border-permission-group: var(--palette-night-700);
+  --color-surface-disabled: var(--palette-night-750);
+  --color-text-disabled: var(--palette-night-300);
+  --color-text-placeholder: var(--palette-night-300);
+  --icon-chevron-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23c3cad4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+:root[data-theme='contrast'] {
+  color-scheme: light;
+
+  --color-surface-canvas: var(--palette-sun-white);
+  --color-text-primary: var(--palette-sun-black);
+  --color-border-shell: var(--palette-sun-black);
+  --color-surface-panel: var(--palette-sun-white);
+  --color-surface-scrim: var(--palette-sun-scrim);
+  --color-text-muted: var(--palette-sun-gray-900);
+  --color-text-navigation: var(--palette-sun-black);
+  --color-surface-navigation-active: var(--palette-sun-gray-150);
+  --color-surface-avatar: var(--palette-sun-gray-150);
+  --color-border-control: var(--palette-sun-black);
+  --color-text-secondary: var(--palette-sun-black);
+  --color-surface-input: var(--palette-sun-white);
+  --color-surface-input-readonly: var(--palette-sun-gray-50);
+  --color-text-control: var(--palette-sun-black);
+  --color-surface-secondary-hover: var(--palette-sun-gray-150);
+  --color-border-subtle: var(--palette-sun-black);
+  --color-text-subtle: var(--palette-sun-gray-900);
+  --color-surface-control-hover: var(--palette-sun-gray-150);
+  --color-text-warning: var(--palette-sun-amber-800);
+  --color-border-row: var(--palette-sun-gray-600);
+  --color-surface-table-head: var(--palette-sun-gray-50);
+  --color-text-tertiary: var(--palette-sun-gray-900);
+  --color-surface-row-hover: var(--palette-sun-gray-100);
+  --color-border-status-neutral: var(--palette-sun-black);
+  --color-border-status-success: var(--palette-sun-green-800);
+  --color-surface-status-success: var(--palette-sun-white);
+  --color-text-status-success: var(--palette-sun-green-800);
+  --color-border-status-error: var(--palette-sun-red-800);
+  --color-surface-status-error: var(--palette-sun-white);
+  --color-text-status-error: var(--palette-sun-red-800);
+  --color-border-status-warning: var(--palette-sun-amber-800);
+  --color-surface-status-warning: var(--palette-sun-white);
+  --color-text-status-warning: var(--palette-sun-amber-800);
+  --color-border-status-info: var(--palette-sun-blue-700);
+  --color-surface-status-info: var(--palette-sun-white);
+  --color-text-status-info: var(--palette-sun-blue-700);
+  --color-surface-accent: var(--palette-sun-blue-700);
+  --color-surface-accent-hover: var(--palette-sun-blue-900);
+  --color-text-on-accent: var(--palette-sun-white);
+  --color-focus-ring: var(--palette-sun-black);
+  --color-surface-detail: var(--palette-sun-white);
+  --color-text-detail-label: var(--palette-sun-gray-900);
+  --color-text-warning-strong: var(--palette-sun-amber-800);
+  --color-surface-code: var(--palette-sun-gray-50);
+  --color-surface-group-hover: var(--palette-sun-gray-200);
+  --color-text-link: var(--palette-sun-blue-700);
+  --color-border-review: var(--palette-sun-black);
+  --color-border-selected: var(--palette-sun-blue-700);
+  --color-text-selected: var(--palette-sun-blue-700);
+  --color-border-permission-group: var(--palette-sun-gray-600);
+  --color-surface-disabled: var(--palette-sun-gray-150);
+  --color-text-disabled: var(--palette-sun-gray-750);
+  --color-text-placeholder: var(--palette-sun-gray-750);
+  --focus-ring-width: 3px;
+  --icon-chevron-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23000000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }

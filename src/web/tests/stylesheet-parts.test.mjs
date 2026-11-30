@@ -16,3 +16,10 @@ test('styles.css only lists its parts, each one once, with the shared primitives
     assert.deepEqual([...imported].sort(), readdirSync(resolve(src, 'styles')).sort());
     assert.equal(imported.at(-1), 'primitives.css');
 });
+
+test('the side panel is stacked above the page, so the account menu can open beside it', () => {
+    const shell = readFileSync(resolve(src, 'styles', 'shell.css'), 'utf8');
+    const navigation = /\n\.navigation \{([^}]*)\}/.exec(shell)?.[1] ?? '';
+    assert.match(navigation, /position: sticky;/);
+    assert.match(navigation, /z-index: \d+;/);
+});
