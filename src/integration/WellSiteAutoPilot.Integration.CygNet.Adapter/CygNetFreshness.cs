@@ -17,15 +17,15 @@ public static class CygNetFreshness
     public static readonly TimeSpan Budget = TimeSpan.FromSeconds(4);
 
     /// <summary>Evenly spaced picks so the sample is not just the first few ids.</summary>
-    public static IReadOnlyList<string> Pick(IReadOnlyList<string> ids, int count = FacilitiesSampled)
+    public static IReadOnlyList<CygNetFacilityTag> Pick(IReadOnlyList<CygNetFacilityTag> ids, int count = FacilitiesSampled)
     {
         if (ids.Count <= count) return ids;
-        return Enumerable.Range(0, count).Select(i => ids[i * (ids.Count - 1) / (count - 1)]).Distinct(StringComparer.Ordinal).ToArray();
+        return Enumerable.Range(0, count).Select(i => ids[i * (ids.Count - 1) / (count - 1)]).Distinct().ToArray();
     }
 
     /// <summary>Returns null when nothing could be sampled (no facilities, or the budget passed before any read).</summary>
     public static async Task<CygNetFreshnessReport?> SampleAsync(
-        ICygNetClient client, CygNetConnection connection, IReadOnlyList<string> facilityIds, TimeProvider clock,
+        ICygNetClient client, CygNetConnection connection, IReadOnlyList<CygNetFacilityTag> facilityIds, TimeProvider clock,
         CancellationToken cancellationToken)
     {
         if (facilityIds.Count == 0) return null;

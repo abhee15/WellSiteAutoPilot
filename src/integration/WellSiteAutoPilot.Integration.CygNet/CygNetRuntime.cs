@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Runtime.Loader;
@@ -18,6 +18,7 @@ internal sealed class CygNetRuntime
 
     private readonly Type serviceInformation = Find("CygNet.API.Core.ServiceInformation", "CygNet.API.Core");
     private readonly Type domainSiteService = Find("CygNet.Data.Core.DomainSiteService", "CygNet.Data.Core");
+    private readonly Type serviceStatus = Find("CygNet.Data.Core.ServiceStatus", "CygNet.Data.Core");
     private readonly Type serviceType = Find("CygNet.Data.Core.ServiceType", "CygNet.Data.Core");
     private readonly Type facilityTag = Find("CygNet.Data.Core.FacilityTag", "CygNet.Data.Core");
     private readonly Type pointTag = Find("CygNet.Data.Core.PointTag", "CygNet.Data.Core");
@@ -85,6 +86,17 @@ internal sealed class CygNetRuntime
         return false;
     }
 
+    /// <summary>The facility services (UIS) of a domain, as site.service names, from the domain's directory.</summary>
+    public IReadOnlyList<(string Site, string Service)> FacilityServices(ushort domain)
+    {
+        // The directory call takes typed enumerations; the full value arrays are the typed ones, and the UIS filter is applied here.
+        var listed = (IEnumerable<dynamic>)((dynamic)Activator.CreateInstance(serviceInformation)!).GetServiceList(
+            domain, (dynamic)Enum.GetValues(serviceType), (dynamic)Enum.GetValues(serviceStatus));
+        return listed
+            .Where(entry => entry.ServiceType.ToString() == "UIS")
+            .Select(entry => ((string)entry.SiteService.Site, (string)entry.SiteService.Service))
+            .ToList();
+    }
     public ushort AmbientDomain() => (ushort)((dynamic)Activator.CreateInstance(serviceInformation)!).GetAmbientDomain();
 
     public object Service(ushort domain, string site, string service) =>

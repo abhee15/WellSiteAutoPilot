@@ -13,13 +13,8 @@ public sealed class CygNetHistoricalDataProvider(ICygNetClient client, CygNetCon
         cancellationToken.ThrowIfCancellationRequested();
         if (client is not ICygNetHistoryClient history)
             throw Failure("CYGNET_HISTORY_UNSUPPORTED");
-        var prefix = connection.SiteService + "::";
         if (!AdapterReadRules.CygNetQuantities.Contains(request.Quantity)) throw Failure("CYGNET_QUANTITY_UNSUPPORTED");
-        if (!request.AssetExternalId.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) || request.AssetExternalId.Length == prefix.Length ||
-            request.AssetExternalId.IndexOf("::", prefix.Length, StringComparison.Ordinal) >= 0)
-            throw Failure("CYGNET_FACILITY_INVALID");
-        var facility = request.AssetExternalId[prefix.Length..];
-        if (connection.FacilityFilter is { } filter && !CygNetAdapter.Matches(filter, facility))
+        if (!connection.TryResolve(request.AssetExternalId, out var facility))
             throw Failure("CYGNET_FACILITY_INVALID");
         try
         {

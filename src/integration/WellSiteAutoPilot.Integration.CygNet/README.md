@@ -1,4 +1,4 @@
-# WellSiteAutoPilot.Integration.CygNet (live CygNet backend)
+﻿# WellSiteAutoPilot.Integration.CygNet (live CygNet backend)
 
 Reads current CygNet point values through the managed `CygNet.API.*` assemblies already installed on the Gateway's server.
 WSA never installs, registers or ships CygNet. The assemblies are loaded at run time from the existing install, so no special
@@ -19,7 +19,7 @@ The first folder holding `CygNet.API.Facilities.dll` wins: the Gateway setting `
 
 ## Configure
 
-Nothing is configured on the Gateway. Each CygNet connection (Adapters page) sets its own `domain`, `siteService`, optional`r
+Nothing is configured on the Gateway. Each CygNet connection (Adapters page) sets its own `domain`, an optional `siteService` (blank covers every facility service in the domain), optional`r
 `facilityFilter` and `pointMap`. The Gateway's Windows account needs a CygNet CAL and access to that domain. Only quantities
 with a UDC mapping (the built-in defaults or the connection's `pointMap`) can be read; anything else is refused with
 `CYGNET_QUANTITY_UNSUPPORTED` and a quantity name is never used as a UDC. The asset external id is a facility tag,

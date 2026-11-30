@@ -14,7 +14,7 @@ public sealed record CygNetPointList(string FacilityTag, IReadOnlyList<CygNetPoi
 /// <summary>Optional, facility-scoped PNT metadata discovery. It does not read point values.</summary>
 public interface ICygNetPointCatalogClient
 {
-    Task<CygNetPointList> ListPointsAsync(CygNetConnection connection, string facilityId, CancellationToken cancellationToken);
+    Task<CygNetPointList> ListPointsAsync(CygNetConnection connection, CygNetFacilityTag facility, CancellationToken cancellationToken);
 }
 
 public static class CygNetPointCatalog
@@ -80,19 +80,8 @@ public static class CygNetPointCatalog
         catch (UnauthorizedAccessException) { throw Failure("CYGNET_CATALOG_FORBIDDEN"); }
     }
 
-    internal static string ScopedFacility(CygNetConnection connection, string? externalId)
-    {
-        var prefix = connection.SiteService + "::";
-        if (externalId is null || externalId.Length > CygNetAdapter.MaximumFacilityTagLength ||
-            !externalId.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            throw InvalidFacility();
-
-        var facility = externalId[prefix.Length..];
-        if (!IsFacilityId(facility) || connection.FacilityFilter is { } filter && !CygNetAdapter.Matches(filter, facility))
-            throw InvalidFacility();
-
-        return facility;
-    }
+    internal static CygNetFacilityTag ScopedFacility(CygNetConnection connection, string? externalId) =>
+        connection.TryResolve(externalId, out var facility) ? facility : throw InvalidFacility();
 
     public static bool IsFacilityId(string facility) =>
         !string.IsNullOrWhiteSpace(facility) && facility.AsSpan().Trim().Length == facility.Length &&

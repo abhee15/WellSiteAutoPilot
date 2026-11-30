@@ -5,23 +5,20 @@ namespace WellSiteAutoPilot.Integration.CygNet;
 
 public sealed partial class CygNetApiClient : ICygNetAlarmClient
 {
-    public async Task<CygNetPointAlarmBatch> ReadPointAlarmsAsync(CygNetConnection connection, string facilityId, string udc,
+    public async Task<CygNetPointAlarmBatch> ReadPointAlarmsAsync(CygNetConnection connection, CygNetFacilityTag facility, string udc,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(connection);
         cancellationToken.ThrowIfCancellationRequested();
-        if (!CygNetPointCatalog.IsFacilityId(facilityId) ||
-            connection.TagFor(facilityId).Length > CygNetAdapter.MaximumFacilityTagLength ||
-            connection.FacilityFilter is { } filter && !CygNetAdapter.Matches(filter, facilityId) ||
-            !CygNetPointCatalog.IsUdc(udc))
+        if (!connection.Allows(facility) || !CygNetPointCatalog.IsUdc(udc))
             throw new CygNetReadException("CYGNET_ALARM_SCOPE_INVALID", "The point is outside this CygNet connection.");
 
-        var facilityTag = connection.TagFor(facilityId);
+        var facilityTag = facility.ToString();
         try
         {
             return await Run(connection, () =>
             {
-                var (_, records) = GetPointAlarmRecords(connection, facilityTag, udc);
+                var (_, records) = GetPointAlarmRecords(connection, facility, udc);
                 var alarms = new List<CygNetPointAlarm>();
                 foreach (dynamic record in records)
                 {
@@ -37,7 +34,7 @@ public sealed partial class CygNetApiClient : ICygNetAlarmClient
                     alarms.Add(new((bool)record.IsSet, (int)record.AlarmPriority, (DateTime)record.ReportedTime));
                 }
                 return new CygNetPointAlarmBatch(facilityTag, udc, alarms, Truncated: false);
-            }, cancellationToken, TimeSpan.FromSeconds(15));
+            }, cancellationToken, TimeSpan.FromSeconds(15), facility.SiteService);
         }
         catch (OperationCanceledException) { throw; }
         catch (CygNetUnavailableException) { throw; }
@@ -49,11 +46,11 @@ public sealed partial class CygNetApiClient : ICygNetAlarmClient
         }
     }
 
-    private static (object Requested, IEnumerable Records) GetPointAlarmRecords(CygNetConnection connection, string facilityTag, string udc)
+    private static (object Requested, IEnumerable Records) GetPointAlarmRecords(CygNetConnection connection, CygNetFacilityTag facility, string udc)
     {
         var runtime = CygNetRuntime.Require();
-        var requested = runtime.PointTag(runtime.FacilityTag(facilityTag), udc);
-        dynamic alarms = CygNetRuntime.AlarmClient(runtime.AssociatedService(Service(runtime, connection), "CAS"));
+        var requested = runtime.PointTag(runtime.FacilityTag(facility.ToString()), udc);
+        dynamic alarms = CygNetRuntime.AlarmClient(runtime.AssociatedService(Service(runtime, facility, connection.Domain), "CAS"));
         return (requested, (IEnumerable)alarms.GetAlarmsForPoints((dynamic)runtime.PointTagList([requested])));
     }
 }

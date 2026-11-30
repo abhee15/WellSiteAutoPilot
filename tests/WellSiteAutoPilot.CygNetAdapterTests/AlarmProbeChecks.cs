@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using WellSiteAutoPilot.Integration.CygNet;
 using WellSiteAutoPilot.Integration.CygNet.Adapter;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
@@ -12,7 +12,7 @@ internal static class AlarmProbeChecks
         {
             try
             {
-                await CygNetApiClient.ProbePointAlarmsAsync(connection, facility, udc, null, CancellationToken.None);
+                await CygNetApiClient.ProbePointAlarmsAsync(connection, new CygNetFacilityTag("SITE", "UIS", facility), udc, null, CancellationToken.None);
                 throw new InvalidOperationException("The CAS probe accepted an invalid facility or point.");
             }
             catch (CygNetReadException error) when (error.Code == "CYGNET_ALARM_PROBE_SCOPE_INVALID") { }
@@ -41,7 +41,7 @@ internal static class AlarmProbeChecks
                 request.FacilityId is null || request.Udc is null)
                 throw new ArgumentException("Invalid CygNet alarm probe request.");
 
-            var result = await CygNetApiClient.ProbePointAlarmsAsync(connection, request.FacilityId, request.Udc, ParseReferenceTime(request.ReferenceReportedAt), budget.Token);
+            var result = await CygNetApiClient.ProbePointAlarmsAsync(connection, new CygNetFacilityTag(connection.Site!, connection.Service!, request.FacilityId), request.Udc, ParseReferenceTime(request.ReferenceReportedAt), budget.Token);
             var alarmAssemblies = AppDomain.CurrentDomain.GetAssemblies().Select(assembly => assembly.GetName())
                 .Where(name => name.Name?.StartsWith("CygNet.", StringComparison.Ordinal) == true &&
                     name.Name.Contains("Alarms", StringComparison.Ordinal))
