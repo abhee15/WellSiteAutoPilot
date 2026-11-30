@@ -7,6 +7,7 @@ import { formatTimestamp } from '../format';
 import { t } from '../localization';
 import type { MessageKey } from '../localization';
 import { formatDuration } from './executionDetail';
+import { intervalText } from './logicSummary';
 import { SCHEDULE_REASON_MAX, ScheduleControlError, canResume, changeSchedule, fetchScheduleControl, scheduleRunState } from './scheduleControl';
 import type { ScheduleChange, ScheduleControl, ScheduleControlErrorKind } from './scheduleControl';
 import { useLiveResource } from './useLiveResource';
@@ -118,7 +119,7 @@ export function ConfiguredLogicSchedulePanel({ configuredLogicId, activeRevision
     : state === 'paused'
       ? t('scheduleControl.pausedBy', { by: latest?.kind === 'Paused' ? latest.changedBy : '—' }) +
         (latest?.kind === 'Paused' && latest.reason ? ` “${latest.reason}”.` : '')
-      : t('scheduleControl.running', { interval: control.effective?.unit ? `${control.effective.every} ${control.effective.unit.toLowerCase()}` : interval(control.effective?.cadenceSeconds ?? null) });
+      : t('scheduleControl.running', { interval: control.effective?.unit ? intervalText(control.effective.every, control.effective.unit) : interval(control.effective?.cadenceSeconds ?? null) });
   const next = state === 'running'
     ? `${t('logicDetail.nextScheduled')}: ${control.nextRunAtUtc ? formatTimestamp(control.nextRunAtUtc) : t('logicDetail.notAvailable')}`
     : state === 'paused' ? `${t('logicDetail.nextScheduled')}: ${t('scheduleControl.nextNone')}` : null;
@@ -138,7 +139,7 @@ export function ConfiguredLogicSchedulePanel({ configuredLogicId, activeRevision
     })}</Notice>}
     {control.belowMinimum && <Notice tone="warning" announce={false}>{t('scheduleControl.belowMinimum', { interval: interval(control.minimumCadenceSeconds) })}</Notice>}
     {control.differsFromRevision && <Notice announce={false}>{t('scheduleControl.differs', {
-      interval: control.declared?.unit ? `${control.declared.every} ${control.declared.unit.toLowerCase()}` : interval(control.declared?.cadenceSeconds ?? null),
+      interval: control.declared?.unit ? intervalText(control.declared.every, control.declared.unit) : interval(control.declared?.cadenceSeconds ?? null),
     })}</Notice>}
     {manage && form === null && <FormActions>
       {!control.effective?.unit && <ActionButton label={t('scheduleControl.changeFrequency')} disabled={busy} onClick={() => { setError(null); setSeconds(String(control.effective?.cadenceSeconds ?? '')); setForm('frequency'); }} />}
@@ -150,7 +151,7 @@ export function ConfiguredLogicSchedulePanel({ configuredLogicId, activeRevision
         value={seconds} disabled={busy} onChange={event => { setSeconds(event.target.value); setError(null); }} />}
       {form === 'frequency' && cadenceValid && <Notice announce={false}>{t('scheduleControl.preview', { interval: interval(parsed) })}</Notice>}
       {form === 'resume' && <>
-        <p>{t('scheduleControl.resumeNote', { interval: control.effective?.unit ? `${control.effective.every} ${control.effective.unit.toLowerCase()}` : interval(control.effective?.cadenceSeconds ?? null) })}</p>
+        <p>{t('scheduleControl.resumeNote', { interval: control.effective?.unit ? intervalText(control.effective.every, control.effective.unit) : interval(control.effective?.cadenceSeconds ?? null) })}</p>
         <CheckboxField label={t('scheduleControl.resumeConfirmation')} checked={acknowledged} disabled={busy}
           onChange={event => setAcknowledged(event.target.checked)} />
       </>}

@@ -288,7 +288,7 @@ describe('Connections page', () => {
     });
     await userEvent.type(screen.getByLabelText('Search what was found'), 'esp');
     await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
-    await screen.findByText('Showing 1–1 of 1 matching wells.');
+    await screen.findByText('Showing 1–1 of 1 matching well.');
     expect(vi.mocked(api.searchDiscovered).mock.calls[0][1]).toEqual({ snapshotId, query: 'esp', facets: {} });
     expect(screen.queryByText('Alpha 1')).toBeNull();
     expect(screen.getByText('Bravo 1')).toBeTruthy();
@@ -422,7 +422,7 @@ describe('Connections page', () => {
     await userEvent.click(screen.getByText('Yes, import'));
     await screen.findByText('Imported 3 wells and created 2 groups.');
     expect(vi.mocked(api.importFromConnection).mock.calls[0].slice(1)).toEqual([['assetName'], 'ABC', { snapshotId, query: '', facets: {} }]);
-    expect(screen.getByText('1 groups already existed and were reused.')).toBeTruthy();
+    expect(screen.getByText('1 group already existed and was reused.')).toBeTruthy();
     expect(screen.queryByText('3 wells to import · 2 groups to create or reuse.')).toBeNull();
   });
 

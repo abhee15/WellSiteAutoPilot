@@ -1,3 +1,4 @@
+import { t } from '../localization';
 import type { ReactNode } from 'react';
 import { LoadingIndicator } from './LoadingIndicator';
 import { Check, ChevronRight, Filter } from 'lucide-react';
@@ -64,7 +65,7 @@ export function PanelHeader({
   return (
     <div className="panel-header">
       <Heading>{title}</Heading>
-      {count !== undefined && <span className="record-count">{count} shown</span>}
+      {count !== undefined && <span className="record-count">{t('panel.shown', { count })}</span>}
       {actions && <div className="panel-header-actions">{actions}</div>}
     </div>
   );

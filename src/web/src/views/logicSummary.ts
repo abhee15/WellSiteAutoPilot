@@ -43,12 +43,17 @@ export function logicStatusSentence(
     : `${base} No recorded run yet.`;
 }
 
+/** "1 hour", "2 hours": the server names the unit in the plural. */
+export function intervalText(every: number | null | undefined, unit: string): string {
+  const word = unit.toLowerCase();
+  return `${every} ${every === 1 ? word.replace(/s$/, '') : word}`;
+}
+
 /** "Every 1 min · America/Chicago", or "Off" when the revision has no enabled schedule. */
 export function scheduleText(schedule: { enabled?: boolean; cadenceSeconds?: number | null; timeZoneId?: string | null; every?: number | null; unit?: string | null; endAtUtc?: string | null } | null | undefined): string {
   if (!schedule?.enabled) return t('configured.scheduleOff');
   if (schedule.unit && schedule.every) {
-    const unit = schedule.unit.toLowerCase();
-    const interval = schedule.every + ' ' + (schedule.every === 1 ? unit.replace(/s$/, '') : unit);
+    const interval = intervalText(schedule.every, schedule.unit);
     return [t('configured.scheduleEvery', { interval }), schedule.timeZoneId].filter(Boolean).join(' · ');
   }
   const every = typeof schedule.cadenceSeconds === 'number'

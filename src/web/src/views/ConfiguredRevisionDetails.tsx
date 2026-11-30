@@ -7,16 +7,18 @@ import { describeSettings } from './revisionSettings';
 import { scheduleText } from './logicSummary';
 import { CollapsibleSection } from '../components/Section';
 import '../components/detailFacts.css';
+import { useModuleName } from '../components/moduleNames';
 
 /** Read-only, module-driven settings. No assumption about parameter count, shape or provider. */
 export function ConfiguredRevisionDetails({ revision, assets, owners = [] }: {
   revision: ConfiguredLogicRevisionResponse; assets: readonly AssetResponse[]; owners?: readonly OwnerGroup[];
 }) {
+  const moduleName = useModuleName();
   const lines = describeSettings(revision.parametersJson, revision.moduleManifestJson) ?? [];
   const name = (id?: string) => assetIdentityLabel(id, assets, owners);
   return <div className="configured-revision-details">
     <dl className="detail-facts" aria-label={revision.view ? t('setup.revisionSettings') : undefined}>
-      <div><dt>{t('configured.module')}</dt><dd>{revision.moduleId} v{revision.moduleVersion}</dd></div>
+      <div><dt>{t('configured.module')}</dt><dd>{moduleName(revision.moduleId)} v{revision.moduleVersion}</dd></div>
       <div><dt>{t('logicDetail.mode')}</dt><dd>{revision.mode === 'Shadow' ? t('logicDetail.shadowMode') : revision.mode === 'Recommendation' ? t('logicDetail.recommendationMode') : t('logicDetail.autonomousMode')}</dd></div>
       <div><dt>{t('configured.schedule')}</dt><dd>{scheduleText(revision.schedule)}</dd></div>
       {revision.view && <div><dt>{t('setup.targetView')}</dt><dd>{t('setup.viewSnapshot', {

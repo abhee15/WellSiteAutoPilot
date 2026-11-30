@@ -1,3 +1,4 @@
+import { ModuleNames } from './components/moduleNames';
 import { canOpenSection, hasPermission, isAwaitingAccess, isSignInRequired, loadSession, sessionAccessKey } from './security/sessionAccess';
 import { AwaitingAccessNotice } from './components/AwaitingAccessNotice';
 import { LoadingIndicator } from './components/LoadingIndicator';
@@ -5,7 +6,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { Notice } from './components/Notice';
 import { loadWorkspaceSnapshot, SNAPSHOT_KEYS_BY_AREA } from './views/workspaceSnapshot';
 import type { SnapshotKey } from './views/workspaceSnapshot';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import type {
   AssetResponse,
   AssetCreationCapabilitiesResponse,
@@ -172,12 +173,16 @@ export function App() {
   // Connect only with a verified session. A session that cannot be read disconnects, so a missing
   // Windows sign-in is never retried through the hub.
   const { setEnabled: setLiveEnabled } = useLiveUpdates();
+  // Later versions win, so a renamed module shows its newest name.
+  const moduleNames = useMemo(() => new Map(logicModules.flatMap(module =>
+    module.moduleId && module.displayName ? [[module.moduleId, module.displayName] as const] : [])), [logicModules]);
   const hasSession = currentUser !== null;
   useEffect(() => {
     setLiveEnabled(hasSession);
   }, [hasSession, setLiveEnabled]);
 
   return (
+    <ModuleNames.Provider value={moduleNames}>
     <div className={nav.collapsed ? 'app-shell nav-collapsed' : 'app-shell'}>
       <a className="skip-link" href="#main-content" onClick={event => {
         // The address is the app's router, so move focus instead of changing it.
@@ -202,7 +207,7 @@ export function App() {
             </button>
           )}
         </div>
-        <nav aria-label="Primary" id="primary-nav">
+        <nav aria-label={t('page.primaryNavigation')} id="primary-nav">
           <NavigationGroup id="nav-group-operate" label={t('nav.groupOperate')}>
             {[canOpenSection(currentUser, 'overview') && <NavigationLink key="overview" section="overview" current={section}>{t('nav.overview')}</NavigationLink>,
               canOpenSection(currentUser, 'operations') && <NavigationLink key="operations" section="operations" current={section}>{t('nav.operations')}</NavigationLink>,
@@ -329,5 +334,6 @@ export function App() {
         </ErrorBoundary>
       </main>
     </div>
+    </ModuleNames.Provider>
   );
 }

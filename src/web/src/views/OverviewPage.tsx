@@ -27,6 +27,7 @@ import { formatDetailTimestamp } from './executionDetail';
 import { relativeTime } from './auditPresentation';
 import { assetIdentityLabel, describeRunContext, executionAssetLabel } from './runContext';
 import { useAssetIdentityDirectory } from './useAssetIdentityDirectory';
+import { useModuleName } from '../components/moduleNames';
 
 const ATTENTION_ROWS = 4;
 
@@ -111,6 +112,7 @@ export function OverviewPage({
   configuredLogic: ConfiguredLogicResponse[];
   isLoaded: boolean;
 }) {
+  const moduleName = useModuleName();
   const canReadRecommendations = permissions.includes('recommendations.read');
   const [recommendations, setRecommendations] = useState<RecommendationSummaryResponse[]>([]);
   const [recommendationsLoaded, setRecommendationsLoaded] = useState(!canReadRecommendations);
@@ -292,7 +294,7 @@ export function OverviewPage({
                         what={recommendationProposal(latest)}
                         notes={[
                           configuredLogic.find((logic) => logic.id === latest.configuredLogicId)?.name ??
-                            latest.moduleId,
+                            moduleName(latest.moduleId),
                           count > 1 ? t('overview.sameProposal', { count }) : null,
                           latest.createdAtUtc ? relativeTime(latest.createdAtUtc, now) : null,
                         ]}
@@ -341,7 +343,7 @@ export function OverviewPage({
                           asset={executionAssetLabel(run, context)}
                           what={<Status value={run.status} />}
                           notes={[
-                            context.logicName ?? run.moduleId,
+                            context.logicName ?? moduleName(run.moduleId),
                             run.requestedAtUtc ? relativeTime(run.requestedAtUtc, now) : null,
                           ]}
                           action={
@@ -419,7 +421,7 @@ export function OverviewPage({
                     href={`#operations/${run.executionId}`}
                     label={executionAssetLabel(run, context)}
                   />
-                  <span className="overview-run-module">{context.logicName ?? run.moduleId}</span>
+                  <span className="overview-run-module">{context.logicName ?? moduleName(run.moduleId)}</span>
                   {run.requestedAtUtc && (
                     <time
                       dateTime={run.requestedAtUtc}

@@ -139,3 +139,20 @@ test('the three count cards are filter buttons for the list beneath them, like t
   assert.equal(html.match(/class="summary-card summary-card-action"/g)?.length, 3);
   assert.match(html, /aria-pressed="false"/);
 });
+
+test('a proposal reads in words and says its quantity once', async () => {
+  assert.equal(inbox.recommendationProposal({ command: 'Set pump speed', quantity: 'PumpSpeed', suggestedValue: 58, unit: 'Hz' }),
+    'Set pump speed: 58 Hz');
+  assert.equal(inbox.recommendationProposal({ code: 'REDUCE_SPEED', quantity: 'DriveFrequency', suggestedValue: 48, unit: 'Hz' }),
+    'Reduce speed: Drive frequency · 48 Hz');
+  const { t } = await vite.ssrLoadModule('/src/localization.ts');
+  assert.equal(t('inventory.selected', { count: 1 }), '1 well selected');
+  assert.equal(t('inventory.selected', { count: 2 }), '2 wells selected');
+  assert.equal(t('assets.showOfType', { count: 1, name: 'Pad' }), 'Show 1 Pad asset');
+});
+
+test('a schedule interval of one uses the singular unit', async () => {
+  const { intervalText } = await vite.ssrLoadModule('/src/views/logicSummary.ts');
+  assert.equal(intervalText(1, 'Hours'), '1 hour');
+  assert.equal(intervalText(2, 'Hours'), '2 hours');
+});

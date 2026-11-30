@@ -183,7 +183,7 @@ test('view controls keep filtering available without claiming session storage', 
     matchingCount: 2,
     recentCount: 3,
   }));
-  assert.match(markup, /Showing 2 of 3 recent executions/);
+  assert.match(markup, /Showing 2 of 3 recent runs/);
   assert.match(markup, /Save view/);
   assert.match(markup, /disabled=""/);
   assert.match(markup, /Execution view controls/);

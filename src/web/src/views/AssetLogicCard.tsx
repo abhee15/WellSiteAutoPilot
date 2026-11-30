@@ -11,12 +11,14 @@ import { Status } from '../components/Status';
 import { LoadingIndicator } from '../components/LoadingIndicator';
 import { fetchLogicRuns, runHistoryHash } from './assetActivity';
 import { useLiveResource } from './useLiveResource';
+import { useModuleName } from '../components/moduleNames';
 
 export function AssetLogicCard({ item, assetId, canReadRuns }: {
   item: AssetLogicSummaryResponse; assetId: string; canReadRuns: boolean;
 }) {
   const configuration = item.configuration!;
   const id = configuration.id!;
+  const moduleName = useModuleName();
   const active = configuration.revisions?.find(revision => revision.id === configuration.activeRevisionId);
   const revision = active ?? [...(configuration.revisions ?? [])].sort((a, b) => (b.revisionNumber ?? 0) - (a.revisionNumber ?? 0))[0];
   const currentlyBound = active?.assetBindings?.some(binding => binding.assetId === assetId);
@@ -29,7 +31,7 @@ export function AssetLogicCard({ item, assetId, canReadRuns }: {
       <ContextLink appearance="record" href={hashFor('logic', id)} label={configuration.name ?? id} />
       <Status value={active ? 'Active' : revision?.status ?? 'Draft'} />
     </header>
-    {revision && <p className="asset-page-meta">{revision.moduleId} · v{revision.moduleVersion} · {revision.mode}</p>}
+    {revision && <p className="asset-page-meta">{moduleName(revision.moduleId)} · v{revision.moduleVersion} · {revision.mode}</p>}
     <p className="asset-schedule">{scheduleLabel}</p>
     {revision?.view && <p className="asset-page-meta">{t('assetDetail.viewSchedule')}</p>}
     {canReadRuns && <AssetRunPreview assetId={assetId} logicId={id} logicName={configuration.name ?? id} />}

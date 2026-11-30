@@ -62,8 +62,8 @@ export function ConnectionsPage({ canManage }: { canManage: boolean }) {
   const tab = detail === 'adapters' ? 'adapters' : 'connections';
   const setTab = (next: 'connections' | 'adapters') => setDetail(next === 'adapters' ? 'adapters' : null);
   return <div className="split-layout">
-    <SectionTabs prefix="connections" label="Connections" selected={tab} onSelect={setTab}
-      tabs={[{ id: 'connections', label: 'Connections' }, { id: 'adapters', label: 'Adapters' }]} />
+    <SectionTabs prefix="connections" label={t('connections.pageTitle')} selected={tab} onSelect={setTab}
+      tabs={[{ id: 'connections', label: t('connections.pageTitle') }, { id: 'adapters', label: t('connections.tabAdapters') }]} />
     <div role="tabpanel" id={'connections-' + tab} aria-labelledby={'connections-tab-' + tab}>
       {tab === 'connections' ? <ConnectionWorkspace canManage={canManage} /> : <AdaptersPanel />}
     </div>

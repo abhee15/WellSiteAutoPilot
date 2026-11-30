@@ -77,9 +77,9 @@ export function AdapterCapabilityDetails({ capability, operations }: {
         {tab === 'limits' && <>
           <dl className="operation-facts">
             <dt>{t('adapterReference.quantities')}</dt><dd>{operation.limits?.maximumQuantities}</dd>
-            {operation.limits?.maximumSourceBytes != null && <><dt>{t('adapterReference.sourceBytes')}</dt><dd>{operation.limits.maximumSourceBytes.toLocaleString()} bytes</dd></>}
-            <dt>{t('adapterReference.valueBytes')}</dt><dd>{operation.limits?.maximumValueBytes?.toLocaleString()} bytes</dd>
-            <dt>{t('adapterReference.replyBytes')}</dt><dd>{operation.limits?.maximumReplyBytes?.toLocaleString()} bytes</dd>
+            {operation.limits?.maximumSourceBytes != null && <><dt>{t('adapterReference.sourceBytes')}</dt><dd>{t('adapterReference.bytes', { count: operation.limits.maximumSourceBytes.toLocaleString() ?? '—' })}</dd></>}
+            <dt>{t('adapterReference.valueBytes')}</dt><dd>{t('adapterReference.bytes', { count: operation.limits?.maximumValueBytes?.toLocaleString() ?? '—' })}</dd>
+            <dt>{t('adapterReference.replyBytes')}</dt><dd>{t('adapterReference.bytes', { count: operation.limits?.maximumReplyBytes?.toLocaleString() ?? '—' })}</dd>
             {operation.limits?.timeoutSeconds != null && <><dt>{t('adapterReference.deadline')}</dt><dd>{t('adapterReference.seconds', { count: operation.limits.timeoutSeconds })}</dd></>}
             {operation.limits?.maximumWindowDays != null && <><dt>{t('adapterReference.window')}</dt><dd>{t('adapterReference.days', { count: operation.limits.maximumWindowDays })}</dd></>}
             {operation.limits?.maximumSamples != null && <><dt>{t('adapterReference.samples')}</dt><dd>{operation.limits.maximumSamples}</dd></>}
