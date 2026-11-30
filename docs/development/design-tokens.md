@@ -74,6 +74,13 @@ The verified visual and layout direction is:
   selection, sort, filters and scroll during live updates. Show quality,
   freshness, timestamps and connection state wherever they affect a decision.
 
+### Current state — 2026-11-29
+
+The sections above and below record the prototype and the first token work. Where they differ from the product, this
+and [UI conventions](../design/ui-conventions.md) are current: the typeface is Roboto (see Typeface), navigation is
+grouped into Operate, Configure and Administer with the account menu at the foot of the side panel, and phones use a
+navigation drawer.
+
 ### Implementation status — 2026-10-17 (design foundation)
 
 The dark migration palette has been replaced by the prototype's light slate palette
@@ -113,14 +120,10 @@ safety or operating state; keep readable labels and accessible focus/contrast.
 2. Keep layout responsive and accessibility behaviors intact. Existing media
    breakpoints remain literal because CSS custom properties cannot be evaluated
    in ordinary `@media` conditions.
-3. `npm run test:ui` executes `tests/style-tokens.test.mjs`; it rejects raw
-   colors in frontend CSS and unresolved/malformed CSS variable definitions.
-   During this initial mechanical migration it also verifies the resulting
-   stylesheet expands to **exactly the same original declarations**.
-4. When later UI work intentionally changes styles, update the parity test
-   as part of the reviewed design change, or replace the migration-only parity
-   assertion with durable visual regression coverage. Never silently delete
-   guard tests to bypass a failure.
+3. `npm run test:ui` runs the token guards (`tests/style-tokens.test.mjs`, `tests/css-tokens.test.mjs`,
+   `tests/contrast.test.mjs`): no raw colors or lengths outside `tokens.css`, no undefined or unused tokens, and
+   readable contrast for declared pairs.
+4. Never delete or weaken a guard test to bypass a failure. A visible change is reviewed with rendered screenshots.
 5. Do not add dark/light switch controls as part of tokenization. Themes and
    high-contrast variants can evolve later from the semantic layer, with
    accessibility and industrial operator review.
@@ -144,16 +147,6 @@ as an incidental feature change.
 
 Token checks establish color/declaration consistency, not visual proof of a
 new screen. Review rendered UI for changes to layout or interaction.
-
-## Initial tokenization scope and verification
-
-The initial tokenization changed **only CSS values via var() substitution**, token definitions,
-one CSS import, documentation and regression tests. No product UI behavior,
-authorization, JS business logic, backend, or media-query breakpoints changed
-in that tokenization. Its dark CSS parity checks describe implementation
-preservation, not conformance to the agreed light design.
-The migration parity test verifies unchanged CSS semantics; native screenshots
-and keyboard/contrast tests remain desirable for later UI-specific PRs.
 
 ## Typeface
 

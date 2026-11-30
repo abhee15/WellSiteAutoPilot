@@ -142,7 +142,11 @@ the formatters, and a named time zone; `tests/schedule-time-zones.test.mjs` cove
 ## Breakpoints
 
 In `em`, range syntax: `(width <= 40em)` phone, `(width < 48em)` / `(width >= 48em)` tablet, `(width <= 56.25em)` /
-`(width > 56.25em)` split panes, `(width <= 68.75em)` wide forms. A guard test rejects px breakpoints.
+`(width > 56.25em)` split panes, `(width <= 68.75em)` wide forms. A guard test rejects px and rem breakpoints.
+
+Those widths are for `@media` (the window). `@container` widths belong to the one component that declares them: choose the
+width at which that component's own content stops fitting, keep it in `em`, and keep it in the component's stylesheet.
+Reuse a value already used by the same component before adding another.
 
 ## Navigation shell
 

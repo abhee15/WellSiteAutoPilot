@@ -230,42 +230,6 @@
       "context": "detail label"
     },
     {
-      "foreground": "--color-text-permission-hint",
-      "background": "--color-surface-canvas",
-      "minimum": 4.5,
-      "context": "permission hint"
-    },
-    {
-      "foreground": "--color-text-permission-hint",
-      "background": "--color-surface-panel",
-      "minimum": 4.5,
-      "context": "permission hint"
-    },
-    {
-      "foreground": "--color-text-permission-hint",
-      "background": "--color-surface-detail",
-      "minimum": 4.5,
-      "context": "permission hint"
-    },
-    {
-      "foreground": "--color-text-permission-hint",
-      "background": "--color-surface-table-head",
-      "minimum": 4.5,
-      "context": "permission hint"
-    },
-    {
-      "foreground": "--color-text-permission-hint",
-      "background": "--color-surface-row-hover",
-      "minimum": 4.5,
-      "context": "permission hint"
-    },
-    {
-      "foreground": "--color-text-permission-hint",
-      "background": "--color-surface-input-readonly",
-      "minimum": 4.5,
-      "context": "permission hint"
-    },
-    {
       "foreground": "--color-text-navigation",
       "background": "--color-surface-canvas",
       "minimum": 4.5,

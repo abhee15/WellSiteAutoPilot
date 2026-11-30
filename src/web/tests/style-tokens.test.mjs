@@ -50,13 +50,13 @@ const color = name => {
 test('text meets 4.5:1 on every surface it is drawn on', () => {
   const surfaces = ['canvas', 'panel', 'input', 'detail', 'table-head', 'row-hover', 'navigation-active',
     'secondary-hover', 'control-hover', 'code', 'disabled'].map(name => '--color-surface-' + name);
-  const text = ['primary', 'muted', 'secondary', 'subtle', 'tertiary', 'detail-label', 'permission-hint',
+  const text = ['primary', 'muted', 'secondary', 'subtle', 'tertiary', 'detail-label',
     'navigation', 'control', 'link', 'selected', 'warning', 'warning-strong', 'disabled', 'placeholder'].map(name => '--color-text-' + name);
   for (const surface of surfaces) {
     for (const foreground of text) {
       // Muted/hint text is not drawn on the hover/active fills of controls.
       const decorativePair = /secondary-hover|control-hover/.test(surface) &&
-        /muted|tertiary|subtle|detail-label|permission-hint|navigation|warning|link|selected/.test(foreground);
+        /muted|tertiary|subtle|detail-label|navigation|warning|link|selected/.test(foreground);
       if (decorativePair) continue;
       assert.ok(contrast(color(foreground), color(surface)) >= 4.5,
         foreground + ' on ' + surface + ' is below 4.5:1');

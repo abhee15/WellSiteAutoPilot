@@ -50,6 +50,6 @@
 .adapter-trust-facts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); margin: 0; }
 .adapter-trust-facts dt { font-weight: var(--font-weight-medium); }
 .adapter-trust-facts dd { margin: 0; overflow-wrap: anywhere; }
-@container (width >= 48rem) {
+@container (width >= 48em) {
   .adapter-workflow-body { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 }
