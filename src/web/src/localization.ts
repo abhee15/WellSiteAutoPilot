@@ -457,14 +457,26 @@ export const englishMessages = {
   'setup.copyRevision': 'Copy revision {number}',
   'setup.validate': 'Validate revision {number}',
   'setup.reviewActivation': 'Review activation of revision {number}',
-  'setup.confirmHeading': 'Confirm revision activation',
-  'setup.confirmText':
-    'Activate revision {number} in shadow mode? This supersedes the current active revision. An enabled schedule will start automatic shadow runs.',
+  'setup.confirmShadow': 'Activate revision {number} in shadow mode?',
+  'setup.confirmRecommendation': 'Activate revision {number} in recommendation mode?',
+  'setup.confirmAutonomous': 'Activate revision {number} in autonomous mode?',
+  'setup.confirmShadowMeaning': 'It calculates and records results for each run, and sends nothing to the equipment.',
+  'setup.confirmRecommendationMeaning':
+    'Each run may propose a set-point change. A person must approve a proposal before anything is sent to the equipment.',
+  'setup.confirmAutonomousMeaning':
+    'Each run may send set-point changes to the equipment without a person deciding, within the autonomy policy and kill switch.',
+  'setup.confirmScope': 'Assets in scope: {count}',
+  'setup.confirmSupersedes':
+    'This supersedes the current active revision. An enabled schedule will start automatic runs.',
+  'setup.confirmAutonomousAck':
+    'I understand this revision can change equipment set points without a person approving each change.',
   'setup.confirm': 'Activate reviewed revision',
   'setup.cancelActivation': 'Cancel activation',
   'setup.reload': 'Reload persisted revisions',
   'setup.refreshed': 'Persisted revisions refreshed. Review the current state before another action.',
-  'setup.activated': 'Revision activated and verified in shadow mode.',
+  'setup.activatedShadow': 'Revision activated and verified in shadow mode.',
+  'setup.activatedRecommendation': 'Revision activated and verified in recommendation mode.',
+  'setup.activatedAutonomous': 'Revision activated and verified in autonomous mode.',
   'setup.validated': 'Revision validated and verified. Review exact scope and schedule before activation.',
   'setup.saved': 'Draft persisted and verified. Inspect its bindings before validation.',
   'setup.capabilitiesUnavailable': 'Configuration capabilities are unavailable. Refresh before editing.',
