@@ -36,7 +36,7 @@ function violations(css, path) {
 
 test('shared action, tab, link and loading visuals have one CSS owner; pages may position them', () => {
   const found = walk(root).filter(path => path.endsWith('.css')).flatMap(path =>
-    violations(readFileSync(path, 'utf8'), relative(root, path).replaceAll('\\', '/')));
+    violations(readFileSync(path, 'utf8'), relative(root, path).replaceAll('\\', '/').replace(/^styles\/[^/]+$/, 'styles.css')));
   assert.deepEqual(found, [], 'Move shared visual changes to the owning component instead of overriding a page.');
 });
 

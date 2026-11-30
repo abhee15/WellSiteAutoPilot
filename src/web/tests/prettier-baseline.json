@@ -49,7 +49,6 @@
   "security/identifiers.ts",
   "security/securityRefusal.ts",
   "security/sessionAccess.ts",
-  "styles.css",
   "tokens.css",
   "views/AccessManagementPage.tsx",
   "views/ActivityPage.tsx",

@@ -1,0 +1,141 @@
+/* Administration is accessible through the bottom user menu, not main navigation. */
+.user-panel-link {
+  margin-top: var(--space-10);
+  justify-self: start;
+}
+
+.access-intro {
+  margin: var(--space-12) var(--space-18);
+}
+
+.access-note {
+  color: var(--color-text-subtle);
+  font-size: var(--font-size-body-small);
+}
+
+.access-editor {
+  margin-top: var(--space-18);
+}
+
+.access-role-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-14);
+  padding: var(--space-16) 0;
+  margin: 0;
+  border: 0;
+}
+
+.access-role-options legend {
+  font-weight: var(--font-weight-medium);
+  padding: 0;
+}
+
+.access-role-options label,
+.access-confirm {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.access-scope-field {
+  display: grid;
+  gap: var(--space-8);
+  max-width: var(--layout-readable);
+}
+
+.access-scope-field textarea {
+  width: 100%;
+  min-height: var(--layout-empty-min);
+  border: var(--border-width-thin) solid var(--color-border-control);
+  border-radius: var(--radius-6);
+  padding: var(--space-10);
+  background: var(--color-surface-input);
+  color: var(--color-text-primary);
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+
+.access-warning {
+  padding: var(--space-12);
+  border: var(--border-width-thin) solid var(--color-border-status-warning);
+  border-radius: var(--radius-6);
+  background: var(--color-surface-status-warning);
+  color: var(--color-text-warning-strong);
+}
+
+.access-review {
+  display: grid;
+  gap: var(--space-6);
+  margin: var(--space-16) 0;
+  padding: var(--space-14);
+  border: var(--border-width-thin) solid var(--color-border-review);
+  border-radius: var(--radius-6);
+  overflow-wrap: anywhere;
+}
+
+.access-review p {
+  margin: 0;
+}
+
+.access-confirm {
+  margin: var(--space-14) 0;
+  align-items: flex-start;
+}
+
+@media (width <= 40em) {
+  .access-role-options {
+    display: grid;
+    gap: var(--space-12);
+  }
+}
+
+/* Administration uses the same shared page navigation as Logic and Assets. */
+.role-fields {
+  display: grid;
+  gap: var(--space-16);
+  padding: var(--space-12) var(--space-18);
+  max-width: var(--layout-readable);
+}
+.role-permissions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--layout-column-min)), 1fr));
+  gap: var(--space-12);
+  margin: var(--space-18);
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.role-permissions legend {
+  font-weight: var(--font-weight-medium);
+  padding-bottom: var(--space-12);
+}
+.role-permission-group {
+  padding: var(--space-12);
+  background: var(--color-surface-row-hover);
+  border: var(--border-width-thin) solid var(--color-border-permission-group);
+  border-radius: var(--radius-6);
+}
+.role-editor > .access-review {
+  margin-inline: var(--space-18);
+}
+
+.skip-link {
+  position: absolute;
+  inset-inline-start: var(--space-8);
+  top: var(--space-8);
+  z-index: 10;
+  padding: var(--space-8) var(--space-12);
+  border-radius: var(--radius-6);
+  background: var(--color-surface-panel);
+  color: var(--color-text-link);
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+.content:focus {
+  outline: none;
+}

@@ -1,0 +1,348 @@
+.activity-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: var(--layout-table-min);
+}
+
+.activity-table th,
+.activity-table td {
+  text-align: start;
+  padding: var(--space-12) var(--space-14);
+  border-bottom: var(--border-width-thin) solid var(--color-border-row);
+  vertical-align: top;
+}
+
+/* The first and last columns use the panel gutter, so table text lines up with the headings and filters above it. */
+.activity-table th:first-child,
+.activity-table td:first-child {
+  padding-inline-start: var(--space-panel-inline);
+}
+.activity-table th:last-child,
+.activity-table td:last-child {
+  padding-inline-end: var(--space-panel-inline);
+}
+
+.activity-table thead th {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
+  background: var(--color-surface-table-head);
+}
+
+.activity-table td {
+  font-size: var(--font-size-body-small);
+}
+
+.activity-table td strong,
+.activity-table td small {
+  display: block;
+}
+
+/* A very long identifier wraps instead of widening the whole table past its panel. */
+.activity-table td strong {
+  overflow-wrap: anywhere;
+}
+.activity-table td button {
+  white-space: nowrap;
+}
+/* The panel already draws the table's bottom edge, so the last row does not draw a second line on top of it. */
+.activity-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.activity-table td small {
+  color: var(--color-text-tertiary);
+  margin-top: var(--space-4);
+}
+
+.activity-table tbody tr:hover {
+  background: var(--color-surface-row-hover);
+}
+
+/* Status: a small shape and a plain word (components/Status.tsx). The shape differs by tone so meaning never
+   rests on colour alone; problems and warnings are bolder so they stand out in a long list. */
+.status-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-body-small);
+  white-space: nowrap;
+}
+.status-indicator-icon {
+  flex: none;
+  color: var(--color-text-muted);
+}
+.status-indicator[data-tone='success'] .status-indicator-icon {
+  color: var(--color-text-status-success);
+}
+.status-indicator[data-tone='warning'] .status-indicator-icon {
+  color: var(--color-text-status-warning);
+}
+.status-indicator[data-tone='error'] .status-indicator-icon {
+  color: var(--color-text-status-error);
+}
+.status-indicator[data-tone='info'] .status-indicator-icon {
+  color: var(--color-text-status-info);
+}
+.status-indicator[data-tone='warning'] .status-indicator-label,
+.status-indicator[data-tone='error'] .status-indicator-label {
+  font-weight: var(--font-weight-medium);
+}
+
+.copy-button {
+  margin-inline-start: var(--space-4);
+}
+.ui-action-button.copy-button[data-icon-only] {
+  width: var(--size-control-compact);
+  min-width: var(--size-control-compact);
+  min-height: var(--size-control-compact);
+  vertical-align: middle;
+}
+
+.empty-state {
+  padding: var(--space-28) var(--space-16) !important;
+  color: var(--color-text-muted);
+  text-align: center !important;
+}
+.empty-hint {
+  display: block;
+  margin-top: var(--space-6);
+}
+.empty-action {
+  margin-top: var(--space-12);
+}
+
+/* The name in a table row that opens its details: looks like text, acts like a link (the whole row also opens it). */
+.row-link {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.row-link:hover:not(:disabled) strong {
+  color: var(--color-text-link);
+  text-decoration: underline;
+}
+
+.execution-detail {
+  border-top: var(--border-width-thin) solid var(--color-border-control);
+  /* A white card like the Activity details; boxes inside it (run inputs) take the tint. */
+  background: var(--color-surface-panel);
+  padding: var(--space-18);
+}
+
+.execution-detail-header,
+.execution-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-12);
+}
+
+.execution-detail-header {
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.execution-detail-header h3 {
+  margin: 0 0 var(--space-6);
+  font-size: var(--font-size-body);
+}
+
+.execution-detail-header p {
+  margin: 0;
+  color: var(--color-text-subtle);
+  font-size: var(--font-size-control);
+}
+
+.execution-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-14);
+  margin: var(--space-20) 0;
+}
+
+.execution-detail-grid > div {
+  min-width: 0;
+}
+
+.execution-detail-grid dd {
+  margin: var(--space-6) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.configured-revisions-summary {
+  display: flex;
+  gap: var(--space-14);
+  flex-wrap: wrap;
+  margin: var(--space-16) 0;
+  color: var(--color-text-subtle);
+  font-size: var(--font-size-control);
+  overflow-wrap: anywhere;
+}
+
+.recommendation-review-warning {
+  border: var(--border-width-thin) solid var(--color-border-status-warning);
+  border-radius: var(--radius-6);
+  background: var(--color-surface-status-warning);
+  padding: var(--space-12);
+  color: var(--color-text-warning-strong);
+  font-size: var(--font-size-body-small);
+}
+
+.recommendation-review-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-14);
+  padding: var(--space-14) 0;
+  border: 0;
+}
+
+.recommendation-review-options legend {
+  font-weight: var(--font-weight-medium);
+  padding: 0;
+}
+
+.recommendation-review-options label,
+.recommendation-review-confirm {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+  cursor: pointer;
+}
+
+.recommendation-review-reason {
+  display: grid;
+  gap: var(--space-6);
+  max-width: var(--layout-readable);
+  margin: var(--space-12) 0;
+}
+
+.recommendation-review-reason textarea {
+  width: 100%;
+  border: var(--border-width-thin) solid var(--color-border-control);
+  border-radius: var(--radius-6);
+  padding: var(--space-10);
+  background: var(--color-surface-input);
+  color: var(--color-text-primary);
+  font: inherit;
+}
+
+.recommendation-review-confirm {
+  margin: var(--space-16) 0;
+  align-items: flex-start;
+}
+
+.recommendation-readonly-note {
+  margin: 0;
+  padding: var(--space-12) var(--space-18);
+  border-bottom: var(--border-width-thin) solid var(--color-border-subtle);
+  color: var(--color-text-subtle);
+  font-size: var(--font-size-control);
+}
+
+.execution-detail-output {
+  border-top: var(--border-width-thin) solid var(--color-border-subtle);
+  padding-top: var(--space-14);
+}
+
+.execution-detail-output summary {
+  cursor: pointer;
+}
+
+.execution-detail-output pre {
+  max-height: var(--layout-list-max);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-y: auto;
+  padding: var(--space-14);
+  background: var(--color-surface-code);
+  border: var(--border-width-thin) solid var(--color-border-subtle);
+  border-radius: var(--radius-6);
+}
+
+.execution-detail-output p {
+  color: var(--color-text-warning);
+}
+
+/* An inline problem reads as a notice, not as loose coloured text. */
+.execution-detail-error {
+  margin: var(--space-12) 0;
+  padding: var(--space-10) var(--space-12);
+  border: var(--border-width-thin) solid var(--color-border-status-warning);
+  border-radius: var(--radius-6);
+  background: var(--color-surface-status-warning);
+  color: var(--color-text-warning-strong);
+}
+
+.access-intro.execution-detail-error {
+  margin: var(--space-12) var(--space-18);
+}
+
+/* Dates stay on one line so a row's height comes from its content, not from a wrapped timestamp. */
+.activity-table td.activity-time {
+  white-space: nowrap;
+}
+
+@media (width <= 68.75em) {
+  .execution-detail-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (width <= 40em) {
+  .execution-detail-grid {
+    grid-template-columns: 1fr;
+  }
+  .execution-detail-actions {
+    flex-wrap: wrap;
+  }
+}
+
+.compact-panel {
+  max-width: var(--layout-readable);
+}
+
+.health-list {
+  display: grid;
+}
+
+.health-row {
+  padding: var(--space-12) var(--space-18);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-16);
+  border-bottom: var(--border-width-thin) solid var(--color-border-row);
+}
+
+.health-row[data-tone='warning'] {
+  background: var(--color-surface-status-warning);
+  border-inline-start: var(--border-width-thick) solid var(--color-text-status-warning);
+}
+.health-row[data-tone='error'] {
+  background: var(--color-surface-status-error);
+  border-inline-start: var(--border-width-thick) solid var(--color-text-status-error);
+}
+.health-row:last-child {
+  border-bottom: 0;
+}
+
+.health-row strong,
+.health-row small {
+  display: block;
+}
+
+.health-row small {
+  margin-top: var(--space-4);
+}

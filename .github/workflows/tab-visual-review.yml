@@ -9,6 +9,7 @@ on:
       - 'src/web/src/components/**'
       - 'src/web/src/views/**'
       - 'src/web/src/styles.css'
+      - 'src/web/src/styles/**'
       - 'src/web/src/tokens.css'
       - 'src/web/tests/visual/shared-forms*'
       - 'tools/design-preview/**'

@@ -3,10 +3,11 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
 import { contrastRatio, resolveToken, themes } from './lib/theme-tokens.mjs';
+import { oneLine, readStylesheet } from './lib/stylesheet.mjs';
 
 const root = resolve(import.meta.dirname, '..', 'src');
 const tokens = readFileSync(resolve(root, 'tokens.css'), 'utf8');
-const css = readFileSync(resolve(root, 'styles.css'), 'utf8');
+const css = oneLine(readStylesheet(resolve(root, 'styles.css')));
 
 // Every check below runs once per theme defined in tokens.css.
 const all = themes(tokens);
