@@ -141,7 +141,7 @@ public static class AdapterReadRules
         name.All(character => char.IsAsciiLetterOrDigit(character) || character == '_');
 
     public const string ForeSiteKey = "foresite";
-    public const string CygNetKey = "cygnet-com";
+    public const string CygNetKey = "cygnet";
     public const string CygNetResourceKind = "cygnet.facility";
     public const string SimulatorKey = "simulator";
     public const string SimulatorResourceKind = "simulator.well";

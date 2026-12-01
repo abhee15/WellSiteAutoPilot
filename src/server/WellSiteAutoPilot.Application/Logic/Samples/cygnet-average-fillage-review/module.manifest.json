@@ -43,7 +43,7 @@
   "commandRequirements": [],
   "description": "Averages a CygNet well's pump fillage over a recent window, ignoring zero readings from while the well is stopped, and says whether the average is normal, low or critically low. Advisory only; it sends nothing to CygNet.",
   "parameterSchema": null,
-  "requiredAdapterKey": "cygnet-com",
+  "requiredAdapterKey": "cygnet",
   "outputRequirements": [],
   "providerDependencies": null
 }

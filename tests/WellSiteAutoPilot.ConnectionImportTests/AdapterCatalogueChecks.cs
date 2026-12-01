@@ -29,14 +29,14 @@ internal static class AdapterCatalogueChecks
         var providers = new GuidedProviderCatalogue(new Gateway(catalogue.List()));
 
         var options = await providers.ListAsync();
-        Check(options.Select(item => item.AdapterKey).Order(StringComparer.Ordinal).SequenceEqual(["cygnet-com", FakeKey, "foresite", "simulator"]),
+        Check(options.Select(item => item.AdapterKey).Order(StringComparer.Ordinal).SequenceEqual(["cygnet", FakeKey, "foresite", "simulator"]),
             "Authoring options are not exactly the descriptors that declare current reads: " + string.Join(",", options.Select(item => item.AdapterKey)));
         var fake = options.Single(item => item.AdapterKey == FakeKey);
         Check(fake.DisplayName == "Fake flow" && fake.CurrentValuesOnly && fake.ExternalSources.Single().Key == "lab",
             "A descriptor-only adapter was not offered with its own name, capabilities and external sources.");
         Check(options.Single(item => item.AdapterKey == "foresite").CurrentValuesOnly == false &&
             options.Single(item => item.AdapterKey == "foresite").ExternalSources.Single().Key == "wami" &&
-            options.Single(item => item.AdapterKey == "cygnet-com").CurrentValuesOnly == false,
+            options.Single(item => item.AdapterKey == "cygnet").CurrentValuesOnly == false,
             "Existing adapters lost their authoring capabilities.");
 
         var draft = new GuidedModuleDraftContent(

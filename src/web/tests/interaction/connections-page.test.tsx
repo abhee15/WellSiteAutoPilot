@@ -509,7 +509,7 @@ it('shows inventory and hierarchy only after Discover and clears them when redis
 
 it('offers the values the server already knows for a setting, and still accepts any other value', async () => {
   const cygnet: Adapter = {
-    ...adapter, key: 'cygnet-com', displayName: 'CygNet (COM)',
+    ...adapter, key: 'cygnet', displayName: 'CygNet',
     fields: [{ key: 'domain', label: 'Domain', helpText: 'The CygNet domain number.', kind: 'WholeNumber', required: true, maxLength: 5, hasSuggestions: true }],
   };
   vi.mocked(api.loadAdapters).mockResolvedValue([cygnet]);
@@ -517,12 +517,12 @@ it('offers the values the server already knows for a setting, and still accepts 
   vi.mocked(api.loadSuggestions).mockResolvedValue([{ value: '27212', label: '27212 (known to this server)' }]);
   render(<ConnectionsPage canManage />);
   await userEvent.click(await screen.findByText('New connection'));
-  await userEvent.selectOptions(screen.getByLabelText('System'), 'cygnet-com');
+  await userEvent.selectOptions(screen.getByLabelText('System'), 'cygnet');
   const input = await screen.findByLabelText('Domain (required)') as HTMLInputElement;
   await waitFor(() => expect(input.getAttribute('list')).toBeTruthy());
   const options = document.getElementById(input.getAttribute('list')!)!.querySelectorAll('option');
   expect(Array.from(options).map(option => option.value)).toEqual(['27212']);
-  expect(api.loadSuggestions).toHaveBeenCalledWith('cygnet-com', 'domain', expect.anything());
+  expect(api.loadSuggestions).toHaveBeenCalledWith('cygnet', 'domain', expect.anything());
   await userEvent.type(input, '22567');
   expect(input.value).toBe('22567');
 });

@@ -1,7 +1,7 @@
 ﻿# CygNet connection adapter
 
-Adapter key `cygnet-com` (the CygNet COM adapter): capabilities `AssetDiscovery` and `CurrentData`. Facilities become assets, grouped by CygNet
-category and facility type. Reads use the standard authorized read plan via Gateway `POST /adapters/cygnet-com/current`.
+Adapter key `cygnet` (the CygNet adapter): capabilities `AssetDiscovery` and `CurrentData`. Facilities become assets, grouped by CygNet
+category and facility type. Reads use the standard authorized read plan via Gateway `POST /adapters/cygnet/current`.
 
 ## Connection settings
 
@@ -46,7 +46,7 @@ metadata for an imported `cygnet.facility` on the selected connection. The optio
 by a catalog-capable CygNet backend. On Windows it requires the installed CygNet client and access to the
 associated PNT service. The non-Windows backend omits the operation.
 
-Invoke `POST /api/internal/v1/adapters/cygnet-com/reads/catalog.facility-points` using the standard registered-read
+Invoke `POST /api/internal/v1/adapters/cygnet/reads/catalog.facility-points` using the standard registered-read
 envelope and the Server credential. Pass the saved connection ID, revision and settings, resource kind
 `cygnet.facility`, contract version `1.0`, and the same full facility tag in `externalId` and
 `input.assetExternalId`. The adapter checks the connection's site.service and facility filter before calling PNT.
@@ -65,7 +65,7 @@ The late-bound PNT bridge still needs a smoke test on a licensed Windows Gateway
 ## Licensed CAS alarm evidence
 
 CygNet advertises `alarms.active-point` (version `1.0`) for an alarm-capable backend.
-Invoke `POST /api/internal/v1/adapters/cygnet-com/reads/alarms.active-point` using the standard
+Invoke `POST /api/internal/v1/adapters/cygnet/reads/alarms.active-point` using the standard
 Server-authorized Gateway envelope with the saved connection, resource kind `cygnet.facility`, and
 the complete facility tag in both `externalId` and `input.assetExternalId`. Supply a known point code
 in `input.udc`, for example one returned by the facility point catalog.

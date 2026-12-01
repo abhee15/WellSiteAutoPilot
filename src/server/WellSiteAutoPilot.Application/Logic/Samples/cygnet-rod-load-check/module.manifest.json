@@ -41,7 +41,7 @@
   "commandRequirements": [],
   "description": "Compares a CygNet well's maximum rod load with the rod string's limit and says whether it is within, near or over it. Advisory only; it sends nothing to CygNet.",
   "parameterSchema": null,
-  "requiredAdapterKey": "cygnet-com",
+  "requiredAdapterKey": "cygnet",
   "outputRequirements": [],
   "providerDependencies": null
 }

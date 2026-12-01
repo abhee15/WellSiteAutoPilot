@@ -136,7 +136,7 @@ guided_content = {"manifestJson":json.dumps(guided_manifest), "definition":{"par
     "outcomeCode":"LOW_FILLAGE","title":"Low fillage","detail":"Review pump fillage."}}
 request("POST", "/guided-module-drafts", GROUP_ONLY, guided_content, expected=403)
 providers = request("GET", "/guided-module-drafts/providers", OPERATOR)
-assert [item["adapterKey"] for item in providers] == ["cygnet-com", "foresite", "simulator"] and not providers[0]["currentValuesOnly"] and providers[2]["currentValuesOnly"], providers
+assert [item["adapterKey"] for item in providers] == ["cygnet", "foresite", "simulator"] and not providers[0]["currentValuesOnly"] and providers[2]["currentValuesOnly"], providers
 assert [source["key"] for source in providers[1]["externalSources"]] == ["wami"] and providers[0]["externalSources"] == [], providers
 request("GET", "/guided-module-drafts/providers", GROUP_ONLY, expected=403)
 for bad_key in (None, "nonesuch"):
@@ -149,8 +149,8 @@ guided_url = "/guided-module-drafts/" + guided["id"]
 request("GET", guided_url, OTHER, expected=404)
 cygnet_draft = request("POST", "/guided-module-drafts", OPERATOR, dict(guided_content,
     manifestJson=json.dumps(dict(guided_manifest, moduleId="ci.cygnet-" + uuid.uuid4().hex, requiredAdapterKey="CygNet-COM"))))
-assert json.loads(cygnet_draft["manifestJson"])["requiredAdapterKey"] == "cygnet-com", cygnet_draft
-assert [item["id"] for item in request("GET", "/guided-module-drafts?adapterKey=cygnet-com", OPERATOR)] == [cygnet_draft["id"]]
+assert json.loads(cygnet_draft["manifestJson"])["requiredAdapterKey"] == "cygnet", cygnet_draft
+assert [item["id"] for item in request("GET", "/guided-module-drafts?adapterKey=cygnet", OPERATOR)] == [cygnet_draft["id"]]
 assert guided["id"] in [item["id"] for item in request("GET", "/guided-module-drafts?adapterKey=FORESITE", OPERATOR)]
 assert cygnet_draft["id"] not in [item["id"] for item in request("GET", "/guided-module-drafts?adapterKey=foresite", OPERATOR)]
 request("GET", "/guided-module-drafts?adapterKey=nonesuch", OPERATOR, expected=400)
@@ -165,7 +165,7 @@ assert request("POST", guided_url + "/preview", OPERATOR, preview)["outcomeCode"
 assert request("POST", guided_url + "/preview", OPERATOR, dict(preview, value=70))["outcomeCode"] == "THRESHOLD_NOT_MET"
 assert request("POST", guided_url + "/preview", OPERATOR, dict(preview, value=None))["failureCode"] == "MODULE_DECLARATIVE_INPUT_UNAVAILABLE"
 request("PUT", guided_url, OPERATOR, dict(guided_content, expectedRevision=1,
-    manifestJson=json.dumps(dict(guided_manifest, requiredAdapterKey="cygnet-com"))), expected=400)
+    manifestJson=json.dumps(dict(guided_manifest, requiredAdapterKey="cygnet"))), expected=400)
 assert request("PUT", guided_url, OPERATOR, dict(guided_content, expectedRevision=1))["revision"] == 2
 request("PUT", guided_url, OPERATOR, dict(guided_content, expectedRevision=1), expected=409)
 request("POST", guided_url + "/preview", OPERATOR, preview, expected=409)
@@ -316,7 +316,7 @@ request("POST", "/connections", OPERATOR, {"name": "Denied", "adapterKey": "simu
 request("GET", "/connections/adapter-operations", OPERATOR, expected=403)
 request("GET", "/connections/adapter-operations", None, expected=401)
 profiles = request("GET", "/connections/adapter-operations")
-assert {item["adapterKey"] for item in profiles} == {"simulator", "foresite", "petrovisor", "cygnet-com"}, profiles
+assert {item["adapterKey"] for item in profiles} == {"simulator", "foresite", "petrovisor", "cygnet"}, profiles
 for profile in profiles:
     operation_keys = {operation["key"] for operation in profile["operations"]}
     for capability in profile["capabilities"]:
@@ -335,10 +335,10 @@ for profile in profiles:
         assert operation["request"]["id"] and operation["response"]["id"] and operation["limits"]["maximumQuantities"] == 1, operation
 request("GET", "/connections/" + str(uuid.uuid4()) + "/operations", expected=404)
 adapters = request("GET", "/connections/adapters")
-assert [item["key"] for item in adapters] == ["simulator", "foresite", "petrovisor", "cygnet-com"], adapters
+assert [item["key"] for item in adapters] == ["simulator", "foresite", "petrovisor", "cygnet"], adapters
 # CygNet is addressed by domain and site.service, not by a URL; every other adapter is reached at a base URL.
-assert all(item["fields"][0]["key"] == "baseUrl" and item["fields"][0]["kind"] == "Url" for item in adapters if item["key"] != "cygnet-com"), adapters
-assert [field["key"] for field in next(item for item in adapters if item["key"] == "cygnet-com")["fields"]] == ["domain", "siteService", "facilityFilter", "pointMap"], adapters
+assert all(item["fields"][0]["key"] == "baseUrl" and item["fields"][0]["kind"] == "Url" for item in adapters if item["key"] != "cygnet"), adapters
+assert [field["key"] for field in next(item for item in adapters if item["key"] == "cygnet")["fields"]] == ["domain", "siteService", "facilityFilter", "pointMap"], adapters
 conn_name = "CI simulator " + uuid.uuid4().hex[:8]
 request("POST", "/connections", body={"name": conn_name, "adapterKey": "simulator", "settings": {"baseUrl": "ftp://x"}}, expected=400)
 request("POST", "/connections", body={"name": conn_name, "adapterKey": "nothing", "settings": {}}, expected=400)
@@ -665,7 +665,7 @@ assert eligibility["connectionRevision"] == operation_revision and eligibility["
 assert eligibility["operations"] and all(item["state"] in ["SourceCheckRequired", "ConnectionTestRequired"] for item in eligibility["operations"]), eligibility
 assert all("discovery" not in item["key"].lower() and "command" not in item["key"].lower() for item in eligibility["operations"]), eligibility
 assert not {"settings", "externalId", "samples", "value", "values"}.intersection(eligibility), eligibility
-request("GET", operation_url(alpha["id"], adapter="cygnet-com"), OTHER, expected=400)
+request("GET", operation_url(alpha["id"], adapter="cygnet"), OTHER, expected=400)
 request("GET", operation_url(alpha["id"], revision=operation_revision + 1), OTHER, expected=409)
 request("GET", operation_url(alpha["id"], connection=stand_in["id"]), OTHER, expected=404)
 request("GET", operation_url(other_alpha["id"], connection=stand_in["id"]), OTHER, expected=404)

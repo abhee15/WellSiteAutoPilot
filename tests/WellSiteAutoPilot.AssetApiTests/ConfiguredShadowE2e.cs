@@ -111,7 +111,7 @@ internal static class ConfiguredShadowE2e
 
     /// <summary>Imports facility WELL-102 through a CygNet connection (the Gateway reads the simulator's CygNet stand-in).</summary>
     private static Task<Guid> ImportCygNetWellAsync(HttpClient client) =>
-        ImportAsync(client, "cygnet-com", new { domain = "1", siteService = "SIM.UIS" }, "cygnet.facility", "SIM.UIS::WELL-102");
+        ImportAsync(client, "cygnet", new { domain = "1", siteService = "SIM.UIS" }, "cygnet.facility", "SIM.UIS::WELL-102");
 
     private static async Task<Guid> ImportAsync(HttpClient client, string adapterKey, object settings, string kind, string externalId)
     {
@@ -155,7 +155,7 @@ internal static class ConfiguredShadowE2e
             runtime = "DotNet", executionProfile = "ScheduledOneShot",
             entryPoint = pressure ? DeclarativeThresholdModule.DifferenceEntryPoint : DeclarativeThresholdModule.EntryPoint, minimumSdkVersion = "1.1.0",
             // Authoring is provider-first: fillage is read through ForeSite, the pressure differential through CygNet.
-            requiredAdapterKey = pressure ? "cygnet-com" : "foresite",
+            requiredAdapterKey = pressure ? "cygnet" : "foresite",
             assetRequirements = new[] { new { role = "well", minimumCount = 1, maximumCount = 1, requiredTraits = Array.Empty<string>() } },
             dataRequirements = inputs.Select(input => new { id = input.Id, assetRole = "well", quantity = input.Quantity, access = "Current",
                 canonicalUnit = pressure ? "psi" : "%", maximumAgeSeconds = pressure ? 120 : 60, allowUncertainQuality = false }),

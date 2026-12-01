@@ -60,7 +60,7 @@
   "commandRequirements": [],
   "description": "Compares a CygNet well's casing and tubing pressures and flags a differential that is too large or a casing pressure below the tubing pressure. Advisory only; it sends nothing to CygNet.",
   "parameterSchema": null,
-  "requiredAdapterKey": "cygnet-com",
+  "requiredAdapterKey": "cygnet",
   "outputRequirements": [],
   "providerDependencies": null
 }

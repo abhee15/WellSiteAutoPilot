@@ -29,7 +29,7 @@ internal static class ScalarRuntimeChecks
 
         // A daily field is the provider's own name, read as the latest finished production day. Only ForeSite serves them,
         // only with the daily capability and a schema, and never a name that is not an identifier.
-        var cygnet = AdapterReadRules.Find("cygnet-com")!;
+        var cygnet = AdapterReadRules.Find("cygnet")!;
         Assert(foresite.AllowsCurrentRead("GrossRate", AdapterReadRules.EngineeringDailyCapability, SchemaId),
             "A provider daily field was refused assignment.");
         Assert(!foresite.AllowsCurrentRead("GrossRate", AdapterReadRules.EngineeringCurrentCapability, SchemaId),
