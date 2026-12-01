@@ -105,7 +105,9 @@ public sealed class CygNetCurrentDataProvider(CygNetProviderOptions options) : I
             dynamic points = PointConfigurationClients.GetOrAdd(uis.ToString()!, _ =>
                 CygNetRuntime.PointConfigurationClient(runtime.AssociatedService(uis, "PNT")));
             dynamic pointRecord = points.ReadPointRecord((dynamic)pointTag);
-            var unit = mapping.Unit.Length == 0 ? CygNetUnits.Source((string?)pointRecord.PrimaryUnits) : CygNetUnits.Resolve(mapping.Unit, (string?)pointRecord.PrimaryUnits);
+            var conversion = CygNetUnits.Reconcile(mapping.Unit, (string?)pointRecord.PrimaryUnits);
+            number = conversion.Scaled(number);
+            var unit = conversion.Unit;
 
             // Never let a flagged value read as Good: Unreliable is Bad; any other status flag is Uncertain, which a
             // module accepts only when it declares that it allows uncertain quality. Timestamp age is checked by the host.

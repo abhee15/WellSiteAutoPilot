@@ -61,7 +61,7 @@ Expect(cygNetRule.AllowsCurrentRead("RRLPFILAVG", null, null) && cygNetRule.Allo
     !cygNetRule.AllowsCurrentRead("A.B", null, null) && !cygNetRule.AllowsCurrentRead(new string('A', 33), null, null) &&
     !AdapterReadRules.Find("foresite")!.AllowsCurrentRead("RRLPFILAVG", null, null) && !AdapterReadRules.Find("simulator")!.AllowsCurrentRead("RRLPFILAVG", null, null),
     "CygNet reads any point the facility has by its UDC; no other adapter gains that");
-Expect(CygNetUnits.Source("percent") == "%" && CygNetUnits.Source("bbl/D") == "bbl/D" && CygNetUnits.Source(null) == string.Empty && CygNetUnits.Source(" ") == string.Empty,
+Expect(CygNetUnits.Source("percent") == "%" && CygNetUnits.Source("bbl/D") == "bbl/d" && CygNetUnits.Source("% open") == "% open" && CygNetUnits.Source(null) == string.Empty && CygNetUnits.Source(" ") == string.Empty,
     "an unmapped point reports its own unit text, or none");
 Expect(foreSiteRule.ServesDailyQuantities && !foreSiteRule.CurrentValuesOnly &&
     foreSiteRule.HistoryQuantities!.SetEquals(ForeSiteSurveillanceCatalogue.Quantities) &&

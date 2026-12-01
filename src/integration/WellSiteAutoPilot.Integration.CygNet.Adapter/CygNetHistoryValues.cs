@@ -40,11 +40,12 @@ public static class CygNetHistoryValues
         ? (decimal)value : throw Failure("CYGNET_HISTORY_VALUE_INVALID");
 
     public static HistoricalReadResult ProjectReverse(HistoricalReadRequest request, string unit, string sourcePoint,
-        IEnumerable<CygNetHistoryEntry> entries, DateTimeOffset? retrievedAtUtc = null, CancellationToken cancellationToken = default)
+        IEnumerable<CygNetHistoryEntry> entries, DateTimeOffset? retrievedAtUtc = null, CygNetUnits.Conversion? conversion = null,
+        CancellationToken cancellationToken = default)
     {
         HistoricalReadLimits.Validate(request);
         ArgumentNullException.ThrowIfNull(entries);
-        if (string.IsNullOrWhiteSpace(unit) || unit.Length > 12 || unit.Any(char.IsControl) ||
+        if (unit is null || unit.Length > 12 || unit.Any(char.IsControl) ||
             string.IsNullOrWhiteSpace(sourcePoint) || sourcePoint.Length > 32 || sourcePoint.Any(char.IsControl))
             throw Failure("CYGNET_HISTORY_MAPPING_INVALID");
         var samples = new List<EngineeringValue>();
@@ -69,7 +70,7 @@ public static class CygNetHistoryValues
             previous = time;
             if (time < request.StartUtc || time >= request.EndUtc) continue;
             if (samples.Count == request.MaximumSamples) { truncated = true; break; }
-            var value = Decode(entry.Kind, entry.Value);
+            var value = conversion?.Scaled(Decode(entry.Kind, entry.Value)) ?? Decode(entry.Kind, entry.Value);
             if (entry.StatusFlags is { Length: > 256 }) throw Failure("CYGNET_HISTORY_STATUS_INVALID");
             var quality = string.IsNullOrWhiteSpace(entry.StatusFlags) ? "Unknown" : CygNetValues.Quality(entry.StatusFlags);
             samples.Add(new(request.Quantity, value, unit, time, quality, "cygnet:history", null, "HistorianSample"));

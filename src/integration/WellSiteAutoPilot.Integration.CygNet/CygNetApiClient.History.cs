@@ -35,15 +35,11 @@ public sealed partial class CygNetApiClient : ICygNetHistoryClient
                 dynamic historian = Historians.Clients.GetOrAdd($"{connection.Domain}/{facility.SiteService}", _ =>
                     runtime.HistorianClient(runtime.AssociatedService(Service(runtime, facility, connection.Domain), "VHS")));
                 var name = runtime.HistorianName($"{facility.SiteService}:{facility.Id}_{mapping.Udc}");
-                var unit = mapping.Unit;
-                if (unit.Length == 0)
-                {
-                    // An unmapped point reports its own unit, as a current read of it does.
-                    dynamic points = PointConfigurationClients.GetOrAdd($"{connection.Domain}/{facility.SiteService}", _ =>
-                        CygNetRuntime.PointConfigurationClient(runtime.AssociatedService(Service(runtime, facility, connection.Domain), "PNT")));
-                    dynamic record = points.ReadPointRecord((dynamic)runtime.PointTag(runtime.FacilityTag(facility.ToString()), mapping.Udc));
-                    unit = CygNetUnits.Source((string?)record.PrimaryUnits);
-                }
+                // The point reports its own unit, which the connection's configured unit (if any) is reconciled with, as in a current read.
+                dynamic points = PointConfigurationClients.GetOrAdd($"{connection.Domain}/{facility.SiteService}", _ =>
+                    CygNetRuntime.PointConfigurationClient(runtime.AssociatedService(Service(runtime, facility, connection.Domain), "PNT")));
+                dynamic record = points.ReadPointRecord((dynamic)runtime.PointTag(runtime.FacilityTag(facility.ToString()), mapping.Udc));
+                var conversion = CygNetUnits.Reconcile(mapping.Unit, (string?)record.PrimaryUnits);
                 IEnumerable<CygNetHistoryEntry> Entries()
                 {
                     foreach (dynamic entry in historian.GetHistoricalEntriesReverse(name, request.StartUtc.UtcDateTime, request.EndUtc.UtcDateTime, false))
@@ -59,7 +55,7 @@ public sealed partial class CygNetApiClient : ICygNetHistoryClient
                         yield return new((DateTime)entry.Timestamp, kind, (byte[])entry.Value, (string)entry.BaseStatus.ToString());
                     }
                 }
-                return CygNetHistoryValues.ProjectReverse(request, unit, mapping.Udc, Entries(), cancellationToken: cancellationToken);
+                return CygNetHistoryValues.ProjectReverse(request, conversion.Unit, mapping.Udc, Entries(), conversion: conversion, cancellationToken: cancellationToken);
             }, cancellationToken, CygNetAdapter.NativeCallBackstop, facility.SiteService);
         }
         catch (OperationCanceledException) { throw; }

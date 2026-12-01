@@ -51,7 +51,7 @@ internal static class HistoryValueChecks
         Reject(() => CygNetHistoryValues.ProjectReverse(request with { Quantity = new string('Q', 64) }, "configured-u", "UDC", oversizedReply, start), "CYGNET_PAYLOAD_TOO_LARGE");
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
-        try { CygNetHistoryValues.ProjectReverse(request, "%", "UDC", [], start, cancelled.Token); throw new InvalidOperationException("Cancellation ignored."); }
+        try { CygNetHistoryValues.ProjectReverse(request, "%", "UDC", [], start, cancellationToken: cancelled.Token); throw new InvalidOperationException("Cancellation ignored."); }
         catch (OperationCanceledException) { }
         Console.WriteLine("VHS history projection: strict binary/UTF8 values, exact Int64, UTC/DST, status, ordering, newest-subset truncation, source/reply bounds and cancellation passed using synthetic wire entries. Native libraries were not exercised.");
     }
