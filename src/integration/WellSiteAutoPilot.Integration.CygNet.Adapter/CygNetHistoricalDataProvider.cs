@@ -13,7 +13,7 @@ public sealed class CygNetHistoricalDataProvider(ICygNetClient client, CygNetCon
         cancellationToken.ThrowIfCancellationRequested();
         if (client is not ICygNetHistoryClient history)
             throw Failure("CYGNET_HISTORY_UNSUPPORTED");
-        if (!AdapterReadRules.CygNetQuantities.Contains(request.Quantity)) throw Failure("CYGNET_QUANTITY_UNSUPPORTED");
+        if (!AdapterReadRules.IsPointName(request.Quantity)) throw Failure("CYGNET_QUANTITY_UNSUPPORTED");
         if (!connection.TryResolve(request.AssetExternalId, out var facility))
             throw Failure("CYGNET_FACILITY_INVALID");
         try
