@@ -14,8 +14,16 @@ public sealed record AdapterReadRule(
     IReadOnlySet<string>? HistoryQuantities = null,
     IReadOnlySet<string>? WellTestQuantities = null,
     IReadOnlySet<string>? SetpointQuantities = null,
-    bool ServesAlarmCounts = false)
+    bool ServesAlarmCounts = false,
+    bool ServesNamedPoints = false)
 {
+    /// <summary>
+    /// True when this adapter reads any point the provider names, as the current value of that point. The name is the provider's
+    /// own (for CygNet, a UDC); whether the point exists on an asset, its unit and its freshness are found when it is read.
+    /// </summary>
+    public bool ServesNamedPoint(string? quantity, string? requiredCapability) =>
+        ServesNamedPoints && requiredCapability is null or AdapterReadRules.EngineeringCurrentCapability && AdapterReadRules.IsPointName(quantity);
+
     /// <summary>True when this adapter serves the count of its active alarms, for the whole well or one alarm type.</summary>
     public bool ServesAlarmCount(string? quantity, string? requiredCapability) =>
         ServesAlarmCounts && requiredCapability == AdapterReadRules.EngineeringAlarmCapability &&
@@ -57,7 +65,7 @@ public sealed record AdapterReadRule(
     public bool AllowsScalarCurrentDeclaration(string? quantity, string? requiredCapability, string? schemaType) =>
         quantity is not null && schemaType == "number" && (
             requiredCapability == AdapterReadRules.EngineeringCurrentCapability && CurrentQuantities.Contains(quantity) ||
-            ServesDaily(quantity, requiredCapability) || ServesWellTest(quantity, requiredCapability) ||
+            ServesNamedPoint(quantity, requiredCapability) || ServesDaily(quantity, requiredCapability) || ServesWellTest(quantity, requiredCapability) ||
             ServesSetpoint(quantity, requiredCapability) || ServesAlarmCount(quantity, requiredCapability));
 
     /// <summary>
@@ -82,6 +90,7 @@ public sealed record AdapterReadRule(
     public bool AllowsCurrentRead(string? quantity, string? requiredCapability, string? schemaId) =>
         quantity is not null && (
             requiredCapability is null && schemaId is null && CurrentQuantities.Contains(quantity) ||
+            ServesNamedPoint(quantity, requiredCapability) && (requiredCapability is null) == (schemaId is null) ||
             // A V2 scalar: the registry's own capability with the module's own schema identity. Callers that know the
             // declared schema must also require a numeric root type (see AllowsScalarCurrentDeclaration).
             requiredCapability == AdapterReadRules.EngineeringCurrentCapability && schemaId is not null &&
@@ -125,6 +134,11 @@ public static class AdapterReadRules
     public static bool IsSchemalessScalarCapability(string? capability) =>
         capability is EngineeringDailyCapability or EngineeringWellTestCapability or EngineeringSetpointCapability or EngineeringAlarmCapability;
 
+    /// <summary>True for a name a provider can give a point: letters, digits and underscores, starting with a letter (a CygNet UDC such as RRLPFILAVG).</summary>
+    public static bool IsPointName(string? name) =>
+        name is { Length: > 0 and <= 32 } && char.IsAsciiLetter(name[0]) &&
+        name.All(character => char.IsAsciiLetterOrDigit(character) || character == '_');
+
     public const string ForeSiteKey = "foresite";
     public const string CygNetKey = "cygnet-com";
     public const string CygNetResourceKind = "cygnet.facility";
@@ -155,7 +169,7 @@ public static class AdapterReadRules
             WellTestQuantities: new HashSet<string>(ForeSiteLatestWellTestContract.QuantityFields, StringComparer.Ordinal),
             SetpointQuantities: new HashSet<string>(ForeSiteSetpointContract.Quantities, StringComparer.Ordinal),
             ServesAlarmCounts: true),
-        new(CygNetKey, CygNetResourceKind, CygNetQuantities, HistoryQuantities: CygNetQuantities),
+        new(CygNetKey, CygNetResourceKind, CygNetQuantities, HistoryQuantities: CygNetQuantities, ServesNamedPoints: true),
         new(SimulatorKey, SimulatorResourceKind, SimulatorQuantities)
     ];
 
