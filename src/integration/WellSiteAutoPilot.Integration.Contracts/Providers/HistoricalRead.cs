@@ -2,7 +2,7 @@ namespace WellSiteAutoPilot.Integration.Contracts.Providers;
 
 /// <summary>UTC instant interval [start, end). No local calendar-day or implicit aggregation semantics.</summary>
 public sealed record HistoricalReadRequest(string AssetExternalId, string Quantity, DateTimeOffset StartUtc,
-    DateTimeOffset EndUtc, int MaximumSamples = HistoricalReadLimits.MaximumSamples);
+    DateTimeOffset EndUtc, int MaximumSamples = HistoricalReadLimits.MaximumSamples, string? Unit = null);
 
 public sealed record HistoricalReadResult(string Quantity, string Source, string? SourcePoint, string Aggregation,
     DateTimeOffset StartUtc, DateTimeOffset EndUtc, IReadOnlyList<EngineeringValue> Samples, bool Truncated,
@@ -30,7 +30,7 @@ public static class HistoricalReadLimits
             request.AssetExternalId.Any(char.IsControl) || string.IsNullOrWhiteSpace(request.Quantity) || request.Quantity.Length > 64 ||
             request.StartUtc == default || request.EndUtc <= request.StartUtc ||
             request.EndUtc - request.StartUtc > TimeSpan.FromDays(MaximumWindowDays) ||
-            request.MaximumSamples is < 1 or > MaximumSamples)
+            request.MaximumSamples is < 1 or > MaximumSamples || request.Unit is { } unit && (unit.Length > 32 || unit.Any(char.IsControl)))
             throw new ArgumentException("History requires an object, quantity, ordered interval of at most 31 days and 1–1000 samples.", nameof(request));
     }
 

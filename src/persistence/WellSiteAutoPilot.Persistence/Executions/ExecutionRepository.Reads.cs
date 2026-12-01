@@ -126,7 +126,7 @@ public sealed partial class ExecutionRepository
         // The window ends at the request time, not at each read, so a retry or replay of the run reads the same window.
         return new(connection.AdapterKey, connection.Id, connection.Revision, binding.ExternalId, input.Quantity, settings, input.RequiredCapability,
             input.WindowMinutes, input.Aggregation, input.MinimumSamples, input.MinimumCoveragePercent, input.Where,
-            request.Execution.RequestedAtUtc);
+            request.Execution.RequestedAtUtc, input.CanonicalUnit);
     }
 
     // Persisted only on the execution row, never in transport/public projections or module input.

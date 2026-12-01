@@ -7,5 +7,10 @@ public sealed class CygNetConnectionDataProvider(ICygNetClient client, CygNetCon
 {
     public async ValueTask<EngineeringValue> GetCurrentAsync(string assetExternalId, string quantity,
         CancellationToken cancellationToken = default) =>
-        await CygNetAdapter.ReadCurrentAsync(client, connection, assetExternalId, quantity, cancellationToken);
+        await GetCurrentAsync(assetExternalId, quantity, null, cancellationToken);
+
+    /// <summary>Reads the value in the unit a module asked for, converting when the point reports another unit of the same kind.</summary>
+    public async ValueTask<EngineeringValue> GetCurrentAsync(string assetExternalId, string quantity, string? unit,
+        CancellationToken cancellationToken = default) =>
+        await CygNetAdapter.ReadCurrentAsync(client, connection, assetExternalId, quantity, unit, cancellationToken);
 }

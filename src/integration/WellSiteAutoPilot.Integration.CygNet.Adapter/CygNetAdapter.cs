@@ -359,7 +359,8 @@ public static class CygNetAdapter
     /// service. Failures carry a stable code and a fixed sentence; what CygNet said stays in the inner exception.
     /// </summary>
     public static async Task<EngineeringValue> ReadCurrentAsync(
-        ICygNetClient client, CygNetConnection connection, string externalId, string quantity, CancellationToken cancellationToken = default)
+        ICygNetClient client, CygNetConnection connection, string externalId, string quantity, string? unit = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(connection);
@@ -373,7 +374,7 @@ public static class CygNetAdapter
             var value = await client.ReadCurrentAsync(connection, facility, quantity!, cancellationToken);
             if (value.Value is null || value.TimestampUtc == default)
                 throw Failure("CYGNET_VALUE_INVALID", FailureKind.DependencyUnavailable, "CygNet returned a value that cannot be used.");
-            return value;
+            return CygNetUnits.InUnit(value, unit);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {

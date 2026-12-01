@@ -70,7 +70,7 @@ public sealed class GatewayAdapterClient(HttpClient client, IConfiguration confi
         if (read.Aggregation is not null) return await GetWindowAsync(read, cancellationToken);
         using var request = Authorized(HttpMethod.Post, $"{Base}/{Uri.EscapeDataString(read.AdapterKey)}/current");
         request.Content = JsonContent.Create(new ConnectionMeasurementRequest(read.ConnectionId, read.ConnectionRevision,
-            Settings(read), read.ExternalId, read.Quantity, read.Capability));
+            Settings(read), read.ExternalId, read.Quantity, read.Capability, read.Unit));
         return await SendReadAsync<EngineeringValue>(request, cancellationToken);
     }
 
@@ -82,7 +82,7 @@ public sealed class GatewayAdapterClient(HttpClient client, IConfiguration confi
             !HistoryAggregation.IsValidDeclaration(minutes, read.Aggregation, read.MinimumSamples, read.MinimumCoveragePercent, null, read.Where))
             throw ReadFailure("EXECUTION_READ_PLAN_INVALID");
         var (start, end) = HistoryAggregation.Window(asOf, minutes);
-        var window = await HistoryPaging.ReadAsync(new HistoricalReadRequest(read.ExternalId, read.Quantity, start, end), async page =>
+        var window = await HistoryPaging.ReadAsync(new HistoricalReadRequest(read.ExternalId, read.Quantity, start, end, Unit: read.Unit), async page =>
         {
             using var request = Authorized(HttpMethod.Post, $"{Base}/{Uri.EscapeDataString(read.AdapterKey)}/history");
             request.Content = JsonContent.Create(new ConnectionHistoryRequest(read.ConnectionId, read.ConnectionRevision,
