@@ -421,6 +421,17 @@ it('previews a saved revision with an imported well', async () => {
         { quantity: 'AveragePumpFillage', status: 'NoSamples' },
       ],
     };
+    discover.mockResolvedValueOnce({
+      data: {
+        supported: true,
+        quantities: [{ quantity: 'RRLCYCTDY', status: 'Catalog' }],
+        evidenceStatus: 'CatalogTruncated',
+      },
+    } as never);
+    fireEvent.change(source, { target: { value: 'Points' } });
+    expect(await screen.findByText(/RRLCYCTDY · In the provider catalog/)).toBeTruthy();
+    expect(screen.getByText(/more points than are listed here/)).toBeTruthy();
+    expect(discover.mock.lastCall?.[0].body).toMatchObject({ capability: 'Points' });
     discover.mockResolvedValueOnce({ data: trendCatalog } as never);
     fireEvent.change(source, { target: { value: 'WellTrend' } });
     const fillage = await screen.findByRole('option', { name: 'PumpFillage (%)' });

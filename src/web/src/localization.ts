@@ -1858,6 +1858,9 @@ export const englishMessages = {
     "Optional. Look at what this well reports, such as a history window, production days or stored surface cards, to choose inputs. It doesn't change the test.",
   'guided.surveillanceQuantities': 'Surveillance',
   'guided.wellTestQuantities': 'Well test',
+  'guided.pointCatalogQuantities': 'Point catalog',
+  'guided.quantityInCatalog': 'In the provider catalog. Not checked for a value.',
+  'guided.catalogTruncated': 'The provider has more points than are listed here. Type any other point name.',
   'guided.surveillanceApplicabilityUnverified':
     'These are current readings. Surveillance quantity applicability awaits verification against the installed ForeSite version.',
   'guided.noReportedWellTest': 'ForeSite returned no latest well test for this well.',

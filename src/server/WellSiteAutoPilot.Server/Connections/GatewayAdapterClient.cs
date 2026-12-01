@@ -138,6 +138,11 @@ public sealed class GatewayAdapterClient(HttpClient client, IConfiguration confi
         ReadRegisteredAsync<LatestWellTestReadRequest, LatestWellTestResult>(connection, operation, read.AssetExternalId, read,
             "GUIDED_WELL_TEST_RESPONSE_INVALID", cancellationToken);
 
+    public Task<AdapterPointCatalogResult> ReadPointCatalogAsync(ConnectionRecord connection, AdapterOperationDescriptor operation,
+        AdapterPointCatalogRequest read, CancellationToken cancellationToken = default) =>
+        ReadRegisteredAsync<AdapterPointCatalogRequest, AdapterPointCatalogResult>(connection, operation, read.AssetExternalId, read,
+            "GUIDED_POINT_CATALOG_RESPONSE_INVALID", cancellationToken);
+
     public async Task<ForeSiteSurveillanceReport> ReadSurveillanceAsync(ConnectionRecord connection, string externalId,
         CancellationToken cancellationToken = default)
     {

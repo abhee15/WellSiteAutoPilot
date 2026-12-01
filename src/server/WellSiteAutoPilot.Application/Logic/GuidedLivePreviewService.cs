@@ -370,7 +370,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         var usesWindow = capability is "DailyAverages" or "WellTrend";
         if ((siteWindow is not null && capability != "WellTrend") || (usesWindow
             ? startUtc is null || endUtc is null || !IsValidWindow(startUtc.Value, endUtc.Value)
-            : capability is not ("Surveillance" or "WellTest") || startUtc is not null || endUtc is not null))
+            : capability is not ("Surveillance" or "WellTest" or "Points") || startUtc is not null || endUtc is not null))
             throw new WellSiteAutoPilotException("GUIDED_QUANTITY_DISCOVERY_REQUEST_INVALID", FailureKind.Validation,
                 "Choose a supported quantity source and an ordered whole-second window.");
 
@@ -390,6 +390,13 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         if (capability == "WellTest")
         {
             var result = await DiscoverWellTestAsync(initial, adapter, cancellationToken);
+            await RequireCurrentDraftSourceAsync(draftId, expectedRevision, assetId, subject, initial, cancellationToken);
+            return result;
+        }
+
+        if (capability == "Points")
+        {
+            var result = await DiscoverPointsAsync(initial, adapter, cancellationToken);
             await RequireCurrentDraftSourceAsync(draftId, expectedRevision, assetId, subject, initial, cancellationToken);
             return result;
         }
@@ -498,6 +505,30 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
             _ => new(item.Quantity, null, "Unavailable")
         }).ToArray();
         return new(true, quantities, "ApplicabilityUnverified");
+    }
+
+    private async Task<GuidedQuantityDiscovery> DiscoverPointsAsync(PreviewSource initial, AdapterDescriptor? adapter,
+        CancellationToken cancellationToken)
+    {
+        var operation = adapter?.ReadOperations().SingleOrDefault(item =>
+            item.Key == AdapterPointCatalogContract.OperationKey && item.ContractVersion == AdapterPointCatalogContract.Version &&
+            item.ResourceKind == initial.Binding.ResourceKind);
+        if (operation is null)
+            return new(false, []);
+
+        var request = new AdapterPointCatalogRequest(initial.Binding.ExternalId);
+        var catalog = await history.ReadPointCatalogAsync(initial.Connection, operation, request, cancellationToken);
+        var maximum = operation.Limits.MaximumSamples ?? 0;
+        if (catalog.AssetExternalId != request.AssetExternalId || catalog.Points is null || catalog.Points.Count > maximum ||
+            catalog.Points.Any(point => point is null || string.IsNullOrEmpty(point.Udc)) ||
+            catalog.Points.Select(point => point.Udc).Distinct(StringComparer.OrdinalIgnoreCase).Count() != catalog.Points.Count)
+            throw new WellSiteAutoPilotException("GUIDED_POINT_CATALOG_RESPONSE_INVALID", FailureKind.DependencyUnavailable,
+                "The point catalog did not match the requested asset.");
+
+        // Names a module cannot read are not offered.
+        return new(true, catalog.Points.Where(point => AdapterReadRules.IsPointName(point.Udc))
+            .Select(point => new GuidedDiscoveredQuantity(point.Udc, point.Unit, "Catalog")).ToArray(),
+            catalog.Truncated ? "CatalogTruncated" : null);
     }
 
     private async Task<GuidedQuantityDiscovery> DiscoverWellTestAsync(PreviewSource initial, AdapterDescriptor? adapter,
