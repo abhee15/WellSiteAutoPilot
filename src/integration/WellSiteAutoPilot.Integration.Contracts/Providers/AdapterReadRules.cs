@@ -52,10 +52,11 @@ public sealed record AdapterReadRule(
     }
 
     /// <summary>True when this adapter's history reader serves this quantity as a window a module may reduce to one number.</summary>
-    public bool AllowsHistoryRead(string? quantity) => quantity is not null && HistoryQuantities?.Contains(quantity) == true;
+    public bool AllowsHistoryRead(string? quantity) =>
+        quantity is not null && (HistoryQuantities?.Contains(quantity) == true || ServesNamedPoints && AdapterReadRules.IsPointName(quantity));
 
     /// <summary>True when the adapter serves neither history nor daily quantities, so a module can only read its current values.</summary>
-    public bool CurrentValuesOnly => HistoryQuantities is not { Count: > 0 } && !ServesDailyQuantities;
+    public bool CurrentValuesOnly => HistoryQuantities is not { Count: > 0 } && !ServesDailyQuantities && !ServesNamedPoints;
 
     /// <summary>
     /// A V2 contract declares a scalar current reading as the registry's own <c>engineering.current</c> capability with a

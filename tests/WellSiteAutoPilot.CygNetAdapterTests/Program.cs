@@ -49,7 +49,8 @@ Expect(foreSiteRule.AllowsCurrentRead("PumpFillage", null, null) &&
     !foreSiteRule.AllowsCurrentRead("SurfaceCards", null, null) && !foreSiteRule.AllowsCurrentRead("SurfaceCards", "structured.current", "other/v1") &&
     !foreSiteRule.AllowsCurrentRead("RodLoad", null, null),
     "ForeSite serves its catalogued scalar reads and the one structured card read");
-Expect(cygNetRule.AllowsHistoryRead("PumpFillage") && cygNetRule.AllowsHistoryRead("RodLoad") && !cygNetRule.AllowsHistoryRead("Nope") &&
+Expect(cygNetRule.AllowsHistoryRead("PumpFillage") && cygNetRule.AllowsHistoryRead("RodLoad") && !cygNetRule.AllowsHistoryRead("Nope-1") &&
+    cygNetRule.AllowsHistoryRead("RRLPFILAVG") &&
     !cygNetRule.CurrentValuesOnly && !cygNetRule.ServesDailyQuantities && cygNetRule.SetpointQuantities is null,
     "CygNet serves history for its scalar quantities only, with no daily, setpoint or well-test reads");
 Expect(cygNetRule.CurrentQuantities.SetEquals(AdapterReadRules.CygNetQuantities) && cygNetRule.CurrentQuantities.Count == 12,

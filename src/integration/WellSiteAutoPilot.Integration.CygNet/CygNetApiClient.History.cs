@@ -18,13 +18,13 @@ public sealed partial class CygNetApiClient : ICygNetHistoryClient
         ArgumentNullException.ThrowIfNull(connection);
         HistoricalReadLimits.Validate(request);
         cancellationToken.ThrowIfCancellationRequested();
-        if (!AdapterReadRules.CygNetQuantities.Contains(request.Quantity) ||
+        if (!AdapterReadRules.IsPointName(request.Quantity) ||
             !string.Equals(facility.ToString(), request.AssetExternalId, StringComparison.OrdinalIgnoreCase) || !connection.Allows(facility))
             throw new CygNetReadException("CYGNET_HISTORY_SCOPE_INVALID", "The history request does not match this connection and facility.");
         var mapping = connection.PointMap?.TryGetValue(request.Quantity, out var local) == true
             ? local : CygNetProviderOptions.DefaultQuantities.TryGetValue(request.Quantity, out var configured)
-                ? new CygNetPointMapping(configured.Udc, configured.Unit) : null;
-        if (mapping is null || mapping.Udc.Length is 0 or > 32 ||
+                ? new CygNetPointMapping(configured.Udc, configured.Unit) : new CygNetPointMapping(request.Quantity, string.Empty);
+        if (mapping.Udc.Length is 0 or > 32 ||
             mapping.Udc.Any(character => !char.IsAsciiLetterOrDigit(character) && character is not '_' and not '-'))
             throw new CygNetReadException("CYGNET_QUANTITY_UNSUPPORTED", "The requested quantity has no valid point mapping.");
         try
@@ -35,6 +35,15 @@ public sealed partial class CygNetApiClient : ICygNetHistoryClient
                 dynamic historian = Historians.Clients.GetOrAdd($"{connection.Domain}/{facility.SiteService}", _ =>
                     runtime.HistorianClient(runtime.AssociatedService(Service(runtime, facility, connection.Domain), "VHS")));
                 var name = runtime.HistorianName($"{facility.SiteService}:{facility.Id}_{mapping.Udc}");
+                var unit = mapping.Unit;
+                if (unit.Length == 0)
+                {
+                    // An unmapped point reports its own unit, as a current read of it does.
+                    dynamic points = PointConfigurationClients.GetOrAdd($"{connection.Domain}/{facility.SiteService}", _ =>
+                        CygNetRuntime.PointConfigurationClient(runtime.AssociatedService(Service(runtime, facility, connection.Domain), "PNT")));
+                    dynamic record = points.ReadPointRecord((dynamic)runtime.PointTag(runtime.FacilityTag(facility.ToString()), mapping.Udc));
+                    unit = CygNetUnits.Source((string?)record.PrimaryUnits);
+                }
                 IEnumerable<CygNetHistoryEntry> Entries()
                 {
                     foreach (dynamic entry in historian.GetHistoricalEntriesReverse(name, request.StartUtc.UtcDateTime, request.EndUtc.UtcDateTime, false))
@@ -50,7 +59,7 @@ public sealed partial class CygNetApiClient : ICygNetHistoryClient
                         yield return new((DateTime)entry.Timestamp, kind, (byte[])entry.Value, (string)entry.BaseStatus.ToString());
                     }
                 }
-                return CygNetHistoryValues.ProjectReverse(request, mapping.Unit, mapping.Udc, Entries(), cancellationToken: cancellationToken);
+                return CygNetHistoryValues.ProjectReverse(request, unit, mapping.Udc, Entries(), cancellationToken: cancellationToken);
             }, cancellationToken, CygNetAdapter.NativeCallBackstop, facility.SiteService);
         }
         catch (OperationCanceledException) { throw; }

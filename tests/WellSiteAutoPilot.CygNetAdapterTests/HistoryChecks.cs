@@ -18,7 +18,7 @@ internal static class HistoryChecks
             "Simulated history lost timestamps, reliability or truncation.");
         foreach (var (bad, code) in new[] {
             (request with { AssetExternalId = "OTHER.UIS::WELL_005" }, "CYGNET_FACILITY_INVALID"),
-            (request with { Quantity = "unmapped" }, "CYGNET_QUANTITY_UNSUPPORTED") })
+            (request with { Quantity = "un-mapped" }, "CYGNET_QUANTITY_UNSUPPORTED") })
         {
             try { await provider.ReadHistoryAsync(bad); throw new InvalidOperationException("History scope bypass."); }
             catch (WellSiteAutoPilotException error) when (error.Code == code) { }
