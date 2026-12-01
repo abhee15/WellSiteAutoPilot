@@ -12,6 +12,7 @@ const sources = [
   { key: 'DailyAverages', label: 'guided.dailyAverageQuantities' },
   { key: 'WellTrend', label: 'guided.wellTrendQuantities' },
   { key: 'WellTest', label: 'guided.wellTestQuantities' },
+  { key: 'Points', label: 'guided.pointCatalogQuantities' },
 ] as const;
 type Capability = (typeof sources)[number]['key'];
 export type UtcWindow = { startUtc: string; endUtc: string };
@@ -27,6 +28,7 @@ const evidenceNotices = {
   ApplicabilityUnverified: 'guided.surveillanceApplicabilityUnverified',
   DiscoveryUnavailable: 'guided.quantityDiscoveryFailed',
   NoTest: 'guided.noReportedWellTest',
+  CatalogTruncated: 'guided.catalogTruncated',
 } as const;
 const quantityStatuses = {
   Observed: 'guided.quantityObserved',
@@ -35,6 +37,7 @@ const quantityStatuses = {
   NoReading: 'guided.quantityNoReading',
   UnitMismatch: 'guided.quantityUnitMismatch',
   Reported: 'guided.quantityReportedOnTest',
+  Catalog: 'guided.quantityInCatalog',
 } as const;
 
 type Discovery =
