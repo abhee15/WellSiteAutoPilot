@@ -1569,6 +1569,10 @@ export const englishMessages = {
   'flow.dailyUnit': 'Unit',
   'flow.add': 'Add',
   'flow.addInput': 'Reading',
+  'flow.pointName': 'Point name',
+  'flow.pointNameHelp': 'The provider’s own name, for example RRLCYCTDY. Suggestions never limit it.',
+  'flow.pointUnitHelp':
+    'Leave empty for a point with no unit. A unit converts the reading when the point’s own unit is in the same category; otherwise the run stops.',
   'flow.chooseInput': 'Choose a reading',
   'flow.maximumAge': 'Maximum age (seconds)',
   'flow.ruleWording': 'Wording and codes',

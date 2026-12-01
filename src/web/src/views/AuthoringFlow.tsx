@@ -71,6 +71,48 @@ const RulesCodeEditor = lazy(() => import('./RulesCodeEditor'));
 // Where a reading can come from. Each kind is added here once its readings can be listed and run.
 const inputSources = ['current', 'daily', 'wellTest', 'setpoint', 'history'] as const;
 const otherField = '__other';
+// A provider's own point name, as the server accepts it (see AdapterReadRules.IsPointName).
+const pointNamePattern = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
+
+/** The provider's own point name and an optional unit, with the registered readings offered as suggestions only. */
+function PointFields({
+  name,
+  unit,
+  suggestions,
+  onName,
+  onUnit,
+}: {
+  name: string;
+  unit: string;
+  suggestions: readonly SourceOption[];
+  onName: (name: string) => void;
+  onUnit: (unit: string) => void;
+}) {
+  return (
+    <>
+      <TextField
+        label={t('flow.pointName')}
+        helper={t('flow.pointNameHelp')}
+        list="flow-point-suggestions"
+        value={name}
+        maxLength={32}
+        onChange={(event) => onName(event.target.value.trim())}
+      />
+      <datalist id="flow-point-suggestions">
+        {suggestions.map((option) => (
+          <option key={option.quantity} value={option.quantity} />
+        ))}
+      </datalist>
+      <TextField
+        label={t('flow.dailyUnit')}
+        helper={t('flow.pointUnitHelp')}
+        value={unit}
+        maxLength={32}
+        onChange={(event) => onUnit(event.target.value)}
+      />
+    </>
+  );
+}
 const sourceLabels = {
   current: 'flow.sourceCurrent',
   daily: 'flow.sourceDaily',
@@ -636,6 +678,9 @@ function InputsEditor({
   onHint: (inputId: string, next: GuidedSourceHintRequest | null) => void;
 }) {
   const [options, setOptions] = useState<SourceOption[] | null>(null);
+  const [namedPoints, setNamedPoints] = useState(false);
+  const [pointName, setPointName] = useState('');
+  const [pointUnit, setPointUnit] = useState('');
   const [sourceKind, setSourceKind] = useState('');
   const [dailyField, setDailyField] = useState('');
   const [dailyUnit, setDailyUnit] = useState('');
@@ -672,11 +717,9 @@ function InputsEditor({
     void loadAdapterOperations(controller.signal)
       .then((adapters) => {
         if (controller.signal.aborted) return;
-        setOptions(
-          sourceOptionsFrom(
-            adapters.filter((adapter) => adapter.adapterKey?.toLowerCase() === providerKey.toLowerCase()),
-          ),
-        );
+        const own = adapters.filter((adapter) => adapter.adapterKey?.toLowerCase() === providerKey.toLowerCase());
+        setNamedPoints(own.some((adapter) => adapter.servesNamedPoints));
+        setOptions(sourceOptionsFrom(own));
       })
       .catch(() => {
         if (!controller.signal.aborted) setOptions([]);
@@ -761,7 +804,7 @@ function InputsEditor({
           })}
         </ul>
       )}
-      {options !== null && options.length === 0 ? (
+      {options !== null && options.length === 0 && !namedPoints ? (
         <Notice tone="info" announce={false}>
           {t('flow.noInputsOffered')}
         </Notice>
@@ -771,7 +814,11 @@ function InputsEditor({
             label={t('flow.inputSource')}
             value={sourceKind}
             disabled={options === null}
-            onChange={(event) => setSourceKind(event.target.value)}
+            onChange={(event) => {
+              setSourceKind(event.target.value);
+              setPointName('');
+              setPointUnit('');
+            }}
           >
             <option value="">{t('flow.chooseSource')}</option>
             {inputSources.map((kind) => (
@@ -780,7 +827,40 @@ function InputsEditor({
               </option>
             ))}
           </SelectField>
-          {sourceKind === 'current' && (
+          {sourceKind === 'current' && namedPoints && (
+            <form
+              className="authoring-flow-search authoring-flow-point"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!pointNamePattern.test(pointName)) return;
+                onEdit(
+                  addCurrentInput(manifest, {
+                    quantity: pointName,
+                    capabilityId: 'engineering.current',
+                    unit: pointUnit.trim() || null,
+                    adapters: [],
+                  }),
+                );
+                setPointName('');
+                setPointUnit('');
+                setSourceKind('');
+              }}
+            >
+              <PointFields
+                name={pointName}
+                unit={pointUnit}
+                suggestions={offeredHistory}
+                onName={(name) => {
+                  setPointName(name);
+                  const known = offeredHistory.find((item) => item.quantity === name);
+                  if (known) setPointUnit(known.unit ?? '');
+                }}
+                onUnit={setPointUnit}
+              />
+              <ActionButton type="submit" label={t('flow.add')} disabled={!pointNamePattern.test(pointName)} />
+            </form>
+          )}
+          {sourceKind === 'current' && !namedPoints && (
             <SelectField
               label={t('flow.addInput')}
               value=""
@@ -863,29 +943,54 @@ function InputsEditor({
           )}
           {sourceKind === 'history' && (
             <form
-              className="authoring-flow-search"
+              className="authoring-flow-search authoring-flow-point"
               onSubmit={(event) => {
                 event.preventDefault();
-                const option = offeredHistory.find((item) => item.quantity === historyQuantity);
+                const option = namedPoints
+                  ? pointNamePattern.test(pointName)
+                    ? {
+                        quantity: pointName,
+                        capabilityId: 'engineering.current',
+                        unit: pointUnit.trim() || null,
+                        adapters: [],
+                      }
+                    : undefined
+                  : offeredHistory.find((item) => item.quantity === historyQuantity);
                 const minutes = Number(historyWindow);
                 if (!option || !Number.isInteger(minutes) || minutes < 1) return;
                 onEdit(addHistoryInput(manifest, option, minutes, historyAggregation));
                 setHistoryQuantity('');
+                setPointName('');
+                setPointUnit('');
                 setSourceKind('');
               }}
             >
-              <SelectField
-                label={t('flow.historyReading')}
-                value={historyQuantity}
-                onChange={(event) => setHistoryQuantity(event.target.value)}
-              >
-                <option value="">{t('flow.chooseInput')}</option>
-                {offeredHistory.map((option) => (
-                  <option key={option.quantity} value={option.quantity}>
-                    {option.unit ? option.quantity + ' (' + option.unit + ')' : option.quantity}
-                  </option>
-                ))}
-              </SelectField>
+              {namedPoints ? (
+                <PointFields
+                  name={pointName}
+                  unit={pointUnit}
+                  suggestions={offeredHistory}
+                  onName={(name) => {
+                    setPointName(name);
+                    const known = offeredHistory.find((item) => item.quantity === name);
+                    if (known) setPointUnit(known.unit ?? '');
+                  }}
+                  onUnit={setPointUnit}
+                />
+              ) : (
+                <SelectField
+                  label={t('flow.historyReading')}
+                  value={historyQuantity}
+                  onChange={(event) => setHistoryQuantity(event.target.value)}
+                >
+                  <option value="">{t('flow.chooseInput')}</option>
+                  {offeredHistory.map((option) => (
+                    <option key={option.quantity} value={option.quantity}>
+                      {option.unit ? option.quantity + ' (' + option.unit + ')' : option.quantity}
+                    </option>
+                  ))}
+                </SelectField>
+              )}
               <NumberField
                 label={t('flow.historyWindow')}
                 min={5}
@@ -905,7 +1010,11 @@ function InputsEditor({
                   </option>
                 ))}
               </SelectField>
-              <ActionButton type="submit" label={t('flow.add')} disabled={!historyQuantity} />
+              <ActionButton
+                type="submit"
+                label={t('flow.add')}
+                disabled={namedPoints ? !pointNamePattern.test(pointName) : !historyQuantity}
+              />
             </form>
           )}
           {sourceKind === 'daily' && dailyChoice === otherField && (
