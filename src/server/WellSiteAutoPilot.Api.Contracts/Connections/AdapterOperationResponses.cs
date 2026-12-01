@@ -1,7 +1,12 @@
 namespace WellSiteAutoPilot.Api.Contracts.Connections;
 
+/// <summary>
+/// <paramref name="ServesNamedPoints"/> is true when the adapter reads any point the provider names, so the listed
+/// quantities are suggestions and an author may enter another name.
+/// </summary>
 public sealed record AdapterOperationsResponse(string AdapterKey, string DisplayName, string Description,
-    IReadOnlyList<AdapterOperationResponse> Operations, IReadOnlyList<AdapterCapabilityGroupResponse> Capabilities);
+    IReadOnlyList<AdapterOperationResponse> Operations, IReadOnlyList<AdapterCapabilityGroupResponse> Capabilities,
+    bool ServesNamedPoints = false);
 public sealed record AdapterOperationFieldResponse(string Name, string DataType, bool Required, string Description);
 public sealed record AdapterOperationSchemaResponse(string Id, IReadOnlyList<AdapterOperationFieldResponse> Fields, string DataType);
 public sealed record AdapterOperationLimitsResponse(int MaximumQuantities, int MaximumValueBytes, int MaximumReplyBytes,

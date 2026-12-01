@@ -134,6 +134,21 @@
   flex: none;
 }
 
+/* A point name, its unit and, for history, the window all stay readable by wrapping instead of squeezing. */
+.authoring-flow-point {
+  flex-wrap: wrap;
+  align-items: start;
+}
+
+.authoring-flow-point > .ui-action-button {
+  align-self: end;
+}
+
+.authoring-flow-point > .ui-field {
+  flex: 1 1 var(--layout-field-min);
+  min-width: 0;
+}
+
 .authoring-workbench-editor .ui-field {
   max-width: var(--layout-form-wide);
 }
