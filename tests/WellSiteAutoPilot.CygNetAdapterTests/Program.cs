@@ -54,6 +54,14 @@ Expect(cygNetRule.AllowsHistoryRead("PumpFillage") && cygNetRule.AllowsHistoryRe
     "CygNet serves history for its scalar quantities only, with no daily, setpoint or well-test reads");
 Expect(cygNetRule.CurrentQuantities.SetEquals(AdapterReadRules.CygNetQuantities) && cygNetRule.CurrentQuantities.Count == 12,
     "CygNet serves its own vocabulary, which no longer grows when ForeSite's catalogue does");
+Expect(cygNetRule.AllowsCurrentRead("RRLPFILAVG", null, null) && cygNetRule.AllowsCurrentRead("RRLPFILAVG", "engineering.current", "wsa.number/v1") &&
+    cygNetRule.AllowsScalarCurrentDeclaration("QTLIQT", "engineering.current", "number") && !cygNetRule.AllowsScalarCurrentDeclaration("QTLIQT", "engineering.current", "string") &&
+    !cygNetRule.AllowsCurrentRead("RRLPFILAVG", "structured.current", null) && !cygNetRule.AllowsCurrentRead("1ABC", null, null) &&
+    !cygNetRule.AllowsCurrentRead("A.B", null, null) && !cygNetRule.AllowsCurrentRead(new string('A', 33), null, null) &&
+    !AdapterReadRules.Find("foresite")!.AllowsCurrentRead("RRLPFILAVG", null, null) && !AdapterReadRules.Find("simulator")!.AllowsCurrentRead("RRLPFILAVG", null, null),
+    "CygNet reads any point the facility has by its UDC; no other adapter gains that");
+Expect(CygNetUnits.Source("percent") == "%" && CygNetUnits.Source("bbl/D") == "bbl/D" && CygNetUnits.Source(null) == string.Empty && CygNetUnits.Source(" ") == string.Empty,
+    "an unmapped point reports its own unit text, or none");
 Expect(foreSiteRule.ServesDailyQuantities && !foreSiteRule.CurrentValuesOnly &&
     foreSiteRule.HistoryQuantities!.SetEquals(ForeSiteSurveillanceCatalogue.Quantities) &&
     foreSiteRule.SetpointQuantities!.SetEquals(ForeSiteSetpointContract.Quantities) &&
@@ -150,7 +158,8 @@ foreach (var quantity in new[] { "PumpFillage", "CasingPressure", "TubingPressur
     Expect((await CygNetAdapter.ReadCurrentAsync(sim, connection, tag, quantity)).Value is not null, "every stub-served quantity reads: " + quantity);
 var stale = await CygNetAdapter.ReadCurrentAsync(sim, connection, "CYG_DEMO.UIS::WELL_005", "PumpFillage");
 Expect(stale.Quality == "Uncertain" && stale.TimestampUtc == clock.GetUtcNow().AddSeconds(-600), "stale uncertain read keeps its quality and time");
-await ExpectCode("CYGNET_QUANTITY_UNSUPPORTED", () => CygNetAdapter.ReadCurrentAsync(sim, connection, tag, "SurfaceCards"));
+await ExpectCode("CYGNET_QUANTITY_UNSUPPORTED", () => CygNetAdapter.ReadCurrentAsync(sim, connection, tag, "Surface-Cards"));
+await ExpectCode("CYGNET_POINT_NOT_FOUND", () => CygNetAdapter.ReadCurrentAsync(sim, connection, tag, "SurfaceCards"));
 await ExpectCode("CYGNET_FACILITY_INVALID", () => CygNetAdapter.ReadCurrentAsync(sim, connection, "OTHER.UIS::WELL_001", "PumpFillage"));
 await ExpectCode("CYGNET_FACILITY_INVALID", () => CygNetAdapter.ReadCurrentAsync(sim, connection, "CYG_DEMO.UIS::", "PumpFillage"));
 await ExpectCode("CYGNET_POINT_NOT_FOUND", () => CygNetAdapter.ReadCurrentAsync(sim, connection, "CYG_DEMO.UIS::TANK_01", "PumpFillage"));

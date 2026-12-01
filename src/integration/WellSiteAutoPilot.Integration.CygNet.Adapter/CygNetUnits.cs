@@ -28,6 +28,9 @@ public static class CygNetUnits
     public static string? Map(string? sourceUnit) =>
         sourceUnit is not null && Table.TryGetValue(sourceUnit.Trim(), out var unit) ? unit : null;
 
+    /// <summary>The unit a point reports when no unit was configured for it: WSA's name for a known unit, else the source's own text, or empty when it reports none.</summary>
+    public static string Source(string? sourceUnit) => Map(sourceUnit) ?? sourceUnit?.Trim() ?? string.Empty;
+
     /// <summary>
     /// The unit a value read from a point reports: the source's unit, which must agree with the unit configured for the quantity.
     /// </summary>

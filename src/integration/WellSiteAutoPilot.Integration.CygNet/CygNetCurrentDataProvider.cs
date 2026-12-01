@@ -54,9 +54,11 @@ public sealed class CygNetCurrentDataProvider(CygNetProviderOptions options) : I
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(assetExternalId);
         ArgumentException.ThrowIfNullOrWhiteSpace(quantity);
-        if (!options.Quantities.TryGetValue(quantity, out var mapping))
-            throw Failure("CYGNET_QUANTITY_UNSUPPORTED", FailureKind.Validation,
-                "This quantity is not configured for the CygNet provider.");
+        // A quantity with no mapping is read as the point of that name (a UDC); its unit is the one the point reports.
+        var mapping = options.Quantities.TryGetValue(quantity, out var mapped) ? mapped
+            : AdapterReadRules.IsPointName(quantity) ? new CygNetQuantityMapping(quantity, string.Empty)
+            : throw Failure("CYGNET_QUANTITY_UNSUPPORTED", FailureKind.Validation,
+                "This quantity is not a CygNet point name.");
         if (!IsFacilityTag(assetExternalId))
             throw Failure("CYGNET_FACILITY_INVALID", FailureKind.Validation,
                 "The asset external id is not a CygNet facility tag (SITE.SERVICE::FACILITYID).");
@@ -103,7 +105,7 @@ public sealed class CygNetCurrentDataProvider(CygNetProviderOptions options) : I
             dynamic points = PointConfigurationClients.GetOrAdd(uis.ToString()!, _ =>
                 CygNetRuntime.PointConfigurationClient(runtime.AssociatedService(uis, "PNT")));
             dynamic pointRecord = points.ReadPointRecord((dynamic)pointTag);
-            var unit = CygNetUnits.Resolve(mapping.Unit, (string?)pointRecord.PrimaryUnits);
+            var unit = mapping.Unit.Length == 0 ? CygNetUnits.Source((string?)pointRecord.PrimaryUnits) : CygNetUnits.Resolve(mapping.Unit, (string?)pointRecord.PrimaryUnits);
 
             // Never let a flagged value read as Good: Unreliable is Bad; any other status flag is Uncertain, which a
             // module accepts only when it declares that it allows uncertain quality. Timestamp age is checked by the host.

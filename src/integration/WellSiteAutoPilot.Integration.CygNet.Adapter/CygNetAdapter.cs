@@ -363,7 +363,7 @@ public static class CygNetAdapter
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(connection);
-        if (!AdapterReadRules.CygNetQuantities.Contains(quantity ?? string.Empty))
+        if (!AdapterReadRules.CygNetQuantities.Contains(quantity ?? string.Empty) && !AdapterReadRules.IsPointName(quantity))
             throw Failure("CYGNET_QUANTITY_UNSUPPORTED", FailureKind.Validation, "This quantity is not available from CygNet.");
         if (!connection.TryResolve(externalId, out var facility))
             throw Failure("CYGNET_FACILITY_INVALID", FailureKind.Validation,

@@ -98,7 +98,7 @@ public sealed class StubCygNetClient(TimeProvider? clock = null, StubCygNetProfi
     {
         ArgumentNullException.ThrowIfNull(connection);
         cancellationToken.ThrowIfCancellationRequested();
-        if (!AdapterReadRules.CygNetQuantities.Contains(quantity))
+        if (!AdapterReadRules.IsPointName(quantity))
             throw new CygNetReadException("CYGNET_QUANTITY_UNSUPPORTED", "This quantity is not available from CygNet.");
         if (string.Equals(facility.Id, NoValueWell, StringComparison.OrdinalIgnoreCase))
             throw new CygNetReadException(CygNetValues.NoValueCode, "The point exists but has not received a value yet.", retryable: true);
