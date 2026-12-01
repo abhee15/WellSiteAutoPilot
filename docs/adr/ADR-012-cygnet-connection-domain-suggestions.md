@@ -8,7 +8,7 @@ Accepted.
 
 A CygNet connection reaches one domain (ADR-011). People entered the domain number by hand, although the CygNet client on the Gateway
 host already records which domains it can reach (the list CygConn shows). Typing a wrong number fails only later, on a slow test.
-The adapter that talks to CygNet (`cygnet-com` today, a Gateway or Bridge adapter later) is a separate adapter and a separate
+The adapter that talks to CygNet (`cygnet` today, a Gateway or Bridge adapter later) is a separate adapter and a separate
 connection; the provider is CygNet in every case.
 
 ## Decision

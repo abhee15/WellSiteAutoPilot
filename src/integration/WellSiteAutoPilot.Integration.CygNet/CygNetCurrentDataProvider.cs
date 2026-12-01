@@ -113,7 +113,7 @@ public sealed class CygNetCurrentDataProvider(CygNetProviderOptions options) : I
             // module accepts only when it declares that it allows uncertain quality. Timestamp age is checked by the host.
             var quality = CygNetValues.Quality((string)record.Status.ToString());
             return new EngineeringValue(
-                quantity, number, unit, new DateTimeOffset(timestamp.ToUniversalTime()), quality, "cygnet-com",
+                quantity, number, unit, new DateTimeOffset(timestamp.ToUniversalTime()), quality, "cygnet",
                 DateTimeOffset.UtcNow);
         }
         catch (WellSiteAutoPilotException)

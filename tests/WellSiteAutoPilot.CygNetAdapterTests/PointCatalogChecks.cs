@@ -25,9 +25,9 @@ internal static class PointCatalogChecks
         var source = new PointClient(simulator);
         var catalog = new AdapterCatalog(source);
         var operation = CygNetPointCatalog.Operation;
-        Check(catalog.Find("cygnet-com")!.ReadCapabilityGroups().Single(g => g.Key == "point-catalog").OperationKeys.Single() == operation.Key &&
-            new AdapterCatalog(new CygNetUnconfiguredClient()).Find("cygnet-com")!.ReadOperations().All(o => o.Key != operation.Key) &&
-            new AdapterCatalog(new CygNetApiClient()).Find("cygnet-com")!.ReadOperations().Any(o => o.Key == operation.Key),
+        Check(catalog.Find("cygnet")!.ReadCapabilityGroups().Single(g => g.Key == "point-catalog").OperationKeys.Single() == operation.Key &&
+            new AdapterCatalog(new CygNetUnconfiguredClient()).Find("cygnet")!.ReadOperations().All(o => o.Key != operation.Key) &&
+            new AdapterCatalog(new CygNetApiClient()).Find("cygnet")!.ReadOperations().Any(o => o.Key == operation.Key),
             "Catalog descriptor must follow backend support.");
 
         var builder = WebApplication.CreateBuilder();
@@ -74,7 +74,7 @@ internal static class PointCatalogChecks
 
         foreach (var well in new[] { "WELL_MISMATCH", "WELL_WRONG_SERVICE", "WELL_DUPLICATE", "WELL_OVERSIZED", "WELL_BAD_CODE" })
             await Send(For("SITE.UIS::" + well), HttpStatusCode.ServiceUnavailable, error: "CYGNET_CATALOG_RESPONSE_INVALID");
-        Check(!AdapterReadRules.Find("cygnet-com")!.AllowsCurrentRead("cygnet.udc.PRCASXIN", null, null),
+        Check(!AdapterReadRules.Find("cygnet")!.AllowsCurrentRead("cygnet.udc.PRCASXIN", null, null),
             "Catalog presence must not enable arbitrary current reads.");
         await CheckAlarmsAsync(http, request, serverKey, workerKey, source);
         Console.WriteLine(simulator is null
@@ -85,7 +85,7 @@ internal static class PointCatalogChecks
         AdapterReadInvocation<CygNetPointCatalogRequest> For(string asset) => request with { ExternalId = asset, Input = new(asset) };
 
         async Task<CygNetPointCatalogResult?> Send(AdapterReadInvocation<CygNetPointCatalogRequest> body, HttpStatusCode expected,
-            string? caller = "server:" + serverKey, string adapter = "cygnet-com", string? error = null)
+            string? caller = "server:" + serverKey, string adapter = "cygnet", string? error = null)
         {
             using var message = new HttpRequestMessage(HttpMethod.Post, $"/api/internal/v1/adapters/{adapter}/reads/{operation.Key}")
             {
@@ -137,7 +137,7 @@ internal static class PointCatalogChecks
             request with { ExternalId = tag, Input = request.Input with { AssetExternalId = tag } };
 
         async Task<CygNetActiveAlarmResult?> Send(AdapterReadInvocation<CygNetActiveAlarmRequest> body, HttpStatusCode status,
-            string? caller = null, string adapter = "cygnet-com", string? errorCode = null)
+            string? caller = null, string adapter = "cygnet", string? errorCode = null)
         {
             using var message = new HttpRequestMessage(HttpMethod.Post, $"/api/internal/v1/adapters/{adapter}/reads/{operation.Key}")
             {

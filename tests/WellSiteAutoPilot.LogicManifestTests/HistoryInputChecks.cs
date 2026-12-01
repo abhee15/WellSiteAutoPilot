@@ -52,8 +52,8 @@ internal static class HistoryInputChecks
         if (GuidedInputSupport.UnsupportedReason(null, "foresite", foreSite, foreSite.ResourceKind, input with { RequiredCapability = "engineering.history" }) is not null ||
             GuidedInputSupport.UnsupportedReason(null, "simulator", AdapterReadRules.Find("simulator"), "simulator.well", input) is null)
             throw new InvalidOperationException("Guided support did not follow the adapter's history rule.");
-        if (!AdapterReadRules.Find("cygnet-com")!.AllowsHistoryRead("PumpFillage") || AdapterReadRules.Find("cygnet-com")!.AllowsHistoryRead("Nope-1") ||
-            GuidedInputSupport.UnsupportedReason(null, "cygnet-com", AdapterReadRules.Find("cygnet-com"), AdapterReadRules.CygNetResourceKind, input) is not null)
+        if (!AdapterReadRules.Find("cygnet")!.AllowsHistoryRead("PumpFillage") || AdapterReadRules.Find("cygnet")!.AllowsHistoryRead("Nope-1") ||
+                    GuidedInputSupport.UnsupportedReason(null, "cygnet", AdapterReadRules.Find("cygnet"), AdapterReadRules.CygNetResourceKind, input) is not null)
             throw new InvalidOperationException("CygNet history, now served by its history reader, was not accepted for the shared vocabulary.");
 
         var (start, end) = HistoryAggregation.Window(Now.AddMilliseconds(750), 60);

@@ -8,7 +8,7 @@
   "executionProfile": "ScheduledOneShot",
   "entryPoint": "Weatherford.CygNet.MotorLoadCheck.EntryPoint",
   "minimumSdkVersion": "1.1.0",
-  "requiredAdapterKey": "cygnet-com",
+  "requiredAdapterKey": "cygnet",
   "description": "Recommends a review when a CygNet well's motor current or polished rod load is above a limit (defaults 60 A and 25000 lb). Recommendation only; sends nothing to CygNet.",
   "parameterSchema": {
     "type": "object",

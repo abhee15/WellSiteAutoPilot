@@ -2,7 +2,7 @@
   "id": "cygnet-rod-load-check",
   "title": "Rod load limit check (CygNet)",
   "summary": "Reads a CygNet well's maximum rod load (by default the controller's daily maximum load point) and compares it with the rod string's limit, saying whether it is within, near or over it. It shows a daily-cadence CygNet point, with a data age that matches, and a derived warning level and percent of limit.",
-  "adapterKey": "cygnet-com",
+  "adapterKey": "cygnet",
   "category": "Rod pump surveillance",
   "tags": ["CygNet", "rod load", "rod string", "surveillance", "limit"],
   "showcases": [
