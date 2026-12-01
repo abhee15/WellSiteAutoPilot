@@ -704,6 +704,14 @@ function InputsEditor({
         ),
     );
   const offered = offeredFor('engineering.current');
+  // A suggestion fills its unit; typing past it drops that filled unit again, while a unit the author typed stays.
+  const changePointName = (name: string) => {
+    const known = offeredHistory.find((item) => item.quantity === name);
+    const previous = offeredHistory.find((item) => item.quantity === pointName);
+    if (known) setPointUnit(known.unit ?? '');
+    else if (previous && pointUnit === (previous.unit ?? '')) setPointUnit('');
+    setPointName(name);
+  };
   const offeredDaily = offeredFor(dailyCapability);
   const reportedCapability = sourceKind === 'setpoint' ? setpointCapability : wellTestCapability;
   const offeredReported = (options ?? []).filter(
@@ -850,11 +858,7 @@ function InputsEditor({
                 name={pointName}
                 unit={pointUnit}
                 suggestions={offeredHistory}
-                onName={(name) => {
-                  setPointName(name);
-                  const known = offeredHistory.find((item) => item.quantity === name);
-                  if (known) setPointUnit(known.unit ?? '');
-                }}
+                onName={changePointName}
                 onUnit={setPointUnit}
               />
               <ActionButton type="submit" label={t('flow.add')} disabled={!pointNamePattern.test(pointName)} />
@@ -970,11 +974,7 @@ function InputsEditor({
                   name={pointName}
                   unit={pointUnit}
                   suggestions={offeredHistory}
-                  onName={(name) => {
-                    setPointName(name);
-                    const known = offeredHistory.find((item) => item.quantity === name);
-                    if (known) setPointUnit(known.unit ?? '');
-                  }}
+                  onName={changePointName}
                   onUnit={setPointUnit}
                 />
               ) : (
