@@ -228,18 +228,18 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         GuidedInputSupport.UnsupportedReason(manifest.RequiredAdapterKey, source.Connection.AdapterKey, rule, source.Binding.ResourceKind, input);
 
     private Task<EngineeringValue> ReadCurrentAsync(PreviewSource source, string quantity, CancellationToken cancellationToken,
-        string? capability = null) =>
+        string? capability = null, string? unit = null) =>
         gateway.GetCurrentAsync(new(source.Connection.AdapterKey, source.Connection.Id, source.Connection.Revision,
             source.Binding.ExternalId, quantity,
             source.Connection.Settings.ToDictionary(entry => entry.Key, entry => (string?)entry.Value, StringComparer.Ordinal),
-            capability),
+            capability, Unit: unit),
             cancellationToken);
 
     private Task<EngineeringValue> ReadInputAsync(PreviewSource source, LogicDataRequirement input, DateTimeOffset asOf,
         CancellationToken cancellationToken) =>
         input.Access == "History"
             ? ReadWindowAsync(source, input, asOf, cancellationToken)
-            : ReadCurrentAsync(source, input.Quantity, cancellationToken, input.RequiredCapability);
+            : ReadCurrentAsync(source, input.Quantity, cancellationToken, input.RequiredCapability, input.CanonicalUnit);
 
     /// <summary>Reads the declared window ending at the preview's as-of instant and reduces it exactly as a run would.</summary>
     private async Task<EngineeringValue> ReadWindowAsync(PreviewSource source, LogicDataRequirement input, DateTimeOffset asOf,
@@ -252,9 +252,9 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
                 "The selected connection does not support this input or history window.");
         var (start, end) = HistoryAggregation.Window(asOf, input.WindowMinutes!.Value);
         var window = await HistoryPaging.ReadAsync(
-            new HistoricalReadRequest(source.Binding.ExternalId, input.Quantity, start, end, HistoricalReadLimits.MaximumSamples),
+            new HistoricalReadRequest(source.Binding.ExternalId, input.Quantity, start, end, HistoricalReadLimits.MaximumSamples, input.CanonicalUnit),
             page => ReadHistoryOperationAsync(source, operation, input.Quantity, page.StartUtc, page.EndUtc,
-                HistoricalReadLimits.MaximumSamples, cancellationToken));
+                HistoricalReadLimits.MaximumSamples, input.CanonicalUnit, cancellationToken));
         return HistoryAggregation.Reduce(window, input.Quantity, input.Aggregation!, clock.GetUtcNow(),
             input.MinimumSamples, input.MinimumCoveragePercent, input.Where);
     }
@@ -289,16 +289,16 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
                 "The selected connection does not support this input or history window.");
 
         await RequireCurrentDraftSourceAsync(draftId, expectedRevision, assetId, subject, initial, cancellationToken);
-        var result = await ReadHistoryOperationAsync(initial, operation, input.Quantity, startUtc, endUtc, maximumSamples, cancellationToken);
+        var result = await ReadHistoryOperationAsync(initial, operation, input.Quantity, startUtc, endUtc, maximumSamples, input.CanonicalUnit, cancellationToken);
         await RequireCurrentDraftSourceAsync(draftId, expectedRevision, assetId, subject, initial, cancellationToken);
         return result;
     }
 
     private async Task<HistoricalReadResult> ReadHistoryOperationAsync(PreviewSource initial, AdapterOperationDescriptor operation,
-        string quantity, DateTimeOffset startUtc, DateTimeOffset endUtc, int maximumSamples, CancellationToken cancellationToken)
+        string quantity, DateTimeOffset startUtc, DateTimeOffset endUtc, int maximumSamples, string? unit, CancellationToken cancellationToken)
     {
         var request = new HistoricalReadRequest(initial.Binding.ExternalId, quantity, startUtc.ToUniversalTime(),
-            endUtc.ToUniversalTime(), maximumSamples);
+            endUtc.ToUniversalTime(), maximumSamples, unit);
         HistoricalReadLimits.Validate(request);
         var result = await history.ReadAsync(initial.Connection, operation, request, cancellationToken);
         if (result.Quantity != request.Quantity || result.StartUtc != request.StartUtc || result.EndUtc != request.EndUtc ||
@@ -457,7 +457,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
                 }
                 else
                 {
-                    var trend = await ReadHistoryOperationAsync(initial, operation, operation.Quantity!, startUtc, endUtc, 1, cancellationToken);
+                    var trend = await ReadHistoryOperationAsync(initial, operation, operation.Quantity!, startUtc, endUtc, 1, null, cancellationToken);
                     found.Add(trend.Samples.Count > 0
                         ? new(trend.Quantity, trend.Samples[0].Unit, "Observed")
                         : new(trend.Quantity, null, "NoSamples"));

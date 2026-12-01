@@ -16,6 +16,11 @@ internal static class HistoryChecks
         Check(result.Truncated && result.Samples.Count == 2 && result.Samples.All(sample => sample.Quality == "Uncertain") &&
             result.Source.StartsWith("cygnet-simulated", StringComparison.Ordinal) && result.Samples[0].TimestampUtc == start,
             "Simulated history lost timestamps, reliability or truncation.");
+        var casing = await provider.ReadHistoryAsync(new("SITE.UIS::WELL_001", "CasingPressure", start, start.AddHours(1), 3, "kPa"));
+        var casingPsi = await provider.ReadHistoryAsync(new("SITE.UIS::WELL_001", "CasingPressure", start, start.AddHours(1), 3));
+        Check(casing.Samples.Count == 3 && casing.Samples.All(sample => sample.Unit == "kPa") &&
+            Math.Abs(casing.Samples[0].Value!.Value - casingPsi.Samples[0].Value!.Value * 6.894757m) < 0.001m && casingPsi.Samples[0].Unit == "psi",
+            "A requested history unit must convert every sample; none leaves the unit as read.");
         foreach (var (bad, code) in new[] {
             (request with { AssetExternalId = "OTHER.UIS::WELL_005" }, "CYGNET_FACILITY_INVALID"),
             (request with { Quantity = "un-mapped" }, "CYGNET_QUANTITY_UNSUPPORTED") })

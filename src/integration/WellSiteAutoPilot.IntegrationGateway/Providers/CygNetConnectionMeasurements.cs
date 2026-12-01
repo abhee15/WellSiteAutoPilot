@@ -34,7 +34,7 @@ public sealed class CygNetConnectionMeasurements(ICygNetClient client)
                 "The saved CygNet connection is not valid.");
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         budget.CancelAfter(CygNetAdapter.ReadTimeout(client, "current." + request.Quantity.ToLowerInvariant()));
-        try { return await new CygNetConnectionDataProvider(client, connection).GetCurrentAsync(request.ExternalId, request.Quantity, budget.Token); }
+        try { return await new CygNetConnectionDataProvider(client, connection).GetCurrentAsync(request.ExternalId, request.Quantity, request.Unit, budget.Token); }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             throw new WellSiteAutoPilotException("CYGNET_READ_TIMEOUT", FailureKind.DependencyTimeout, "CygNet did not return the value in time.", retryable: true);

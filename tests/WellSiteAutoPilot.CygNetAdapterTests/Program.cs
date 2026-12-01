@@ -158,6 +158,11 @@ Expect(fillage.Value == 82.5m && fillage.Unit == "%" && fillage.Quality == "Good
 foreach (var quantity in new[] { "PumpFillage", "CasingPressure", "TubingPressure", "MotorAmps", "RodLoad" })
     Expect((await CygNetAdapter.ReadCurrentAsync(sim, connection, tag, quantity)).Value is not null, "every stub-served quantity reads: " + quantity);
 var stale = await CygNetAdapter.ReadCurrentAsync(sim, connection, "CYG_DEMO.UIS::WELL_005", "PumpFillage");
+var inKpa = await CygNetAdapter.ReadCurrentAsync(sim, connection, tag, "CasingPressure", "kPa");
+var inPsi = await CygNetAdapter.ReadCurrentAsync(sim, connection, tag, "CasingPressure", "psi");
+Expect(inKpa.Unit == "kPa" && Math.Abs(inKpa.Value!.Value - inPsi.Value!.Value * 6.894757m) < 0.001m && inPsi.Unit == "psi" &&
+       (await CygNetAdapter.ReadCurrentAsync(sim, connection, tag, "CasingPressure")).Unit == "psi", "a requested unit converts; none leaves the unit as read");
+await ExpectCode("CYGNET_UNIT_MISMATCH", () => CygNetAdapter.ReadCurrentAsync(sim, connection, tag, "CasingPressure", "bbl/d"));
 Expect(stale.Quality == "Uncertain" && stale.TimestampUtc == clock.GetUtcNow().AddSeconds(-600), "stale uncertain read keeps its quality and time");
 await ExpectCode("CYGNET_QUANTITY_UNSUPPORTED", () => CygNetAdapter.ReadCurrentAsync(sim, connection, tag, "Surface-Cards"));
 await ExpectCode("CYGNET_POINT_NOT_FOUND", () => CygNetAdapter.ReadCurrentAsync(sim, connection, tag, "SurfaceCards"));

@@ -28,7 +28,7 @@ public sealed class CygNetHistoricalDataProvider(ICygNetClient client, CygNetCon
                 throw Failure("CYGNET_HISTORY_INVALID");
             if (JsonSerializer.SerializeToUtf8Bytes(result).Length > MeasurementPayloadLimits.MaximumReplyBytes)
                 throw Failure("CYGNET_PAYLOAD_TOO_LARGE");
-            return result;
+            return CygNetUnits.InUnit(result, request.Unit);
         }
         catch (CygNetReadException error) { throw Failure(error.Code); }
         catch (CygNetUnavailableException) { throw Failure("CYGNET_UNAVAILABLE"); }

@@ -1,4 +1,5 @@
 using WellSiteAutoPilot.Failures;
+using WellSiteAutoPilot.Integration.Contracts.Providers;
 
 namespace WellSiteAutoPilot.Integration.CygNet.Adapter;
 
@@ -83,6 +84,21 @@ public static class CygNetUnits
                 "The CygNet point's engineering unit differs from the unit configured for this quantity.");
         var scale = from.Factor / to.Factor;
         return new(configured, scale, (from.Offset - to.Offset) / to.Factor);
+    }
+
+    /// <summary>The value expressed in the unit a module asked for; unchanged when it asked for none.</summary>
+    public static EngineeringValue InUnit(EngineeringValue value, string? requestedUnit)
+    {
+        if (string.IsNullOrWhiteSpace(requestedUnit)) return value;
+        var conversion = Reconcile(requestedUnit, value.Unit);
+        return value with { Value = value.Value is { } number ? conversion.Scaled(number) : null, Unit = conversion.Unit };
+    }
+
+    /// <summary>The samples of a history result expressed in the unit a module asked for; unchanged when it asked for none.</summary>
+    public static HistoricalReadResult InUnit(HistoricalReadResult result, string? requestedUnit)
+    {
+        if (string.IsNullOrWhiteSpace(requestedUnit) || result.Samples.Count == 0) return result;
+        return result with { Samples = [.. result.Samples.Select(sample => InUnit(sample, requestedUnit))] };
     }
 }
 
