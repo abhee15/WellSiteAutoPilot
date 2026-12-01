@@ -153,8 +153,9 @@ public static class AdapterReadRules
     };
 
     /// <summary>
-    /// CygNet's own vocabulary of quantities a connection's point map can back with a point (UDC). It is deliberately not
-    /// ForeSite's catalogue: a quantity with no point is refused at read, and CygNet grows its own names as data groups are modelled.
+    /// The portable names a CygNet connection's point map can alias to a point (UDC), so a module written against these
+    /// readings runs on any facility the map covers. It is a suggestion and alias vocabulary, not a gate: any point name
+    /// can be read directly (<see cref="AdapterReadRule.ServesNamedPoint"/>), and CygNet grows its own names per deployment.
     /// </summary>
     public static readonly IReadOnlySet<string> CygNetQuantities = new HashSet<string>(StringComparer.Ordinal)
     {
