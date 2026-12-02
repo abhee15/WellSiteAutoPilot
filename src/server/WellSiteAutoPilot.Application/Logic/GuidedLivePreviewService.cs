@@ -405,6 +405,38 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
             startUtc!.Value, endUtc!.Value, subject, initial, adapter, cancellationToken);
     }
 
+    /// <summary>The quantity sources this asset's adapter can serve, by the same descriptor tests discovery applies.</summary>
+    public async Task<IReadOnlyList<string>> ListQuantitySourcesAsync(Guid draftId, int expectedRevision, Guid assetId,
+        AccessSubject subject, CancellationToken cancellationToken = default)
+    {
+        var draft = await drafts.GetAsync(draftId, subject, cancellationToken);
+        draft.RequireRevision(expectedRevision);
+        var initial = await ReadContextAsync(subject, assetId, cancellationToken);
+        await RequireMatchingAssetAsync(draft.Content.Manifest, initial, subject, cancellationToken);
+        if (draft.Content.Manifest.RequiredAdapterKey is { } requiredAdapter &&
+            !string.Equals(requiredAdapter, initial.Connection.AdapterKey, StringComparison.OrdinalIgnoreCase))
+            return [];
+
+        var adapter = (await adapters.ListAsync(cancellationToken)).SingleOrDefault(item => item.Key == initial.Connection.AdapterKey);
+        var operations = adapter?.ReadOperations().Where(item => item.ResourceKind == initial.Binding.ResourceKind).ToArray() ?? [];
+        bool Windowed(AdapterOperationDescriptor item) => item.Limits.MaximumWindowDays is not null && item.Limits.MaximumSamples is > 0;
+
+        var sources = new List<string>();
+        if (AdapterReadRule.FromDescriptor(adapter) is { } rule && rule.ResourceKind == initial.Binding.ResourceKind &&
+            rule.CurrentQuantities.SetEquals(ForeSiteSurveillanceCatalogue.Quantities))
+            sources.Add("Surveillance");
+        if (operations.Any(item => item.Key == ForeSiteDailyAverageContract.OperationKey &&
+                item.ContractVersion == ForeSiteDailyAverageContract.Version && Windowed(item)))
+            sources.Add("DailyAverages");
+        if (operations.Any(item => item.CapabilityId == AdapterReadRules.EngineeringHistoryCapability && item.Quantity is not null && Windowed(item)))
+            sources.Add("WellTrend");
+        if (WellTestOperation(adapter, initial) is not null)
+            sources.Add("WellTest");
+        if (PointCatalogOperation(adapter, initial) is not null)
+            sources.Add("Points");
+        return sources;
+    }
+
     private async Task<GuidedQuantityDiscovery> DiscoverWindowQuantitiesAsync(Guid draftId, int expectedRevision,
         Guid assetId, string capability, DateTimeOffset startUtc, DateTimeOffset endUtc, AccessSubject subject,
         PreviewSource initial, AdapterDescriptor? adapter, CancellationToken cancellationToken)
@@ -507,12 +539,20 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         return new(true, quantities, "ApplicabilityUnverified");
     }
 
+    private static AdapterOperationDescriptor? PointCatalogOperation(AdapterDescriptor? adapter, PreviewSource source) =>
+        adapter?.ReadOperations().SingleOrDefault(item =>
+            item.Key == AdapterPointCatalogContract.OperationKey && item.ContractVersion == AdapterPointCatalogContract.Version &&
+            item.ResourceKind == source.Binding.ResourceKind);
+
+    private static AdapterOperationDescriptor? WellTestOperation(AdapterDescriptor? adapter, PreviewSource source) =>
+        adapter?.ReadOperations().SingleOrDefault(item =>
+            item.Key == ForeSiteLatestWellTestContract.OperationKey && item.ContractVersion == ForeSiteLatestWellTestContract.Version &&
+            item.ResourceKind == source.Binding.ResourceKind);
+
     private async Task<GuidedQuantityDiscovery> DiscoverPointsAsync(PreviewSource initial, AdapterDescriptor? adapter,
         CancellationToken cancellationToken)
     {
-        var operation = adapter?.ReadOperations().SingleOrDefault(item =>
-            item.Key == AdapterPointCatalogContract.OperationKey && item.ContractVersion == AdapterPointCatalogContract.Version &&
-            item.ResourceKind == initial.Binding.ResourceKind);
+        var operation = PointCatalogOperation(adapter, initial);
         if (operation is null)
             return new(false, []);
 
@@ -534,9 +574,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
     private async Task<GuidedQuantityDiscovery> DiscoverWellTestAsync(PreviewSource initial, AdapterDescriptor? adapter,
         CancellationToken cancellationToken)
     {
-        var operation = adapter?.ReadOperations().SingleOrDefault(item =>
-            item.Key == ForeSiteLatestWellTestContract.OperationKey && item.ContractVersion == ForeSiteLatestWellTestContract.Version &&
-            item.ResourceKind == initial.Binding.ResourceKind);
+        var operation = WellTestOperation(adapter, initial);
         if (operation is null)
             return new(false, []);
 

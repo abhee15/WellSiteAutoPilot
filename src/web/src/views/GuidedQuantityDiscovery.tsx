@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { discoverGuidedModuleQuantities } from '../api/generated/v1/sdk.gen';
+import { discoverGuidedModuleQuantities, listGuidedModuleQuantitySources } from '../api/generated/v1/sdk.gen';
 import type { GuidedQuantityDiscoveryResponse } from '../api/generated/v1/types.gen';
 import { ActionButton } from '../components/ActionButton';
 import { SelectField, TextField } from '../components/FormFields';
@@ -74,6 +74,25 @@ export function GuidedQuantityDiscovery({
   const [quantity, setQuantity] = useState('');
   const [result, setResult] = useState<Discovery | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // Nothing is offered until the adapter says which sources it serves; a failed lookup offers all, and discovery still reports what is unsupported.
+  const [offered, setOffered] = useState<readonly string[] | null>(null);
+  const available = sources.filter((source) => offered?.includes(source.key));
+
+  useEffect(() => {
+    const controller = new AbortController();
+    listGuidedModuleQuantitySources({
+      path: { id: draftId },
+      body: { expectedRevision: revision, assetId },
+      signal: controller.signal,
+    })
+      .then(({ data }) => {
+        if (!controller.signal.aborted) setOffered(data?.sources ?? sources.map((source) => source.key));
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setOffered(sources.map((source) => source.key));
+      });
+    return () => controller.abort();
+  }, [assetId, draftId, revision]);
   const hasSiteWindow = capability === 'WellTrend' && anchor === 'site';
   const ready = Boolean(capability) && (!hasSiteWindow || Boolean(endLocal && timeZoneId.trim()));
 
@@ -155,7 +174,7 @@ export function GuidedQuantityDiscovery({
           }}
         >
           <option value="">{t('guided.chooseQuantitySource')}</option>
-          {sources.map((source) => (
+          {available.map((source) => (
             <option key={source.key} value={source.key}>
               {t(source.label)}
             </option>
@@ -253,6 +272,7 @@ export function GuidedQuantityDiscovery({
           ))}
       </div>
       <div aria-live="polite">
+        {offered && !available.length && <Notice>{t('guided.noQuantitySources')}</Notice>}
         {ready && !result && <Notice>{t('guided.quantityDiscoveryLoading')}</Notice>}
         {selected && !canPreview && <Notice>{t('guided.trendRequiresDraftInput')}</Notice>}
         {result?.kind === 'error' && (

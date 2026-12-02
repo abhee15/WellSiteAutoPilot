@@ -84,6 +84,10 @@ public sealed record GuidedHistorySampleResponse(decimal Value, string Unit, Dat
 public sealed record GuidedQuantityDiscoveryRequest(int ExpectedRevision, Guid AssetId, string Capability,
     DateTimeOffset? StartUtc = null, DateTimeOffset? EndUtc = null, GuidedSiteHistoryWindowRequest? SiteWindow = null);
 
+public sealed record GuidedQuantitySourcesRequest(int ExpectedRevision, Guid AssetId);
+
+public sealed record GuidedQuantitySourcesResponse(IReadOnlyList<string> Sources);
+
 public sealed record GuidedQuantityDiscoveryResponse(bool Supported, IReadOnlyList<GuidedDiscoveredQuantityResponse> Quantities,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EvidenceStatus,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GuidedReportedWellTestResponse? WellTest);

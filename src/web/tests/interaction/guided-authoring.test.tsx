@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, expect, it, vi } from 'vitest';
 import { ModuleAuthoringWorkspace, ModuleReview } from '../../src/views/GuidedAuthoringPage';
 import { GuidedLivePreview } from '../../src/views/GuidedLivePreview';
+import { GuidedQuantityDiscovery } from '../../src/views/GuidedQuantityDiscovery';
 import { EditorView } from '@codemirror/view';
 import { addRule, emptyRules, serializeRules, updateRule } from '../../src/views/rulesModel';
 import {
@@ -14,6 +15,7 @@ import {
   getGuidedModuleSubmission,
   listGuidedModuleDrafts,
   listGuidedModuleProviders,
+  listGuidedModuleQuantitySources,
   listLogicModules,
   listPendingGuidedModuleSubmissions,
   previewGuidedModuleInputHistory,
@@ -35,6 +37,9 @@ vi.mock('../../src/api/generated/v1/sdk.gen', () => ({
   listConnectionAdapters: vi.fn().mockResolvedValue({ data: [] }),
   listGuidedModuleDrafts: vi.fn(),
   listGuidedModuleProviders: vi.fn(),
+  listGuidedModuleQuantitySources: vi.fn().mockResolvedValue({
+    data: { sources: ['Surveillance', 'DailyAverages', 'WellTrend', 'WellTest', 'Points'] },
+  }),
   listGuidedModuleSamples: vi.fn().mockResolvedValue({ data: [] }),
   listLogicModules: vi.fn(),
   listPendingGuidedModuleSubmissions: vi.fn(),
@@ -52,6 +57,28 @@ async function atHash(hash: string, check: () => Promise<void> | void) {
     window.history.replaceState(null, '', window.location.pathname);
   }
 }
+
+it('offers only the quantity sources the connection serves', async () => {
+  vi.mocked(listGuidedModuleQuantitySources).mockResolvedValueOnce({
+    data: { sources: ['WellTrend', 'Points'] },
+  } as never);
+  render(
+    <GuidedQuantityDiscovery
+      draftId="d"
+      revision={1}
+      assetId="a"
+      inputs={[]}
+      busy={false}
+      onHistory={() => {}}
+      onDaily={() => {}}
+      onChange={() => {}}
+    />,
+  );
+  await screen.findByRole('option', { name: 'Point catalog' });
+  expect(screen.getByRole('option', { name: 'Well trend' })).toBeTruthy();
+  expect(screen.queryByRole('option', { name: 'Daily averages' })).toBeNull();
+  expect(screen.queryByRole('option', { name: 'Well test' })).toBeNull();
+});
 
 it('shows an author only the modules list and a link to the new flow, never the legacy editor', async () => {
   vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
@@ -413,6 +440,7 @@ it('previews a saved revision with an imported well', async () => {
     expect(screen.getByText('PumpFillage · Meets requirement')).toBeTruthy();
     const discover = vi.mocked(discoverGuidedModuleQuantities);
     const source = screen.getByLabelText('Quantity source');
+    await screen.findByRole('option', { name: 'Point catalog' });
     const trendCatalog = {
       supported: true,
       quantities: [

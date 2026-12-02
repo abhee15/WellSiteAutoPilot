@@ -1880,6 +1880,7 @@ export const englishMessages = {
   'guided.discoverQuantityAction': 'Retry',
   'guided.quantityWindow': 'Search window',
   'guided.quantityUnsupported': 'This source has no registered read for the selected asset or search window.',
+  'guided.noQuantitySources': 'This asset’s connection offers no quantity sources to explore.',
   'guided.quantityDiscoveryFailed': 'Could not discover available quantities for this asset.',
   'guided.quantityObserved': 'Observed in this window',
   'guided.quantityNoSamples': 'No samples in this window',
