@@ -1,5 +1,4 @@
 using WellSiteAutoPilot.Failures;
-using WellSiteAutoPilot.Integration.Contracts.Providers;
 
 namespace WellSiteAutoPilot.Integration.CygNet.Adapter;
 
@@ -15,6 +14,16 @@ public static class CygNetFreshness
 {
     public const int FacilitiesSampled = 3;
     public static readonly TimeSpan Budget = TimeSpan.FromSeconds(4);
+
+    /// <summary>
+    /// The readings a connection backs with a point without any mapping: the same four the provider defaults (PumpFillage,
+    /// CasingPressure, TubingPressure, RodLoad). Any other quantity is a point name the module chose, checked when it is bound.
+    /// </summary>
+    private static readonly string[] DefaultMapped = ["CasingPressure", "PumpFillage", "RodLoad", "TubingPressure"];
+
+    /// <summary>What the connection itself claims to read: its default points and every point it maps explicitly.</summary>
+    public static IReadOnlyList<string> Claimed(CygNetConnection connection) =>
+        [.. DefaultMapped.Concat(connection.PointMap?.Keys ?? []).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
 
     /// <summary>Evenly spaced picks so the sample is not just the first few ids.</summary>
     public static IReadOnlyList<CygNetFacilityTag> Pick(IReadOnlyList<CygNetFacilityTag> ids, int count = FacilitiesSampled)
@@ -34,9 +43,9 @@ public static class CygNetFreshness
         var ages = new Dictionary<string, List<TimeSpan>>(StringComparer.Ordinal);
         var missing = new Dictionary<string, int>(StringComparer.Ordinal);
         var empty = new Dictionary<string, int>(StringComparer.Ordinal);
-        var unmapped = new HashSet<string>(StringComparer.Ordinal);
         var sampled = 0;
-        foreach (var quantity in AdapterReadRules.CygNetQuantities.Order(StringComparer.Ordinal))
+        var claimed = Claimed(connection);
+        foreach (var quantity in claimed)
         {
             foreach (var id in facilityIds)
             {
@@ -48,7 +57,7 @@ public static class CygNetFreshness
                 }
                 catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
                 {
-                    return Build(ages, missing, empty, unmapped, facilityIds.Count, sampled, partial: true);
+                    return Build(claimed, ages, missing, empty, facilityIds.Count, sampled, partial: true);
                 }
                 catch (OperationCanceledException)
                 {
@@ -63,31 +72,24 @@ public static class CygNetFreshness
                         WellSiteAutoPilotException failure => failure.Code,
                         _ => "CYGNET_READ_FAILED"
                     };
-                    var bucket = code switch
-                    {
-                        "CYGNET_QUANTITY_UNSUPPORTED" => null,
-                        "CYGNET_POINT_NO_VALUE" => empty,
-                        _ => missing
-                    };
-                    if (bucket is null) unmapped.Add(quantity);
-                    else bucket[quantity] = bucket.GetValueOrDefault(quantity) + 1;
+                    var bucket = code == "CYGNET_POINT_NO_VALUE" ? empty : missing;
+                    bucket[quantity] = bucket.GetValueOrDefault(quantity) + 1;
                 }
             }
         }
-        return Build(ages, missing, empty, unmapped, facilityIds.Count, sampled, partial: false);
+        return Build(claimed, ages, missing, empty, facilityIds.Count, sampled, partial: false);
     }
 
     private static CygNetFreshnessReport? Build(
-        Dictionary<string, List<TimeSpan>> ages, Dictionary<string, int> missing, Dictionary<string, int> empty,
-        HashSet<string> unmapped, int facilities, int sampled, bool partial)
+        IReadOnlyList<string> claimed, Dictionary<string, List<TimeSpan>> ages, Dictionary<string, int> missing,
+        Dictionary<string, int> empty, int facilities, int sampled, bool partial)
     {
         if (sampled == 0) return null;
         var parts = new List<string>();
         var broken = new List<string>();
         TimeSpan? oldest = null;
-        foreach (var quantity in AdapterReadRules.CygNetQuantities.Order(StringComparer.Ordinal))
+        foreach (var quantity in claimed)
         {
-            if (unmapped.Contains(quantity)) continue;
             var notes = new List<string>();
             if (ages.TryGetValue(quantity, out var list) && list.Count > 0)
             {
@@ -106,7 +108,6 @@ public static class CygNetFreshness
             }
             if (notes.Count > 0) parts.Add($"{quantity} {string.Join(", ", notes)}");
         }
-        if (unmapped.Count > 0) parts.Add($"{unmapped.Count} other quantities have no point mapped");
         var summary = $"Sampled {facilities} facility(ies): " + string.Join("; ", parts) + "." + (partial ? " (Sampling stopped at its time limit.)" : "");
         if (oldest is { } age && age > TimeSpan.FromHours(1))
             summary += $" Some data is old. A module's maximum data age must be at least {(long)Math.Ceiling(age.TotalSeconds)} seconds " +
