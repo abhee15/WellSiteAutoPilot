@@ -272,11 +272,12 @@ var wrongMap = connection with { PointMap = new Dictionary<string, CygNetPointMa
 var mapCheck = await CygNetAdapter.CheckAsync(new MissingPointClient(sim, "MotorAmps"), wrongMap, Account, clock, null, CancellationToken.None);
 Expect(mapCheck.Outcome == AdapterTestOutcomes.NeedsAttention && mapCheck.Message.Contains("point mapping names points that were not found", StringComparison.Ordinal) &&
        mapCheck.Message.Contains("MotorAmps", StringComparison.Ordinal), "a mapped point that exists nowhere needs attention: " + mapCheck.Message);
-var defaultGap = await CygNetAdapter.CheckAsync(new MissingPointClient(sim, "MotorAmps"), connection, Account, clock, null, CancellationToken.None);
-Expect(defaultGap.Outcome == AdapterTestOutcomes.Healthy && defaultGap.Message.Contains("MotorAmps point not found", StringComparison.Ordinal),
+var defaultGap = await CygNetAdapter.CheckAsync(new MissingPointClient(sim, "CasingPressure"), connection, Account, clock, null, CancellationToken.None);
+Expect(defaultGap.Outcome == AdapterTestOutcomes.Healthy && defaultGap.Message.Contains("CasingPressure point not found", StringComparison.Ordinal),
     "a default point missing on the sample is reported but not an error");
-var unmappedCheck = await CygNetAdapter.CheckAsync(new UnmappedClient(sim, "MotorAmps"), connection, Account, clock, null, CancellationToken.None);
-Expect(unmappedCheck.Message.Contains("other quantities have no point mapped", StringComparison.Ordinal), "unmapped quantities are summarised: " + unmappedCheck.Message);
+var notClaimed = await CygNetAdapter.CheckAsync(new MissingPointClient(sim, "MotorAmps"), connection, Account, clock, null, CancellationToken.None);
+Expect(notClaimed.Outcome == AdapterTestOutcomes.Healthy && !notClaimed.Message.Contains("MotorAmps", StringComparison.Ordinal),
+    "a point the connection does not claim is not sampled, so it cannot read as broken: " + notClaimed.Message);
 
 // (5) Bounded calls: a hung CygNet holds a few slots, then calls fail fast
 var gate = new CygNetCallGate(slots: 2);
@@ -367,17 +368,5 @@ sealed class MissingPointClient(ICygNetClient inner, string quantity) : ICygNetC
     public Task<EngineeringValue> ReadCurrentAsync(CygNetConnection connection, CygNetFacilityTag facility, string q, CancellationToken cancellationToken) =>
         q == quantity
             ? Task.FromException<EngineeringValue>(new CygNetReadException("CYGNET_POINT_NOT_FOUND", "No such point."))
-            : inner.ReadCurrentAsync(connection, facility, q, cancellationToken);
-}
-
-sealed class UnmappedClient(ICygNetClient inner, string quantity) : ICygNetClient
-{
-    public Task<IReadOnlyList<CygNetFacilityTag>> CheckAsync(CygNetConnection connection, CancellationToken cancellationToken) => inner.CheckAsync(connection, cancellationToken);
-
-    public Task<CygNetFacilityList> ListFacilitiesAsync(CygNetConnection connection, CancellationToken cancellationToken) => inner.ListFacilitiesAsync(connection, cancellationToken);
-
-    public Task<EngineeringValue> ReadCurrentAsync(CygNetConnection connection, CygNetFacilityTag facility, string q, CancellationToken cancellationToken) =>
-        q == quantity
-            ? Task.FromException<EngineeringValue>(new CygNetReadException("CYGNET_QUANTITY_UNSUPPORTED", "Not mapped."))
             : inner.ReadCurrentAsync(connection, facility, q, cancellationToken);
 }
