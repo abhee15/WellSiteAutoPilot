@@ -54,7 +54,7 @@ it('retains explicit wells across eleven pages and a filter, then reviews their 
   await waitFor(() => expect(api.previewImport).toHaveBeenCalledOnce());
   expect(vi.mocked(api.previewImport).mock.calls[0].slice(1)).toEqual([['assetName', 'wellType', 'deviceType'],
     { snapshotId, query: '', facets: {}, objects: [{ kind: 'foresite.well', externalId: '1' }, { kind: 'foresite.well', externalId: '1101' }] }]);
-}, 15000);
+    });
 it('names what a system finds in its own words', async () => {
   render(<Workflow system={{ ...adapter, assetNoun: { singular: 'facility', plural: 'facilities' } }} />);
   expect(screen.getByText('Discovered facilities')).toBeTruthy();
@@ -224,4 +224,4 @@ it('shows the first 400 preview groups in reading order, even when React renders
   expect(review.querySelectorAll('.connection-tree li')).toHaveLength(400);
   expect(within(review).getByText('Next')).toBeTruthy();
   expect(within(review).queryByText('Beyond')).toBeNull();
-}, 15000);
+});
