@@ -184,9 +184,11 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
     private async Task<GuidedInputCompatibility> CheckCurrentInputAsync(PreviewSource source, LogicDataRequirement input,
         CancellationToken cancellationToken)
     {
+        DateTimeOffset? observedAt = null;
         try
         {
             var value = await ReadInputAsync(source, input, clock.GetUtcNow(), cancellationToken);
+            observedAt = value.TimestampUtc;
             var structuredInput = input.RequiredCapability == AdapterReadRules.StructuredCurrentCapability;
             if ((value.StructuredValue is not null) != structuredInput)
                 return new(input.Id, input.Quantity, "Rejected", "EXECUTION_INPUT_SHAPE_UNSUPPORTED");
@@ -209,7 +211,10 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
                 _ when exception.Kind == FailureKind.Validation => "Rejected",
                 _ => "Unavailable"
             };
-            return new(input.Id, input.Quantity, status, exception.Code);
+            return exception.Code == "EXECUTION_INPUT_STALE" && observedAt is { } at
+                ? new(input.Id, input.Quantity, status, exception.Code,
+                    (long)(clock.GetUtcNow() - at).TotalSeconds, input.MaximumAgeSeconds)
+                : new(input.Id, input.Quantity, status, exception.Code);
         }
     }
 
@@ -726,7 +731,8 @@ public sealed record GuidedReportedWellTest(DateTimeOffset? SampleDate, DateTime
     string? Status, string? Classification, string? Validation);
 public sealed record GuidedDiscoveredQuantity(string Quantity, string? Unit, string Status);
 
-public sealed record GuidedInputCompatibility(string InputId, string Quantity, string Status, string? ReasonCode);
+public sealed record GuidedInputCompatibility(string InputId, string Quantity, string Status, string? ReasonCode,
+    long? AgeSeconds = null, int? MaximumAgeSeconds = null);
 
 public sealed record GuidedRulesLivePreview(Rules.RulesRunResult? Result, string? FailureCode, IReadOnlyList<GuidedLiveReading> Readings);
 public sealed record GuidedLivePreview(DeclarativeThresholdEvidence Evidence, IReadOnlyList<GuidedLiveReading> Readings);

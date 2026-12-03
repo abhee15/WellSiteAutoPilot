@@ -1901,6 +1901,8 @@ export const englishMessages = {
   'guided.assetInputRejected': 'Reading did not meet requirements',
   'guided.assetInputUnavailable': 'Could not verify reading',
   'guided.assetInputExternal': 'External source, not read from this asset',
+  'guided.assetInputStale':
+    '(reading is {age} old; the module accepts {limit}. To accept it, allow at least {seconds} seconds.)',
   'guided.recheckAsset': 'Check again',
   'guided.liveAsOf': 'Data as of {time}, {well}',
   'guided.saveScenario': 'Save as test scenario',

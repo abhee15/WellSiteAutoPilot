@@ -315,6 +315,41 @@ it('says an asset without one active source cannot be checked, instead of a gene
   }
 });
 
+it('states how old a stale reading is, the limit, and the smallest allowance that would accept it', async () => {
+  vi.mocked(checkGuidedModuleAssetCompatibility).mockResolvedValue({
+    data: {
+      inputs: [
+        {
+          inputId: 'in1',
+          quantity: 'PumpFillage',
+          status: 'Rejected',
+          reasonCode: 'EXECUTION_INPUT_STALE',
+          ageSeconds: 94608000,
+          maximumAgeSeconds: 900,
+        },
+      ],
+    },
+  } as never);
+  const fetch = vi.fn(
+    async () =>
+      new Response(
+        JSON.stringify([{ id: 'asset-9', name: 'Demo well', isActive: true, ownerConnectionId: 'source', path: [] }]),
+      ),
+  );
+  vi.stubGlobal('fetch', fetch);
+  try {
+    render(<GuidedLivePreview draftId="draft-stale" revision={1} inputs={[]} onSaveScenario={() => {}} />);
+    fireEvent.change(screen.getByLabelText('Asset name or ID'), { target: { value: 'demo' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Find assets' }));
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Asset' }), { target: { value: 'asset-9' } });
+    expect(
+      await screen.findByText(/reading is 3 years old; the module accepts 15 minutes.*at least 94608000 seconds/),
+    ).toBeTruthy();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it('states the preview is read-only and saves a live run as a scenario with the observed outcome', async () => {
   const fetch = vi.fn(
     async () =>

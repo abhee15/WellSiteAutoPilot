@@ -1520,7 +1520,7 @@ v1.MapPost("/guided-module-drafts/{id:guid}/asset-compatibility",
         var inputs = await preview.CheckCompatibilityAsync(id, request.ExpectedRevision, request.AssetId,
             access.Subject, cancellationToken);
         return new GuidedAssetCompatibilityResponse(inputs.Select(item => new GuidedInputCompatibilityResponse(
-            item.InputId, item.Quantity, item.Status, item.ReasonCode)).ToArray());
+            item.InputId, item.Quantity, item.Status, item.ReasonCode, item.AgeSeconds, item.MaximumAgeSeconds)).ToArray());
     })
     .WithName("CheckGuidedModuleAssetCompatibility").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
     .Produces<GuidedAssetCompatibilityResponse>();

@@ -17,7 +17,7 @@ import { ActionButton } from '../components/ActionButton';
 import { SelectField, TextField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
 import { CollapsibleSection } from '../components/Section';
-import { formatTimestamp } from '../format';
+import { formatAge, formatTimestamp } from '../format';
 import { t } from '../localization';
 import { outcomeLabel } from '../words';
 import { historySummary } from './executionDetail';
@@ -367,6 +367,16 @@ export function GuidedLivePreview({
                   {input.quantity} · {t(label)}
                   {input.status !== 'Satisfied' && input.status !== 'External' && input.reasonCode && (
                     <> · {outcomeLabel(input.reasonCode).text}</>
+                  )}
+                  {input.reasonCode === 'EXECUTION_INPUT_STALE' && input.ageSeconds != null && (
+                    <>
+                      {' '}
+                      {t('guided.assetInputStale', {
+                        age: formatAge(input.ageSeconds),
+                        limit: input.maximumAgeSeconds ? formatAge(input.maximumAgeSeconds) : '',
+                        seconds: String(input.ageSeconds),
+                      })}
+                    </>
                   )}
                 </li>
               );
