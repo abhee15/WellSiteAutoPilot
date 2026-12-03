@@ -1,12 +1,10 @@
 import { useSyncExternalStore } from 'react';
 
-export const themeChoices = ['light', 'dark', 'contrast', 'system'] as const;
+export const themeChoices = ['light', 'dark', 'contrast'] as const;
 export type ThemeChoice = (typeof themeChoices)[number];
-export type Theme = Exclude<ThemeChoice, 'system'>;
 
 // public/theme-init.js reads the same key before the app loads.
 const STORAGE_KEY = 'wsa.theme.v1';
-const systemQueries = ['(prefers-contrast: more)', '(prefers-color-scheme: dark)'] as const;
 
 const listeners = new Set<() => void>();
 /** Kept in memory too, so a choice still works for this visit when the browser refuses to store it. */
@@ -31,15 +29,8 @@ function matches(query: string): boolean {
   return typeof window.matchMedia === 'function' && window.matchMedia(query).matches;
 }
 
-export function resolveTheme(choice: ThemeChoice): Theme {
-  if (choice !== 'system') return choice;
-  const [moreContrast, dark] = systemQueries;
-  if (matches(moreContrast)) return 'contrast';
-  return matches(dark) ? 'dark' : 'light';
-}
-
 function apply() {
-  document.documentElement.dataset.theme = resolveTheme(readThemeChoice());
+  document.documentElement.dataset.theme = readThemeChoice();
   listeners.forEach((listener) => listener());
 }
 
@@ -53,10 +44,8 @@ export function chooseTheme(choice: ThemeChoice) {
   apply();
 }
 
-/** Applies the saved theme and follows changes from the operating system and from other tabs. Returns a stop. */
+/** Applies the saved theme and follows changes made in other tabs. Returns a stop. */
 export function startThemeSync(): () => void {
-  const queries = typeof window.matchMedia === 'function' ? systemQueries.map((query) => window.matchMedia(query)) : [];
-  queries.forEach((query) => query.addEventListener('change', apply));
   const onStorage = (event: StorageEvent) => {
     // A null key means the whole store was cleared.
     if (event.key === STORAGE_KEY || event.key === null) apply();
@@ -64,7 +53,6 @@ export function startThemeSync(): () => void {
   window.addEventListener('storage', onStorage);
   apply();
   return () => {
-    queries.forEach((query) => query.removeEventListener('change', apply));
     window.removeEventListener('storage', onStorage);
   };
 }
@@ -81,12 +69,8 @@ export function useThemeChoice(): ThemeChoice {
 }
 
 /** The theme on screen, for the few things (such as a canvas) that must redraw when it changes. */
-export function useTheme(): Theme {
-  return useSyncExternalStore(
-    subscribe,
-    () => resolveTheme(readThemeChoice()),
-    () => 'light',
-  );
+export function useTheme(): ThemeChoice {
+  return useSyncExternalStore(subscribe, readThemeChoice, () => 'light');
 }
 
 const forcedColorsQuery = '(forced-colors: active)';

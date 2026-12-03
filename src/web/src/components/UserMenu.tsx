@@ -24,7 +24,6 @@ export function UserMenu({
     light: t('theme.light'),
     dark: t('theme.dark'),
     contrast: t('theme.contrast'),
-    system: t('theme.system'),
   };
   const menu = useRef<HTMLDetailsElement>(null);
   // Standard disclosure behaviour: Escape closes and returns focus to the button, and so does
@@ -73,7 +72,7 @@ export function UserMenu({
         )}
         <RadioGroup
           label={t('theme.label')}
-          helper={t(forcedColors ? 'theme.forcedColors' : 'theme.help')}
+          helper={forcedColors ? t('theme.forcedColors') : undefined}
           value={themeChoice}
           options={themeChoices.map((value) => ({ value, label: themeNames[value] }))}
           onChange={(value) => chooseTheme(value as ThemeChoice)}
