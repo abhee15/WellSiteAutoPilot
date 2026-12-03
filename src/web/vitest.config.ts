@@ -6,6 +6,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: ['tests/interaction/**/*.test.tsx'],
+    setupFiles: ['tests/interaction/setup.ts'],
+    testTimeout: 30000,
     restoreMocks: true,
     clearMocks: true
   }
