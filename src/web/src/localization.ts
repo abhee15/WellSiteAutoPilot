@@ -1807,6 +1807,7 @@ export const englishMessages = {
   'flow.startModule': 'New module',
   'flow.samplesTitle': 'Start from a sample',
   'flow.samplesHint': 'Open a working example and change it to fit your wells. Using a sample makes your own copy.',
+  'flow.sampleMore': 'What it shows and what it cannot do yet',
   'flow.sampleColShows': 'What it shows',
   'flow.sampleColLimits': 'Cannot do yet',
   'flow.useSample': 'Use this sample',

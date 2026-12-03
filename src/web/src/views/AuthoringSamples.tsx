@@ -3,7 +3,7 @@ import { listGuidedModuleSamples, startGuidedModuleSample } from '../api/generat
 import type { GuidedModuleSampleResponse } from '../api/generated/v1';
 import { ActionButton } from '../components/ActionButton';
 import { Notice } from '../components/Notice';
-import { Section } from '../components/Section';
+import { CollapsibleSection, Section } from '../components/Section';
 import { t } from '../localization';
 import { hashFor } from '../routing';
 import './authoringSamples.css';
@@ -57,38 +57,42 @@ export function AuthoringSamples({ providerName }: { providerName: (adapterKey: 
 
   if (samples.length === 0) return null;
   return (
-    <Section title={t('flow.samplesTitle')} hint={t('flow.samplesHint')}>
-      {failed && <Notice tone="error">{t('flow.sampleStartFailed')}</Notice>}
-      <ul className="authoring-sample-grid" aria-label={t('flow.samplesTitle')}>
-        {samples.map((sample) => (
-          <li key={sample.id} className="authoring-sample-card">
-            <header className="authoring-sample-head">
-              <h3 className="authoring-sample-title">{sample.title}</h3>
-              <span className="authoring-sample-provider">{providerName(sample.adapterKey ?? undefined)}</span>
-            </header>
-            <p className="authoring-sample-summary">{sample.summary}</p>
-            <div className="authoring-sample-columns">
-              <div>
-                <h4 className="authoring-sample-label">{t('flow.sampleColShows')}</h4>
-                {items(sample.showcases)}
-              </div>
-              <div>
-                <h4 className="authoring-sample-label">{t('flow.sampleColLimits')}</h4>
-                {items(sample.limitations)}
-              </div>
-            </div>
-            <div className="authoring-sample-actions">
-              <ActionButton
-                label={t('flow.useSample')}
-                aria-label={t('flow.useSampleNamed', { name: sample.title ?? '' })}
-                variant="primary"
-                disabled={startingId !== null}
-                onClick={() => void start(sample)}
-              />
-            </div>
-          </li>
-        ))}
-      </ul>
-    </Section>
+    <div className="authoring-samples">
+      <Section title={t('flow.samplesTitle')} hint={t('flow.samplesHint')}>
+        {failed && <Notice tone="error">{t('flow.sampleStartFailed')}</Notice>}
+        <ul className="authoring-sample-grid" aria-label={t('flow.samplesTitle')}>
+          {samples.map((sample) => (
+            <li key={sample.id} className="authoring-sample-card">
+              <header className="authoring-sample-head">
+                <div className="authoring-sample-id">
+                  <h3 className="authoring-sample-title">{sample.title}</h3>
+                  <span className="authoring-sample-provider">{providerName(sample.adapterKey ?? undefined)}</span>
+                </div>
+                <ActionButton
+                  label={t('flow.useSample')}
+                  aria-label={t('flow.useSampleNamed', { name: sample.title ?? '' })}
+                  variant="primary"
+                  disabled={startingId !== null}
+                  onClick={() => void start(sample)}
+                />
+              </header>
+              <p className="authoring-sample-summary">{sample.summary}</p>
+              <CollapsibleSection title={t('flow.sampleMore')}>
+                <div className="authoring-sample-columns">
+                  <div>
+                    <h4 className="authoring-sample-label">{t('flow.sampleColShows')}</h4>
+                    {items(sample.showcases)}
+                  </div>
+                  <div>
+                    <h4 className="authoring-sample-label">{t('flow.sampleColLimits')}</h4>
+                    {items(sample.limitations)}
+                  </div>
+                </div>
+              </CollapsibleSection>
+            </li>
+          ))}
+        </ul>
+      </Section>
+    </div>
   );
 }
