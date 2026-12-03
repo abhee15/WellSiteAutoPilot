@@ -75,6 +75,17 @@ label.split-note { display: flex; align-items: center; gap: var(--space-8); }
   /* Written as children of .split-panes so it outranks `.panel { overflow: hidden }`, which loads later and would
      otherwise cancel the scrolling on every pane that is also a panel. */
   .split-panes > .split-browse, .split-panes > .split-selected { position: relative; min-height: 0; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+  /* A native scrollbar is square and would paint over the pane's rounded border corners, so the track stops short of them. */
+  .split-panes > .split-browse::-webkit-scrollbar, .split-panes > .split-selected::-webkit-scrollbar { width: var(--space-16); }
+  .split-panes > .split-browse::-webkit-scrollbar-track, .split-panes > .split-selected::-webkit-scrollbar-track {
+    margin-block: var(--radius-8);
+    background: transparent;
+  }
+  .split-panes > .split-browse::-webkit-scrollbar-thumb, .split-panes > .split-selected::-webkit-scrollbar-thumb {
+    background: var(--color-text-subtle) content-box;
+    border: var(--space-4) solid transparent;
+    border-radius: var(--radius-8);
+  }
 }
 /* Uploading a package sits in the browse pane like the filters: a quiet disclosure with the same gutters. */
 .module-upload { padding: var(--space-8) 0 0; }
