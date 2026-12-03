@@ -33,6 +33,7 @@ EXPECTED_ENDPOINTS: dict[tuple[str, str], tuple[str, str | None]] = {
     ("POST", "/guided-module-drafts/{id:guid}/rules-diagnostics"): ("ValidateGuidedModuleRules", "GuidedDraftManage"),
     ("POST", "/guided-module-drafts/{id:guid}/rules-live-preview"): ("PreviewGuidedModuleRulesWithLiveInputs", "GuidedDraftManage"),
     ("POST", "/guided-module-drafts/{id:guid}/history-preview"): ("PreviewGuidedModuleInputHistory", "GuidedDraftManage"),
+    ("POST", "/guided-module-drafts/{id:guid}/quantity-sources"): ("ListGuidedModuleQuantitySources", "GuidedDraftManage"),
     ("POST", "/guided-module-drafts/{id:guid}/quantity-discovery"): ("DiscoverGuidedModuleQuantities", "GuidedDraftManage"),
     ("POST", "/guided-module-drafts/{id:guid}/production-days-preview"): ("PreviewGuidedModuleProductionDays", "GuidedDraftManage"),
     ("POST", "/guided-module-drafts/{id:guid}/surface-cards-preview"): ("PreviewGuidedModuleSurfaceCards", "GuidedDraftManage"),

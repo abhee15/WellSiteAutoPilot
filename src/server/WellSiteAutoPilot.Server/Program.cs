@@ -1465,6 +1465,14 @@ v1.MapPost("/guided-module-drafts/{id:guid}/history-preview",
     .WithName("PreviewGuidedModuleInputHistory").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
     .Produces<GuidedHistoryPreviewResponse>();
 
+v1.MapPost("/guided-module-drafts/{id:guid}/quantity-sources",
+    async (Guid id, GuidedQuantitySourcesRequest request, GuidedLivePreviewService preview, RequestAccessContext access,
+        CancellationToken cancellationToken) =>
+        new GuidedQuantitySourcesResponse(
+            await preview.ListQuantitySourcesAsync(id, request.ExpectedRevision, request.AssetId, access.Subject, cancellationToken)))
+    .WithName("ListGuidedModuleQuantitySources").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
+    .Produces<GuidedQuantitySourcesResponse>();
+
 v1.MapPost("/guided-module-drafts/{id:guid}/quantity-discovery",
     async (Guid id, GuidedQuantityDiscoveryRequest request, GuidedLivePreviewService preview, RequestAccessContext access,
         CancellationToken cancellationToken) =>
