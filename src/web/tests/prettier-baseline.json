@@ -39,7 +39,6 @@
   "components/useNavCollapsed.ts",
   "components/useSplitPaneFocus.ts",
   "components/useSplitPaneViewport.ts",
-  "format.ts",
   "live/LiveUpdates.tsx",
   "live/changeSignal.ts",
   "main.tsx",
