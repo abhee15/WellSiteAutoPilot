@@ -1,5 +1,7 @@
-.authoring-samples {
-  margin-block-start: var(--space-24);
+.authoring-samples-hint {
+  margin: 0;
+  padding: var(--space-12) var(--space-panel-inline);
+  color: var(--color-text-subtle);
 }
 
 .authoring-sample-grid {
@@ -7,16 +9,14 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: var(--space-12);
 }
 
+/* The samples share the panel's frame: rows divided by a line, not boxes inside a box. */
 .authoring-sample-card {
   display: grid;
   gap: var(--space-12);
-  padding: var(--space-16) var(--space-18);
-  border: var(--border-width-thin) solid var(--color-border-subtle);
-  border-radius: var(--radius-8);
-  background: var(--color-surface-panel);
+  padding: var(--space-16) var(--space-panel-inline);
+  border-block-start: var(--border-width-thin) solid var(--color-border-subtle);
 }
 
 .authoring-sample-head {

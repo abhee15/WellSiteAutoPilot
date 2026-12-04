@@ -200,138 +200,140 @@ export function AuthoringModules() {
   );
 
   return (
-    <section className="panel" aria-label={t('flow.modulesTitle')}>
-      <PanelHeader title={t('flow.modulesTitle')} actions={newModule} />
-      {failed && (
-        <>
-          <Notice tone="error">{t('flow.draftsFailed')}</Notice>
-          <ActionButton
-            label={t('flow.draftsRetry')}
-            onClick={() => {
-              setFailed(false);
-              setAttempt((value) => value + 1);
-            }}
-          />
-        </>
-      )}
-      {!failed && drafts === null && <PanelLoading label={t('flow.draftsLoading')} />}
-      {drafts?.length === 0 && (
-        <Notice>
-          {t('flow.firstModuleTitle')}. {t('flow.firstModuleBody')}
-        </Notice>
-      )}
-      {drafts && drafts.length > 0 && (
-        <>
-          <FilterToolbar
-            label={t('flow.moduleFilters')}
-            search={{
-              value: search,
-              onChange: setSearch,
-              label: t('flow.searchModules'),
-              placeholder: t('flow.searchModules'),
-            }}
-            chips={providerKeys.map((key) => ({
-              id: key,
-              label: nameOf(key),
-              onRemove: () => setProviderKeys(providerKeys.filter((item) => item !== key)),
-            }))}
-            isFiltered={providerKeys.length > 0 || search !== ''}
-            onClear={() => {
-              setProviderKeys([]);
-              setSearch('');
-            }}
-            note={t('flow.modulesShown', { shown: String(visible.length), total: String(started.length) })}
-          >
-            {providers.length > 1 && (
-              <MultiSelect
-                label={t('flow.provider')}
-                allLabel={t('flow.allProviders')}
-                options={providers.map((item) => ({
-                  value: item.adapterKey ?? '',
-                  label: `${providerName(item)} (${countFor(item.adapterKey)})`,
-                }))}
-                selected={providerKeys}
-                onChange={setProviderKeys}
-              />
-            )}
-          </FilterToolbar>
-          <SectionTabs
-            prefix="authoring-stage"
-            label={t('flow.stageFilter')}
-            tabs={tabs}
-            selected={stageFilter}
-            panelId={panelId}
-            onSelect={setStageFilter}
-          />
-          {discarding && (
-            <ConfirmPanel
-              title={t('flow.discardTitle', { name: manifestOf(discarding).displayName || t('flow.untitled') })}
-              focusOnOpen
+    <>
+      <section className="panel" aria-label={t('flow.modulesTitle')}>
+        <PanelHeader title={t('flow.modulesTitle')} actions={newModule} />
+        {failed && (
+          <>
+            <Notice tone="error">{t('flow.draftsFailed')}</Notice>
+            <ActionButton
+              label={t('flow.draftsRetry')}
+              onClick={() => {
+                setFailed(false);
+                setAttempt((value) => value + 1);
+              }}
+            />
+          </>
+        )}
+        {!failed && drafts === null && <PanelLoading label={t('flow.draftsLoading')} />}
+        {drafts?.length === 0 && (
+          <Notice>
+            {t('flow.firstModuleTitle')}. {t('flow.firstModuleBody')}
+          </Notice>
+        )}
+        {drafts && drafts.length > 0 && (
+          <>
+            <FilterToolbar
+              label={t('flow.moduleFilters')}
+              search={{
+                value: search,
+                onChange: setSearch,
+                label: t('flow.searchModules'),
+                placeholder: t('flow.searchModules'),
+              }}
+              chips={providerKeys.map((key) => ({
+                id: key,
+                label: nameOf(key),
+                onRemove: () => setProviderKeys(providerKeys.filter((item) => item !== key)),
+              }))}
+              isFiltered={providerKeys.length > 0 || search !== ''}
+              onClear={() => {
+                setProviderKeys([]);
+                setSearch('');
+              }}
+              note={t('flow.modulesShown', { shown: String(visible.length), total: String(started.length) })}
             >
-              <p className="ui-section-hint">{t('flow.discardBody')}</p>
-              {discardFailed && <Notice tone="error">{t('flow.discardFailed')}</Notice>}
-              <FormActions>
-                <ActionButton label={t('flow.discardNo')} disabled={busy} onClick={() => setDiscarding(null)} />
-                <ActionButton
-                  variant="primary"
-                  label={t('flow.discardYes')}
-                  disabled={busy}
-                  onClick={() => void discard(discarding)}
+              {providers.length > 1 && (
+                <MultiSelect
+                  label={t('flow.provider')}
+                  allLabel={t('flow.allProviders')}
+                  options={providers.map((item) => ({
+                    value: item.adapterKey ?? '',
+                    label: `${providerName(item)} (${countFor(item.adapterKey)})`,
+                  }))}
+                  selected={providerKeys}
+                  onChange={setProviderKeys}
                 />
-              </FormActions>
-            </ConfirmPanel>
-          )}
-          <div id={panelId} role="tabpanel" aria-labelledby={`authoring-stage-tab-${stageFilter}`}>
-            {visible.length === 0 ? (
-              <Notice>{t('flow.noModulesInView')}</Notice>
-            ) : (
-              <DataTable label={t('flow.modulesTitle')}>
-                <thead>
-                  <tr>
-                    <th scope="col">{t('flow.draftColName')}</th>
-                    <th scope="col">{t('flow.draftColProvider')}</th>
-                    <th scope="col">{t('flow.draftColStatus')}</th>
-                    <th scope="col">{t('flow.draftColUpdated')}</th>
-                    <th scope="col">{t('flow.draftColActions')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visible.map(({ draft, manifest, stage }) => (
-                    <tr key={draft.id}>
-                      <th scope="row">
-                        <ContextLink
-                          appearance="record"
-                          href={hashFor('authoring', `draft:${draft.id}`)}
-                          label={manifest.displayName || t('flow.untitled')}
-                        />
-                      </th>
-                      <td>{nameOf(manifest.requiredAdapterKey)}</td>
-                      <td>
-                        <StatusIndicator tone={stageTone[stage]} label={stageLabel[stage]()} />
-                      </td>
-                      <td>{formatTimestamp(draft.updatedAtUtc)}</td>
-                      <td>
-                        {(stage === 'inProgress' || stage === 'notStarted') && (
-                          <ActionButton
-                            label={t('flow.discard')}
-                            aria-label={t('flow.discardNamed', { name: manifest.displayName || t('flow.untitled') })}
-                            icon={Trash2}
-                            onClick={() => {
-                              setDiscardFailed(false);
-                              setDiscarding(draft);
-                            }}
-                          />
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </DataTable>
+              )}
+            </FilterToolbar>
+            <SectionTabs
+              prefix="authoring-stage"
+              label={t('flow.stageFilter')}
+              tabs={tabs}
+              selected={stageFilter}
+              panelId={panelId}
+              onSelect={setStageFilter}
+            />
+            {discarding && (
+              <ConfirmPanel
+                title={t('flow.discardTitle', { name: manifestOf(discarding).displayName || t('flow.untitled') })}
+                focusOnOpen
+              >
+                <p className="ui-section-hint">{t('flow.discardBody')}</p>
+                {discardFailed && <Notice tone="error">{t('flow.discardFailed')}</Notice>}
+                <FormActions>
+                  <ActionButton label={t('flow.discardNo')} disabled={busy} onClick={() => setDiscarding(null)} />
+                  <ActionButton
+                    variant="primary"
+                    label={t('flow.discardYes')}
+                    disabled={busy}
+                    onClick={() => void discard(discarding)}
+                  />
+                </FormActions>
+              </ConfirmPanel>
             )}
-          </div>
-        </>
-      )}
+            <div id={panelId} role="tabpanel" aria-labelledby={`authoring-stage-tab-${stageFilter}`}>
+              {visible.length === 0 ? (
+                <Notice>{t('flow.noModulesInView')}</Notice>
+              ) : (
+                <DataTable label={t('flow.modulesTitle')}>
+                  <thead>
+                    <tr>
+                      <th scope="col">{t('flow.draftColName')}</th>
+                      <th scope="col">{t('flow.draftColProvider')}</th>
+                      <th scope="col">{t('flow.draftColStatus')}</th>
+                      <th scope="col">{t('flow.draftColUpdated')}</th>
+                      <th scope="col">{t('flow.draftColActions')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visible.map(({ draft, manifest, stage }) => (
+                      <tr key={draft.id}>
+                        <th scope="row">
+                          <ContextLink
+                            appearance="record"
+                            href={hashFor('authoring', `draft:${draft.id}`)}
+                            label={manifest.displayName || t('flow.untitled')}
+                          />
+                        </th>
+                        <td>{nameOf(manifest.requiredAdapterKey)}</td>
+                        <td>
+                          <StatusIndicator tone={stageTone[stage]} label={stageLabel[stage]()} />
+                        </td>
+                        <td>{formatTimestamp(draft.updatedAtUtc)}</td>
+                        <td>
+                          {(stage === 'inProgress' || stage === 'notStarted') && (
+                            <ActionButton
+                              label={t('flow.discard')}
+                              aria-label={t('flow.discardNamed', { name: manifest.displayName || t('flow.untitled') })}
+                              icon={Trash2}
+                              onClick={() => {
+                                setDiscardFailed(false);
+                                setDiscarding(draft);
+                              }}
+                            />
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </DataTable>
+              )}
+            </div>
+          </>
+        )}
+      </section>
       <AuthoringSamples providerName={nameOf} />
-    </section>
+    </>
   );
 }
