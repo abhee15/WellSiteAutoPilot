@@ -58,8 +58,6 @@
   --palette-night-scrim: #000000a6;
   --palette-night-blue-950: #14223d;
   --palette-night-blue-700: #3b5ea6;
-  --palette-night-blue-600: #3567dc;
-  --palette-night-blue-650: #2a55bd;
   --palette-night-blue-400: #7aa5ff;
   --palette-night-blue-300: #8db4ff;
   --palette-night-green-950: #0f2a1d;
@@ -71,7 +69,6 @@
   --palette-night-red-950: #36161a;
   --palette-night-red-700: #a3434a;
   --palette-night-red-300: #ff8a8f;
-  --palette-night-white: #ffffff;
 
   /* High contrast primitives (bright sunlight): black on white. */
   --palette-sun-white: #ffffff;
@@ -288,9 +285,9 @@
   --color-border-status-info: var(--palette-night-blue-700);
   --color-surface-status-info: var(--palette-night-blue-950);
   --color-text-status-info: var(--palette-night-blue-300);
-  --color-surface-accent: var(--palette-night-blue-600);
-  --color-surface-accent-hover: var(--palette-night-blue-650);
-  --color-text-on-accent: var(--palette-night-white);
+  --color-surface-accent: var(--palette-night-blue-400);
+  --color-surface-accent-hover: var(--palette-night-blue-300);
+  --color-text-on-accent: var(--palette-night-950);
   --color-focus-ring: var(--palette-night-blue-400);
   --color-surface-detail: var(--palette-night-850);
   --color-text-detail-label: var(--palette-night-300);
