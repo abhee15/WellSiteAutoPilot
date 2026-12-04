@@ -11,7 +11,8 @@
 /* After the rule above, and as specific: a closed panel must stay closed (`display: grid` would otherwise win and the
    Filters button would toggle nothing). */
 .filter-toolbar-panel.data-view-controls[hidden] { display: none; }
-.filter-toolbar-summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
+/* The row is as tall as a chip with or without one, so choosing a filter does not shift what is below. */
+.filter-toolbar-summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); min-block-size: calc(var(--size-control-small) + 2 * (var(--space-2) + var(--border-width-thin))); }
 .filter-chip { display: inline-flex; align-items: center; gap: var(--space-4); padding: var(--space-2) var(--space-4) var(--space-2) var(--space-10); border: var(--border-width-thin) solid var(--color-border-control); border-radius: var(--radius-pill); background: var(--color-surface-input); font-size: var(--font-size-body-small); }
 .filter-chip .filter-chip-remove { display: inline-grid; place-items: center; width: var(--size-control-small); height: var(--size-control-small); padding: 0; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--color-text-subtle); cursor: pointer; }
 .filter-chip .filter-chip-remove:hover { background: var(--color-surface-control-hover); color: var(--color-text-primary); }

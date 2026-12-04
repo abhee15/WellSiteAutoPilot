@@ -245,6 +245,8 @@
 }
 
 .recommendation-readonly-note {
+  /* The divider runs the panel's full width; the page's line-length cap would stop it short. */
+  max-inline-size: none;
   margin: 0;
   padding: var(--space-12) var(--space-18);
   border-bottom: var(--border-width-thin) solid var(--color-border-subtle);
