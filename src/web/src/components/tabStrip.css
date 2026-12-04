@@ -5,6 +5,8 @@
   gap: var(--space-8);
   min-width: 0;
   border-bottom: var(--border-width-thin) solid var(--color-border-subtle);
+  /* Tabs never touch what they switch between. */
+  margin-block-end: var(--space-16);
 }
 
 .tab-strip {
