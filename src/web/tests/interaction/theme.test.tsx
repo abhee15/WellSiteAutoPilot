@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { chooseTheme, readThemeChoice, resolveTheme, startThemeSync, themeChoices } from '../../src/theme';
+import { chooseTheme, readThemeChoice, startThemeSync, themeChoices } from '../../src/theme';
 import { UserMenu } from '../../src/components/UserMenu';
 
 const initScript = readFileSync(resolve(__dirname, '../../public/theme-init.js'), 'utf8');
@@ -41,22 +41,10 @@ afterEach(() => {
 it('stays light until a person chooses, whatever the device prefers', () => {
   device(dark, more);
   expect(readThemeChoice()).toBe('light');
-  expect(resolveTheme(readThemeChoice())).toBe('light');
   window.localStorage.setItem('wsa.theme.v1', 'neon');
   expect(readThemeChoice()).toBe('light');
-});
-
-it('follows the device under System, with more contrast ahead of dark, and reacts to changes', () => {
-  const system = device(dark);
-  const stop = startThemeSync();
-  chooseTheme('system');
-  expect(root()).toBe('dark');
-  system.set(more, true);
-  expect(root()).toBe('contrast');
-  system.set(more, false);
-  system.set(dark, false);
-  expect(root()).toBe('light');
-  stop();
+  window.localStorage.setItem('wsa.theme.v1', 'system');
+  expect(readThemeChoice()).toBe('light');
 });
 
 it('follows a choice made in another tab', () => {
@@ -80,13 +68,13 @@ it('applies a choice for the visit when the browser will not store it', () => {
 
 it('sets the same theme before the app loads as the app does after', () => {
   for (const active of [[], [dark], [more], [dark, more]]) {
-    for (const stored of [null, 'neon', ...themeChoices]) {
+    for (const stored of [null, 'neon', 'system', ...themeChoices]) {
       device(...active);
       window.localStorage.clear();
       if (stored) window.localStorage.setItem('wsa.theme.v1', stored);
       delete document.documentElement.dataset.theme;
       new Function(initScript)();
-      expect(root(), `${stored} with ${active.join(' ')}`).toBe(resolveTheme(readThemeChoice()));
+      expect(root(), `${stored} with ${active.join(' ')}`).toBe(readThemeChoice());
     }
   }
 });
@@ -95,6 +83,8 @@ it('offers the appearance choice in the account menu and applies it at once', ()
   render(<UserMenu user={null} isLoading={false} />);
   const group = screen.getByRole('group', { name: 'Appearance', hidden: true });
   expect(group).toBeTruthy();
+  expect(screen.queryByRole('radio', { name: 'System', hidden: true })).toBeNull();
+  expect(screen.queryByText(/Saved in this browser/)).toBeNull();
   expect((screen.getByRole('radio', { name: 'Light', hidden: true }) as HTMLInputElement).checked).toBe(true);
   act(() => {
     fireEvent.click(screen.getByRole('radio', { name: 'High contrast', hidden: true }));
@@ -109,5 +99,5 @@ it('says in the menu that a Windows contrast theme overrides the choice', () => 
   render(<UserMenu user={null} isLoading={false} />);
   expect(screen.getByText(/A Windows contrast theme is on/)).toBeTruthy();
   act(() => system.set('(forced-colors: active)', false));
-  expect(screen.getByText(/System follows the device setting/)).toBeTruthy();
+  expect(screen.queryByText(/A Windows contrast theme is on/)).toBeNull();
 });
