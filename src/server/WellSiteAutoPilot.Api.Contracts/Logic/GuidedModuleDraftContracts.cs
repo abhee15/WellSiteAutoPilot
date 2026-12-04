@@ -56,7 +56,8 @@ public sealed record GuidedLivePreviewRequest(int ExpectedRevision, Guid AssetId
 
 public sealed record GuidedAssetCompatibilityResponse(IReadOnlyList<GuidedInputCompatibilityResponse> Inputs);
 
-public sealed record GuidedInputCompatibilityResponse(string InputId, string Quantity, string Status, string? ReasonCode);
+public sealed record GuidedInputCompatibilityResponse(string InputId, string Quantity, string Status, string? ReasonCode,
+    long? AgeSeconds = null, int? MaximumAgeSeconds = null);
 
 public sealed record GuidedRulesLivePreviewResponse(int Revision, string? FailureCode, GuidedRulesPreviewResponse? Result,
     IReadOnlyList<GuidedLiveReadingResponse> Readings);
