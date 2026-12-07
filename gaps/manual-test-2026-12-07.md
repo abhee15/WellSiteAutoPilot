@@ -68,3 +68,9 @@ Numbering continues from P169 in `observations.md`. Severity: H blocks the task 
 | # | Sev | Gap |
 |---|---|---|
 | P207 | L | The page still shifts slightly when the status filter changes. The summary row keeps a minimum height sized for a filter chip, but the "Clear filters" link next to the chip is a regular-size action button (36 px against a 30 px row), so the row is about 6 px taller whenever that link appears. The link is hidden for the default "Awaiting review" view and shown for any other status, so switching between Awaiting review and Expired or Decided moves the grid, while switching between Expired and Decided does not. The row height should be set for its tallest content, or the link should use a compact size. |
+
+## Logic setup (module list)
+
+| # | Sev | Gap |
+|---|---|---|
+| P208 | L | Each module row in the Logic setup list shows "Shown: v1.0.0" under the status, which does not say what is "shown". It is the version of the row's module that the detail panel will open: the row stands for a family of versions, so it displays one version, the selected one or else the first in the list. With one version it only repeats the "Versions: 1" line two lines to the left. With several, it is the only hint of which version the status badge describes, but the word "Shown" does not say that. The row therefore carries three small lines of secondary text (module id, "Versions: N", "Shown: vX"), plus "Matching versions: N" when a filter hides some. The wording and the redundancy for a single-version module need a decision. |
