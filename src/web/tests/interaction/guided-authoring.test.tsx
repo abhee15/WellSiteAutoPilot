@@ -149,6 +149,26 @@ it('titles the new module form below the page title and offers the way back', as
   });
 });
 
+it('says why Save is unavailable while a rule is incomplete', async () => {
+  vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listLogicModules).mockResolvedValue({ data: [] } as never);
+  vi.mocked(getGuidedModuleDraft).mockResolvedValue({
+    data: {
+      id: 'd5',
+      revision: 1,
+      manifestJson: JSON.stringify({ moduleId: 'authoring.d5', version: '1.0.0', displayName: 'Half done' }),
+      rulesJson: serializeRules({ ...emptyRules, rules: [{ id: 'r1', when: '', reason: '', outcomeCode: '' }] }),
+    },
+  } as never);
+  await atHash('#authoring/draft:d5', async () => {
+    render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
+    fireEvent.click(await screen.findByText('Rules'));
+    fireEvent.change(await screen.findByLabelText('When'), { target: { value: 'true' } });
+    expect(await screen.findByText(/To save, finish what is incomplete/)).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
 it('opens an approved version read-only and offers a new version instead of editing', async () => {
   vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
   vi.mocked(listLogicModules).mockResolvedValue({
