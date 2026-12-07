@@ -1,0 +1,51 @@
+# Manual end-to-end test, 2026-12-07 (gaps only, no code changed)
+
+Fresh database, ForeSite connections on port 80, well RPOC_STANDARD_PU_Lufkin-00001 (ForeSite well Id 1, WellType 1 = RRL).
+Goal: author a simple module, then approve, assign, Shadow, Recommendation and schedule it.
+Rule for this log: we only identify gaps. Nothing is fixed while testing.
+
+Numbering continues from P169 in `observations.md`. Severity: H blocks the task or loses work, M causes confusion or rework, L polish.
+
+## ForeSite adapter
+
+| # | Sev | Gap |
+|---|---|---|
+| P170 | H | ForeSite is read only. It has no command path, so Autonomous mode is unavailable (the module declares no command) and no recommendation can be applied to the well. Only Shadow and Recommendation can be tested. |
+| P171 | H | Configured setpoint reads fail on this well. `SetPointsParams` returns "Failed to execute UIS command GETSPDATA on well 1" and `AllSavedSetPointParams` returns "Invalid transaction for data group SetPoints". Every `setpoint.*` operation, including `IdealPF`, is unusable here, and the failure is not surfaced to the author. Needs the ForeSite team to confirm which setpoint API works on this well. |
+| P172 | M | Reading names disagree with ForeSite. The Current values list shows `PumpFillage` while the ForeSite field is `CurrentPumpFillage`, so "current" is lost from the name and it is hard to tell current from average. |
+| P173 | M | The reading list is not explained. It is built from the Adapter Operations registry (43 current-value readings), already-added readings disappear from it, and nothing says where a reading comes from or that `IdealPF` is a setpoint rather than a reading. |
+| P174 | M | The rule Setpoint field is free text. It accepted an input name (`CurrentSPM`) with no warning and does not offer the provider's setpoint list. `VFDMaxSPM` was only a guess from the adapter catalogue; nothing checks it exists on this well. |
+| P175 | L | The setpoint catalogue (`UNICO:*`, `VSD_SPEED_CFG_2:*`) is marked provisional and has not been verified live. |
+
+## Rules page
+
+| # | Sev | Gap |
+|---|---|---|
+| P176 | H | Save is disabled with no reason. A partly built module cannot be saved, there is no autosave, and a refresh loses the work. Submit explains its blocker; Save does not. The blocking checks are: input quantity and capability, setting validity, every rule's When, Reason, Outcome code, Setpoint, Suggested value and Current value, and an unsaved change. |
+| P177 | H | Required fields are hidden. Reason and Outcome code sit in "Wording and codes", a collapsed section inside the collapsed "Edit rule" section, and nothing marks them required. Edit rule also closes as soon as When has text, before the rule is complete. |
+| P178 | M | A rule id cannot be renamed after Add rule. An invalid id (for example one with a space) is accepted when typed, blocks Save, and the only fix is to remove the rule and rebuild it. There is no duplicate action. |
+| P179 | M | Outcome code accepts `_` or a value without a leading capital and shows no inline error. A new rule starts with empty Reason, Reason code and Outcome code, with no example or suggestion from the title. |
+| P180 | M | Current value reverted to None between two screenshots and is silently required once Largest change is set. |
+| P181 | M | The rule summary shows only When and Reason and never says whether the rule is complete. The card head shows no status badge. |
+| P182 | M | Field order does not follow the author's thinking. Alarm, once-per-day and state setters come before the setpoint action, while Reason and codes are hidden. A clearer order is Trigger, Message and codes, Action, Advanced. |
+| P183 | M | Single setpoint and several setpoints are mutually exclusive but shown as two independent checkboxes. |
+| P184 | M | The recommendation block shows nine fields at once (limits, Largest change, Ignore moves smaller than, Round to, and three "from" dropdowns) with no grouping or help. Alarm defaulted to "Set an alarm" with an empty id, which also blocked Save. |
+| P185 | M | Terms such as Reading, Current value, Largest change from, Reason code and Outcome code are unexplained, and a first-time user has no worked example of a finished rule. |
+| P186 | M | Nothing shows progress across Inputs, Settings, Rules, Tests and Review. The page makes the user work out what is missing. |
+| P187 | L | Reason code and Outcome code differ in meaning (why versus what was decided) but look identical. |
+
+## Once per day flag
+
+| # | Sev | Gap |
+|---|---|---|
+| P188 | M | "Decide at most once per day (UTC)" is scoped to one configured logic, revision and asset. With several modules on one asset it does not coordinate them, so it is hard to tell which module produced or skipped an update. |
+| P189 | M | A skipped rule appears only as a guard step in the run trace. The run summary and operator view do not show it. A borderline first reading of the day uses up the rule and a real problem later that day is ignored. |
+| P190 | M | The window resets at 00:00 UTC, which can fall mid-shift, and is not configurable. A cooldown, or "fire again only if the recommended value changes", would fit multi-module assets better. |
+| P191 | L | The label does not say what is skipped. Repeat Shadow runs on the same day behave differently from the first run. |
+| P192 | M | Several modules can target the same setpoint on one asset and nothing detects or arbitrates the conflict. |
+
+## Environment
+
+| # | Sev | Gap |
+|---|---|---|
+| P193 | L | The first run on a database named for a clean test was not clean: `wsa_fresh` held an old ForeSite connection row, and an environment override of `Database__ConnectionString` was ignored by the AppHost (only `appsettings.Local.json` is honoured). |
