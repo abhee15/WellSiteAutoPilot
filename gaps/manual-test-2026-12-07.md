@@ -62,3 +62,9 @@ Numbering continues from P169 in `observations.md`. Severity: H blocks the task 
 | # | Sev | Gap |
 |---|---|---|
 | P193 | L | The first run on a database named for a clean test was not clean: `wsa_fresh` held an old ForeSite connection row, and an environment override of `Database__ConnectionString` was ignored by the AppHost (only `appsettings.Local.json` is honoured). |
+
+## Recommendations page
+
+| # | Sev | Gap |
+|---|---|---|
+| P207 | L | The page still shifts slightly when the status filter changes. The summary row keeps a minimum height sized for a filter chip, but the "Clear filters" link next to the chip is a regular-size action button (36 px against a 30 px row), so the row is about 6 px taller whenever that link appears. The link is hidden for the default "Awaiting review" view and shown for any other status, so switching between Awaiting review and Expired or Decided moves the grid, while switching between Expired and Decided does not. The row height should be set for its tallest content, or the link should use a compact size. |
