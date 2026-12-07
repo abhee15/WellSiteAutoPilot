@@ -1540,7 +1540,7 @@ jobs:
           status, adapters = call(f"{gateway}/adapters", auth=server)
           sim = next(item for item in adapters if item["key"] == "simulator")
           expect(sorted(item["name"] for item in sim["commands"]), ["PUMP_RUN", "SET_SPEED"], "declared commands")
-          expect([item["key"] for item in adapters if item.get("commands")], ["simulator"], "only the simulator carries commands")
+          expect([item["key"] for item in adapters if item.get("commands")], ["simulator", "foresite"], "only the simulator and ForeSite carry commands")
 
           # Only the server caller reaches command routes; a worker, and so any module, never does.
           expect(command("a1", 7, auth=None)[0], 401, "no credential")

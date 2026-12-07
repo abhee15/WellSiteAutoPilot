@@ -70,6 +70,15 @@ public sealed class ForeSiteConnectionMeasurements(IHttpClientFactory clients, T
         WithSessionAsync(connection, session => new ForeSiteSavedSetpointReader(session.Session)
             .ReadAsync(request, session.Token), cancellationToken);
 
+    // Sent once. Any failure here, including a timeout, leaves the outcome unknown and is never retried.
+    public Task<GatewayCommandResponse> SendCommandAsync(GatewayCommandRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return WithSessionAsync(new(request.ConnectionId, request.ConnectionRevision, request.Settings, request.ExternalId, request.Command),
+            session => new ForeSiteSetpointWriter(session.Session).SendAsync(request, session.Token), cancellationToken,
+            TimeSpan.FromSeconds(30));
+    }
+
     private async Task<T> WithSessionAsync<T>(ConnectionMeasurementRequest request,
         Func<(ForeSiteSession Session, CancellationToken Token),         Task<T>> read, CancellationToken cancellationToken,
                 TimeSpan? timeout = null)

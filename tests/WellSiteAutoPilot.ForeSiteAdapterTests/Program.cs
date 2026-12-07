@@ -8,6 +8,7 @@ ShippedAdapterCommandChecks.Run();
 AdapterOperationChecks.Run();
 await RegisteredReadChecks.RunAsync();
 await SimulatorCommandProviderChecks.RunAsync();
+await SetpointWriterChecks.RunAsync();
 await MeasurementChecks.RunAsync();
 await SnapshotChecks.RunAsync();
 await ApplicableQuantityChecks.RunAsync();
