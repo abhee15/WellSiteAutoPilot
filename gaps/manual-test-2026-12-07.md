@@ -32,6 +32,7 @@ Numbering continues from P169 in `observations.md`. Severity: H blocks the task 
 | P184 | M | The recommendation block shows nine fields at once (limits, Largest change, Ignore moves smaller than, Round to, and three "from" dropdowns) with no grouping or help. Alarm defaulted to "Set an alarm" with an empty id, which also blocked Save. |
 | P185 | M | Terms such as Reading, Current value, Largest change from, Reason code and Outcome code are unexplained, and a first-time user has no worked example of a finished rule. |
 | P186 | M | Nothing shows progress across Inputs, Settings, Rules, Tests and Review. The page makes the user work out what is missing. |
+| P194 | H | Typing in the When box collapses the whole "Edit rule" section after the first character, because it is open only while When is empty. The author loses focus mid-typing and has to reopen the section to continue. Also seen after adding a rule and starting to fill it in. |
 | P187 | L | Reason code and Outcome code differ in meaning (why versus what was decided) but look identical. |
 
 ## Once per day flag
