@@ -312,6 +312,18 @@ export function AuthoringFlow({ draftId, initialProvider }: { draftId?: string; 
     !busy &&
     submitted === null;
 
+  // Say why saving is unavailable instead of leaving a silently disabled button.
+  const saveBlocker =
+    draft === null || busy || !(dirty || scenariosChanged)
+      ? null
+      : !contractIsComplete(manifest)
+        ? t('flow.saveNeedInputs')
+        : hasParameterProblems(rules, inputNames)
+          ? t('flow.saveNeedSettings')
+          : logicIncomplete(rules, inputNames)
+            ? t('flow.saveNeedRules')
+            : null;
+
   // Say why submitting is unavailable instead of leaving a silently disabled button.
   const submitBlocker =
     draft === null || canSubmit || submitted !== null || busy
@@ -496,6 +508,11 @@ export function AuthoringFlow({ draftId, initialProvider }: { draftId?: string; 
           )}
           {!approved && submitted !== null && (
             <Notice tone="success">{t('flow.submitted', { revision: submitted })}</Notice>
+          )}
+          {!approved && saveBlocker && (
+            <Notice tone="info" announce={false}>
+              {saveBlocker}
+            </Notice>
           )}
           {!approved && submitBlocker && (
             <Notice tone="info" announce={false}>
