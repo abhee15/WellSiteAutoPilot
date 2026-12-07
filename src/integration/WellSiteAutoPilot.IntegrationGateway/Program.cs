@@ -1,4 +1,4 @@
-﻿using Asp.Versioning;
+using Asp.Versioning;
 using Microsoft.Extensions.Hosting.WindowsServices;
 using WellSiteAutoPilot.Http;
 using WellSiteAutoPilot.Http.ServiceCallers;
@@ -220,14 +220,16 @@ v1.MapGet("/adapters/{adapterKey}/settings/{fieldKey}/suggestions",
     .Produces(StatusCodes.Status404NotFound);
 
 // Control commands. Server caller only: a worker, and therefore any module, can never reach these routes.
-// Only the simulator carries commands; every other adapter answers 404 until its owner supplies a behaviour sheet.
+// Only the simulator and ForeSite carry commands; every other adapter answers 404 until its owner supplies a behaviour sheet.
 v1.MapPost(
     "/adapters/{adapterKey}/command",
     async (string adapterKey, GatewayCommandRequest request, AdapterCatalog catalog,
-        SimulatorCommandProvider simulator, CancellationToken cancellationToken) =>
-        request is not null && CommandAdapter(catalog, adapterKey, request.Command) is not null
-            ? Results.Ok(await simulator.SendAsync(request, cancellationToken))
-            : Results.NotFound())
+        SimulatorCommandProvider simulator, ForeSiteConnectionMeasurements foreSite, CancellationToken cancellationToken) =>
+        request is null || CommandAdapter(catalog, adapterKey, request.Command) is null
+            ? Results.NotFound()
+            : Results.Ok(string.Equals(adapterKey, WellSiteAutoPilot.Integration.ForeSite.ForeSiteAdapter.Key, StringComparison.Ordinal)
+                ? await foreSite.SendCommandAsync(request, cancellationToken)
+                : await simulator.SendAsync(request, cancellationToken)))
     .WithName("SendAdapterCommand")
     .RequireAuthorization(ServiceCaller.ServerPolicy)
     .Produces<GatewayCommandResponse>(StatusCodes.Status200OK)
@@ -288,9 +290,9 @@ v1.MapGet(
 
 app.Run();
 
-// Only the simulator adapter carries commands so far. A command name the adapter does not define is never sent.
+// Only the simulator and ForeSite carry commands. A command name the adapter does not define is never sent.
 static AdapterCommandDefinition? CommandAdapter(AdapterCatalog catalog, string adapterKey, string? command) =>
-    string.Equals(adapterKey, "simulator", StringComparison.Ordinal)
+    adapterKey is "simulator" or WellSiteAutoPilot.Integration.ForeSite.ForeSiteAdapter.Key
         ? catalog.Find(adapterKey)?.Commands?.FirstOrDefault(item => string.Equals(item.Name, command, StringComparison.Ordinal))
         : null;
 

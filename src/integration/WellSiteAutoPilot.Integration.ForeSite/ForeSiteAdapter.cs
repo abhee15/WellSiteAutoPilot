@@ -51,7 +51,8 @@ public static class ForeSiteAdapter
             new ProviderCapability(ProviderCapabilityKind.HistoricalData, "Time-range well history"),
             new ProviderCapability(ProviderCapabilityKind.ConfigurationData, "Well configuration details"),
             new ProviderCapability(ProviderCapabilityKind.Alarms, "Active alarms"),
-            new ProviderCapability(ProviderCapabilityKind.ExtensionRead, "Well tests")
+            new ProviderCapability(ProviderCapabilityKind.ExtensionRead, "Well tests"),
+            new ProviderCapability(ProviderCapabilityKind.Command, "Send a controller setpoint")
         ],
         [
             new DiscoveryField("assetName", "ForeSite asset", "Unassigned", AsAttribute: false, IdentityMetadataKey: "assetId"),
@@ -116,7 +117,7 @@ public static class ForeSiteAdapter
             new("setpoints", "Configured setpoints", "Read the value a controller setpoint is currently configured to in ForeSite, without a controller scan.", "1.0", [.. ForeSiteSetpointOperations.Keys]),
             new("alarms", "Alarms", "Current well alarms as reported by ForeSite.", "1.0", [ForeSiteActiveAlarmReader.Operation.Key, ForeSiteAlarmCountOperations.Count.Key]),
             new("cards", "Card data", "Structured CURRENT and FULL surface cards, preserving paired position/load arrays, source units and capture timestamps. Downhole cards are not exposed.", "1.0", ["current.surface-cards"])
-        ], ExternalSources: [new("wami", "WAMI")]);
+        ], ExternalSources: [new("wami", "WAMI")], Commands: ForeSiteSetpointWriter.Commands);
 
     // ForeSite's WellTypeId enum: stable numeric ids on the wire, abbreviations for people.
     private static readonly Dictionary<long, string> WellTypes = new()

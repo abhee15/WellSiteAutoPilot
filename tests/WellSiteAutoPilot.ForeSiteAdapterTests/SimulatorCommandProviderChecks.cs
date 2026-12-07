@@ -18,8 +18,8 @@ internal static class SimulatorCommandProviderChecks
             "the simulator must declare its two commands");
         Require(simulator.Commands!.All(item => item.Verification == AdapterCommandVerification.ReadBack && item.TargetFields.Count == 0),
             "simulator commands are read-back verified and need no target fields");
-        Require(new AdapterCatalog().List().Where(item => item.Commands is { Count: > 0 }).Select(item => item.Key).SequenceEqual(["simulator"]),
-            "only the simulator carries commands until an adapter owner supplies a behaviour sheet");
+        Require(new AdapterCatalog().List().Where(item => item.Commands is { Count: > 0 }).Select(item => item.Key).Order(StringComparer.Ordinal).SequenceEqual(["foresite", "simulator"]),
+            "only the simulator and ForeSite carry commands until another adapter owner supplies a behaviour sheet");
 
         var sent = await Send(HttpStatusCode.OK, """{"status":"Accepted","reference":"sim-1"}""");
         Require(sent.Response is { Outcome: GatewayCommandOutcome.Sent, Reference: "sim-1" } && sent.Calls == 1, "200 is Sent, once");
