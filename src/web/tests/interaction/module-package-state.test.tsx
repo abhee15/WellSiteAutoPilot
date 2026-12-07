@@ -32,7 +32,7 @@ it('reports a ready observation without claiming source authorization', async ()
   respond({ ...observed, publicationRecorded: true, objectAvailable: true, publicationPending: false,
     preflightReady: true, lastFailureCode: null, nextAttemptAtUtc: null });
   render(<ModulePackageState module={module} />);
-  expect(await screen.findByText('Observed package preflight is ready for Shadow.')).toBeTruthy();
+  expect(await screen.findByText('Ready to run.')).toBeTruthy();
   expect(screen.getByText(/These observations do not authorize a run or verify a selected source/)).toBeTruthy();
   expect(screen.queryByText(/Publication pending/)).toBeNull();
 });
@@ -42,5 +42,5 @@ it('does not render provider detail or an affirmative observation after refusal'
   expect(await screen.findByRole('alert')).toHaveProperty('textContent',
     'Readiness could not be verified. Refresh before relying on it.');
   expect(screen.queryByText(/SECRET/)).toBeNull();
-  expect(screen.queryByText('Observed package preflight is ready for Shadow.')).toBeNull();
+  expect(screen.queryByText('Ready to run.')).toBeNull();
 });

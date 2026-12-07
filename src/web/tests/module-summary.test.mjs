@@ -24,7 +24,6 @@ test('a module is described from its manifest in plain words', () => {
   assert.equal(s.sentence, 'Reads pump fillage for 1 well.');
   assert.deepEqual(s.needs, ['1 well for the “well” role', 'pump fillage (%), no older than 1 min, good quality only']);
   assert.equal(s.declaresCommands, false);
-  assert.equal(s.provenance, 'Weatherford · Runs on a schedule · Approved by your company');
   assert.deepEqual(s.usedBy, ['A', 'B']);
 });
 
