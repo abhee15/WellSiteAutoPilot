@@ -33,6 +33,7 @@ Numbering continues from P169 in `observations.md`. Severity: H blocks the task 
 | P185 | M | Terms such as Reading, Current value, Largest change from, Reason code and Outcome code are unexplained, and a first-time user has no worked example of a finished rule. |
 | P186 | M | Nothing shows progress across Inputs, Settings, Rules, Tests and Review. The page makes the user work out what is missing. |
 | P194 | H | Typing in the When box collapses the whole "Edit rule" section after the first character, because it is open only while When is empty. The author loses focus mid-typing and has to reopen the section to continue. Also seen after adding a rule and starting to fill it in. |
+| P195 | M | Run and Keep as scenario look like one step, but only Keep as scenario changes saved state. The Run result carries no hint that nothing is stored, and the earlier live preview offered a similarly worded "Add to Tests" button whose effect ("observed result as the expected result, for you to confirm") is unclear. Submit stays disabled until a scenario is kept and saved, and the only hint is the banner at the top. |
 | P187 | L | Reason code and Outcome code differ in meaning (why versus what was decided) but look identical. |
 
 ## Once per day flag
