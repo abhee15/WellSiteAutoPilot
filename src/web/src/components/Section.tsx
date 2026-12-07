@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import './section.css';
 
@@ -24,7 +24,7 @@ export function Section({ title, hint, children }: SectionProps) {
 }
 
 interface CollapsibleSectionProps extends SectionProps {
-  /** Whether it starts open. Native details keeps the open state itself, so a person's choice survives re-renders. */
+  /** Whether it starts open. Only the first render reads it; after that the person's choice wins over re-renders. */
   open?: boolean;
   /** Short text at the end of the title row, such as a count. */
   meta?: ReactNode;
@@ -39,12 +39,14 @@ interface CollapsibleSectionProps extends SectionProps {
  * behaviour come from the browser; only the marker is ours, so it matches the chevrons used elsewhere.
  */
 export function CollapsibleSection({ title, hint, meta, open, quiet, className, children }: CollapsibleSectionProps) {
+  const [isOpen, setIsOpen] = useState(Boolean(open));
   return (
     <details
       className={['ui-section ui-section-collapsible', quiet && 'ui-section-quiet', className]
         .filter(Boolean)
         .join(' ')}
-      open={open}
+      open={isOpen}
+      onToggle={(event) => setIsOpen(event.currentTarget.open)}
     >
       <summary className="ui-section-summary">
         <ChevronRight className="ui-section-marker" size={16} strokeWidth={2} aria-hidden="true" focusable="false" />

@@ -39,6 +39,22 @@ it('folds and unfolds and keeps the person’s choice when the page re-renders',
   expect(details.open).toBe(false);
 });
 
+it('stays open while the person types even when the open prop turns false', () => {
+  const { rerender } = render(
+    <CollapsibleSection title="Edit rule" open>
+      <p>Body</p>
+    </CollapsibleSection>,
+  );
+  const details = document.querySelector('details') as HTMLDetailsElement;
+  expect(details.open).toBe(true);
+  rerender(
+    <CollapsibleSection title="Edit rule" open={false}>
+      <p>Body</p>
+    </CollapsibleSection>,
+  );
+  expect(details.open).toBe(true);
+});
+
 it('starts open when asked, hides the decorative marker and has no accessibility violations', async () => {
   const { container } = render(
     <>
