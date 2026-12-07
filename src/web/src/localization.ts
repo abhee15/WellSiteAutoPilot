@@ -820,7 +820,7 @@ export const englishMessages = {
   'packageState.heading': 'Package delivery and runtime',
   'packageState.loading': 'Checking package and runtime…',
   'packageState.failed': 'Readiness could not be verified. Refresh before relying on it.',
-  'packageState.ready': 'Observed package preflight is ready for Shadow.',
+  'packageState.ready': 'Ready to run.',
   'packageState.notReady': 'Package preflight is not ready for hosted Shadow.',
   'packageState.stored': 'Archive stored',
   'packageState.published': 'Delivery recorded',

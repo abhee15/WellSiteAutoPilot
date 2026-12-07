@@ -28,7 +28,7 @@ export function ModulePanel({ module, configurations, onClose, canManage = false
       <div className="module-panel-header">
         <div>
           <h3>{module.displayName}</h3>
-          <p>{summary.provenance} · v{module.version}</p>
+          <p>v{module.version}</p>
         </div>
         <CloseButton onClick={onClose} />
       </div>

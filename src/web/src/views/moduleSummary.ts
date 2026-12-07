@@ -1,6 +1,4 @@
 import type { ConfiguredLogicResponse, LogicModuleResponse } from '../api/generated/v1/types.gen';
-import { profileLabel } from '../words';
-import { moduleStateDetail } from './moduleApproval';
 
 type Manifest = {
   assetRequirements?: { role?: string; minimumCount?: number; maximumCount?: number; requiredAssetTypeKey?: string | null }[];
@@ -16,8 +14,6 @@ export interface ModuleSummary {
   needs: string[];
   /** Whether the module declares any command it may send (never sent in Shadow mode). */
   declaresCommands: boolean;
-  /** Publisher, how it runs, and trust, in one line. */
-  provenance: string;
   /** Names of configured logic that use this module in any saved revision. */
   usedBy: string[];
 }
@@ -39,13 +35,11 @@ export function describeModule(
   try { manifest = JSON.parse(module.manifestJson ?? '') as Manifest; } catch { manifest = null; }
   const assets = Array.isArray(manifest?.assetRequirements) ? manifest.assetRequirements : [];
   const data = Array.isArray(manifest?.dataRequirements) ? manifest.dataRequirements : [];
-  const provenance = [module.publisher, profileLabel(module.executionProfile), moduleStateDetail(module)]
-    .filter(Boolean).join(' · ');
   const usedBy = configurations
     .filter(item => (item.revisions ?? []).some(revision => revision.moduleId === module.moduleId))
     .map(item => item.name ?? '—').sort((a, b) => a.localeCompare(b));
   if (!manifest) {
-    return { sentence: 'This module’s description could not be read.', needs: [], declaresCommands: false, provenance, usedBy };
+    return { sentence: 'This module’s description could not be read.', needs: [], declaresCommands: false, usedBy };
   }
   const quantities = [...new Set(data.flatMap(item => (item.quantity ? [words(item.quantity)] : [])))];
   const count = assets.reduce((total, item) => total + (item.maximumCount ?? item.minimumCount ?? 0), 0);
@@ -66,5 +60,5 @@ export function describeModule(
     parts.push(item.allowUncertainQuality ? 'uncertain quality allowed' : 'good quality only');
     needs.push(parts.join(', '));
   }
-  return { sentence, needs, declaresCommands: (manifest.commandRequirements ?? []).length > 0, provenance, usedBy };
+  return { sentence, needs, declaresCommands: (manifest.commandRequirements ?? []).length > 0, usedBy };
 }
