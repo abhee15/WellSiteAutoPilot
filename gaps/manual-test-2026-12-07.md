@@ -69,6 +69,13 @@ Numbering continues from P169 in `observations.md`. Severity: H blocks the task 
 |---|---|---|
 | P207 | L | The page still shifts slightly when the status filter changes. The summary row keeps a minimum height sized for a filter chip, but the "Clear filters" link next to the chip is a regular-size action button (36 px against a 30 px row), so the row is about 6 px taller whenever that link appears. The link is hidden for the default "Awaiting review" view and shown for any other status, so switching between Awaiting review and Expired or Decided moves the grid, while switching between Expired and Decided does not. The row height should be set for its tallest content, or the link should use a compact size. |
 
+## Module detail page
+
+| # | Sev | Gap |
+|---|---|---|
+| P209 | L | The "Retire this version..." button spans the full width of the detail panel. The approval block is a grid container, so its button stretches to the column width instead of sizing to its label, unlike the small Close button above it and the buttons elsewhere. A full-width bar reads as the page's main action, which is wrong for a rarely used one. The same block holds "Approve this version..." (the one step that makes a module usable) and renders it in the identical full-width style, so the two do not look different from each other. |
+| P210 | M | Retiring a version is permanent (the text says it cannot be used or approved again), yet the button uses the same neutral secondary style as harmless buttons. The button set has only primary, secondary and quiet variants, with no danger variant, so no irreversible action in the product can be marked as such. Only the "..." in the label and the confirm step that follows warn the user. |
+
 ## Logic setup (module list)
 
 | # | Sev | Gap |
