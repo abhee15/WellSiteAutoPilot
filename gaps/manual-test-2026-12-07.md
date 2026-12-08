@@ -96,3 +96,4 @@ Fixes are made one per branch and PR in the product repo. This section records w
 | P194 | Fixed: the section keeps its open state while typing. | #811 |
 | P198 | Fixed: the subtitle shows only the version. | #812 |
 | P200 | Fixed: the notice reads "Ready to run." The checklist is still shown (P199 open). | #812 |
+| P209 | Fixed: Approve and Retire buttons sit in the shared actions row at natural width. Not checked in a browser. | #815 |
