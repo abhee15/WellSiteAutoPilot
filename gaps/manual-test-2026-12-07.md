@@ -100,3 +100,8 @@ Fixes are made one per branch and PR in the product repo. This section records w
 | P198 | Fixed: the subtitle shows only the version. | #812 |
 | P200 | Fixed: the notice reads "Ready to run." The checklist is still shown (P199 open). | #812 |
 | P209 | Fixed: Approve and Retire buttons sit in the shared actions row at natural width. Not checked in a browser. | #815 |
+| P181 | Fixed: the rule card head shows "Needs more detail" while the rule would block Save. | #816 |
+| P183 | Fixed: one choice (nothing, one setpoint, several setpoints) replaces the two checkboxes. | #816 |
+| P187 | Fixed: one-line hints say what Reason code and Outcome code mean. | #816 |
+
+Waiting for a decision before building: P195-P197, P201-P206, P208, P210-P214. P171 and P188-P193 need the ForeSite team or live access.
