@@ -105,3 +105,4 @@ Fixes are made one per branch and PR in the product repo. This section records w
 | P187 | Fixed: one-line hints say what Reason code and Outcome code mean. | #816 |
 
 Waiting for a decision before building: P195-P197, P201-P206, P208, P210-P214. P171 and P188-P193 need the ForeSite team or live access.
+| P207 | Fixed: filter summary row reserves the standard control height | #817 |
