@@ -192,6 +192,37 @@ it('shows the reason and outcome code of an unfinished rule, marked required, wi
   });
 });
 
+it('lets the author rename a rule, flagging an invalid or repeated name', async () => {
+  vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listLogicModules).mockResolvedValue({ data: [] } as never);
+  vi.mocked(getGuidedModuleDraft).mockResolvedValue({
+    data: {
+      id: 'd7',
+      revision: 1,
+      manifestJson: JSON.stringify({ moduleId: 'authoring.d7', version: '1.0.0', displayName: 'Rename' }),
+      rulesJson: serializeRules({
+        ...emptyRules,
+        rules: [
+          { id: 'r1', when: 'true', reason: 'a', outcomeCode: 'A' },
+          { id: 'r2', when: 'true', reason: 'b', outcomeCode: 'B' },
+        ],
+      }),
+    },
+  } as never);
+  await atHash('#authoring/draft:d7', async () => {
+    render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
+    fireEvent.click(await screen.findByText('Rules'));
+    fireEvent.click((await screen.findAllByText('Edit rule'))[0]);
+    const name = (await screen.findAllByLabelText('Name'))[0];
+    fireEvent.change(name, { target: { value: 'bad name' } });
+    expect(await screen.findByText(/Use letters, digits and underscores/)).toBeTruthy();
+    fireEvent.change(name, { target: { value: 'r2' } });
+    expect((await screen.findAllByText(/already used/)).length).toBeGreaterThan(0);
+    fireEvent.change(name, { target: { value: 'low_rate' } });
+    expect(screen.queryByText(/already used/)).toBeNull();
+  });
+});
+
 it('opens an approved version read-only and offers a new version instead of editing', async () => {
   vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
   vi.mocked(listLogicModules).mockResolvedValue({

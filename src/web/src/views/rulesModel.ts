@@ -381,6 +381,12 @@ export function updateRule(model: RulesModel, index: number, patch: Partial<Rule
   return { ...model, rules: model.rules.map((item, at) => (at === index ? { ...item, ...patch } : item)) };
 }
 
+export function ruleNameProblem(model: RulesModel, index: number): 'name' | 'duplicate' | undefined {
+  const id = model.rules[index].id;
+  if (!identifier.test(id)) return 'name';
+  return model.rules.some((rule, at) => at !== index && rule.id === id) ? 'duplicate' : undefined;
+}
+
 export function removeRule(model: RulesModel, index: number): RulesModel {
   return { ...model, rules: model.rules.filter((_, at) => at !== index) };
 }
