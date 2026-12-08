@@ -63,7 +63,9 @@ export function ModuleApprovalControls({ module, canManage, onChanged }: {
       {notice && <Notice tone="success">{notice}</Notice>}
       {error && <Notice tone="error">{error}</Notice>}
       {canManage && action && !reviewing && (
-        <ActionButton label={t(action === 'approve' ? 'moduleApproval.approve' : 'moduleApproval.retire')} disabled={busy} onClick={() => { setReviewing(action); setReason(''); setError(null); setNotice(null); }} />
+        <FormActions>
+          <ActionButton label={t(action === 'approve' ? 'moduleApproval.approve' : 'moduleApproval.retire')} disabled={busy} onClick={() => { setReviewing(action); setReason(''); setError(null); setNotice(null); }} />
+        </FormActions>
       )}
       {canManage && reviewing && (
         <div className="module-approval-review" role="group"
