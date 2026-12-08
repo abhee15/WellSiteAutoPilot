@@ -27,6 +27,7 @@ import {
   stateKindsOf,
   updateCalculation,
   updateInvariant,
+  ruleNameProblem,
   updateRule,
 } from './rulesModel';
 import type { RuleAlarm, RuleGroup, RuleRecommendation, RulesModel } from './rulesModel';
@@ -608,7 +609,23 @@ export function RulesEditor({
                   </div>
                 )}
               </dl>
-              <CollapsibleSection title={t('flow.ruleEdit')} open={item.when === ''}>
+              <CollapsibleSection
+                title={t('flow.ruleEdit')}
+                open={item.when === '' || ruleNameProblem(rules, index) !== undefined}
+              >
+                <TextField
+                  label={t('flow.parameterName')}
+                  value={item.id}
+                  maxLength={64}
+                  error={
+                    ruleNameProblem(rules, index) === 'name'
+                      ? t('flow.problemName')
+                      : ruleNameProblem(rules, index) === 'duplicate'
+                        ? t('flow.problemDuplicate')
+                        : undefined
+                  }
+                  onChange={(event) => onChange(updateRule(rules, index, { id: event.target.value.trim() }))}
+                />
                 <ExpressionField
                   label={t('flow.when')}
                   value={item.when}
