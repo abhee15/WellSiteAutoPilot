@@ -1655,6 +1655,7 @@ export const englishMessages = {
   'flow.reasonHelp': 'Put a name in curly brackets to include its value, for example a calculation or an input.',
   'flow.reasonCode': 'Reason code',
   'flow.outcomeCode': 'Outcome code',
+  'flow.outcomeCodeInvalid': 'Start with a capital letter, then use only capitals, digits and underscores.',
   'flow.ruleTitle': 'Title',
   'flow.moveUp': 'Move up',
   'flow.moveDown': 'Move down',

@@ -414,7 +414,7 @@ export const maxGroupMembers = 8;
 /** Two blank setpoints, the smallest group the server accepts. */
 export const blankGroup = (): RuleGroup => ({ members: [blankRecommendation, blankRecommendation] });
 
-const outcomePattern = /^[A-Z][A-Z0-9_]{0,127}$/;
+export const outcomePattern = /^[A-Z][A-Z0-9_]{0,127}$/;
 const alarmPattern = /^[A-Za-z0-9_-]{1,64}$/;
 
 export function addAudit(model: RulesModel, id: string): RulesModel {

@@ -18,6 +18,7 @@ import {
   maxGroupMembers,
   moveRule,
   namesBefore,
+  outcomePattern,
   removeCalculation,
   removeInvariant,
   removeRule,
@@ -631,11 +632,15 @@ export function RulesEditor({
                     onChange={(next) => onChange(setRuleState(rules, index, declared.name, next))}
                   />
                 ))}
-                <CollapsibleSection title={t('flow.ruleWording')} quiet>
+                <CollapsibleSection
+                  title={t('flow.ruleWording')}
+                  open={item.reason.trim() === '' || !outcomePattern.test(item.outcomeCode)}
+                >
                   <div className="authoring-card-body">
                     <TextField
                       label={t('flow.reason')}
                       helper={t('flow.reasonHelp')}
+                      required
                       value={item.reason}
                       maxLength={500}
                       onChange={(event) => onChange(updateRule(rules, index, { reason: event.target.value }))}
@@ -654,6 +659,12 @@ export function RulesEditor({
                     />
                     <TextField
                       label={t('flow.outcomeCode')}
+                      required
+                      error={
+                        item.outcomeCode !== '' && !outcomePattern.test(item.outcomeCode)
+                          ? t('flow.outcomeCodeInvalid')
+                          : undefined
+                      }
                       value={item.outcomeCode}
                       maxLength={128}
                       onChange={(event) =>

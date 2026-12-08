@@ -169,6 +169,29 @@ it('says why Save is unavailable while a rule is incomplete', async () => {
   });
 });
 
+it('shows the reason and outcome code of an unfinished rule, marked required, with a code error', async () => {
+  vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listLogicModules).mockResolvedValue({ data: [] } as never);
+  vi.mocked(getGuidedModuleDraft).mockResolvedValue({
+    data: {
+      id: 'd6',
+      revision: 1,
+      manifestJson: JSON.stringify({ moduleId: 'authoring.d6', version: '1.0.0', displayName: 'Unfinished' }),
+      rulesJson: serializeRules({
+        ...emptyRules,
+        rules: [{ id: 'r1', when: 'true', reason: '', outcomeCode: '_BAD' }],
+      }),
+    },
+  } as never);
+  await atHash('#authoring/draft:d6', async () => {
+    render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
+    fireEvent.click(await screen.findByText('Rules'));
+    expect(((await screen.findByLabelText(/^Reason(?! code)/)) as HTMLInputElement).required).toBe(true);
+    expect((screen.getByLabelText(/^Outcome code/) as HTMLInputElement).required).toBe(true);
+    expect(screen.getByText(/Start with a capital letter/)).toBeTruthy();
+  });
+});
+
 it('opens an approved version read-only and offers a new version instead of editing', async () => {
   vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
   vi.mocked(listLogicModules).mockResolvedValue({
