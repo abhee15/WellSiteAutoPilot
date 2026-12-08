@@ -82,3 +82,17 @@ Numbering continues from P169 in `observations.md`. Severity: H blocks the task 
 | # | Sev | Gap |
 |---|---|---|
 | P208 | L | Each module row in the Logic setup list shows "Shown: v1.0.0" under the status, which does not say what is "shown". It is the version of the row's module that the detail panel will open: the row stands for a family of versions, so it displays one version, the selected one or else the first in the list. With one version it only repeats the "Versions: 1" line two lines to the left. With several, it is the only hint of which version the status badge describes, but the word "Shown" does not say that. The row therefore carries three small lines of secondary text (module id, "Versions: N", "Shown: vX"), plus "Matching versions: N" when a filter hides some. The wording and the redundancy for a single-version module need a decision. |
+
+## Fix status
+
+Fixes are made one per branch and PR in the product repo. This section records what has been fixed; the tables above stay as found.
+
+| # | Status | PR |
+|---|---|---|
+| P170 | Partly addressed: ForeSite setpoint write path added. The module must still declare a command for Autonomous. | #810 |
+| P176 | Fixed: a notice says why Save is unavailable. | #813 |
+| P177 | Fixed: Reason and Outcome code are shown while unfinished and marked required. | #814 |
+| P179 | Partly fixed: inline error for an invalid Outcome code. New rules still start with empty wording. | #814 |
+| P194 | Fixed: the section keeps its open state while typing. | #811 |
+| P198 | Fixed: the subtitle shows only the version. | #812 |
+| P200 | Fixed: the notice reads "Ready to run." The checklist is still shown (P199 open). | #812 |
