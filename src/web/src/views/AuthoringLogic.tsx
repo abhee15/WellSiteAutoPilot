@@ -18,6 +18,7 @@ import {
   maxGroupMembers,
   moveRule,
   namesBefore,
+  logicIncomplete,
   outcomePattern,
   removeCalculation,
   removeInvariant,
@@ -553,7 +554,10 @@ export function RulesEditor({
               <CardHead
                 tag={t('flow.tagRule') + ' ' + (index + 1)}
                 name={item.id}
-                meta={[item.outcomeCode]}
+                meta={[
+                  item.outcomeCode,
+                  logicIncomplete({ ...rules, rules: [item] }, inputNames) && t('flow.ruleNeedsWork'),
+                ]}
                 actions={
                   <>
                     <ActionButton
@@ -647,6 +651,7 @@ export function RulesEditor({
                     />
                     <TextField
                       label={t('flow.reasonCode')}
+                      helper={t('flow.reasonCodeHelp')}
                       value={item.reasonCode ?? ''}
                       maxLength={128}
                       onChange={(event) =>
@@ -659,6 +664,7 @@ export function RulesEditor({
                     />
                     <TextField
                       label={t('flow.outcomeCode')}
+                      helper={t('flow.outcomeCodeHelp')}
                       required
                       error={
                         item.outcomeCode !== '' && !outcomePattern.test(item.outcomeCode)
@@ -683,30 +689,22 @@ export function RulesEditor({
                     />
                   </div>
                 </CollapsibleSection>
-                <CheckboxField
-                  label={t('flow.recommendSetpoint')}
-                  checked={item.recommend !== null}
+                <SelectField
+                  label={t('flow.recommendMode')}
+                  value={item.group !== undefined ? 'group' : item.recommend !== null ? 'single' : 'none'}
                   onChange={(event) =>
                     onChange(
                       updateRule(rules, index, {
-                        recommend: event.target.checked ? blankRecommendation : null,
-                        group: undefined,
+                        recommend: event.target.value === 'single' ? blankRecommendation : null,
+                        group: event.target.value === 'group' ? blankGroup() : undefined,
                       }),
                     )
                   }
-                />
-                <CheckboxField
-                  label={t('flow.recommendGroup')}
-                  checked={item.group !== undefined}
-                  onChange={(event) =>
-                    onChange(
-                      updateRule(rules, index, {
-                        recommend: null,
-                        group: event.target.checked ? blankGroup() : undefined,
-                      }),
-                    )
-                  }
-                />
+                >
+                  <option value="none">{t('flow.recommendNone')}</option>
+                  <option value="single">{t('flow.recommendSetpoint')}</option>
+                  <option value="group">{t('flow.recommendGroup')}</option>
+                </SelectField>
                 {item.group && (
                   <GroupFields
                     group={item.group}
