@@ -1,6 +1,6 @@
 # Open gaps
 
-**Open now: 39** (High 7, Medium 25, Low 7). Last updated 2026-12-09.
+**Open now: 38** (High 7, Medium 24, Low 7). Last updated 2026-12-09.
 
 ## How this list works
 
@@ -42,7 +42,7 @@
 
 | # | Ref | Sev | Gap |
 |---|---|---|---|
-| 23 | P171 | H | Configured setpoint reads fail on this well (`GETSPDATA` and "Invalid transaction for data group SetPoints"), so every `setpoint.*` operation is unusable. |
+| 23 | P171 | H | Configured setpoint reads fail on this well (`GETSPDATA` and "Invalid transaction for data group SetPoints"), so every `setpoint.*` operation is unusable. Reproduced 2026-12-09 on USDCFSEAPPTS004: ForeSite itself answers "Failed to execute UIS command GETSPDATA on well 12646 (UNIT05.UIS::AEPOC_00001)", so the unit does not serve setpoints. The reader now reports that message (done, #830). The ForeSite team must say how a setpoint-capable well is configured. |
 | 24 | P188 | M | "Decide at most once per day" is scoped to one configuration, revision and asset, so it does not coordinate several modules on one asset. |
 | 25 | P189 | M | A skipped once-per-day rule shows only as a guard step in the run trace, and a borderline first reading can use up the rule. |
 | 26 | P190 | M | The once-per-day window resets at 00:00 UTC and is not configurable. A cooldown or "only if the value changes" would fit better. |
@@ -59,18 +59,17 @@
 | 32 | P174 | M | The rule Setpoint field is free text and is not checked against the provider's setpoint list. |
 | 33 | P175 | L | The setpoint catalogue is marked provisional and is not verified live. |
 
-## Found in live testing (6)
+## Found in live testing (5)
 
 Found 2026-12-09 against the running Trunk instance (ForeSite - USDCFSEAPPTS004, wells `AEPOC_ROTAFLEX_PU_WFT-00001` and `-00002`).
 
 | # | Ref | Sev | Gap |
 |---|---|---|---|
-| 34 | live | M | `GET /connections/{id}/assets/{id}/operations` without `adapterKey` or `expectedRevision` returns 500 `UNEXPECTED_ERROR` (unhandled `BadHttpRequestException`) instead of a 400 that names the missing parameter. Needs checking on `develop` and on every other endpoint with required query parameters. |
-| 35 | live | M | Import preview with the query "TEST" on a Connection that already has a saved hierarchy returns 0 objects and a conflict ("Import using its saved grouping levels"), which hides the real result. Unnarrowed preview is rejected (`CONNECTION_IMPORT_TOO_LARGE`, 16573 objects, limit 5000) and so are the queries "WELL", "A" and "1", so there is no way to browse. |
-| 36 | live | L | Import preview on ForeSite - USDCFORSQLTS004 times out at 60 s and 100 s. The host is slow (root page 16 s against 1.5 s for USDCFSEAPPTS004). Needs the ForeSite team. |
-| 37 | live | M | A rules live preview on the ForeSite wells returns only `FORESITE_MEASUREMENT_MISSING` and no result when any one input is missing, without saying which one. On both wells `PumpFillage`, `CasingPressure`, `TubingPressure`, `PumpIntakePressure`, `MotorAmps`, `LoadFactor`, `DailyMaximumLoad` and `StrokesToday` are missing; only `CurrentSPM`, `AverageSPM`, `RunTimeToday` and `CardArea` are returned. The reading list is the only clue. Related to #31. |
-| 38 | live | L | Both wells return identical values and the same timestamp (13:25:18, about an hour old at read time), so they may share one simulated source. Check with the ForeSite team before relying on them. |
-| 39 | live | L | `CardArea` is catalogued with the unit `hp` (`ForeSiteSurveillanceCatalogue.cs:45`), and the live read returns "26 hp". Verify against what ForeSite displays; an area quantity in horsepower looks wrong. |
+| 34 | live | M | Import preview with the query "TEST" on a Connection that already has a saved hierarchy returns 0 objects and a conflict ("Import using its saved grouping levels"), which hides the real result. Unnarrowed preview is rejected (`CONNECTION_IMPORT_TOO_LARGE`, 16573 objects, limit 5000) and so are the queries "WELL", "A" and "1", so there is no way to browse. |
+| 35 | live | L | Import preview on ForeSite - USDCFORSQLTS004 times out at 60 s and 100 s. The host is slow (root page 16 s against 1.5 s for USDCFSEAPPTS004). Needs the ForeSite team. |
+| 36 | live | M | On both ForeSite wells `PumpFillage`, `CasingPressure`, `TubingPressure`, `PumpIntakePressure`, `MotorAmps`, `LoadFactor`, `DailyMaximumLoad` and `StrokesToday` return no value (`FORESITE_MEASUREMENT_MISSING`); only `CurrentSPM`, `AverageSPM`, `RunTimeToday` and `CardArea` are returned. The asset check names the missing inputs correctly. Needs the ForeSite team to confirm what these wells publish. Related to #31. |
+| 37 | live | L | Both wells return identical values and the same timestamp (13:25:18, about an hour old at read time), so they may share one simulated source. Check with the ForeSite team before relying on them. |
+| 38 | live | L | `CardArea` is catalogued with the unit `hp` (`ForeSiteSurveillanceCatalogue.cs:45`), and the live read returns "26 hp". Verify against what ForeSite displays; an area quantity in horsepower looks wrong. |
 
 ## Completed
 
@@ -95,3 +94,4 @@ Found 2026-12-09 against the running Trunk instance (ForeSite - USDCFSEAPPTS004,
 | P200 | The notice reads "Ready to run" | #812 |
 | P207 | The filter summary row reserves the standard control height | #817 |
 | P209 | Approve and Retire buttons sit in the shared actions row at natural width. Not checked in a browser | #815 |
+| live | A missing required query parameter answered 500 `UNEXPECTED_ERROR`; it is now a 400 validation failure | #829 |
