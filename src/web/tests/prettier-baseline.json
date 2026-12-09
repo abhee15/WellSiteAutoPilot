@@ -95,7 +95,6 @@
   "views/LogicCatalogControls.tsx",
   "views/LogicPage.tsx",
   "views/ModuleApprovalControls.tsx",
-  "views/ModulePackageState.tsx",
   "views/ModulePackageUpload.tsx",
   "views/ModulePanel.tsx",
   "views/OperationsPage.tsx",
