@@ -1542,7 +1542,7 @@ export const englishMessages = {
   'flow.inputsGuide':
     'Start here: choose the well data this module reads, such as pump fillage. Rules and tests can only use what you add.',
   'flow.rulesGuide':
-    'A rule says: when a condition is true, decide. It can recommend a setpoint change, raise an alarm, or only report and stop. Give it a name and add it, then fill in the condition.',
+    'A rule says: when a condition is true, decide. It can recommend a setpoint change, raise an alarm, or only report and stop. For example: when Pump fillage is below 60, recommend lowering the speed setpoint by 2, with the reason "Fillage is {fillage}, below target" and the outcome code LOWER_SPEED. Give it a name and add it, then fill in the condition.',
   'flow.rulesNeedInputs': 'Add at least one input first, so your rules have well data to check.',
   'flow.sourceCurrent': 'Current values',
   'flow.sourceDaily': 'Daily averages',
