@@ -28,6 +28,7 @@ import {
   updateCalculation,
   updateInvariant,
   ruleNameProblem,
+  alarmIdValid,
   currentValueMissing,
   updateRule,
 } from './rulesModel';
@@ -404,6 +405,8 @@ export function AlarmFields({
       {alarm && (
         <TextField
           label={t('flow.alarmId')}
+          required
+          error={alarmIdValid(alarm.id) ? undefined : t('flow.alarmIdInvalid')}
           value={alarm.id}
           maxLength={64}
           onChange={(event) => onChange({ ...alarm, id: event.target.value.trim() })}

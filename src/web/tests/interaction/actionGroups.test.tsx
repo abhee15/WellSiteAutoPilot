@@ -84,6 +84,15 @@ describe('action groups in the rules model', () => {
   });
 });
 
+describe('alarm id requirement in the editor', () => {
+  it('marks the alarm id required with a reason while it is empty', () => {
+    const rules = updateRule(addRule(emptyRules, 'Warn'), 0, { when: 'true', alarm: { id: '', action: 'set' } });
+    render(<RulesEditor rules={rules} inputNames={['Now']} onChange={vi.fn()} />);
+    expect((screen.getByLabelText(/^Alarm id/) as HTMLInputElement).required).toBe(true);
+    expect(screen.getAllByText(/Enter the alarm id/).length).toBeGreaterThan(0);
+  });
+});
+
 describe('current value requirement in the editor', () => {
   it('marks Current value required with a reason when a change limit is set', () => {
     const rules = updateRule(addRule(emptyRules, 'Cut'), 0, {
