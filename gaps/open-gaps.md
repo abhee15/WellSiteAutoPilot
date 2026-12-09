@@ -1,0 +1,88 @@
+# Open gaps
+
+**Open now: 34** (High 7, Medium 23, Low 4). Last updated 2026-12-09.
+
+## How this list works
+
+- Only open gaps are numbered, 1 to N down the whole page. The last number is the open count.
+- A gap that is fixed, or no longer applies, leaves the tables and goes to **Completed** below, without a number. Then the open gaps are renumbered so the count stays exact and the header above is updated.
+- A new gap takes the next number. It has no permanent id.
+- **Ref** is the id the gap had in the test log. It is kept only so the full write-up can be found: search the log for that id. New gaps write their detail here instead.
+- Severity: H blocks the task or loses work, M causes confusion or rework, L polish.
+- The test log, `manual-test-2026-12-07.md`, is the as-found record and is not edited. Status lives here.
+
+## Ready to build (2)
+
+| # | Ref | Sev | Gap |
+|---|---|---|---|
+| 1 | P185 | M | Terms are still unexplained and there is no worked example of a finished rule. Done so far: helpers on Current value, the three "from" limits and the Reading list. Left: a worked example, and Reading, Reason code and Outcome code in one place. |
+| 2 | P199 | M | "Package delivery and runtime" shows a six-item infrastructure checklist, an "Observed at" time, a disclaimer with internal wording and an unlabelled refresh. A user cannot act on any of it. Show it only when something fails. |
+
+## Waiting for a decision (21)
+
+| # | Ref | Sev | Gap |
+|---|---|---|---|
+| 3 | P195 | M | Run and Keep as scenario look like one step, but only Keep as scenario saves anything. Submit stays disabled until a scenario is kept and saved, and only a banner says so. |
+| 4 | P196 | H | After Submit for review the author stays on the draft editor, with no approve control and no link to Reviews. Nothing says where to go next. |
+| 5 | P197 | M | One person can submit and approve the same module, and approving is separate from publishing in the catalog with no link between them. |
+| 6 | P201 | H | The schedule is easy to miss when assigning a module to a well: one dropdown in the middle of a long form that defaults to On demand, and nothing asks again. |
+| 7 | P202 | M | An active configuration with no schedule offers no way to add one, and nothing says a new revision is needed. |
+| 8 | P203 | M | Current-reading inputs came out with a 25 h maximum age, or none, and the authoring page does not warn that a recommendation can rest on a stale reading. |
+| 9 | P204 | M | A schedule is a live setting once it exists, but part of the immutable revision before that, so adding the first one needs a new revision. |
+| 10 | P205 | H | Scheduled runs cannot read live ForeSite data on a fresh install because the scheduler read identity is not set, and an administrator has no screen for it. |
+| 11 | P206 | M | A schedule that cannot succeed is accepted, validated, activated and shown as running. The problem appears only after the first missed start. |
+| 12 | P208 | L | Each Logic setup module row shows "Shown: vX", which does not say what is shown and repeats nearby lines. |
+| 13 | P210 | M | Retiring a version is permanent but uses the same neutral button style as harmless actions. There is no danger variant. |
+| 14 | P211 | M | Button size, width and placement have no written standard and are not checked, so they differ from page to page. |
+| 15 | P212 | M | A draft configured-logic revision cannot be deleted, and in Recommendation mode it cannot be edited, so a mistaken draft stays in the list for good. |
+| 16 | P213 | M | After saving a draft revision, the next step (Validate) is below the fold in a row of lower-priority actions. |
+| 17 | P214 | M | The Autonomy policy panel does not fit authored modules, which declare no commands, or today's deployment where Autonomous is off. |
+| 18 | P215 | H | The Edit rule block does not tell the user what a rule can do. Done so far: the field order (Name, When, What it does, Wording) and the one-choice action select. Left: a single outcome picker separating report from hold, rule position hints, starter rules and wording. |
+| 19 | P216 | M | Extends #16: the action row order and emphasis, hiding actions that are unavailable, and spacing under the Autonomy panel. |
+| 20 | P217 | H | Nothing stops or warns when the same module is configured against the same asset more than once. Proposal: a guard at activation, with a database lock per module and asset. |
+| 21 | P218 | M | "Use this sample" starts a draft with no chance to name it, and an opened draft cannot be renamed. |
+| 22 | P219 | M | The Runs list is one flat table of the 50 latest runs with repeated text and no filter or grouping by connection, asset or configuration. Compare with Logic setup, Configurations first. |
+| 23 | P220 | M | Required fields are marked in only a few places and the rules for them live in two places that can drift. Needs a shared per-field description. The problem markers from the P186 fix are a first step. |
+
+## Needs the ForeSite team or live access (7)
+
+| # | Ref | Sev | Gap |
+|---|---|---|---|
+| 24 | P171 | H | Configured setpoint reads fail on this well (`GETSPDATA` and "Invalid transaction for data group SetPoints"), so every `setpoint.*` operation is unusable. |
+| 25 | P188 | M | "Decide at most once per day" is scoped to one configuration, revision and asset, so it does not coordinate several modules on one asset. |
+| 26 | P189 | M | A skipped once-per-day rule shows only as a guard step in the run trace, and a borderline first reading can use up the rule. |
+| 27 | P190 | M | The once-per-day window resets at 00:00 UTC and is not configurable. A cooldown or "only if the value changes" would fit better. |
+| 28 | P191 | L | The once-per-day label does not say what is skipped, and repeat Shadow runs behave differently from the first. |
+| 29 | P192 | M | Several modules can target the same setpoint on one asset and nothing detects or arbitrates the conflict. |
+| 30 | P193 | L | A clean-test database was not clean (an old connection row), and the AppHost ignored a `Database__ConnectionString` override. |
+
+## Parked for the ForeSite proof of concept (4)
+
+| # | Ref | Sev | Gap |
+|---|---|---|---|
+| 31 | P170 | H | ForeSite had no write path. Done: the setpoint writer (#810). Left: a live end-to-end write, blocked by a 401 on the test server, and modules must declare a command to use Autonomous. |
+| 32 | P172 | M | Reading names disagree with ForeSite (`PumpFillage` against `CurrentPumpFillage`). Renaming touches the contract, samples and golden hashes. |
+| 33 | P174 | M | The rule Setpoint field is free text and is not checked against the provider's setpoint list. |
+| 34 | P175 | L | The setpoint catalogue is marked provisional and is not verified live. |
+
+## Completed
+
+| Ref | What was fixed | PR |
+|---|---|---|
+| P173 | The Reading field says where readings come from, that added ones leave the list, and that setpoints are a separate source | #825 |
+| P176 | A notice says why Save is unavailable | #813 |
+| P177 | Reason and Outcome code are shown while unfinished and marked required | #814 |
+| P178 | Edit rule has a Name field with the same validation as settings | #818 |
+| P179 | Inline error for an invalid Outcome code. The starter wording left over is in #18 | #814 |
+| P180 | Current value is marked required with a reason once a change limit is set. The reported revert to None could not be reproduced | #821 |
+| P181 | The rule card head shows "Needs more detail" while the rule would block Save | #816 |
+| P182 | Edit rule is ordered Name, When, What it does, then Wording and codes | #820 |
+| P183 | One choice (nothing, one setpoint, several setpoints) replaces two checkboxes | #816 |
+| P184 | The nine recommendation fields are grouped into two sections, and the Alarm id is required with a reason | #822, #823 |
+| P186 | The outline marks any part that has a problem, and the save notice names those parts | #824 |
+| P187 | One-line hints say what Reason code and Outcome code mean | #816 |
+| P194 | The Edit rule section keeps its open state while typing | #811 |
+| P198 | The module detail subtitle shows only the version | #812 |
+| P200 | The notice reads "Ready to run" | #812 |
+| P207 | The filter summary row reserves the standard control height | #817 |
+| P209 | Approve and Retire buttons sit in the shared actions row at natural width. Not checked in a browser | #815 |

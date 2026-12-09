@@ -1,5 +1,7 @@
 # Gaps index
 
+**Start with `open-gaps.md`: the current list of open gaps, numbered, with the open count and what has been completed.** The older files below are as-found records and are not kept up to date.
+
 `complex-module-poc-findings.md` is the full chronological log. These files split the same items by category:
 
 - `by-category/authoring-ux-and-layout.md` - Authoring UX and layout (29 items)

@@ -1,4 +1,4 @@
-# Manual end-to-end test, 2026-12-07 (gaps only, no code changed)
+# Manual end-to-end test, 2026-12-07 (as-found log; status is in `open-gaps.md`)
 
 Fresh database, ForeSite connections on port 80, well RPOC_STANDARD_PU_Lufkin-00001 (ForeSite well Id 1, WellType 1 = RRL).
 Goal: author a simple module, then approve, assign, Shadow, Recommendation and schedule it.
@@ -102,29 +102,6 @@ Numbering continues from P169 in `observations.md`. Severity: H blocks the task 
 |---|---|---|
 | P208 | L | Each module row in the Logic setup list shows "Shown: v1.0.0" under the status, which does not say what is "shown". It is the version of the row's module that the detail panel will open: the row stands for a family of versions, so it displays one version, the selected one or else the first in the list. With one version it only repeats the "Versions: 1" line two lines to the left. With several, it is the only hint of which version the status badge describes, but the word "Shown" does not say that. The row therefore carries three small lines of secondary text (module id, "Versions: N", "Shown: vX"), plus "Matching versions: N" when a filter hides some. The wording and the redundancy for a single-version module need a decision. |
 
-## Fix status
+## Status
 
-Fixes are made one per branch and PR in the product repo. This section records what has been fixed; the tables above stay as found.
-
-| # | Status | PR |
-|---|---|---|
-| P170 | Partly addressed: ForeSite setpoint write path added. The module must still declare a command for Autonomous. | #810 |
-| P176 | Fixed: a notice says why Save is unavailable. | #813 |
-| P177 | Fixed: Reason and Outcome code are shown while unfinished and marked required. | #814 |
-| P179 | Partly fixed: inline error for an invalid Outcome code. New rules still start with empty wording. | #814 |
-| P194 | Fixed: the section keeps its open state while typing. | #811 |
-| P198 | Fixed: the subtitle shows only the version. | #812 |
-| P200 | Fixed: the notice reads "Ready to run." The checklist is still shown (P199 open). | #812 |
-| P209 | Fixed: Approve and Retire buttons sit in the shared actions row at natural width. Not checked in a browser. | #815 |
-| P181 | Fixed: the rule card head shows "Needs more detail" while the rule would block Save. | #816 |
-| P183 | Fixed: one choice (nothing, one setpoint, several setpoints) replaces the two checkboxes. | #816 |
-| P187 | Fixed: one-line hints say what Reason code and Outcome code mean. | #816 |
-
-Waiting for a decision before building: P195-P197, P201-P206, P208, P210-P214. P171 and P188-P193 need the ForeSite team or live access.
-| P207 | Fixed: filter summary row reserves the standard control height | #817 |
-| P178 | Fixed: Edit rule has a Name field with the same validation as settings | #818 |
-| P185 | Partly fixed: Current value and the three limit-source fields now explain themselves; worked example and the other terms still open | #819 |
-| P182, P215 (part) | Fixed: Edit rule is ordered Name, When, What it does (setpoint change or group, alarm, run state, once per day), then Wording and codes; hint says first match wins. Open for decision: single outcome picker separating report from hold, rule position hints, starter rules | #820 |
-| P180 (part) | Fixed: Current value is marked required with a reason once Largest change or Ignore moves smaller than is set. The reported revert to None was not reproducible from the code | #821 |
-| P184 (part) | Fixed: the nine recommendation fields are grouped into "Limits on the new value" and "Limits that follow a reading" using the shared Section | #822, #823 |
-| P186 | Fixed: the outline marks any part with a problem (icon plus hidden text, only when there is one) and the save notice names those parts. No neutral status text, by decision. Per-field links in a summary were not added; the outline is the navigation | #824 |
+Fix status, the open count and the decisions still needed are kept in `open-gaps.md`, not here.
