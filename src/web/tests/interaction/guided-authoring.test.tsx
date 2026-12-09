@@ -171,6 +171,33 @@ it('says why Save is unavailable while a rule is incomplete', async () => {
   });
 });
 
+it('asks before leaving with unsaved edits and not once they are saved', async () => {
+  vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listLogicModules).mockResolvedValue({ data: [] } as never);
+  vi.mocked(getGuidedModuleDraft).mockResolvedValue({
+    data: {
+      id: 'dg',
+      revision: 1,
+      manifestJson: JSON.stringify({ moduleId: 'authoring.dg', version: '1.0.0', displayName: 'Guarded' }),
+      rulesJson: serializeRules({ ...emptyRules, rules: [{ id: 'r1', when: '', reason: '', outcomeCode: '' }] }),
+    },
+  } as never);
+  const reloadPrompted = () => {
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  await atHash('#authoring/draft:dg', async () => {
+    render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
+    fireEvent.click(await screen.findByText('Rules'));
+    expect(reloadPrompted()).toBe(false);
+    fireEvent.change(await screen.findByLabelText('When'), { target: { value: 'true' } });
+    expect(reloadPrompted()).toBe(true);
+  });
+  cleanup();
+  expect(reloadPrompted()).toBe(false);
+});
+
 it('shows the reason and outcome code of an unfinished rule, marked required, with a code error', async () => {
   vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
   vi.mocked(listLogicModules).mockResolvedValue({ data: [] } as never);
