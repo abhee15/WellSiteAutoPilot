@@ -164,8 +164,10 @@ it('says why Save is unavailable while a rule is incomplete', async () => {
     render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
     fireEvent.click(await screen.findByText('Rules'));
     fireEvent.change(await screen.findByLabelText('When'), { target: { value: 'true' } });
-    expect(await screen.findByText(/To save, finish what is incomplete/)).toBeTruthy();
+    expect(await screen.findByText('To save, fix what is marked in rules.')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: /^Rules/ }).textContent).toContain('Needs attention');
+    expect(screen.getByRole('button', { name: /^Settings/ }).textContent).not.toContain('Needs attention');
   });
 });
 

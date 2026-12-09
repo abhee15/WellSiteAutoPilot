@@ -551,38 +551,61 @@ function groupIncomplete(group: RuleGroup, names: Set<string>): boolean {
   return false;
 }
 
-/** What is missing before the logic can be saved. The server checks the expressions themselves. */
-export function logicIncomplete(model: RulesModel, takenNames: string[]): boolean {
+/** Which parts of the logic still need work, so each can be marked where the author edits it. */
+export function logicProblems(
+  model: RulesModel,
+  takenNames: string[],
+): Record<'calculations' | 'rules' | 'state' | 'audits', boolean> {
   const names = new Set([...takenNames, ...model.parameters.map((item) => item.id)]);
+  const problems = { calculations: false, rules: false, state: false, audits: false };
   for (const item of model.calculations) {
-    if (!identifier.test(item.id) || reservedNames.has(item.id.toLowerCase()) || names.has(item.id)) return true;
-    if (item.expression.trim() === '') return true;
+    if (
+      !identifier.test(item.id) ||
+      reservedNames.has(item.id.toLowerCase()) ||
+      names.has(item.id) ||
+      item.expression.trim() === ''
+    )
+      problems.calculations = true;
     names.add(item.id);
   }
   const ruleIds = new Set<string>();
   for (const rule of model.rules) {
-    if (!identifier.test(rule.id) || ruleIds.has(rule.id)) return true;
+    if (!identifier.test(rule.id) || ruleIds.has(rule.id)) problems.rules = true;
     ruleIds.add(rule.id);
-    if (rule.when.trim() === '' || rule.reason.trim() === '' || !outcomePattern.test(rule.outcomeCode)) return true;
-    if (rule.recommend && recommendationIncomplete(rule.recommend)) return true;
-    if (rule.group && groupIncomplete(rule.group, names)) return true;
-    if (rule.alarm && !alarmPattern.test(rule.alarm.id)) return true;
+    if (rule.when.trim() === '' || rule.reason.trim() === '' || !outcomePattern.test(rule.outcomeCode))
+      problems.rules = true;
+    if (rule.recommend && recommendationIncomplete(rule.recommend)) problems.rules = true;
+    if (rule.group && groupIncomplete(rule.group, names)) problems.rules = true;
+    if (rule.alarm && !alarmPattern.test(rule.alarm.id)) problems.rules = true;
   }
   const stateNames = new Set<string>();
   for (const item of model.state ?? []) {
-    if (!identifier.test(item.name) || reservedNames.has(item.name.toLowerCase()) || names.has(item.name)) return true;
-    if (stateNames.has(item.name)) return true;
+    if (
+      !identifier.test(item.name) ||
+      reservedNames.has(item.name.toLowerCase()) ||
+      names.has(item.name) ||
+      stateNames.has(item.name)
+    )
+      problems.state = true;
     stateNames.add(item.name);
   }
   const auditIds = new Set<string>();
   for (const audit of model.audits ?? []) {
-    if (!identifier.test(audit.id) || auditIds.has(audit.id)) return true;
+    if (!identifier.test(audit.id) || auditIds.has(audit.id)) problems.audits = true;
     auditIds.add(audit.id);
     if (audit.elements.length === 0 || audit.expected.trim() === '' || !outcomePattern.test(audit.onFail.outcomeCode))
-      return true;
-    if (audit.onFail.alarm && !alarmPattern.test(audit.onFail.alarm.id)) return true;
+      problems.audits = true;
+    if (audit.onFail.alarm && !alarmPattern.test(audit.onFail.alarm.id)) problems.audits = true;
   }
-  if (new Set(model.clearAlarms ?? []).size !== (model.clearAlarms ?? []).length) return true;
-  if ((model.clearAlarms ?? []).some((id) => !alarmPattern.test(id))) return true;
-  return false;
+  if (
+    new Set(model.clearAlarms ?? []).size !== (model.clearAlarms ?? []).length ||
+    (model.clearAlarms ?? []).some((id) => !alarmPattern.test(id))
+  )
+    problems.state = true;
+  return problems;
+}
+
+/** What is missing before the logic can be saved. The server checks the expressions themselves. */
+export function logicIncomplete(model: RulesModel, takenNames: string[]): boolean {
+  return Object.values(logicProblems(model, takenNames)).some(Boolean);
 }
