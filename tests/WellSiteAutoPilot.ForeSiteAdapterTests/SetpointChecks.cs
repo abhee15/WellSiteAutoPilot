@@ -49,6 +49,12 @@ internal static class SetpointChecks
         var failure = await Capture(error);
         if (failure is not { Code: "FORESITE_SETPOINTS_ERROR", Message: "Controller not reachable" })
             throw new InvalidOperationException("A provider error message must surface as FORESITE_SETPOINTS_ERROR carrying it.");
+        // Recorded from a live server whose unit could not answer: HTTP 200, no well, no list, only the message.
+        const string unitFailure = """
+            {"WellId":0,"DataGroupType":null,"DataGroupName":null,"DataGroupOrdinal":null,"SetPointsList":null,"TransactionTimeStamp":null,"ErrorMessage":"Failed to execute UIS command GETSPDATA on well 776 (UNIT05.UIS::AEPOC_00001).","IsWritable":false,"DeviceType":null}
+            """;
+        if (await Capture(unitFailure) is not { Code: "FORESITE_SETPOINTS_ERROR", Message: { } text } || !text.StartsWith("Failed to execute UIS command GETSPDATA", StringComparison.Ordinal))
+            throw new InvalidOperationException("A failed read with no well or list must surface the provider message, not a malformed response.");
         var rule = AdapterReadRules.Find("foresite")!;
         if (!ForeSiteSetpointContract.Quantities.All(name => rule.ServesSetpoint(name, AdapterReadRules.EngineeringSetpointCapability)) ||
             rule.ServesSetpoint("IdleTime", AdapterReadRules.EngineeringSetpointCapability) ||
