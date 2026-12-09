@@ -114,4 +114,4 @@ Waiting for a decision before building: P195-P197, P201-P206, P208, P210-P214. P
 | P185 | Partly fixed: Current value and the three limit-source fields now explain themselves; worked example and the other terms still open | #819 |
 | P182, P215 (part) | Fixed: Edit rule is ordered Name, When, What it does (setpoint change or group, alarm, run state, once per day), then Wording and codes; hint says first match wins. Open for decision: single outcome picker separating report from hold, rule position hints, starter rules | #820 |
 | P180 (part) | Fixed: Current value is marked required with a reason once Largest change or Ignore moves smaller than is set. The reported revert to None was not reproducible from the code | #821 |
-| P184 (part) | Partly fixed: Alarm id is required with a reason when an alarm is set. Grouping of the nine recommendation fields still open | #822 |
+| P184 (part) | Fixed: the nine recommendation fields are grouped into "Limits on the new value" and "Limits that follow a reading" using the shared Section | #822, #823 |
