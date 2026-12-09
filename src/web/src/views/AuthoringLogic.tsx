@@ -636,25 +636,61 @@ export function RulesEditor({
                   expect="boolean"
                   onChange={(next) => onChange(updateRule(rules, index, { when: next }))}
                 />
-                <CheckboxField
-                  label={t('flow.oncePerDay')}
-                  checked={item.oncePer === 'day'}
-                  onChange={(event) =>
-                    onChange(updateRule(rules, index, { oncePer: event.target.checked ? 'day' : undefined }))
-                  }
-                />
-                <AlarmFields alarm={item.alarm} onChange={(alarm) => onChange(updateRule(rules, index, { alarm }))} />
-                {(rules.state ?? []).map((declared) => (
-                  <ExpressionField
-                    key={declared.name}
-                    label={t('flow.setState', { name: declared.name })}
-                    value={item.set?.[declared.name] ?? ''}
-                    names={names}
-                    state={state}
-                    expect={declared.kind === 'bool' ? 'boolean' : 'number'}
-                    onChange={(next) => onChange(setRuleState(rules, index, declared.name, next))}
+                <Section title={t('flow.ruleAction')} hint={t('flow.ruleActionHint')}>
+                  <SelectField
+                    label={t('flow.recommendMode')}
+                    value={item.group !== undefined ? 'group' : item.recommend !== null ? 'single' : 'none'}
+                    onChange={(event) =>
+                      onChange(
+                        updateRule(rules, index, {
+                          recommend: event.target.value === 'single' ? blankRecommendation : null,
+                          group: event.target.value === 'group' ? blankGroup() : undefined,
+                        }),
+                      )
+                    }
+                  >
+                    <option value="none">{t('flow.recommendNone')}</option>
+                    <option value="single">{t('flow.recommendSetpoint')}</option>
+                    <option value="group">{t('flow.recommendGroup')}</option>
+                  </SelectField>
+                  {item.group && (
+                    <GroupFields
+                      group={item.group}
+                      names={names}
+                      state={state}
+                      commands={commands}
+                      onChange={(next) => onChange(updateRule(rules, index, { group: next }))}
+                    />
+                  )}
+                  {item.recommend && (
+                    <RecommendationFields
+                      recommend={item.recommend}
+                      names={names}
+                      state={state}
+                      commands={commands}
+                      onChange={(next) => onChange(updateRule(rules, index, { recommend: next }))}
+                    />
+                  )}
+                  <AlarmFields alarm={item.alarm} onChange={(alarm) => onChange(updateRule(rules, index, { alarm }))} />
+                  {(rules.state ?? []).map((declared) => (
+                    <ExpressionField
+                      key={declared.name}
+                      label={t('flow.setState', { name: declared.name })}
+                      value={item.set?.[declared.name] ?? ''}
+                      names={names}
+                      state={state}
+                      expect={declared.kind === 'bool' ? 'boolean' : 'number'}
+                      onChange={(next) => onChange(setRuleState(rules, index, declared.name, next))}
+                    />
+                  ))}
+                  <CheckboxField
+                    label={t('flow.oncePerDay')}
+                    checked={item.oncePer === 'day'}
+                    onChange={(event) =>
+                      onChange(updateRule(rules, index, { oncePer: event.target.checked ? 'day' : undefined }))
+                    }
                   />
-                ))}
+                </Section>
                 <CollapsibleSection
                   title={t('flow.ruleWording')}
                   open={item.reason.trim() === '' || !outcomePattern.test(item.outcomeCode)}
@@ -708,40 +744,6 @@ export function RulesEditor({
                     />
                   </div>
                 </CollapsibleSection>
-                <SelectField
-                  label={t('flow.recommendMode')}
-                  value={item.group !== undefined ? 'group' : item.recommend !== null ? 'single' : 'none'}
-                  onChange={(event) =>
-                    onChange(
-                      updateRule(rules, index, {
-                        recommend: event.target.value === 'single' ? blankRecommendation : null,
-                        group: event.target.value === 'group' ? blankGroup() : undefined,
-                      }),
-                    )
-                  }
-                >
-                  <option value="none">{t('flow.recommendNone')}</option>
-                  <option value="single">{t('flow.recommendSetpoint')}</option>
-                  <option value="group">{t('flow.recommendGroup')}</option>
-                </SelectField>
-                {item.group && (
-                  <GroupFields
-                    group={item.group}
-                    names={names}
-                    state={state}
-                    commands={commands}
-                    onChange={(next) => onChange(updateRule(rules, index, { group: next }))}
-                  />
-                )}
-                {item.recommend && (
-                  <RecommendationFields
-                    recommend={item.recommend}
-                    names={names}
-                    state={state}
-                    commands={commands}
-                    onChange={(next) => onChange(updateRule(rules, index, { recommend: next }))}
-                  />
-                )}
               </CollapsibleSection>
             </li>
           ))}
