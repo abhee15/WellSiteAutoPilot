@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { CircleAlert, Trash2 } from 'lucide-react';
 import {
   createGuidedModuleDraft,
   createGuidedModuleDraftVersion,
@@ -34,7 +34,7 @@ import { CardHead } from './AuthoringCard';
 import { GuidedLivePreview } from './GuidedLivePreview';
 import { TestsEditor, parseScenarios, type Scenario } from './AuthoringTests';
 import { ParametersEditor, hasParameterProblems } from './AuthoringParameters';
-import { emptyRules, logicIncomplete, parseRules, serializeRules } from './rulesModel';
+import { emptyRules, logicProblems, parseRules, serializeRules } from './rulesModel';
 import type { RulesModel } from './rulesModel';
 import {
   addCurrentInput,
@@ -295,13 +295,16 @@ export function AuthoringFlow({ draftId, initialProvider }: { draftId?: string; 
     state: (rules.state?.length ?? 0) + (rules.clearAlarms?.length ?? 0),
     tests: 0,
   };
-  const canSave =
-    draft !== null &&
-    contractIsComplete(manifest) &&
-    !hasParameterProblems(rules, inputNames) &&
-    !logicIncomplete(rules, inputNames) &&
-    (dirty || scenariosChanged) &&
-    !busy;
+  const logicIssues = logicProblems(rules, inputNames);
+  const problemSections: Partial<Record<Section, true>> = {
+    ...(!contractIsComplete(manifest) && { inputs: true }),
+    ...(hasParameterProblems(rules, inputNames) && { parameters: true }),
+    ...(logicIssues.audits && { audits: true }),
+    ...(logicIssues.calculations && { calculations: true }),
+    ...(logicIssues.rules && { rules: true }),
+    ...(logicIssues.state && { state: true }),
+  };
+  const canSave = draft !== null && Object.keys(problemSections).length === 0 && (dirty || scenariosChanged) && !busy;
 
   const canSubmit =
     draft !== null &&
@@ -314,15 +317,14 @@ export function AuthoringFlow({ draftId, initialProvider }: { draftId?: string; 
 
   // Say why saving is unavailable instead of leaving a silently disabled button.
   const saveBlocker =
-    draft === null || busy || !(dirty || scenariosChanged)
+    draft === null || busy || !(dirty || scenariosChanged) || Object.keys(problemSections).length === 0
       ? null
-      : !contractIsComplete(manifest)
-        ? t('flow.saveNeedInputs')
-        : hasParameterProblems(rules, inputNames)
-          ? t('flow.saveNeedSettings')
-          : logicIncomplete(rules, inputNames)
-            ? t('flow.saveNeedRules')
-            : null;
+      : t('flow.saveNeedAttention', {
+          parts: outline
+            .filter((item) => problemSections[item.id])
+            .map((item) => t(item.label).toLowerCase())
+            .join(', '),
+        });
 
   // Say why submitting is unavailable instead of leaving a silently disabled button.
   const submitBlocker =
@@ -594,7 +596,15 @@ export function AuthoringFlow({ draftId, initialProvider }: { draftId?: string; 
                   onClick={() => setSelected(item.id)}
                 >
                   <span>{t(item.label)}</span>
-                  {item.id !== 'tests' && <span className="authoring-count">{counts[item.id]}</span>}
+                  <span className="authoring-outline-meta">
+                    {problemSections[item.id] && (
+                      <>
+                        <CircleAlert className="authoring-problem" size={16} aria-hidden="true" />
+                        <span className="visually-hidden">{t('flow.outlineNeedsAttention')}</span>
+                      </>
+                    )}
+                    {item.id !== 'tests' && <span className="authoring-count">{counts[item.id]}</span>}
+                  </span>
                 </button>
               ))}
             </nav>
