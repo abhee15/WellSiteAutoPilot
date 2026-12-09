@@ -689,7 +689,7 @@ export function AuthoringFlow({ draftId, initialProvider }: { draftId?: string; 
   );
 }
 
-function InputsEditor({
+export function InputsEditor({
   providerKey,
   externalSources,
   manifest,
@@ -894,6 +894,7 @@ function InputsEditor({
           {sourceKind === 'current' && !namedPoints && (
             <SelectField
               label={t('flow.addInput')}
+              helper={t('flow.addInputHelp')}
               value=""
               disabled={offered.length === 0}
               onChange={(event) => {

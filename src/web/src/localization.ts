@@ -1569,6 +1569,8 @@ export const englishMessages = {
   'flow.dailyUnit': 'Unit',
   'flow.add': 'Add',
   'flow.addInput': 'Reading',
+  'flow.addInputHelp':
+    'The latest value the provider reports for the well. A reading you have already added is not listed again. Controller setpoints are a separate source.',
   'flow.pointName': 'Point name',
   'flow.pointNameHelp': 'The provider’s own name, for example RRLCYCTDY. Suggestions never limit it.',
   'flow.pointUnitHelp':
