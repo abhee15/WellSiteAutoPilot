@@ -1,6 +1,6 @@
 # Open gaps
 
-**Open now: 36** (High 7, Medium 24, Low 5). Last updated 2026-12-09.
+**Open now: 39** (High 7, Medium 25, Low 7). Last updated 2026-12-09.
 
 ## How this list works
 
@@ -59,7 +59,7 @@
 | 32 | P174 | M | The rule Setpoint field is free text and is not checked against the provider's setpoint list. |
 | 33 | P175 | L | The setpoint catalogue is marked provisional and is not verified live. |
 
-## Found in live testing (3)
+## Found in live testing (6)
 
 Found 2026-12-09 against the running Trunk instance (ForeSite - USDCFSEAPPTS004, wells `AEPOC_ROTAFLEX_PU_WFT-00001` and `-00002`).
 
@@ -68,6 +68,9 @@ Found 2026-12-09 against the running Trunk instance (ForeSite - USDCFSEAPPTS004,
 | 34 | live | M | `GET /connections/{id}/assets/{id}/operations` without `adapterKey` or `expectedRevision` returns 500 `UNEXPECTED_ERROR` (unhandled `BadHttpRequestException`) instead of a 400 that names the missing parameter. Needs checking on `develop` and on every other endpoint with required query parameters. |
 | 35 | live | M | Import preview with the query "TEST" on a Connection that already has a saved hierarchy returns 0 objects and a conflict ("Import using its saved grouping levels"), which hides the real result. Unnarrowed preview is rejected (`CONNECTION_IMPORT_TOO_LARGE`, 16573 objects, limit 5000) and so are the queries "WELL", "A" and "1", so there is no way to browse. |
 | 36 | live | L | Import preview on ForeSite - USDCFORSQLTS004 times out at 60 s and 100 s. The host is slow (root page 16 s against 1.5 s for USDCFSEAPPTS004). Needs the ForeSite team. |
+| 37 | live | M | A rules live preview on the ForeSite wells returns only `FORESITE_MEASUREMENT_MISSING` and no result when any one input is missing, without saying which one. On both wells `PumpFillage`, `CasingPressure`, `TubingPressure`, `PumpIntakePressure`, `MotorAmps`, `LoadFactor`, `DailyMaximumLoad` and `StrokesToday` are missing; only `CurrentSPM`, `AverageSPM`, `RunTimeToday` and `CardArea` are returned. The reading list is the only clue. Related to #31. |
+| 38 | live | L | Both wells return identical values and the same timestamp (13:25:18, about an hour old at read time), so they may share one simulated source. Check with the ForeSite team before relying on them. |
+| 39 | live | L | `CardArea` is catalogued with the unit `hp` (`ForeSiteSurveillanceCatalogue.cs:45`), and the live read returns "26 hp". Verify against what ForeSite displays; an area quantity in horsepower looks wrong. |
 
 ## Completed
 
