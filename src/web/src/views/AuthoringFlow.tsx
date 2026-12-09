@@ -22,6 +22,7 @@ import { CheckboxField, NumberField, SelectField, TextField } from '../component
 import { PanelLoading } from '../components/LoadingIndicator';
 import { Notice } from '../components/Notice';
 import { Section } from '../components/Section';
+import { useUnsavedChangesGuard } from '../navigationGuard';
 import { PanelHeader } from '../components/common';
 import { SectionTabs } from '../components/SectionTabs';
 import { t } from '../localization';
@@ -194,6 +195,7 @@ export function AuthoringFlow({ draftId, initialProvider }: { draftId?: string; 
   // The revision last submitted for review, or null while nothing has been submitted since the last edit.
   const [submitted, setSubmitted] = useState<number | null>(null);
   const [scenariosChanged, setScenariosChanged] = useState(false);
+  useUnsavedChangesGuard(dirty || scenariosChanged);
   const [commands, setCommands] = useState<AdapterCommandResponse[]>([]);
   // Names the author already uses, read page by page only while a new module is being named.
   const [takenNames, setTakenNames] = useState<ReadonlySet<string>>(new Set());
