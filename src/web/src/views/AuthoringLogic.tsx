@@ -300,6 +300,7 @@ function RecommendationFields({
       <div className="authoring-card-body">
         <SelectField
           label={t('flow.currentValue')}
+          helper={t('flow.currentValueHelp')}
           value={recommend.currentValue ?? ''}
           onChange={(event) => set({ currentValue: event.target.value || null })}
         >
@@ -347,14 +348,15 @@ function RecommendationFields({
       <div className="authoring-card-body">
         {(
           [
-            ['minimumFrom', t('flow.minimumFrom')],
-            ['maximumFrom', t('flow.maximumFrom')],
-            ['maximumChangeFrom', t('flow.maximumChangeFrom')],
+            ['minimumFrom', t('flow.minimumFrom'), t('flow.minimumFromHelp')],
+            ['maximumFrom', t('flow.maximumFrom'), t('flow.maximumFromHelp')],
+            ['maximumChangeFrom', t('flow.maximumChangeFrom'), t('flow.maximumChangeFromHelp')],
           ] as const
-        ).map(([key, label]) => (
+        ).map(([key, label, helper]) => (
           <SelectField
             key={key}
             label={label}
+            helper={helper}
             value={recommend[key] ?? ''}
             onChange={(event) => set({ [key]: event.target.value || null })}
           >

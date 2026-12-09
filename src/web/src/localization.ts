@@ -1680,6 +1680,7 @@ export const englishMessages = {
   'flow.setpoint': 'Setpoint',
   'flow.suggestedValue': 'Suggested value',
   'flow.currentValue': 'Current value',
+  'flow.currentValueHelp': 'The setpoint now in use, read from an input or calculation. Changes are measured from it.',
   'flow.noneChosen': 'None',
   'flow.limitMinimum': 'Lowest allowed',
   'flow.limitMaximum': 'Highest allowed',
@@ -1732,6 +1733,12 @@ export const englishMessages = {
   'flow.minimumFrom': 'Lowest allowed from',
   'flow.maximumFrom': 'Highest allowed from',
   'flow.maximumChangeFrom': 'Largest change from',
+  'flow.minimumFromHelp':
+    'The proposed value is never set below this. Pick the number above to use the figure entered there.',
+  'flow.maximumFromHelp':
+    'The proposed value is never set above this. Pick the number above to use the figure entered there.',
+  'flow.maximumChangeFromHelp':
+    'How far one run may move the setpoint from its current value. Pick the number above to use the figure entered there.',
   'flow.cannotOpen': 'This module could not be opened.',
   'flow.opening': 'Opening the module.',
   'flow.outlineTests': 'Tests',
