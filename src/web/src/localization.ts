@@ -1779,6 +1779,7 @@ export const englishMessages = {
   'flow.alarmSet': 'Set an alarm',
   'flow.alarmClear': 'Clear an alarm',
   'flow.alarmId': 'Alarm id',
+  'flow.alarmIdInvalid': 'Enter the alarm id, using letters, digits, hyphens and underscores.',
   'flow.testsTitle': 'Test with sample values',
   'flow.testNeedsRules': 'Add a rule to try the module.',
   'flow.testNeedsSave': 'Save the module to try it.',

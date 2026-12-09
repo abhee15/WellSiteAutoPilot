@@ -422,6 +422,7 @@ export const blankGroup = (): RuleGroup => ({ members: [blankRecommendation, bla
 
 export const outcomePattern = /^[A-Z][A-Z0-9_]{0,127}$/;
 const alarmPattern = /^[A-Za-z0-9_-]{1,64}$/;
+export const alarmIdValid = (id: string) => alarmPattern.test(id);
 
 export function addAudit(model: RulesModel, id: string): RulesModel {
   const audit: RuleAudit = { id, elements: [], expected: '', onFail: { outcomeCode: '' } };
