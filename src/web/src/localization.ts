@@ -1542,7 +1542,7 @@ export const englishMessages = {
   'flow.inputsGuide':
     'Start here: choose the well data this module reads, such as pump fillage. Rules and tests can only use what you add.',
   'flow.rulesGuide':
-    'A rule says: when a condition is true, recommend a setpoint change. Give it a name and add it, then fill in the condition.',
+    'A rule says: when a condition is true, decide. It can recommend a setpoint change, raise an alarm, or only report and stop. Give it a name and add it, then fill in the condition.',
   'flow.rulesNeedInputs': 'Add at least one input first, so your rules have well data to check.',
   'flow.sourceCurrent': 'Current values',
   'flow.sourceDaily': 'Daily averages',
@@ -1576,6 +1576,9 @@ export const englishMessages = {
   'flow.chooseInput': 'Choose a reading',
   'flow.maximumAge': 'Maximum age (seconds)',
   'flow.ruleWording': 'Wording and codes',
+  'flow.ruleAction': 'What it does',
+  'flow.ruleActionHint':
+    'Runs when the condition is true and no earlier rule decided. A rule with no setpoint change only reports, and still stops the rules below it.',
   'flow.ruleEdit': 'Edit rule',
   'flow.ruleIncomplete': 'No condition yet',
   'flow.maximumAgeHelp': 'Leave empty to accept a reading of any age. Older readings stop the module from running.',

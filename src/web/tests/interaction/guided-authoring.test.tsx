@@ -223,6 +223,30 @@ it('lets the author rename a rule, flagging an invalid or repeated name', async 
   });
 });
 
+it('lays out an unfinished rule as condition, what it does, then wording', async () => {
+  vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listLogicModules).mockResolvedValue({ data: [] } as never);
+  vi.mocked(getGuidedModuleDraft).mockResolvedValue({
+    data: {
+      id: 'd8',
+      revision: 1,
+      manifestJson: JSON.stringify({ moduleId: 'authoring.d8', version: '1.0.0', displayName: 'Order' }),
+      rulesJson: serializeRules({ ...emptyRules, rules: [{ id: 'r1', when: '', reason: '', outcomeCode: '' }] }),
+    },
+  } as never);
+  await atHash('#authoring/draft:d8', async () => {
+    render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
+    fireEvent.click(await screen.findByText('Rules'));
+    const when = await screen.findByLabelText('When');
+    const action = screen.getByText('What it does');
+    const wording = screen.getByText('Wording and codes');
+    const follows = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(when, action)).toBe(true);
+    expect(follows(action, wording)).toBe(true);
+    expect(follows(action, screen.getByLabelText('Alarm'))).toBe(true);
+  });
+});
+
 it('opens an approved version read-only and offers a new version instead of editing', async () => {
   vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
   vi.mocked(listLogicModules).mockResolvedValue({
