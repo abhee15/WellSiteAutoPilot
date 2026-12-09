@@ -28,6 +28,7 @@ import {
   updateCalculation,
   updateInvariant,
   ruleNameProblem,
+  currentValueMissing,
   updateRule,
 } from './rulesModel';
 import type { RuleAlarm, RuleGroup, RuleRecommendation, RulesModel } from './rulesModel';
@@ -301,6 +302,8 @@ function RecommendationFields({
         <SelectField
           label={t('flow.currentValue')}
           helper={t('flow.currentValueHelp')}
+          required={currentValueMissing(recommend)}
+          error={currentValueMissing(recommend) ? t('flow.currentValueNeeded') : undefined}
           value={recommend.currentValue ?? ''}
           onChange={(event) => set({ currentValue: event.target.value || null })}
         >

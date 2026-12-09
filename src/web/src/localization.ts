@@ -1683,6 +1683,8 @@ export const englishMessages = {
   'flow.setpoint': 'Setpoint',
   'flow.suggestedValue': 'Suggested value',
   'flow.currentValue': 'Current value',
+  'flow.currentValueNeeded':
+    'Choose the current value. The change limit and the ignore threshold are measured from it.',
   'flow.currentValueHelp': 'The setpoint now in use, read from an input or calculation. Changes are measured from it.',
   'flow.noneChosen': 'None',
   'flow.limitMinimum': 'Lowest allowed',

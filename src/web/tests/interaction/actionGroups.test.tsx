@@ -2,7 +2,15 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RulesEditor } from '../../src/views/AuthoringLogic';
 import { readEditorText, editorText } from '../../src/views/rulesEditorText';
-import { addInvariant, addRule, emptyRules, groupNames, logicIncomplete, updateRule } from '../../src/views/rulesModel';
+import {
+  addInvariant,
+  addRule,
+  currentValueMissing,
+  emptyRules,
+  groupNames,
+  logicIncomplete,
+  updateRule,
+} from '../../src/views/rulesModel';
 import type { RuleRecommendation, RulesModel } from '../../src/views/rulesModel';
 
 afterEach(cleanup);
@@ -64,6 +72,27 @@ describe('action groups in the rules model', () => {
 
   it('lets an invariant read the proposed setpoint values', () => {
     expect(groupNames(['Now'], group)).toEqual(['Now', 'MinSpm', 'MaxSpm']);
+  });
+
+  it('needs the current value once a change limit or ignore threshold is set', () => {
+    const limited = { ...member('Spm'), currentValue: null };
+    expect(currentValueMissing(limited)).toBe(false);
+    expect(currentValueMissing({ ...limited, maximumChange: 2 })).toBe(true);
+    expect(currentValueMissing({ ...limited, maximumChangeFrom: 'Step' })).toBe(true);
+    expect(currentValueMissing({ ...limited, deadband: 1 })).toBe(true);
+    expect(currentValueMissing({ ...limited, deadband: 1, currentValue: 'Now' })).toBe(false);
+  });
+});
+
+describe('current value requirement in the editor', () => {
+  it('marks Current value required with a reason when a change limit is set', () => {
+    const rules = updateRule(addRule(emptyRules, 'Cut'), 0, {
+      when: 'true',
+      recommend: { ...member('Spm'), currentValue: null, maximumChange: 2 },
+    });
+    render(<RulesEditor rules={rules} inputNames={['Now']} onChange={vi.fn()} />);
+    expect((screen.getByLabelText(/^Current value/) as HTMLSelectElement).required).toBe(true);
+    expect(screen.getAllByText(/Choose the current value/).length).toBeGreaterThan(0);
   });
 });
 
