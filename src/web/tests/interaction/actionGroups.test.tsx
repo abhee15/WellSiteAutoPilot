@@ -103,6 +103,20 @@ describe('current value requirement in the editor', () => {
     expect((screen.getByLabelText(/^Current value/) as HTMLSelectElement).required).toBe(true);
     expect(screen.getAllByText(/Choose the current value/).length).toBeGreaterThan(0);
   });
+
+  it('groups the limits under two headings, with the reading-based limits apart from the fixed ones', () => {
+    const rules = updateRule(addRule(emptyRules, 'Cut'), 0, { when: 'true', recommend: member('Spm') });
+    render(<RulesEditor rules={rules} inputNames={['Now']} onChange={vi.fn()} />);
+    const fixed = screen
+      .getByRole('heading', { name: 'Limits on the new value' })
+      .closest('.ui-section') as HTMLElement;
+    const followed = screen
+      .getByRole('heading', { name: 'Limits that follow a reading' })
+      .closest('.ui-section') as HTMLElement;
+    expect(within(fixed).getByLabelText('Largest change')).toBeTruthy();
+    expect(within(fixed).queryByLabelText(/^Lowest allowed from/)).toBeNull();
+    expect(within(followed).getByLabelText(/^Lowest allowed from/)).toBeTruthy();
+  });
 });
 
 describe('action group editor', () => {

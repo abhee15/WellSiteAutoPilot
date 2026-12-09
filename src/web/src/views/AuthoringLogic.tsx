@@ -299,80 +299,84 @@ function RecommendationFields({
         expect="number"
         onChange={(next) => set({ valueExpression: next })}
       />
-      <div className="authoring-card-body">
-        <SelectField
-          label={t('flow.currentValue')}
-          helper={t('flow.currentValueHelp')}
-          required={currentValueMissing(recommend)}
-          error={currentValueMissing(recommend) ? t('flow.currentValueNeeded') : undefined}
-          value={recommend.currentValue ?? ''}
-          onChange={(event) => set({ currentValue: event.target.value || null })}
-        >
-          <option value="">{t('flow.noneChosen')}</option>
-          {names.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </SelectField>
-        <NumberField
-          label={t('flow.limitMinimum')}
-          value={recommend.minimum ?? ''}
-          step="any"
-          onChange={(event) => set({ minimum: numberOf(event.target.value) })}
-        />
-        <NumberField
-          label={t('flow.limitMaximum')}
-          value={recommend.maximum ?? ''}
-          step="any"
-          onChange={(event) => set({ maximum: numberOf(event.target.value) })}
-        />
-        <NumberField
-          label={t('flow.limitChange')}
-          value={recommend.maximumChange ?? ''}
-          step="any"
-          min={0}
-          onChange={(event) => set({ maximumChange: numberOf(event.target.value) })}
-        />
-        <NumberField
-          label={t('flow.limitDeadband')}
-          value={recommend.deadband ?? ''}
-          step="any"
-          min={0}
-          onChange={(event) => set({ deadband: numberOf(event.target.value) })}
-        />
-        <NumberField
-          label={t('flow.limitIncrement')}
-          value={recommend.increment ?? ''}
-          step="any"
-          min={0}
-          onChange={(event) => set({ increment: numberOf(event.target.value) })}
-        />
-      </div>
-      <div className="authoring-card-body">
-        {(
-          [
-            ['minimumFrom', t('flow.minimumFrom'), t('flow.minimumFromHelp')],
-            ['maximumFrom', t('flow.maximumFrom'), t('flow.maximumFromHelp')],
-            ['maximumChangeFrom', t('flow.maximumChangeFrom'), t('flow.maximumChangeFromHelp')],
-          ] as const
-        ).map(([key, label, helper]) => (
+      <Section title={t('flow.limitsTitle')} hint={t('flow.limitsHint')}>
+        <div className="authoring-card-body">
           <SelectField
-            key={key}
-            label={label}
-            helper={helper}
-            value={recommend[key] ?? ''}
-            onChange={(event) => set({ [key]: event.target.value || null })}
+            label={t('flow.currentValue')}
+            helper={t('flow.currentValueHelp')}
+            required={currentValueMissing(recommend)}
+            error={currentValueMissing(recommend) ? t('flow.currentValueNeeded') : undefined}
+            value={recommend.currentValue ?? ''}
+            onChange={(event) => set({ currentValue: event.target.value || null })}
           >
-            <option value="">{t('flow.limitFixed')}</option>
+            <option value="">{t('flow.noneChosen')}</option>
             {names.map((name) => (
               <option key={name} value={name}>
                 {name}
               </option>
             ))}
           </SelectField>
-        ))}
-      </div>
+          <NumberField
+            label={t('flow.limitMinimum')}
+            value={recommend.minimum ?? ''}
+            step="any"
+            onChange={(event) => set({ minimum: numberOf(event.target.value) })}
+          />
+          <NumberField
+            label={t('flow.limitMaximum')}
+            value={recommend.maximum ?? ''}
+            step="any"
+            onChange={(event) => set({ maximum: numberOf(event.target.value) })}
+          />
+          <NumberField
+            label={t('flow.limitChange')}
+            value={recommend.maximumChange ?? ''}
+            step="any"
+            min={0}
+            onChange={(event) => set({ maximumChange: numberOf(event.target.value) })}
+          />
+          <NumberField
+            label={t('flow.limitDeadband')}
+            value={recommend.deadband ?? ''}
+            step="any"
+            min={0}
+            onChange={(event) => set({ deadband: numberOf(event.target.value) })}
+          />
+          <NumberField
+            label={t('flow.limitIncrement')}
+            value={recommend.increment ?? ''}
+            step="any"
+            min={0}
+            onChange={(event) => set({ increment: numberOf(event.target.value) })}
+          />
+        </div>
+      </Section>
+      <Section title={t('flow.limitSourcesTitle')} hint={t('flow.limitSourcesHint')}>
+        <div className="authoring-card-body">
+          {(
+            [
+              ['minimumFrom', t('flow.minimumFrom'), t('flow.minimumFromHelp')],
+              ['maximumFrom', t('flow.maximumFrom'), t('flow.maximumFromHelp')],
+              ['maximumChangeFrom', t('flow.maximumChangeFrom'), t('flow.maximumChangeFromHelp')],
+            ] as const
+          ).map(([key, label, helper]) => (
+            <SelectField
+              key={key}
+              label={label}
+              helper={helper}
+              value={recommend[key] ?? ''}
+              onChange={(event) => set({ [key]: event.target.value || null })}
+            >
+              <option value="">{t('flow.limitFixed')}</option>
+              {names.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </SelectField>
+          ))}
+        </div>
+      </Section>
     </>
   );
 }
