@@ -516,11 +516,17 @@ export function namesBefore(model: RulesModel, inputNames: string[], calculation
   return [...inputNames, ...model.parameters.map((item) => item.id), ...calculations].filter((name) => name !== '');
 }
 
+/** A change limit or an ignore-small-moves threshold is measured from the current value, so it must be chosen. */
+export function currentValueMissing(recommend: RuleRecommendation): boolean {
+  const measured = recommend.maximumChange != null || !!recommend.maximumChangeFrom || recommend.deadband != null;
+  return measured && !recommend.currentValue;
+}
+
 function recommendationIncomplete(recommend: RuleRecommendation): boolean {
   if (recommend.setpoint.trim() === '' || recommend.valueExpression.trim() === '') return true;
   if (recommend.maximumChange != null && recommend.maximumChange <= 0 && !recommend.maximumChangeFrom) return true;
-  if ((recommend.maximumChange != null || recommend.maximumChangeFrom) && !recommend.currentValue) return true;
-  if (recommend.deadband != null && (recommend.deadband <= 0 || !recommend.currentValue)) return true;
+  if (currentValueMissing(recommend)) return true;
+  if (recommend.deadband != null && recommend.deadband <= 0) return true;
   return recommend.increment != null && recommend.increment <= 0;
 }
 
