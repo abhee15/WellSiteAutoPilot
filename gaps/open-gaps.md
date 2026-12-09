@@ -1,6 +1,6 @@
 # Open gaps
 
-**Open now: 35** (High 7, Medium 23, Low 5). Last updated 2026-12-09.
+**Open now: 34** (High 8, Medium 22, Low 4). Last updated 2026-12-09.
 
 ## How this list works
 
@@ -50,14 +50,13 @@
 | 28 | P192 | M | Several modules can target the same setpoint on one asset and nothing detects or arbitrates the conflict. |
 | 29 | P193 | L | A clean-test database was not clean (an old connection row), and the AppHost ignored a `Database__ConnectionString` override. |
 
-## Parked for the ForeSite proof of concept (4)
+## Parked for the ForeSite proof of concept (3)
 
 | # | Ref | Sev | Gap |
 |---|---|---|---|
 | 30 | P170 | H | ForeSite had no write path. Done: the setpoint writer (#810). Left: a live end-to-end write, blocked by a 401 on the test server, and modules must declare a command to use Autonomous. |
 | 31 | P172 | M | Reading names disagree with ForeSite (`PumpFillage` against `CurrentPumpFillage`). Renaming touches the contract, samples and golden hashes. |
-| 32 | P174 | M | The rule Setpoint field is free text and is not checked against the provider's setpoint list. |
-| 33 | P175 | L | The setpoint catalogue is marked provisional and is not verified live. |
+| 32 | P174, P175 | H | The setpoint list is a fixed catalogue in our contract, but ForeSite's setpoint data groups are configured per controller (device type) and each group lists its own elements. The user cannot pick a group and a setpoint that exist on their well, and the rule Setpoint field is free text. Design in `adapter-research\setpoint-data-groups.md`: discover groups with `Well/SetPointsDGs`, elements with `Well/SetPointsParams`, then write per group and element. |
 
 ## Found in live testing (2)
 
@@ -65,8 +64,8 @@ Found 2026-12-09 against the running Trunk instance (ForeSite - USDCFSEAPPTS004,
 
 | # | Ref | Sev | Gap |
 |---|---|---|---|
-| 34 | live | L | Import preview on ForeSite - USDCFORSQLTS004 times out at 60 s and 100 s. The host is slow (root page 16 s against 1.5 s for USDCFSEAPPTS004). Needs the ForeSite team. |
-| 35 | live | M | On both ForeSite wells `PumpFillage`, `CasingPressure`, `TubingPressure`, `PumpIntakePressure`, `MotorAmps`, `LoadFactor`, `DailyMaximumLoad` and `StrokesToday` return no value (`FORESITE_MEASUREMENT_MISSING`); only `CurrentSPM`, `AverageSPM`, `RunTimeToday` and `CardArea` are returned. ForeSite's own snapshot confirms it: its fields `CurrentPumpFillage`, `AveragePumpFillage`, `CasingPressure` and `TubingPressure` are empty on these wells (the two wells share one simulated source). Needs the ForeSite team to confirm what these wells publish. Related to #31. |
+| 33 | live | L | Import preview on ForeSite - USDCFORSQLTS004 times out at 60 s and 100 s. The host is slow (root page 16 s against 1.5 s for USDCFSEAPPTS004). Needs the ForeSite team. |
+| 34 | live | M | On both ForeSite wells `PumpFillage`, `CasingPressure`, `TubingPressure`, `PumpIntakePressure`, `MotorAmps`, `LoadFactor`, `DailyMaximumLoad` and `StrokesToday` return no value (`FORESITE_MEASUREMENT_MISSING`); only `CurrentSPM`, `AverageSPM`, `RunTimeToday` and `CardArea` are returned. ForeSite's own snapshot confirms it: its fields `CurrentPumpFillage`, `AveragePumpFillage`, `CasingPressure` and `TubingPressure` are empty on these wells (the two wells share one simulated source). Needs the ForeSite team to confirm what these wells publish. Related to #31. |
 
 ## Completed
 
