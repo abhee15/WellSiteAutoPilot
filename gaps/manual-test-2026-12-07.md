@@ -111,3 +111,4 @@ Fixes are made one per branch and PR in the product repo. This section records w
 Waiting for a decision before building: P195-P197, P201-P206, P208, P210-P214. P171 and P188-P193 need the ForeSite team or live access.
 | P207 | Fixed: filter summary row reserves the standard control height | #817 |
 | P178 | Fixed: Edit rule has a Name field with the same validation as settings | #818 |
+| P185 | Partly fixed: Current value and the three limit-source fields now explain themselves; worked example and the other terms still open | #819 |
