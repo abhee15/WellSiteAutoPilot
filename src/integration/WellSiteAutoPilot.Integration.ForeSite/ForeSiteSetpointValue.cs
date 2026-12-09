@@ -63,13 +63,14 @@ public static class ForeSiteSetpointValue
 
     private static EngineeringValue Select(JsonElement root, long wellId, ForeSiteSetpointEntry entry, DateTimeOffset now)
     {
-        if (root.ValueKind != JsonValueKind.Object || Text(root, "ErrorMessage") is not { } status ||
-            !root.TryGetProperty("WellId", out var identity) || !identity.TryGetInt64(out var returnedWell) ||
-            !root.TryGetProperty("SetPointsList", out var elements) || elements.ValueKind != JsonValueKind.Array)
-            throw InvalidResponse();
+        if (root.ValueKind != JsonValueKind.Object || Text(root, "ErrorMessage") is not { } status) throw InvalidResponse();
+        // A failed read carries only its message: no well, no list. Report that message, not a malformed response.
         if (!string.Equals(status, "success", StringComparison.OrdinalIgnoreCase))
             throw new ForeSiteMeasurementException("FORESITE_SETPOINTS_ERROR",
                 new string([.. status.Where(c => !char.IsControl(c)).Take(MaximumErrorLength)]));
+        if (!root.TryGetProperty("WellId", out var identity) || !identity.TryGetInt64(out var returnedWell) ||
+            !root.TryGetProperty("SetPointsList", out var elements) || elements.ValueKind != JsonValueKind.Array)
+            throw InvalidResponse();
         if (returnedWell != wellId) throw new ForeSiteMeasurementException("FORESITE_SETPOINT_WELL_MISMATCH");
 
         foreach (var item in elements.EnumerateArray())
