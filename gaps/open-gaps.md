@@ -1,6 +1,6 @@
 # Open gaps
 
-**Open now: 33** (High 7, Medium 22, Low 4). Last updated 2026-12-09.
+**Open now: 36** (High 7, Medium 24, Low 5). Last updated 2026-12-09.
 
 ## How this list works
 
@@ -36,7 +36,7 @@
 | 19 | P218 | M | "Use this sample" starts a draft with no chance to name it, and an opened draft cannot be renamed. |
 | 20 | P219 | M | The Runs list is one flat table of the 50 latest runs with repeated text and no filter or grouping by connection, asset or configuration. Compare with Logic setup, Configurations first. |
 | 21 | P220 | M | Required fields are marked in only a few places and the rules for them live in two places that can drift. Needs a shared per-field description. The problem markers from the P186 fix are a first step. |
-| 22 | P221 | M | Authoring has no way to undo unsaved edits (only Save, Submit and Discard draft, which deletes it) and no warning when leaving with unsaved edits, unlike the other editors. The unsaved-changes guard is being added now. Left for decision: Revert to saved (whole draft or per tab), undo for deleting a rule, calculation or input, and button names and placement together with #17 and #21. |
+| 22 | P221 | M | Authoring has no way to undo unsaved edits (only Save, Submit and Discard draft, which deletes it) and no warning when leaving with unsaved edits, unlike the other editors. The unsaved-changes guard is done (#828). Left for decision: Revert to saved (whole draft or per tab), undo for deleting a rule, calculation or input, and button names and placement together with #17 and #21. |
 
 ## Needs the ForeSite team or live access (7)
 
@@ -58,6 +58,16 @@
 | 31 | P172 | M | Reading names disagree with ForeSite (`PumpFillage` against `CurrentPumpFillage`). Renaming touches the contract, samples and golden hashes. |
 | 32 | P174 | M | The rule Setpoint field is free text and is not checked against the provider's setpoint list. |
 | 33 | P175 | L | The setpoint catalogue is marked provisional and is not verified live. |
+
+## Found in live testing (3)
+
+Found 2026-12-09 against the running Trunk instance (ForeSite - USDCFSEAPPTS004, wells `AEPOC_ROTAFLEX_PU_WFT-00001` and `-00002`).
+
+| # | Ref | Sev | Gap |
+|---|---|---|---|
+| 34 | live | M | `GET /connections/{id}/assets/{id}/operations` without `adapterKey` or `expectedRevision` returns 500 `UNEXPECTED_ERROR` (unhandled `BadHttpRequestException`) instead of a 400 that names the missing parameter. Needs checking on `develop` and on every other endpoint with required query parameters. |
+| 35 | live | M | Import preview with the query "TEST" on a Connection that already has a saved hierarchy returns 0 objects and a conflict ("Import using its saved grouping levels"), which hides the real result. Unnarrowed preview is rejected (`CONNECTION_IMPORT_TOO_LARGE`, 16573 objects, limit 5000) and so are the queries "WELL", "A" and "1", so there is no way to browse. |
+| 36 | live | L | Import preview on ForeSite - USDCFORSQLTS004 times out at 60 s and 100 s. The host is slow (root page 16 s against 1.5 s for USDCFSEAPPTS004). Needs the ForeSite team. |
 
 ## Completed
 
