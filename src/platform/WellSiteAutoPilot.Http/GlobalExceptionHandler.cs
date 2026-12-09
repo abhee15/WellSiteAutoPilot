@@ -16,7 +16,7 @@ public sealed partial class GlobalExceptionHandler(
         ArgumentNullException.ThrowIfNull(httpContext);
         ArgumentNullException.ThrowIfNull(exception);
 
-        var failure = FailureClassifier.Classify(exception);
+        var failure = Classify(exception);
         var correlationId = CorrelationContext.GetCorrelationId(httpContext);
         var traceId = CorrelationContext.GetTraceId(httpContext);
 
@@ -61,6 +61,17 @@ public sealed partial class GlobalExceptionHandler(
 
         return true;
     }
+
+    // A malformed request or a missing required parameter is the caller's mistake, not a server failure.
+    public static FailureDescriptor Classify(Exception exception) =>
+        exception is BadHttpRequestException
+            ? new FailureDescriptor(
+                FailureCodes.ValidationFailed,
+                FailureKind.Validation,
+                "Request validation failed",
+                "The request is malformed or is missing a required value.",
+                false)
+            : FailureClassifier.Classify(exception);
 
     private static int ToStatusCode(FailureKind kind) => kind switch
     {
