@@ -79,6 +79,8 @@ public sealed partial class ConfiguredLogicRepository
             int changed;
             if (activate)
             {
+                await EnsureNoActiveModuleAssetOverlapAsync(definition.Id, current.ModuleId, current.Mode.ToString(),
+                    current.AssetBindings.Select(item => item.AssetId).Distinct().ToArray(), cancellationToken);
                 await dbContext.ConfiguredLogicRevisions
                     .Where(item => item.ConfiguredLogicId == definition.Id && item.Status == nameof(ConfiguredLogicRevisionStatus.Active))
                     .ExecuteUpdateAsync(set => set.SetProperty(item => item.Status, nameof(ConfiguredLogicRevisionStatus.Superseded)), cancellationToken);

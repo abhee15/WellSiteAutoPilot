@@ -288,6 +288,9 @@ public sealed partial class ConfiguredLogicRepository(
         var target = await dbContext.ConfiguredLogicRevisions.AsNoTracking().SingleAsync(
             item => item.Id == revisionId && item.ConfiguredLogicId == configuredLogicId, cancellationToken);
         if (target.Status != nameof(ConfiguredLogicRevisionStatus.Validated)) throw Conflict();
+        var targetAssetIds = await dbContext.ConfiguredLogicAssetBindings.AsNoTracking()
+            .Where(item => item.RevisionId == revisionId).Select(item => item.AssetId).Distinct().ToArrayAsync(cancellationToken);
+        await EnsureNoActiveModuleAssetOverlapAsync(configuredLogicId, target.ModuleId, target.Mode, targetAssetIds, cancellationToken);
 
         await dbContext.ConfiguredLogicRevisions
             .Where(item => item.ConfiguredLogicId == configuredLogicId &&
