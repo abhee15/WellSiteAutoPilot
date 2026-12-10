@@ -22,6 +22,7 @@ import {
   previewGuidedModuleProductionDays,
   previewGuidedModuleRulesWithLiveInputs,
   previewGuidedModuleSurfaceCards,
+  submitGuidedModuleRules,
 } from '../../src/api/generated/v1/sdk.gen';
 
 afterEach(cleanup);
@@ -47,6 +48,7 @@ vi.mock('../../src/api/generated/v1/sdk.gen', () => ({
   previewGuidedModuleProductionDays: vi.fn(),
   previewGuidedModuleRulesWithLiveInputs: vi.fn(),
   previewGuidedModuleSurfaceCards: vi.fn(),
+  submitGuidedModuleRules: vi.fn(),
 }));
 
 async function atHash(hash: string, check: () => Promise<void> | void) {
@@ -273,6 +275,61 @@ it('lays out an unfinished rule as condition, what it does, then wording', async
     expect(follows(when, action)).toBe(true);
     expect(follows(action, wording)).toBe(true);
     expect(follows(action, screen.getByLabelText('Alarm'))).toBe(true);
+  });
+});
+
+it('after submitting for review, links straight to it for a reviewer, with no link for an author who cannot review', async () => {
+  vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listLogicModules).mockResolvedValue({ data: [] } as never);
+  vi.mocked(submitGuidedModuleRules).mockResolvedValue({ data: { revision: 3 } } as never);
+  const draft = {
+    id: 'd20',
+    revision: 2,
+    manifestJson: JSON.stringify({ moduleId: 'authoring.d20', version: '1.0.0', displayName: 'Submit me' }),
+    rulesJson: serializeRules({
+      ...emptyRules,
+      rules: [{ id: 'r1', when: 'true', reason: 'Low', outcomeCode: 'LOW' }],
+    }),
+    scenariosJson: JSON.stringify([
+      { name: 'Case 1', values: [], settings: [], expectedOutcome: 'LOW' },
+    ]),
+  };
+  vi.mocked(getGuidedModuleDraft).mockResolvedValue({ data: draft } as never);
+  await atHash('#authoring/draft:d20', async () => {
+    render(
+      <ModuleAuthoringWorkspace
+        permissions={['logic.authoring.manage', 'logic.authoring.review']}
+        onRefresh={async () => {}}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Submit for review' }));
+    expect(await screen.findByText(/Submitted for review as revision 3/)).toBeTruthy();
+    const link = (await screen.findByRole('link', { name: 'Open for review' })) as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toBe('#authoring/d20%2F3');
+  });
+});
+
+it('offers no review link after submitting when the author cannot open Reviews', async () => {
+  vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listLogicModules).mockResolvedValue({ data: [] } as never);
+  vi.mocked(submitGuidedModuleRules).mockResolvedValue({ data: { revision: 5 } } as never);
+  vi.mocked(getGuidedModuleDraft).mockResolvedValue({
+    data: {
+      id: 'd21',
+      revision: 1,
+      manifestJson: JSON.stringify({ moduleId: 'authoring.d21', version: '1.0.0', displayName: 'Submit me too' }),
+      rulesJson: serializeRules({
+        ...emptyRules,
+        rules: [{ id: 'r1', when: 'true', reason: 'Low', outcomeCode: 'LOW' }],
+      }),
+      scenariosJson: JSON.stringify([{ name: 'Case 1', values: [], settings: [], expectedOutcome: 'LOW' }]),
+    },
+  } as never);
+  await atHash('#authoring/draft:d21', async () => {
+    render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Submit for review' }));
+    expect(await screen.findByText(/Submitted for review as revision 5/)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Open for review' })).toBeNull();
   });
 });
 

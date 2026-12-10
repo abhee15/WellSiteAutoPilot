@@ -178,7 +178,16 @@ const outline: {
 const namePageSize = 25;
 const nameKey = (value: string) => value.trim().toLowerCase();
 
-export function AuthoringFlow({ draftId, initialProvider }: { draftId?: string; initialProvider?: string }) {
+export function AuthoringFlow({
+  draftId,
+  initialProvider,
+  canReview = false,
+}: {
+  draftId?: string;
+  initialProvider?: string;
+  /** Whether the signed-in user can open the Reviews tab, so a submitted revision can link straight there. */
+  canReview?: boolean;
+}) {
   const [providers, setProviders] = useState<GuidedProviderResponse[]>([]);
   const [name, setName] = useState('');
   const [providerKey, setProviderKey] = useState(initialProvider ?? '');
@@ -530,7 +539,16 @@ export function AuthoringFlow({ draftId, initialProvider }: { draftId?: string; 
             </>
           )}
           {!approved && submitted !== null && (
-            <Notice tone="success">{t('flow.submitted', { revision: submitted })}</Notice>
+            <>
+              <Notice tone="success">{t('flow.submitted', { revision: submitted })}</Notice>
+              {canReview && draft?.id && (
+                <ActionLink
+                  href={hashFor('authoring', `${draft.id}/${submitted}`)}
+                  label={t('flow.goToReview')}
+                  variant="secondary"
+                />
+              )}
+            </>
           )}
           {!approved && saveBlocker && (
             <Notice tone="info" announce={false}>

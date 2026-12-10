@@ -71,9 +71,9 @@ export function ModuleAuthoringWorkspace({
   const showReviews = canReview && (Boolean(detail) || !canAuthor);
   const reviewReference = showReviews && detail !== 'reviews' ? (detail ?? '') : '';
   if (canAuthor && (detail === 'new' || detail?.startsWith('new:')))
-    return <AuthoringFlow key={detail} initialProvider={detail.slice('new:'.length)} />;
+    return <AuthoringFlow key={detail} initialProvider={detail.slice('new:'.length)} canReview={canReview} />;
   if (canAuthor && detail?.startsWith('draft:'))
-    return <AuthoringFlow key={detail} draftId={detail.slice('draft:'.length)} />;
+    return <AuthoringFlow key={detail} draftId={detail.slice('draft:'.length)} canReview={canReview} />;
   return (
     <>
       {canAuthor && canReview && (

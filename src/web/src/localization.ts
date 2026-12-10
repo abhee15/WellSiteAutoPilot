@@ -1802,6 +1802,7 @@ export const englishMessages = {
   'flow.submit': 'Submit for review',
   'flow.submitted':
     'Submitted for review as revision {revision}. It is not approved or running yet: a reviewer must approve it first.',
+  'flow.goToReview': 'Open for review',
   'flow.submitSaveFirst': 'Save your changes before submitting for review.',
   'flow.submitNeedRule': 'Add at least one rule before submitting for review.',
   'flow.submitNeedScenario': 'Add at least one test scenario before submitting for review.',
