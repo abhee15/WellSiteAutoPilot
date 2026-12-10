@@ -4,6 +4,7 @@ import './connections.css';
 import { ConnectionInventory } from './ConnectionInventory';
 import { ActionButton } from '../components/ActionButton';
 import { ConfirmPanel, FormActions, SelectField, TextField } from '../components/FormFields';
+import { HelpText } from '../components/HelpText';
 import { Notice } from '../components/Notice';
 import { PanelHeader } from '../components/common';
 import { ConnectionImport } from './ConnectionImport';
@@ -197,6 +198,7 @@ function ConnectionForm({ connection, adapters, canManage, onSaved, onGone }: {
   }, [adapter, canManage]);
   const disabled = !canManage || busy !== null || importBusy;
   const dirty = connection && adapter ? isDirty(connection, adapter, draft) : true;
+  const testBlocker = dirty ? t('connections.testDirty') : connection && !connection.isEnabled ? t('connections.testDisabled') : null;
   // "Unsaved" is narrower than "can be saved": a new, untouched form is saveable-looking but has nothing to lose.
   const initial = useRef(JSON.stringify({ adapterKey, draft }));
   const hasUnsaved = connection ? Boolean(adapter) && isDirty(connection, adapter!, draft)
@@ -294,12 +296,11 @@ function ConnectionForm({ connection, adapters, canManage, onSaved, onGone }: {
       )}
       {canManage && connection && (
         <div className="connection-actions connection-actions-workflow" role="group" aria-label={t('connections.checkGroup')}>
-          <ActionButton label={busy === 'test' ? t('connections.testing') : t('connections.test')} disabled={disabled || dirty || !connection.isEnabled} onClick={() => void run('test', async () => onSaved(await testConnection(connection)))} />
+          <ActionButton label={busy === 'test' ? t('connections.testing') : t('connections.test')} disabled={disabled || dirty || !connection.isEnabled} aria-describedby={testBlocker ? 'connection-check-blocker' : undefined} onClick={() => void run('test', async () => onSaved(await testConnection(connection)))} />
           {adapter?.canDiscover && (
-            <ActionButton label={busy === 'find' ? t('connections.finding', assetWords(adapter)) : t('connections.find')} disabled={disabled || dirty || !connection.isEnabled} onClick={() => void run('find', async () => { setFound(null); setSelection(null); const result = await discoverConnection(connection); setFound(result); setSelection(result.complete ? { value: { snapshotId: result.snapshotId, query: '', facets: {} }, count: result.totalCount } : null); })} />
+            <ActionButton label={busy === 'find' ? t('connections.finding', assetWords(adapter)) : t('connections.find')} disabled={disabled || dirty || !connection.isEnabled} aria-describedby={testBlocker ? 'connection-check-blocker' : undefined} onClick={() => void run('find', async () => { setFound(null); setSelection(null); const result = await discoverConnection(connection); setFound(result); setSelection(result.complete ? { value: { snapshotId: result.snapshotId, query: '', facets: {} }, count: result.totalCount } : null); })} />
           )}
-          {dirty ? <span className="connection-help">{t('connections.testDirty')}</span>
-            : !connection.isEnabled && <span className="connection-help">{t('connections.testDisabled')}</span>}
+          {testBlocker && <HelpText id="connection-check-blocker">{testBlocker}</HelpText>}
         </div>
       )}
       {busy === 'find' && adapter && <Notice>{t('connections.finding', assetWords(adapter))}</Notice>}
