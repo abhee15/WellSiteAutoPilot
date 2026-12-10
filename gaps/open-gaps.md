@@ -1,6 +1,6 @@
 # Open gaps
 
-**Open now: 32** (High 8, Medium 21, Low 3). Last updated 2026-12-09.
+**Open now: 31** (High 8, Medium 20, Low 3). Last updated 2026-12-09.
 
 ## How this list works
 
@@ -11,7 +11,7 @@
 - Severity: H blocks the task or loses work, M causes confusion or rework, L polish.
 - The test log, `manual-test-2026-12-07.md`, is the as-found record and is not edited. Status lives here.
 
-## Waiting for a decision (20)
+## Waiting for a decision (19)
 
 | # | Ref | Sev | Gap |
 |---|---|---|---|
@@ -26,35 +26,34 @@
 | 9 | P206 | M | A schedule that cannot succeed is accepted, validated, activated and shown as running. The problem appears only after the first missed start. |
 | 10 | P211 | M | Button size, width and placement have no written standard and are not checked, so they differ from page to page. |
 | 11 | P212 | M | A draft configured-logic revision cannot be deleted, and in Recommendation mode it cannot be edited, so a mistaken draft stays in the list for good. |
-| 12 | P213 | M | After saving a draft revision, the next step (Validate) is below the fold in a row of lower-priority actions. |
-| 13 | P214 | M | The Autonomy policy panel does not fit authored modules, which declare no commands, or today's deployment where Autonomous is off. |
-| 14 | P215 | H | The Edit rule block does not tell the user what a rule can do. Done so far: the field order (Name, When, What it does, Wording) and the one-choice action select. Left: a single outcome picker separating report from hold, rule position hints, starter rules and wording. |
-| 15 | P216 | M | Extends #12: the action row order and emphasis, hiding actions that are unavailable, and spacing under the Autonomy panel. |
-| 16 | P217 | H | Nothing stops or warns when the same module is configured against the same asset more than once. Proposal: a guard at activation, with a database lock per module and asset. |
-| 17 | P218 | M | "Use this sample" starts a draft with no chance to name it, and an opened draft cannot be renamed. |
-| 18 | P219 | M | The Runs list is one flat table of the 50 latest runs with repeated text and no filter or grouping by connection, asset or configuration. Compare with Logic setup, Configurations first. |
-| 19 | P220 | M | Required fields are marked in only a few places and the rules for them live in two places that can drift. Needs a shared per-field description. The problem markers from the P186 fix are a first step. |
-| 20 | P221 | M | Authoring has no way to undo unsaved edits (only Save, Submit and Discard draft, which deletes it) and no warning when leaving with unsaved edits, unlike the other editors. The unsaved-changes guard is done (#828). Left for decision: Revert to saved (whole draft or per tab), undo for deleting a rule, calculation or input, and button names and placement together with #15 and #19. |
+| 12 | P214 | M | The Autonomy policy panel does not fit authored modules, which declare no commands, or today's deployment where Autonomous is off. |
+| 13 | P215 | H | The Edit rule block does not tell the user what a rule can do. Done so far: the field order (Name, When, What it does, Wording) and the one-choice action select. Left: a single outcome picker separating report from hold, rule position hints, starter rules and wording. |
+| 14 | P216 | M | Left from P216 (the revision action row is done, #832): the Autonomy policy panel is a card inside the detail pane with its own border and body-size type, touches the action row, and shows for a draft that cannot run yet. Whether it becomes a section of the detail pane goes with #12. |
+| 15 | P217 | H | Nothing stops or warns when the same module is configured against the same asset more than once. Proposal: a guard at activation, with a database lock per module and asset. |
+| 16 | P218 | M | "Use this sample" starts a draft with no chance to name it, and an opened draft cannot be renamed. |
+| 17 | P219 | M | The Runs list is one flat table of the 50 latest runs with repeated text and no filter or grouping by connection, asset or configuration. Compare with Logic setup, Configurations first. |
+| 18 | P220 | M | Required fields are marked in only a few places and the rules for them live in two places that can drift. Needs a shared per-field description. The problem markers from the P186 fix are a first step. |
+| 19 | P221 | M | Authoring has no way to undo unsaved edits (only Save, Submit and Discard draft, which deletes it) and no warning when leaving with unsaved edits, unlike the other editors. The unsaved-changes guard is done (#828). Left for decision: Revert to saved (whole draft or per tab), undo for deleting a rule, calculation or input, and button names and placement together with #14 and #18. |
 
 ## Needs the ForeSite team or live access (7)
 
 | # | Ref | Sev | Gap |
 |---|---|---|---|
-| 21 | P171 | H | Configured setpoint reads fail on this well (`GETSPDATA` and "Invalid transaction for data group SetPoints"), so every `setpoint.*` operation is unusable. Reproduced 2026-12-09 on USDCFSEAPPTS004: ForeSite itself answers "Failed to execute UIS command GETSPDATA on well 12646 (UNIT05.UIS::AEPOC_00001)", so the unit does not serve setpoints. The reader now reports that message (done, #830). The ForeSite team must say how a setpoint-capable well is configured. |
-| 22 | P188 | M | "Decide at most once per day" is scoped to one configuration, revision and asset, so it does not coordinate several modules on one asset. |
-| 23 | P189 | M | A skipped once-per-day rule shows only as a guard step in the run trace, and a borderline first reading can use up the rule. |
-| 24 | P190 | M | The once-per-day window resets at 00:00 UTC and is not configurable. A cooldown or "only if the value changes" would fit better. |
-| 25 | P191 | L | The once-per-day label does not say what is skipped, and repeat Shadow runs behave differently from the first. |
-| 26 | P192 | M | Several modules can target the same setpoint on one asset and nothing detects or arbitrates the conflict. |
-| 27 | P193 | L | A clean-test database was not clean (an old connection row), and the AppHost ignored a `Database__ConnectionString` override. |
+| 20 | P171 | H | Configured setpoint reads fail on this well (`GETSPDATA` and "Invalid transaction for data group SetPoints"), so every `setpoint.*` operation is unusable. Reproduced 2026-12-09 on USDCFSEAPPTS004: ForeSite itself answers "Failed to execute UIS command GETSPDATA on well 12646 (UNIT05.UIS::AEPOC_00001)", so the unit does not serve setpoints. The reader now reports that message (done, #830). The ForeSite team must say how a setpoint-capable well is configured. |
+| 21 | P188 | M | "Decide at most once per day" is scoped to one configuration, revision and asset, so it does not coordinate several modules on one asset. |
+| 22 | P189 | M | A skipped once-per-day rule shows only as a guard step in the run trace, and a borderline first reading can use up the rule. |
+| 23 | P190 | M | The once-per-day window resets at 00:00 UTC and is not configurable. A cooldown or "only if the value changes" would fit better. |
+| 24 | P191 | L | The once-per-day label does not say what is skipped, and repeat Shadow runs behave differently from the first. |
+| 25 | P192 | M | Several modules can target the same setpoint on one asset and nothing detects or arbitrates the conflict. |
+| 26 | P193 | L | A clean-test database was not clean (an old connection row), and the AppHost ignored a `Database__ConnectionString` override. |
 
 ## Parked for the ForeSite proof of concept (3)
 
 | # | Ref | Sev | Gap |
 |---|---|---|---|
-| 28 | P170 | H | ForeSite had no write path. Done: the setpoint writer (#810). Left: a live end-to-end write, blocked by a 401 on the test server, and modules must declare a command to use Autonomous. |
-| 29 | P172 | M | Reading names disagree with ForeSite (`PumpFillage` against `CurrentPumpFillage`). Renaming touches the contract, samples and golden hashes. |
-| 30 | P174, P175 | H | The setpoint list is a fixed catalogue in our contract, but ForeSite's setpoint data groups are configured per controller (device type) and each group lists its own elements. The user cannot pick a group and a setpoint that exist on their well, and the rule Setpoint field is free text. Decided direction (`adapter-research\setpoint-data-groups.md`): the author types group, ordinal, element and unit, the same for ForeSite and CygNet modules, and the compatibility check validates them on each asset. Proof of concept is waiting on a working ForeSite login (the handshake now answers 401) and a well that serves setpoints. |
+| 27 | P170 | H | ForeSite had no write path. Done: the setpoint writer (#810). Left: a live end-to-end write, blocked by a 401 on the test server, and modules must declare a command to use Autonomous. |
+| 28 | P172 | M | Reading names disagree with ForeSite (`PumpFillage` against `CurrentPumpFillage`). Renaming touches the contract, samples and golden hashes. |
+| 29 | P174, P175 | H | The setpoint list is a fixed catalogue in our contract, but ForeSite's setpoint data groups are configured per controller (device type) and each group lists its own elements. The user cannot pick a group and a setpoint that exist on their well, and the rule Setpoint field is free text. Decided direction (`adapter-research\setpoint-data-groups.md`): the author types group, ordinal, element and unit, the same for ForeSite and CygNet modules, and the compatibility check validates them on each asset. Proof of concept is waiting on a working ForeSite login (the handshake now answers 401) and a well that serves setpoints. |
 
 ## Found in live testing (2)
 
@@ -62,8 +61,8 @@ Found 2026-12-09 against the running Trunk instance (ForeSite - USDCFSEAPPTS004,
 
 | # | Ref | Sev | Gap |
 |---|---|---|---|
-| 31 | live | L | Import preview on ForeSite - USDCFORSQLTS004 times out at 60 s and 100 s. The host is slow (root page 16 s against 1.5 s for USDCFSEAPPTS004). Needs the ForeSite team. |
-| 32 | live | M | On both ForeSite wells `PumpFillage`, `CasingPressure`, `TubingPressure`, `PumpIntakePressure`, `MotorAmps`, `LoadFactor`, `DailyMaximumLoad` and `StrokesToday` return no value (`FORESITE_MEASUREMENT_MISSING`); only `CurrentSPM`, `AverageSPM`, `RunTimeToday` and `CardArea` are returned. ForeSite's own snapshot confirms it: its fields `CurrentPumpFillage`, `AveragePumpFillage`, `CasingPressure` and `TubingPressure` are empty on these wells (the two wells share one simulated source). Needs the ForeSite team to confirm what these wells publish. Related to #29. |
+| 30 | live | L | Import preview on ForeSite - USDCFORSQLTS004 times out at 60 s and 100 s. The host is slow (root page 16 s against 1.5 s for USDCFSEAPPTS004). Needs the ForeSite team. |
+| 31 | live | M | On both ForeSite wells `PumpFillage`, `CasingPressure`, `TubingPressure`, `PumpIntakePressure`, `MotorAmps`, `LoadFactor`, `DailyMaximumLoad` and `StrokesToday` return no value (`FORESITE_MEASUREMENT_MISSING`); only `CurrentSPM`, `AverageSPM`, `RunTimeToday` and `CardArea` are returned. ForeSite's own snapshot confirms it: its fields `CurrentPumpFillage`, `AveragePumpFillage`, `CasingPressure` and `TubingPressure` are empty on these wells (the two wells share one simulated source). Needs the ForeSite team to confirm what these wells publish. Related to #28. |
 
 ## Completed
 
@@ -73,7 +72,7 @@ Found 2026-12-09 against the running Trunk instance (ForeSite - USDCFSEAPPTS004,
 | P176 | A notice says why Save is unavailable | #813 |
 | P177 | Reason and Outcome code are shown while unfinished and marked required | #814 |
 | P178 | Edit rule has a Name field with the same validation as settings | #818 |
-| P179 | Inline error for an invalid Outcome code. The starter wording left over is in #14 | #814 |
+| P179 | Inline error for an invalid Outcome code. The starter wording left over is in #13 | #814 |
 | P180 | Current value is marked required with a reason once a change limit is set. The reported revert to None could not be reproduced | #821 |
 | P181 | The rule card head shows "Needs more detail" while the rule would block Save | #816 |
 | P182 | Edit rule is ordered Name, When, What it does, then Wording and codes | #820 |
@@ -83,6 +82,7 @@ Found 2026-12-09 against the running Trunk instance (ForeSite - USDCFSEAPPTS004,
 | P186 | The outline marks any part that has a problem, and the save notice names those parts | #824 |
 | P187 | One-line hints say what Reason code and Outcome code mean | #816 |
 | P194 | The Edit rule section keeps its open state while typing | #811 |
+| P213 | The revision's next step (Validate or Review activation) is the first, primary action, directly under the revision heading; Copy is hidden when unavailable | #832 |
 | P208 | The module row's status caption shows only when several versions exist, and reads "Status of vN" | #831 |
 | P210 | Retire and Confirm retire use a new danger button variant | #831 |
 | P198 | The module detail subtitle shows only the version | #812 |
