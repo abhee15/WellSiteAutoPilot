@@ -1,6 +1,6 @@
 # Open gaps
 
-**Open now: 28** (High 7, Medium 18, Low 3). Last updated 2026-12-10.
+**Open now: 27** (High 6, Medium 18, Low 3). Last updated 2026-12-10.
 
 ## How this list works
 
@@ -11,46 +11,45 @@
 - Severity: H blocks the task or loses work, M causes confusion or rework, L polish.
 - The test log, `manual-test-2026-12-07.md`, is the as-found record and is not edited. Status lives here.
 
-## Waiting for a decision (16)
+## Waiting for a decision (15)
 
 | # | Ref | Sev | Gap |
 |---|---|---|---|
 | 1 | P195 | M | Run and Keep as scenario look like one step, but only Keep as scenario saves anything. Submit stays disabled until a scenario is kept and saved, and only a banner says so. |
 | 2 | P197 | M | One person can submit and approve the same module, and approving is separate from publishing in the catalog with no link between them. |
-| 3 | P201 | H | The schedule is easy to miss when assigning a module to a well: one dropdown in the middle of a long form that defaults to On demand, and nothing asks again. |
-| 4 | P202 | M | An active configuration with no schedule offers no way to add one, and nothing says a new revision is needed. |
-| 5 | P203 | M | Current-reading inputs came out with a 25 h maximum age, or none, and the authoring page does not warn that a recommendation can rest on a stale reading. |
-| 6 | P204 | M | A schedule is a live setting once it exists, but part of the immutable revision before that, so adding the first one needs a new revision. |
-| 7 | P205 | H | Scheduled runs cannot read live ForeSite data on a fresh install because the scheduler read identity is not set, and an administrator has no screen for it. |
-| 8 | P206 | M | A schedule that cannot succeed is accepted, validated, activated and shown as running. The problem appears only after the first missed start. |
-| 9 | P211 | M | Button size, width and placement have no written standard and are not checked, so they differ from page to page. |
-| 10 | P214 | M | The Autonomy policy panel does not fit authored modules, which declare no commands, or today's deployment where Autonomous is off. |
-| 11 | P215 | H | The Edit rule block does not tell the user what a rule can do. Done so far: the field order (Name, When, What it does, Wording) and the one-choice action select. Left: a single outcome picker separating report from hold, rule position hints, starter rules and wording. |
-| 12 | P216 | M | Left from P216 (the revision action row is done, #832): the Autonomy policy panel is a card inside the detail pane with its own border and body-size type, touches the action row, and shows for a draft that cannot run yet. Whether it becomes a section of the detail pane goes with #12. |
-| 13 | P217 | H | Nothing stops or warns when the same module is configured against the same asset more than once. Proposal: a guard at activation, with a database lock per module and asset. |
-| 14 | P219 | M | The Runs list is one flat table of the 50 latest runs with repeated text and no filter or grouping by connection, asset or configuration. Compare with Logic setup, Configurations first. |
-| 15 | P220 | M | Required fields are marked in only a few places and the rules for them live in two places that can drift. Needs a shared per-field description. The problem markers from the P186 fix are a first step. |
-| 16 | P221 | M | Authoring has no way to undo unsaved edits (only Save, Submit and Discard draft, which deletes it) and no warning when leaving with unsaved edits, unlike the other editors. The unsaved-changes guard is done (#828). Left for decision: Revert to saved (whole draft or per tab), undo for deleting a rule, calculation or input, and button names and placement together with #14 and #18. |
+| 3 | P202 | M | An active configuration with no schedule offers no way to add one, and nothing says a new revision is needed. |
+| 4 | P203 | M | Current-reading inputs came out with a 25 h maximum age, or none, and the authoring page does not warn that a recommendation can rest on a stale reading. |
+| 5 | P204 | M | A schedule is a live setting once it exists, but part of the immutable revision before that, so adding the first one needs a new revision. |
+| 6 | P205 | H | Scheduled runs cannot read live ForeSite data on a fresh install because the scheduler read identity is not set, and an administrator has no screen for it. |
+| 7 | P206 | M | A schedule that cannot succeed is accepted, validated, activated and shown as running. The problem appears only after the first missed start. |
+| 8 | P211 | M | Button size, width and placement have no written standard and are not checked, so they differ from page to page. |
+| 9 | P214 | M | The Autonomy policy panel does not fit authored modules, which declare no commands, or today's deployment where Autonomous is off. |
+| 10 | P215 | H | The Edit rule block does not tell the user what a rule can do. Done so far: the field order (Name, When, What it does, Wording) and the one-choice action select. Left: a single outcome picker separating report from hold, rule position hints, starter rules and wording. |
+| 11 | P216 | M | Left from P216 (the revision action row is done, #832): the Autonomy policy panel is a card inside the detail pane with its own border and body-size type, touches the action row, and shows for a draft that cannot run yet. Whether it becomes a section of the detail pane goes with #12. |
+| 12 | P217 | H | Nothing stops or warns when the same module is configured against the same asset more than once. Proposal: a guard at activation, with a database lock per module and asset. |
+| 13 | P219 | M | The Runs list is one flat table of the 50 latest runs with repeated text and no filter or grouping by connection, asset or configuration. Compare with Logic setup, Configurations first. |
+| 14 | P220 | M | Required fields are marked in only a few places and the rules for them live in two places that can drift. Needs a shared per-field description. The problem markers from the P186 fix are a first step. |
+| 15 | P221 | M | Authoring has no way to undo unsaved edits (only Save, Submit and Discard draft, which deletes it) and no warning when leaving with unsaved edits, unlike the other editors. The unsaved-changes guard is done (#828). Left for decision: Revert to saved (whole draft or per tab), undo for deleting a rule, calculation or input, and button names and placement together with #14 and #18. |
 
 ## Needs the ForeSite team or live access (7)
 
 | # | Ref | Sev | Gap |
 |---|---|---|---|
-| 17 | P171 | H | Configured setpoint reads fail on this well (`GETSPDATA` and "Invalid transaction for data group SetPoints"), so every `setpoint.*` operation is unusable. Reproduced 2026-12-09 on USDCFSEAPPTS004: ForeSite itself answers "Failed to execute UIS command GETSPDATA on well 12646 (UNIT05.UIS::AEPOC_00001)", so the unit does not serve setpoints. The reader now reports that message (done, #830). The ForeSite team must say how a setpoint-capable well is configured. |
-| 18 | P188 | M | "Decide at most once per day" is scoped to one configuration, revision and asset, so it does not coordinate several modules on one asset. |
-| 19 | P189 | M | A skipped once-per-day rule shows only as a guard step in the run trace, and a borderline first reading can use up the rule. |
-| 20 | P190 | M | The once-per-day window resets at 00:00 UTC and is not configurable. A cooldown or "only if the value changes" would fit better. |
-| 21 | P191 | L | The once-per-day label does not say what is skipped, and repeat Shadow runs behave differently from the first. |
-| 22 | P192 | M | Several modules can target the same setpoint on one asset and nothing detects or arbitrates the conflict. |
-| 23 | P193 | L | A clean-test database was not clean (an old connection row), and the AppHost ignored a `Database__ConnectionString` override. |
+| 16 | P171 | H | Configured setpoint reads fail on this well (`GETSPDATA` and "Invalid transaction for data group SetPoints"), so every `setpoint.*` operation is unusable. Reproduced 2026-12-09 on USDCFSEAPPTS004: ForeSite itself answers "Failed to execute UIS command GETSPDATA on well 12646 (UNIT05.UIS::AEPOC_00001)", so the unit does not serve setpoints. The reader now reports that message (done, #830). The ForeSite team must say how a setpoint-capable well is configured. |
+| 17 | P188 | M | "Decide at most once per day" is scoped to one configuration, revision and asset, so it does not coordinate several modules on one asset. |
+| 18 | P189 | M | A skipped once-per-day rule shows only as a guard step in the run trace, and a borderline first reading can use up the rule. |
+| 19 | P190 | M | The once-per-day window resets at 00:00 UTC and is not configurable. A cooldown or "only if the value changes" would fit better. |
+| 20 | P191 | L | The once-per-day label does not say what is skipped, and repeat Shadow runs behave differently from the first. |
+| 21 | P192 | M | Several modules can target the same setpoint on one asset and nothing detects or arbitrates the conflict. |
+| 22 | P193 | L | A clean-test database was not clean (an old connection row), and the AppHost ignored a `Database__ConnectionString` override. |
 
 ## Parked for the ForeSite proof of concept (3)
 
 | # | Ref | Sev | Gap |
 |---|---|---|---|
-| 24 | P170 | H | ForeSite had no write path. Done: the setpoint writer (#810). Left: a live end-to-end write, blocked by a 401 on the test server, and modules must declare a command to use Autonomous. |
-| 25 | P172 | M | Reading names disagree with ForeSite (`PumpFillage` against `CurrentPumpFillage`). Renaming touches the contract, samples and golden hashes. |
-| 26 | P174, P175 | H | The setpoint list is a fixed catalogue in our contract, but ForeSite's setpoint data groups are configured per controller (device type) and each group lists its own elements. The user cannot pick a group and a setpoint that exist on their well, and the rule Setpoint field is free text. Decided direction (`adapter-research\setpoint-data-groups.md`): the author types group, ordinal, element and unit, the same for ForeSite and CygNet modules, and the compatibility check validates them on each asset. Proof of concept is waiting on a working ForeSite login (the handshake now answers 401) and a well that serves setpoints. |
+| 23 | P170 | H | ForeSite had no write path. Done: the setpoint writer (#810). Left: a live end-to-end write, blocked by a 401 on the test server, and modules must declare a command to use Autonomous. |
+| 24 | P172 | M | Reading names disagree with ForeSite (`PumpFillage` against `CurrentPumpFillage`). Renaming touches the contract, samples and golden hashes. |
+| 25 | P174, P175 | H | The setpoint list is a fixed catalogue in our contract, but ForeSite's setpoint data groups are configured per controller (device type) and each group lists its own elements. The user cannot pick a group and a setpoint that exist on their well, and the rule Setpoint field is free text. Decided direction (`adapter-research\setpoint-data-groups.md`): the author types group, ordinal, element and unit, the same for ForeSite and CygNet modules, and the compatibility check validates them on each asset. Proof of concept is waiting on a working ForeSite login (the handshake now answers 401) and a well that serves setpoints. |
 
 ## Found in live testing (2)
 
@@ -58,8 +57,8 @@ Found 2026-12-09 against the running Trunk instance (ForeSite - USDCFSEAPPTS004,
 
 | # | Ref | Sev | Gap |
 |---|---|---|---|
-| 27 | live | L | Import preview on ForeSite - USDCFORSQLTS004 times out at 60 s and 100 s. The host is slow (root page 16 s against 1.5 s for USDCFSEAPPTS004). Needs the ForeSite team. |
-| 28 | live | M | On both ForeSite wells `PumpFillage`, `CasingPressure`, `TubingPressure`, `PumpIntakePressure`, `MotorAmps`, `LoadFactor`, `DailyMaximumLoad` and `StrokesToday` return no value (`FORESITE_MEASUREMENT_MISSING`); only `CurrentSPM`, `AverageSPM`, `RunTimeToday` and `CardArea` are returned. ForeSite's own snapshot confirms it: its fields `CurrentPumpFillage`, `AveragePumpFillage`, `CasingPressure` and `TubingPressure` are empty on these wells (the two wells share one simulated source). Needs the ForeSite team to confirm what these wells publish. Related to #28. |
+| 26 | live | L | Import preview on ForeSite - USDCFORSQLTS004 times out at 60 s and 100 s. The host is slow (root page 16 s against 1.5 s for USDCFSEAPPTS004). Needs the ForeSite team. |
+| 27 | live | M | On both ForeSite wells `PumpFillage`, `CasingPressure`, `TubingPressure`, `PumpIntakePressure`, `MotorAmps`, `LoadFactor`, `DailyMaximumLoad` and `StrokesToday` return no value (`FORESITE_MEASUREMENT_MISSING`); only `CurrentSPM`, `AverageSPM`, `RunTimeToday` and `CardArea` are returned. ForeSite's own snapshot confirms it: its fields `CurrentPumpFillage`, `AveragePumpFillage`, `CasingPressure` and `TubingPressure` are empty on these wells (the two wells share one simulated source). Needs the ForeSite team to confirm what these wells publish. Related to #28. |
 
 ## Completed
 
@@ -92,3 +91,4 @@ Found 2026-12-09 against the running Trunk instance (ForeSite - USDCFSEAPPTS004,
 | P212 | A Draft configured-logic revision can be deleted by its author or anyone with configured-logic manage rights; deleting the sole remaining revision removes the whole configuration | #834 |
 | P218 | A draft started from a sample is auto-named from the sample, and an opened draft can be renamed | #833 |
 | P196 | After Submit for review, a link to that submission's review appears next to the success notice when the signed-in user can open Reviews | #837 |
+| P201 | The On demand/Scheduled choice in the assignment review summary is called out as a highlighted notice for Scheduled modules, so it is harder to miss | #838 |
