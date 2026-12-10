@@ -32,6 +32,15 @@
   list-style: none;
 }
 
+/* The buttons and, under them, the reason one of them is unavailable: guidance sits with the action it explains, not
+   between buttons. */
+.authoring-flow-toolbar {
+  display: grid;
+  justify-items: end;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
 .authoring-flow-actions {
   display: flex;
   flex-wrap: wrap;

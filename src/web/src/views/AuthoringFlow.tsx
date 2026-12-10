@@ -20,6 +20,7 @@ import type {
 import { ActionButton, ActionLink } from '../components/ActionButton';
 import { CheckboxField, NumberField, SelectField, TextField } from '../components/FormFields';
 import { PanelLoading } from '../components/LoadingIndicator';
+import { HelpText } from '../components/HelpText';
 import { Notice } from '../components/Notice';
 import { Section } from '../components/Section';
 import { useUnsavedChangesGuard } from '../navigationGuard';
@@ -514,83 +515,79 @@ export function AuthoringFlow({
           />
           <span>{provider?.displayName ?? providerKey}</span>
         </div>
-        <div className="authoring-flow-actions">
-          <ActionLink href={hashFor('authoring')} label={t('flow.allModules')} variant="secondary" />
-          {justSaved && !dirty && <Notice tone="success">{t('flow.saved')}</Notice>}
-          {failed && <Notice tone="error">{failed}</Notice>}
-          {approved && (
-            <>
-              <Notice tone="info" announce={false}>
-                {t('flow.approvedLocked')}
-              </Notice>
-              <ActionButton
-                label={t('flow.newVersion')}
-                variant="primary"
-                busy={busy}
-                onClick={() =>
-                  void run(async () => {
-                    if (!draft?.id) return;
-                    const { data, error } = await createGuidedModuleDraftVersion({ path: { id: draft.id } });
-                    if (!data?.id) throw new Error(detailOf(error));
-                    window.location.hash = hashFor('authoring', 'draft:' + data.id);
-                  })
-                }
-              />
-            </>
-          )}
-          {!approved && submitted !== null && (
-            <>
-              <Notice tone="success">{t('flow.submitted', { revision: submitted })}</Notice>
-              {canReview && draft?.id && (
-                <ActionLink
-                  href={hashFor('authoring', `${draft.id}/${submitted}`)}
-                  label={t('flow.goToReview')}
-                  variant="secondary"
+        <div className="authoring-flow-toolbar">
+          <div className="authoring-flow-actions">
+            <ActionLink href={hashFor('authoring')} label={t('flow.allModules')} variant="secondary" />
+            {justSaved && !dirty && <Notice tone="success">{t('flow.saved')}</Notice>}
+            {failed && <Notice tone="error">{failed}</Notice>}
+            {approved && (
+              <>
+                <Notice tone="info" announce={false}>
+                  {t('flow.approvedLocked')}
+                </Notice>
+                <ActionButton
+                  label={t('flow.newVersion')}
+                  variant="primary"
+                  busy={busy}
+                  onClick={() =>
+                    void run(async () => {
+                      if (!draft?.id) return;
+                      const { data, error } = await createGuidedModuleDraftVersion({ path: { id: draft.id } });
+                      if (!data?.id) throw new Error(detailOf(error));
+                      window.location.hash = hashFor('authoring', 'draft:' + data.id);
+                    })
+                  }
                 />
-              )}
-            </>
-          )}
-          {!approved && saveBlocker && (
-            <Notice tone="info" announce={false}>
-              {saveBlocker}
-            </Notice>
-          )}
-          {!approved && submitBlocker && (
-            <Notice tone="info" announce={false}>
-              {submitBlocker}
-            </Notice>
-          )}
-          {!approved && (
-            <>
-              <ActionButton
-                label={t('flow.submit')}
-                disabled={!canSubmit}
-                onClick={() =>
-                  void run(async () => {
-                    if (!draft?.id || !draft.revision) return;
-                    const { data, error } = await submitGuidedModuleRules({
-                      path: { id: draft.id },
-                      body: { expectedRevision: draft.revision, cases: scenarios },
-                    });
-                    if (!data) throw new Error(detailOf(error));
-                    setSubmitted(data.revision ?? draft.revision);
-                  })
-                }
-              />
-              <ActionButton
-                label={t('flow.save')}
-                variant="primary"
-                busy={busy}
-                disabled={!canSave}
-                onClick={() =>
-                  void run(async () => {
-                    await persist(bodyOf(manifest));
-                    setJustSaved(true);
-                  })
-                }
-              />
-            </>
-          )}
+              </>
+            )}
+            {!approved && submitted !== null && (
+              <>
+                <Notice tone="success">{t('flow.submitted', { revision: submitted })}</Notice>
+                {canReview && draft?.id && (
+                  <ActionLink
+                    href={hashFor('authoring', `${draft.id}/${submitted}`)}
+                    label={t('flow.goToReview')}
+                    variant="secondary"
+                  />
+                )}
+              </>
+            )}
+            {!approved && (
+              <>
+                <ActionButton
+                  label={t('flow.submit')}
+                  disabled={!canSubmit}
+                  aria-describedby={submitBlocker ? 'authoring-submit-blocker' : undefined}
+                  onClick={() =>
+                    void run(async () => {
+                      if (!draft?.id || !draft.revision) return;
+                      const { data, error } = await submitGuidedModuleRules({
+                        path: { id: draft.id },
+                        body: { expectedRevision: draft.revision, cases: scenarios },
+                      });
+                      if (!data) throw new Error(detailOf(error));
+                      setSubmitted(data.revision ?? draft.revision);
+                    })
+                  }
+                />
+                <ActionButton
+                  label={t('flow.save')}
+                  variant="primary"
+                  busy={busy}
+                  disabled={!canSave}
+                  aria-describedby={saveBlocker ? 'authoring-save-blocker' : undefined}
+                  onClick={() =>
+                    void run(async () => {
+                      await persist(bodyOf(manifest));
+                      setJustSaved(true);
+                    })
+                  }
+                />
+              </>
+            )}
+          </div>
+          {!approved && saveBlocker && <HelpText id="authoring-save-blocker">{saveBlocker}</HelpText>}
+          {!approved && submitBlocker && <HelpText id="authoring-submit-blocker">{submitBlocker}</HelpText>}
         </div>
       </header>
       <SectionTabs
