@@ -959,7 +959,7 @@ export function InputsEditor({
           )}
           {(sourceKind === 'wellTest' || sourceKind === 'setpoint') && (
             <form
-              className="authoring-flow-search"
+              className="authoring-flow-reported"
               onSubmit={(event) => {
                 event.preventDefault();
                 if (!reportedQuantity || !reportedUnit.trim()) return;
