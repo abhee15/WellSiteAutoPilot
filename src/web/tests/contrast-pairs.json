@@ -440,6 +440,24 @@
       "context": "primary action label"
     },
     {
+      "foreground": "--color-text-on-danger",
+      "background": "--color-surface-danger",
+      "minimum": 4.5,
+      "context": "destructive action label"
+    },
+    {
+      "foreground": "--color-text-on-danger",
+      "background": "--color-surface-danger-hover",
+      "minimum": 4.5,
+      "context": "destructive action label"
+    },
+    {
+      "foreground": "--color-surface-danger",
+      "background": "--color-surface-panel",
+      "minimum": 3.0,
+      "context": "destructive action boundary"
+    },
+    {
       "foreground": "--color-border-control",
       "background": "--color-surface-panel",
       "minimum": 3.0,

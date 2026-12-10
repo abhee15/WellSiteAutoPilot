@@ -249,6 +249,7 @@ select:not([multiple], [size]) {
 }
 .primary-button,
 .secondary-button,
+.danger-button,
 .quiet-button {
   font-weight: var(--font-weight-medium);
 }

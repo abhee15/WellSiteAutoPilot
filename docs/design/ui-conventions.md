@@ -8,7 +8,7 @@ Material guidance on dense data applications.
 
 | Need | Use |
 |---|---|
-| Any button | `ActionButton` (`primary` once per area, `secondary`, `quiet`; `iconOnly` for symbols) |
+| Any button | `ActionButton` (`primary` once per area, `secondary`, `danger`, `quiet`; `iconOnly` for symbols). `danger` is a filled red button for the step that cannot be taken back (retire, delete): it uses `--color-surface-danger`, so it follows every theme. Never colour a button red by hand |
 | Table | `DataTable` (`label` is required and becomes the accessible name; `variant="embedded"` for a small fact table inside running content). It owns the scroll wrapper; `stack="compact"` or `"wide"` turns rows into labelled cards when the table is too narrow (label each cell with `data-label`); pages add layout hooks through `className` only |
 | Standalone contextual destination in a row/card | `ContextLink`; use `appearance="record"` for record names/timestamps in tables and fact lists. Inline prose links stay native and underlined; workflow entry beside buttons uses `ActionLink` |
 | Initial panel content is unavailable | `PanelLoading`; center within the affected panel, keep navigation usable, retain populated content on background refresh |

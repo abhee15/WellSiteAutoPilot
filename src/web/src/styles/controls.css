@@ -35,6 +35,25 @@
   border-color: var(--color-surface-accent-hover);
 }
 
+/* The one action that cannot be taken back (retire, delete). A filled red box is the strongest signal in the set, so it
+   is kept for these: a pale outline looked like a disabled button. */
+.danger-button {
+  border: var(--border-width-thin) solid var(--color-surface-danger);
+  background: var(--color-surface-danger);
+  color: var(--color-text-on-danger);
+  border-radius: var(--radius-6);
+  padding: var(--space-6) var(--space-14);
+  min-height: var(--size-control);
+  font-size: var(--font-size-body-small);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+.danger-button:hover:not(:disabled) {
+  background: var(--color-surface-danger-hover);
+  border-color: var(--color-surface-danger-hover);
+}
+
 .panel > .primary-button {
   margin: var(--space-12) var(--space-18) 0;
 }

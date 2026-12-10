@@ -40,6 +40,7 @@
   --palette-red-50: #fdecec;
   --palette-red-300: #eba9ac;
   --palette-red-700: #c0262d;
+  --palette-red-800: #9d1d23;
 
   /* Dark theme primitives (dim control rooms). */
   --palette-night-950: #0e1217;
@@ -69,6 +70,7 @@
   --palette-night-red-950: #36161a;
   --palette-night-red-700: #a3434a;
   --palette-night-red-300: #ff8a8f;
+  --palette-night-red-200: #ffa3a7;
 
   /* High contrast primitives (bright sunlight): black on white. */
   --palette-sun-white: #ffffff;
@@ -86,6 +88,7 @@
   --palette-sun-green-800: #00592f;
   --palette-sun-amber-800: #6b3d00;
   --palette-sun-red-800: #a3000b;
+  --palette-sun-red-900: #7a0008;
 
   /* Semantic colors: these are the stable UI contracts used by components. */
   --color-surface-canvas: var(--palette-slate-100);
@@ -127,6 +130,9 @@
   --color-surface-accent: var(--palette-accent-600);
   --color-surface-accent-hover: var(--palette-accent-700);
   --color-text-on-accent: var(--palette-white);
+  --color-surface-danger: var(--palette-red-700);
+  --color-surface-danger-hover: var(--palette-red-800);
+  --color-text-on-danger: var(--palette-white);
   --color-focus-ring: var(--palette-accent-600);
   --color-surface-detail: var(--palette-slate-50);
   --color-text-detail-label: var(--palette-slate-500);
@@ -288,6 +294,9 @@
   --color-surface-accent: var(--palette-night-blue-400);
   --color-surface-accent-hover: var(--palette-night-blue-300);
   --color-text-on-accent: var(--palette-night-950);
+  --color-surface-danger: var(--palette-night-red-300);
+  --color-surface-danger-hover: var(--palette-night-red-200);
+  --color-text-on-danger: var(--palette-night-950);
   --color-focus-ring: var(--palette-night-blue-400);
   --color-surface-detail: var(--palette-night-850);
   --color-text-detail-label: var(--palette-night-300);
@@ -347,6 +356,9 @@
   --color-surface-accent: var(--palette-sun-blue-700);
   --color-surface-accent-hover: var(--palette-sun-blue-900);
   --color-text-on-accent: var(--palette-sun-white);
+  --color-surface-danger: var(--palette-sun-red-800);
+  --color-surface-danger-hover: var(--palette-sun-red-900);
+  --color-text-on-danger: var(--palette-sun-white);
   --color-focus-ring: var(--palette-sun-black);
   --color-surface-detail: var(--palette-sun-white);
   --color-text-detail-label: var(--palette-sun-gray-900);
