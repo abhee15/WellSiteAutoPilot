@@ -165,7 +165,21 @@ it('can inspect other known execution modes without exposing a Shadow-only edito
   expect(screen.queryByRole('button', { name: 'Create revision', exact: true })).toBeNull();
   expect(screen.queryByRole('button', { name: /Run active revision/ })).toBeNull();
   await userEvent.click(screen.getByRole('tab', { name: 'Revisions', exact: true }));
-  expect(screen.getByRole('button', { name: 'Copy revision 3' })).toHaveProperty('disabled', true);
+  expect(screen.queryByRole('button', { name: 'Copy revision 3' })).toBeNull();
+  expect(screen.getByText(/Authoring for other modes will be refined separately/)).toBeTruthy();
+});
+
+it('puts the next step first and primary in the revision actions', async () => {
+  fixture();
+  render(<ConfiguredLogicWorkspace {...props} />);
+  await screen.findByText('Complex observer');
+  await userEvent.click(screen.getByRole('tab', { name: 'Revisions', exact: true }));
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Saved revision' }), screen.getByRole('option', { name: /Revision 4/ }));
+  const next = await screen.findByRole('button', { name: /^Validate revision/ });
+  expect(next.className).toContain('primary-button');
+  const row = next.parentElement!;
+  expect(row.firstElementChild).toBe(next);
+  expect(within(row).getByRole('button', { name: /^Copy revision/ })).toBeTruthy();
 });
 
 it('hides the configuration policy while inspecting a Shadow draft', async () => {

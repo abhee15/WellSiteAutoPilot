@@ -249,32 +249,33 @@ export function ConfiguredLogicWorkspace({ selectedId, canManage, userId, canReq
           <section className="logic-detail-section" aria-label={t('logicDetail.selectedRevision')}>
             <div className="logic-detail-row"><h4>{t('setup.revision', { number: selected.revisionNumber ?? '—' })} · {statusLabel(selected.status)}</h4>
               <Status value={selected.status} /></div>
-            <ConfiguredRevisionDetails revision={selected} assets={assets} owners={owners} />
             {mayManage && <div className="setup-actions">
-              <ActionButton label={t('setup.copyRevision', { number: selected.revisionNumber ?? '—' })}
-                disabled={mutationBlocked || selected.mode !== 'Shadow'} onClick={() => copyRevision(selected)} />
-              {selected.mode !== 'Shadow' && <p className="logic-detail-note">{t('logicDetail.authoringMode')}</p>}
+              {selected.status === 'Draft' && <ActionButton variant="primary" label={t('setup.validate', { number: selected.revisionNumber ?? '—' })}
+                disabled={mutationBlocked} onClick={() => void transition(selected, 'validate')} />}
+              {selected.status === 'Validated' && <ActionButton variant="primary" label={t('setup.reviewActivation', { number: selected.revisionNumber ?? '—' })}
+                disabled={mutationBlocked} onClick={() => { setAcknowledged(false); setConfirmId(selected.id); }} />}
               {selected.status === 'Draft' && selected.mode === 'Shadow' && <ActionButton label={t('draftEditor.edit', { number: selected.revisionNumber ?? '—' })}
                 disabled={mutationBlocked} onClick={() => editRevision(selected)} />}
-              {selected.status === 'Draft' && <ActionButton label={t('setup.validate', { number: selected.revisionNumber ?? '—' })}
-                disabled={mutationBlocked} onClick={() => void transition(selected, 'validate')} />}
-              {selected.status === 'Validated' && <ActionButton label={t('setup.reviewActivation', { number: selected.revisionNumber ?? '—' })}
-                disabled={mutationBlocked} onClick={() => { setAcknowledged(false); setConfirmId(selected.id); }} />}
-              {confirmId === selected.id && <ConfirmPanel title={t(activationCopy(selected.mode).question,
-                { number: selected.revisionNumber ?? '—' })} focusOnOpen>
-                <p>{t(activationCopy(selected.mode).meaning)}</p>
-                <p>{t('setup.confirmScope', { count: new Set(selected.assetBindings?.map(binding => binding.assetId) ?? []).size })}</p>
-                <p>{t('setup.confirmSupersedes')}</p>
-                {needsAcknowledgment(selected.mode) && <CheckboxField label={t('setup.confirmAutonomousAck')} checked={acknowledged}
-                  disabled={busy} required onChange={event => setAcknowledged(event.target.checked)} />}
-                <FormActions>
-                  <ActionButton label={t('setup.cancelActivation')} disabled={busy} onClick={() => setConfirmId(null)} />
-                  <ActionButton label={t('setup.confirm')} variant="primary"
-                    disabled={mutationBlocked || (needsAcknowledgment(selected.mode) && !acknowledged)}
-                    onClick={() => void transition(selected, 'activate')} />
-                </FormActions>
-              </ConfirmPanel>}
+              {selected.mode === 'Shadow'
+                ? <ActionButton label={t('setup.copyRevision', { number: selected.revisionNumber ?? '—' })}
+                  disabled={mutationBlocked} onClick={() => copyRevision(selected)} />
+                : <p className="logic-detail-note">{t('logicDetail.authoringMode')}</p>}
             </div>}
+            {mayManage && confirmId === selected.id && <ConfirmPanel title={t(activationCopy(selected.mode).question,
+              { number: selected.revisionNumber ?? '—' })} focusOnOpen>
+              <p>{t(activationCopy(selected.mode).meaning)}</p>
+              <p>{t('setup.confirmScope', { count: new Set(selected.assetBindings?.map(binding => binding.assetId) ?? []).size })}</p>
+              <p>{t('setup.confirmSupersedes')}</p>
+              {needsAcknowledgment(selected.mode) && <CheckboxField label={t('setup.confirmAutonomousAck')} checked={acknowledged}
+                disabled={busy} required onChange={event => setAcknowledged(event.target.checked)} />}
+              <FormActions>
+                <ActionButton label={t('setup.cancelActivation')} disabled={busy} onClick={() => setConfirmId(null)} />
+                <ActionButton label={t('setup.confirm')} variant="primary"
+                  disabled={mutationBlocked || (needsAcknowledgment(selected.mode) && !acknowledged)}
+                  onClick={() => void transition(selected, 'activate')} />
+              </FormActions>
+            </ConfirmPanel>}
+            <ConfiguredRevisionDetails revision={selected} assets={assets} owners={owners} />
           </section>
           {canReadControl && selected.mode !== 'Shadow' && <AutonomyPolicyPanel key={detail.id} configuredLogicId={detail.id}
             canManage={canManageControl} disabled={mutationBlocked} />}
