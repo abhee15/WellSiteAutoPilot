@@ -116,6 +116,7 @@ EXPECTED_ENDPOINTS: dict[tuple[str, str], tuple[str, str | None]] = {
     ("PUT", "/configured-logic/{configuredLogicId:guid}/revisions/{revisionId:guid}"): ("UpdateConfiguredLogicDraft", "ConfiguredLogicManage"),
     ("POST", "/configured-logic/{configuredLogicId:guid}/revisions/{revisionId:guid}/validate"): ("ValidateConfiguredLogicRevision", "ConfiguredLogicManage"),
     ("POST", "/configured-logic/{configuredLogicId:guid}/revisions/{revisionId:guid}/activate"): ("ActivateConfiguredLogicRevision", "ConfiguredLogicManage"),
+    ("DELETE", "/configured-logic/{configuredLogicId:guid}/revisions/{revisionId:guid}"): ("DeleteConfiguredLogicRevision", "ConfiguredLogicManage"),
     ("POST", "/configured-logic/{configuredLogicId:guid}/revisions/{revisionId:guid}/shadow"): ("RequestConfiguredShadowExecution", "ExecutionsRequest"),
     ("GET", "/assets/{assetId:guid}/logic"): ("GetAssetLogicSummary", "AssetsRead"),
     ("GET", "/executions/history"): ("GetExecutionHistory", "ExecutionsRead"),
