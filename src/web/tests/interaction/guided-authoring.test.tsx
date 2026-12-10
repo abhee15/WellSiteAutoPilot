@@ -301,6 +301,35 @@ it('opens an approved version read-only and offers a new version instead of edit
   });
 });
 
+it('lets the author rename an open draft, flags a collision with another of their own drafts, but not itself', async () => {
+  vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listLogicModules).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listGuidedModuleDrafts).mockResolvedValue({
+    data: [
+      { id: 'd11', revision: 1, manifestJson: JSON.stringify({ displayName: 'Rename me' }) },
+      { id: 'd12', revision: 1, manifestJson: JSON.stringify({ displayName: 'Taken name' }) },
+    ],
+  } as never);
+  vi.mocked(getGuidedModuleDraft).mockResolvedValue({
+    data: {
+      id: 'd11',
+      revision: 1,
+      manifestJson: JSON.stringify({ moduleId: 'authoring.d11', version: '1.0.0', displayName: 'Rename me' }),
+      rulesJson: serializeRules(emptyRules),
+    },
+  } as never);
+  await atHash('#authoring/draft:d11', async () => {
+    render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
+    const name = await screen.findByLabelText('Module name');
+    expect((name as HTMLInputElement).value).toBe('Rename me');
+    expect(screen.queryByText(/already have a module called/)).toBeNull();
+    fireEvent.change(name, { target: { value: 'Taken name' } });
+    expect(await screen.findByText(/already have a module called Taken name/)).toBeTruthy();
+    fireEvent.change(name, { target: { value: 'Rename me' } });
+    expect(screen.queryByText(/already have a module called/)).toBeNull();
+  });
+});
+
 it('approves the immutable package shown to the reviewer', async () => {
   const packageSha256 = 'a'.repeat(64);
   vi.mocked(getGuidedModuleSubmission).mockResolvedValue({

@@ -1527,6 +1527,7 @@ export const englishMessages = {
   'flow.editorDefault': 'Default {value}',
   'flow.outlineInputs': 'Inputs',
   'flow.name': 'Name',
+  'flow.moduleName': 'Module name',
   'flow.provider': 'Provider',
   'flow.chooseProvider': 'Choose a provider',
   'flow.inputsTitle': 'Inputs',

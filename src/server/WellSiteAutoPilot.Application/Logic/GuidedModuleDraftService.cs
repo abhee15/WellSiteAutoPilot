@@ -46,10 +46,31 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
         var unique = manifest with
         {
             ModuleId = manifest.ModuleId + "-" + Guid.NewGuid().ToString("N")[..6],
+            DisplayName = await NextAvailableNameAsync(manifest.DisplayName, subject, cancellationToken),
             EntryPoint = GuidedContractDraft.UnsetEntryPoint
         };
         return await CreateAsync(new GuidedModuleDraftContent(unique, RulesJson: sample.RulesJson, ScenariosJson: sample.ScenariosJson),
             subject, actor, cancellationToken);
+    }
+
+    /// <summary>
+    /// Suffixes "copy", "copy 2", "copy 3"... until the name is not already used by one of the author's own drafts,
+    /// the same convention Google Docs, Figma and Notion use when duplicating something. The author can still rename
+    /// it afterwards; this only avoids starting with a name that collides.
+    /// </summary>
+    private async Task<string> NextAvailableNameAsync(string baseName, AccessSubject subject, CancellationToken cancellationToken)
+    {
+        var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        const int pageSize = 100;
+        for (var offset = 0; ; offset += pageSize)
+        {
+            var page = await drafts.ListOwnedAsync(subject, offset, pageSize, adapterKey: null, cancellationToken);
+            foreach (var owned in page) taken.Add(owned.Content.Manifest.DisplayName.Trim());
+            if (page.Count < pageSize) break;
+        }
+        var candidate = baseName + " copy";
+        for (var suffix = 2; taken.Contains(candidate); suffix++) candidate = baseName + " copy " + suffix;
+        return candidate;
     }
 
     public async Task<DeclarativeThresholdEvidence> PreviewAsync(Guid id, int expectedRevision, decimal? value,
