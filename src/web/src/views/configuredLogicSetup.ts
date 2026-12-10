@@ -89,6 +89,7 @@ export class SetupApiError extends Error {
 export async function setupResponse(response: Response, expected: number,
   write: boolean): Promise<unknown> {
   if (response.status === expected) {
+    if (response.status === 204) return undefined;
     try { return await response.json(); }
     catch { throw new SetupApiError(write ? 'uncertain' : 'unavailable'); }
   }

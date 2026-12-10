@@ -175,6 +175,11 @@ internal static class AuthorizedConfigurationDraftChecks
                 await setup.ConfiguredLogicRevisions.CountAsync(item => item.ConfiguredLogicId == foreign.ConfiguredLogicId) != 1 ||
                 await setup.AuditEvents.CountAsync(item => item.CorrelationId == actor.CorrelationId && item.ActorUserId == user) != 5 + lifecycleAuditCount + scheduleAuditCount + requestAuditCount + catalogAuditCount)
                 throw new InvalidOperationException("A denied draft write changed persisted configuration or audit state.");
+            var deleteAuditCount = await AuthorizedConfigurationDeleteChecks.RunAsync(options, config, applicationDraft.Id,
+                subject, actor, grant, readGrant);
+            if (await setup.AuditEvents.CountAsync(item => item.CorrelationId == actor.CorrelationId && item.ActorUserId == user) !=
+                5 + lifecycleAuditCount + scheduleAuditCount + requestAuditCount + catalogAuditCount + deleteAuditCount)
+                throw new InvalidOperationException("Delete checks did not audit atomically.");
             // Schedule history is retained by a restricting foreign key, so tests remove it before its configuration.
             await setup.ConfiguredLogicScheduleChanges.Where(item => item.ConfiguredLogicId == applicationDraft.Id).ExecuteDeleteAsync();
             await setup.ConfiguredLogicScheduleStates.Where(item => item.ConfiguredLogicId == applicationDraft.Id).ExecuteDeleteAsync();

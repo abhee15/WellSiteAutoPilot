@@ -404,6 +404,19 @@ public sealed class ConfiguredLogicService(
             throw new WellSiteAutoPilotException("CONFIGURED_LOGIC_NOT_FOUND", FailureKind.NotFound,
                 "The requested Configured Logic was not found.");
 
+    public async Task DeleteRevisionAuthorizedAsync(Guid configuredLogicId, Guid revisionId, int expectedDraftVersion,
+        AccessSubject subject, SecurityActorContext actor, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(subject);
+        ArgumentNullException.ThrowIfNull(actor);
+        var existing = await ReadForLifecycleAsync(configuredLogicId, subject, cancellationToken);
+        var revision = GetRequiredRevision(existing, revisionId);
+        if (revision.Status != ConfiguredLogicRevisionStatus.Draft || revision.DraftVersion != expectedDraftVersion)
+            throw new WellSiteAutoPilotException("CONFIGURED_LOGIC_REVISION_CONFLICT", FailureKind.Conflict,
+                "The draft changed or is now locked. Reload before deleting.");
+        await repository.DeleteRevisionAuthorizedAsync(revision, subject, actor, cancellationToken);
+    }
+
     public async Task<ConfiguredShadowExecutionCommand> PrepareManualShadowAsync(
         Guid configuredLogicId, Guid revisionId, CancellationToken cancellationToken = default)
     {

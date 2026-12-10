@@ -28,7 +28,7 @@ const draft: VerifiedConfiguration = { id: configId, name: 'Observer', activeRev
 const validated: VerifiedConfiguration = { ...draft, revisions: [{ ...draft.revisions[0], status: 'Validated' }] };
 const active: VerifiedConfiguration = { ...draft, activeRevisionId: revisionId,
   revisions: [{ ...draft.revisions[0], status: 'Active' }] };
-const response = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
+const response = (value: unknown, status = 200) => new Response(status === 204 ? null : JSON.stringify(value), { status });
 const props = { modules: [module], assets, assetTypes: types, onSaved: vi.fn(), onCancel: vi.fn() };
 beforeEach(() => { vi.clearAllMocks(); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -370,6 +370,43 @@ describe('Configured logic setup journey', () => {
     window.location.hash = '';
   });
 
+  it('deletes a non-sole Draft revision after confirmation and keeps the configuration open', async () => {
+    const user = userEvent.setup();
+    const withTwo = { ...draft, revisions: [draft.revisions[0], { ...draft.revisions[0], id: otherRevisionId, revisionNumber: 2 }] };
+    let current: VerifiedConfiguration = withTwo;
+    const http = vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'DELETE') { current = withTwo; return response(null, 204); }
+      return response(current);
+    });
+    vi.stubGlobal('fetch', http); await workspace();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Saved revision' }), revisionId);
+    await user.click(await screen.findByRole('button', { name: 'Delete revision 1' }));
+    expect(screen.getByRole('heading', { name: 'Delete revision 1?' })).toBeTruthy();
+    expect(screen.queryByText(/only revision/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Delete draft revision' }));
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Draft revision deleted and verified'));
+    expect(http.mock.calls.find(c => c[1]?.method === 'DELETE')?.[0]).toBe(
+      '/api/v1/configured-logic/' + configId + '/revisions/' + revisionId);
+    expect(http.mock.calls.find(c => c[1]?.method === 'DELETE')?.[1]?.headers).toEqual({ 'If-Match': '"0"' });
+    expect(screen.getByText('Observer')).toBeTruthy();
+  });
+  it('closes the workspace after deleting the sole remaining Draft revision', async () => {
+    const user = userEvent.setup(); const onClose = vi.fn(); const onChanged = vi.fn(async () => {});
+    let deleted = false;
+    const http = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'DELETE') { deleted = true; return response(null, 204); }
+      return deleted ? response({}, 404) : response(draft);
+    });
+    vi.stubGlobal('fetch', http);
+    render(<ConfiguredLogicWorkspace selectedId={configId} canManage modules={[module]} assets={assets}
+      assetTypes={types} onClose={onClose} onChanged={onChanged} />);
+    await userEvent.click(await screen.findByRole('tab', { name: 'Revisions', exact: true }));
+    await user.click(await screen.findByRole('button', { name: 'Delete revision 1' }));
+    expect(screen.getByText(/only revision/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Delete draft revision' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(onChanged).toHaveBeenCalled();
+  });
 });
 
 describe('Unsaved-changes guard', () => {
