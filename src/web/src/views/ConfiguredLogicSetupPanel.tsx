@@ -372,7 +372,9 @@ export function ConfiguredLogicSetupPanel({ modules, assets, assetTypes, owners 
           <p>{module?.displayName} · {module?.version}</p>
           <p>{t('assignment.reviewCount', { count: new Set(Object.values(bindings).flat()).size })}</p>
           <p>{t(modeKeys[mode])}</p>
-          <p>{t(scheduleDraft.scheduled ? 'assignment.scheduled' : 'assignment.onDemand')}</p>
+          {manifest?.executionProfile === 'ScheduledOneShot'
+            ? <Notice tone="info" announce={false}>{t(scheduleDraft.scheduled ? 'assignment.scheduled' : 'assignment.onDemand')}</Notice>
+            : <p>{t(scheduleDraft.scheduled ? 'assignment.scheduled' : 'assignment.onDemand')}</p>}
           {scheduleDraft.scheduled && <p>{scheduleDraft.every} {scheduleDraft.unit} · {scheduleDraft.date} {scheduleDraft.time} · {scheduleDraft.timeZone}</p>}
         </section>}
       </fieldset>

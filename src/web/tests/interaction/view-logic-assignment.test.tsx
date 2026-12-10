@@ -89,6 +89,11 @@ it('does not enable validation when the persisted View revision differs from the
   await screen.findByRole('alert'); expect(onSaved).not.toHaveBeenCalled();
   expect(screen.getByRole('button', { name: 'Save draft' }).matches(':disabled')).toBe(true);
 });
+it('calls out the On demand / scheduled choice as a notice in the final review, not a plain line', async () => {
+  const requests: Request[] = []; host(requests); editor(); await chooseModule();
+  const note = await screen.findByRole('note');
+  expect(note.textContent).toBe('On demand');
+});
 it('does not fetch or offer Views without Connection read access', async () => {
   const requests: Request[] = []; host(requests); editor(vi.fn(), false); await chooseModule();
   expect(screen.queryByLabelText('Target view')).toBeNull(); expect(requests).toHaveLength(0);
