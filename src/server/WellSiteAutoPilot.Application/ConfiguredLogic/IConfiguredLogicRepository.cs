@@ -13,6 +13,13 @@ public interface IConfiguredLogicRepository
         AccessSubject subject, SecurityActorContext actor, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Deletes a Draft revision. When it is the configuration's only revision, the whole (never-activated)
+    /// Configured Logic definition is deleted with it.
+    /// </summary>
+    Task DeleteRevisionAuthorizedAsync(ConfiguredLogicRevision draftRevision, AccessSubject subject,
+        SecurityActorContext actor, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Applies a live schedule change under the same grant, scope and audit rules as revision activation. The actor is
     /// recorded as the author; the request's own author is ignored.
     /// </summary>

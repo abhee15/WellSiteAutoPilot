@@ -1107,6 +1107,23 @@ v1.MapPost(
     .Produces<WellSiteProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")
     .Produces<WellSiteProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
 
+v1.MapDelete(
+    "/configured-logic/{configuredLogicId:guid}/revisions/{revisionId:guid}",
+    async (Guid configuredLogicId, Guid revisionId, [Microsoft.AspNetCore.Mvc.FromHeader(Name = "If-Match")] string? ifMatch,
+        ConfiguredLogicService service, RequestAccessContext access, HttpContext context, CancellationToken cancellationToken) =>
+    {
+        await service.DeleteRevisionAuthorizedAsync(configuredLogicId, revisionId, RequireDraftVersion(ifMatch),
+            access.Subject, access.CreateActor(context), cancellationToken);
+        return Results.NoContent();
+    })
+    .WithName("DeleteConfiguredLogicRevision")
+    .NotifiesChange(ChangeArea.ConfiguredLogic)
+    .RequireAuthorization(WellSitePolicies.ConfiguredLogicManage)
+    .Produces(StatusCodes.Status204NoContent)
+    .Produces<WellSiteProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+    .Produces<WellSiteProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")
+    .Produces<WellSiteProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
+
 v1.MapGet(
     "/configured-logic/{configuredLogicId:guid}/schedule",
     async (Guid configuredLogicId, ConfiguredLogicScheduleControlService schedules, IResourceActionRepository actions,

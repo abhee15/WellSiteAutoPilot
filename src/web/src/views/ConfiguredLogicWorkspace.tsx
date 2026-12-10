@@ -65,6 +65,7 @@ export function ConfiguredLogicWorkspace({ selectedId, canManage, userId, canReq
   const [blocked, setBlocked] = useState(false);
   const [denied, setDenied] = useState(false);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
   const [acknowledged, setAcknowledged] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -118,17 +119,17 @@ export function ConfiguredLogicWorkspace({ selectedId, canManage, userId, canReq
   }, [detail, editing, mayManage]);
   useEffect(() => { if (!canReadRuns && tab === 'activity') setTab('overview'); }, [canReadRuns, tab]);
   function selectTab(next: typeof tab) {
-    setTab(next); setConfirmId(null);
+    setTab(next); setConfirmId(null); setDeleteId(null);
     if (next === 'activity') setActivityOpened(true);
   }
   function copyRevision(revision: VerifiedRevision) {
     if (mutationBlocked || revision.mode !== 'Shadow') return;
-    setEditDraft(false); setSource(revision); setEditing(true); setTab('configuration'); setConfirmId(null); setShowShadow(false);
+    setEditDraft(false); setSource(revision); setEditing(true); setTab('configuration'); setConfirmId(null); setDeleteId(null); setShowShadow(false);
   }
 
   function editRevision(revision: VerifiedRevision) {
     if (mutationBlocked || revision.status !== 'Draft' || revision.mode !== 'Shadow') return;
-    setEditDraft(true); setSource(revision); setEditing(true); setTab('configuration'); setConfirmId(null); setShowShadow(false);
+    setEditDraft(true); setSource(revision); setEditing(true); setTab('configuration'); setConfirmId(null); setDeleteId(null); setShowShadow(false);
   }
 
   async function reload() {
@@ -139,7 +140,7 @@ export function ConfiguredLogicWorkspace({ selectedId, canManage, userId, canReq
       const fresh = await readConfiguration(detail?.id ?? selectedId!, c.signal);
       if (c.signal.aborted) return;
       setDetail(fresh); setBlocked(false); setDenied(false); setError(null);
-      setConfirmId(null); setNotice(t('setup.refreshed'));
+      setConfirmId(null); setDeleteId(null); setNotice(t('setup.refreshed'));
     } catch (reason) {
       if (c.signal.aborted) return;
       if (reason instanceof SetupApiError && reason.kind === 'denied') {
@@ -176,6 +177,42 @@ export function ConfiguredLogicWorkspace({ selectedId, canManage, userId, canReq
       if (c.signal.aborted) return;
       const e = reason instanceof SetupApiError ? reason : new SetupApiError('uncertain');
       setBlocked(committed || e.kind !== 'invalid'); setConfirmId(null);
+      if (e.kind === 'denied') { setDetail(null); setDenied(true); setSource(undefined); setEditing(false); }
+      setError(t(committed ? 'setup.committed' : `setup.${e.kind}`) + (e.code ? ` (${e.code})` : ''));
+    } finally { pending.current = false; if (!c.signal.aborted) setBusy(false); }
+  }
+  /** Deleting the sole remaining Draft revision removes the whole never-activated
+   * configuration; the verifying re-read then legitimately 404s, which is success here. */
+  async function removeRevision(revision: ConfiguredLogicRevisionResponse) {
+    if (!detail || !revision.id || !mayManage || revision.status !== 'Draft' || mutationBlocked || pending.current) return;
+    const snapshot = detail;
+    const sole = snapshot.revisions.length === 1;
+    pending.current = true; setBusy(true); setError(null); setNotice(null);
+    const c = new AbortController(); request.current?.abort(); request.current = c;
+    let committed = false;
+    try {
+      await setupResponse(await fetch('/api/v1/configured-logic/' + snapshot.id + '/revisions/' + revision.id,
+        { method: 'DELETE', credentials: 'same-origin', signal: c.signal,
+          headers: { 'If-Match': '"' + (revision.draftVersion ?? 0) + '"' } }), 204, true);
+      committed = true;
+      if (c.signal.aborted) return;
+      try {
+        const fresh = await readConfiguration(snapshot.id, c.signal);
+        if (c.signal.aborted) return;
+        setDetail(fresh); setRevisionId(fresh.activeRevisionId ?? orderedRevisions(fresh)[0]?.id ?? null);
+        setConfirmId(null); setDeleteId(null); setNotice(t('setup.revisionDeleted'));
+        void onChanged();
+      } catch (readReason) {
+        if (c.signal.aborted) return;
+        if (sole && readReason instanceof SetupApiError && readReason.kind === 'denied') {
+          void onChanged(); onClose(); return;
+        }
+        throw readReason;
+      }
+    } catch (reason) {
+      if (c.signal.aborted) return;
+      const e = reason instanceof SetupApiError ? reason : new SetupApiError('uncertain');
+      setBlocked(committed || e.kind !== 'invalid'); setConfirmId(null); setDeleteId(null);
       if (e.kind === 'denied') { setDetail(null); setDenied(true); setSource(undefined); setEditing(false); }
       setError(t(committed ? 'setup.committed' : `setup.${e.kind}`) + (e.code ? ` (${e.code})` : ''));
     } finally { pending.current = false; if (!c.signal.aborted) setBusy(false); }
@@ -260,6 +297,8 @@ export function ConfiguredLogicWorkspace({ selectedId, canManage, userId, canReq
                 ? <ActionButton label={t('setup.copyRevision', { number: selected.revisionNumber ?? '—' })}
                   disabled={mutationBlocked} onClick={() => copyRevision(selected)} />
                 : <p className="logic-detail-note">{t('logicDetail.authoringMode')}</p>}
+              {selected.status === 'Draft' && <ActionButton variant="danger" label={t('setup.deleteRevision', { number: selected.revisionNumber ?? '—' })}
+                disabled={mutationBlocked} onClick={() => setDeleteId(selected.id)} />}
             </div>}
             {mayManage && confirmId === selected.id && <ConfirmPanel title={t(activationCopy(selected.mode).question,
               { number: selected.revisionNumber ?? '—' })} focusOnOpen>
@@ -273,6 +312,16 @@ export function ConfiguredLogicWorkspace({ selectedId, canManage, userId, canReq
                 <ActionButton label={t('setup.confirm')} variant="primary"
                   disabled={mutationBlocked || (needsAcknowledgment(selected.mode) && !acknowledged)}
                   onClick={() => void transition(selected, 'activate')} />
+              </FormActions>
+            </ConfirmPanel>}
+            {mayManage && deleteId === selected.id && <ConfirmPanel title={t('setup.confirmDelete',
+              { number: selected.revisionNumber ?? '—' })} focusOnOpen>
+              <p>{t('setup.confirmDeleteMeaning')}</p>
+              {detail.revisions.length === 1 && <p>{t('setup.confirmDeleteSole')}</p>}
+              <FormActions>
+                <ActionButton label={t('setup.cancelDelete')} disabled={busy} onClick={() => setDeleteId(null)} />
+                <ActionButton label={t('setup.confirmDeleteAction')} variant="danger"
+                  disabled={mutationBlocked} onClick={() => void removeRevision(selected)} />
               </FormActions>
             </ConfirmPanel>}
             <ConfiguredRevisionDetails revision={selected} assets={assets} owners={owners} />
