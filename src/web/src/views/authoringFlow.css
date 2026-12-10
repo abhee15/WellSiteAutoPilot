@@ -134,6 +134,25 @@
   flex: none;
 }
 
+/* Two equal fields and a button. Each field spans the label, control and helper rows, so the button sits beside the
+   controls and a helper under one field cannot push it down or make the fields unequal. */
+.authoring-flow-reported {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  grid-template-rows: auto auto auto;
+  column-gap: var(--space-12);
+  row-gap: var(--space-6);
+}
+
+.authoring-flow-reported > .ui-field {
+  grid-row: 1 / span 3;
+  grid-template-rows: subgrid;
+}
+
+.authoring-flow-reported > .ui-action-button {
+  grid-row: 2;
+}
+
 /* A point name, its unit and, for history, the window all stay readable by wrapping instead of squeezing. */
 .authoring-flow-point {
   flex-wrap: wrap;
