@@ -205,7 +205,7 @@ export function LogicPage({
                         <small>{t('moduleGroup.versions', { count: allVersions.length })}</small>
                         {group.versions.length < allVersions.length && <small>{t('moduleGroup.matches', { count: group.versions.length })}</small>}
                       </td>
-                      <td data-label={t('logicCatalog.colStatus')}><Status value={moduleStateToken(module)} label={moduleStateLabel(module)} /><small>{t('moduleGroup.shown', { version: module.version ?? '—' })}</small></td>
+                                              <td data-label={t('logicCatalog.colStatus')}><Status value={moduleStateToken(module)} label={moduleStateLabel(module)} />{allVersions.length > 1 && <small>{t('moduleGroup.shown', { version: module.version ?? '—' })}</small>}</td>
                       <td className="run-col-secondary" data-label={t('logicCatalog.colPublisher')}>{module.publisher}</td>
                       <td className="run-col-secondary" data-label={t('logicCatalog.colRuntime')}>{runtimeLabel(module.runtime)} · {profileLabel(module.executionProfile)}</td>
                     </tr>;

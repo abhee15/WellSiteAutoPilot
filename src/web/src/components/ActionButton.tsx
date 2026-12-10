@@ -8,8 +8,9 @@ export type ActionButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
   icon?: LucideIcon;
   iconOnly?: boolean;
   busy?: boolean;
-  /** `quiet` has no box until hovered: for repeated, low-emphasis icon actions such as copy. */
-  variant?: 'primary' | 'secondary' | 'quiet';
+  /** `quiet` has no box until hovered: for repeated, low-emphasis icon actions such as copy. `danger` marks an action that
+   *  cannot be undone, such as retiring a version. */
+  variant?: 'primary' | 'secondary' | 'danger' | 'quiet';
   /** Briefly shows an outcome in colour (for example a copied check); the icon itself should change too. */
   state?: 'success' | 'error';
   controlSize?: 'standard' | 'large';

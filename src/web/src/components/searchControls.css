@@ -1,7 +1,7 @@
 .ui-action-button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-8); min-height: var(--size-control); font: inherit; font-size: var(--font-size-control); font-weight: var(--font-weight-medium); white-space: nowrap; }
-.ui-action-button.primary-button, .ui-action-button.secondary-button { padding: var(--space-6) var(--space-14); }
+.ui-action-button:is(.primary-button, .secondary-button, .danger-button) { padding: var(--space-6) var(--space-14); }
 /* Legacy .primary-button/.secondary-button in styles.css loads later at equal specificity; the component owns its size. */
-.ui-action-button.primary-button, .ui-action-button.secondary-button, .ui-action-button.quiet-button { font-size: var(--font-size-control); }
+.ui-action-button:is(.primary-button, .secondary-button, .danger-button, .quiet-button) { font-size: var(--font-size-control); }
 .ui-action-button > svg, .ui-action-button > .loading-spinner { flex: none; width: var(--size-icon); height: var(--size-icon); }
 .ui-action-button[data-icon-only] { width: var(--size-control); min-width: var(--size-control); padding-inline: var(--space-8); }
 .ui-action-button[data-size='large'] { min-height: var(--size-touch-target); }
@@ -17,7 +17,7 @@
 .ui-search-input > .ui-search-action { align-self: stretch; flex: none; margin: calc(-1 * var(--border-width-thin)); margin-inline-start: 0; border-radius: 0; border-start-end-radius: var(--radius-6); border-end-end-radius: var(--radius-6); }
 .ui-search-input > .ui-search-action:focus-visible { outline-offset: calc(-1 * var(--focus-ring-width)); }
 @media (pointer: coarse) {
-  .ui-search-input, .ui-action-button:is(.primary-button, .secondary-button, .quiet-button) { min-height: var(--size-touch-target); }
+  .ui-search-input, .ui-action-button:is(.primary-button, .secondary-button, .danger-button, .quiet-button) { min-height: var(--size-touch-target); }
   .ui-search-input > .ui-search-control { min-height: calc(var(--size-touch-target) - 2 * var(--border-width-thin)); }
   .ui-action-button[data-icon-only] { min-width: var(--size-touch-target); }
 }
@@ -29,7 +29,9 @@
 .ui-action-button.primary-button:hover:not(:disabled) { background: var(--color-surface-accent-hover); border-color: var(--color-surface-accent-hover); }
 .ui-action-button.secondary-button { background: var(--color-surface-input); color: var(--color-text-primary); border-color: var(--color-border-control); }
 .ui-action-button.secondary-button:hover:not(:disabled) { background: var(--color-surface-secondary-hover); }
-.ui-action-button.primary-button:disabled, .ui-action-button.secondary-button:disabled { background: var(--color-surface-disabled); color: var(--color-text-disabled); border-color: var(--color-border-control); cursor: not-allowed; }
+.ui-action-button.danger-button { background: var(--color-surface-input); color: var(--color-text-status-error); border-color: var(--color-border-status-error); }
+.ui-action-button.danger-button:hover:not(:disabled) { background: var(--color-surface-status-error); }
+.ui-action-button.primary-button:disabled, .ui-action-button.secondary-button:disabled, .ui-action-button.danger-button:disabled { background: var(--color-surface-disabled); color: var(--color-text-disabled); border-color: var(--color-border-control); cursor: not-allowed; }
 .ui-action-button.quiet-button { background: transparent; color: var(--color-text-muted); border-color: transparent; padding: var(--space-4) var(--space-10); }
 .ui-action-button.quiet-button { border-radius: var(--radius-6); }
 .ui-action-button.quiet-button:hover:not(:disabled) { background: var(--color-surface-control-hover); color: var(--color-text-primary); }

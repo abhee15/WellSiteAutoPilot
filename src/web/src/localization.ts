@@ -666,7 +666,7 @@ export const englishMessages = {
   'moduleGroup.versionHint': 'Approval, package details and usage apply to this version only.',
   'moduleGroup.matches': 'Matching versions: {count}',
   'moduleGroup.versions': 'Versions: {count}',
-  'moduleGroup.shown': 'Shown: v{version}',
+  'moduleGroup.shown': 'Status of v{version}',
   'logic.rowDrafts': 'Drafts: {count}',
   'logic.back': 'Back to the list',
   'logic.pickConfigured': 'Choose logic to see where it stands, or configure new logic for your assets.',
