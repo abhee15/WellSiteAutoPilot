@@ -197,7 +197,7 @@ export function AuthoringFlow({ draftId, initialProvider }: { draftId?: string; 
   const [scenariosChanged, setScenariosChanged] = useState(false);
   useUnsavedChangesGuard(dirty || scenariosChanged);
   const [commands, setCommands] = useState<AdapterCommandResponse[]>([]);
-  // Names the author already uses, read page by page only while a new module is being named.
+  // Names the author already uses, excluding the draft now open, read page by page so the field can flag a collision.
   const [takenNames, setTakenNames] = useState<ReadonlySet<string>>(new Set());
   const [namesOffset, setNamesOffset] = useState(0);
   // This exact version is installed, so it can no longer change; further work belongs to a new version.
@@ -217,14 +217,18 @@ export function AuthoringFlow({ draftId, initialProvider }: { draftId?: string; 
   }, []);
 
   useEffect(() => {
-    if (draftId) return;
     const controller = new AbortController();
     void listGuidedModuleDrafts({ query: { offset: namesOffset, limit: namePageSize }, signal: controller.signal })
       .then(({ data }) => {
         if (controller.signal.aborted || !data) return;
         setTakenNames(
           (current) =>
-            new Set([...current, ...data.map((item) => nameKey(text(parseManifest(item.manifestJson)?.displayName)))]),
+            new Set([
+              ...current,
+              ...data
+                .filter((item) => item.id !== draftId)
+                .map((item) => nameKey(text(parseManifest(item.manifestJson)?.displayName))),
+            ]),
         );
         if (data.length === namePageSize) setNamesOffset(namesOffset + namePageSize);
       })
@@ -483,7 +487,22 @@ export function AuthoringFlow({ draftId, initialProvider }: { draftId?: string; 
     <div className="authoring-workbench">
       <header className="authoring-workbench-header">
         <div>
-          <h3>{name}</h3>
+          <TextField
+            label={t('flow.moduleName')}
+            maxLength={128}
+            value={name}
+            disabled={approved}
+            helper={
+              name.trim() !== '' && takenNames.has(nameKey(name))
+                ? t('flow.nameTaken', { name: name.trim() })
+                : undefined
+            }
+            onChange={(event) => {
+              setName(event.target.value);
+              setDirty(true);
+              setJustSaved(false);
+            }}
+          />
           <span>{provider?.displayName ?? providerKey}</span>
         </div>
         <div className="authoring-flow-actions">

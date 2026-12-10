@@ -79,6 +79,9 @@ internal static class GuidedModuleSampleChecks
             if (first.Id == second.Id || first.Content.Manifest.ModuleId == second.Content.Manifest.ModuleId ||
                 !first.Content.Manifest.ModuleId.StartsWith(manifest.ModuleId, StringComparison.Ordinal))
                 throw new InvalidOperationException(id + ": each start needs its own module id.");
+            if (first.Content.Manifest.DisplayName != manifest.DisplayName + " copy" ||
+                second.Content.Manifest.DisplayName != manifest.DisplayName + " copy 2")
+                throw new InvalidOperationException(id + ": a sample start is named a copy, and a second start avoids colliding with the first.");
             var stored = await service.GetAsync(first.Id, subject);
             if (stored.Revision != 1 || stored.Content.RulesJson != sample.RulesJson || stored.Content.ScenariosJson != sample.ScenariosJson ||
                 stored.Content.Manifest.DataRequirements.Count != manifest.DataRequirements.Count)
@@ -279,7 +282,8 @@ internal static class GuidedModuleSampleChecks
             Task.FromResult(items.GetValueOrDefault(id));
 
         public Task<IReadOnlyList<GuidedModuleDraft>> ListOwnedAsync(AccessSubject subject, int offset, int limit, string? adapterKey = null,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<GuidedModuleDraft>>(items.Values.OrderBy(draft => draft.Id).Skip(offset).Take(limit).ToArray());
         public Task UpdateOwnedAsync(GuidedModuleDraft draft, int expectedRevision, AccessSubject subject, SecurityActorContext actor,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task DeleteOwnedAsync(GuidedModuleDraft draft, int expectedRevision, AccessSubject subject, SecurityActorContext actor,

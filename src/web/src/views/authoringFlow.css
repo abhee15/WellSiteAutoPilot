@@ -64,8 +64,8 @@
   gap: var(--space-12);
 }
 
-.authoring-workbench-header h3 {
-  margin: 0;
+.authoring-workbench-header > div:first-child {
+  min-width: var(--layout-column-min);
 }
 
 .authoring-workbench-header > div:first-child > span {
