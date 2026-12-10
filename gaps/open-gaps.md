@@ -89,6 +89,6 @@ Found 2026-12-09 against the running Trunk instance (ForeSite - USDCFSEAPPTS004,
 | P207 | The filter summary row reserves the standard control height | #817 |
 | P209 | Approve and Retire buttons sit in the shared actions row at natural width. Not checked in a browser | #815 |
 | live | A missing required query parameter answered 500 `UNEXPECTED_ERROR`; it is now a 400 validation failure | #829 |
-| P228 | The add well test / setpoint value panel lines up: equal fields, aligned labels, Add level with the controls. Checked in a static render, not in the running app. Branch `fix/ma-value-panel-layout`, PR number to be filled in once opened | PR pending |
+| P228 | The add well test / setpoint value panel lines up: equal fields, aligned labels, Add level with the controls. Verified live in a real headless-Chrome render (not just a static diff), confirming the fields stay equal width and the button stays level with the controls even with helper text wrapping to two lines | #835 |
 | P212 | A Draft configured-logic revision can be deleted by its author or anyone with configured-logic manage rights; deleting the sole remaining revision removes the whole configuration | #834 |
 | P218 | A draft started from a sample is auto-named from the sample, and an opened draft can be renamed | #833 |
