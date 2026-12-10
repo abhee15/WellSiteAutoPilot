@@ -1,6 +1,6 @@
 # Open gaps
 
-**Open now: 31** (High 8, Medium 20, Low 3). Last updated 2026-12-09.
+**Open now: 31** (High 8, Medium 20, Low 3). Last updated 2026-12-10.
 
 ## How this list works
 
@@ -91,3 +91,4 @@ Found 2026-12-09 against the running Trunk instance (ForeSite - USDCFSEAPPTS004,
 | P207 | The filter summary row reserves the standard control height | #817 |
 | P209 | Approve and Retire buttons sit in the shared actions row at natural width. Not checked in a browser | #815 |
 | live | A missing required query parameter answered 500 `UNEXPECTED_ERROR`; it is now a 400 validation failure | #829 |
+| P228 | The add well test / setpoint value panel lines up: equal fields, aligned labels, Add level with the controls. Checked in a static render, not in the running app. Branch `fix/ma-value-panel-layout`, PR number to be filled in once opened | PR pending |
