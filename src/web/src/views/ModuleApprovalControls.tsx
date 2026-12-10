@@ -64,7 +64,7 @@ export function ModuleApprovalControls({ module, canManage, onChanged }: {
       {error && <Notice tone="error">{error}</Notice>}
       {canManage && action && !reviewing && (
         <FormActions>
-          <ActionButton label={t(action === 'approve' ? 'moduleApproval.approve' : 'moduleApproval.retire')} disabled={busy} onClick={() => { setReviewing(action); setReason(''); setError(null); setNotice(null); }} />
+          <ActionButton variant={action === 'retire' ? 'danger' : 'secondary'} label={t(action === 'approve' ? 'moduleApproval.approve' : 'moduleApproval.retire')} disabled={busy} onClick={() => { setReviewing(action); setReason(''); setError(null); setNotice(null); }} />
         </FormActions>
       )}
       {canManage && reviewing && (
@@ -80,7 +80,7 @@ export function ModuleApprovalControls({ module, canManage, onChanged }: {
             error={problem && problem !== 'empty' ? t(REASON_TEXT[problem]) : undefined} />
           <FormActions>
             <ActionButton label={t('moduleApproval.cancel')} disabled={busy} onClick={() => setReviewing(null)} />
-            <ActionButton variant="primary" label={busy ? t('moduleApproval.working')
+            <ActionButton variant={reviewing === 'retire' ? 'danger' : 'primary'} label={busy ? t('moduleApproval.working')
                 : t(reviewing === 'approve' ? 'moduleApproval.confirmApprove' : 'moduleApproval.confirmRetire')} disabled={busy || problem !== null} onClick={() => void submit(reviewing)} />
           </FormActions>
         </div>
