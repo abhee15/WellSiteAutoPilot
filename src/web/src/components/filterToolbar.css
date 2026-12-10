@@ -6,7 +6,8 @@
 .filter-toolbar-toggle { position: relative; display: inline-flex; align-items: center; gap: var(--space-8); flex: none; min-height: var(--size-control); padding: var(--space-6) var(--space-12); border: var(--border-width-thin) solid var(--color-border-control); border-radius: var(--radius-6); background: var(--color-surface-input); color: var(--color-text-primary); font: inherit; font-size: var(--font-size-control); font-weight: var(--font-weight-medium); cursor: pointer; }
 .filter-toolbar-toggle:hover { background: var(--color-surface-secondary-hover); }
 .filter-toolbar-toggle[aria-expanded='true'] { background: var(--color-surface-navigation-active); }
-.filter-toolbar-badge { min-width: var(--size-control-small); padding: 0 var(--space-6); border-radius: var(--radius-pill); background: var(--color-surface-accent); color: var(--color-text-on-accent); font-size: var(--font-size-tag); text-align: center; line-height: var(--size-control-small); }
+/* Shorter than the button content box, so a count never makes Filters taller than the buttons beside it. */
+.filter-toolbar-badge { min-width: var(--size-badge); padding: 0 var(--space-6); border-radius: var(--radius-pill); background: var(--color-surface-accent); color: var(--color-text-on-accent); font-size: var(--font-size-tag); text-align: center; line-height: var(--size-badge); }
 .filter-toolbar-panel.data-view-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--layout-field-min)), 1fr)); gap: var(--space-12); align-items: end; padding: var(--space-12); border: var(--border-width-thin) solid var(--color-border-subtle); border-radius: var(--radius-8); background: var(--color-surface-detail); }
 /* After the rule above, and as specific: a closed panel must stay closed (`display: grid` would otherwise win and the
    Filters button would toggle nothing). */
