@@ -161,6 +161,35 @@ public sealed partial class ConfiguredLogicRepository
     private static Guid[] DraftAssets(ConfiguredLogicRevision revision) => revision.AssetBindings.Select(item => item.AssetId)
         .Concat(revision.DataBindings.Select(item => item.AssetId)).Distinct().Order().ToArray();
 
+    /// <summary>
+    /// A Recommendation or Autonomous revision may not go Active while another configuration's Active revision of the
+    /// same module already targets one of the same Assets in either of those modes (Shadow never conflicts). Both
+    /// activation paths run this inside the same transaction/isolation that guards the write, so a concurrent activation
+    /// of the other configuration either already committed (and is seen here) or aborts as a serialization failure.
+    /// </summary>
+    private async Task EnsureNoActiveModuleAssetOverlapAsync(Guid configuredLogicId, string moduleId, string mode,
+        Guid[] assetIds, CancellationToken cancellationToken)
+    {
+        if (assetIds.Length == 0 || !ExecutionModePolicy.MaterializesControlIntents(ParseMode(mode))) return;
+        var overlapping = await (
+            from binding in dbContext.ConfiguredLogicAssetBindings.AsNoTracking()
+            join revision in dbContext.ConfiguredLogicRevisions.AsNoTracking() on binding.RevisionId equals revision.Id
+            join definition in dbContext.ConfiguredLogicDefinitions.AsNoTracking() on revision.ConfiguredLogicId equals definition.Id
+            where revision.ConfiguredLogicId != configuredLogicId
+                && revision.ModuleId == moduleId
+                && revision.Status == nameof(ConfiguredLogicRevisionStatus.Active)
+                && (revision.Mode == nameof(ExecutionMode.Recommendation) || revision.Mode == nameof(ExecutionMode.Autonomous))
+                && assetIds.Contains(binding.AssetId)
+            select definition.Name)
+            .Distinct().OrderBy(name => name).ToArrayAsync(cancellationToken);
+        if (overlapping.Length > 0)
+            throw new WellSiteAutoPilotException("CONFIGURED_LOGIC_ASSET_OVERLAP", FailureKind.Conflict,
+                $"\"{overlapping[0]}\" already runs this module on this Asset in Recommendation or Autonomous mode. " +
+                "Only one Recommendation or Autonomous configuration of a module can be Active per Asset at a time.");
+    }
+
+    private static ExecutionMode ParseMode(string mode) => Enum.Parse<ExecutionMode>(mode);
+
     private static void ValidateDraft(ConfiguredLogicRevision revision)
     {
         if (revision.Id == Guid.Empty || revision.ConfiguredLogicId == Guid.Empty || revision.RevisionNumber < 1 ||

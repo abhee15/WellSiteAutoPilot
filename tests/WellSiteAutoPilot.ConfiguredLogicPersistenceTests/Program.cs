@@ -437,6 +437,89 @@ if (await scheduleRepository.GetAsync(created.Id) is not null ||
     resetHistory[0].BasedOnRevisionId != resetCandidate.Id)
     throw new InvalidOperationException("Activation must discard live schedule state and record a reset.");
 
+// P217: activating a second Recommendation/Autonomous configuration for the same
+// module+asset combination must be blocked; Shadow configurations are never blocked.
+ConfiguredLogicRevision RequireRevision(ConfiguredLogicDefinition definition) => definition.Revisions.Single();
+
+async Task<ConfiguredLogicDefinition> CreateAndActivateAsync(string name, ExecutionMode mode)
+{
+    var definition = await configuredLogicService.CreateAsync(
+        new CreateConfiguredLogicCommand(
+            name,
+            manifest,
+            """{"targetFillage":75}""",
+            [
+                new ConfiguredLogicAssetBindingCommand(
+                    "well",
+                    well.Id,
+                    """{"targetFillage":80}""")
+            ],
+            [
+                new ConfiguredLogicDataBindingCommand(
+                    "pump-fillage",
+                    well.Id,
+                    "provider-simulator",
+                    "well-cl-101",
+                    """{"source":"PumpFillage"}""")
+            ],
+            null,
+            Mode: mode));
+    var revision = RequireRevision(definition);
+    await configuredLogicService.ValidateRevisionAsync(definition.Id, revision.Id);
+    await configuredLogicService.ActivateRevisionAsync(definition.Id, revision.Id);
+    return definition;
+}
+
+// The well's currently active configuration ("created") is Shadow, so it does not
+// block the first Recommendation configuration on the same module+asset.
+var firstRecommendation = await CreateAndActivateAsync(
+    "Pump Fillage Recommendation A", ExecutionMode.Recommendation);
+
+var secondRecommendationDefinition = await configuredLogicService.CreateAsync(
+    new CreateConfiguredLogicCommand(
+        "Pump Fillage Recommendation B",
+        manifest,
+        """{"targetFillage":75}""",
+        [
+            new ConfiguredLogicAssetBindingCommand(
+                "well",
+                well.Id,
+                """{"targetFillage":80}""")
+        ],
+        [
+            new ConfiguredLogicDataBindingCommand(
+                "pump-fillage",
+                well.Id,
+                "provider-simulator",
+                "well-cl-101",
+                """{"source":"PumpFillage"}""")
+        ],
+        null,
+        Mode: ExecutionMode.Recommendation));
+var secondRecommendationRevision = RequireRevision(secondRecommendationDefinition);
+await configuredLogicService.ValidateRevisionAsync(
+    secondRecommendationDefinition.Id, secondRecommendationRevision.Id);
+try
+{
+    await configuredLogicService.ActivateRevisionAsync(
+        secondRecommendationDefinition.Id, secondRecommendationRevision.Id);
+    throw new InvalidOperationException(
+        "A second Recommendation configuration for the same module and asset was allowed to activate.");
+}
+catch (WellSiteAutoPilotException e) when (e.Code == "CONFIGURED_LOGIC_ASSET_OVERLAP" && e.Kind == FailureKind.Conflict)
+{
+}
+
+// Shadow is always allowed to overlap, regardless of what else is active for the asset.
+var shadowOverlap = await CreateAndActivateAsync(
+    "Pump Fillage Shadow Overlap", ExecutionMode.Shadow);
+if ((await configuredLogicService.GetRequiredAsync(shadowOverlap.Id)).ActiveRevisionId is null)
+    throw new InvalidOperationException("Shadow configuration did not activate despite an existing Recommendation overlap.");
+
+// Confirm the blocked configuration remains in Validated, not Active.
+if ((await configuredLogicService.GetRequiredAsync(secondRecommendationDefinition.Id)).ActiveRevisionId is not null)
+    throw new InvalidOperationException("Blocked Recommendation configuration must not have an active revision.");
+
 Console.WriteLine(
     "Configured Logic persistence, module readiness, trust gating, activation, and revision-history checks passed.");
 return 0;
