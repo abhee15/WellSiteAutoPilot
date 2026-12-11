@@ -399,6 +399,20 @@ export function moveRule(model: RulesModel, index: number, by: -1 | 1): RulesMod
   return { ...model, rules };
 }
 
+export type RuleKind = 'group' | 'single' | 'none';
+
+/** What a rule does, from what is already modelled: a group setpoint change, one setpoint change, or neither. */
+export function ruleKind(item: RuleItem): RuleKind {
+  if (item.group !== undefined) return 'group';
+  if (item.recommend !== null) return 'single';
+  return 'none';
+}
+
+/** Whether a rule's condition always matches once reached, the shape samples use for a final catch-all rule. */
+export function isCatchAllRule(item: RuleItem): boolean {
+  return item.when.trim() === 'true';
+}
+
 export const blankRecommendation: RuleRecommendation = {
   setpoint: '',
   valueExpression: '',
