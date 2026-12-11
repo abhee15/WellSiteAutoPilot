@@ -604,6 +604,59 @@ if (await executionRepository.ScheduledOccurrenceExistsAsync(
     }
 }
 
+// The scheduler read-authority deployment setting (ADR-010): an admin-saved override in the database takes
+// precedence over configuration, and explicitly clearing it also overrides configuration (it is not "unset").
+{
+    var configPrincipalId = Guid.NewGuid();
+    var dbPrincipalId = Guid.NewGuid();
+    var settingRepository = new WellSiteAutoPilot.Persistence.Scheduling.SchedulerReadAuthoritySettingRepository(dbContext, clock);
+    var identities = new FakeIdentityRepository(dbPrincipalId);
+
+    if (await settingRepository.GetAsync() is not null)
+    {
+        throw new InvalidOperationException("A fresh deployment already had a scheduler read-authority setting saved.");
+    }
+
+    var provider = new ScheduledReadAuthorityProvider(
+        new ScheduledReadAuthorityOptions { ServicePrincipalUserId = configPrincipalId },
+        identities, new WellSiteAutoPilot.Persistence.Scheduling.DelegatedAuthorityAuditWriter(dbContext), clock, settingRepository);
+    var beforeSave = await provider.ResolveAsync(Guid.NewGuid(), Guid.NewGuid(), scheduleStart);
+    if (beforeSave.PrincipalId != configPrincipalId)
+    {
+        throw new InvalidOperationException("Without a saved setting the scheduler did not fall back to the configured principal.");
+    }
+
+    var changedByUserId = Guid.NewGuid();
+    await settingRepository.SetAsync(dbPrincipalId, changedByUserId, "admin@example.test");
+    var stored = await settingRepository.GetAsync() ??
+        throw new InvalidOperationException("Saved scheduler read-authority setting was not read back.");
+    if (stored.ServicePrincipalUserId != dbPrincipalId)
+    {
+        throw new InvalidOperationException("Saved scheduler read-authority setting did not round-trip the principal.");
+    }
+
+    var afterSave = await provider.ResolveAsync(Guid.NewGuid(), Guid.NewGuid(), scheduleStart);
+    if (afterSave.PrincipalId != dbPrincipalId)
+    {
+        throw new InvalidOperationException("A saved scheduler read-authority setting did not take precedence over configuration.");
+    }
+
+    var changeAudits = await dbContext.AuditEvents.CountAsync(item =>
+        item.Action == "settings.scheduler-read-authority.changed" &&
+        item.TargetId == WellSiteAutoPilot.Persistence.Scheduling.SchedulerReadAuthoritySettingEntity.SingletonKey);
+    if (changeAudits < 1)
+    {
+        throw new InvalidOperationException("Saving the scheduler read-authority setting was not audited.");
+    }
+
+    await settingRepository.SetAsync(null, changedByUserId, "admin@example.test");
+    var cleared = await provider.ResolveAsync(Guid.NewGuid(), Guid.NewGuid(), scheduleStart);
+    if (cleared.PrincipalId is not null)
+    {
+        throw new InvalidOperationException("Explicitly clearing the scheduler read-authority setting still resolved a configured principal.");
+    }
+}
+
 // The batch size is a page size, not a cap: with a page of one every active scheduled configuration is still
 // evaluated exactly once, and the same ones as with a large page.
 {
@@ -621,7 +674,7 @@ if (await executionRepository.ScheduledOccurrenceExistsAsync(
 }
 
 Console.WriteLine(
-    "Scheduled Shadow due calculation, durable dispatch, idempotency, overlap blocking, and no-burst replay, candidate failure isolation, recovery, cancellation, and paging checks passed.");
+    "Scheduled Shadow due calculation, durable dispatch, idempotency, overlap blocking, and no-burst replay, candidate failure isolation, recovery, cancellation, paging, and scheduler read-authority setting checks passed.");
 return 0;
 
 file sealed class FakeIdentityRepository(Guid id) : IUserIdentityRepository

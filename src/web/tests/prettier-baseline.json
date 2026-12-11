@@ -53,7 +53,6 @@
   "views/ActivityPage.tsx",
   "views/AdapterCapabilityDetails.tsx",
   "views/AdaptersPanel.tsx",
-  "views/AdministrationWorkspace.tsx",
   "views/AssetBrowser.tsx",
   "views/AssetCreationPanel.tsx",
   "views/AssetDetail.tsx",

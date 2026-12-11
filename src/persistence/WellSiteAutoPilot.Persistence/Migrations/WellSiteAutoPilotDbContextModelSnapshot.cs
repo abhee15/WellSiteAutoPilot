@@ -1562,6 +1562,26 @@ namespace WellSiteAutoPilot.Persistence.Migrations
                     b.ToTable("recommendations", "operations");
                 });
 
+            modelBuilder.Entity("WellSiteAutoPilot.Persistence.Scheduling.SchedulerReadAuthoritySettingEntity", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<Guid?>("ServicePrincipalUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("scheduler_read_authority_settings", "security");
+                });
+
             modelBuilder.Entity("WellSiteAutoPilot.Persistence.Security.AccessGrantAssetEntity", b =>
                 {
                     b.Property<Guid>("GrantId")

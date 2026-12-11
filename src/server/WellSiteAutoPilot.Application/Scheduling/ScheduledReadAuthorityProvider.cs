@@ -35,6 +35,27 @@ public interface IDelegatedAuthorityAuditWriter
 }
 
 /// <summary>
+/// The deployment-level override of the Scheduler service principal (ADR-010): administrator-editable through the
+/// Configuration page, stored in the database and audited. The configuration file or environment value
+/// (<see cref="ScheduledReadAuthorityOptions"/>) remains the fallback and the development path when no override
+/// has ever been saved.
+/// </summary>
+public sealed record SchedulerReadAuthoritySetting(Guid? ServicePrincipalUserId, DateTimeOffset UpdatedAtUtc, Guid? UpdatedByUserId);
+
+public interface ISchedulerReadAuthoritySettingRepository
+{
+    /// <summary>Null means no override has ever been saved; the caller should fall back to configuration.
+    /// A non-null setting with a null <see cref="SchedulerReadAuthoritySetting.ServicePrincipalUserId"/> means an
+    /// administrator explicitly cleared it, which also overrides configuration.</summary>
+    Task<SchedulerReadAuthoritySetting?> GetAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Stores the override (or clears it with a null principal), auditing the change in the same
+    /// transaction. The caller must already have verified the principal, if any, is an active user.</summary>
+    Task SetAsync(Guid? servicePrincipalUserId, Guid changedByUserId, string changedByIdentity,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>
 /// Re-evaluates the service principal on every occurrence (fail closed). Deactivating the user, removing the
 /// configuration or clearing it revokes the delegation immediately; grants themselves are re-checked by the
 /// read-plan pinning step, and every refusal or use is audited.
@@ -43,14 +64,17 @@ public sealed class ScheduledReadAuthorityProvider(
     ScheduledReadAuthorityOptions options,
     IUserIdentityRepository identities,
     IDelegatedAuthorityAuditWriter audit,
-    TimeProvider timeProvider) : IScheduledReadAuthorityProvider
+    TimeProvider timeProvider,
+    ISchedulerReadAuthoritySettingRepository? settingRepository = null) : IScheduledReadAuthorityProvider
 {
     public const string PrincipalRevoked = "SCHEDULER_READ_AUTHORITY_REVOKED";
 
     public async Task<DelegatedReadAuthority> ResolveAsync(Guid configuredLogicId, Guid revisionId,
         DateTimeOffset scheduledForUtc, CancellationToken cancellationToken = default)
     {
-        if (options.ServicePrincipalUserId is not { } principalId || principalId == Guid.Empty)
+        var stored = settingRepository is null ? null : await settingRepository.GetAsync(cancellationToken);
+        var configuredPrincipalId = stored is not null ? stored.ServicePrincipalUserId : options.ServicePrincipalUserId;
+        if (configuredPrincipalId is not { } principalId || principalId == Guid.Empty)
         {
             return DelegatedReadAuthority.None;
         }

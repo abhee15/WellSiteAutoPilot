@@ -55,7 +55,8 @@ public sealed class WellSiteAutoPilotDbContext(DbContextOptions<WellSiteAutoPilo
     public DbSet<UserEntity> Users => Set<UserEntity>();
     public DbSet<UserRoleEntity> UserRoles => Set<UserRoleEntity>();
     public DbSet<UserAssetScopeEntity> UserAssetScopes => Set<UserAssetScopeEntity>();
-
+    public DbSet<WellSiteAutoPilot.Persistence.Scheduling.SchedulerReadAuthoritySettingEntity> SchedulerReadAuthoritySettings =>
+        Set<WellSiteAutoPilot.Persistence.Scheduling.SchedulerReadAuthoritySettingEntity>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -519,5 +520,12 @@ public sealed class WellSiteAutoPilotDbContext(DbContextOptions<WellSiteAutoPilo
         inbox.HasKey(x => new { x.MessageId, x.Consumer });
         inbox.Property(x => x.Consumer).HasMaxLength(256).IsRequired();
         inbox.Property(x => x.ProcessedAtUtc).IsRequired();
+
+        var schedulerReadAuthoritySetting = modelBuilder.Entity<WellSiteAutoPilot.Persistence.Scheduling.SchedulerReadAuthoritySettingEntity>();
+        schedulerReadAuthoritySetting.ToTable("scheduler_read_authority_settings", "security");
+        schedulerReadAuthoritySetting.HasKey(x => x.Key);
+        schedulerReadAuthoritySetting.Property(x => x.Key).HasMaxLength(128);
+        schedulerReadAuthoritySetting.Property(x => x.UpdatedAtUtc).IsRequired();
     }
 }
+
