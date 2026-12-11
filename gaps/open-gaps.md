@@ -1,6 +1,6 @@
 # Open gaps
 
-**Open now: 27** (High 6, Medium 18, Low 3). Last updated 2026-12-10.
+**Open now: 27** (High 6, Medium 18, Low 3). Last updated 2026-12-11.
 
 ## How this list works
 
@@ -26,7 +26,7 @@
 | 9 | P214 | M | The Autonomy policy panel does not fit authored modules, which declare no commands, or today's deployment where Autonomous is off. |
 | 10 | P215 | H | The Edit rule block does not tell the user what a rule can do. Done so far: the field order (Name, When, What it does, Wording) and the one-choice action select. Left: a single outcome picker separating report from hold, rule position hints, starter rules and wording. |
 | 11 | P216 | M | Left from P216 (the revision action row is done, #832): the Autonomy policy panel is a card inside the detail pane with its own border and body-size type, touches the action row, and shows for a draft that cannot run yet. Whether it becomes a section of the detail pane goes with #12. |
-| 12 | P217 | H | Nothing stops or warns when the same module is configured against the same asset more than once. Proposal: a guard at activation, with a database lock per module and asset. |
+| 12 | P217 | H | Left from P217 (the activation-time block is done, #840): activating a second Recommendation or Autonomous configuration for the same module and asset now fails with `CONFIGURED_LOGIC_ASSET_OVERLAP`; Shadow is never blocked. Left: a proactive warning at the asset-selection step, before the user reaches activation. |
 | 13 | P219 | M | The Runs list is one flat table of the 50 latest runs with repeated text and no filter or grouping by connection, asset or configuration. Compare with Logic setup, Configurations first. |
 | 14 | P220 | M | Required fields are marked in only a few places and the rules for them live in two places that can drift. Needs a shared per-field description. The problem markers from the P186 fix are a first step. |
 | 15 | P221 | M | Authoring has no way to undo unsaved edits (only Save, Submit and Discard draft, which deletes it) and no warning when leaving with unsaved edits, unlike the other editors. The unsaved-changes guard is done (#828). Left for decision: Revert to saved (whole draft or per tab), undo for deleting a rule, calculation or input, and button names and placement together with #14 and #18. |
