@@ -390,10 +390,11 @@ export const englishMessages = {
   'setup.newRevision': 'Create immutable revision',
   'setup.modeIntro':
     'Choose how this logic runs. Start in shadow to watch results, then move to recommendation, and to autonomous only once recommendations have proven reliable.',
-  'setup.assetOverlapWarning': '"{name}" already runs this module on a selected Asset in Recommendation or Autonomous mode.',
+  'setup.assetOverlapWarning':
+    '"{name}" already runs this module on a selected asset in recommendation or autonomous mode.',
   'setup.assetOverlapWarningMore': 'And {count|1 more configuration does|{count} more configurations do}, too.',
   'setup.assetOverlapWarningHint':
-    'You can still save this as Shadow. Activating it in Recommendation or Autonomous mode will be blocked here until the overlap is resolved.',
+    'You can still save this as Shadow. Activating it in recommendation or autonomous mode will be blocked here until the overlap is resolved.',
   'setup.name': 'Configuration name',
   'setup.module': 'Approved module version',
   'setup.choose': 'Choose a module',

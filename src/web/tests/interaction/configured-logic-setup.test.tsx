@@ -459,7 +459,7 @@ describe('Asset overlap warning', () => {
     expect(screen.queryByText(/already runs this module/)).toBeNull();
     await user.selectOptions(screen.getByRole('combobox', { name: 'Run mode' }), 'Recommendation');
     expect(screen.getByText(/"Fillage guard" already runs this module/)).toBeTruthy();
-    expect(screen.getByText(/Activating it in Recommendation or Autonomous mode will be blocked/)).toBeTruthy();
+    expect(screen.getByText(/Activating it in recommendation or autonomous mode will be blocked/)).toBeTruthy();
   });
   it('does not warn about its own configuration, a Shadow owner, or an unrelated Asset', async () => {
     const user = userEvent.setup();
