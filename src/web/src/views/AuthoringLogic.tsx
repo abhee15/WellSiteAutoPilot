@@ -15,6 +15,7 @@ import {
   blankRecommendation,
   functionNames,
   groupNames,
+  isCatchAllRule,
   maxGroupMembers,
   moveRule,
   namesBefore,
@@ -23,6 +24,7 @@ import {
   removeCalculation,
   removeInvariant,
   removeRule,
+  ruleKind,
   setRuleState,
   stateKindsOf,
   updateCalculation,
@@ -32,7 +34,7 @@ import {
   currentValueMissing,
   updateRule,
 } from './rulesModel';
-import type { RuleAlarm, RuleGroup, RuleRecommendation, RulesModel } from './rulesModel';
+import type { RuleAlarm, RuleGroup, RuleItem, RuleRecommendation, RulesModel } from './rulesModel';
 import type { AdapterCommandResponse } from '../api/generated/v1/types.gen';
 import { checkExpression } from './expressionCheck';
 import type { ExpressionIssue, ExpressionKind } from './expressionCheck';
@@ -539,6 +541,31 @@ function GroupFields({
   );
 }
 
+/** What a rule does, in the one word a user would use: a setpoint change (single or group) or none at all. */
+function ruleKindText(item: RuleItem): string {
+  switch (ruleKind(item)) {
+    case 'group':
+      return t('flow.ruleKindGroup');
+    case 'single':
+      return t('flow.ruleKindSingle');
+    default:
+      return t('flow.ruleKindNone');
+  }
+}
+
+/** "Rule 3 of 5, checked after rules 1 and 2" (or "checked first" / "checked last"), so order reads as the logic it is. */
+function rulePositionHint(index: number, total: number, item: RuleItem): string {
+  const position = index + 1;
+  if (total === 1) return t('flow.rulePositionOnly');
+  const base =
+    index === 0
+      ? t('flow.rulePositionFirst', { total })
+      : index === total - 1
+        ? t('flow.rulePositionLast', { position, total })
+        : t('flow.rulePositionMiddle', { position, total });
+  return isCatchAllRule(item) ? base + ' ' + t('flow.rulePositionCatchAll') : base;
+}
+
 /** Ordered rules: the first whose condition is true decides, with its reason and an optional setpoint proposal. */
 export function RulesEditor({
   rules,
@@ -568,6 +595,8 @@ export function RulesEditor({
                 tag={t('flow.tagRule') + ' ' + (index + 1)}
                 name={item.id}
                 meta={[
+                  ruleKindText(item),
+                  rulePositionHint(index, rules.rules.length, item),
                   item.outcomeCode,
                   logicIncomplete({ ...rules, rules: [item] }, inputNames) && t('flow.ruleNeedsWork'),
                 ]}
