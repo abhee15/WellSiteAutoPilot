@@ -158,8 +158,23 @@ public static class RuleEvaluator
             throw new RuleExpressionException("RULE_EXPRESSION_TYPE", $"'{what}' needs {expected.ToString().ToLowerInvariant()} values.", position);
     }
 
-    /// <summary>Evaluates a checked expression. Division by zero and missing values fail the run with a code.</summary>
+    /// <summary>Evaluates a checked expression. Division by zero, overflow and missing values fail the run with a code.</summary>
     public static RuleValue Evaluate(RuleNode node, IReadOnlyDictionary<string, RuleValue> values)
+    {
+        try
+        {
+            return EvaluateNode(node, values);
+        }
+        catch (OverflowException)
+        {
+            throw Overflow();
+        }
+    }
+
+    /// <summary>The coded failure for a number outside the decimal range, from any operator or function.</summary>
+    internal static RuleExpressionException Overflow() => new("RULE_EXPRESSION_OVERFLOW", "A number is too large.");
+
+    private static RuleValue EvaluateNode(RuleNode node, IReadOnlyDictionary<string, RuleValue> values)
     {
         switch (node)
         {
@@ -171,7 +186,7 @@ public static class RuleEvaluator
                     : throw new RuleExpressionException("RULE_EXPRESSION_MISSING_VALUE",
                         $"'{reference.Name}' has no value in this run. Test an optional input or setting with hasValue({reference.Name}) before using it.", reference.Position);
             case RuleUnary unary:
-                var operand = Evaluate(unary.Operand, values);
+                var operand = EvaluateNode(unary.Operand, values);
                 return unary.Operator == "not" ? RuleValue.OfBoolean(!operand.Boolean) : RuleValue.OfNumber(-operand.Number);
             case RuleBinary binary:
                 return EvaluateBinary(binary, values);
@@ -184,33 +199,26 @@ public static class RuleEvaluator
 
     private static RuleValue EvaluateBinary(RuleBinary binary, IReadOnlyDictionary<string, RuleValue> values)
     {
-        var left = Evaluate(binary.Left, values);
+        var left = EvaluateNode(binary.Left, values);
         if (binary.Operator == "and" && !left.Boolean) return RuleValue.OfBoolean(false);
         if (binary.Operator == "or" && left.Boolean) return RuleValue.OfBoolean(true);
-        var right = Evaluate(binary.Right, values);
-        try
+        var right = EvaluateNode(binary.Right, values);
+        return binary.Operator switch
         {
-            return binary.Operator switch
-            {
-                "+" => RuleValue.OfNumber(left.Number + right.Number),
-                "-" => RuleValue.OfNumber(left.Number - right.Number),
-                "*" => RuleValue.OfNumber(left.Number * right.Number),
-                "/" => right.Number == 0m
-                    ? throw new RuleExpressionException("RULE_EXPRESSION_DIVIDE_BY_ZERO", "Division by zero.")
-                    : RuleValue.OfNumber(left.Number / right.Number),
-                "<" => RuleValue.OfBoolean(left.Number < right.Number),
-                "<=" => RuleValue.OfBoolean(left.Number <= right.Number),
-                ">" => RuleValue.OfBoolean(left.Number > right.Number),
-                ">=" => RuleValue.OfBoolean(left.Number >= right.Number),
-                "==" => RuleValue.OfBoolean(left.Equals(right)),
-                "!=" => RuleValue.OfBoolean(!left.Equals(right)),
-                _ => RuleValue.OfBoolean(right.Boolean)
-            };
-        }
-        catch (OverflowException)
-        {
-            throw new RuleExpressionException("RULE_EXPRESSION_OVERFLOW", "A number is too large.");
-        }
+            "+" => RuleValue.OfNumber(left.Number + right.Number),
+            "-" => RuleValue.OfNumber(left.Number - right.Number),
+            "*" => RuleValue.OfNumber(left.Number * right.Number),
+            "/" => right.Number == 0m
+                ? throw new RuleExpressionException("RULE_EXPRESSION_DIVIDE_BY_ZERO", "Division by zero.")
+                : RuleValue.OfNumber(left.Number / right.Number),
+            "<" => RuleValue.OfBoolean(left.Number < right.Number),
+            "<=" => RuleValue.OfBoolean(left.Number <= right.Number),
+            ">" => RuleValue.OfBoolean(left.Number > right.Number),
+            ">=" => RuleValue.OfBoolean(left.Number >= right.Number),
+            "==" => RuleValue.OfBoolean(left.Equals(right)),
+            "!=" => RuleValue.OfBoolean(!left.Equals(right)),
+            _ => RuleValue.OfBoolean(right.Boolean)
+        };
     }
 
     private static RuleValue EvaluateCall(RuleCall call, IReadOnlyDictionary<string, RuleValue> values)
@@ -228,11 +236,11 @@ public static class RuleEvaluator
         }
 
         if (call.Name == "if")
-            return Evaluate(call.Arguments[0], values).Boolean
-                ? Evaluate(call.Arguments[1], values)
-                : Evaluate(call.Arguments[2], values);
+            return EvaluateNode(call.Arguments[0], values).Boolean
+                ? EvaluateNode(call.Arguments[1], values)
+                : EvaluateNode(call.Arguments[2], values);
 
-        var numbers = call.Arguments.Select(argument => Evaluate(argument, values).Number).ToList();
+        var numbers = call.Arguments.Select(argument => EvaluateNode(argument, values).Number).ToList();
         return call.Name switch
         {
             "min" => RuleValue.OfNumber(numbers.Min()),

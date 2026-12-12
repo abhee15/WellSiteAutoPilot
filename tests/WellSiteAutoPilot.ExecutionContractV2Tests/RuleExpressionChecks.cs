@@ -51,6 +51,20 @@ internal static class RuleExpressionChecks
         catch (RuleExpressionException ex) when (ex.Code == "RULE_EXPRESSION_DIVIDE_BY_ZERO")
         {
         }
+
+        // Overflow anywhere, including inside a function, is a coded failure and never an unhandled OverflowException.
+        var huge = new Dictionary<string, RuleValue>(values, StringComparer.Ordinal) { ["Fillage"] = RuleValue.OfNumber(decimal.MaxValue) };
+        foreach (var text in new[] { "Fillage + Fillage", "ceil(Fillage, 10)", "floor(Fillage, 2)", "avg(Fillage, Fillage)" })
+        {
+            try
+            {
+                RuleEvaluator.Evaluate(RuleExpressionParser.Parse(text), huge);
+                throw new InvalidOperationException($"'{text}' must overflow.");
+            }
+            catch (RuleExpressionException ex) when (ex.Code == "RULE_EXPRESSION_OVERFLOW")
+            {
+            }
+        }
     }
 
     private static void Expect(string text, Dictionary<string, RuleValueKind> kinds,

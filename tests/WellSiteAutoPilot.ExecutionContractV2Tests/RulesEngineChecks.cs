@@ -119,6 +119,18 @@ internal static class RulesEngineChecks
         {
         }
 
+        // Rounding a value near the decimal limit to its increment overflows; that is a coded failure too.
+        try
+        {
+            RulesEngine.Run(RulesDefinition.Parse(Json.Replace("\"maximum\": 12", "\"maximum\": null")
+                    .Replace("\"maximumChange\": 1", "\"maximumChange\": 1, \"increment\": 0.5")),
+                new Dictionary<string, decimal> { ["PumpFillage"] = 55m, ["CurrentSpeed"] = 7e28m }, none);
+            throw new InvalidOperationException("An increment overflow must fail with a code.");
+        }
+        catch (RuleExpressionException ex) when (ex.Code == "RULE_EXPRESSION_OVERFLOW")
+        {
+        }
+
         try
         {
             RulesEngine.Run(definition, new Dictionary<string, decimal> { ["PumpFillage"] = 55m, ["CurrentSpeed"] = 6m },
