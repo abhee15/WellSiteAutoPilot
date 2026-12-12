@@ -2,7 +2,8 @@
 
 ## Status
 
-**Proposed.** Needs owner approval. The hub itself waits for the Windows Negotiate field data in issue #92.
+**Proposed, and implemented.** The hub (`ChangesHub.cs`) and the browser client (`signalrConnection.ts`)
+are built and in use on `develop`. Owner approval of this decision is still to be recorded.
 
 ## Context
 

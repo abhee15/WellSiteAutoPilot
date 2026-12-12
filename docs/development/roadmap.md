@@ -5,6 +5,14 @@ Status: proposed on 2026-10-18, for owner approval. Replaces the ad hoc ordering
 This was written after comparing the requirements, architecture baseline and ADRs with the code. It
 records what is missing, the decisions that several pieces share, and an order that avoids rework.
 
+> **Status update, 2026-11-30 (architecture review).** Several gaps below have since been built on
+> `develop`: module packages are uploaded (`/logic-modules/packages`) and loaded by the .NET worker
+> (`DotNetModulePackageHost`) (gap 1); CygNet, ForeSite and PetroVisor adapters exist in the Gateway (gap 3);
+> the SignalR hub has its browser client (`signalrConnection.ts`) (gap 5); OpenTelemetry lives in
+> `src/platform/WellSiteAutoPilot.Telemetry` (gap 6); and audit events are readable through
+> `/security/audit-events` (gap 9). The control path (gap 4) is partly built. The table is kept as written for
+> history.
+
 ## 1. What exists and what does not
 
 Built and tested: grant-based RBAC with asset scope, assets and asset types, module catalog (register,
