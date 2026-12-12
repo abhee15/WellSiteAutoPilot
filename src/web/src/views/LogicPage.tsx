@@ -177,10 +177,10 @@ export function LogicPage({
             {!isLoaded ? <PanelLoading label={t('views.loading')} /> : <DataTable label={t('logicCatalog.tableLabel')} stack="compact">
                 <thead>
                   <tr>
-                    <th>{t('logicCatalog.colModule')}</th>
-                    <th>{t('logicCatalog.colStatus')}</th>
-                    <th className="run-col-secondary">{t('logicCatalog.colPublisher')}</th>
-                    <th className="run-col-secondary">{t('logicCatalog.colRuntime')}</th>
+                    <th scope="col">{t('logicCatalog.colModule')}</th>
+                    <th scope="col">{t('logicCatalog.colStatus')}</th>
+                    <th scope="col" className="run-col-secondary">{t('logicCatalog.colPublisher')}</th>
+                    <th scope="col" className="run-col-secondary">{t('logicCatalog.colRuntime')}</th>
                   </tr>
                 </thead>
                 <tbody>

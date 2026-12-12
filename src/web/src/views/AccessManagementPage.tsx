@@ -138,9 +138,9 @@ export function AccessManagementPage({ currentUserId, onAssignRole }: AccessMana
     {!loading && !failed && users.length === 0 &&
       <Notice>{t(isFiltered ? 'access.noMatches' : 'access.noUsers')}</Notice>}
     {!loading && !failed && users.length > 0 && <DataTable label={t('access.tableLabel')} stack="wide">
-        <thead><tr><th>{t('access.identity')}</th><th>{t('access.directAssignments')}</th>
-          <th>{t('session.account')}</th><th className="user-col-secondary">{t('access.lastSeen')}</th>
-          <th className="user-col-actions">{t('access.actions')}</th></tr></thead>
+        <thead><tr><th scope="col">{t('access.identity')}</th><th scope="col">{t('access.directAssignments')}</th>
+          <th scope="col">{t('session.account')}</th><th scope="col" className="user-col-secondary">{t('access.lastSeen')}</th>
+          <th scope="col" className="user-col-actions">{t('access.actions')}</th></tr></thead>
         <tbody>{users.map(user => <tr key={user.userId} data-selected={selected?.userId === user.userId}
           onClick={event => {
             if ((event.target as HTMLElement).closest('button, a')) return;

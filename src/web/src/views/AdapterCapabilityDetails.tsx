@@ -39,7 +39,7 @@ export function AdapterCapabilityDetails({ capability, operations }: {
         </section>}
         <h4>{t('adapterReference.supported')}</h4>
         <DataTable label={t('adapterReference.supported')}>
-          <thead><tr><th>{t('adapterReference.data')}</th><th>{t('adapterReference.shape')}</th><th>{t('adapterOperations.colMeaning')}</th></tr></thead>
+          <thead><tr><th scope="col">{t('adapterReference.data')}</th><th scope="col">{t('adapterReference.shape')}</th><th scope="col">{t('adapterOperations.colMeaning')}</th></tr></thead>
           <tbody>{operations.map(item => <tr key={item.key}><th scope="row">{item.quantity ?? item.displayName}</th>
             <td>{item.structuredSchemaId ?? item.response?.id}</td><td>{item.description}</td></tr>)}</tbody>
         </DataTable>
@@ -92,7 +92,7 @@ export function AdapterCapabilityDetails({ capability, operations }: {
 function Contract({ title, schema }: { title: string; schema: AdapterOperationSchemaResponse }) {
   return <><h4>{title}</h4><code>{schema.id}</code><p>{schema.dataType}</p>
     <DataTable label={t('adapterReference.contractTable', { title })}>
-      <thead><tr><th>{t('adapterOperations.colField')}</th><th>{t('adapterOperations.colType')}</th><th>{t('adapterOperations.colRequired')}</th><th>{t('adapterOperations.colMeaning')}</th></tr></thead>
+      <thead><tr><th scope="col">{t('adapterOperations.colField')}</th><th scope="col">{t('adapterOperations.colType')}</th><th scope="col">{t('adapterOperations.colRequired')}</th><th scope="col">{t('adapterOperations.colMeaning')}</th></tr></thead>
       <tbody>{schema.fields?.map(field => <tr key={field.name}><th scope="row">{field.name}</th><td>{field.dataType}</td>
         <td>{field.required ? t('adapterReference.yes') : t('adapterReference.no')}</td><td>{field.description}</td></tr>)}</tbody>
     </DataTable>
