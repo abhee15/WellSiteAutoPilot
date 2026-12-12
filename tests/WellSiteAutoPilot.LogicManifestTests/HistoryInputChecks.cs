@@ -56,6 +56,13 @@ internal static class HistoryInputChecks
                     GuidedInputSupport.UnsupportedReason(null, "cygnet", AdapterReadRules.Find("cygnet"), AdapterReadRules.CygNetResourceKind, input) is not null)
             throw new InvalidOperationException("CygNet history, now served by its history reader, was not accepted for the shared vocabulary.");
 
+        // PumpFillage is only ever reported for a rod-lift (RRL) well; a history read declared for an ESP asset must
+        // be flagged before run time instead of failing on every read with FORESITE_MEASUREMENT_MISSING (gap P222).
+        if (GuidedInputSupport.UnsupportedReason(null, "foresite", foreSite, foreSite.ResourceKind, input, "RRL") is not null)
+            throw new InvalidOperationException("A history reading valid for the asset's well type was rejected.");
+        if (GuidedInputSupport.UnsupportedReason(null, "foresite", foreSite, foreSite.ResourceKind, input, "ESP") != GuidedInputSupport.WellTypeUnsupported)
+            throw new InvalidOperationException("A history reading ForeSite never reports for the asset's well type was not flagged before run time.");
+
         var (start, end) = HistoryAggregation.Window(Now.AddMilliseconds(750), 60);
         if (end != Now || start != Now.AddHours(-1)) throw new InvalidOperationException("The history window is not whole-second and ends now.");
 
