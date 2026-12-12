@@ -45,6 +45,8 @@ EXPECTED_ENDPOINTS: dict[tuple[str, str], tuple[str, str | None]] = {
     ("GET", "/security/me"): ("GetCurrentUser", None),
     ("GET", "/security/users"): ("ListSecurityUsers", "SecurityManage"),
     ("GET", "/security/users/page"): ("SearchSecurityUsers", "SecurityManage"),
+    ("GET", "/security/scheduler-read-authority"): ("GetSchedulerReadAuthority", "SecurityManage"),
+    ("PUT", "/security/scheduler-read-authority"): ("SetSchedulerReadAuthority", "SecurityManage"),
     ("GET", "/security/audit-events"): ("ListAuditEvents", "SecurityManage"),
     ("GET", "/security/role-permissions"): ("ListProductPermissions", "SecurityManage"),
     ("GET", "/security/roles"): ("ListSecurityRoles", "SecurityManage"),
