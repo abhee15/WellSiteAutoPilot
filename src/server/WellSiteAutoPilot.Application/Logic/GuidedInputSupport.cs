@@ -90,4 +90,26 @@ public static class GuidedInputSupport
         schema.Schema.ValueKind == JsonValueKind.Object &&
         schema.Schema.TryGetProperty("type", out var type) && type.ValueKind == JsonValueKind.String
             ? type.GetString() : null;
+
+    /// <summary>
+    /// The "wellType" attribute ForeSite import records on an asset (its own well-type abbreviation, e.g. "RRL" or
+    /// "ESP"), or null when the asset has no such attribute, it is blank, or the attributes are not well-formed JSON.
+    /// Shared by live preview and configured-logic input resolution so both judge well-type support the same way.
+    /// </summary>
+    public static string? WellTypeAttribute(string? attributeValuesJson)
+    {
+        if (string.IsNullOrWhiteSpace(attributeValuesJson)) return null;
+        try
+        {
+            using var document = JsonDocument.Parse(attributeValuesJson);
+            return document.RootElement.ValueKind == JsonValueKind.Object &&
+                document.RootElement.TryGetProperty("wellType", out var value) && value.ValueKind == JsonValueKind.String
+                ? value.GetString() is { Length: > 0 } text ? text : null
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 }

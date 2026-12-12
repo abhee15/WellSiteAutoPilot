@@ -189,6 +189,21 @@ describe('Configured logic setup journey', () => {
     expect(await screen.findByRole('alert')).toHaveProperty('textContent', expect.stringContaining('server accepted'));
     expect(props.onSaved).not.toHaveBeenCalled();
   });
+  it('surfaces a specific, non-blocking-free message when the chosen asset fails the well-type compatibility check (P226)', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/api/v1/configured-logic/resolve-inputs'
+      ? response({ code: 'CONFIGURED_LOGIC_INPUT_WELL_TYPE_UNSUPPORTED', detail: 'secret adapter detail' }, 400)
+      : response(draft)));
+    render(<ConfiguredLogicSetupPanel {...props} />);
+    await user.type(screen.getByRole('textbox', { name: 'Configuration name' }), 'Observer');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Approved module version' }),
+      JSON.stringify(['sample', '1.0.0']));
+    await user.selectOptions(screen.getByRole('listbox', { name: 'Assets for well' }), assetId);
+    expect(await screen.findByText(/not reported for the well type/)).toBeTruthy();
+    // The server's own text is never reflected; only a stable, client-authored message is shown.
+    expect(screen.queryByText(/secret adapter detail/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Save draft' })).toHaveProperty('disabled', true);
+  });
   it('aborts stale form requests on unmount without publishing a result', async () => {
     const user = userEvent.setup(); let resolve!: (r: Response) => void; let signal: AbortSignal | undefined;
     vi.stubGlobal('fetch', vi.fn((_url, init) => { signal = init?.signal; return new Promise<Response>(r => { resolve = r; }); }));

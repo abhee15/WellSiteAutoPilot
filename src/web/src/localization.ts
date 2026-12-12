@@ -126,6 +126,8 @@ export const englishMessages = {
   'assignment.wells': 'wells',
   'assignment.mappingError':
     'Some inputs could not be resolved. Check that the selected wells have an enabled source connection and that the module supports their data.',
+  'assignment.mappingWellTypeError':
+    'At least one reading or setpoint this module declares is not reported for the well type of a selected well. Review the module’s declared inputs against this asset, or choose a different well.',
   'assignment.resolving': 'Checking data sources…',
   'assignment.dataSources': 'Data sources (read-only)',
   'assignment.derived': 'Input mappings are derived from the selected wells and checked again when you save.',
@@ -1587,6 +1589,15 @@ export const englishMessages = {
   'flow.pointUnitHelp':
     'Leave empty for a point with no unit. A unit converts the reading when the point’s own unit is in the same category; otherwise the run stops.',
   'flow.chooseInput': 'Choose a reading',
+  'flow.expectedWellType': 'Expected well type (optional)',
+  'flow.expectedWellTypeHelp':
+    'No asset is attached yet, so this only checks against ForeSite’s own published reading list for well types — advisory, not a guarantee. The chosen asset is checked for real when you configure this module.',
+  'flow.anyWellType': 'Any well type',
+  'flow.readingWellTypeImplausibleShort': '⚠ not typical for {wellType}',
+  'flow.setpointGroup': 'Group {group}',
+  'flow.setpointWritable': 'Writable',
+  'flow.setpointReadOnly': 'Read-only',
+  'flow.setpointProvisional': 'Provisional: this group/unit is not yet confirmed against a controller.',
   'flow.maximumAge': 'Maximum age (seconds)',
   'flow.ruleWording': 'Wording and codes',
   'flow.ruleAction': 'What it does',

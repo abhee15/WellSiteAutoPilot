@@ -145,9 +145,13 @@ export function ConfiguredLogicSetupPanel({ modules, assets, assetTypes, owners 
       if (request.signal.aborted) return;
       setData(Object.fromEntries(rows.map(row => [JSON.stringify([row.requirementId, row.assetId]), row])));
       setBindingResolution({ key: capturedKey, error: null });
-    }).catch(() => {
-      if (!request.signal.aborted) setBindingResolution({ key: capturedKey,
-        error: t('assignment.mappingError') });
+    }).catch((reason: unknown) => {
+      if (request.signal.aborted) return;
+      // No asset exists for the module to be checked against until this point (P222/P226): this is the single
+      // up-front check of the full declared need (readings and setpoints) against the chosen asset's real data.
+      const code = reason instanceof SetupApiError ? reason.code : undefined;
+      setBindingResolution({ key: capturedKey,
+        error: t(code === 'CONFIGURED_LOGIC_INPUT_WELL_TYPE_UNSUPPORTED' ? 'assignment.mappingWellTypeError' : 'assignment.mappingError') });
     });
     return () => request.abort();
     // The key contains the module version and all selected asset-role bindings.

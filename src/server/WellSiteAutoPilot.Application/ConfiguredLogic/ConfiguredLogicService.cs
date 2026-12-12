@@ -53,18 +53,28 @@ public sealed class ConfiguredLogicService(
                 throw new WellSiteAutoPilotException("CONFIGURED_LOGIC_SOURCE_UNAVAILABLE", FailureKind.Validation,
                     $"Source information for asset '{assetId}' is unavailable or incompatible. Review its connection.");
             var rule = await FindReadRuleAsync(connection.AdapterKey, cancellationToken);
+            // The asset's own recorded well type, when known, gates a quantity ForeSite never reports for that well
+            // type: otherwise this configuration would activate and only fail at first run (P222/P226).
+            var wellType = GuidedInputSupport.WellTypeAttribute(asset.AttributeValuesJson);
             var roles = bindings.Where(binding => binding.AssetId == assetId).Select(binding => binding.Role).ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (var input in manifest.DataRequirements.Where(input => roles.Contains(input.AssetRole)))
             {
-                if (rule is null || rule.ResourceKind != source.ResourceKind ||
-                    !(input.Access.ToString() == "History" && input.RequiredCapability is null && input.ValueSchema is null &&
-                        rule.AllowsHistoryRead(input.Quantity) ||
-                        input.Access.ToString() == "Current" &&
-                        rule.AllowsCurrentRead(input.Quantity, input.RequiredCapability, input.ValueSchema?.SchemaId)) ||
-                    // The read rule sees only the schema identity, so a scalar declaration must prove its numeric type here.
-                    !GuidedInputSupport.ScalarDeclarationIsNumeric(input))
-                    throw new WellSiteAutoPilotException("CONFIGURED_LOGIC_INPUT_UNSUPPORTED", FailureKind.Validation,
-                        $"Input '{input.Id}' for asset '{assetId}' is not supported by adapter '{connection.AdapterKey}'.");
+                var reason = rule is null || rule.ResourceKind != source.ResourceKind
+                    ? GuidedInputSupport.Generic
+                    : GuidedInputSupport.UnsupportedReason(manifest.RequiredAdapterKey, connection.AdapterKey, rule,
+                        source.ResourceKind, input, wellType);
+                // The read rule sees only the schema identity, so a scalar declaration must prove its numeric type here.
+                if (reason is null && !GuidedInputSupport.ScalarDeclarationIsNumeric(input))
+                    reason = GuidedInputSupport.ValueTypeUnsupported;
+                if (reason is not null)
+                    throw new WellSiteAutoPilotException(
+                        reason == GuidedInputSupport.WellTypeUnsupported
+                            ? "CONFIGURED_LOGIC_INPUT_WELL_TYPE_UNSUPPORTED"
+                            : "CONFIGURED_LOGIC_INPUT_UNSUPPORTED",
+                        FailureKind.Validation,
+                        reason == GuidedInputSupport.WellTypeUnsupported
+                            ? $"Input '{input.Id}' for asset '{assetId}' is not reported by '{connection.AdapterKey}' for well type '{wellType}'."
+                            : $"Input '{input.Id}' for asset '{assetId}' is not supported by adapter '{connection.AdapterKey}'.");
                 resolved.Add(new(input.Id, assetId, connection.AdapterKey, source.ExternalId, "{}"));
             }
         }

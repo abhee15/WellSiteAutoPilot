@@ -17,6 +17,7 @@ import sys
 EXPECTED_ENDPOINTS: dict[tuple[str, str], tuple[str, str | None]] = {
     ("GET", "/guided-module-drafts"): ("ListGuidedModuleDrafts", "GuidedDraftManage"),
     ("GET", "/guided-module-drafts/providers"): ("ListGuidedModuleProviders", "GuidedDraftManage"),
+    ("GET", "/guided-module-drafts/authoring-guidance"): ("GetGuidedModuleAuthoringGuidance", "GuidedDraftManage"),
     ("GET", "/guided-module-samples"): ("ListGuidedModuleSamples", "GuidedDraftManage"),
     ("POST", "/guided-module-samples/{sampleId}/start"): ("StartGuidedModuleSample", "GuidedDraftManage"),
     ("POST", "/guided-module-drafts"): ("CreateGuidedModuleDraft", "GuidedDraftManage"),
