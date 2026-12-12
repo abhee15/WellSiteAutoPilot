@@ -18,6 +18,10 @@ internal static class ForeSiteReference
         AdapterReferenceExamples.Current("101", quantity, "unit-stated-by-test", ForeSiteLatestWellTestValue.Source, "Uncertain", ForeSiteLatestWellTestValue.TimestampKind) with
         { ProviderReference = "GET WellTests/GetLatestWellTestData/{wellId}; field " + quantity + " of the latest reported test, with the unit WellTests/Get/{wellId} states for it. Timestamp: SampleDate." };
 
+    public static AdapterOperationDocumentation WellTestValid(string quantity) =>
+        AdapterReferenceExamples.Current("101", quantity, "unit-stated-by-test", ForeSiteLatestWellTestValue.ValidSource, "Uncertain", ForeSiteLatestWellTestValue.TimestampKind) with
+        { ProviderReference = "GET WellTests/LatestValidWellTest/{wellId}; field " + quantity + " of the latest test satisfying ForeSite's base validity rule (SPTCode AllocatableTest or RepresentativeTest, sampled on or after the well's current production start, type WellTest), with the unit the same response states. Timestamp: SampleDate." };
+
     public static AdapterOperationDocumentation Setpoint() =>
         AdapterReferenceExamples.Current("101", ForeSiteSetpointOperations.ExampleQuantity, "unit-stated-by-controller", ForeSiteSetpointValue.Source, "Uncertain", ForeSiteSetpointValue.TimestampKind) with
         { ProviderReference = "GET Surveillance/Well/SetPointsParams?dgType={group}&strOrdinal={ordinal|empty}&scanOption=0; value of the declared " +

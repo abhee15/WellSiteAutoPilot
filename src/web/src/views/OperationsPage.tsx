@@ -11,7 +11,7 @@ import { EmptyRow, PanelHeader } from '../components/common';
 import { Status, StatusIndicator } from '../components/Status';
 import { formatTimestamp } from '../format';
 import { outcomeLabel } from '../words';
-import { describeRunContext, executionAssetLabel } from './runContext';
+import { describeRunContext, executionAssetLabel, shortId } from './runContext';
 import { useAssetIdentityDirectory } from './useAssetIdentityDirectory';
 import { ExecutionDetailPanel } from './ExecutionDetailPanel';
 import { OperationsViewControls } from './OperationsViewControls';
@@ -74,12 +74,49 @@ function RecentOperationsPage({
     describeRunContext(run, configuredLogic, assets).assetIds.slice(0, 2)))].slice(0, 100),
   [executions, configuredLogic, assets]);
   const assetDirectory = useAssetIdentityDirectory(runAssetIds, assets, canReadAssets, userId);
+  // The connection a run's assets belong to, resolved the same way an asset's label names its source.
+  const assetOwnerById = useMemo(
+    () => new Map(assetDirectory.assets.flatMap(asset => asset.id ? [[asset.id, asset.ownerConnectionId ?? null] as const] : [])),
+    [assetDirectory.assets],
+  );
+  const connectionName = useMemo(() => {
+    const names = new Map<string, string>();
+    for (const owner of assetDirectory.owners) if (owner.connectionId) names.set(owner.connectionId, owner.name ?? shortId(owner.connectionId));
+    for (const [id, name] of connectionNames) names.set(id, name);
+    return names;
+  }, [assetDirectory.owners, connectionNames]);
+  const rowLookup = useMemo(() => (row: ExecutionResponse) => {
+    const context = describeRunContext(row, configuredLogic, assetDirectory.assets, assetDirectory.owners);
+    const connectionIds = [...new Set(context.assetIds.flatMap(id => {
+      const owner = assetOwnerById.get(id);
+      return owner ? [owner] : [];
+    }))];
+    return { names: [context.logicName, ...context.assetLabels], assetIds: context.assetIds, connectionIds };
+  }, [configuredLogic, assetDirectory.assets, assetDirectory.owners, assetOwnerById]);
+  // Only offer the connections/assets/configurations actually present among the recent runs, not the whole workspace.
+  const filterOptions = useMemo(() => {
+    const connections = new Map<string, string>();
+    const assetOptions = new Map<string, string>();
+    const configurationOptions = new Map<string, string>();
+    for (const execution of executions) {
+      const context = describeRunContext(execution, configuredLogic, assetDirectory.assets, assetDirectory.owners);
+      if (execution.logicInstanceId) configurationOptions.set(execution.logicInstanceId, context.logicName || shortId(execution.logicInstanceId));
+      context.assetIds.forEach((id, index) => {
+        if (!assetOptions.has(id)) assetOptions.set(id, context.assetLabels[index] ?? shortId(id));
+        const owner = assetOwnerById.get(id);
+        if (owner) connections.set(owner, connectionName.get(owner) ?? shortId(owner));
+      });
+    }
+    const byName = (left: { name: string }, right: { name: string }) => left.name.localeCompare(right.name);
+    return {
+      connections: [...connections].map(([id, name]) => ({ id, name })).sort(byName),
+      assets: [...assetOptions].map(([id, name]) => ({ id, name })).sort(byName),
+      configurations: [...configurationOptions].map(([id, name]) => ({ id, name })).sort(byName),
+    };
+  }, [executions, configuredLogic, assetDirectory.assets, assetDirectory.owners, assetOwnerById, connectionName]);
   const visibleExecutions = useMemo(
-    () => filterOperations(executions, viewCriteria, row => {
-      const context = describeRunContext(row, configuredLogic, assetDirectory.assets, assetDirectory.owners);
-      return [context.logicName, ...context.assetLabels];
-    }),
-    [executions, viewCriteria, configuredLogic, assetDirectory.assets, assetDirectory.owners],
+    () => filterOperations(executions, viewCriteria, rowLookup),
+    [executions, viewCriteria, rowLookup],
   );
   const recommendations = useRunRecommendations(canReadRecommendations);
   const pendingRuns = new Set(recommendations.items.filter(item => recommendationIsAwaiting(item, Date.now()))
@@ -97,6 +134,9 @@ function RecentOperationsPage({
           onChange={setViewCriteria}
           matchingCount={visibleExecutions.length}
           recentCount={executions.length}
+          connections={filterOptions.connections}
+          assets={filterOptions.assets}
+          configurations={filterOptions.configurations}
         />
         {!isLoaded ? <PanelLoading label={t('views.loading')} /> : <DataTable label={t('operations.tableLabel')}>
             <thead>

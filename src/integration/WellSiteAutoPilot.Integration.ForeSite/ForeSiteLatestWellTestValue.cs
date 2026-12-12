@@ -6,6 +6,7 @@ namespace WellSiteAutoPilot.Integration.ForeSite;
 public static class ForeSiteLatestWellTestValue
 {
     public const string Source = "foresite:well-tests";
+    public const string ValidSource = "foresite:well-tests-valid";
     public const string TimestampKind = "WellTestSampleDate";
 
     // ForeSite's own enums: WellTestQuality.RejectedTest = 9 (the SPTCode) and WellTestValidationStatus.ValidatedRejected = 2.
@@ -25,6 +26,21 @@ public static class ForeSiteLatestWellTestValue
         return Select(result, field);
     }
 
+    /// <summary>
+    /// Reads the field from ForeSite's own "latest valid" well test (see
+    /// <see cref="AdapterReadRules.EngineeringWellTestValidCapability"/>) instead of the plain latest reported test.
+    /// </summary>
+    public static async Task<EngineeringValue> ReadValidAsync(ForeSiteSession session, string externalId, string field,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if (!ForeSiteLatestWellTestContract.QuantityFields.Contains(field))
+            throw new ForeSiteMeasurementException("FORESITE_QUANTITY_UNSUPPORTED");
+        var result = await new ForeSiteLatestWellTestReader(session)
+            .ReadLatestValidAsync(new(externalId), cancellationToken);
+        return Select(result, field);
+    }
+
     public static EngineeringValue Select(LatestWellTestResult result, string field)
     {
         ArgumentNullException.ThrowIfNull(result);
@@ -35,6 +51,6 @@ public static class ForeSiteLatestWellTestValue
             throw new ForeSiteMeasurementException("EXECUTION_INPUT_WELL_TEST_MISSING");
         if (string.IsNullOrWhiteSpace(quantity.UnitKey)) throw new ForeSiteMeasurementException("FORESITE_WELL_TEST_UNIT_MISSING");
         var sampled = test.SampleDate ?? throw new ForeSiteMeasurementException("FORESITE_WELL_TEST_TIMESTAMP_INVALID");
-        return new(field, quantity.Value, quantity.UnitKey, sampled.ToUniversalTime(), "Uncertain", Source, result.RetrievedAtUtc, TimestampKind);
+        return new(field, quantity.Value, quantity.UnitKey, sampled.ToUniversalTime(), "Uncertain", result.Source, result.RetrievedAtUtc, TimestampKind);
     }
 }

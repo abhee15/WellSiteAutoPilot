@@ -85,6 +85,21 @@ it('adds a latest well test field with its stated unit, once, and refuses a miss
   });
 });
 
+it('adds a latest-valid well test field as a distinct input from the plain latest reading', () => {
+  const blank = blankContractManifest('Test');
+  const latest = addReportedInput(blank, 'engineering.welltest', 'Oil', 'bbl/d');
+  const both = addReportedInput(latest, 'engineering.welltest-valid', 'Oil', 'bbl/d');
+  const parsed = JSON.parse(both) as { dataRequirements: Record<string, unknown>[] };
+  expect(parsed.dataRequirements).toHaveLength(2);
+  expect(parsed.dataRequirements[1]).toMatchObject({
+    quantity: 'Oil',
+    canonicalUnit: 'bbl/d',
+    requiredCapability: 'engineering.welltest-valid',
+  });
+  expect(parsed.dataRequirements[0].alias).not.toBe(parsed.dataRequirements[1].alias);
+  expect(addReportedInput(both, 'engineering.welltest-valid', 'Oil', 'bbl/d')).toBe(both);
+});
+
 it('names a daily value apart from a current reading of the same field', () => {
   const blank = blankContractManifest('Both');
   const current = addCurrentInput(blank, {

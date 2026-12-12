@@ -67,6 +67,7 @@ public sealed record AdapterReadRule(
         quantity is not null && schemaType == "number" && (
             requiredCapability == AdapterReadRules.EngineeringCurrentCapability && CurrentQuantities.Contains(quantity) ||
             ServesNamedPoint(quantity, requiredCapability) || ServesDaily(quantity, requiredCapability) || ServesWellTest(quantity, requiredCapability) ||
+            ServesWellTestValid(quantity, requiredCapability) ||
             ServesSetpoint(quantity, requiredCapability) || ServesAlarmCount(quantity, requiredCapability));
 
     /// <summary>
@@ -80,6 +81,11 @@ public sealed record AdapterReadRule(
     /// <summary>True when this adapter serves this numeric field of the provider's latest reported well test.</summary>
     public bool ServesWellTest(string? quantity, string? requiredCapability) =>
         requiredCapability == AdapterReadRules.EngineeringWellTestCapability && quantity is not null &&
+        WellTestQuantities?.Contains(quantity) == true;
+
+    /// <summary>True when this adapter serves this numeric field of the provider's latest *valid* reported well test (see <see cref="AdapterReadRules.EngineeringWellTestValidCapability"/>).</summary>
+    public bool ServesWellTestValid(string? quantity, string? requiredCapability) =>
+        requiredCapability == AdapterReadRules.EngineeringWellTestValidCapability && quantity is not null &&
         WellTestQuantities?.Contains(quantity) == true;
 
     /// <summary>True when this adapter serves this controller setpoint's configured value; a controller may serve more elements than listed.</summary>
@@ -97,6 +103,7 @@ public sealed record AdapterReadRule(
                 CurrentQuantities.Contains(quantity) ||
             // A daily, well-test or setpoint value is served by its capability alone: a V2 module adds a schema, a rules module declares none.
             ServesDaily(quantity, requiredCapability) || ServesWellTest(quantity, requiredCapability) ||
+            ServesWellTestValid(quantity, requiredCapability) ||
             ServesSetpoint(quantity, requiredCapability) || ServesAlarmCount(quantity, requiredCapability) ||
             StructuredCurrentReads?.Any(read => read.Quantity == quantity && read.RequiredCapability == requiredCapability &&
                                                 read.SchemaId == schemaId) == true);
@@ -117,6 +124,17 @@ public static class AdapterReadRules
     /// <summary>A number from the provider's latest reported well test; a rejected or invalid test is refused when it is read.</summary>
     public const string EngineeringWellTestCapability = "engineering.welltest";
 
+    /// <summary>
+    /// A number from the provider's latest *valid* reported well test. "Valid" is ForeSite's own base rule for
+    /// <c>WellTests/LatestValidWellTest</c> without its optional tuning-status overlay: SPTCode is AllocatableTest or
+    /// RepresentativeTest, the sample date is on or after the well's current production-start date, and the record is a
+    /// WellTest (not a FluidLevelTest). ForeSite applies an additional "tuning succeeded" requirement for well types
+    /// that can tune (RRL, ESP) when a caller opts in with a checkStatus flag; this adapter does not opt in, so a test
+    /// can be "valid" here even if the well's tuning has not (yet) succeeded. When no test satisfies the rule, the read
+    /// behaves like no reported test (<c>EXECUTION_INPUT_WELL_TEST_MISSING</c>), not an error.
+    /// </summary>
+    public const string EngineeringWellTestValidCapability = "engineering.welltest-valid";
+
     /// <summary>A controller setpoint's configured value (what the controller is set to, not a measurement), stamped at the read.</summary>
     public const string EngineeringSetpointCapability = "engineering.setpoint";
 
@@ -128,11 +146,13 @@ public static class AdapterReadRules
 
     /// <summary>True for the capabilities that read one scalar number.</summary>
     public static bool IsScalarCapability(string? capability) =>
-        capability is EngineeringCurrentCapability or EngineeringDailyCapability or EngineeringWellTestCapability or EngineeringSetpointCapability or EngineeringAlarmCapability;
+        capability is EngineeringCurrentCapability or EngineeringDailyCapability or EngineeringWellTestCapability or
+            EngineeringWellTestValidCapability or EngineeringSetpointCapability or EngineeringAlarmCapability;
 
     /// <summary>True for the scalar capabilities a rules module declares by capability alone, with no schema.</summary>
     public static bool IsSchemalessScalarCapability(string? capability) =>
-        capability is EngineeringDailyCapability or EngineeringWellTestCapability or EngineeringSetpointCapability or EngineeringAlarmCapability;
+        capability is EngineeringDailyCapability or EngineeringWellTestCapability or EngineeringWellTestValidCapability or
+            EngineeringSetpointCapability or EngineeringAlarmCapability;
 
     /// <summary>True for a name a provider can give a point: letters, digits and underscores, starting with a letter (a CygNet UDC such as RRLPFILAVG).</summary>
     public static bool IsPointName(string? name) =>

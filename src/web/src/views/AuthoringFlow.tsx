@@ -53,6 +53,7 @@ import {
   setpointQuantity,
   alarmCapability,
   wellTestCapability,
+  wellTestValidCapability,
   blankContractManifest,
   contractIsComplete,
   inputsOf,
@@ -72,7 +73,7 @@ import './authoringFlow.css';
 const RulesCodeEditor = lazy(() => import('./RulesCodeEditor'));
 
 // Where a reading can come from. Each kind is added here once its readings can be listed and run.
-const inputSources = ['current', 'daily', 'wellTest', 'setpoint', 'history'] as const;
+const inputSources = ['current', 'daily', 'wellTest', 'wellTestValid', 'setpoint', 'history'] as const;
 const otherField = '__other';
 // A provider's own point name, as the server accepts it (see AdapterReadRules.IsPointName).
 const pointNamePattern = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
@@ -176,6 +177,7 @@ const sourceLabels = {
   current: 'flow.sourceCurrent',
   daily: 'flow.sourceDaily',
   wellTest: 'flow.sourceWellTest',
+  wellTestValid: 'flow.sourceWellTestValid',
   setpoint: 'flow.sourceSetpoint',
   alarm: 'flow.sourceAlarm',
   history: 'flow.sourceHistory',
@@ -186,11 +188,13 @@ const sourceOf = (capability: unknown): keyof typeof sourceLabels =>
     ? 'daily'
     : capability === wellTestCapability
       ? 'wellTest'
-      : capability === setpointCapability
-        ? 'setpoint'
-        : capability === alarmCapability
-          ? 'alarm'
-          : 'current';
+      : capability === wellTestValidCapability
+        ? 'wellTestValid'
+        : capability === setpointCapability
+          ? 'setpoint'
+          : capability === alarmCapability
+            ? 'alarm'
+            : 'current';
 const aggregationLabels: Record<HistoryAggregation, MessageKey> = {
   last: 'flow.aggregationLast',
   min: 'flow.aggregationMin',
@@ -839,10 +843,11 @@ export function InputsEditor({
   };
   const offeredDaily = offeredFor(dailyCapability);
   // Setpoints have no catalogue to offer: the author names the group, ordinal and element directly (see SetpointQuantity).
+  const reportedCapability = sourceKind === 'wellTestValid' ? wellTestValidCapability : wellTestCapability;
   const offeredReported = (options ?? []).filter(
     (option) =>
-      option.capabilityId === wellTestCapability &&
-      !inputs.some((input) => input.quantity === option.quantity && input.requiredCapability === wellTestCapability),
+      option.capabilityId === reportedCapability &&
+      !inputs.some((input) => input.quantity === option.quantity && input.requiredCapability === reportedCapability),
   );
   const enteredSetpointQuantity = setpointQuantity(setpointGroup, setpointOrdinal, setpointElement);
 
@@ -1040,20 +1045,20 @@ export function InputsEditor({
               <option value={otherField}>{t('flow.otherField')}</option>
             </SelectField>
           )}
-          {sourceKind === 'wellTest' && (
+          {(sourceKind === 'wellTest' || sourceKind === 'wellTestValid') && (
             <form
               className="authoring-flow-reported"
               onSubmit={(event) => {
                 event.preventDefault();
                 if (!reportedQuantity || !reportedUnit.trim()) return;
-                onEdit(addReportedInput(manifest, wellTestCapability, reportedQuantity, reportedUnit));
+                onEdit(addReportedInput(manifest, reportedCapability, reportedQuantity, reportedUnit));
                 setReportedQuantity('');
                 setReportedUnit('');
                 setSourceKind('');
               }}
             >
               <SelectField
-                label={t('flow.wellTestReading')}
+                label={t(sourceKind === 'wellTestValid' ? 'flow.wellTestValidReading' : 'flow.wellTestReading')}
                 value={reportedQuantity}
                 onChange={(event) => {
                   setReportedQuantity(event.target.value);

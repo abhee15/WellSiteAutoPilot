@@ -17,7 +17,8 @@ internal static class ReadRuleGoldenChecks
     private static readonly string?[] Capabilities =
     [
         null, AdapterReadRules.EngineeringCurrentCapability, AdapterReadRules.EngineeringDailyCapability,
-        AdapterReadRules.EngineeringWellTestCapability, AdapterReadRules.EngineeringSetpointCapability,
+        AdapterReadRules.EngineeringWellTestCapability, AdapterReadRules.EngineeringWellTestValidCapability,
+        AdapterReadRules.EngineeringSetpointCapability,
         AdapterReadRules.EngineeringHistoryCapability, AdapterReadRules.EngineeringAlarmCapability,
         AdapterReadRules.StructuredCurrentCapability, "unknown.capability"
     ];
@@ -56,6 +57,7 @@ internal static class ReadRuleGoldenChecks
                 .Append(rule.AllowsHistoryRead(quantity) ? 'H' : '-')
                 .Append(rule.ServesDaily(quantity, AdapterReadRules.EngineeringDailyCapability) ? 'D' : '-')
                 .Append(rule.ServesWellTest(quantity, AdapterReadRules.EngineeringWellTestCapability) ? 'W' : '-')
+                .Append(rule.ServesWellTestValid(quantity, AdapterReadRules.EngineeringWellTestValidCapability) ? 'V' : '-')
                 .Append(rule.ServesSetpoint(quantity, AdapterReadRules.EngineeringSetpointCapability) ? 'S' : '-')
                 .Append(rule.ServesAlarmCount(quantity, AdapterReadRules.EngineeringAlarmCapability) ? 'A' : '-');
             foreach (var capability in Capabilities)
