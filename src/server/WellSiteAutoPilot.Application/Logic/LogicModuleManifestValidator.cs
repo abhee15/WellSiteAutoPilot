@@ -326,7 +326,10 @@ public static partial class LogicModuleManifestValidator
         {
             RequireIdentifier(requirement.Id, "Data requirement ID");
             RequireIdentifier(requirement.AssetRole, "Data requirement asset role");
-            RequireQuantity(requirement.Quantity);
+            if (requirement.RequiredCapability == AdapterReadRules.EngineeringSetpointCapability)
+                RequireSetpointQuantity(requirement);
+            else
+                RequireQuantity(requirement.Quantity);
 
             if (!ids.Add(requirement.Id))
             {
@@ -384,6 +387,14 @@ public static partial class LogicModuleManifestValidator
                     "MODULE_DATA_MAX_AGE_UNVERIFIABLE",
                     $"Data requirement '{requirement.Id}' reads a setpoint, which has no source time, so it cannot declare a maximum age.");
             }
+
+            // A setpoint has no catalogue unit to fall back on: ForeSite states the unit with the element itself.
+            if (requirement.RequiredCapability == AdapterReadRules.EngineeringSetpointCapability && string.IsNullOrWhiteSpace(requirement.CanonicalUnit))
+            {
+                Fail(
+                    "MODULE_DATA_SETPOINT_UNIT_REQUIRED",
+                    $"Data requirement '{requirement.Id}' reads a setpoint and must declare the unit its element is expected to report.");
+            }
         }
     }
 
@@ -419,7 +430,8 @@ public static partial class LogicModuleManifestValidator
         }
     }
 
-    // A setpoint quantity may be group-qualified ("GROUP:Element"); each part is an identifier.
+    // A quantity may be namespaced ("Namespace:Name"); each part is an identifier. A setpoint quantity (its own, more
+    // specific shape, with an optional ordinal) is validated separately by RequireSetpointQuantity.
     private static void RequireQuantity(string value)
     {
         RequireText(value, "Quantity");
@@ -427,6 +439,19 @@ public static partial class LogicModuleManifestValidator
             RequireIdentifier(part, "Quantity");
         if (value.Count(c => c == ':') > 1)
             Fail("MODULE_IDENTIFIER_INVALID", "Quantity contains unsupported characters.");
+    }
+
+    // "Group:Element" or "Group#Ordinal:Element": the group, element and the asset-compatibility check / live preview
+    // confirm the rest (existence, writability, range) against the real asset, not here.
+    private static void RequireSetpointQuantity(LogicDataRequirement requirement)
+    {
+        RequireText(requirement.Quantity, "Quantity");
+        if (!SetpointQuantity.IsValid(requirement.Quantity))
+        {
+            Fail(
+                "MODULE_DATA_SETPOINT_QUANTITY_INVALID",
+                $"Data requirement '{requirement.Id}' must declare a setpoint quantity as \"Group:Element\" or \"Group#Ordinal:Element\".");
+        }
     }
 
     private static void RequireIdentifier(string value, string name)

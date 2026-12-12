@@ -22,7 +22,7 @@ internal static class ReadBudgetChecks
               MeasurementReadBudgets.ServerDeadline < MeasurementReadBudgets.WorkerDeadline))
             throw new InvalidOperationException("Gateway budget must stay below the Server deadline, which must stay below the Worker's.");
 
-        var slowSetpoint = await ReadAfter(TimeSpan.FromSeconds(7), AdapterReadRules.EngineeringSetpointCapability, "POLoadSP");
+        var slowSetpoint = await ReadAfter(TimeSpan.FromSeconds(7), AdapterReadRules.EngineeringSetpointCapability, "SetPoints:POLoadSP");
         if (slowSetpoint.Error is not null || slowSetpoint.Value?.Value != 30m)
             throw new InvalidOperationException("A 7 second setpoint answer must be accepted within its 20 second budget.");
 

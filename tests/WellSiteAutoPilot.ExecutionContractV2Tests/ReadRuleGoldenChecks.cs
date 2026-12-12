@@ -11,8 +11,8 @@ namespace WellSiteAutoPilot.ExecutionContractV2Tests;
 /// </summary>
 internal static class ReadRuleGoldenChecks
 {
-    private const string ForeSiteFingerprint = "935B32013EE46FC5";
-    private const string SimulatorFingerprint = "4F50EEA839485B99";
+    private const string ForeSiteFingerprint = "A767C57C32CA067C";
+    private const string SimulatorFingerprint = "11522BEA8F9FBBBC";
 
     private static readonly string?[] Capabilities =
     [
@@ -45,7 +45,8 @@ internal static class ReadRuleGoldenChecks
         var text = new StringBuilder();
         text.Append(rule.AdapterKey).Append('|').Append(rule.ResourceKind).Append('|').Append(rule.CurrentValuesOnly).Append('\n');
         var quantities = ForeSiteSurveillanceCatalogue.Quantities
-            .Concat(AdapterReadRules.SimulatorQuantities).Concat(ForeSiteSetpointContract.Quantities)
+            .Concat(AdapterReadRules.SimulatorQuantities)
+            .Concat(["SetPoints:POLoadSP", "SetPoints#1:POLoadSP", "UNICO:UMINSPM", "VSD_SPEED_CFG_2#2:Sec4ScaSpd", "POLoadSP", "SetPoints:", ":POLoadSP"])
             .Concat(ForeSiteLatestWellTestContract.QuantityFields)
             .Concat([ForeSiteSurfaceCard.Quantity, "RodLoad", "Bogus", "WellId", "Id", "", "1Bad", "Has Space", "ProducedOil_24h",
                 ForeSiteAlarmContract.CountQuantity, ForeSiteAlarmContract.CountOfType(12), "ActiveAlarmCount:0", "ActiveAlarmCount:x"])

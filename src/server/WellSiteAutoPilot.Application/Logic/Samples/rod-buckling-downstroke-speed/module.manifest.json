@@ -40,7 +40,7 @@
     {
       "id": "in-ideal-fillage",
       "assetRole": "well",
-      "quantity": "IdealPF",
+      "quantity": "SetPoints:IdealPF",
       "access": "Current",
       "canonicalUnit": "%",
       "allowUncertainQuality": true,
@@ -58,7 +58,7 @@
     {
       "id": "in-fillage-deadband",
       "assetRole": "well",
-      "quantity": "PODeadBand",
+      "quantity": "SetPoints:PODeadBand",
       "access": "Current",
       "canonicalUnit": "%",
       "allowUncertainQuality": true,
