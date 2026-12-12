@@ -4,7 +4,7 @@ import { ActionButton } from '../components/ActionButton';
 import { FormActions, SelectField, TextAreaField, TextField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
 import type { FormEvent } from 'react';
-import type { AssetResponse, AssetTypeResponse, ConfiguredLogicRevisionResponse,
+import type { AssetResponse, AssetTypeResponse, ConfiguredLogicResponse, ConfiguredLogicRevisionResponse,
   LogicModuleResponse } from '../api/generated/v1/types.gen';
 import { AssignmentScheduleEditor } from './AssignmentScheduleEditor';
 import { initialScheduleDraft, buildAssignmentSchedule, scheduleErrorKeys } from './assignmentSchedule';
@@ -44,6 +44,9 @@ const modeHintKeys = {
 type Props = {
   modules: LogicModuleResponse[]; assets: AssetResponse[]; assetTypes: AssetTypeResponse[]; owners?: readonly OwnerGroup[];
   configuration?: VerifiedConfiguration; revision?: ConfiguredLogicRevisionResponse; editDraft?: boolean;
+  /** Every configuration this user can see, so an Asset already running this module in Recommendation or Autonomous
+   * mode can be flagged here, before the user reaches activation and is blocked by the server. */
+  existingConfigurations?: readonly ConfiguredLogicResponse[];
   onSaved: (configuration: VerifiedConfiguration, savedRevisionId?: string) => void; onCancel: () => void;
   onDenied?: (committed: boolean) => void;
   /** Begin from this asset: it is pre-selected for the first role it fits. */
@@ -51,7 +54,7 @@ type Props = {
   showHeading?: boolean;
 };
 export function ConfiguredLogicSetupPanel({ modules, assets, assetTypes, owners = [],
-  configuration, revision, editDraft = false, onSaved, onCancel, onDenied, initialAssetId, initialViewId, canReadViews = false, showHeading = true }: Props) {
+  configuration, revision, editDraft = false, existingConfigurations = [], onSaved, onCancel, onDenied, initialAssetId, initialViewId, canReadViews = false, showHeading = true }: Props) {
   const [views, setViews] = useState<AssetView[]>([]);
   const [connections, setConnections] = useState<Connection[]>([]);
   const [viewAssets, setViewAssets] = useState<AssetResponse[]>([]);
@@ -105,6 +108,24 @@ export function ConfiguredLogicSetupPanel({ modules, assets, assetTypes, owners 
     [JSON.stringify([b.requirementId, b.assetId]), { providerId: b.providerId ?? '',
       providerAssetExternalId: b.providerAssetExternalId ?? '', providerMappingJson: b.providerMappingJson ?? '{}' }])));
   const bindingKey = JSON.stringify([moduleKey, bindings]);
+  // Only Recommendation/Autonomous activation is ever blocked by an overlap (CONFIGURED_LOGIC_ASSET_OVERLAP);
+  // flag it here, at asset selection, rather than leaving the user to discover it only when activation fails.
+  const assetOverlapOwners = useMemo(() => {
+    if (mode === 'Shadow' || !module) return [];
+    const selectedAssetIds = new Set(Object.values(bindings).flat());
+    if (selectedAssetIds.size === 0) return [];
+    const names = new Set<string>();
+    for (const other of existingConfigurations) {
+      if (other.id === configuration?.id) continue;
+      for (const rev of other.revisions ?? []) {
+        if (rev.status !== 'Active' || rev.moduleId !== module.moduleId) continue;
+        if (rev.mode !== 'Recommendation' && rev.mode !== 'Autonomous') continue;
+        if ((rev.assetBindings ?? []).some(b => b.assetId && selectedAssetIds.has(b.assetId)))
+          names.add(other.name ?? other.id ?? '');
+      }
+    }
+    return [...names].sort();
+  }, [mode, module, bindings, existingConfigurations, configuration?.id]);
   const [bindingResolution, setBindingResolution] = useState<{ key: string; error: string | null } | null>(null);
   const originalBindingKey = useRef(bindingKey);
   const hasPreservedBindings = Boolean(revision && bindingKey === originalBindingKey.current);
@@ -366,6 +387,11 @@ export function ConfiguredLogicSetupPanel({ modules, assets, assetTypes, owners 
         <p>{t(modeHintKeys[mode])}</p>
         {mode !== 'Shadow' && <p>{t('setup.modeIntro')}</p>}
         {manifest && !declaresCommands && <p>{t('setup.autonomousUnavailable')}</p>}
+        {assetOverlapOwners.length > 0 && <Notice tone="warning">
+          {t('setup.assetOverlapWarning', { name: assetOverlapOwners[0] })}
+          {assetOverlapOwners.length > 1 && ' ' + t('setup.assetOverlapWarningMore', { count: assetOverlapOwners.length - 1 })}
+          {' '}{t('setup.assetOverlapWarningHint')}
+        </Notice>}
         {Object.values(bindings).some(ids => ids.length > detailLimit) && <ActionButton label={t('setup.moreTargets')} onClick={() => setDetailLimit(limit => limit + 20)} />}
         {manifest && !mappingPending && !mappingError && <section className="assignment-review" aria-label={t('assignment.review')}>
           <h4>{t('assignment.review')}</h4>

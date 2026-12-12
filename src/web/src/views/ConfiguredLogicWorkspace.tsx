@@ -3,7 +3,7 @@ import { CheckboxField, ConfirmPanel, FormActions, SelectField } from '../compon
 import { Notice } from '../components/Notice';
 import { RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import type { AssetResponse, AssetTypeResponse, ConfiguredLogicRevisionResponse, ExecutionMode, ExecutionResponse,
+import type { AssetResponse, AssetTypeResponse, ConfiguredLogicResponse, ConfiguredLogicRevisionResponse, ExecutionMode, ExecutionResponse,
   LogicModuleResponse } from '../api/generated/v1/types.gen';
 import { t } from '../localization';
 import type { MessageKey } from '../localization';
@@ -41,6 +41,8 @@ const needsAcknowledgment = (mode?: string | null) => mode !== 'Shadow' && mode 
 type Props = {
   selectedId: string | null; canManage: boolean; userId?: string | null; canRequestShadow?: boolean; modules: LogicModuleResponse[];
   assets: AssetResponse[]; assetTypes: AssetTypeResponse[]; owners?: readonly OwnerGroup[]; executions?: readonly ExecutionResponse[];
+  /** Every configuration this user can see, so the setup form can warn about an Asset overlap before activation. */
+  existingConfigurations?: readonly ConfiguredLogicResponse[];
   onClose: () => void; onChanged: () => Promise<void>;
   onActivityFocusedChange?: (focused: boolean) => void;
   initialAssetId?: string | null; initialViewId?: string | null; canReadViews?: boolean;
@@ -50,7 +52,7 @@ type Props = {
 /** A fresh authorized detail is the mutation boundary. Polling list metadata
  * cannot silently replace the revision a user is reviewing. */
 export function ConfiguredLogicWorkspace({ selectedId, canManage, userId, canRequestShadow, modules,
-  assets, assetTypes, owners = [], executions, onClose, onChanged, initialAssetId, initialViewId, canReadViews = false, canReadControl = false,
+  assets, assetTypes, owners = [], executions, existingConfigurations = [], onClose, onChanged, initialAssetId, initialViewId, canReadViews = false, canReadControl = false,
   canManageControl = false, onActivityFocusedChange }: Props) {
   const [detail, setDetail] = useState<VerifiedConfiguration | null>(null);
   const [editing, setEditing] = useState(!selectedId);
@@ -220,6 +222,7 @@ export function ConfiguredLogicWorkspace({ selectedId, canManage, userId, canReq
   const editor = (editing && mayManage && !denied && (!selectedId || detail) && <ConfiguredLogicSetupPanel
       modules={modules} assets={assets} owners={owners} assetTypes={assetTypes} canReadViews={canReadViews} showHeading={Boolean(detail)}
       configuration={detail ?? undefined} revision={source} editDraft={editDraft} initialAssetId={initialAssetId} initialViewId={initialViewId}
+      existingConfigurations={existingConfigurations}
       onSaved={(value, savedRevisionId) => { setDetail(value); setRevisionId(savedRevisionId ?? orderedRevisions(value)[0]?.id ?? null); setTab('configuration');
         setEditing(false); setSource(undefined); setNotice(t('setup.saved')); void onChanged(); }}
       onDenied={committed => { setDetail(null); setEditing(false); setSource(undefined);

@@ -447,3 +447,28 @@ describe('Setup guidance', () => {
     expect(screen.getByText(/Start in shadow to watch results/)).toBeTruthy();
   });
 });
+describe('Asset overlap warning', () => {
+  const owner = { ...active, id: 'owner-config', name: 'Fillage guard',
+    revisions: [{ ...active.revisions[0], mode: 'Recommendation' as const, status: 'Active' as const }] };
+  it('warns in Recommendation or Autonomous mode when the Asset already runs the module Active elsewhere, but not in Shadow', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('fetch', vi.fn(async () => response([])));
+    render(<ConfiguredLogicSetupPanel {...props} existingConfigurations={[owner]} />);
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Approved module version' }), JSON.stringify(['sample', '1.0.0']));
+    await user.selectOptions(screen.getByRole('listbox', { name: 'Assets for well' }), assetId);
+    expect(screen.queryByText(/already runs this module/)).toBeNull();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Run mode' }), 'Recommendation');
+    expect(screen.getByText(/"Fillage guard" already runs this module/)).toBeTruthy();
+    expect(screen.getByText(/Activating it in recommendation or autonomous mode will be blocked/)).toBeTruthy();
+  });
+  it('does not warn about its own configuration, a Shadow owner, or an unrelated Asset', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('fetch', vi.fn(async () => response([])));
+    const shadowOwner = { ...owner, id: 'shadow-owner', revisions: [{ ...owner.revisions[0], mode: 'Shadow' as const }] };
+    render(<ConfiguredLogicSetupPanel {...props} configuration={owner} existingConfigurations={[owner, shadowOwner]} />);
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Approved module version' }), JSON.stringify(['sample', '1.0.0']));
+    await user.selectOptions(screen.getByRole('listbox', { name: 'Assets for well' }), assetId);
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Run mode' }), 'Recommendation');
+    expect(screen.queryByText(/already runs this module/)).toBeNull();
+  });
+});

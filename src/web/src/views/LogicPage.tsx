@@ -265,6 +265,7 @@ export function LogicPage({
                 canManageControl={permissions.includes(CONTROL_MANAGE_PERMISSION)}
                 modules={canReadCatalog ? modules : []} assets={detailAssetDirectory.assets} owners={detailAssetDirectory.owners} assetTypes={assetTypes}
                 executions={canReadRuns ? executions : undefined}
+                existingConfigurations={canReadConfigurations ? configuredLogic : []}
                 onChanged={onRefresh} onActivityFocusedChange={setActivityFocused}
                 onClose={() => { setSelectedConfiguredId(null); setCreating(false); }}
               />
