@@ -33,8 +33,9 @@ import {
   alarmIdValid,
   currentValueMissing,
   updateRule,
+  ruleStarters,
 } from './rulesModel';
-import type { RuleAlarm, RuleGroup, RuleItem, RuleRecommendation, RulesModel } from './rulesModel';
+import type { RuleAlarm, RuleGroup, RuleItem, RuleRecommendation, RuleStarterId, RulesModel } from './rulesModel';
 import type { AdapterCommandResponse } from '../api/generated/v1/types.gen';
 import { checkExpression } from './expressionCheck';
 import type { ExpressionIssue, ExpressionKind } from './expressionCheck';
@@ -164,6 +165,55 @@ export function AddByName({ label, action, onAdd }: { label: string; action: str
       >
         <TextField label={label} value={name} maxLength={64} onChange={(event) => setName(event.target.value)} />
         <ActionButton type="submit" label={action} disabled={!name.trim()} />
+      </form>
+    </div>
+  );
+}
+
+const starterLabel: Record<RuleStarterId, MessageKey> = {
+  report: 'flow.ruleStarterReport',
+  hold: 'flow.ruleStarterHold',
+  setpoint: 'flow.ruleStarterSetpoint',
+  catchAll: 'flow.ruleStarterCatchAll',
+};
+
+/** Adding a rule offers a starter shape (report, hold, a setpoint change, or the usual catch-all), so a new rule
+ * never begins as a fully blank card. */
+function AddRule({ rules, onChange }: { rules: RulesModel; onChange: (next: RulesModel) => void }) {
+  const [name, setName] = useState('');
+  const [starter, setStarter] = useState<RuleStarterId | ''>('');
+  return (
+    <div className="authoring-add">
+      <form
+        className="authoring-flow-search"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const next = name.trim();
+          if (!next) return;
+          onChange(addRule(rules, next, starter || undefined));
+          setName('');
+          setStarter('');
+        }}
+      >
+        <TextField
+          label={t('flow.parameterName')}
+          value={name}
+          maxLength={64}
+          onChange={(event) => setName(event.target.value)}
+        />
+        <SelectField
+          label={t('flow.ruleStarter')}
+          value={starter}
+          onChange={(event) => setStarter(event.target.value as RuleStarterId | '')}
+        >
+          <option value="">{t('flow.ruleStarterBlank')}</option>
+          {ruleStarters.map((item) => (
+            <option key={item.id} value={item.id}>
+              {t(starterLabel[item.id])}
+            </option>
+          ))}
+        </SelectField>
+        <ActionButton type="submit" label={t('flow.addRule')} disabled={!name.trim()} />
       </form>
     </div>
   );
@@ -580,6 +630,14 @@ export function RulesEditor({
 }) {
   const names = namesBefore(rules, inputNames, null);
   const state = stateKindsOf(rules);
+  // Report and hold both leave recommend/group empty; nothing in the model says which the author meant, so this
+  // remembers the choice for the current editing session only, keyed by rule id (not sent to the server).
+  const [outcomeIntent, setOutcomeIntent] = useState<Record<string, 'report' | 'hold'>>({});
+  const outcomeOf = (item: RuleItem): 'report' | 'hold' | 'single' | 'group' => {
+    if (item.group !== undefined) return 'group';
+    if (item.recommend !== null) return 'single';
+    return outcomeIntent[item.id] ?? 'report';
+  };
   return (
     <Section title={t('flow.rulesTitle')}>
       {rules.rules.length === 0 && (
@@ -677,20 +735,38 @@ export function RulesEditor({
                 />
                 <Section title={t('flow.ruleAction')} hint={t('flow.ruleActionHint')}>
                   <SelectField
-                    label={t('flow.recommendMode')}
-                    value={item.group !== undefined ? 'group' : item.recommend !== null ? 'single' : 'none'}
-                    onChange={(event) =>
+                    label={t('flow.ruleOutcome')}
+                    helper={
+                      outcomeOf(item) === 'report'
+                        ? t('flow.outcomeReportHelp')
+                        : outcomeOf(item) === 'hold'
+                          ? t('flow.outcomeHoldHelp')
+                          : undefined
+                    }
+                    value={outcomeOf(item)}
+                    onChange={(event) => {
+                      const value = event.target.value as 'report' | 'hold' | 'single' | 'group';
+                      if (value === 'report' || value === 'hold') {
+                        setOutcomeIntent((prev) => ({ ...prev, [item.id]: value }));
+                        onChange(updateRule(rules, index, { recommend: null, group: undefined }));
+                        return;
+                      }
                       onChange(
                         updateRule(rules, index, {
-                          recommend: event.target.value === 'single' ? blankRecommendation : null,
-                          group: event.target.value === 'group' ? blankGroup() : undefined,
+                          recommend: value === 'single' ? blankRecommendation : null,
+                          group: value === 'group' ? blankGroup() : undefined,
                         }),
-                      )
-                    }
+                      );
+                    }}
                   >
-                    <option value="none">{t('flow.recommendNone')}</option>
-                    <option value="single">{t('flow.recommendSetpoint')}</option>
-                    <option value="group">{t('flow.recommendGroup')}</option>
+                    <optgroup label={t('flow.outcomeGroupReport')}>
+                      <option value="report">{t('flow.outcomeReport')}</option>
+                      <option value="hold">{t('flow.outcomeHold')}</option>
+                    </optgroup>
+                    <optgroup label={t('flow.outcomeGroupSetpoint')}>
+                      <option value="single">{t('flow.recommendSetpoint')}</option>
+                      <option value="group">{t('flow.recommendGroup')}</option>
+                    </optgroup>
                   </SelectField>
                   {item.group && (
                     <GroupFields
@@ -788,11 +864,7 @@ export function RulesEditor({
           ))}
         </ul>
       )}
-      <AddByName
-        label={t('flow.parameterName')}
-        action={t('flow.addRule')}
-        onAdd={(name) => onChange(addRule(rules, name))}
-      />
+      <AddRule rules={rules} onChange={onChange} />
     </Section>
   );
 }
