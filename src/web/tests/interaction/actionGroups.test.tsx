@@ -125,7 +125,7 @@ describe('action group editor', () => {
     render(
       <RulesEditor rules={updateRule(grouped, 0, { group: undefined })} inputNames={['Now']} onChange={onChange} />,
     );
-    fireEvent.change(screen.getByLabelText('When this rule fires'), { target: { value: 'group' } });
+    fireEvent.change(screen.getByLabelText('Outcome'), { target: { value: 'group' } });
     const next = onChange.mock.calls[0]?.[0] as RulesModel;
     expect(next.rules[0]?.group?.members).toHaveLength(2);
     expect(next.rules[0]?.recommend).toBeNull();
