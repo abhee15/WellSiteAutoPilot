@@ -1,6 +1,6 @@
 # Open gaps
 
-**Open now: 27** (High 6, Medium 18, Low 3). Last updated 2026-12-11.
+**Open now: 26** (High 5, Medium 18, Low 3). Last updated 2026-12-11.
 
 ## How this list works
 
@@ -11,7 +11,7 @@
 - Severity: H blocks the task or loses work, M causes confusion or rework, L polish.
 - The test log, `manual-test-2026-12-07.md`, is the as-found record and is not edited. Status lives here.
 
-## Waiting for a decision (15)
+## Waiting for a decision (14)
 
 | # | Ref | Sev | Gap |
 |---|---|---|---|
@@ -25,31 +25,30 @@
 | 8 | P211 | M | Button size, width and placement have no written standard and are not checked, so they differ from page to page. |
 | 9 | P214 | M | The Autonomy policy panel does not fit authored modules, which declare no commands, or today's deployment where Autonomous is off. |
 | 10 | P215 | H | The Edit rule block does not tell the user what a rule can do. Done so far: the field order (Name, When, What it does, Wording), the one-choice action select, and the rule kind/position hint on each rule card (#842). Left: a single outcome picker separating report from hold, starter rules and wording. |
-| 11 | P216 | M | Left from P216 (the revision action row is done, #832): the Autonomy policy panel is a card inside the detail pane with its own border and body-size type, touches the action row, and shows for a draft that cannot run yet. Whether it becomes a section of the detail pane goes with #12. |
-| 12 | P217 | H | Left from P217 (the activation-time block is done, #840): activating a second Recommendation or Autonomous configuration for the same module and asset now fails with `CONFIGURED_LOGIC_ASSET_OVERLAP`; Shadow is never blocked. Left: a proactive warning at the asset-selection step, before the user reaches activation. |
-| 13 | P219 | M | The Runs list is one flat table of the 50 latest runs with repeated text and no filter or grouping by connection, asset or configuration. Compare with Logic setup, Configurations first. |
-| 14 | P220 | M | Required fields are marked in only a few places and the rules for them live in two places that can drift. Needs a shared per-field description. The problem markers from the P186 fix are a first step. |
-| 15 | P221 | M | Authoring has no way to undo unsaved edits (only Save, Submit and Discard draft, which deletes it) and no warning when leaving with unsaved edits, unlike the other editors. The unsaved-changes guard is done (#828). Left for decision: Revert to saved (whole draft or per tab), undo for deleting a rule, calculation or input, and button names and placement together with #14 and #18. |
+| 11 | P216 | M | Left from P216 (the revision action row is done, #832): the Autonomy policy panel is a card inside the detail pane with its own border and body-size type, touches the action row, and shows for a draft that cannot run yet. Whether it becomes a section of the detail pane is still open (P217 is now fully done, so this is no longer tied to its outcome). |
+| 12 | P219 | M | The Runs list is one flat table of the 50 latest runs with repeated text and no filter or grouping by connection, asset or configuration. Compare with Logic setup, Configurations first. |
+| 13 | P220 | M | Required fields are marked in only a few places and the rules for them live in two places that can drift. Needs a shared per-field description. The problem markers from the P186 fix are a first step. |
+| 14 | P221 | M | Authoring has no way to undo unsaved edits (only Save, Submit and Discard draft, which deletes it) and no warning when leaving with unsaved edits, unlike the other editors. The unsaved-changes guard is done (#828). Left for decision: Revert to saved (whole draft or per tab), undo for deleting a rule, calculation or input, and button names and placement together with #13 and #9. |
 
 ## Needs the ForeSite team or live access (7)
 
 | # | Ref | Sev | Gap |
 |---|---|---|---|
-| 16 | P171 | H | Configured setpoint reads fail on this well (`GETSPDATA` and "Invalid transaction for data group SetPoints"), so every `setpoint.*` operation is unusable. Reproduced 2026-12-09 on USDCFSEAPPTS004: ForeSite itself answers "Failed to execute UIS command GETSPDATA on well 12646 (UNIT05.UIS::AEPOC_00001)", so the unit does not serve setpoints. The reader now reports that message (done, #830). The ForeSite team must say how a setpoint-capable well is configured. |
-| 17 | P188 | M | "Decide at most once per day" is scoped to one configuration, revision and asset, so it does not coordinate several modules on one asset. |
-| 18 | P189 | M | A skipped once-per-day rule shows only as a guard step in the run trace, and a borderline first reading can use up the rule. |
-| 19 | P190 | M | The once-per-day window resets at 00:00 UTC and is not configurable. A cooldown or "only if the value changes" would fit better. |
-| 20 | P191 | L | The once-per-day label does not say what is skipped, and repeat Shadow runs behave differently from the first. |
-| 21 | P192 | M | Several modules can target the same setpoint on one asset and nothing detects or arbitrates the conflict. |
-| 22 | P193 | L | A clean-test database was not clean (an old connection row), and the AppHost ignored a `Database__ConnectionString` override. |
+| 15 | P171 | H | Configured setpoint reads fail on this well (`GETSPDATA` and "Invalid transaction for data group SetPoints"), so every `setpoint.*` operation is unusable. Reproduced 2026-12-09 on USDCFSEAPPTS004: ForeSite itself answers "Failed to execute UIS command GETSPDATA on well 12646 (UNIT05.UIS::AEPOC_00001)", so the unit does not serve setpoints. The reader now reports that message (done, #830). The ForeSite team must say how a setpoint-capable well is configured. |
+| 16 | P188 | M | "Decide at most once per day" is scoped to one configuration, revision and asset, so it does not coordinate several modules on one asset. |
+| 17 | P189 | M | A skipped once-per-day rule shows only as a guard step in the run trace, and a borderline first reading can use up the rule. |
+| 18 | P190 | M | The once-per-day window resets at 00:00 UTC and is not configurable. A cooldown or "only if the value changes" would fit better. |
+| 19 | P191 | L | The once-per-day label does not say what is skipped, and repeat Shadow runs behave differently from the first. |
+| 20 | P192 | M | Several modules can target the same setpoint on one asset and nothing detects or arbitrates the conflict. |
+| 21 | P193 | L | A clean-test database was not clean (an old connection row), and the AppHost ignored a `Database__ConnectionString` override. |
 
 ## Parked for the ForeSite proof of concept (3)
 
 | # | Ref | Sev | Gap |
 |---|---|---|---|
-| 23 | P170 | H | ForeSite had no write path. Done: the setpoint writer (#810). Left: a live end-to-end write, blocked by a 401 on the test server, and modules must declare a command to use Autonomous. |
-| 24 | P172 | M | Reading names disagree with ForeSite (`PumpFillage` against `CurrentPumpFillage`). Renaming touches the contract, samples and golden hashes. |
-| 25 | P174, P175 | H | The setpoint list is a fixed catalogue in our contract, but ForeSite's setpoint data groups are configured per controller (device type) and each group lists its own elements. The user cannot pick a group and a setpoint that exist on their well, and the rule Setpoint field is free text. Decided direction (`adapter-research\setpoint-data-groups.md`): the author types group, ordinal, element and unit, the same for ForeSite and CygNet modules, and the compatibility check validates them on each asset. Proof of concept is waiting on a working ForeSite login (the handshake now answers 401) and a well that serves setpoints. |
+| 22 | P170 | H | ForeSite had no write path. Done: the setpoint writer (#810). Left: a live end-to-end write, blocked by a 401 on the test server, and modules must declare a command to use Autonomous. |
+| 23 | P172 | M | Reading names disagree with ForeSite (`PumpFillage` against `CurrentPumpFillage`). Renaming touches the contract, samples and golden hashes. |
+| 24 | P174, P175 | H | The setpoint list is a fixed catalogue in our contract, but ForeSite's setpoint data groups are configured per controller (device type) and each group lists its own elements. The user cannot pick a group and a setpoint that exist on their well, and the rule Setpoint field is free text. Decided direction (`adapter-research\setpoint-data-groups.md`): the author types group, ordinal, element and unit, the same for ForeSite and CygNet modules, and the compatibility check validates them on each asset. Proof of concept is waiting on a working ForeSite login (the handshake now answers 401) and a well that serves setpoints. |
 
 ## Found in live testing (2)
 
@@ -57,8 +56,8 @@ Found 2026-12-09 against the running Trunk instance (ForeSite - USDCFSEAPPTS004,
 
 | # | Ref | Sev | Gap |
 |---|---|---|---|
-| 26 | live | L | Import preview on ForeSite - USDCFORSQLTS004 times out at 60 s and 100 s. The host is slow (root page 16 s against 1.5 s for USDCFSEAPPTS004). Needs the ForeSite team. |
-| 27 | live | M | On both ForeSite wells `PumpFillage`, `CasingPressure`, `TubingPressure`, `PumpIntakePressure`, `MotorAmps`, `LoadFactor`, `DailyMaximumLoad` and `StrokesToday` return no value (`FORESITE_MEASUREMENT_MISSING`); only `CurrentSPM`, `AverageSPM`, `RunTimeToday` and `CardArea` are returned. ForeSite's own snapshot confirms it: its fields `CurrentPumpFillage`, `AveragePumpFillage`, `CasingPressure` and `TubingPressure` are empty on these wells (the two wells share one simulated source). Needs the ForeSite team to confirm what these wells publish. Related to #28. |
+| 25 | live | L | Import preview on ForeSite - USDCFORSQLTS004 times out at 60 s and 100 s. The host is slow (root page 16 s against 1.5 s for USDCFSEAPPTS004). Needs the ForeSite team. |
+| 26 | live | M | On both ForeSite wells `PumpFillage`, `CasingPressure`, `TubingPressure`, `PumpIntakePressure`, `MotorAmps`, `LoadFactor`, `DailyMaximumLoad` and `StrokesToday` return no value (`FORESITE_MEASUREMENT_MISSING`); only `CurrentSPM`, `AverageSPM`, `RunTimeToday` and `CardArea` are returned. ForeSite's own snapshot confirms it: its fields `CurrentPumpFillage`, `AveragePumpFillage`, `CasingPressure` and `TubingPressure` are empty on these wells (the two wells share one simulated source). Needs the ForeSite team to confirm what these wells publish. Related to #28. |
 
 ## Completed
 
@@ -92,3 +91,4 @@ Found 2026-12-09 against the running Trunk instance (ForeSite - USDCFSEAPPTS004,
 | P218 | A draft started from a sample is auto-named from the sample, and an opened draft can be renamed | #833 |
 | P196 | After Submit for review, a link to that submission's review appears next to the success notice when the signed-in user can open Reviews | #837 |
 | P201 | The On demand/Scheduled choice in the assignment review summary is called out as a highlighted notice for Scheduled modules, so it is harder to miss | #838 |
+| P217 | Activating a second Recommendation or Autonomous configuration for the same module and asset fails with `CONFIGURED_LOGIC_ASSET_OVERLAP` at activation time, and a proactive warning now appears at the asset-selection step before the user reaches activation. Shadow is never blocked | #840, #843 |
