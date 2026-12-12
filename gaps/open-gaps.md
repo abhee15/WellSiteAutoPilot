@@ -1,6 +1,6 @@
 # Open gaps
 
-**Open now: 28** (High 7, Medium 18, Low 3). Last updated 2026-12-11.
+**Open now: 27** (High 7, Medium 17, Low 3). Last updated 2026-12-11.
 
 ## How this list works
 
@@ -11,7 +11,7 @@
 - Severity: H blocks the task or loses work, M causes confusion or rework, L polish.
 - The test log, `manual-test-2026-12-07.md`, is the as-found record and is not edited. Status lives here.
 
-## Waiting for a decision (16)
+## Waiting for a decision (15)
 
 | # | Ref | Sev | Gap |
 |---|---|---|---|
@@ -24,33 +24,32 @@
 | 7 | P211 | M | Button size, width and placement have no written standard and are not checked, so they differ from page to page. |
 | 8 | P216 | M | Left from P216 (the revision action row is done, #832): the Autonomy policy panel is a card inside the detail pane with its own border and body-size type, touches the action row, and shows for a draft that cannot run yet. Whether it becomes a section of the detail pane is still open (P217 is now fully done, so this is no longer tied to its outcome). |
 | 9 | P220 | M | Required fields are marked in only a few places and the rules for them live in two places that can drift. Needs a shared per-field description. The problem markers from the P186 fix are a first step. |
-| 10 | P221 | M | Authoring has no way to undo unsaved edits (only Save, Submit and Discard draft, which deletes it) and no warning when leaving with unsaved edits, unlike the other editors. The unsaved-changes guard is done (#828). Left for decision: Revert to saved (whole draft or per tab), undo for deleting a rule, calculation or input, and button names and placement together with #11. |
-| 11 | P224 | M | The adapter can already ask ForeSite which readings exist on a well, but nothing in the product calls it, and the name-to-id mapping needs checking. Live checks across well and device types show well type alone does not decide availability; the device type matters too. Needed: decide whether availability comes from this call, from well type, or both. |
-| 12 | P226 | M | A module is written before any asset exists, so the author cannot see what is available. The existing asset-compatibility live preview is late and per input, and the reading and setpoint pickers do not use it. Combines P222 to P225. Needed: the author declares what the module needs (a reading name; a setpoint's element id, data group and whether it must be writable) with no asset, and configuration checks that against the chosen asset's real readings and data groups before the first run. |
-| 13 | P231 | H | A copy of an approved module that the author renames through "Create new version" keeps the same module id, so it is still grouped with the original on the Modules page rather than becoming its own module. Reproduced live by API: a renamed new version groups under the original module id, with the old version shown disabled alongside it. Needed: decide between a separate "Copy as new module" action and blocking the rename on a version bump, and the name of the new action. |
-| 14 | P232 | M | The canned samples sit in a section below the author's module list rather than their own tab, even though a sample is a starter kit, not a module. Tester has decided the tab is named "Templates" and shown only to users with authoring access. Remaining: confirm "Templates", and that the page tab bar shows for author-only users (it must, or they cannot reach it). |
-| 15 | P233 | H | There is no way to download an in-progress draft as .NET or Python code, and no test proves the app and the console build the same module the same way (nothing runs the whole app path end to end, nothing for "Create new version", and nothing cross-checks the two paths land in the same catalogue state). Needed: which download form (package, code, or both), whether Python is offered, and which tests come first. |
-| 16 | P234 | H | A draft submitted for review has no way back to In progress: no withdraw, return or reject action exists in the API or the UI, and the server does not even lock the draft on submit, so an author can keep editing an already-submitted draft while only the stage label goes stale. Needed: an author "Withdraw from review", a reviewer "Return for changes" with a reason, and a decision on whether an edit made during review should auto-withdraw it. |
+| 10 | P221 | M | Authoring has no way to undo unsaved edits (only Save, Submit and Discard draft, which deletes it) and no warning when leaving with unsaved edits, unlike the other editors. The unsaved-changes guard is done (#828). Left for decision: Revert to saved (whole draft or per tab), undo for deleting a rule, calculation or input, and button names and placement. |
+| 11 | P226 | M | A module is written before any asset exists, so the author cannot see what is available. The existing asset-compatibility live preview is late and per input, and the reading and setpoint pickers do not use it. Combines P222 to P225. Needed: the author declares what the module needs (a reading name; a setpoint's element id, data group and whether it must be writable) with no asset, and configuration checks that against the chosen asset's real readings and data groups before the first run. |
+| 12 | P231 | H | A copy of an approved module that the author renames through "Create new version" keeps the same module id, so it is still grouped with the original on the Modules page rather than becoming its own module. Reproduced live by API: a renamed new version groups under the original module id, with the old version shown disabled alongside it. Needed: decide between a separate "Copy as new module" action and blocking the rename on a version bump, and the name of the new action. |
+| 13 | P232 | M | The canned samples sit in a section below the author's module list rather than their own tab, even though a sample is a starter kit, not a module. Tester has decided the tab is named "Templates" and shown only to users with authoring access. Remaining: confirm "Templates", and that the page tab bar shows for author-only users (it must, or they cannot reach it). |
+| 14 | P233 | H | There is no way to download an in-progress draft as .NET or Python code, and no test proves the app and the console build the same module the same way (nothing runs the whole app path end to end, nothing for "Create new version", and nothing cross-checks the two paths land in the same catalogue state). Needed: which download form (package, code, or both), whether Python is offered, and which tests come first. |
+| 15 | P234 | H | A draft submitted for review has no way back to In progress: no withdraw, return or reject action exists in the API or the UI, and the server does not even lock the draft on submit, so an author can keep editing an already-submitted draft while only the stage label goes stale. Needed: an author "Withdraw from review", a reviewer "Return for changes" with a reason, and a decision on whether an edit made during review should auto-withdraw it. |
 
 ## Needs the ForeSite team or live access (7)
 
 | # | Ref | Sev | Gap |
 |---|---|---|---|
-| 17 | P171 | H | Configured setpoint reads fail on this well (`GETSPDATA` and "Invalid transaction for data group SetPoints"), so every `setpoint.*` operation is unusable. Reproduced 2026-12-09 on USDCFSEAPPTS004: ForeSite itself answers "Failed to execute UIS command GETSPDATA on well 12646 (UNIT05.UIS::AEPOC_00001)", so the unit does not serve setpoints. The reader now reports that message (done, #830). The ForeSite team must say how a setpoint-capable well is configured. |
-| 18 | P188 | M | "Decide at most once per day" is scoped to one configuration, revision and asset, so it does not coordinate several modules on one asset. |
-| 19 | P189 | M | A skipped once-per-day rule shows only as a guard step in the run trace, and a borderline first reading can use up the rule. |
-| 20 | P190 | M | The once-per-day window resets at 00:00 UTC and is not configurable. A cooldown or "only if the value changes" would fit better. |
-| 21 | P191 | L | The once-per-day label does not say what is skipped, and repeat Shadow runs behave differently from the first. |
-| 22 | P192 | M | Several modules can target the same setpoint on one asset and nothing detects or arbitrates the conflict. |
-| 23 | P193 | L | A clean-test database was not clean (an old connection row), and the AppHost ignored a `Database__ConnectionString` override. |
+| 16 | P171 | H | Configured setpoint reads fail on this well (`GETSPDATA` and "Invalid transaction for data group SetPoints"), so every `setpoint.*` operation is unusable. Reproduced 2026-12-09 on USDCFSEAPPTS004: ForeSite itself answers "Failed to execute UIS command GETSPDATA on well 12646 (UNIT05.UIS::AEPOC_00001)", so the unit does not serve setpoints. The reader now reports that message (done, #830). The ForeSite team must say how a setpoint-capable well is configured. |
+| 17 | P188 | M | "Decide at most once per day" is scoped to one configuration, revision and asset, so it does not coordinate several modules on one asset. |
+| 18 | P189 | M | A skipped once-per-day rule shows only as a guard step in the run trace, and a borderline first reading can use up the rule. |
+| 19 | P190 | M | The once-per-day window resets at 00:00 UTC and is not configurable. A cooldown or "only if the value changes" would fit better. |
+| 20 | P191 | L | The once-per-day label does not say what is skipped, and repeat Shadow runs behave differently from the first. |
+| 21 | P192 | M | Several modules can target the same setpoint on one asset and nothing detects or arbitrates the conflict. |
+| 22 | P193 | L | A clean-test database was not clean (an old connection row), and the AppHost ignored a `Database__ConnectionString` override. |
 
 ## Parked for the ForeSite proof of concept (3)
 
 | # | Ref | Sev | Gap |
 |---|---|---|---|
-| 24 | P170 | H | ForeSite had no write path. Done: the setpoint writer (#810). Left: a live end-to-end write, blocked by a 401 on the test server, and modules must declare a command to use Autonomous. |
-| 25 | P172 | M | Reading names disagree with ForeSite (`PumpFillage` against `CurrentPumpFillage`). Renaming touches the contract, samples and golden hashes. |
-| 26 | P174, P175 | H | The setpoint list is a fixed catalogue in our contract, but ForeSite's setpoint data groups are configured per controller (device type) and each group lists its own elements. The user cannot pick a group and a setpoint that exist on their well, and the rule Setpoint field is free text. Decided direction (`adapter-research\setpoint-data-groups.md`): the author types group, ordinal, element and unit, the same for ForeSite and CygNet modules, and the compatibility check validates them on each asset. Proof of concept is waiting on a working ForeSite login (the handshake now answers 401) and a well that serves setpoints. |
+| 23 | P170 | H | ForeSite had no write path. Done: the setpoint writer (#810). Left: a live end-to-end write, blocked by a 401 on the test server, and modules must declare a command to use Autonomous. |
+| 24 | P172 | M | Reading names disagree with ForeSite (`PumpFillage` against `CurrentPumpFillage`). Renaming touches the contract, samples and golden hashes. |
+| 25 | P174, P175 | H | The setpoint list is a fixed catalogue in our contract, but ForeSite's setpoint data groups are configured per controller (device type) and each group lists its own elements. The user cannot pick a group and a setpoint that exist on their well, and the rule Setpoint field is free text. Decided direction (`adapter-research\setpoint-data-groups.md`): the author types group, ordinal, element and unit, the same for ForeSite and CygNet modules, and the compatibility check validates them on each asset. Proof of concept is waiting on a working ForeSite login (the handshake now answers 401) and a well that serves setpoints. |
 
 ## Found in live testing (2)
 
@@ -58,8 +57,8 @@ Found 2026-12-09 against the running Trunk instance (ForeSite - USDCFSEAPPTS004,
 
 | # | Ref | Sev | Gap |
 |---|---|---|---|
-| 27 | live | L | Import preview on ForeSite - USDCFORSQLTS004 times out at 60 s and 100 s. The host is slow (root page 16 s against 1.5 s for USDCFSEAPPTS004). Needs the ForeSite team. |
-| 28 | live | M | On both ForeSite wells `PumpFillage`, `CasingPressure`, `TubingPressure`, `PumpIntakePressure`, `MotorAmps`, `LoadFactor`, `DailyMaximumLoad` and `StrokesToday` return no value (`FORESITE_MEASUREMENT_MISSING`); only `CurrentSPM`, `AverageSPM`, `RunTimeToday` and `CardArea` are returned. ForeSite's own snapshot confirms it: its fields `CurrentPumpFillage`, `AveragePumpFillage`, `CasingPressure` and `TubingPressure` are empty on these wells (the two wells share one simulated source). Needs the ForeSite team to confirm what these wells publish. Related to #22. |
+| 26 | live | L | Import preview on ForeSite - USDCFORSQLTS004 times out at 60 s and 100 s. The host is slow (root page 16 s against 1.5 s for USDCFSEAPPTS004). Needs the ForeSite team. |
+| 27 | live | M | On both ForeSite wells `PumpFillage`, `CasingPressure`, `TubingPressure`, `PumpIntakePressure`, `MotorAmps`, `LoadFactor`, `DailyMaximumLoad` and `StrokesToday` return no value (`FORESITE_MEASUREMENT_MISSING`); only `CurrentSPM`, `AverageSPM`, `RunTimeToday` and `CardArea` are returned. ForeSite's own snapshot confirms it: its fields `CurrentPumpFillage`, `AveragePumpFillage`, `CasingPressure` and `TubingPressure` are empty on these wells (the two wells share one simulated source). Needs the ForeSite team to confirm what these wells publish. Related to #21. |
 
 ## Completed
 
@@ -104,3 +103,4 @@ Found 2026-12-09 against the running Trunk instance (ForeSite - USDCFSEAPPTS004,
 | P229 | Setpoint declarations are now a typed Group/Ordinal/Element/Unit form (no catalogue) in the web rule editor, with `MODULE_DATA_SETPOINT_QUANTITY_INVALID`/`MODULE_DATA_SETPOINT_UNIT_REQUIRED` validator codes, the same shape intended for both ForeSite and CygNet | #849 |
 | P230 | A new "Latest valid well test" input source implements ForeSite's base validity rule (allocatable/representative test, on/after the well's production start, type WellTest); the tuning-status overlay, test-kind filter, date range and live-preview support are explicitly deferred follow-ups | #848 |
 | P215 | The Edit rule outcome select is now a grouped picker separating Report/Hold/Change a setpoint, with starter-rule templates pre-filling new rules and tightened labels/helper text throughout. The report/hold distinction is UI-only (per-rule, per-session state), not persisted server-side, since the rules engine and manifest contract still treat report and hold identically | #850 |
+| P224 | The live ForeSite `Surveillance/AvailableQuantities/{wellId}` call is now wired into asset-compatibility checking alongside the P222 well-type filter. ForeSite's `WellQuantity` enum id-to-name mapping could not be verified without vendor/live access, so for now the call is used only as an empty-response "no applicable quantities" signal, not full per-quantity attribution (documented in `docs/implementation/foresite-native-applicability.md`) | #851 |
