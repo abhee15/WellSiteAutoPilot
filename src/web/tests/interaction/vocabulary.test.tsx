@@ -58,7 +58,8 @@ it('operations name a run after its logic and the assets it covers', async () =>
     return response([]);
   }));
   render(<App />);
-  const row = (await screen.findByText('North pumps')).closest('tr')!;
+  // 'North pumps' also appears as a configuration-filter option, so scope to the row.
+  const row = (await screen.findAllByText('North pumps')).map(el => el.closest('tr')).find(Boolean)!;
   expect(within(row).getByText('North Well')).not.toBeNull();
   expect(within(row).getByText(/pump-monitor v1\.0\.0 · Revision 3/)).not.toBeNull();
 });

@@ -23,12 +23,18 @@ const statusLabels: Record<(typeof OPERATIONS_STATUS_FILTERS)[number], MessageKe
   active: 'views.active', attention: 'operations.runIssues', completed: 'views.completed',
 };
 
+export type OperationsFilterOption = { id: string; name: string };
+
 type Props = {
   userId: string | null | undefined;
   criteria: OperationsViewCriteria;
   onChange: (next: OperationsViewCriteria) => void;
   matchingCount: number;
   recentCount: number;
+  /** Connections/assets/configurations actually present among the recent runs; an empty list hides that dropdown. */
+  connections?: readonly OperationsFilterOption[];
+  assets?: readonly OperationsFilterOption[];
+  configurations?: readonly OperationsFilterOption[];
 };
 
 function browserStorage(): Storage | null {
@@ -51,6 +57,9 @@ export function OperationsViewControls({
   onChange,
   matchingCount,
   recentCount,
+  connections = [],
+  assets = [],
+  configurations = [],
 }: Props) {
   const [savedViews, setSavedViews] = useState<SavedOperationsView[]>(
     () => loadSavedOperationsViews(userId, browserStorage()),
@@ -126,10 +135,24 @@ export function OperationsViewControls({
     setNotice({ tone: 'success', text: t('views.deleted') });
   };
 
-  const chips = criteria.statuses.map(value => ({
-    id: value, label: t(statusLabels[value]),
-    onRemove: () => changeCriteria({ ...criteria, statuses: criteria.statuses.filter(item => item !== value) }),
-  }));
+  const chips = [
+    ...criteria.statuses.map(value => ({
+      id: value, label: t(statusLabels[value]),
+      onRemove: () => changeCriteria({ ...criteria, statuses: criteria.statuses.filter(item => item !== value) }),
+    })),
+    criteria.connectionId && {
+      id: 'connection', label: connections.find(option => option.id === criteria.connectionId)?.name ?? criteria.connectionId,
+      onRemove: () => changeCriteria({ ...criteria, connectionId: '' }),
+    },
+    criteria.assetId && {
+      id: 'asset', label: assets.find(option => option.id === criteria.assetId)?.name ?? criteria.assetId,
+      onRemove: () => changeCriteria({ ...criteria, assetId: '' }),
+    },
+    criteria.configurationId && {
+      id: 'configuration', label: configurations.find(option => option.id === criteria.configurationId)?.name ?? criteria.configurationId,
+      onRemove: () => changeCriteria({ ...criteria, configurationId: '' }),
+    },
+  ].filter((chip): chip is { id: string; label: string; onRemove: () => void } => Boolean(chip));
   return (
     <FilterToolbar label={t('views.controls')}
       search={{ value: criteria.search, label: t('views.search'), placeholder: t('views.searchPlaceholder'),
@@ -151,6 +174,21 @@ export function OperationsViewControls({
         selected={criteria.statuses}
         onChange={statuses => changeCriteria({ ...criteria, statuses })}
       />
+      {connections.length > 0 && <FilterSelect label={t('operations.filterConnection')} value={criteria.connectionId}
+        onChange={event => changeCriteria({ ...criteria, connectionId: event.target.value })}>
+        <option value="">{t('operations.allConnections')}</option>
+        {connections.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
+      </FilterSelect>}
+      {assets.length > 0 && <FilterSelect label={t('operations.filterAsset')} value={criteria.assetId}
+        onChange={event => changeCriteria({ ...criteria, assetId: event.target.value })}>
+        <option value="">{t('operations.allAssets')}</option>
+        {assets.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
+      </FilterSelect>}
+      {configurations.length > 0 && <FilterSelect label={t('operations.filterConfiguration')} value={criteria.configurationId}
+        onChange={event => changeCriteria({ ...criteria, configurationId: event.target.value })}>
+        <option value="">{t('operations.allConfigurations')}</option>
+        {configurations.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
+      </FilterSelect>}
       <FilterSelect label={t('views.sort')} value={criteria.sort}
         onChange={event => changeCriteria({
           ...criteria,

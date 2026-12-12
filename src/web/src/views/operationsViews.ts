@@ -6,7 +6,18 @@ export type OperationsSort = 'newest' | 'oldest';
 export type OperationsViewCriteria = {
   search: string;
   statuses: readonly OperationsStatusFilter[];
+  /** Empty string means every connection/asset/configuration; a non-empty value is the chosen id. */
+  connectionId: string;
+  assetId: string;
+  configurationId: string;
   sort: OperationsSort;
+};
+
+/** What filterOperations needs to know about a row beyond what it itself carries, resolved from the loaded context. */
+export type OperationsRowLookup = {
+  names?: readonly (string | null | undefined)[];
+  assetIds?: readonly string[];
+  connectionIds?: readonly string[];
 };
 
 export type SavedOperationsView = {
@@ -19,6 +30,9 @@ export const MAX_SAVED_OPERATIONS_VIEWS = 20;
 export const DEFAULT_OPERATIONS_VIEW: OperationsViewCriteria = {
   search: '',
   statuses: [],
+  connectionId: '',
+  assetId: '',
+  configurationId: '',
   sort: 'newest',
 };
 
@@ -29,23 +43,29 @@ const allowedStatus = new Set<string>(OPERATIONS_STATUS_FILTERS);
 const allowedSort = new Set<OperationsSort>(['newest', 'oldest']);
 
 /**
- * `names` adds text a person can see for a row but the row itself does not carry, such as the
- * customer's name for the logic or the asset, so searching for what is on screen finds it.
+ * `lookup` adds what a row does not itself carry but the loaded context knows: the customer's
+ * names for its logic and assets (for search), and which assets/connections it belongs to (for
+ * the matching filters). It is only called for a row when a filter that needs it is active.
  */
 export function filterOperations(
   recentExecutions: readonly ExecutionResponse[],
   criteria: OperationsViewCriteria,
-  names?: (row: ExecutionResponse) => readonly (string | null | undefined)[],
+  lookup?: (row: ExecutionResponse) => OperationsRowLookup,
 ): ExecutionResponse[] {
   const query = criteria.search.trim().toLowerCase();
   return recentExecutions.filter(row => {
     const status = row.status?.toLowerCase() ?? '';
     if (criteria.statuses.length > 0 && !criteria.statuses.some(kind =>
       kind === 'active' ? activeStates.has(status) : kind === 'attention' ? attentionStates.has(status) : status === 'completed')) return false;
+    if (criteria.configurationId && row.logicInstanceId !== criteria.configurationId) return false;
+    const needsLookup = Boolean(criteria.assetId || criteria.connectionId || query);
+    const context = needsLookup ? lookup?.(row) : undefined;
+    if (criteria.assetId && row.assetId !== criteria.assetId && !context?.assetIds?.includes(criteria.assetId)) return false;
+    if (criteria.connectionId && !context?.connectionIds?.includes(criteria.connectionId)) return false;
     if (!query) return true;
     return [
       row.assetExternalId, row.quantity, row.moduleId, row.moduleVersion,
-      row.mode, row.status, row.resultCode, row.failureCode, ...(names?.(row) ?? []),
+      row.mode, row.status, row.resultCode, row.failureCode, ...(context?.names ?? []),
     ].some(value => (value ?? '').toLowerCase().includes(query));
   }).sort((left, right) => {
     const leftTime = Date.parse(left.requestedAtUtc ?? '') || 0;
@@ -58,6 +78,8 @@ export function filterOperations(
 /** Whether two views show the same runs in the same order (the order the statuses were picked in does not matter). */
 export function sameCriteria(left: OperationsViewCriteria, right: OperationsViewCriteria): boolean {
   return left.search === right.search && left.sort === right.sort &&
+    left.connectionId === right.connectionId && left.assetId === right.assetId &&
+    left.configurationId === right.configurationId &&
     left.statuses.length === right.statuses.length && left.statuses.every(kind => right.statuses.includes(kind));
 }
 
@@ -85,13 +107,23 @@ function savedStatuses(item: Record<string, unknown>): OperationsStatusFilter[] 
   return allowedStatus.has(item.status as string) ? [item.status as OperationsStatusFilter] : null;
 }
 
+/** A saved id filter from before this field existed reads as "all" (''), not as invalid. */
+function savedId(item: Record<string, unknown>, name: string): string | null {
+  if (item[name] === undefined) return '';
+  return typeof item[name] === 'string' && (item[name] as string).length <= 100 ? (item[name] as string) : null;
+}
+
 function readCriteria(value: unknown): OperationsViewCriteria | null {
   if (typeof value !== 'object' || value === null) return null;
   const item = value as Record<string, unknown>;
   const statuses = savedStatuses(item);
+  const connectionId = savedId(item, 'connectionId');
+  const assetId = savedId(item, 'assetId');
+  const configurationId = savedId(item, 'configurationId');
   if (typeof item.search !== 'string' || item.search.length > 120 || !statuses ||
-      !allowedSort.has(item.sort as OperationsSort)) return null;
-  return { search: item.search, statuses, sort: item.sort as OperationsSort };
+      !allowedSort.has(item.sort as OperationsSort) ||
+      connectionId === null || assetId === null || configurationId === null) return null;
+  return { search: item.search, statuses, connectionId, assetId, configurationId, sort: item.sort as OperationsSort };
 }
 
 export function parseSavedOperationsViews(raw: string | null): SavedOperationsView[] {
