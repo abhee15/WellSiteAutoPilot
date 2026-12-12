@@ -33,6 +33,7 @@ vi.mock('../../src/api/generated/v1/sdk.gen', () => ({
   createGuidedModuleDraft: vi.fn(),
   createGuidedModuleDraftVersion: vi.fn(),
   discoverGuidedModuleQuantities: vi.fn(),
+  getGuidedModuleAuthoringGuidance: vi.fn().mockResolvedValue({ data: { readings: [] } }),
   getGuidedModuleDraft: vi.fn(),
   getGuidedModuleSubmission: vi.fn(),
   listConnectionAdapters: vi.fn().mockResolvedValue({ data: [] }),
@@ -290,9 +291,7 @@ it('after submitting for review, links straight to it for a reviewer, with no li
       ...emptyRules,
       rules: [{ id: 'r1', when: 'true', reason: 'Low', outcomeCode: 'LOW' }],
     }),
-    scenariosJson: JSON.stringify([
-      { name: 'Case 1', values: [], settings: [], expectedOutcome: 'LOW' },
-    ]),
+    scenariosJson: JSON.stringify([{ name: 'Case 1', values: [], settings: [], expectedOutcome: 'LOW' }]),
   };
   vi.mocked(getGuidedModuleDraft).mockResolvedValue({ data: draft } as never);
   await atHash('#authoring/draft:d20', async () => {

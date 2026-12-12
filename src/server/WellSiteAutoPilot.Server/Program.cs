@@ -1319,6 +1319,12 @@ v1.MapGet("/guided-module-drafts/providers",
     .WithName("ListGuidedModuleProviders").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
     .Produces<GuidedProviderResponse[]>();
 
+v1.MapGet("/guided-module-drafts/authoring-guidance",
+    () => new GuidedAuthoringGuidanceResponse(
+        GuidedAuthoringGuidance.Readings.Select(item => new GuidedReadingGuidanceResponse(item.Quantity, item.WellTypes)).ToArray()))
+    .WithName("GetGuidedModuleAuthoringGuidance").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
+    .Produces<GuidedAuthoringGuidanceResponse>();
+
 v1.MapGet("/guided-module-samples",
     () => GuidedModuleSamples.List().Select(item => new GuidedModuleSampleResponse(item.Info.Id, item.Info.Title, item.Info.Summary,
         item.Info.AdapterKey, item.Info.Category, item.Info.Tags, item.Info.Showcases, item.Info.Limitations)).ToArray())

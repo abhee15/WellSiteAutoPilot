@@ -6,6 +6,7 @@ import {
   editGuidedModuleDraft,
   submitGuidedModuleRules,
   getGuidedModuleDraft,
+  getGuidedModuleAuthoringGuidance,
   listGuidedModuleDrafts,
   listGuidedModuleProviders,
   listConnectionAdapters,
@@ -13,6 +14,7 @@ import {
 } from '../api/generated/v1/sdk.gen';
 import type {
   AdapterCommandResponse,
+  GuidedAuthoringGuidanceResponse,
   GuidedModuleDraftResponse,
   GuidedProviderResponse,
   GuidedSourceHintRequest,
@@ -803,6 +805,8 @@ export function InputsEditor({
 }) {
   const [options, setOptions] = useState<SourceOption[] | null>(null);
   const [namedPoints, setNamedPoints] = useState(false);
+  const [guidance, setGuidance] = useState<GuidedAuthoringGuidanceResponse | null>(null);
+  const [expectedWellType, setExpectedWellType] = useState('');
   const [setpoints, setSetpoints] = useState(false);
   const [pointName, setPointName] = useState('');
   const [pointUnit, setPointUnit] = useState('');
@@ -820,6 +824,24 @@ export function InputsEditor({
   const [historyWindow, setHistoryWindow] = useState(String(defaultWindowMinutes));
   const [historyAggregation, setHistoryAggregation] = useState<HistoryAggregation>('average');
   const inputs = useMemo(() => inputsOf(manifest), [manifest]);
+  // Advisory only (P222/P226): no asset exists yet, so this is ForeSite's published list, never a live check.
+  const wellTypesByQuantity = useMemo(() => {
+    const map = new Map<string, readonly string[]>();
+    for (const reading of guidance?.readings ?? [])
+      if (reading.quantity) map.set(reading.quantity, reading.wellTypes ?? []);
+    return map;
+  }, [guidance]);
+  const knownWellTypes = useMemo(
+    () => Array.from(new Set(Array.from(wellTypesByQuantity.values()).flat())).sort(),
+    [wellTypesByQuantity],
+  );
+  // Only readings ForeSite publishes at all are flagged as implausible for the chosen well type; an option with no
+  // catalogue entry (a custom or provider-specific point) is never second-guessed by this static advisory list.
+  const implausibleFor = (quantity: string) => {
+    if (!expectedWellType) return false;
+    const wellTypes = wellTypesByQuantity.get(quantity);
+    return wellTypes !== undefined && !wellTypes.includes(expectedWellType);
+  };
   // A window can be read from any reading the provider serves as a current value, so no list of its own is kept.
   const offeredHistory = (options ?? []).filter((option) => option.capabilityId === 'engineering.current');
   const offeredFor = (capabilityId: string) =>
@@ -842,7 +864,9 @@ export function InputsEditor({
     setPointName(name);
   };
   const offeredDaily = offeredFor(dailyCapability);
-  // Setpoints have no catalogue to offer: the author names the group, ordinal and element directly (see SetpointQuantity).
+  // Setpoints have no catalogue to offer or check against pre-authoring: the author names the group, ordinal and
+  // element directly (see SetpointQuantity), and whether that group/element exists on a real controller is found
+  // only at configuration time, once a real asset's data groups are read.
   const reportedCapability = sourceKind === 'wellTestValid' ? wellTestValidCapability : wellTestCapability;
   const offeredReported = (options ?? []).filter(
     (option) =>
@@ -850,6 +874,21 @@ export function InputsEditor({
       !inputs.some((input) => input.quantity === option.quantity && input.requiredCapability === reportedCapability),
   );
   const enteredSetpointQuantity = setpointQuantity(setpointGroup, setpointOrdinal, setpointElement);
+  const optionLabel = (option: SourceOption) =>
+    (option.unit ? option.quantity + ' (' + option.unit + ')' : option.quantity) +
+    (implausibleFor(option.quantity)
+      ? ' ' + t('flow.readingWellTypeImplausibleShort', { wellType: expectedWellType })
+      : '');
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void getGuidedModuleAuthoringGuidance({ signal: controller.signal })
+      .then(({ data }) => {
+        if (!controller.signal.aborted && data) setGuidance(data);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -971,6 +1010,22 @@ export function InputsEditor({
               </option>
             ))}
           </SelectField>
+          {knownWellTypes.length > 0 &&
+            (sourceKind === 'current' || sourceKind === 'daily' || sourceKind === 'history') && (
+              <SelectField
+                label={t('flow.expectedWellType')}
+                helper={t('flow.expectedWellTypeHelp')}
+                value={expectedWellType}
+                onChange={(event) => setExpectedWellType(event.target.value)}
+              >
+                <option value="">{t('flow.anyWellType')}</option>
+                {knownWellTypes.map((wellType) => (
+                  <option key={wellType} value={wellType}>
+                    {wellType}
+                  </option>
+                ))}
+              </SelectField>
+            )}
           {sourceKind === 'current' && namedPoints && (
             <form
               className="authoring-flow-search authoring-flow-point"
@@ -1017,7 +1072,7 @@ export function InputsEditor({
               <option value="">{t('flow.chooseInput')}</option>
               {offered.map((option) => (
                 <option key={option.quantity} value={option.quantity}>
-                  {option.unit ? option.quantity + ' (' + option.unit + ')' : option.quantity}
+                  {optionLabel(option)}
                 </option>
               ))}
             </SelectField>
@@ -1039,7 +1094,7 @@ export function InputsEditor({
               <option value="">{t('flow.chooseInput')}</option>
               {offeredDaily.map((option) => (
                 <option key={option.quantity} value={option.quantity}>
-                  {option.unit ? option.quantity + ' (' + option.unit + ')' : option.quantity}
+                  {optionLabel(option)}
                 </option>
               ))}
               <option value={otherField}>{t('flow.otherField')}</option>
@@ -1154,7 +1209,7 @@ export function InputsEditor({
                   <option value="">{t('flow.chooseInput')}</option>
                   {offeredHistory.map((option) => (
                     <option key={option.quantity} value={option.quantity}>
-                      {option.unit ? option.quantity + ' (' + option.unit + ')' : option.quantity}
+                      {optionLabel(option)}
                     </option>
                   ))}
                 </SelectField>

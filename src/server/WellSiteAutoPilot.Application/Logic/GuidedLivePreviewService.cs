@@ -748,28 +748,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         if (source is not { IsActive: true } || source.Bindings.Count != 1) throw SourceUnavailable();
         var connection = await connections.FindAsync(connectionId, cancellationToken);
         if (connection is not { IsEnabled: true }) throw SourceUnavailable();
-        return new(connection, source.Bindings[0], asset.AssetTypeId, WellTypeAttribute(asset.AttributeValuesJson));
-    }
-
-    /// <summary>
-    /// The "wellType" attribute ForeSite import records (its own well-type abbreviation, e.g. "RRL" or "ESP"), or null
-    /// when the asset has no such attribute, it is blank, or the attributes are not well-formed JSON.
-    /// </summary>
-    private static string? WellTypeAttribute(string? attributeValuesJson)
-    {
-        if (string.IsNullOrWhiteSpace(attributeValuesJson)) return null;
-        try
-        {
-            using var document = JsonDocument.Parse(attributeValuesJson);
-            return document.RootElement.ValueKind == JsonValueKind.Object &&
-                document.RootElement.TryGetProperty("wellType", out var value) && value.ValueKind == JsonValueKind.String
-                ? value.GetString() is { Length: > 0 } text ? text : null
-                : null;
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
+        return new(connection, source.Bindings[0], asset.AssetTypeId, GuidedInputSupport.WellTypeAttribute(asset.AttributeValuesJson));
     }
 
     private static bool SameSource(PreviewSource initial, PreviewSource current) =>

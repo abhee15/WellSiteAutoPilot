@@ -75,7 +75,6 @@
   "views/ConfiguredLogicControls.tsx",
   "views/ConfiguredLogicRevisionOverview.tsx",
   "views/ConfiguredLogicSchedulePanel.tsx",
-  "views/ConfiguredLogicSetupPanel.tsx",
   "views/ConfiguredLogicWorkspace.tsx",
   "views/ConfiguredRevisionDetails.tsx",
   "views/ConfiguredShadowPanel.tsx",
