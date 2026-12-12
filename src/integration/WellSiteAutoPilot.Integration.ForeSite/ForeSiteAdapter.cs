@@ -91,13 +91,16 @@ public static class ForeSiteAdapter
             ForeSiteAlarmCountOperations.Count,
             ForeSiteReference.ConfigurationOperation,
             ForeSiteSavedSetpointReader.Operation,
+            ForeSiteApplicableQuantitiesReader.Operation,
             ForeSiteWellTestReference.Latest
         ], OperationGroups:
         [
             new("surveillance", "Surveillance data", "Current controller surveillance measurements: the catalogued numeric fields of the ForeSite well-status document, in ForeSite's default (imperial) unit system.", "1.0",
-                [.. ForeSiteSurveillanceOperations.Keys, .. ForeSiteSurveillanceOperations.HistoryKeys],
+                [.. ForeSiteSurveillanceOperations.Keys, .. ForeSiteSurveillanceOperations.HistoryKeys, ForeSiteApplicableQuantitiesReader.Operation.Key],
                 [new AdapterWorkflowGuide("applicable-surveillance", "Read an applicable surveillance quantity",
-                    "Recommended ForeSite sequence; the installed current-value reader does not yet perform the AvailableQuantities precheck.",
+                    "Recommended ForeSite sequence. The per-asset compatibility check now calls AvailableQuantities and " +
+                    "treats an empty set as a structural block (no surveillance quantity applicable to this well); it does " +
+                    "not yet attribute which named quantity an individual ID is, since the provider WellQuantity enum map is unverified.",
                     "ReferenceOnly", ForeSiteSurveillanceOperations.Keys,
                     [
                         new("applicable", "Discover the WellQuantity enum identifiers applicable to the exact well.",

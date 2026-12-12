@@ -75,6 +75,13 @@ internal static class AdapterCatalogueChecks
                     .SequenceEqual((fixedRule.StructuredCurrentReads ?? []).Select(read => read.Quantity + read.SchemaId).Order(StringComparer.Ordinal)),
                 $"The descriptor of '{adapter.Key}' implies a different read rule than the registered one.");
         }
+
+        var foresite = catalogue.Find("foresite")!;
+        Check(foresite.ReadOperations().Any(item => item.Key == ForeSiteApplicableQuantitiesContract.OperationKey &&
+                item.ContractVersion == ForeSiteApplicableQuantitiesContract.Version) &&
+            foresite.ReadCapabilityGroups().Single(group => group.Key == "surveillance").OperationKeys
+                .Contains(ForeSiteApplicableQuantitiesContract.OperationKey),
+            "The live applicable-quantities read was not registered on the ForeSite adapter and grouped with surveillance.");
     }
 
     private static bool Same(IReadOnlySet<string>? left, IReadOnlySet<string>? right) =>

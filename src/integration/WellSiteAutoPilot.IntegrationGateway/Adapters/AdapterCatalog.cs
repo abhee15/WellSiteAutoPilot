@@ -147,7 +147,16 @@ public sealed class AdapterCatalog
                     invocation.Settings.ToDictionary(StringComparer.Ordinal), invocation.ExternalId, ForeSiteSavedSetpointReader.Operation.Key);
                 return services.GetRequiredService<ForeSiteConnectionMeasurements>().ReadSavedSetpointsAsync(connection, request, token);
             });
-        return history with { Reads = [.. history.Reads, latestTest, daily, alarms, setpoints] };
+        var applicableQuantities = AdapterReadRegistration.Create<ForeSiteApplicableQuantitiesRequest, ForeSiteApplicableQuantitiesResult>(
+            ForeSiteApplicableQuantitiesReader.Operation, (request, invocation, services, token) =>
+            {
+                if (request.AssetExternalId != invocation.ExternalId || !ForeSiteApplicableQuantitiesReader.IsValidRequest(request))
+                    throw AdapterReadEndpoints.InvalidRequest();
+                var connection = new ConnectionMeasurementRequest(invocation.ConnectionId, invocation.ConnectionRevision,
+                    invocation.Settings.ToDictionary(StringComparer.Ordinal), invocation.ExternalId, ForeSiteApplicableQuantitiesReader.Operation.Key);
+                return services.GetRequiredService<ForeSiteConnectionMeasurements>().ReadApplicableQuantitiesAsync(connection, request, token);
+            });
+        return history with { Reads = [.. history.Reads, latestTest, daily, alarms, setpoints, applicableQuantities] };
     }
 
     public IReadOnlyList<AdapterDescriptor> List() => _descriptors;

@@ -63,6 +63,12 @@ internal static class HistoryInputChecks
         if (GuidedInputSupport.UnsupportedReason(null, "foresite", foreSite, foreSite.ResourceKind, input, "ESP") != GuidedInputSupport.WellTypeUnsupported)
             throw new InvalidOperationException("A history reading ForeSite never reports for the asset's well type was not flagged before run time.");
 
+        // Well type alone is not enough (gap P224): device type can also rule a well out. ForeSite's live per-well
+        // applicability read answers that with no quantity names attached, so only a genuinely empty set may gate.
+        if (!GuidedInputSupport.NoApplicableQuantitiesReported(Array.Empty<int>()) ||
+            GuidedInputSupport.NoApplicableQuantitiesReported([2, 15]) || GuidedInputSupport.NoApplicableQuantitiesReported(null))
+            throw new InvalidOperationException("Only a successfully retrieved, empty applicability set may be treated as structurally unsupported.");
+
         var (start, end) = HistoryAggregation.Window(Now.AddMilliseconds(750), 60);
         if (end != Now || start != Now.AddHours(-1)) throw new InvalidOperationException("The history window is not whole-second and ends now.");
 
