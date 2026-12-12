@@ -26,6 +26,8 @@ public sealed class ForeSiteCurrentDataProvider(ForeSiteSession session) : ICurr
                 await ForeSiteLatestDailyValue.ReadAsync(session, assetExternalId, quantity, TimeProvider.System, cancellationToken),
             AdapterReadRules.EngineeringWellTestCapability =>
                 await ForeSiteLatestWellTestValue.ReadAsync(session, assetExternalId, quantity, cancellationToken),
+            AdapterReadRules.EngineeringWellTestValidCapability =>
+                await ForeSiteLatestWellTestValue.ReadValidAsync(session, assetExternalId, quantity, cancellationToken),
             AdapterReadRules.EngineeringSetpointCapability =>
                 await ForeSiteSetpointValue.ReadAsync(session, assetExternalId, quantity, TimeProvider.System, cancellationToken),
             AdapterReadRules.EngineeringAlarmCapability =>

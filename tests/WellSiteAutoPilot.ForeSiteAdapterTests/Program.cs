@@ -14,6 +14,7 @@ await SnapshotChecks.RunAsync();
 await ApplicableQuantityChecks.RunAsync();
 await HistoryChecks.RunAsync();
 await WellTestChecks.RunAsync();
+await WellTestChecks.RunValidAsync();
 await SetpointChecks.RunAsync();
 await AlarmCountChecks.RunAsync();
 await ReadBudgetChecks.RunAsync();

@@ -15,6 +15,8 @@ const scalarCurrentCapability = 'engineering.current';
 export const dailyCapability = 'engineering.daily';
 /** The value of one field on a well's latest reported test; see AdapterReadRules. */
 export const wellTestCapability = 'engineering.welltest';
+/** The value of one field on the well's latest *valid* test, by ForeSite's own base validity rule; see AdapterReadRules. */
+export const wellTestValidCapability = 'engineering.welltest-valid';
 /** A controller setpoint's configured value; see AdapterReadRules. */
 export const setpointCapability = 'engineering.setpoint';
 export const alarmCapability = 'engineering.alarm';
@@ -39,6 +41,7 @@ export function sourceOptionsFrom(adapters: readonly AdapterOperationsResponse[]
         (operation.capabilityId !== scalarCurrentCapability &&
           operation.capabilityId !== dailyCapability &&
           operation.capabilityId !== wellTestCapability &&
+          operation.capabilityId !== wellTestValidCapability &&
           operation.capabilityId !== setpointCapability &&
           operation.capabilityId !== alarmCapability) ||
         operation.structuredSchemaId != null ||
@@ -284,7 +287,7 @@ export function addHistoryInput(
 /** Adds a well test field or a controller setpoint as an input. The unit is the one the provider states for it. */
 export function addReportedInput(
   manifestJson: string,
-  capability: typeof wellTestCapability | typeof setpointCapability,
+  capability: typeof wellTestCapability | typeof wellTestValidCapability | typeof setpointCapability,
   quantity: string,
   unit: string,
 ): string {
@@ -299,7 +302,15 @@ export function addReportedInput(
     // These records carry no verified quality, so a module reading them must accept uncertain data.
     allowUncertainQuality: true,
     requiredCapability: capability,
-    ...aliasIfTaken(ports, quantity, capability === setpointCapability ? 'Setpoint' : 'WellTest'),
+    ...aliasIfTaken(
+      ports,
+      quantity,
+      capability === setpointCapability
+        ? 'Setpoint'
+        : capability === wellTestValidCapability
+          ? 'WellTestValid'
+          : 'WellTest',
+    ),
   };
   return JSON.stringify(withInputs(manifest, [...ports, port]));
 }

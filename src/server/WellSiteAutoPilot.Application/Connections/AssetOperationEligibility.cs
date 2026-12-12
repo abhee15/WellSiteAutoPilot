@@ -36,6 +36,8 @@ public static class AssetOperationEligibilityEvaluator
                 return rule?.ServesDaily(operation.Quantity, operation.CapabilityId) == true;
             if (operation.CapabilityId == AdapterReadRules.EngineeringWellTestCapability)
                 return rule?.ServesWellTest(operation.Quantity, operation.CapabilityId) == true;
+            if (operation.CapabilityId == AdapterReadRules.EngineeringWellTestValidCapability)
+                return rule?.ServesWellTestValid(operation.Quantity, operation.CapabilityId) == true;
             if (operation.CapabilityId == AdapterReadRules.EngineeringSetpointCapability)
                 return rule?.ServesSetpoint(operation.Quantity, operation.CapabilityId) == true;
             if (operation.CapabilityId == AdapterReadRules.EngineeringAlarmCapability)

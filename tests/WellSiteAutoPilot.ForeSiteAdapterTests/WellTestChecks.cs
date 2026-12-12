@@ -65,6 +65,73 @@ internal static class WellTestChecks
         await ReadRefuses("", "Oil", "EXECUTION_INPUT_WELL_TEST_MISSING");
     }
 
+    private const string ValidRecordedShape = """
+        {"Units":{"Oil":{"UnitKey":"bbl/d"},"Water":{"UnitKey":""}},
+        "Value":{"Id":9,"WellId":101,"SampleDate":"2025-03-01T10:00:00-06:00","TestEndDate":"2025-03-01T17:00:00Z",
+        "Status":null,"SPTCode":2,"SPTCodeDescription":"RepresentativeTest","ValidationStatusCode":1,
+        "ValidationStatus":"Approved","Oil":31,"Water":0,"Gas":null}}
+        """;
+
+    public static async Task RunValidAsync()
+    {
+        using var client = NewValidClient(ValidRecordedShape);
+        var result = await new ForeSiteLatestWellTestReader(new ForeSiteSession(client)).ReadLatestValidAsync(new("101"));
+        var test = result.Test;
+        if (test is null || test.Id != "9" || test.Validation.ClassificationCode != "2" || result.Source != "foresite:well-tests-valid" ||
+            test.ReportedQuantityFields is not { } fields || !fields.SequenceEqual(["Oil", "Water"]) ||
+            test.Quantities is not { Count: 2 } quantities ||
+            quantities[0] != new WellSiteAutoPilot.Integration.Contracts.Providers.WellTestQuantity("Oil", 31m, "bbl/d"))
+            throw new InvalidOperationException("Latest-valid read must unwrap {Units, Value} and parse units from the same response.");
+
+        using var empty = NewValidClient("""{"Units":null,"Value":null}""");
+        if ((await new ForeSiteLatestWellTestReader(new ForeSiteSession(empty)).ReadLatestValidAsync(new("101"))).Test is not null)
+            throw new InvalidOperationException("A null Value must mean no valid test, not an error.");
+
+        using var noContent = NewValidClient("", statusCode: HttpStatusCode.NoContent);
+        if ((await new ForeSiteLatestWellTestReader(new ForeSiteSession(noContent)).ReadLatestValidAsync(new("101"))).Test is not null)
+            throw new InvalidOperationException("204 must mean no valid test.");
+
+        using var providerClient = NewValidClient(ValidRecordedShape);
+        var provider = new ForeSiteCurrentDataProvider(new ForeSiteSession(providerClient));
+        var value = await provider.GetCurrentAsync("101", "Oil", AdapterReadRules.EngineeringWellTestValidCapability);
+        if (value is not { Value: 31m, Unit: "bbl/d", Quality: "Uncertain" })
+            throw new InvalidOperationException("The latest-valid capability must dispatch to the valid-test read path.");
+
+        await ReadValidRefuses("""{"Units":null,"Value":null}""", "Oil", "EXECUTION_INPUT_WELL_TEST_MISSING");
+        await ReadValidRefuses(ValidRecordedShape, "Pressure", "FORESITE_QUANTITY_UNSUPPORTED");
+        await ReadValidRefuses(ValidRecordedShape.Replace("\"ValidationStatusCode\":1", "\"ValidationStatusCode\":2", StringComparison.Ordinal),
+            "Oil", "EXECUTION_INPUT_WELL_TEST_NOT_VALID");
+        Console.WriteLine("ForeSite latest valid well test: wrapped shape, embedded units, empty/no-content results and capability dispatch passed.");
+    }
+
+    private static async Task ReadValidRefuses(string json, string field, string code)
+    {
+        using var client = NewValidClient(json);
+        try { await ForeSiteLatestWellTestValue.ReadValidAsync(new ForeSiteSession(client), "101", field, CancellationToken.None); }
+        catch (ForeSiteMeasurementException ex) when (ex.Code == code) { return; }
+        throw new InvalidOperationException("Expected " + code + " for " + field);
+    }
+
+    private static HttpClient NewValidClient(string json, HttpStatusCode statusCode = HttpStatusCode.OK) =>
+        new(new ValidFixture(json, statusCode)) { BaseAddress = new Uri("http://foresite.test/prefix/") };
+
+    private sealed class ValidFixture(string json, HttpStatusCode statusCode) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.Method != HttpMethod.Get) throw new InvalidOperationException("Well Test read must be GET.");
+            return Task.FromResult(request.RequestUri?.AbsolutePath switch
+            {
+                "/prefix/TokenService/CreateToken" => new HttpResponseMessage(HttpStatusCode.OK),
+                "/prefix/WellTests/LatestValidWellTest/101" => new HttpResponseMessage(statusCode)
+                {
+                    Content = new StringContent(json, Encoding.UTF8, "application/json")
+                },
+                _ => throw new InvalidOperationException("Unexpected ForeSite path.")
+            });
+        }
+    }
+
     private static async Task ReadRefuses(string json, string field, string code)
     {
         using var client = NewClient(json);
