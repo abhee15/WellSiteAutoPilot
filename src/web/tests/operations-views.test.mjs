@@ -116,7 +116,7 @@ test('saved views persist only preferences and are isolated by current user', ()
   const saved = [{
     id: 'view-1',
     name: 'Shift attention',
-    criteria: { search: 'well', statuses: ['attention'], sort: 'newest' },
+    criteria: { search: 'well', statuses: ['attention'], connectionId: '', assetId: '', configurationId: '', sort: 'newest' },
   }];
   assert.equal(views.persistSavedOperationsViews('user-A', saved, memory), true);
   assert.deepEqual(views.loadSavedOperationsViews('user-A', memory), saved);
@@ -191,10 +191,47 @@ test('view controls keep filtering available without claiming session storage', 
 });
 
 test('search also finds rows by the names shown on screen', () => {
-  const names = row => (row.executionId === 'exe-2' ? ['Pressure watch', 'North Well'] : []);
-  const criteria = { search: 'north well', statuses: [], sort: 'newest' };
-  assert.deepEqual(views.filterOperations(rows, criteria, names).map(row => row.executionId), ['exe-2']);
+  const lookup = row => ({ names: row.executionId === 'exe-2' ? ['Pressure watch', 'North Well'] : [] });
+  const criteria = { search: 'north well', statuses: [], connectionId: '', assetId: '', configurationId: '', sort: 'newest' };
+  assert.deepEqual(views.filterOperations(rows, criteria, lookup).map(row => row.executionId), ['exe-2']);
   assert.deepEqual(views.filterOperations(rows, criteria).map(row => row.executionId), []);
+});
+
+test('a configuration filter narrows to runs of that configuration, and an asset/connection filter narrows by what the lookup resolves', () => {
+  const byConfiguration = [
+    { executionId: 'exe-2', logicInstanceId: 'cfg-1', status: 'Completed' },
+    { executionId: 'exe-3', logicInstanceId: 'cfg-2', status: 'Completed' },
+  ];
+  const criteria = { search: '', statuses: [], connectionId: '', assetId: '', configurationId: 'cfg-1', sort: 'newest' };
+  assert.deepEqual(views.filterOperations(byConfiguration, criteria).map(row => row.executionId), ['exe-2']);
+
+  const byAsset = [
+    { executionId: 'exe-a', assetId: 'well-1', status: 'Completed' },
+    { executionId: 'exe-b', assetId: null, status: 'Completed' },
+  ];
+  const lookup = row => ({ assetIds: row.executionId === 'exe-b' ? ['well-1'] : [] });
+  assert.deepEqual(
+    views.filterOperations(byAsset, { ...criteria, configurationId: '', assetId: 'well-1' }, lookup)
+      .map(row => row.executionId).sort(),
+    ['exe-a', 'exe-b'],
+  );
+
+  const byConnection = [
+    { executionId: 'exe-c', status: 'Completed' },
+    { executionId: 'exe-d', status: 'Completed' },
+  ];
+  const connectionLookup = row => ({ connectionIds: row.executionId === 'exe-c' ? ['conn-1'] : ['conn-2'] });
+  assert.deepEqual(
+    views.filterOperations(byConnection, { ...criteria, configurationId: '', connectionId: 'conn-1' }, connectionLookup)
+      .map(row => row.executionId),
+    ['exe-c'],
+  );
+
+  // Clearing every id filter (the default view) shows every run again.
+  assert.deepEqual(
+    views.filterOperations(byConfiguration, views.DEFAULT_OPERATIONS_VIEW).map(row => row.executionId).sort(),
+    ['exe-2', 'exe-3'],
+  );
 });
 
 test('a summary card shows only its kind of run, and a second click shows every kind again', () => {
@@ -206,7 +243,9 @@ test('a summary card shows only its kind of run, and a second click shows every 
   assert.deepEqual(views.toggleOnly(onlyAttention, 'attention').statuses, []);
   // Switching card replaces the kind instead of adding to it; search and sort are kept.
   const other = views.toggleOnly({ ...onlyAttention, search: 'well', sort: 'oldest' }, 'active');
-  assert.deepEqual(other, { search: 'well', sort: 'oldest', statuses: ['active'] });
+  assert.deepEqual(other, {
+    search: 'well', sort: 'oldest', statuses: ['active'], connectionId: '', assetId: '', configurationId: '',
+  });
   // Several kinds chosen in the filter is not "only one kind".
   assert.equal(views.showsOnly({ ...start, statuses: ['active', 'attention'] }, 'active'), false);
   assert.deepEqual(views.toggleOnly({ ...start, statuses: ['active', 'attention'] }, 'active').statuses, ['active']);

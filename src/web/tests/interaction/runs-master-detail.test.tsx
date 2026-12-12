@@ -41,8 +41,10 @@ it('shows the owning connection in run history and run summary when the asset is
   vi.stubGlobal('fetch', http);
   render(<OperationsPage executions={[item] as never} configuredLogic={config as never}
     assets={[]} userId="11111111-1111-4111-8111-111111111111" canReadAssets />);
-  expect(await screen.findByText('RPOC_00002 (CygNet Test)')).toBeTruthy();
-  await userEvent.setup().click(screen.getByText('RPOC_00002 (CygNet Test)'));
+  // The same label also appears as an asset-filter option, so scope to the row link.
+  const rowLink = await screen.findByRole('button', { name: /RPOC_00002 \(CygNet Test\)/ });
+  expect(rowLink).toBeTruthy();
+  await userEvent.setup().click(rowLink);
   // Both split-pane and detail sections are intentionally labeled Run details; select the link itself.
   expect(await screen.findByRole('link', { name: 'RPOC_00002 (CygNet Test)' })).toBeTruthy();
 });
