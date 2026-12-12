@@ -302,7 +302,15 @@ export function addReportedInput(
     // These records carry no verified quality, so a module reading them must accept uncertain data.
     allowUncertainQuality: true,
     requiredCapability: capability,
-    ...aliasIfTaken(ports, quantity, capability === setpointCapability ? 'Setpoint' : capability === wellTestValidCapability ? 'WellTestValid' : 'WellTest'),
+    ...aliasIfTaken(
+      ports,
+      quantity,
+      capability === setpointCapability
+        ? 'Setpoint'
+        : capability === wellTestValidCapability
+          ? 'WellTestValid'
+          : 'WellTest',
+    ),
   };
   return JSON.stringify(withInputs(manifest, [...ports, port]));
 }

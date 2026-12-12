@@ -781,7 +781,11 @@ export function InputsEditor({
   };
   const offeredDaily = offeredFor(dailyCapability);
   const reportedCapability =
-    sourceKind === 'setpoint' ? setpointCapability : sourceKind === 'wellTestValid' ? wellTestValidCapability : wellTestCapability;
+    sourceKind === 'setpoint'
+      ? setpointCapability
+      : sourceKind === 'wellTestValid'
+        ? wellTestValidCapability
+        : wellTestCapability;
   const offeredReported = (options ?? []).filter(
     (option) =>
       option.capabilityId === reportedCapability &&
