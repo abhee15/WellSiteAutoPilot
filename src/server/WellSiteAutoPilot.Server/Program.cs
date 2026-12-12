@@ -224,6 +224,8 @@ builder.Services.AddSingleton(new ScheduledReadAuthorityOptions
     ServicePrincipalUserId = builder.Configuration.GetValue<Guid?>("Scheduler:ReadAuthority:ServicePrincipalUserId")
 });
 builder.Services.AddScoped<IDelegatedAuthorityAuditWriter, WellSiteAutoPilot.Persistence.Scheduling.DelegatedAuthorityAuditWriter>();
+builder.Services.AddScoped<ISchedulerReadAuthoritySettingRepository, WellSiteAutoPilot.Persistence.Scheduling.SchedulerReadAuthoritySettingRepository>();
+builder.Services.AddScoped<SchedulerReadAuthoritySettingService>();
 builder.Services.AddScoped<IScheduledReadAuthorityProvider, ScheduledReadAuthorityProvider>();
 builder.Services.AddScoped<ScheduledShadowSchedulerService>();
 builder.Services.AddSingleton<AdapterScheduleFloorCache>();
@@ -432,6 +434,30 @@ v1.MapGet(
     .RequireAuthorization(WellSitePolicies.SecurityManage)
     .Produces<AuditEventPageResponse>(StatusCodes.Status200OK)
     .Produces(StatusCodes.Status400BadRequest)
+    .Produces(StatusCodes.Status403Forbidden);
+
+v1.MapGet(
+    "/security/scheduler-read-authority",
+    async (SchedulerReadAuthoritySettingService settings, CancellationToken cancellationToken) =>
+        ToSchedulerReadAuthorityResponse(await settings.GetStatusAsync(cancellationToken)))
+    .WithName("GetSchedulerReadAuthority")
+    .RequireAuthorization(WellSitePolicies.SecurityManage)
+    .Produces<SchedulerReadAuthorityResponse>(StatusCodes.Status200OK)
+    .Produces(StatusCodes.Status403Forbidden);
+
+v1.MapPut(
+    "/security/scheduler-read-authority",
+    async (SetSchedulerReadAuthorityRequest request, SchedulerReadAuthoritySettingService settings,
+        RequestAccessContext access, HttpContext context, CancellationToken cancellationToken) =>
+    {
+        var actor = access.CreateActor(context);
+        return ToSchedulerReadAuthorityResponse(
+            await settings.SetAsync(request.ServicePrincipalUserId, access.Subject.UserId, actor.IdentityName, cancellationToken));
+    })
+    .WithName("SetSchedulerReadAuthority")
+    .RequireAuthorization(WellSitePolicies.SecurityManage)
+    .Produces<SchedulerReadAuthorityResponse>(StatusCodes.Status200OK)
+    .Produces<WellSiteProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
     .Produces(StatusCodes.Status403Forbidden);
 
 v1.MapGet(
@@ -2519,6 +2545,15 @@ static SecurityUserResponse ToSecurityUserResponse(
     entry.User.CreatedAtUtc,
     entry.User.LastSeenAtUtc,
     entry.ActiveDirectGrantCount);
+
+static SchedulerReadAuthorityResponse ToSchedulerReadAuthorityResponse(
+    WellSiteAutoPilot.Application.Scheduling.SchedulerReadAuthorityStatus status) => new(
+    status.ServicePrincipalUserId,
+    status.ServicePrincipalIdentityName,
+    status.ServicePrincipalIsActive,
+    status.Source.ToString(),
+    status.UpdatedAtUtc,
+    status.UpdatedByUserId);
 
 static T RequireFound<T>(T? value, string code) where T : class => value ??
     throw new WellSiteAutoPilotException(code, FailureKind.NotFound, "The requested resource was not found.");
