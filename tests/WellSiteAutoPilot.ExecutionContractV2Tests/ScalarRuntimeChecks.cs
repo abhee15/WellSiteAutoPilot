@@ -60,15 +60,15 @@ internal static class ScalarRuntimeChecks
                AdapterReadRules.IsScalarCapability(AdapterReadRules.EngineeringWellTestCapability),
             "The well-test declaration must be a numeric scalar.");
 
-        Assert(foresite.AllowsCurrentRead("POLoadSP", AdapterReadRules.EngineeringSetpointCapability, SchemaId) &&
-               foresite.AllowsCurrentRead("POLoadSP", AdapterReadRules.EngineeringSetpointCapability, null),
-            "A standard setpoint element was refused assignment.");
-        Assert(!foresite.AllowsCurrentRead("POLoadSP", AdapterReadRules.EngineeringCurrentCapability, SchemaId) &&
-               !foresite.AllowsCurrentRead("IdleTime", AdapterReadRules.EngineeringSetpointCapability, null) &&
-               !cygnet.AllowsCurrentRead("POLoadSP", AdapterReadRules.EngineeringSetpointCapability, SchemaId),
-            "A setpoint was served outside its capability, element list or adapter.");
-        Assert(foresite.AllowsScalarCurrentDeclaration("POLoadSP", AdapterReadRules.EngineeringSetpointCapability, "number") &&
-               !foresite.AllowsScalarCurrentDeclaration("POLoadSP", AdapterReadRules.EngineeringSetpointCapability, "string") &&
+        Assert(foresite.AllowsCurrentRead("SetPoints:POLoadSP", AdapterReadRules.EngineeringSetpointCapability, SchemaId) &&
+               foresite.AllowsCurrentRead("SetPoints:POLoadSP", AdapterReadRules.EngineeringSetpointCapability, null),
+            "A group-qualified setpoint declaration was refused assignment.");
+        Assert(!foresite.AllowsCurrentRead("SetPoints:POLoadSP", AdapterReadRules.EngineeringCurrentCapability, SchemaId) &&
+               !foresite.AllowsCurrentRead("POLoadSP", AdapterReadRules.EngineeringSetpointCapability, null) &&
+               !cygnet.AllowsCurrentRead("SetPoints:POLoadSP", AdapterReadRules.EngineeringSetpointCapability, SchemaId),
+            "A setpoint was served outside its capability, bare of its group, or by an adapter without setpoints.");
+        Assert(foresite.AllowsScalarCurrentDeclaration("SetPoints:POLoadSP", AdapterReadRules.EngineeringSetpointCapability, "number") &&
+               !foresite.AllowsScalarCurrentDeclaration("SetPoints:POLoadSP", AdapterReadRules.EngineeringSetpointCapability, "string") &&
                AdapterReadRules.IsScalarCapability(AdapterReadRules.EngineeringSetpointCapability),
             "The setpoint declaration must be a numeric scalar.");
 

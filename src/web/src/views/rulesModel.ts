@@ -372,8 +372,21 @@ export function removeCalculation(model: RulesModel, index: number): RulesModel 
   return { ...model, calculations: model.calculations.filter((_, at) => at !== index) };
 }
 
-export function addRule(model: RulesModel, id: string): RulesModel {
-  const rule: RuleItem = { id, when: '', reason: '', outcomeCode: '', title: null, recommend: null };
+/** A starter pre-fills the shape seen most often in the sample modules, so a new rule never begins fully blank. */
+export type RuleStarterId = 'report' | 'hold' | 'setpoint' | 'catchAll';
+
+export function addRule(model: RulesModel, id: string, starter?: RuleStarterId): RulesModel {
+  const found = starter ? ruleStarters.find((item) => item.id === starter) : undefined;
+  const rule: RuleItem = found
+    ? {
+        id,
+        when: found.when,
+        reason: found.reason,
+        outcomeCode: found.outcomeCode,
+        title: null,
+        recommend: found.recommend,
+      }
+    : { id, when: '', reason: '', outcomeCode: '', title: null, recommend: null };
   return { ...model, rules: [...model.rules, rule] };
 }
 
@@ -428,6 +441,47 @@ export const blankRecommendation: RuleRecommendation = {
   deadband: null,
   increment: null,
 };
+
+interface RuleStarter {
+  id: RuleStarterId;
+  when: string;
+  reason: string;
+  outcomeCode: string;
+  recommend: RuleRecommendation | null;
+}
+
+/** The common rule shapes found across the sample modules: a plain report, a hold that blocks later action, a single
+ * setpoint change, and the catch-all last rule that most samples end with. */
+export const ruleStarters: RuleStarter[] = [
+  {
+    id: 'report',
+    when: '',
+    reason: 'Explain what this value or condition means; nothing changes.',
+    outcomeCode: 'REPORT_ONLY',
+    recommend: null,
+  },
+  {
+    id: 'hold',
+    when: '',
+    reason: 'Explain why this run must not act yet, such as missing data.',
+    outcomeCode: 'HOLD',
+    recommend: null,
+  },
+  {
+    id: 'setpoint',
+    when: '',
+    reason: 'Explain why the setpoint should change.',
+    outcomeCode: 'CHANGE_SETPOINT',
+    recommend: blankRecommendation,
+  },
+  {
+    id: 'catchAll',
+    when: 'true',
+    reason: 'No earlier rule matched; nothing changes.',
+    outcomeCode: 'NO_CHANGE',
+    recommend: null,
+  },
+];
 
 export const maxGroupMembers = 8;
 

@@ -94,7 +94,7 @@ internal static class RulesSubmissionChecks
             throw new InvalidOperationException("A well-test input must keep its capability in the reviewed package.");
         var setpoint = manifest with
         {
-            DataRequirements = [new("sp", "well", "POLoadSP", "Current", "%", null, true, null, "engineering.setpoint", "PumpFillage")]
+            DataRequirements = [new("sp", "well", "SetPoints:POLoadSP", "Current", "%", null, true, null, "engineering.setpoint", "PumpFillage")]
         };
         var setpointArtifact = await RulesPackageBuilder.BuildAsync(setpoint, definition);
         if (setpointArtifact.Package.Manifest.DataRequirements.Single().RequiredCapability != "engineering.setpoint")

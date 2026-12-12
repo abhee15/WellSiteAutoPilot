@@ -21,7 +21,7 @@
     {
       "id": "in-high-load-limit",
       "assetRole": "well",
-      "quantity": "HiLim",
+      "quantity": "SetPoints:HiLim",
       "access": "Current",
       "canonicalUnit": "lb",
       "allowUncertainQuality": true,
@@ -39,7 +39,7 @@
     {
       "id": "in-pumpoff-load",
       "assetRole": "well",
-      "quantity": "POLoadSP",
+      "quantity": "SetPoints:POLoadSP",
       "access": "Current",
       "canonicalUnit": "%",
       "allowUncertainQuality": true,
@@ -57,7 +57,7 @@
     {
       "id": "in-min-spm",
       "assetRole": "well",
-      "quantity": "VFDMinSPM",
+      "quantity": "SetPoints:VFDMinSPM",
       "access": "Current",
       "canonicalUnit": "SPM",
       "allowUncertainQuality": true,

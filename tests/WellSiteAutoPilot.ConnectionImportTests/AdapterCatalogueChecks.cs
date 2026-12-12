@@ -70,7 +70,7 @@ internal static class AdapterCatalogueChecks
             Check(derived.ResourceKind == fixedRule.ResourceKind && derived.CurrentQuantities.SetEquals(fixedRule.CurrentQuantities) &&
                 derived.ServesDailyQuantities == fixedRule.ServesDailyQuantities &&
                 Same(derived.HistoryQuantities, fixedRule.HistoryQuantities) && Same(derived.WellTestQuantities, fixedRule.WellTestQuantities) &&
-                Same(derived.SetpointQuantities, fixedRule.SetpointQuantities) &&
+                derived.ServesSetpoints == fixedRule.ServesSetpoints &&
                 (derived.StructuredCurrentReads ?? []).Select(read => read.Quantity + read.SchemaId).Order(StringComparer.Ordinal)
                     .SequenceEqual((fixedRule.StructuredCurrentReads ?? []).Select(read => read.Quantity + read.SchemaId).Order(StringComparer.Ordinal)),
                 $"The descriptor of '{adapter.Key}' implies a different read rule than the registered one.");

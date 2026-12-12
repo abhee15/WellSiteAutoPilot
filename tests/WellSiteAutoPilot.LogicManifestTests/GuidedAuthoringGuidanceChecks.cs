@@ -23,12 +23,7 @@ internal static class GuidedAuthoringGuidanceChecks
         if (readings.Select(reading => reading.Quantity).Distinct().Count() != readings.Count)
             throw new InvalidOperationException("Expected unique reading quantities in authoring guidance.");
 
-        var setpoints = GuidedAuthoringGuidance.Setpoints;
-        if (setpoints.Count == 0) throw new InvalidOperationException("Expected at least one setpoint guidance entry.");
-        if (setpoints.Select(setpoint => setpoint.ElementId).Distinct().Count() != setpoints.Count)
-            throw new InvalidOperationException("Expected unique setpoint element ids in authoring guidance.");
-
-        Console.WriteLine("Pre-authoring guidance (well type attribute and static reading/setpoint catalogues) checks passed.");
+        Console.WriteLine("Pre-authoring guidance (well type attribute and static reading catalogue) checks passed.");
     }
 
     private static void AssertEqual(string? expected, string? actual)

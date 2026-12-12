@@ -1321,9 +1321,7 @@ v1.MapGet("/guided-module-drafts/providers",
 
 v1.MapGet("/guided-module-drafts/authoring-guidance",
     () => new GuidedAuthoringGuidanceResponse(
-        GuidedAuthoringGuidance.Readings.Select(item => new GuidedReadingGuidanceResponse(item.Quantity, item.WellTypes)).ToArray(),
-        GuidedAuthoringGuidance.Setpoints.Select(item =>
-            new GuidedSetpointGuidanceResponse(item.Quantity, item.ElementId, item.Group, item.Writable, item.Provisional)).ToArray()))
+        GuidedAuthoringGuidance.Readings.Select(item => new GuidedReadingGuidanceResponse(item.Quantity, item.WellTypes)).ToArray()))
     .WithName("GetGuidedModuleAuthoringGuidance").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
     .Produces<GuidedAuthoringGuidanceResponse>();
 

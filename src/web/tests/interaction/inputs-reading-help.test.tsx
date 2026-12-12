@@ -13,7 +13,7 @@ afterEach(cleanup);
 
 describe('reading list in the inputs editor', () => {
   it('explains where the readings come from and that added ones leave the list', async () => {
-    vi.mocked(getGuidedModuleAuthoringGuidance).mockResolvedValue({ data: { readings: [], setpoints: [] } } as never);
+    vi.mocked(getGuidedModuleAuthoringGuidance).mockResolvedValue({ data: { readings: [] } } as never);
     vi.mocked(loadAdapterOperations).mockResolvedValue([
       {
         adapterKey: 'foresite',
@@ -49,7 +49,7 @@ describe('reading list in the inputs editor', () => {
   });
 });
 
-describe('pre-authoring well-type and setpoint guidance (P222/P226)', () => {
+describe('pre-authoring well-type guidance (P222/P226)', () => {
   it('flags a reading ForeSite does not publish for the chosen well type, without removing it from the list', async () => {
     vi.mocked(getGuidedModuleAuthoringGuidance).mockResolvedValue({
       data: {
@@ -57,7 +57,6 @@ describe('pre-authoring well-type and setpoint guidance (P222/P226)', () => {
           { quantity: 'PumpFillage', wellTypes: ['RRL'] },
           { quantity: 'MotorAmps', wellTypes: ['ESP'] },
         ],
-        setpoints: [],
       },
     } as never);
     vi.mocked(loadAdapterOperations).mockResolvedValue([
@@ -96,7 +95,7 @@ describe('pre-authoring well-type and setpoint guidance (P222/P226)', () => {
 
   it('does not flag a reading when no well type is expected, or a reading ForeSite does not catalogue at all', async () => {
     vi.mocked(getGuidedModuleAuthoringGuidance).mockResolvedValue({
-      data: { readings: [{ quantity: 'OtherQuantity', wellTypes: ['RRL'] }], setpoints: [] },
+      data: { readings: [{ quantity: 'OtherQuantity', wellTypes: ['RRL'] }] },
     } as never);
     vi.mocked(loadAdapterOperations).mockResolvedValue([
       {
@@ -131,46 +130,5 @@ describe('pre-authoring well-type and setpoint guidance (P222/P226)', () => {
     // PumpFillage is not in ForeSite's catalogue here (only OtherQuantity is), so it is never second-guessed.
     fireEvent.change(await screen.findByLabelText(/Expected well type/), { target: { value: 'RRL' } });
     expect(screen.getByRole('option', { name: 'PumpFillage' })).toBeTruthy();
-  });
-
-  it('annotates a setpoint reading with its group, writability and provisional status', async () => {
-    vi.mocked(getGuidedModuleAuthoringGuidance).mockResolvedValue({
-      data: {
-        readings: [],
-        setpoints: [{ quantity: 'PumpingSpeed', elementId: 'E1', group: 'SpeedControl', writable: true, provisional: true }],
-      },
-    } as never);
-    vi.mocked(loadAdapterOperations).mockResolvedValue([
-      {
-        adapterKey: 'foresite',
-        displayName: 'ForeSite',
-        description: 'ForeSite',
-        capabilities: [],
-        operations: [
-          {
-            key: 'speed',
-            displayName: 'PumpingSpeed',
-            capability: 'CurrentData',
-            capabilityId: 'engineering.setpoint',
-            quantity: 'PumpingSpeed',
-          },
-        ],
-      },
-    ] as never);
-    render(
-      <InputsEditor
-        providerKey="foresite"
-        externalSources={[]}
-        manifest={JSON.stringify({ moduleId: 'authoring.d1', version: '1.0.0', displayName: 'D1' })}
-        hints={[]}
-        onEdit={vi.fn()}
-        onHint={vi.fn()}
-      />,
-    );
-    fireEvent.change(await screen.findByLabelText('Source'), { target: { value: 'setpoint' } });
-    fireEvent.change(await screen.findByLabelText('Setpoint'), { target: { value: 'PumpingSpeed' } });
-    expect(await screen.findByText(/Group SpeedControl/)).toBeTruthy();
-    expect(screen.getByText(/Writable/)).toBeTruthy();
-    expect(screen.getByText(/Provisional: this group\/unit is not yet confirmed/)).toBeTruthy();
   });
 });

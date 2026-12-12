@@ -25,21 +25,16 @@ public sealed record GuidedProviderResponse(string AdapterKey, string DisplayNam
 public sealed record GuidedExternalSourceResponse(string Key, string DisplayName);
 
 /// <summary>
-/// Static, asset-independent guidance for the reading and setpoint pickers: ForeSite's own published knowledge of
-/// which well types report a reading, and which group a setpoint belongs to. Advisory only (P222/P226): the author
-/// has no asset yet, so nothing here is checked against a real well until configuration time.
+/// Static, asset-independent guidance for the reading picker: ForeSite's own published knowledge of which well
+/// types report a reading. Advisory only (P222/P226): the author has no asset yet, so nothing here is checked
+/// against a real well until configuration time. There is no equivalent setpoint guidance: a typed setpoint
+/// declaration (group/ordinal/element, P223/P225/P229) has no fixed catalogue to compare against pre-authoring —
+/// it is checked only against the real asset's data groups at configuration time.
 /// </summary>
-public sealed record GuidedAuthoringGuidanceResponse(IReadOnlyList<GuidedReadingGuidanceResponse> Readings,
-    IReadOnlyList<GuidedSetpointGuidanceResponse> Setpoints);
+public sealed record GuidedAuthoringGuidanceResponse(IReadOnlyList<GuidedReadingGuidanceResponse> Readings);
 
 /// <summary>A ForeSite surveillance quantity and the well types it is ever reported for.</summary>
 public sealed record GuidedReadingGuidanceResponse(string Quantity, IReadOnlyList<string> WellTypes);
-
-/// <summary>
-/// A ForeSite setpoint catalogue entry. Provisional means the group, unit or meaning is not yet confirmed against a
-/// controller: the author should expect configuration-time checking to matter more for these.
-/// </summary>
-public sealed record GuidedSetpointGuidanceResponse(string Quantity, string ElementId, string? Group, bool Writable, bool Provisional);
 
 /// <summary>A catalogue entry for a working example module. Starting one makes a new draft from it.</summary>
 public sealed record GuidedModuleSampleResponse(string Id, string Title, string Summary, string AdapterKey, string Category,
