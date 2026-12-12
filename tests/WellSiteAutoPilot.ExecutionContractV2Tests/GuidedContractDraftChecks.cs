@@ -164,6 +164,22 @@ internal static class GuidedContractDraftChecks
         Assert(GuidedInputSupport.UnsupportedReason("cygnet", "foresite", AdapterReadRules.Find("foresite"), AdapterReadRules.Find("foresite")!.ResourceKind, Input("PumpFillage")) == GuidedInputSupport.AdapterMismatch,
             "A module pinned to another adapter was not named.");
 
+        // ForeSite only ever reports PumpFillage for a rod-lift (RRL) well; an ESP asset must be flagged before run time
+        // instead of failing on every read with FORESITE_MEASUREMENT_MISSING (gap P222).
+        Assert(GuidedInputSupport.UnsupportedReason(null, "foresite", foresite, foresite.ResourceKind, Input("PumpFillage"), "RRL") is null,
+            "A reading valid for the asset's well type was rejected.");
+        Assert(GuidedInputSupport.UnsupportedReason(null, "foresite", foresite, foresite.ResourceKind, Input("PumpFillage"), "ESP") == GuidedInputSupport.WellTypeUnsupported,
+            "A reading ForeSite never reports for the asset's well type was not flagged before run time.");
+        // An asset with no known well type is never judged by this check.
+        Assert(GuidedInputSupport.UnsupportedReason(null, "foresite", foresite, foresite.ResourceKind, Input("PumpFillage"), null) is null,
+            "An asset with no known well type was rejected instead of left unjudged.");
+        // A quantity several well types serve (CasingPressure: RRL, ESP, GLift, PLift, PCP) still passes for each of them.
+        Assert(GuidedInputSupport.UnsupportedReason(null, "foresite", foresite, foresite.ResourceKind, Input("CasingPressure"), "ESP") is null,
+            "A reading valid for a different well type on the same quantity was rejected.");
+        // The well-type check only judges ForeSite: other adapters (and a quantity name they happen to share) are unaffected.
+        Assert(GuidedInputSupport.UnsupportedReason(null, "cygnet", cygnet, cygnet.ResourceKind, Input("PumpFillage"), "ESP") is null,
+            "A non-ForeSite adapter was judged against ForeSite's well-type catalogue.");
+
         // The simulator is a guided provider: a rule can read its simulated wells and be pinned to it.
         Assert(Reason(Input("CurrentSPM"), AdapterReadRules.SimulatorKey) is null &&
             Reason(Input("WaterCut"), AdapterReadRules.SimulatorKey) == GuidedInputSupport.QuantityUnregistered,

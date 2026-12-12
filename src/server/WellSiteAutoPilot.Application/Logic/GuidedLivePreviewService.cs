@@ -230,7 +230,8 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
             : input;
 
     private static string? UnsupportedReason(LogicModuleManifest manifest, PreviewSource source, AdapterReadRule? rule, LogicDataRequirement input) =>
-        GuidedInputSupport.UnsupportedReason(manifest.RequiredAdapterKey, source.Connection.AdapterKey, rule, source.Binding.ResourceKind, input);
+        GuidedInputSupport.UnsupportedReason(manifest.RequiredAdapterKey, source.Connection.AdapterKey, rule, source.Binding.ResourceKind, input,
+            source.WellType);
 
     private Task<EngineeringValue> ReadCurrentAsync(PreviewSource source, string quantity, CancellationToken cancellationToken,
         string? capability = null, string? unit = null) =>
@@ -711,15 +712,37 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         if (source is not { IsActive: true } || source.Bindings.Count != 1) throw SourceUnavailable();
         var connection = await connections.FindAsync(connectionId, cancellationToken);
         if (connection is not { IsEnabled: true }) throw SourceUnavailable();
-        return new(connection, source.Bindings[0], asset.AssetTypeId);
+        return new(connection, source.Bindings[0], asset.AssetTypeId, WellTypeAttribute(asset.AttributeValuesJson));
+    }
+
+    /// <summary>
+    /// The "wellType" attribute ForeSite import records (its own well-type abbreviation, e.g. "RRL" or "ESP"), or null
+    /// when the asset has no such attribute, it is blank, or the attributes are not well-formed JSON.
+    /// </summary>
+    private static string? WellTypeAttribute(string? attributeValuesJson)
+    {
+        if (string.IsNullOrWhiteSpace(attributeValuesJson)) return null;
+        try
+        {
+            using var document = JsonDocument.Parse(attributeValuesJson);
+            return document.RootElement.ValueKind == JsonValueKind.Object &&
+                document.RootElement.TryGetProperty("wellType", out var value) && value.ValueKind == JsonValueKind.String
+                ? value.GetString() is { Length: > 0 } text ? text : null
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     private static bool SameSource(PreviewSource initial, PreviewSource current) =>
         current.Connection.Id == initial.Connection.Id && current.Connection.Revision == initial.Connection.Revision &&
         current.Connection.AdapterKey == initial.Connection.AdapterKey && current.Binding == initial.Binding &&
-        current.AssetTypeId == initial.AssetTypeId;
+        current.AssetTypeId == initial.AssetTypeId && current.WellType == initial.WellType;
 
-    private sealed record PreviewSource(ConnectionRecord Connection, AssetConnectionBinding Binding, Guid AssetTypeId);
+    /// <summary><paramref name="WellType"/> is the ForeSite well-type abbreviation (RRL, ESP, ...) an import recorded as an attribute, or null when unknown or not a ForeSite asset.</summary>
+    private sealed record PreviewSource(ConnectionRecord Connection, AssetConnectionBinding Binding, Guid AssetTypeId, string? WellType = null);
 
     private static WellSiteAutoPilotException SourceUnavailable() => new("GUIDED_LIVE_SOURCE_UNAVAILABLE",
         FailureKind.NotFound, "An active, authorized imported asset with one source is required.");
