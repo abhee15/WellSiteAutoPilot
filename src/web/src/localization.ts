@@ -1558,8 +1558,16 @@ export const englishMessages = {
   'flow.sourceHistory': 'History over a window',
   'flow.sourceWellTest': 'Latest well test',
   'flow.wellTestReading': 'Well test value',
-  'flow.setpointReading': 'Setpoint',
   'flow.sourceSetpoint': 'Controller setpoint',
+  'flow.setpointGroup': 'Group',
+  'flow.setpointGroupHelp': 'The controller data group that holds this setpoint, for example SetPoints or GLCtlParms.',
+  'flow.setpointOrdinal': 'Ordinal (optional)',
+  'flow.setpointOrdinalHelp':
+    'Distinguishes repeated groups of the same type, for example a second VSD speed configuration. Leave empty for the default instance.',
+  'flow.setpointElement': 'Element',
+  'flow.setpointElementHelp': 'The element id within the group, for example POLoadSP.',
+  'flow.setpointUnitHelp':
+    'The unit this setpoint is stored in on the controller. Checked, along with the group and element, against the real asset before the module can be used.',
   'flow.sourceAlarm': 'Active alarms',
   'flow.reportedUnitHelp': 'Use the unit the provider reports for this value; a different unit stops the run.',
   'flow.historyReading': 'Reading',

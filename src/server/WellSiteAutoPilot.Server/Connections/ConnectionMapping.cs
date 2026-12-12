@@ -33,7 +33,8 @@ internal static class ConnectionMapping
                 workflow.OperationKeys, workflow.Steps.Select(step => new AdapterWorkflowStepResponse(
                     step.Key, step.Description, step.ProviderApi, step.Requirement, step.OnFailure)).ToArray(),
                 workflow.ContractVersion)).ToArray())).ToArray(),
-        AdapterReadRules.Find(adapter.Key)?.ServesNamedPoints == true);
+        AdapterReadRules.Find(adapter.Key)?.ServesNamedPoints == true,
+        AdapterReadRules.Find(adapter.Key)?.ServesSetpoints == true);
 
     private static AdapterOperationSchemaResponse ToSchema(AdapterOperationSchema schema) => new(schema.Id,
         schema.Fields.Select(field => new AdapterOperationFieldResponse(field.Name, field.DataType, field.Required, field.Description)).ToArray(), schema.DataType);

@@ -7,8 +7,20 @@ import type { RulesRequestInput } from './rulesDiagnosticsApi';
  */
 type Json = Record<string, unknown>;
 
-// A quantity may be qualified by its group, as in UNICO:UMINSPM.
-const identifier = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}(:[A-Za-z0-9][A-Za-z0-9._-]{0,127})?$/;
+// A quantity may be qualified by its group, as in UNICO:UMINSPM, or by a group and ordinal, as in a setpoint's
+// "Group#Ordinal:Element" (see SetpointQuantity).
+const identifier = /^[A-Za-z0-9][A-Za-z0-9._#-]{0,127}(:[A-Za-z0-9][A-Za-z0-9._-]{0,127})?$/;
+// A controller setpoint's group and element names: a letter then letters, digits or underscores (see SetpointQuantity.IsIdentifier).
+export const setpointNamePattern = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+
+/** Assembles a setpoint's wire-form quantity ("Group:Element" or "Group#Ordinal:Element"); see SetpointQuantity. */
+export function setpointQuantity(group: string, ordinal: string, elementId: string): string | null {
+  if (!setpointNamePattern.test(group) || !setpointNamePattern.test(elementId)) return null;
+  if (ordinal === '') return `${group}:${elementId}`;
+  if (!/^(0|[1-9][0-9]*)$/.test(ordinal)) return null;
+  return `${group}#${ordinal}:${elementId}`;
+}
+
 // Scalar current readings are served under this registered capability; see AdapterOperationDescriptor.
 const scalarCurrentCapability = 'engineering.current';
 /** A provider's own production-day field, read as the latest finished day; see AdapterReadRules. */
@@ -39,7 +51,6 @@ export function sourceOptionsFrom(adapters: readonly AdapterOperationsResponse[]
         (operation.capabilityId !== scalarCurrentCapability &&
           operation.capabilityId !== dailyCapability &&
           operation.capabilityId !== wellTestCapability &&
-          operation.capabilityId !== setpointCapability &&
           operation.capabilityId !== alarmCapability) ||
         operation.structuredSchemaId != null ||
         !operation.quantity

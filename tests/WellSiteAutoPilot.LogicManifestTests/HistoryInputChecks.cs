@@ -42,7 +42,7 @@ internal static class HistoryInputChecks
         });
         LogicModuleManifestValidator.Validate(manifest with
         {
-            DataRequirements = [input with { Access = "Current", WindowMinutes = null, Aggregation = null, RequiredCapability = "engineering.setpoint", MaximumAgeSeconds = null }]
+            DataRequirements = [input with { Access = "Current", WindowMinutes = null, Aggregation = null, Quantity = "SetPoints:PumpFillage", RequiredCapability = "engineering.setpoint", MaximumAgeSeconds = null }]
         });
 
         var foreSite = AdapterReadRules.Find("foresite")!;
@@ -109,7 +109,7 @@ internal static class HistoryInputChecks
         {
             LogicModuleManifestValidator.Validate(manifest with
             {
-                DataRequirements = [input with { Access = "Current", WindowMinutes = null, Aggregation = null, RequiredCapability = "engineering.setpoint", MaximumAgeSeconds = 900 }]
+                DataRequirements = [input with { Access = "Current", WindowMinutes = null, Aggregation = null, Quantity = "SetPoints:PumpFillage", RequiredCapability = "engineering.setpoint", MaximumAgeSeconds = 900 }]
             });
             throw new InvalidOperationException("A setpoint input declared a maximum age it cannot honour.");
         }
@@ -117,6 +117,32 @@ internal static class HistoryInputChecks
         foreach (var bad in new[] { "UNICO:", ":UMINSPM", "A:B:C" })
             try { LogicModuleManifestValidator.Validate(manifest with { DataRequirements = [input with { Access = "Current", WindowMinutes = null, Aggregation = null, Quantity = bad }] }); throw new InvalidOperationException("A malformed quantity was accepted: " + bad); }
             catch (WellSiteAutoPilotException) { }
+
+        // A setpoint declaration has no fixed catalogue: its quantity must be "Group:Element" or "Group#Ordinal:Element",
+        // and it must state the unit it expects, since there is no catalogue unit to fall back on.
+        LogicModuleManifestValidator.Validate(manifest with
+        {
+            DataRequirements = [input with { Access = "Current", WindowMinutes = null, Aggregation = null, Quantity = "VSD_SPEED_CFG_2#2:Sec4ScaSpd", RequiredCapability = "engineering.setpoint", MaximumAgeSeconds = null }]
+        });
+        foreach (var bad in new[] { "PumpFillage", "SetPoints:", ":Element", "SetPoints#01:Element", "1Group:Element" })
+            try
+            {
+                LogicModuleManifestValidator.Validate(manifest with
+                {
+                    DataRequirements = [input with { Access = "Current", WindowMinutes = null, Aggregation = null, Quantity = bad, RequiredCapability = "engineering.setpoint", MaximumAgeSeconds = null }]
+                });
+                throw new InvalidOperationException("A malformed setpoint quantity was accepted: " + bad);
+            }
+            catch (WellSiteAutoPilotException failure) when (failure.Code == "MODULE_DATA_SETPOINT_QUANTITY_INVALID") { }
+        try
+        {
+            LogicModuleManifestValidator.Validate(manifest with
+            {
+                DataRequirements = [input with { Access = "Current", WindowMinutes = null, Aggregation = null, Quantity = "SetPoints:PumpFillage", CanonicalUnit = null, RequiredCapability = "engineering.setpoint", MaximumAgeSeconds = null }]
+            });
+            throw new InvalidOperationException("A setpoint input without a declared unit was accepted.");
+        }
+        catch (WellSiteAutoPilotException failure) when (failure.Code == "MODULE_DATA_SETPOINT_UNIT_REQUIRED") { }
 
         Reject(Window(samples) with { Truncated = true }, "EXECUTION_INPUT_HISTORY_TRUNCATED");
         Reject(Window([.. samples, Sample(1, 4, "Good") with { Unit = "psi" }]), "EXECUTION_INPUT_UNIT_MISMATCH");

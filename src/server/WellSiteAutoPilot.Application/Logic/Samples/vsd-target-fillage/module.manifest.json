@@ -102,7 +102,7 @@
     {
       "id": "in-min-spm",
       "assetRole": "well",
-      "quantity": "VFDMinSPM",
+      "quantity": "SetPoints:VFDMinSPM",
       "access": "Current",
       "canonicalUnit": "SPM",
       "allowUncertainQuality": true,
@@ -120,7 +120,7 @@
     {
       "id": "in-max-spm",
       "assetRole": "well",
-      "quantity": "VFDMaxSPM",
+      "quantity": "SetPoints:VFDMaxSPM",
       "access": "Current",
       "canonicalUnit": "SPM",
       "allowUncertainQuality": true,
@@ -138,7 +138,7 @@
     {
       "id": "in-target-fillage",
       "assetRole": "well",
-      "quantity": "IdealPF",
+      "quantity": "SetPoints:IdealPF",
       "access": "Current",
       "canonicalUnit": "%",
       "allowUncertainQuality": true,

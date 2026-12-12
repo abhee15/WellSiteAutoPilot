@@ -18,11 +18,10 @@ internal static class ForeSiteReference
         AdapterReferenceExamples.Current("101", quantity, "unit-stated-by-test", ForeSiteLatestWellTestValue.Source, "Uncertain", ForeSiteLatestWellTestValue.TimestampKind) with
         { ProviderReference = "GET WellTests/GetLatestWellTestData/{wellId}; field " + quantity + " of the latest reported test, with the unit WellTests/Get/{wellId} states for it. Timestamp: SampleDate." };
 
-    public static AdapterOperationDocumentation Setpoint(string quantity) =>
-        AdapterReferenceExamples.Current("101", quantity, "unit-stated-by-controller", ForeSiteSetpointValue.Source, "Uncertain", ForeSiteSetpointValue.TimestampKind) with
-        { ProviderReference = (ForeSiteSetpointContract.Find(quantity)?.Group is { } group
-            ? "GET Surveillance/Well/AllSavedSetPointParams?scanOption=0; Value of element " + ForeSiteSetpointContract.Find(quantity)!.ElementId + " in group " + group
-            : "GET Surveillance/Well/SetPointsParams?dgType=SetPoints&scanOption=0; Value of element " + quantity) + ", with its UnitKey. Timestamp: read time." };
+    public static AdapterOperationDocumentation Setpoint() =>
+        AdapterReferenceExamples.Current("101", ForeSiteSetpointOperations.ExampleQuantity, "unit-stated-by-controller", ForeSiteSetpointValue.Source, "Uncertain", ForeSiteSetpointValue.TimestampKind) with
+        { ProviderReference = "GET Surveillance/Well/SetPointsParams?dgType={group}&strOrdinal={ordinal|empty}&scanOption=0; value of the declared " +
+            "element in the declared group (and ordinal, if any), with its UnitKey. Timestamp: read time." };
 
     public static AdapterOperationDocumentation AlarmCount() =>
         AdapterReferenceExamples.Current("101", ForeSiteAlarmContract.CountQuantity, ForeSiteAlarmContract.CountUnit, ForeSiteAlarmCountValue.Source, "Uncertain", ForeSiteAlarmCountValue.TimestampKind) with

@@ -18,31 +18,39 @@ public sealed class ForeSiteSetpointWriter(ForeSiteSession session)
 
     private const int MaximumSourceBytes = 1048576;
     private const string SuccessStatus = "success";
-    private const string PrimaryGroup = "SetPoints";
+
+    // The elements of ForeSite's "Basic SetPoints Configuration" group this adapter can write. A full typed, per-asset
+    // write declaration (any group/ordinal/element, as reads now support) is an open question the research doc leaves for
+    // later; this keeps the previously-supported write surface, with its group now explicit rather than hardcoded.
+    private static readonly (string Element, string? Unit)[] WritableElements =
+    [
+        ("POLoadSP", null), ("POPosSP", null), ("PODeadBand", null), ("HiHiLim", null),
+        ("HiLim", null), ("LoLim", null), ("LoLoLim", null), ("MinLdSpan", null),
+        ("VFDMinSPM", "spm"), ("VFDMaxSPM", "spm"), ("IdealPF", "%"), ("MinPFA", null)
+    ];
 
     /// <summary>One command per writable setpoint of the primary group.</summary>
-    public static IReadOnlyList<AdapterCommandDefinition> Commands { get; } = Array.AsReadOnly([.. ForeSiteSetpointContract.Catalogue
-        .Where(entry => entry.Writable && entry.Group is null)
-        .Select(entry => new AdapterCommandDefinition(
-            CommandPrefix + entry.ElementId, "Set " + entry.ElementId,
-            $"Sends a new value for the controller setpoint {entry.ElementId} through ForeSite. ForeSite's own status is the only answer; the value is not read back.",
-            entry.Quantity, entry.Unit, AdapterCommandValueKind.Number, [], AdapterCommandVerification.AcknowledgementOnly,
+    public static IReadOnlyList<AdapterCommandDefinition> Commands { get; } = Array.AsReadOnly([.. WritableElements
+        .Select(item => new AdapterCommandDefinition(
+            CommandPrefix + item.Element, "Set " + item.Element,
+            $"Sends a new value for the controller setpoint {item.Element} through ForeSite. ForeSite's own status is the only answer; the value is not read back.",
+            "SetPoints:" + item.Element, item.Unit, AdapterCommandValueKind.Number, [], AdapterCommandVerification.AcknowledgementOnly,
             null, 0, 0, 60, 120))]);
 
-    public static string? ElementOf(string command) =>
-        command.StartsWith(CommandPrefix, StringComparison.OrdinalIgnoreCase) &&
-        Commands.FirstOrDefault(item => string.Equals(item.Name, command, StringComparison.OrdinalIgnoreCase)) is { } found
-            ? found.Name[CommandPrefix.Length..]
-            : null;
+    public static AdapterCommandDefinition? CommandOf(string command) =>
+        Commands.FirstOrDefault(item => string.Equals(item.Name, command, StringComparison.OrdinalIgnoreCase));
 
     public async Task<GatewayCommandResponse> SendAsync(GatewayCommandRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (!long.TryParse(request.ExternalId, NumberStyles.None, CultureInfo.InvariantCulture, out var wellId) || wellId < 1)
             throw new ForeSiteMeasurementException("FORESITE_WELL_ID_INVALID");
-        var element = ElementOf(request.Command) ?? throw new ForeSiteMeasurementException("FORESITE_COMMAND_UNKNOWN");
+        var definition = CommandOf(request.Command) ?? throw new ForeSiteMeasurementException("FORESITE_COMMAND_UNKNOWN");
+        if (!SetpointQuantity.TryParse(definition.Quantity, out var quantity) || quantity is null)
+            throw new ForeSiteMeasurementException("FORESITE_COMMAND_UNKNOWN");
+        var element = quantity.ElementId;
 
-        var group = await ReadGroupAsync(wellId, cancellationToken);
+        var group = await ReadGroupAsync(wellId, quantity.Group, cancellationToken);
         if (group is null || !string.Equals(Text(group, "ErrorMessage"), SuccessStatus, StringComparison.OrdinalIgnoreCase))
             return Rejected("FORESITE_SETPOINT_GROUP_UNAVAILABLE");
         if (group["IsWritable"]?.GetValueKind() == JsonValueKind.False) return Rejected("FORESITE_SETPOINT_READ_ONLY");
@@ -92,7 +100,7 @@ public sealed class ForeSiteSetpointWriter(ForeSiteSession session)
         return text;
     }
 
-    private async Task<JsonObject?> ReadGroupAsync(long wellId, CancellationToken cancellationToken)
+    private async Task<JsonObject?> ReadGroupAsync(long wellId, string group, CancellationToken cancellationToken)
     {
         using var response = await session.GetAsync(
             $"Surveillance/Well/AllSetPointParams?WellId={wellId.ToString(CultureInfo.InvariantCulture)}&scanOption=0",
@@ -104,7 +112,7 @@ public sealed class ForeSiteSetpointWriter(ForeSiteSession session)
         {
             var groups = JsonNode.Parse(await response.Content.ReadAsStringAsync(cancellationToken), documentOptions: new() { MaxDepth = 16 }) as JsonArray;
             return groups?.OfType<JsonObject>().FirstOrDefault(item =>
-                string.Equals(Text(item, "DataGroupType"), PrimaryGroup, StringComparison.Ordinal));
+                string.Equals(Text(item, "DataGroupType"), group, StringComparison.Ordinal));
         }
         catch (JsonException) { throw new ForeSiteMeasurementException("FORESITE_SETPOINT_BODY_INVALID"); }
     }

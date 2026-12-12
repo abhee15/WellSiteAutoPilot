@@ -50,6 +50,7 @@ import {
   historyCapability,
   rulesInputOf,
   setpointCapability,
+  setpointQuantity,
   alarmCapability,
   wellTestCapability,
   blankContractManifest,
@@ -110,6 +111,62 @@ function PointFields({
         helper={t('flow.pointUnitHelp')}
         value={unit}
         maxLength={32}
+        onChange={(event) => onUnit(event.target.value)}
+      />
+    </>
+  );
+}
+
+/** A controller setpoint, typed directly: there is no catalogue to pick from, so the module author names the data
+ * group, an optional ordinal distinguishing repeated groups, the element within it, and the unit it is stored in. */
+function SetpointFields({
+  group,
+  ordinal,
+  elementId,
+  unit,
+  onGroup,
+  onOrdinal,
+  onElement,
+  onUnit,
+}: {
+  group: string;
+  ordinal: string;
+  elementId: string;
+  unit: string;
+  onGroup: (group: string) => void;
+  onOrdinal: (ordinal: string) => void;
+  onElement: (elementId: string) => void;
+  onUnit: (unit: string) => void;
+}) {
+  return (
+    <>
+      <TextField
+        label={t('flow.setpointGroup')}
+        helper={t('flow.setpointGroupHelp')}
+        value={group}
+        maxLength={64}
+        onChange={(event) => onGroup(event.target.value.trim())}
+      />
+      <NumberField
+        label={t('flow.setpointOrdinal')}
+        helper={t('flow.setpointOrdinalHelp')}
+        min={0}
+        step={1}
+        value={ordinal}
+        onChange={(event) => onOrdinal(event.target.value)}
+      />
+      <TextField
+        label={t('flow.setpointElement')}
+        helper={t('flow.setpointElementHelp')}
+        value={elementId}
+        maxLength={64}
+        onChange={(event) => onElement(event.target.value.trim())}
+      />
+      <TextField
+        label={t('flow.dailyUnit')}
+        helper={t('flow.setpointUnitHelp')}
+        value={unit}
+        maxLength={64}
         onChange={(event) => onUnit(event.target.value)}
       />
     </>
@@ -742,6 +799,7 @@ export function InputsEditor({
 }) {
   const [options, setOptions] = useState<SourceOption[] | null>(null);
   const [namedPoints, setNamedPoints] = useState(false);
+  const [setpoints, setSetpoints] = useState(false);
   const [pointName, setPointName] = useState('');
   const [pointUnit, setPointUnit] = useState('');
   const [sourceKind, setSourceKind] = useState('');
@@ -750,6 +808,10 @@ export function InputsEditor({
   const [dailyChoice, setDailyChoice] = useState('');
   const [reportedQuantity, setReportedQuantity] = useState('');
   const [reportedUnit, setReportedUnit] = useState('');
+  const [setpointGroup, setSetpointGroup] = useState('');
+  const [setpointOrdinal, setSetpointOrdinal] = useState('');
+  const [setpointElement, setSetpointElement] = useState('');
+  const [setpointUnit, setSetpointUnit] = useState('');
   const [historyQuantity, setHistoryQuantity] = useState('');
   const [historyWindow, setHistoryWindow] = useState(String(defaultWindowMinutes));
   const [historyAggregation, setHistoryAggregation] = useState<HistoryAggregation>('average');
@@ -776,12 +838,13 @@ export function InputsEditor({
     setPointName(name);
   };
   const offeredDaily = offeredFor(dailyCapability);
-  const reportedCapability = sourceKind === 'setpoint' ? setpointCapability : wellTestCapability;
+  // Setpoints have no catalogue to offer: the author names the group, ordinal and element directly (see SetpointQuantity).
   const offeredReported = (options ?? []).filter(
     (option) =>
-      option.capabilityId === reportedCapability &&
-      !inputs.some((input) => input.quantity === option.quantity && input.requiredCapability === reportedCapability),
+      option.capabilityId === wellTestCapability &&
+      !inputs.some((input) => input.quantity === option.quantity && input.requiredCapability === wellTestCapability),
   );
+  const enteredSetpointQuantity = setpointQuantity(setpointGroup, setpointOrdinal, setpointElement);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -790,6 +853,7 @@ export function InputsEditor({
         if (controller.signal.aborted) return;
         const own = adapters.filter((adapter) => adapter.adapterKey?.toLowerCase() === providerKey.toLowerCase());
         setNamedPoints(own.some((adapter) => adapter.servesNamedPoints));
+        setSetpoints(own.some((adapter) => adapter.servesSetpoints));
         setOptions(sourceOptionsFrom(own));
       })
       .catch(() => {
@@ -875,7 +939,7 @@ export function InputsEditor({
           })}
         </ul>
       )}
-      {options !== null && options.length === 0 && !namedPoints ? (
+      {options !== null && options.length === 0 && !namedPoints && !setpoints ? (
         <Notice tone="info" announce={false}>
           {t('flow.noInputsOffered')}
         </Notice>
@@ -889,6 +953,10 @@ export function InputsEditor({
               setSourceKind(event.target.value);
               setPointName('');
               setPointUnit('');
+              setSetpointGroup('');
+              setSetpointOrdinal('');
+              setSetpointElement('');
+              setSetpointUnit('');
             }}
           >
             <option value="">{t('flow.chooseSource')}</option>
@@ -972,20 +1040,20 @@ export function InputsEditor({
               <option value={otherField}>{t('flow.otherField')}</option>
             </SelectField>
           )}
-          {(sourceKind === 'wellTest' || sourceKind === 'setpoint') && (
+          {sourceKind === 'wellTest' && (
             <form
               className="authoring-flow-reported"
               onSubmit={(event) => {
                 event.preventDefault();
                 if (!reportedQuantity || !reportedUnit.trim()) return;
-                onEdit(addReportedInput(manifest, reportedCapability, reportedQuantity, reportedUnit));
+                onEdit(addReportedInput(manifest, wellTestCapability, reportedQuantity, reportedUnit));
                 setReportedQuantity('');
                 setReportedUnit('');
                 setSourceKind('');
               }}
             >
               <SelectField
-                label={t(sourceKind === 'setpoint' ? 'flow.setpointReading' : 'flow.wellTestReading')}
+                label={t('flow.wellTestReading')}
                 value={reportedQuantity}
                 onChange={(event) => {
                   setReportedQuantity(event.target.value);
@@ -1007,6 +1075,37 @@ export function InputsEditor({
                 onChange={(event) => setReportedUnit(event.target.value)}
               />
               <ActionButton type="submit" label={t('flow.add')} disabled={!reportedQuantity || !reportedUnit.trim()} />
+            </form>
+          )}
+          {sourceKind === 'setpoint' && (
+            <form
+              className="authoring-flow-reported"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!enteredSetpointQuantity || !setpointUnit.trim()) return;
+                onEdit(addReportedInput(manifest, setpointCapability, enteredSetpointQuantity, setpointUnit));
+                setSetpointGroup('');
+                setSetpointOrdinal('');
+                setSetpointElement('');
+                setSetpointUnit('');
+                setSourceKind('');
+              }}
+            >
+              <SetpointFields
+                group={setpointGroup}
+                ordinal={setpointOrdinal}
+                elementId={setpointElement}
+                unit={setpointUnit}
+                onGroup={setSetpointGroup}
+                onOrdinal={setSetpointOrdinal}
+                onElement={setSetpointElement}
+                onUnit={setSetpointUnit}
+              />
+              <ActionButton
+                type="submit"
+                label={t('flow.add')}
+                disabled={!enteredSetpointQuantity || !setpointUnit.trim()}
+              />
             </form>
           )}
           {sourceKind === 'history' && (

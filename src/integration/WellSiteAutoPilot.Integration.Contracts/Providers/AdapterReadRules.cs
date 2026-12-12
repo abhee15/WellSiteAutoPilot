@@ -13,7 +13,7 @@ public sealed record AdapterReadRule(
     bool ServesDailyQuantities = false,
     IReadOnlySet<string>? HistoryQuantities = null,
     IReadOnlySet<string>? WellTestQuantities = null,
-    IReadOnlySet<string>? SetpointQuantities = null,
+    bool ServesSetpoints = false,
     bool ServesAlarmCounts = false,
     bool ServesNamedPoints = false)
 {
@@ -47,7 +47,7 @@ public sealed record AdapterReadRule(
             ServesDailyQuantities: reads.Any(operation => operation.CapabilityId == AdapterReadRules.EngineeringDailyCapability),
             HistoryQuantities: Quantities(AdapterReadRules.EngineeringHistoryCapability),
             WellTestQuantities: Quantities(AdapterReadRules.EngineeringWellTestCapability),
-            SetpointQuantities: Quantities(AdapterReadRules.EngineeringSetpointCapability),
+            ServesSetpoints: reads.Any(operation => operation.CapabilityId == AdapterReadRules.EngineeringSetpointCapability),
             ServesAlarmCounts: reads.Any(operation => operation.CapabilityId == AdapterReadRules.EngineeringAlarmCapability));
     }
 
@@ -84,8 +84,7 @@ public sealed record AdapterReadRule(
 
     /// <summary>True when this adapter serves this controller setpoint's configured value; a controller may serve more elements than listed.</summary>
     public bool ServesSetpoint(string? quantity, string? requiredCapability) =>
-        requiredCapability == AdapterReadRules.EngineeringSetpointCapability && quantity is not null &&
-        SetpointQuantities?.Contains(quantity) == true;
+        ServesSetpoints && requiredCapability == AdapterReadRules.EngineeringSetpointCapability && SetpointQuantity.IsValid(quantity);
 
     /// <summary>True when a current read of this quantity, with this capability and schema, is one the adapter serves.</summary>
     public bool AllowsCurrentRead(string? quantity, string? requiredCapability, string? schemaId) =>
@@ -169,7 +168,7 @@ public static class AdapterReadRules
             [new StructuredCurrentRead(ForeSiteSurfaceCard.Quantity, StructuredCurrentCapability, ForeSiteSurfaceCard.SchemaId)],
             ServesDailyQuantities: true, HistoryQuantities: ForeSiteSurveillanceCatalogue.Quantities,
             WellTestQuantities: new HashSet<string>(ForeSiteLatestWellTestContract.QuantityFields, StringComparer.Ordinal),
-            SetpointQuantities: new HashSet<string>(ForeSiteSetpointContract.Quantities, StringComparer.Ordinal),
+            ServesSetpoints: true,
             ServesAlarmCounts: true),
         new(CygNetKey, CygNetResourceKind, CygNetQuantities, HistoryQuantities: CygNetQuantities, ServesNamedPoints: true),
         new(SimulatorKey, SimulatorResourceKind, SimulatorQuantities)
