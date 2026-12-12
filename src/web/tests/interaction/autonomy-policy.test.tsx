@@ -14,11 +14,16 @@ const stored = {
 };
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-/** A policy server: GET answers the stored policy (404 when none), PUT stores what it is given. */
-function server(initial: Record<string, unknown> | null) {
+/** A policy server: GET answers the stored policy (404 when none), PUT stores what it is given. The kill-switch
+ * endpoint answers Autonomous as enabled for the deployment unless a test says otherwise. */
+function server(initial: Record<string, unknown> | null, autonomousControlEnabled = true) {
   const state = { value: initial };
   const puts: Array<Record<string, unknown>> = [];
   const http = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === '/api/v1/control/kill-switch') {
+      return new Response(JSON.stringify({ engaged: false, changedBy: null, changedAtUtc: null, reason: null,
+        autonomousControlEnabled }));
+    }
     expect(url).toBe(`/api/v1/control/policies/${id}`);
     if (init?.method === 'PUT') {
       const body = JSON.parse(String(init.body)) as Record<string, unknown>;

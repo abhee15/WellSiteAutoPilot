@@ -14,7 +14,7 @@ import { AutonomyPolicyPanel } from './AutonomyPolicyPanel';
 import { orderedRevisions } from './configuredLogicViews';
 import { ConfiguredLogicRevisionOverview } from './ConfiguredLogicRevisionOverview';
 import { ConfiguredLogicSchedulePanel } from './ConfiguredLogicSchedulePanel';
-import { readConfiguration, setupResponse, SetupApiError } from './configuredLogicSetup';
+import { readConfiguration, setupManifest, setupResponse, SetupApiError } from './configuredLogicSetup';
 import type { VerifiedConfiguration } from './configuredLogicSetup';
 import { PanelLoading } from '../components/LoadingIndicator';
 import { CloseButton } from '../components/CloseButton';
@@ -100,6 +100,10 @@ export function ConfiguredLogicWorkspace({ selectedId, canManage, userId, canReq
   const overviewModuleId = modules.find(module => module.moduleId === overviewRevision?.moduleId &&
     module.version === overviewRevision?.moduleVersion)?.id;
   const selected = ordered.find(r => r.id === revisionId) ?? active ?? ordered[0];
+  // Nothing an autonomy policy could authorize when the module declares no commands at all.
+  const selectedModule = modules.find(m => m.moduleId === selected?.moduleId && m.version === selected?.moduleVersion);
+  const selectedManifest = selectedModule ? setupManifest(selectedModule) : null;
+  const selectedDeclaresCommands = selectedManifest ? (selectedManifest.commandRequirements ?? []).length > 0 : true;
   const waiting = ordered.filter(r => r.id !== detail?.activeRevisionId && (r.status === 'Draft' || r.status === 'Validated'));
   const earlier = ordered.filter(r => r.id !== detail?.activeRevisionId && !waiting.includes(r));
   const activeAssetCount = new Set(active?.assetBindings?.map(binding => binding.assetId) ?? []).size;
@@ -330,7 +334,7 @@ export function ConfiguredLogicWorkspace({ selectedId, canManage, userId, canReq
             <ConfiguredRevisionDetails revision={selected} assets={assets} owners={owners} />
           </section>
           {canReadControl && selected.mode !== 'Shadow' && <AutonomyPolicyPanel key={detail.id} configuredLogicId={detail.id}
-            canManage={canManageControl} disabled={mutationBlocked} />}
+            canManage={canManageControl} disabled={mutationBlocked} declaresCommands={selectedDeclaresCommands} />}
         </>}
         {editor}
       </div>

@@ -12,7 +12,8 @@ const id = (n: number) => `77777777-7777-4777-8777-${String(n).padStart(12, '0')
 const manifest = { moduleId: 'sample.complex', version: '1.0.0', executionProfile: 'Shadow',
   assetRequirements: [{ role: 'well', minimumCount: 1, maximumCount: 2, requiredAssetTypeKey: 'well' }],
   parameterSchema: { type: 'object', properties: { nested: { type: 'object' }, sequence: { type: 'array' } } },
-  dataRequirements: [{ id: 'fillage', assetRole: 'well', quantity: 'PumpFillage' }, { id: 'calc', assetRole: 'well', quantity: 'CalculatedValue' }] };
+  dataRequirements: [{ id: 'fillage', assetRole: 'well', quantity: 'PumpFillage' }, { id: 'calc', assetRole: 'well', quantity: 'CalculatedValue' }],
+  commandRequirements: [{ command: 'SET_CHOKE' }] };
 const parametersJson = '{"nested":{"limits":[30,40],"strategy":{"enabled":true}},"sequence":[[1,2],[3,4]]}';
 const revision = { id: id(3), revisionNumber: 3, mode: 'Shadow' as ConfiguredLogicRevisionResponse['mode'], status: 'Active' as const,
   moduleId: 'sample.complex', moduleVersion: '1.0.0', moduleManifestJson: JSON.stringify(manifest), parametersJson,
