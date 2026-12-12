@@ -159,6 +159,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         var source = await ReadContextAsync(subject, assetId, cancellationToken);
         var matchesAsset = await MatchesAssetAsync(manifest, source, subject, cancellationToken);
         var rule = await ReadRuleAsync(source, cancellationToken);
+        Task<IReadOnlyCollection<int>?>? applicableQuantityIds = null;
         var results = new List<GuidedInputCompatibility>(manifest.DataRequirements.Count);
         foreach (var input in manifest.DataRequirements)
         {
@@ -170,6 +171,13 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
                 results.Add(new(input.Id, input.Quantity, "External", external.ExternalSource));
             else if (UnsupportedReason(manifest, source, rule, input) is { } reason)
                 results.Add(new(input.Id, input.Quantity, "Unsupported", reason));
+            // ForeSite's live per-well applicability read may rule a catalogued surveillance quantity out beyond
+            // well type alone (device type also matters). Only the name-independent "nothing applicable" case
+            // gates here: the provider WellQuantity enum ID-to-name map is unverified, so no specific quantity's
+            // ID may be checked yet. See docs/implementation/foresite-native-applicability.md.
+            else if (IsForeSiteSurveillanceInput(source, input) && GuidedInputSupport.NoApplicableQuantitiesReported(
+                await (applicableQuantityIds ??= ReadApplicableQuantityIdsAsync(source, cancellationToken))))
+                results.Add(new(input.Id, input.Quantity, "Unsupported", GuidedInputSupport.NoApplicableQuantities));
             else
             {
                 await RequireCurrentDraftSourceAsync(draftId, expectedRevision, assetId, subject, source, cancellationToken);
@@ -179,6 +187,34 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
 
         await RequireCurrentDraftSourceAsync(draftId, expectedRevision, assetId, subject, source, cancellationToken);
         return results;
+    }
+
+    private static bool IsForeSiteSurveillanceInput(PreviewSource source, LogicDataRequirement input) =>
+        string.Equals(source.Connection.AdapterKey, AdapterReadRules.ForeSiteKey, StringComparison.OrdinalIgnoreCase) &&
+        input.Access is "Current" or "History" && ForeSiteSurveillanceCatalogue.Find(input.Quantity) is not null;
+
+    /// <summary>
+    /// One live applicability read per asset, shared across every input checked for it this call. A failed or
+    /// unsupported read answers "unknown" (null), never "nothing applicable": only a successful empty response
+    /// is name-independent, structural proof that no surveillance quantity applies to this well.
+    /// </summary>
+    private async Task<IReadOnlyCollection<int>?> ReadApplicableQuantityIdsAsync(PreviewSource source, CancellationToken cancellationToken)
+    {
+        var operation = (await adapters.ListAsync(cancellationToken))
+            .SingleOrDefault(item => item.Key == source.Connection.AdapterKey)?.ReadOperations()
+            .SingleOrDefault(item => item.Key == ForeSiteApplicableQuantitiesContract.OperationKey &&
+                item.ContractVersion == ForeSiteApplicableQuantitiesContract.Version && item.ResourceKind == source.Binding.ResourceKind);
+        if (operation is null) return null;
+        try
+        {
+            var result = await history.ReadApplicableQuantitiesAsync(source.Connection, operation, source.Binding.ExternalId, cancellationToken);
+            return result is { } applicable && applicable.AssetExternalId == source.Binding.ExternalId ? applicable.QuantityIds : null;
+        }
+        catch (WellSiteAutoPilotException exception) when (exception.Kind is FailureKind.Validation or
+            FailureKind.DependencyUnavailable or FailureKind.DependencyTimeout)
+        {
+            return null;
+        }
     }
 
     private async Task<GuidedInputCompatibility> CheckCurrentInputAsync(PreviewSource source, LogicDataRequirement input,

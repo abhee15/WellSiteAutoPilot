@@ -24,6 +24,25 @@
 
 The method is **not wired into the hosted module read path or advertised as an executable catalog operation**. This is intentional: a false `CurrentPumpFillage -> ID` assumption could incorrectly deny a valid measurement or authorize an inapplicable one. The existing current-value reader and allowlist remain unchanged.
 
+## Gap P224 — live availability wired as a structural gate
+
+`ForeSiteApplicableQuantitiesReader` registers the previously-unwired read as adapter operation `surveillance.applicable-quantities`
+(resource kind `foresite.well`), using the same registered-read path as the other ForeSite readers. `GuidedLivePreviewService
+.CheckCompatibilityAsync` now calls it once per asset, lazily and only for ForeSite connections whose input is a catalogued
+current/history surveillance quantity (`ForeSiteSurveillanceCatalogue`), and combines **both** signals the gap asked about:
+
+- The static well-type table (P222, unchanged) remains the fast authoring-time prefilter with no asset selected yet.
+- The live per-well call is the per-asset compatibility check once an asset is chosen. Because the enum ID-to-name map below is
+  still unverified, only the name-independent fact the response can prove safely — **the set of applicable quantities came back
+  empty** — gates an input, with reason code `GUIDED_LIVE_NO_APPLICABLE_QUANTITIES`. A non-empty set proves nothing about any
+  specific quantity and is treated as "unknown"; so is a failed or absent read (`FailureKind.Validation`,
+  `DependencyUnavailable`, `DependencyTimeout` are swallowed to "unknown", never to "nothing applicable").
+
+**Explicitly still blocked:** per-quantity attribution (e.g. "this well's live response rules out `PumpFillage` specifically," which
+would let gating respond to device type as well as well type) requires the verified `WellQuantity` enum ID-to-name map called out
+below. That verification is unchanged by this slice and remains a live-ForeSite/vendor-access prerequisite, in the same category as
+gaps P171/P225 — it was not guessed or reverse-engineered here.
+
 ## Next prerequisite gates before runtime integration
 
 - Verify exact `WellQuantity` enum ID to provider quantity name mappings against the ForeSite interface/source or a controlled live system, including well/device-specific availability (e.g. RPOC vs AEBEAM).

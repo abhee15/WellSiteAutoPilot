@@ -19,4 +19,11 @@ public interface IGuidedHistoryGateway
 
     Task<ForeSiteSurveillanceReport> ReadSurveillanceAsync(ConnectionRecord connection, string externalId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Live per-asset ForeSite applicability discovery (AvailableQuantities). Returns null when the connection's
+    /// adapter does not register this read, so callers must not treat null as "nothing applicable".
+    /// </summary>
+    Task<ForeSiteApplicableQuantitiesResult?> ReadApplicableQuantitiesAsync(ConnectionRecord connection,
+        AdapterOperationDescriptor operation, string externalId, CancellationToken cancellationToken = default);
 }

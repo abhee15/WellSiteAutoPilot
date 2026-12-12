@@ -23,6 +23,22 @@ public static class GuidedInputSupport
     /// </summary>
     public const string WellTypeUnsupported = "GUIDED_LIVE_WELL_TYPE_UNSUPPORTED";
 
+    /// <summary>
+    /// ForeSite's live per-well applicability check (Surveillance/AvailableQuantities) reported no applicable
+    /// quantities at all for this well. The provider WellQuantity enum map is unverified, so this well-type
+    /// filter alone cannot say which named quantity is affected; an empty set means none of them are.
+    /// </summary>
+    public const string NoApplicableQuantities = "GUIDED_LIVE_NO_APPLICABLE_QUANTITIES";
+
+    /// <summary>
+    /// True when ForeSite's live per-well applicability read came back with zero native quantity IDs, which
+    /// structurally rules out every current-surveillance quantity for that well regardless of its name (the
+    /// provider WellQuantity enum ID-to-name map is unverified, so only this name-independent, "nothing at all"
+    /// case may gate an individual input; see docs/implementation/foresite-native-applicability.md).
+    /// </summary>
+    public static bool NoApplicableQuantitiesReported(IReadOnlyCollection<int>? applicableQuantityIds) =>
+        applicableQuantityIds is { Count: 0 };
+
     /// <summary>Null when the input can be checked on this connection; otherwise the reason code.</summary>
     public static string? UnsupportedReason(string? requiredAdapterKey, string adapterKey, AdapterReadRule? rule, string resourceKind,
         LogicDataRequirement input, string? wellType = null)

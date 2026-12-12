@@ -143,6 +143,26 @@ public sealed class GatewayAdapterClient(HttpClient client, IConfiguration confi
         ReadRegisteredAsync<AdapterPointCatalogRequest, AdapterPointCatalogResult>(connection, operation, read.AssetExternalId, read,
             "GUIDED_POINT_CATALOG_RESPONSE_INVALID", cancellationToken);
 
+    public async Task<ForeSiteApplicableQuantitiesResult?> ReadApplicableQuantitiesAsync(ConnectionRecord connection,
+        AdapterOperationDescriptor operation, string externalId, CancellationToken cancellationToken = default)
+    {
+        using var request = Authorized(HttpMethod.Post, $"{Base}/{Uri.EscapeDataString(connection.AdapterKey)}/reads/{Uri.EscapeDataString(operation.Key)}");
+        request.Content = JsonContent.Create(new AdapterReadInvocation<ForeSiteApplicableQuantitiesRequest>(connection.Id, connection.Revision,
+            connection.Settings.ToDictionary(item => item.Key, item => (string?)item.Value, StringComparer.Ordinal),
+            operation.ResourceKind!, externalId, operation.ContractVersion, new(externalId)));
+        using var response = await SendAsync(request, cancellationToken, allowNotFound: true);
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        try
+        {
+            return await response.Content.ReadFromJsonAsync<ForeSiteApplicableQuantitiesResult>(cancellationToken)
+                ?? throw ReadFailure("GUIDED_APPLICABLE_QUANTITIES_RESPONSE_INVALID");
+        }
+        catch (JsonException)
+        {
+            throw ReadFailure("GUIDED_APPLICABLE_QUANTITIES_RESPONSE_INVALID");
+        }
+    }
+
     public async Task<ForeSiteSurveillanceReport> ReadSurveillanceAsync(ConnectionRecord connection, string externalId,
         CancellationToken cancellationToken = default)
     {
