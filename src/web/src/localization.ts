@@ -1558,6 +1558,9 @@ export const englishMessages = {
   'flow.sourceHistory': 'History over a window',
   'flow.sourceWellTest': 'Latest well test',
   'flow.wellTestReading': 'Well test value',
+  'flow.sourceWellTestValid': 'Latest valid well test',
+  'flow.wellTestValidReading':
+    'Well test value (from the latest test ForeSite rates allocatable or representative)',
   'flow.setpointReading': 'Setpoint',
   'flow.sourceSetpoint': 'Controller setpoint',
   'flow.sourceAlarm': 'Active alarms',

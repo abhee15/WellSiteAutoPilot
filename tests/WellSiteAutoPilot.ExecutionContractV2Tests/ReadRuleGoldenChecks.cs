@@ -11,13 +11,14 @@ namespace WellSiteAutoPilot.ExecutionContractV2Tests;
 /// </summary>
 internal static class ReadRuleGoldenChecks
 {
-    private const string ForeSiteFingerprint = "02C7A5725A92ACEE";
-    private const string SimulatorFingerprint = "4D452AE61B352DE5";
+    private const string ForeSiteFingerprint = "935B32013EE46FC5";
+    private const string SimulatorFingerprint = "4F50EEA839485B99";
 
     private static readonly string?[] Capabilities =
     [
         null, AdapterReadRules.EngineeringCurrentCapability, AdapterReadRules.EngineeringDailyCapability,
-        AdapterReadRules.EngineeringWellTestCapability, AdapterReadRules.EngineeringSetpointCapability,
+        AdapterReadRules.EngineeringWellTestCapability, AdapterReadRules.EngineeringWellTestValidCapability,
+        AdapterReadRules.EngineeringSetpointCapability,
         AdapterReadRules.EngineeringHistoryCapability, AdapterReadRules.EngineeringAlarmCapability,
         AdapterReadRules.StructuredCurrentCapability, "unknown.capability"
     ];
@@ -55,6 +56,7 @@ internal static class ReadRuleGoldenChecks
                 .Append(rule.AllowsHistoryRead(quantity) ? 'H' : '-')
                 .Append(rule.ServesDaily(quantity, AdapterReadRules.EngineeringDailyCapability) ? 'D' : '-')
                 .Append(rule.ServesWellTest(quantity, AdapterReadRules.EngineeringWellTestCapability) ? 'W' : '-')
+                .Append(rule.ServesWellTestValid(quantity, AdapterReadRules.EngineeringWellTestValidCapability) ? 'V' : '-')
                 .Append(rule.ServesSetpoint(quantity, AdapterReadRules.EngineeringSetpointCapability) ? 'S' : '-')
                 .Append(rule.ServesAlarmCount(quantity, AdapterReadRules.EngineeringAlarmCapability) ? 'A' : '-');
             foreach (var capability in Capabilities)
