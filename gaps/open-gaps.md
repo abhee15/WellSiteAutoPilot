@@ -1,6 +1,6 @@
 # Open gaps
 
-**Open now: 34** (High 12, Medium 19, Low 3). Last updated 2026-12-11.
+**Open now: 32** (High 10, Medium 19, Low 3). Last updated 2026-12-11.
 
 ## How this list works
 
@@ -11,7 +11,7 @@
 - Severity: H blocks the task or loses work, M causes confusion or rework, L polish.
 - The test log, `manual-test-2026-12-07.md`, is the as-found record and is not edited. Status lives here.
 
-## Waiting for a decision (22)
+## Waiting for a decision (20)
 
 | # | Ref | Sev | Gap |
 |---|---|---|---|
@@ -30,33 +30,31 @@
 | 13 | P224 | M | The adapter can already ask ForeSite which readings exist on a well, but nothing in the product calls it, and the name-to-id mapping needs checking. Live checks across well and device types show well type alone does not decide availability; the device type matters too. Needed: decide whether availability comes from this call, from well type, or both. |
 | 14 | P225 | H | The adapter reads every well's setpoints from a data group named `SetPoints`, but the name depends on the controller: wells on a WFordKS controller (ESP, GInj, GLift, NF in the test set) use `GLCtlParms` instead, and the PCP well has none and is not writable, so the fixed name asks for a group that does not exist there. Needed: take the group type from the well's own data-group list, and carry it with the setpoint so reads and writes use it. |
 | 15 | P226 | M | A module is written before any asset exists, so the author cannot see what is available. The existing asset-compatibility live preview is late and per input, and the reading and setpoint pickers do not use it. Combines P222 to P225. Needed: the author declares what the module needs (a reading name; a setpoint's element id, data group and whether it must be writable) with no asset, and configuration checks that against the chosen asset's real readings and data groups before the first run. |
-| 16 | P227 | H | The latest well test shows only seven fixed fields, but well tests live in ForeSite's own well test table (about 140 fields), and which columns apply depends on the well type (confirmed live: 10 to 26 applicable fields per well type) and how ForeSite is configured. Only the latest test is offered, with no latest-valid choice and no date range. Needed: offer the fields that apply to the well's type, and decide latest versus latest-valid test, whether a date range is needed, and how fields are declared without an asset. |
-| 17 | P229 | H | Setpoint choices cannot be a fixed list: they belong to a data group, which depends on the controller (device id, data group type and an ordinal in CygNet terms). The author should type the data group name, then a setpoint (data group element) and its unit, the same shape for ForeSite and CygNet; the CygNet adapter today has no data-group or DDS support at all. Needed: the typed setpoint declaration, which fields are required, and whether to build the CygNet DDS read before the ForeSite changes. |
-| 18 | P230 | H | Well test input needs a "which test" choice (Latest, or Latest valid well test), and maybe a test kind, before picking from the full field set (extends P227). ForeSite's own definition of "valid" is not one rule; it differs by read, well type and tuning status, so the screen must be explicit about the rule it uses. Needed: the selector wording, whether a test kind is offered, the validity rule, and the empty-result behavior. |
-| 19 | P231 | H | A copy of an approved module that the author renames through "Create new version" keeps the same module id, so it is still grouped with the original on the Modules page rather than becoming its own module. Reproduced live by API: a renamed new version groups under the original module id, with the old version shown disabled alongside it. Needed: decide between a separate "Copy as new module" action and blocking the rename on a version bump, and the name of the new action. |
-| 20 | P232 | M | The canned samples sit in a section below the author's module list rather than their own tab, even though a sample is a starter kit, not a module. Tester has decided the tab is named "Templates" and shown only to users with authoring access. Remaining: confirm "Templates", and that the page tab bar shows for author-only users (it must, or they cannot reach it). |
-| 21 | P233 | H | There is no way to download an in-progress draft as .NET or Python code, and no test proves the app and the console build the same module the same way (nothing runs the whole app path end to end, nothing for "Create new version", and nothing cross-checks the two paths land in the same catalogue state). Needed: which download form (package, code, or both), whether Python is offered, and which tests come first. |
-| 22 | P234 | H | A draft submitted for review has no way back to In progress: no withdraw, return or reject action exists in the API or the UI, and the server does not even lock the draft on submit, so an author can keep editing an already-submitted draft while only the stage label goes stale. Needed: an author "Withdraw from review", a reviewer "Return for changes" with a reason, and a decision on whether an edit made during review should auto-withdraw it. |
+| 16 | P229 | H | Setpoint choices cannot be a fixed list: they belong to a data group, which depends on the controller (device id, data group type and an ordinal in CygNet terms). The author should type the data group name, then a setpoint (data group element) and its unit, the same shape for ForeSite and CygNet; the CygNet adapter today has no data-group or DDS support at all. Needed: the typed setpoint declaration, which fields are required, and whether to build the CygNet DDS read before the ForeSite changes. |
+| 17 | P231 | H | A copy of an approved module that the author renames through "Create new version" keeps the same module id, so it is still grouped with the original on the Modules page rather than becoming its own module. Reproduced live by API: a renamed new version groups under the original module id, with the old version shown disabled alongside it. Needed: decide between a separate "Copy as new module" action and blocking the rename on a version bump, and the name of the new action. |
+| 18 | P232 | M | The canned samples sit in a section below the author's module list rather than their own tab, even though a sample is a starter kit, not a module. Tester has decided the tab is named "Templates" and shown only to users with authoring access. Remaining: confirm "Templates", and that the page tab bar shows for author-only users (it must, or they cannot reach it). |
+| 19 | P233 | H | There is no way to download an in-progress draft as .NET or Python code, and no test proves the app and the console build the same module the same way (nothing runs the whole app path end to end, nothing for "Create new version", and nothing cross-checks the two paths land in the same catalogue state). Needed: which download form (package, code, or both), whether Python is offered, and which tests come first. |
+| 20 | P234 | H | A draft submitted for review has no way back to In progress: no withdraw, return or reject action exists in the API or the UI, and the server does not even lock the draft on submit, so an author can keep editing an already-submitted draft while only the stage label goes stale. Needed: an author "Withdraw from review", a reviewer "Return for changes" with a reason, and a decision on whether an edit made during review should auto-withdraw it. |
 
 ## Needs the ForeSite team or live access (7)
 
 | # | Ref | Sev | Gap |
 |---|---|---|---|
-| 23 | P171 | H | Configured setpoint reads fail on this well (`GETSPDATA` and "Invalid transaction for data group SetPoints"), so every `setpoint.*` operation is unusable. Reproduced 2026-12-09 on USDCFSEAPPTS004: ForeSite itself answers "Failed to execute UIS command GETSPDATA on well 12646 (UNIT05.UIS::AEPOC_00001)", so the unit does not serve setpoints. The reader now reports that message (done, #830). The ForeSite team must say how a setpoint-capable well is configured. |
-| 24 | P188 | M | "Decide at most once per day" is scoped to one configuration, revision and asset, so it does not coordinate several modules on one asset. |
-| 25 | P189 | M | A skipped once-per-day rule shows only as a guard step in the run trace, and a borderline first reading can use up the rule. |
-| 26 | P190 | M | The once-per-day window resets at 00:00 UTC and is not configurable. A cooldown or "only if the value changes" would fit better. |
-| 27 | P191 | L | The once-per-day label does not say what is skipped, and repeat Shadow runs behave differently from the first. |
-| 28 | P192 | M | Several modules can target the same setpoint on one asset and nothing detects or arbitrates the conflict. |
-| 29 | P193 | L | A clean-test database was not clean (an old connection row), and the AppHost ignored a `Database__ConnectionString` override. |
+| 21 | P171 | H | Configured setpoint reads fail on this well (`GETSPDATA` and "Invalid transaction for data group SetPoints"), so every `setpoint.*` operation is unusable. Reproduced 2026-12-09 on USDCFSEAPPTS004: ForeSite itself answers "Failed to execute UIS command GETSPDATA on well 12646 (UNIT05.UIS::AEPOC_00001)", so the unit does not serve setpoints. The reader now reports that message (done, #830). The ForeSite team must say how a setpoint-capable well is configured. |
+| 22 | P188 | M | "Decide at most once per day" is scoped to one configuration, revision and asset, so it does not coordinate several modules on one asset. |
+| 23 | P189 | M | A skipped once-per-day rule shows only as a guard step in the run trace, and a borderline first reading can use up the rule. |
+| 24 | P190 | M | The once-per-day window resets at 00:00 UTC and is not configurable. A cooldown or "only if the value changes" would fit better. |
+| 25 | P191 | L | The once-per-day label does not say what is skipped, and repeat Shadow runs behave differently from the first. |
+| 26 | P192 | M | Several modules can target the same setpoint on one asset and nothing detects or arbitrates the conflict. |
+| 27 | P193 | L | A clean-test database was not clean (an old connection row), and the AppHost ignored a `Database__ConnectionString` override. |
 
 ## Parked for the ForeSite proof of concept (3)
 
 | # | Ref | Sev | Gap |
 |---|---|---|---|
-| 30 | P170 | H | ForeSite had no write path. Done: the setpoint writer (#810). Left: a live end-to-end write, blocked by a 401 on the test server, and modules must declare a command to use Autonomous. |
-| 31 | P172 | M | Reading names disagree with ForeSite (`PumpFillage` against `CurrentPumpFillage`). Renaming touches the contract, samples and golden hashes. |
-| 32 | P174, P175 | H | The setpoint list is a fixed catalogue in our contract, but ForeSite's setpoint data groups are configured per controller (device type) and each group lists its own elements. The user cannot pick a group and a setpoint that exist on their well, and the rule Setpoint field is free text. Decided direction (`adapter-research\setpoint-data-groups.md`): the author types group, ordinal, element and unit, the same for ForeSite and CygNet modules, and the compatibility check validates them on each asset. Proof of concept is waiting on a working ForeSite login (the handshake now answers 401) and a well that serves setpoints. |
+| 28 | P170 | H | ForeSite had no write path. Done: the setpoint writer (#810). Left: a live end-to-end write, blocked by a 401 on the test server, and modules must declare a command to use Autonomous. |
+| 29 | P172 | M | Reading names disagree with ForeSite (`PumpFillage` against `CurrentPumpFillage`). Renaming touches the contract, samples and golden hashes. |
+| 30 | P174, P175 | H | The setpoint list is a fixed catalogue in our contract, but ForeSite's setpoint data groups are configured per controller (device type) and each group lists its own elements. The user cannot pick a group and a setpoint that exist on their well, and the rule Setpoint field is free text. Decided direction (`adapter-research\setpoint-data-groups.md`): the author types group, ordinal, element and unit, the same for ForeSite and CygNet modules, and the compatibility check validates them on each asset. Proof of concept is waiting on a working ForeSite login (the handshake now answers 401) and a well that serves setpoints. |
 
 ## Found in live testing (2)
 
@@ -64,8 +62,8 @@ Found 2026-12-09 against the running Trunk instance (ForeSite - USDCFSEAPPTS004,
 
 | # | Ref | Sev | Gap |
 |---|---|---|---|
-| 33 | live | L | Import preview on ForeSite - USDCFORSQLTS004 times out at 60 s and 100 s. The host is slow (root page 16 s against 1.5 s for USDCFSEAPPTS004). Needs the ForeSite team. |
-| 34 | live | M | On both ForeSite wells `PumpFillage`, `CasingPressure`, `TubingPressure`, `PumpIntakePressure`, `MotorAmps`, `LoadFactor`, `DailyMaximumLoad` and `StrokesToday` return no value (`FORESITE_MEASUREMENT_MISSING`); only `CurrentSPM`, `AverageSPM`, `RunTimeToday` and `CardArea` are returned. ForeSite's own snapshot confirms it: its fields `CurrentPumpFillage`, `AveragePumpFillage`, `CasingPressure` and `TubingPressure` are empty on these wells (the two wells share one simulated source). Needs the ForeSite team to confirm what these wells publish. Related to #28. |
+| 31 | live | L | Import preview on ForeSite - USDCFORSQLTS004 times out at 60 s and 100 s. The host is slow (root page 16 s against 1.5 s for USDCFSEAPPTS004). Needs the ForeSite team. |
+| 32 | live | M | On both ForeSite wells `PumpFillage`, `CasingPressure`, `TubingPressure`, `PumpIntakePressure`, `MotorAmps`, `LoadFactor`, `DailyMaximumLoad` and `StrokesToday` return no value (`FORESITE_MEASUREMENT_MISSING`); only `CurrentSPM`, `AverageSPM`, `RunTimeToday` and `CardArea` are returned. ForeSite's own snapshot confirms it: its fields `CurrentPumpFillage`, `AveragePumpFillage`, `CasingPressure` and `TubingPressure` are empty on these wells (the two wells share one simulated source). Needs the ForeSite team to confirm what these wells publish. Related to #26. |
 
 ## Completed
 
@@ -104,3 +102,5 @@ Found 2026-12-09 against the running Trunk instance (ForeSite - USDCFSEAPPTS004,
 | P222 | Readings are now filtered by the asset's imported well type before run time: an incompatible reading is rejected at authoring/configuration time with a new `GUIDED_LIVE_WELL_TYPE_UNSUPPORTED` reason, instead of only failing at run time with `FORESITE_MEASUREMENT_MISSING` | #845 |
 | P214 | The Autonomy policy panel hides itself for modules that declare no commands, and collapses to a short explanatory note when the deployment-wide Autonomous kill switch is off; the full interactive panel is unchanged otherwise | #846 |
 | P219 | The Runs list now offers Connection/Asset/Configuration filter dropdowns with removable chips, matching the Configurations page's filter pattern | #847 |
+| P227 | The latest well test's fixed 7-field contract now exposes about 103 numeric fields (rates, pressures, temperatures, and ESP/rod-pump/gas-lift/plunger cycle and tuning fields), matching the research finding that applicability is emergent from which fields a given test populates, not a fixed per-well-type table | #848 |
+| P230 | A new "Latest valid well test" input source implements ForeSite's base validity rule (allocatable/representative test, on/after the well's production start, type WellTest); the tuning-status overlay, test-kind filter, date range and live-preview support are explicitly deferred follow-ups | #848 |
