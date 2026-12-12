@@ -11,8 +11,8 @@ namespace WellSiteAutoPilot.ExecutionContractV2Tests;
 /// </summary>
 internal static class ReadRuleGoldenChecks
 {
-    private const string ForeSiteFingerprint = "86ED61ED3D2B4B07";
-    private const string SimulatorFingerprint = "39D718F199A0C97D";
+    private const string ForeSiteFingerprint = "A767C57C32CA067C";
+    private const string SimulatorFingerprint = "11522BEA8F9FBBBC";
 
     private static readonly string?[] Capabilities =
     [
