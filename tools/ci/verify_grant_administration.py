@@ -697,7 +697,19 @@ compatible, = request("POST", compatibility_url, OTHER, live_body)["inputs"]
 assert compatible["status"] == "Satisfied" and compatible["inputId"] == "fillage", compatible
 assert compatible["quantity"] == "PumpFillage" and not compatible.get("reasonCode"), compatible
 assert not {"value", "externalId", "settings", "source"}.intersection(compatible), compatible
-missing, = request("POST", compatibility_url, OTHER, dict(live_body, assetId=alpha2["id"]))["inputs"]
+# ForeSite never reports PumpFillage for an ESP well (alpha2): the asset's well type rules it out before run time,
+# surfaced as Unsupported/GUIDED_LIVE_WELL_TYPE_UNSUPPORTED rather than the simulator's generic missing-field failure.
+unsupported, = request("POST", compatibility_url, OTHER, dict(live_body, assetId=alpha2["id"]))["inputs"]
+assert unsupported["status"] == "Unsupported" and unsupported["reasonCode"] == "GUIDED_LIVE_WELL_TYPE_UNSUPPORTED", unsupported
+
+# A reading that IS valid for the asset's well type but that the provider simply does not report still surfaces as a
+# genuine run-time Missing: CurrentSPM is RRL-only (alpha is RRL) and the simulator's well 101 fixture omits it.
+spm_manifest = dict(guided_manifest, moduleId="ci.live-spm-" + uuid.uuid4().hex,
+    assetRequirements=[dict(guided_manifest["assetRequirements"][0], requiredAssetTypeKey=None)],
+    dataRequirements=[dict(guided_manifest["dataRequirements"][0], id="spm", quantity="CurrentSPM", canonicalUnit="SPM")])
+spm_draft = request("POST", "/guided-module-drafts", OTHER, dict(guided_content, manifestJson=json.dumps(spm_manifest)))
+spm_compatibility_url = "/guided-module-drafts/" + spm_draft["id"] + "/asset-compatibility"
+missing, = request("POST", spm_compatibility_url, OTHER, live_body)["inputs"]
 assert missing["status"] == "Missing" and missing["reasonCode"] == "FORESITE_MEASUREMENT_MISSING", missing
 
 history_url = "/guided-module-drafts/" + live_draft["id"] + "/history-preview"
