@@ -9,14 +9,15 @@ internal static partial class ReadOnlyInvocationChecks
 {
     private static readonly HashSet<string> ProviderReads = new(StringComparer.Ordinal)
     {
-        "GetAlarmsForPoints", "GetAmbientDomain", "GetAssociatedService", "GetFacilityTagList", "GetHistoricalEntriesReverse",
+        "GetAlarmsForPoints", "GetAmbientDomain", "GetAssociatedService", "GetDataGroupTransactions", "GetDeviceIdListFromFacilityId",
+        "GetDeviceProperties", "GetFacilityTagList", "GetHistoricalEntriesReverse",
         "GetPointTagList", "GetPointValueRecord", "GetServiceList", "ReadFacilityRecords", "ReadPointRecord", "ReadPointRecords",
     };
 
     // Framework or in-project members whose names look like provider verbs.
     private static readonly HashSet<string> Benign = new(StringComparer.Ordinal)
     {
-        "GetOrAdd", "GetType", "GetValueOrDefault", "GetValue", "GetValues", "GetCurrentAsync", "Add", "AddRange", "CreateInstance", "TryAdd", "StartsWith", "EndsWith", "GetSubKeyNames", "OpenSubKey", "OpenBaseKey",
+        "GetOrAdd", "GetType", "GetValueOrDefault", "GetValue", "GetValues", "GetCurrentAsync", "Add", "AddDays", "AddRange", "CreateInstance", "TryAdd", "StartsWith", "EndsWith", "GetSubKeyNames", "OpenSubKey", "OpenBaseKey",
     };
 
     private static readonly Regex Verb = VerbPattern();

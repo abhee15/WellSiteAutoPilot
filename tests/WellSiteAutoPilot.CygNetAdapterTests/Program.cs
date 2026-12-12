@@ -23,6 +23,7 @@ await SimulatedHistoryChecks.RunAsync();
 UnitChecks.Run();
 await ReadBudgetChecks.RunAsync();
 ReadOnlyInvocationChecks.Run();
+await CygNetSetpointChecks.RunAsync();
 const string Account = @"CORP\svc-wsa";
 var clock = new FixedClock(new DateTimeOffset(2026, 3, 1, 12, 0, 0, TimeSpan.Zero));
 var sim = new StubCygNetClient(clock);
@@ -51,8 +52,14 @@ Expect(foreSiteRule.AllowsCurrentRead("PumpFillage", null, null) &&
     "ForeSite serves its catalogued scalar reads and the one structured card read");
 Expect(cygNetRule.AllowsHistoryRead("PumpFillage") && cygNetRule.AllowsHistoryRead("RodLoad") && !cygNetRule.AllowsHistoryRead("Nope-1") &&
     cygNetRule.AllowsHistoryRead("RRLPFILAVG") &&
-    !cygNetRule.CurrentValuesOnly && !cygNetRule.ServesDailyQuantities && !cygNetRule.ServesSetpoints,
-    "CygNet serves history for its scalar quantities only, with no daily, setpoint or well-test reads");
+    !cygNetRule.CurrentValuesOnly && !cygNetRule.ServesDailyQuantities && cygNetRule.ServesSetpoints,
+    "CygNet serves history for its scalar quantities and setpoint reads, with no daily or well-test reads");
+Expect(cygNetRule.AllowsCurrentRead("SetPoints:POLoadSP", "engineering.setpoint", null) &&
+    cygNetRule.AllowsScalarCurrentDeclaration("SetPoints#1:Sec4ScaSpd", "engineering.setpoint", "number") &&
+    !cygNetRule.AllowsScalarCurrentDeclaration("SetPoints#1:Sec4ScaSpd", "engineering.setpoint", "string") &&
+    !cygNetRule.AllowsCurrentRead("Not Valid", "engineering.setpoint", null) &&
+    !AdapterReadRules.Find("simulator")!.AllowsCurrentRead("SetPoints:POLoadSP", "engineering.setpoint", null),
+    "CygNet serves the same generic Group:Element / Group#Ordinal:Element setpoint declaration ForeSite serves");
 Expect(cygNetRule.CurrentQuantities.SetEquals(AdapterReadRules.CygNetQuantities) && cygNetRule.CurrentQuantities.Count == 12,
     "CygNet serves its own vocabulary, which no longer grows when ForeSite's catalogue does");
 Expect(cygNetRule.AllowsCurrentRead("RRLPFILAVG", null, null) && cygNetRule.AllowsCurrentRead("RRLPFILAVG", "engineering.current", "wsa.number/v1") &&

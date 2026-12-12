@@ -190,7 +190,8 @@ public static class AdapterReadRules
             WellTestQuantities: new HashSet<string>(ForeSiteLatestWellTestContract.QuantityFields, StringComparer.Ordinal),
             ServesSetpoints: true,
             ServesAlarmCounts: true),
-        new(CygNetKey, CygNetResourceKind, CygNetQuantities, HistoryQuantities: CygNetQuantities, ServesNamedPoints: true),
+        new(CygNetKey, CygNetResourceKind, CygNetQuantities, HistoryQuantities: CygNetQuantities, ServesNamedPoints: true,
+            ServesSetpoints: true),
         new(SimulatorKey, SimulatorResourceKind, SimulatorQuantities)
     ];
 
