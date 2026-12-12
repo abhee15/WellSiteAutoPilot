@@ -14,6 +14,7 @@ import {
 import type {
   AutonomyLimitDraft, AutonomyPolicy, AutonomyPolicyDraft, AutonomyPolicyErrorKind, PolicyIssue,
 } from './autonomyPolicy';
+import { fetchKillSwitch } from './controlKillSwitch';
 import './autonomyPolicy.css';
 import { useUnsavedChangesGuard } from '../navigationGuard';
 
@@ -22,6 +23,10 @@ type Props = {
   /** control.manage: may change the policy. Everyone who can read recommendations sees it. */
   canManage: boolean;
   disabled?: boolean;
+  /** False when the configured logic's module declares no commands at all: there is nothing a policy could
+   * authorize, so the panel renders nothing rather than a dead control. Defaults to true (unknown modules keep
+   * today's behaviour) so a manifest that cannot be read never hides a policy that might matter. */
+  declaresCommands?: boolean;
 };
 
 /** The message for an issue; row issues name the row so the person can find it. */
@@ -34,7 +39,7 @@ export function policyIssueMessage(issue: PolicyIssue): string {
  * What a configured logic is allowed to command on its own: which commands, within which bounds, how often. A
  * configuration without a policy may command nothing. Saving replaces the policy as a whole.
  */
-export function AutonomyPolicyPanel({ configuredLogicId, canManage, disabled = false }: Props) {
+export function AutonomyPolicyPanel({ configuredLogicId, canManage, disabled = false, declaresCommands = true }: Props) {
   const [policy, setPolicy] = useState<AutonomyPolicy | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<AutonomyPolicyErrorKind | null>(null);
@@ -43,8 +48,11 @@ export function AutonomyPolicyPanel({ configuredLogicId, canManage, disabled = f
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<AutonomyPolicyErrorKind | null>(null);
   const [saved, setSaved] = useState(false);
+  // Optimistic until known off: an unconfirmed deployment state should not collapse the panel to the "off" note.
+  const [autonomousOn, setAutonomousOn] = useState(true);
   const refreshRef = useRef<AbortController | null>(null);
   const saveRef = useRef<AbortController | null>(null);
+  const killSwitchRef = useRef<AbortController | null>(null);
   // The open editor only counts as unsaved when it differs from the stored policy it was opened from.
   const markSaved = useUnsavedChangesGuard(draft !== null && JSON.stringify(draft) !== JSON.stringify(draftFromPolicy(policy)));
 
@@ -76,6 +84,28 @@ export function AutonomyPolicyPanel({ configuredLogicId, canManage, disabled = f
   }, [refresh]);
   // Not while editing: a change signal must not replace what the person is typing; they see the result on save.
   useChangeRefresh(['control'], () => { if (!draft) void refresh(); });
+
+  // Whether Autonomous is enabled for this deployment at all, so a policy that cannot act yet is shown collapsed
+  // rather than as a fully-interactive control. The module may declare no commands at all; skip the fetch then.
+  const refreshAutonomousOn = useCallback(async () => {
+    killSwitchRef.current?.abort();
+    const controller = new AbortController();
+    killSwitchRef.current = controller;
+    try {
+      const next = await fetchKillSwitch(controller.signal);
+      if (controller.signal.aborted) return;
+      setAutonomousOn(next.autonomousControlEnabled);
+    } catch {
+      // Fail open: an unconfirmed deployment state should not hide the full policy behind the collapsed note.
+      if (!controller.signal.aborted) setAutonomousOn(true);
+    }
+  }, []);
+  useEffect(() => {
+    if (!declaresCommands) return;
+    void refreshAutonomousOn();
+    return () => killSwitchRef.current?.abort();
+  }, [refreshAutonomousOn, declaresCommands]);
+  useChangeRefresh(['control'], () => { if (declaresCommands) void refreshAutonomousOn(); });
 
   const errors: Record<AutonomyPolicyErrorKind, string> = {
     invalid: t('autonomyPolicy.invalid'),
@@ -133,6 +163,9 @@ export function AutonomyPolicyPanel({ configuredLogicId, canManage, disabled = f
     }
   };
 
+  // Nothing an autonomy policy could authorize when the module declares no commands at all.
+  if (!declaresCommands) return null;
+
   if (!loaded) {
     return (
       <section className="panel autonomy-policy" aria-label={t('autonomyPolicy.heading')}>
@@ -143,6 +176,16 @@ export function AutonomyPolicyPanel({ configuredLogicId, canManage, disabled = f
   }
 
   const blocked = disabled || saving;
+  // Autonomous is off for this deployment and nothing is being edited: show a collapsed note instead of a
+  // fully-interactive panel that cannot presently do anything.
+  if (!autonomousOn && !draft) {
+    return (
+      <section className="panel autonomy-policy" aria-label={t('autonomyPolicy.heading')}>
+        <div className="panel-header"><h4>{t('autonomyPolicy.heading')}</h4></div>
+        <Notice announce={false}>{t('autonomyPolicy.deploymentOff')}</Notice>
+      </section>
+    );
+  }
   return (
     <section className="panel autonomy-policy" aria-label={t('autonomyPolicy.heading')}>
       <div className="panel-header">

@@ -1193,6 +1193,8 @@ export const englishMessages = {
   'controlActions.unavailable': 'Unconfirmed commands could not be loaded. Try again.',
   'controlActions.invalidResponse': 'The server answered in an unexpected way. The command is not confirmed.',
   'autonomyPolicy.heading': 'Autonomy policy',
+  'autonomyPolicy.deploymentOff':
+    'Autonomous execution is currently disabled for this deployment. This policy will take effect if it is enabled.',
   'autonomyPolicy.loading': 'Loading the autonomy policy…',
   'autonomyPolicy.enabled': 'Enabled',
   'autonomyPolicy.off': 'Off',
