@@ -4,7 +4,10 @@
  */
 
 import type {
-  ExecutionMode, ExecutionProfile, ExecutionTriggerKind, LogicModuleTrustStatus,
+  ExecutionMode,
+  ExecutionProfile,
+  ExecutionTriggerKind,
+  LogicModuleTrustStatus,
 } from './api/generated/v1/types.gen';
 
 function spaced(value: string): string {
@@ -36,7 +39,7 @@ const TRUST_LABELS: Record<LogicModuleTrustStatus, string> = {
 };
 
 export function trustLabel(value?: string | null): string {
-  return value ? (TRUST_LABELS as Record<string, string | undefined>)[value] ?? spaced(value) : 'Unknown';
+  return value ? ((TRUST_LABELS as Record<string, string | undefined>)[value] ?? spaced(value)) : 'Unknown';
 }
 
 /** For places with room, such as a module's own panel, where who approved it is worth saying. */
@@ -48,7 +51,7 @@ const RUNTIME_LABELS: Record<string, string> = { DotNet: '.NET', Python: 'Python
 
 /** A runtime for display: the server's code is DotNet, people say .NET. Unknown runtimes are shown as sent. */
 export function runtimeLabel(value?: string | null): string {
-  return value ? RUNTIME_LABELS[value] ?? value : '—';
+  return value ? (RUNTIME_LABELS[value] ?? value) : '—';
 }
 
 const PROFILE_LABELS: Record<ExecutionProfile, string> = {
@@ -60,13 +63,14 @@ const PROFILE_LABELS: Record<ExecutionProfile, string> = {
 };
 
 export function profileLabel(value?: string | null): string {
-  return value ? (PROFILE_LABELS as Record<string, string | undefined>)[value] ?? spaced(value) : '—';
+  return value ? ((PROFILE_LABELS as Record<string, string | undefined>)[value] ?? spaced(value)) : '—';
 }
 
 const OUTCOME_LABELS: Record<string, string> = {
   RecommendationProduced: 'Produced a recommendation',
   GUIDED_LIVE_QUANTITY_UNREGISTERED: 'No configured connection registers this quantity',
   GUIDED_LIVE_WELL_TYPE_UNSUPPORTED: 'This asset’s well type never reports this reading',
+  GUIDED_LIVE_NO_APPLICABLE_QUANTITIES: 'ForeSite reports no surveillance readings available for this well',
   GUIDED_LIVE_ACCESS_UNSUPPORTED: 'Only current readings can be checked here',
   GUIDED_LIVE_CAPABILITY_UNSUPPORTED: 'The input’s capability is not one this connection serves',
   GUIDED_LIVE_VALUE_TYPE_UNSUPPORTED: 'The input’s value type does not match this quantity',
@@ -125,5 +129,5 @@ const TRIGGER_LABELS: Record<ExecutionTriggerKind, string> = {
 
 /** How a run began: Manual or Scheduled. The run record does not say who asked, so no person is named. */
 export function triggerLabel(value?: string | null): string {
-  return value ? (TRIGGER_LABELS as Record<string, string | undefined>)[value] ?? spaced(value) : '—';
+  return value ? ((TRIGGER_LABELS as Record<string, string | undefined>)[value] ?? spaced(value)) : '—';
 }

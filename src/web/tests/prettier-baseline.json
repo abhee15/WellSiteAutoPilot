@@ -176,6 +176,5 @@
   "views/useAssetIdentityDirectory.ts",
   "views/useLiveResource.ts",
   "views/wellSelection.ts",
-  "views/workspaceSnapshot.ts",
-  "words.ts"
+  "views/workspaceSnapshot.ts"
 ]
