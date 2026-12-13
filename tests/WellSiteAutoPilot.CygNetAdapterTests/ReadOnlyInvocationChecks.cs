@@ -9,7 +9,7 @@ internal static partial class ReadOnlyInvocationChecks
 {
     private static readonly HashSet<string> ProviderReads = new(StringComparer.Ordinal)
     {
-        "GetAlarmsForPoints", "GetAmbientDomain", "GetAssociatedService", "GetDataGroupTransactions", "GetDeviceIdListFromFacilityId",
+        "GetAlarmsForPoints", "GetAmbientDomain", "GetAssociatedService", "GetDataGroupList", "GetDataGroupTransactions", "GetDeviceIdListFromFacilityId",
         "GetDeviceProperties", "GetFacilityTagList", "GetHistoricalEntriesReverse",
         "GetPointTagList", "GetPointValueRecord", "GetServiceList", "ReadFacilityRecords", "ReadPointRecord", "ReadPointRecords",
     };

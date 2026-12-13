@@ -7,8 +7,8 @@ namespace WellSiteAutoPilot.Integration.CygNet;
 /// <summary>
 /// Reads a CygNet DDS data-group setpoint for a device: the newest stored transaction for the declared (group, ordinal),
 /// the declared element's value in it, and its unit from the device's own template. Never polls the device and never
-/// writes (ADR-011): only <c>GetDeviceIdListFromFacilityId</c>, <c>GetDataGroupTransactions</c> and
-/// <c>GetDeviceProperties</c> are called, all read calls already on CygNet's read-only allow-list.
+/// writes (ADR-011): only <c>GetDeviceIdListFromFacilityId</c>, <c>GetDataGroupList</c>, <c>GetDataGroupTransactions</c>
+/// and <c>GetDeviceProperties</c> are called, all read calls already on CygNet's read-only allow-list.
 /// </summary>
 public sealed partial class CygNetApiClient : ICygNetDataGroupClient
 {
@@ -42,7 +42,7 @@ public sealed partial class CygNetApiClient : ICygNetDataGroupClient
                 if (deviceId is null)
                     throw new CygNetReadException("CYGNET_SETPOINT_DEVICE_NOT_FOUND", "CygNet has no device for this facility.");
 
-                var ordinal = target.Ordinal ?? 0;
+                var ordinal = target.Ordinal ?? ResolveOmittedOrdinal(dds, deviceId, target.Group);
                 var now = DateTime.UtcNow;
                 List<dynamic> transactions;
                 try
@@ -91,8 +91,33 @@ public sealed partial class CygNetApiClient : ICygNetDataGroupClient
         }
     }
 
-    // Not confirmed live against an actually-unknown group/ordinal (every probed device so far had every group it was asked
-    // for); kept narrow so an unrelated failure is never silently reported as "missing". Revisit once that case is probed.
+    // Confirmed live: an over-length (>10 char) group-type string throws ArgumentException mentioning "data group"
+    // (CygNet's own group-type names are capped at 10 characters); a genuinely-unknown-but-valid-length type throws
+    // nothing and just returns an empty transaction list, same as any other no-match ordinal. So this catch only
+    // ever fires for a malformed declared group name, not for "this device doesn't have that group" -- that case
+    // is already handled safely by the transactions.Count == 0 branch below. Kept narrow so an unrelated failure is
+    // never silently reported as "missing".
     private static bool IsUnknownDataGroup(Exception error) =>
         error is ArgumentException && error.Message.Contains("data group", StringComparison.OrdinalIgnoreCase);
+
+    // CygNet's configuration is customer-specific: a controller's data groups and their ordinals are decided by that
+    // device's own template, not by any fixed convention. Ordinals are not always 0-based (confirmed live: a device's
+    // only instance of one group type started at ordinal 1), and distinct ordinals of the same group type can be
+    // semantically different things (confirmed live: a 6-instance command group where each ordinal is a different
+    // command). So an omitted ordinal is resolved against the device's own configuration at run time, never guessed:
+    // exactly one instance of the declared group type on this device is used as-is, whatever ordinal it actually has;
+    // zero or more than one is reported distinctly rather than silently defaulted.
+    private static int ResolveOmittedOrdinal(dynamic dds, string deviceId, string groupType)
+    {
+        var groups = ((IEnumerable<dynamic>)dds.GetDataGroupList(deviceId))
+            .Where(group => string.Equals((string)group.Type, groupType, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        return groups.Count switch
+        {
+            0 => throw new CygNetReadException("EXECUTION_INPUT_SETPOINT_MISSING", "The declared data group does not exist on this device."),
+            1 => (int)groups[0].Ordinal,
+            _ => throw new CygNetReadException("CYGNET_SETPOINT_ORDINAL_REQUIRED",
+                $"This device has {groups.Count} instances of data group '{groupType}'; declare which ordinal (e.g. '{groupType}#1:{{Element}}')."),
+        };
+    }
 }
