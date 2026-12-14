@@ -378,3 +378,57 @@ it('counts assets running logic from active configurations only', async () => {
   expect(card.textContent).toContain('2');
   expect(card.textContent).toContain('In active configurations');
 });
+
+it('lists the assets that have active logic with what each needs, most urgent first', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => response([])),
+  );
+  render(
+    <OverviewPage
+      {...(props as never)}
+      assets={
+        [
+          { id: 'a1', name: 'North Well' },
+          { id: 'a2', name: 'South Well' },
+        ] as never
+      }
+      configuredLogic={
+        [
+          {
+            id: 'c1',
+            name: 'Pressure watch',
+            activeRevisionId: 'r1',
+            revisions: [{ id: 'r1', mode: 'Recommendation', assetBindings: [{ assetId: 'a1' }, { assetId: 'a2' }] }],
+          },
+        ] as never
+      }
+      executions={
+        [
+          run('e1', { assetId: 'a1', logicInstanceId: 'c1', status: 'Failed' }),
+          run('e2', { assetId: 'a2', logicInstanceId: 'c1', status: 'Completed' }),
+        ] as never
+      }
+    />,
+  );
+  const panel = await screen.findByRole('region', { name: 'Assets running logic' });
+  const rows = within(panel).getAllByRole('listitem');
+  expect(rows).toHaveLength(2);
+  expect(rows[0]!.textContent).toContain('North Well');
+  expect(rows[0]!.textContent).toContain('Failed');
+  expect(rows[0]!.textContent).toContain('Pressure watch');
+  expect(rows[1]!.textContent).toContain('South Well');
+  expect(rows[1]!.textContent).toContain('OK');
+  expect(within(panel).getByRole('link', { name: 'See all 2' }).getAttribute('href')).toBe('#logic');
+  expect(within(panel).getByRole('link', { name: 'North Well' }).getAttribute('href')).toBe('#assets/a1');
+});
+
+it('leaves the assets-with-logic panel out when nothing has active logic', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => response([])),
+  );
+  render(<OverviewPage {...(props as never)} />);
+  await screen.findByText('Nothing needs your attention right now.');
+  expect(screen.queryByRole('region', { name: 'Assets running logic' })).toBeNull();
+});

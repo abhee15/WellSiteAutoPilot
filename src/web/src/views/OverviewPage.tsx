@@ -8,12 +8,13 @@ import type {
   RecommendationSummaryResponse,
   SystemHealthResponse,
 } from '../api/generated/v1/types.gen';
-import { t } from '../localization';
+import { t, type MessageKey } from '../localization';
 import { Notice } from '../components/Notice';
 import { useChangeRefresh, usePollingRefresh } from '../live/LiveUpdates';
 import { PanelHeader, SummaryCard } from '../components/common';
 import { hashFor } from '../routing';
 import {
+  assetsWithLogic,
   assetTotalLabel,
   attentionItems,
   cappedCount,
@@ -32,7 +33,9 @@ import type { ControlAction } from './controlActions';
 import { fetchRecommendationInbox, recommendationIsAwaiting, recommendationProposal } from './recommendationInbox';
 import './overview.css';
 import { LoadingIndicator } from '../components/LoadingIndicator';
-import { Status } from '../components/Status';
+import { Status, StatusIndicator } from '../components/Status';
+import type { StatusTone } from '../components/Status';
+import { modeLabel } from '../words';
 import { formatDetailTimestamp } from './executionDetail';
 import { relativeTime } from './auditPresentation';
 import {
@@ -46,6 +49,14 @@ import { useAssetIdentityDirectory } from './useAssetIdentityDirectory';
 import { useModuleName } from '../components/moduleNames';
 
 const ATTENTION_ROWS = 4;
+const LOGIC_ASSET_ROWS = 5;
+
+const LOGIC_STATUS: Record<string, { tone: StatusTone; key: MessageKey }> = {
+  decide: { tone: 'warning', key: 'overview.logicAssetDecide' },
+  failed: { tone: 'error', key: 'overview.logicAssetFailed' },
+  ok: { tone: 'success', key: 'overview.logicAssetOk' },
+  noRuns: { tone: 'neutral', key: 'overview.logicAssetNoRuns' },
+};
 
 function attentionText(item: AttentionItem): string {
   switch (item.kind) {
@@ -287,6 +298,10 @@ export function OverviewPage({
   const action = controlActions?.[0];
   const proposalsShown = proposals.slice(0, ATTENTION_ROWS);
   const failedShown = failed.slice(0, ATTENTION_ROWS);
+  const logicRows = permissions.includes('configured-logic.read')
+    ? assetsWithLogic({ configurations: configuredLogic, executions, recommendations, nowUtc: now })
+    : [];
+  const logicRowsShown = logicRows.slice(0, LOGIC_ASSET_ROWS);
   const setup = items.filter((item) => ['noAssets', 'noLogic'].includes(item.kind));
   const runAssetIds = [
     ...new Set(
@@ -295,6 +310,7 @@ export function OverviewPage({
         .concat(
           proposalsShown.flatMap(({ latest }) => (latest.assetId ? [latest.assetId] : [])),
           action?.assetId ? [action.assetId] : [],
+          logicRowsShown.map((row) => row.assetId),
         ),
     ),
   ];
@@ -476,6 +492,38 @@ export function OverviewPage({
             )}
           </section>
         </div>
+        {logicRowsShown.length > 0 && (
+          <section className="panel overview-logic-assets" aria-label={t('overview.logicAssets')}>
+            <PanelHeader
+              title={t('overview.logicAssets')}
+              actions={
+                <ContextLink
+                  href={hashFor('logic')}
+                  label={t('overview.logicAssetsAll', { count: logicRows.length })}
+                />
+              }
+            />
+            <ul className="overview-runs">
+              {logicRowsShown.map((row) => {
+                const status = LOGIC_STATUS[row.status]!;
+                return (
+                  <li key={row.assetId}>
+                    <StatusIndicator tone={status.tone} label={t(status.key, { count: row.waiting })} />
+                    <ContextLink
+                      appearance="record"
+                      href={hashFor('assets', row.assetId)}
+                      label={assetShortLabel(row.assetId, directory.assets, directory.owners)}
+                    />
+                    <span className="overview-run-module">
+                      {summarizeAssetLabels(row.configurations, 1)} ·{' '}
+                      {row.modes.map((mode) => modeLabel(mode)).join(', ')}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
         {permissions.includes('executions.read') && ready && latestRuns.length > 0 && (
           <section className="panel overview-latest" aria-label={t('overview.latestRuns')}>
             <PanelHeader
