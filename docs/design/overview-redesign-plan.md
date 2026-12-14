@@ -20,6 +20,8 @@ Mockups (with the options we compared): the "Group by connection" design canvas,
 
 ## Layout (top to bottom)
 
+Today the KPI row sits above Needs attention (a deliberate earlier choice in `overview.css`). Step 1 keeps that order; whether attention should move to the top is an open question for review of step 1.
+
 1. **Needs attention.** Flat, prioritised list. Each line says what, which module and well, and the action. Grouped by connection only when more than one connection has items.
 2. **KPI row, grouped by meaning:** Connections, Assets, Assets running logic, Runs (24 h), Services. Connections and Services are separate: connections are data sources, Services is platform health.
 3. **Assets running logic.** A short list of wells with active logic: well, module and mode, status chip. "See all" opens the full list.
