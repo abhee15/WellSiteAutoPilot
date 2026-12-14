@@ -82,12 +82,12 @@ public sealed class ScheduledShadowSchedulerService(
 
             try
             {
-                var decision = await DispatchCandidateAsync(
+                var candidateDecisions = await DispatchCandidateAsync(
                     configuredLogic,
                     scheduleState,
                     nowUtc,
                     cancellationToken);
-                decisions.Add(decision);
+                decisions.AddRange(candidateDecisions);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -114,7 +114,7 @@ public sealed class ScheduledShadowSchedulerService(
 
     }
 
-    private async Task<ScheduledShadowDispatchDecision> DispatchCandidateAsync(
+    private async Task<IReadOnlyList<ScheduledShadowDispatchDecision>> DispatchCandidateAsync(
         ConfiguredLogicDefinition configuredLogic,
         ConfiguredLogicScheduleState? scheduleState,
         DateTimeOffset nowUtc,
@@ -130,12 +130,12 @@ public sealed class ScheduledShadowSchedulerService(
             !ExecutionModePolicy.IsSupported(revision.Mode) ||
             schedule is null)
         {
-            return Decision(
+            return Single(Decision(
                 configuredLogic,
                 revision,
                 null,
                 ScheduledShadowDispatchOutcome.InvalidConfiguration,
-                "SCHEDULER_ACTIVE_REVISION_INVALID");
+                "SCHEDULER_ACTIVE_REVISION_INVALID"));
         }
 
         var scheduledForUtc = GetLatestDueOccurrence(
@@ -144,12 +144,12 @@ public sealed class ScheduledShadowSchedulerService(
 
         if (scheduledForUtc is null)
         {
-            return Decision(
+            return Single(Decision(
                 configuredLogic,
                 revision,
                 null,
                 ScheduledShadowDispatchOutcome.NotDue,
-                null);
+                null));
         }
 
         var installedModule = await moduleCatalogRepository.GetAsync(
@@ -159,47 +159,34 @@ public sealed class ScheduledShadowSchedulerService(
 
         if (installedModule is null)
         {
-            return Decision(
+            return Single(Decision(
                 configuredLogic,
                 revision,
                 scheduledForUtc,
                 ScheduledShadowDispatchOutcome.ModuleUnavailable,
-                "SCHEDULER_MODULE_NOT_INSTALLED");
+                "SCHEDULER_MODULE_NOT_INSTALLED"));
         }
 
         if (!installedModule.IsEnabled)
         {
-            return Decision(
+            return Single(Decision(
                 configuredLogic,
                 revision,
                 scheduledForUtc,
                 ScheduledShadowDispatchOutcome.ModuleDisabled,
-                "SCHEDULER_MODULE_NOT_ENABLED");
+                "SCHEDULER_MODULE_NOT_ENABLED"));
         }
 
         // A schedule faster than its adapter allows is not honoured and not silently slowed: the skip is recorded.
         if (AdapterScheduleFloorPolicy.FloorFor(revision.ModuleManifestJson, adapterFloors) is { } floor &&
             schedule.CadenceSeconds < floor)
         {
-            return Decision(
+            return Single(Decision(
                 configuredLogic,
                 revision,
                 scheduledForUtc,
                 ScheduledShadowDispatchOutcome.CadenceBelowMinimum,
-                "SCHEDULER_CADENCE_BELOW_MINIMUM");
-        }
-
-        if (await executionRepository.ScheduledOccurrenceExistsAsync(
-                revision.Id,
-                scheduledForUtc.Value,
-                cancellationToken))
-        {
-            return Decision(
-                configuredLogic,
-                revision,
-                scheduledForUtc,
-                ScheduledShadowDispatchOutcome.AlreadyDispatched,
-                null);
+                "SCHEDULER_CADENCE_BELOW_MINIMUM"));
         }
 
         var assetIds = revision.AssetBindings
@@ -209,32 +196,21 @@ public sealed class ScheduledShadowSchedulerService(
 
         if (assetIds.Length == 0)
         {
-            return Decision(
+            return Single(Decision(
                 configuredLogic,
                 revision,
                 scheduledForUtc,
                 ScheduledShadowDispatchOutcome.InvalidConfiguration,
-                "SCHEDULER_ASSET_SCOPE_EMPTY");
+                "SCHEDULER_ASSET_SCOPE_EMPTY"));
         }
 
-        if (await executionRepository.HasActiveAssetOverlapAsync(
-                configuredLogic.Id,
-                assetIds,
-                cancellationToken))
-        {
-            return Decision(
-                configuredLogic,
-                revision,
-                scheduledForUtc,
-                ScheduledShadowDispatchOutcome.OverlapBlocked,
-                "SCHEDULER_EXECUTION_OVERLAP");
-        }
-
-        ConfiguredShadowExecutionCommand command;
-
+        // A revision bound to N assets (a batch configuration, e.g. all AEBEAM wells) fans out to N independent,
+        // single-asset execution commands here. They share this tick's schedule occurrence but dispatch and are
+        // isolated from each other below: one asset's overlap/failure never blocks its siblings.
+        IReadOnlyList<ConfiguredShadowExecutionCommand> commands;
         try
         {
-            command = ConfiguredExecutionSnapshot.Create(
+            commands = ConfiguredExecutionSnapshot.Create(
                 configuredLogic,
                 revision,
                 ExecutionTriggerKind.Scheduled,
@@ -242,21 +218,21 @@ public sealed class ScheduledShadowSchedulerService(
         }
         catch (WellSiteAutoPilotException)
         {
-            return Decision(
+            return Single(Decision(
                 configuredLogic,
                 revision,
                 scheduledForUtc,
                 ScheduledShadowDispatchOutcome.InvalidConfiguration,
-                "SCHEDULER_CONFIGURATION_INVALID");
+                "SCHEDULER_CONFIGURATION_INVALID"));
         }
         catch (InvalidOperationException)
         {
-            return Decision(
+            return Single(Decision(
                 configuredLogic,
                 revision,
                 scheduledForUtc,
                 ScheduledShadowDispatchOutcome.InvalidConfiguration,
-                "SCHEDULER_CONFIGURATION_INVALID");
+                "SCHEDULER_CONFIGURATION_INVALID"));
         }
 
         var authority = authorityProvider is null
@@ -264,8 +240,42 @@ public sealed class ScheduledShadowSchedulerService(
             : await authorityProvider.ResolveAsync(configuredLogic.Id, revision.Id, scheduledForUtc.Value, cancellationToken);
         if (authority.RefusalCode is { } refusal)
         {
+            return Single(Decision(configuredLogic, revision, scheduledForUtc,
+                ScheduledShadowDispatchOutcome.InvalidConfiguration, refusal));
+        }
+
+        var decisions = new List<ScheduledShadowDispatchDecision>(commands.Count);
+        foreach (var command in commands)
+        {
+            decisions.Add(await DispatchAssetCommandAsync(
+                configuredLogic, revision, scheduledForUtc.Value, command, authority, cancellationToken));
+        }
+
+        return decisions;
+    }
+
+    private async Task<ScheduledShadowDispatchDecision> DispatchAssetCommandAsync(
+        ConfiguredLogicDefinition configuredLogic,
+        ConfiguredLogicRevision revision,
+        DateTimeOffset scheduledForUtc,
+        ConfiguredShadowExecutionCommand command,
+        DelegatedReadAuthority authority,
+        CancellationToken cancellationToken)
+    {
+        var commandAssetIds = command.Assets.Select(item => item.AssetId).Distinct().ToArray();
+
+        if (await executionRepository.ScheduledOccurrenceExistsAsync(
+                revision.Id, scheduledForUtc, commandAssetIds, cancellationToken))
+        {
             return Decision(configuredLogic, revision, scheduledForUtc,
-                ScheduledShadowDispatchOutcome.InvalidConfiguration, refusal);
+                ScheduledShadowDispatchOutcome.AlreadyDispatched, null);
+        }
+
+        if (await executionRepository.HasActiveAssetOverlapAsync(
+                configuredLogic.Id, commandAssetIds, cancellationToken))
+        {
+            return Decision(configuredLogic, revision, scheduledForUtc,
+                ScheduledShadowDispatchOutcome.OverlapBlocked, "SCHEDULER_EXECUTION_OVERLAP");
         }
 
         ExecutionRecord execution;
@@ -273,12 +283,12 @@ public sealed class ScheduledShadowSchedulerService(
         {
             execution = await executionService.RequestConfiguredShadowAsync(
                 command,
-                BuildCorrelationId(configuredLogic.Id, revision.Id, scheduledForUtc.Value),
+                BuildCorrelationId(configuredLogic.Id, revision.Id, scheduledForUtc, commandAssetIds),
                 authority.Subject,
                 cancellationToken);
             if (authority.PrincipalId is { } principalId && authorityProvider is not null)
             {
-                await authorityProvider.RecordUseAsync(configuredLogic.Id, revision.Id, scheduledForUtc.Value,
+                await authorityProvider.RecordUseAsync(configuredLogic.Id, revision.Id, scheduledForUtc,
                     principalId, execution.Id, cancellationToken);
             }
         }
@@ -301,6 +311,16 @@ public sealed class ScheduledShadowSchedulerService(
                     ? ScheduledShadowDispatchOutcome.AlreadyDispatched : ScheduledShadowDispatchOutcome.OverlapBlocked,
                 exception.Code);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            // One asset's unexpected failure must not block its siblings in the same batch tick.
+            return Decision(configuredLogic, revision, scheduledForUtc,
+                ScheduledShadowDispatchOutcome.DispatchFailed, "SCHEDULER_DISPATCH_FAILED");
+        }
 
         return new ScheduledShadowDispatchDecision(
             configuredLogic.Id,
@@ -311,14 +331,22 @@ public sealed class ScheduledShadowSchedulerService(
             execution.Id);
     }
 
+    private static ScheduledShadowDispatchDecision[] Single(ScheduledShadowDispatchDecision decision) =>
+        new[] { decision };
+
     internal static DateTimeOffset? GetLatestDueOccurrence(
         ConfiguredLogicSchedule schedule, DateTimeOffset nowUtc) => ScheduleOccurrences.LatestDue(schedule, nowUtc);
 
     private static string BuildCorrelationId(
         Guid configuredLogicId,
         Guid revisionId,
-        DateTimeOffset scheduledForUtc) =>
-        $"scheduler:{configuredLogicId:N}:{revisionId:N}:{scheduledForUtc:yyyyMMddTHHmmss.ffffffZ}";
+        DateTimeOffset scheduledForUtc,
+        Guid[] assetIds) =>
+        assetIds.Length == 1
+            // Omits revisionId (configuredLogicId + tick + assetId is already unique) to stay within the
+            // CorrelationId column's 128-character limit once the per-asset suffix is appended.
+            ? $"scheduler:{configuredLogicId:N}:{scheduledForUtc:yyyyMMddTHHmmss.ffffffZ}:{assetIds[0]:N}"
+            : $"scheduler:{configuredLogicId:N}:{revisionId:N}:{scheduledForUtc:yyyyMMddTHHmmss.ffffffZ}";
 
     private static ScheduledShadowDispatchDecision Decision(
         ConfiguredLogicDefinition configuredLogic,

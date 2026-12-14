@@ -9,7 +9,12 @@ namespace WellSiteAutoPilot.Application.Executions;
 
 public static class ConfiguredExecutionSnapshot
 {
-    public static ConfiguredShadowExecutionCommand Create(
+    /// <summary>
+    /// Builds one independent execution command per asset bound to a single-role Logic Module's role (a "batch"
+    /// configuration, e.g. all AEBEAM wells), or one combined command when the manifest declares multiple distinct
+    /// asset roles (a composition module, where each role is a different kind of input, not a batch fan-out).
+    /// </summary>
+    public static IReadOnlyList<ConfiguredShadowExecutionCommand> Create(
         ConfiguredLogicDefinition configuredLogic,
         ConfiguredLogicRevision revision,
         ExecutionTriggerKind trigger,
@@ -41,7 +46,55 @@ public static class ConfiguredExecutionSnapshot
             item => item.Id,
             StringComparer.OrdinalIgnoreCase);
 
-        var inputs = revision.DataBindings
+        if (manifest.AssetRequirements.Count != 1)
+        {
+            // Multi-role composition: every role's binding participates in one combined execution.
+            return new[]
+            {
+                BuildCommand(configuredLogic, revision, manifest, requirements,
+                    revision.AssetBindings, revision.DataBindings, trigger, scheduledForUtc)
+            };
+        }
+
+        var role = manifest.AssetRequirements.Single().Role;
+        var assetIds = revision.AssetBindings
+            .Where(binding => string.Equals(binding.Role, role, StringComparison.OrdinalIgnoreCase))
+            .Select(binding => binding.AssetId)
+            .Distinct()
+            .ToArray();
+
+        if (assetIds.Length == 0)
+            throw new InvalidOperationException(
+                $"Configured Logic revision has no asset bound to role '{role}'.");
+
+        var commands = new List<ConfiguredShadowExecutionCommand>(assetIds.Length);
+        foreach (var assetId in assetIds)
+        {
+            var assetBindings = revision.AssetBindings
+                .Where(binding => binding.AssetId == assetId &&
+                    string.Equals(binding.Role, role, StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+            var dataBindings = revision.DataBindings
+                .Where(binding => binding.AssetId == assetId)
+                .ToArray();
+            commands.Add(BuildCommand(configuredLogic, revision, manifest, requirements,
+                assetBindings, dataBindings, trigger, scheduledForUtc));
+        }
+
+        return commands;
+    }
+
+    private static ConfiguredShadowExecutionCommand BuildCommand(
+        ConfiguredLogicDefinition configuredLogic,
+        ConfiguredLogicRevision revision,
+        LogicModuleManifest manifest,
+        Dictionary<string, LogicDataRequirement> requirements,
+        IReadOnlyCollection<ConfiguredLogicAssetBinding> assetBindings,
+        IReadOnlyCollection<ConfiguredLogicDataBinding> dataBindings,
+        ExecutionTriggerKind trigger,
+        DateTimeOffset? scheduledForUtc)
+    {
+        var inputs = dataBindings
             .Select(binding =>
             {
                 if (!requirements.TryGetValue(
@@ -87,7 +140,7 @@ public static class ConfiguredExecutionSnapshot
             revision.ModuleId,
             revision.ModuleVersion,
             revision.ParametersJson,
-            revision.AssetBindings
+            assetBindings
                 .Select(binding => new ConfiguredExecutionAssetCommand(
                     binding.Role,
                     binding.AssetId,

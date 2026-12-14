@@ -99,7 +99,8 @@ public sealed partial class ExecutionRepository(
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         await LockRequestKeyAsync(ConfigurationDispatchLock, command.ConfiguredLogicId, cancellationToken);
         if (command.Trigger == ExecutionTriggerKind.Scheduled && command.ScheduledForUtc is { } occurrence &&
-            await ScheduledOccurrenceExistsAsync(command.ConfigurationRevisionId, occurrence, cancellationToken))
+            await ScheduledOccurrenceExistsAsync(command.ConfigurationRevisionId, occurrence,
+                command.Assets.Select(a => a.AssetId).ToArray(), cancellationToken))
             throw new WellSiteAutoPilotException("EXECUTION_SCHEDULED_OCCURRENCE_EXISTS", FailureKind.Conflict,
                 "This scheduled occurrence has already been dispatched.");
         if (command.Trigger == ExecutionTriggerKind.Scheduled &&
@@ -375,16 +376,34 @@ public sealed partial class ExecutionRepository(
             .Select(item => item.AssetId)
             .ToArrayAsync(cancellationToken);
 
-    public Task<bool> ScheduledOccurrenceExistsAsync(
+    public async Task<bool> ScheduledOccurrenceExistsAsync(
         Guid configurationRevisionId,
         DateTimeOffset scheduledForUtc,
-        CancellationToken cancellationToken = default) =>
-        dbContext.Executions
-            .AsNoTracking()
-            .AnyAsync(
-                item => item.ConfigurationRevisionId == configurationRevisionId &&
-                        item.ScheduledForUtc == scheduledForUtc,
-                cancellationToken);
+        IReadOnlyCollection<Guid> assetIds,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(assetIds);
+
+        var ids = assetIds
+            .Where(item => item != Guid.Empty)
+            .Distinct()
+            .ToArray();
+
+        if (ids.Length == 0)
+        {
+            return false;
+        }
+
+        return await (
+            from scope in dbContext.ExecutionAssetScopes.AsNoTracking()
+            join execution in dbContext.Executions.AsNoTracking()
+                on scope.ExecutionId equals execution.Id
+            where execution.ConfigurationRevisionId == configurationRevisionId &&
+                  execution.ScheduledForUtc == scheduledForUtc &&
+                  ids.Contains(scope.AssetId)
+            select scope.ExecutionId)
+            .AnyAsync(cancellationToken);
+    }
 
     public async Task<bool> HasActiveAssetOverlapAsync(
         Guid logicInstanceId,

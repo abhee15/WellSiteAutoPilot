@@ -442,7 +442,11 @@ public sealed class ConfiguredLogicService(
         var manifest = DeserializeAndValidateManifest(installed.ManifestJson);
         await ValidateAssetBindingsAsync(manifest, revision.AssetBindings.Select(b =>
             new ConfiguredLogicAssetBindingCommand(b.Role, b.AssetId, b.ParameterOverridesJson)).ToArray(), cancellationToken);
-        return ConfiguredExecutionSnapshot.Create(definition, revision, ExecutionTriggerKind.Manual, null);
+        var commands = ConfiguredExecutionSnapshot.Create(definition, revision, ExecutionTriggerKind.Manual, null);
+        if (commands.Count > 1)
+            throw new WellSiteAutoPilotException("CONFIGURED_LOGIC_MANUAL_RUN_BATCH_UNSUPPORTED", FailureKind.Validation,
+                "Manual run-now is not yet supported for a revision configured as a batch across multiple assets. Use the schedule instead.");
+        return commands[0];
     }
 
     private static ExecutionMode RequireSupportedMode(ExecutionMode mode, string? manifestJson)

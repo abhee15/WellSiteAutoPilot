@@ -15,6 +15,12 @@ public sealed class DeclarativeRulesModule : ILogicModuleV1
 {
     public const string PayloadPath = "payload/definition.json";
 
+    /// <summary>
+    /// A configured logic revision may bind its single asset role to a batch of up to this many assets (e.g. all
+    /// AEBEAM wells in a system); the engine still executes the module once per asset, independently.
+    /// </summary>
+    public const int MaximumBatchAssetCount = 500;
+
     private readonly LogicModuleManifest _manifest;
     private readonly string _assetRole;
 
@@ -44,14 +50,15 @@ public sealed class DeclarativeRulesModule : ILogicModuleV1
         if (manifest.ManifestVersion != 1 || manifest.Runtime != LogicRuntimeKind.DotNet ||
             manifest.ExecutionProfile != ExecutionProfile.ScheduledOneShot ||
             manifest.AssetRequirements.Count != 1 ||
-            manifest.AssetRequirements.Single() is not { MinimumCount: 1, MaximumCount: 1 } ||
+            manifest.AssetRequirements.Single() is not { MinimumCount: 1 } assetRequirement ||
+            assetRequirement.MaximumCount is < 1 or > MaximumBatchAssetCount ||
             manifest.DataRequirements.Count == 0 ||
             manifest.DataRequirements.Any(input => input is not { Access: "Current" or "History" } ||
                 !input.IsEnum && input.CanonicalUnit is not { Length: > 0 }) ||
             manifest.CommandRequirements.Any(command => string.IsNullOrWhiteSpace(command.Command)) ||
             manifest.ParameterSchema is not { ValueKind: JsonValueKind.Object })
             Fail("MODULE_DECLARATIVE_CONTRACT_INVALID",
-                "A rules module requires one asset, current or history inputs with units, and a settings schema.");
+                "A rules module requires one batched asset role (minimum 1), current or history inputs with units, and a settings schema.");
 
         var names = manifest.DataRequirements.Select(input => input.Name).ToArray();
         if (names.Distinct(StringComparer.Ordinal).Count() != names.Length ||

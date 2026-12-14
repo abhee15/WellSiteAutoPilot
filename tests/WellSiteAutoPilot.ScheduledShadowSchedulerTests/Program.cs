@@ -454,6 +454,8 @@ var failedDefinition = isolatedDefinitions[0];
 var healthyDefinition = isolatedDefinitions[1];
 var failedRevisionId = failedDefinition.Revisions.Single().Id;
 var healthyRevisionId = healthyDefinition.Revisions.Single().Id;
+var failedAssetIds = failedDefinition.Revisions.Single().AssetBindings.Select(item => item.AssetId).ToArray();
+var healthyAssetIds = healthyDefinition.Revisions.Single().AssetBindings.Select(item => item.AssetId).ToArray();
 
 var faultInjectingCatalog = new FaultInjectingModuleCatalogRepository(
     moduleRepository,
@@ -493,10 +495,12 @@ if (failedDecision.Outcome != ScheduledShadowDispatchOutcome.DispatchFailed ||
 var isolationOccurrence = expectedResumedOccurrence;
 if (await executionRepository.ScheduledOccurrenceExistsAsync(
         failedRevisionId,
-        isolationOccurrence) ||
+        isolationOccurrence,
+        failedAssetIds) ||
     !await executionRepository.ScheduledOccurrenceExistsAsync(
         healthyRevisionId,
-        isolationOccurrence))
+        isolationOccurrence,
+        healthyAssetIds))
 {
     throw new InvalidOperationException(
         "Failed dispatch wrote an occurrence, or the healthy candidate was not persisted.");
@@ -516,7 +520,8 @@ if (recoveredFailure.Outcome != ScheduledShadowDispatchOutcome.Dispatched ||
     recoveredHealthy.Outcome != ScheduledShadowDispatchOutcome.AlreadyDispatched ||
     !await executionRepository.ScheduledOccurrenceExistsAsync(
         failedRevisionId,
-        isolationOccurrence))
+        isolationOccurrence,
+        failedAssetIds))
 {
     throw new InvalidOperationException(
         "Scheduler retry did not recover the failed occurrence without duplicate dispatch.");
@@ -550,10 +555,12 @@ using (var cancellation = new CancellationTokenSource())
 
 if (await executionRepository.ScheduledOccurrenceExistsAsync(
         failedRevisionId,
-        cancelledOccurrence) ||
+        cancelledOccurrence,
+        failedAssetIds) ||
     await executionRepository.ScheduledOccurrenceExistsAsync(
         healthyRevisionId,
-        cancelledOccurrence))
+        cancelledOccurrence,
+        healthyAssetIds))
 {
     throw new InvalidOperationException(
         "Cancelled sweep persisted a scheduled occurrence.");
@@ -657,6 +664,154 @@ if (await executionRepository.ScheduledOccurrenceExistsAsync(
     }
 }
 
+// Batch assignment: one Configured Logic revision bound to N assets (e.g. all AEBEAM wells) dispatches N
+// independent, single-asset executions on the shared schedule tick. Each asset's dedup/overlap/completion is
+// isolated from its siblings: one asset finishing or overlapping never affects the others.
+{
+    var batchWellType = await assetService.CreateAssetTypeAsync(
+        new CreateAssetTypeCommand(
+            $"batch-well-{Guid.NewGuid():N}",
+            "Batch Scheduled Well",
+            """{"type":"object"}"""));
+
+    var batchWellA = await assetService.CreateAssetAsync(
+        new CreateAssetCommand(batchWellType.Id, "Batch Well A", null, """{"field":"batch"}"""));
+    var batchWellB = await assetService.CreateAssetAsync(
+        new CreateAssetCommand(batchWellType.Id, "Batch Well B", null, """{"field":"batch"}"""));
+
+    var batchManifest = $$"""
+    {
+      "manifestVersion": 1,
+      "moduleId": "weatherford.scheduler-shadow-batch-test",
+      "version": "1.0.0",
+      "displayName": "Scheduler Shadow Batch Test",
+      "publisher": "Weatherford",
+      "runtime": "DotNet",
+      "executionProfile": "ScheduledOneShot",
+      "entryPoint": "Weatherford.SchedulerShadowBatchTest.EntryPoint",
+      "minimumSdkVersion": "1.0.0",
+      "assetRequirements": [
+        {
+          "role": "well",
+          "minimumCount": 1,
+          "maximumCount": 2,
+          "requiredAssetTypeKey": "{{batchWellType.Key}}",
+          "requiredTraits": []
+        }
+      ],
+      "dataRequirements": [
+        {
+          "id": "pump-fillage",
+          "assetRole": "well",
+          "quantity": "PumpFillage",
+          "access": "Current",
+          "canonicalUnit": "%",
+          "maximumAgeSeconds": 60,
+          "allowUncertainQuality": false
+        }
+      ],
+      "commandRequirements": []
+    }
+    """;
+
+    await moduleCatalog.RegisterAsync(
+        new RegisterLogicModuleCommand(
+            batchManifest,
+            new string('b', 64),
+            LogicModuleTrustStatus.TrustedPublisher));
+
+    var batchScheduleStart = clock.GetUtcNow();
+
+    var batchConfiguredLogic = await configuredLogicService.CreateAsync(
+        new CreateConfiguredLogicCommand(
+            "Batch Pump Fillage Observer",
+            batchManifest,
+            """{"targetFillage":75}""",
+            [
+                new ConfiguredLogicAssetBindingCommand("well", batchWellA.Id, """{"targetFillage":80}"""),
+                new ConfiguredLogicAssetBindingCommand("well", batchWellB.Id, """{"targetFillage":80}""")
+            ],
+            [
+                new ConfiguredLogicDataBindingCommand("pump-fillage", batchWellA.Id, "simulator", "WELL-A", "{}"),
+                new ConfiguredLogicDataBindingCommand("pump-fillage", batchWellB.Id, "simulator", "WELL-B", "{}")
+            ],
+            new ConfiguredLogicScheduleCommand(true, 60, batchScheduleStart, "UTC")));
+
+    var batchRevision = batchConfiguredLogic.Revisions.Single();
+    await configuredLogicService.ValidateRevisionAsync(batchConfiguredLogic.Id, batchRevision.Id);
+    await configuredLogicService.ActivateRevisionAsync(batchConfiguredLogic.Id, batchRevision.Id);
+
+    clock.Advance(TimeSpan.FromMinutes(1));
+
+    var batchSweep = await scheduler.DispatchDueAsync(100);
+    var batchDecisions = batchSweep.Decisions
+        .Where(item => item.ConfiguredLogicId == batchConfiguredLogic.Id)
+        .ToArray();
+
+    if (batchDecisions.Length != 2 ||
+        batchDecisions.Any(item => item.Outcome != ScheduledShadowDispatchOutcome.Dispatched) ||
+        batchDecisions.Select(item => item.ExecutionId).Distinct().Count() != 2)
+    {
+        throw new InvalidOperationException(
+            "Scheduler did not fan out a batch-configured revision into one independent execution per asset.");
+    }
+
+    var batchExecutionIds = batchDecisions.Select(item => item.ExecutionId!.Value).ToArray();
+    var batchScopes = await dbContext.ExecutionAssetScopes
+        .AsNoTracking()
+        .Where(item => batchExecutionIds.Contains(item.ExecutionId))
+        .ToArrayAsync();
+
+    if (batchScopes.Length != 2 ||
+        batchScopes.GroupBy(item => item.ExecutionId).Any(group => group.Count() != 1) ||
+        !batchScopes.Select(item => item.AssetId).Order()
+            .SequenceEqual(new[] { batchWellA.Id, batchWellB.Id }.Order()))
+    {
+        throw new InvalidOperationException(
+            "A batch execution did not remain scoped to exactly its own single asset.");
+    }
+
+    // Complete only Well A's execution; Well B's remains open. Both should independently sit on the overlap
+    // rule for their next tick, with A newly eligible and B still blocked.
+    var wellAExecutionId = batchScopes.Single(scope => scope.AssetId == batchWellA.Id).ExecutionId;
+    var wellAExecution = await executionService.GetRequiredAsync(wellAExecutionId);
+
+    await executionRepository.ApplyCompletedAsync(
+        Guid.NewGuid(),
+        "scheduler-batch-test-result",
+        wellAExecution.Id,
+        wellAExecution.RequestedAtUtc,
+        clock.GetUtcNow(),
+        "SCHEDULER_BATCH_TEST_COMPLETED",
+        "{}");
+
+    clock.Advance(TimeSpan.FromMinutes(1));
+
+    var batchSecondSweep = await scheduler.DispatchDueAsync(100);
+    var batchSecondDecisions = batchSecondSweep.Decisions
+        .Where(item => item.ConfiguredLogicId == batchConfiguredLogic.Id)
+        .ToArray();
+
+    var wellAScope = batchScopes.Single(item => item.AssetId == batchWellA.Id);
+    var wellBScope = batchScopes.Single(item => item.AssetId == batchWellB.Id);
+
+    var wellADecision = batchSecondDecisions.SingleOrDefault(item =>
+        dbContext.ExecutionAssetScopes.AsNoTracking()
+            .Any(scope => scope.ExecutionId == item.ExecutionId && scope.AssetId == batchWellA.Id));
+    var wellBDecision = batchSecondDecisions.SingleOrDefault(item =>
+        item.Outcome == ScheduledShadowDispatchOutcome.OverlapBlocked);
+
+    if (batchSecondDecisions.Length != 2 ||
+        wellADecision is null ||
+        wellADecision.Outcome != ScheduledShadowDispatchOutcome.Dispatched ||
+        wellBDecision is null ||
+        wellBDecision.Outcome != ScheduledShadowDispatchOutcome.OverlapBlocked)
+    {
+        throw new InvalidOperationException(
+            "Completing one asset's batch execution affected a sibling asset's independent dispatch/overlap state.");
+    }
+}
+
 // The batch size is a page size, not a cap: with a page of one every active scheduled configuration is still
 // evaluated exactly once, and the same ones as with a large page.
 {
@@ -664,10 +819,12 @@ if (await executionRepository.ScheduledOccurrenceExistsAsync(
     var pagedSweep = await scheduler.DispatchDueAsync(1);
     var wholeIds = wholeSweep.Decisions.Select(item => item.ConfiguredLogicId).Order().ToArray();
     var pagedIds = pagedSweep.Decisions.Select(item => item.ConfiguredLogicId).Order().ToArray();
+    // Note: a batch-configured logic legitimately produces one decision per bound asset for a single
+    // candidate evaluation, so decision ids are no longer guaranteed distinct here. The SequenceEqual check
+    // below still fully guarantees paging produces the exact same multiset of decisions as a single large page.
     if (wholeSweep.CandidateCount < 3 ||
         pagedSweep.CandidateCount != wholeSweep.CandidateCount ||
-        !wholeIds.SequenceEqual(pagedIds) ||
-        pagedIds.Distinct().Count() != pagedIds.Length)
+        !wholeIds.SequenceEqual(pagedIds))
     {
         throw new InvalidOperationException("A small scheduler page left active configurations unevaluated or evaluated one twice.");
     }

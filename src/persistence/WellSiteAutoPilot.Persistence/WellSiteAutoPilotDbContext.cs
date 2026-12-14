@@ -340,7 +340,12 @@ public sealed class WellSiteAutoPilotDbContext(DbContextOptions<WellSiteAutoPilo
         execution.Property(x => x.OutputJson);
         execution.HasIndex(x => x.LogicInstanceId);
         execution.HasIndex(x => x.AssetId);
-        execution.HasIndex(x => new { x.ConfigurationRevisionId, x.ScheduledForUtc })
+        // Includes AssetId so a batch-configured revision (N assets bound to one role) can dispatch N
+        // independent scheduled executions for the same occurrence - one per asset - without a unique-key
+        // collision. Composed multi-role executions keep AssetId null here; their dedup is enforced by the
+        // per-ConfiguredLogicId advisory lock + in-transaction occurrence check in AddConfiguredRequestedAsync,
+        // not by this index (Postgres does not treat NULLs as duplicates for uniqueness).
+        execution.HasIndex(x => new { x.ConfigurationRevisionId, x.ScheduledForUtc, x.AssetId })
             .IsUnique()
             .HasFilter("\"ScheduledForUtc\" IS NOT NULL");
         execution.HasIndex(x => new { x.Status, x.RequestedAtUtc });

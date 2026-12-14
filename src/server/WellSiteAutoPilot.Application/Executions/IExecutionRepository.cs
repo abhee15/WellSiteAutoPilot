@@ -70,6 +70,7 @@ public interface IExecutionRepository
     Task<bool> ScheduledOccurrenceExistsAsync(
         Guid configurationRevisionId,
         DateTimeOffset scheduledForUtc,
+        IReadOnlyCollection<Guid> assetIds,
         CancellationToken cancellationToken = default);
 
     Task<bool> HasActiveAssetOverlapAsync(
