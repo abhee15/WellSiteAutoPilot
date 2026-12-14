@@ -236,7 +236,7 @@ public sealed class ScheduledShadowSchedulerService(
         }
 
         var authority = authorityProvider is null
-            ? DelegatedReadAuthority.None
+            ? DelegatedReadAuthority.Gateway
             : await authorityProvider.ResolveAsync(configuredLogic.Id, revision.Id, scheduledForUtc.Value, cancellationToken);
         if (authority.RefusalCode is { } refusal)
         {
@@ -285,11 +285,12 @@ public sealed class ScheduledShadowSchedulerService(
                 command,
                 BuildCorrelationId(configuredLogic.Id, revision.Id, scheduledForUtc, commandAssetIds),
                 authority.Subject,
+                authority.Mode == ReadAuthorityMode.ServicePrincipal,
                 cancellationToken);
-            if (authority.PrincipalId is { } principalId && authorityProvider is not null)
+            if (authorityProvider is not null)
             {
                 await authorityProvider.RecordUseAsync(configuredLogic.Id, revision.Id, scheduledForUtc,
-                    principalId, execution.Id, cancellationToken);
+                    authority, execution.Id, cancellationToken);
             }
         }
         catch (WellSiteAutoPilotException exception) when (exception.Code.StartsWith("EXECUTION_READ_", StringComparison.Ordinal))

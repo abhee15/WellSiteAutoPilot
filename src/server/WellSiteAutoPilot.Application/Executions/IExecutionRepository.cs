@@ -27,13 +27,21 @@ public interface IExecutionRepository
         ExecutionRecord execution,
         ConfiguredShadowExecutionCommand command,
         CancellationToken cancellationToken = default) =>
-        AddConfiguredRequestedAsync(execution, command, null, cancellationToken);
+        AddConfiguredRequestedAsync(execution, command, null, true, cancellationToken);
 
-    /// <summary>Scheduled dispatch passes the configured read authority; null means no live read may be pinned.</summary>
+    /// <summary>
+    /// Scheduled dispatch passes the configured read authority. <paramref name="readSubject"/> is null when no
+    /// authenticated subject was resolved (unresolved opt-in ServicePrincipal mode, or Gateway mode, which never
+    /// resolves one). <paramref name="requireReadAuthorityGrant"/> is false only for Gateway mode: a live read is
+    /// still pinned, every structural check (active configuration, Asset owner/source binding, connection enabled
+    /// at the pinned revision) still applies, but the per-asset grant check against <paramref name="readSubject"/>
+    /// is skipped both now and when the pinned plan is later resolved by the Gateway.
+    /// </summary>
     Task<ExecutionRecord> AddConfiguredRequestedAsync(
         ExecutionRecord execution,
         ConfiguredShadowExecutionCommand command,
         WellSiteAutoPilot.Application.Security.AccessSubject? readSubject,
+        bool requireReadAuthorityGrant = true,
         CancellationToken cancellationToken = default);
 
     Task<ExecutionRecord> AddManualConfiguredRequestedAsync(ExecutionRecord execution,

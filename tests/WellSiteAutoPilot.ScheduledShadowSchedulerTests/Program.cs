@@ -566,8 +566,11 @@ if (await executionRepository.ScheduledOccurrenceExistsAsync(
         "Cancelled sweep persisted a scheduled occurrence.");
 }
 
-// Scheduled live reads act as a designated service principal. Without one the occurrence is blocked with a visible
-// reason; with one the read plan is pinned against that principal's grants; deactivating it revokes the delegation.
+// P235: Gateway mode is the default (no principal configured, no authorityProvider passed at all) and must skip
+// only the per-asset grant check; every structural pin check still applies, so the live read still refuses at
+// the same point a configured ServicePrincipal would (there is no real connection/source binding here). The
+// ServicePrincipal mode is opt-in and preserves the pre-P235 behavior exactly: fail closed with no principal,
+// refuse the same structural check once a principal is configured, and revoke on deactivation.
 {
     var liveWell = await assetService.CreateAssetAsync(
         new CreateAssetCommand(wellType.Id, "Scheduler Live Read Well", null, "{}"));
@@ -583,23 +586,80 @@ if (await executionRepository.ScheduledOccurrenceExistsAsync(
     await configuredLogicService.ValidateRevisionAsync(liveLogic.Id, liveRevision.Id);
     await configuredLogicService.ActivateRevisionAsync(liveLogic.Id, liveRevision.Id);
 
-    var withoutAuthority = (await scheduler.DispatchDueAsync(100)).Decisions
+    // Case 1: Gateway mode (the `scheduler` built above has no authorityProvider, which now defaults to Gateway).
+    // With nothing configured at all it must get past the authority check and reach the same structural refusal
+    // a configured ServicePrincipal would, proving the grant check -- not the structural checks -- was skipped.
+    var gatewayResult = (await scheduler.DispatchDueAsync(100)).Decisions
         .Single(item => item.ConfiguredLogicId == liveLogic.Id);
-    var principalId = Guid.NewGuid();
-    var identities = new FakeIdentityRepository(principalId);
-    var authorizedScheduler = new ScheduledShadowSchedulerService(
-        configuredLogicRepository, new ConfiguredLogicScheduleRepository(dbContext), moduleRepository, executionRepository, executionService, clock,
-        new ScheduledReadAuthorityProvider(new ScheduledReadAuthorityOptions { ServicePrincipalUserId = principalId },
-            identities, new WellSiteAutoPilot.Persistence.Scheduling.DelegatedAuthorityAuditWriter(dbContext), clock));
-    var withAuthority = (await authorizedScheduler.DispatchDueAsync(100)).Decisions
-        .Single(item => item.ConfiguredLogicId == liveLogic.Id);
-    if (withoutAuthority.ReasonCode != "EXECUTION_READ_AUTHORITY_REQUIRED" ||
-        withAuthority.ReasonCode != "EXECUTION_READ_SOURCE_INVALID")
+    if (gatewayResult.ReasonCode != "EXECUTION_READ_SOURCE_INVALID")
     {
-        throw new InvalidOperationException("Scheduled live read did not require, then accept, a read authority.");
+        throw new InvalidOperationException(
+            "Gateway mode with nothing configured must reach the structural refusal, not fail closed on authority.");
     }
 
-    // Revocation: deactivating the service principal refuses the occurrence and is audited.
+    // Case 2: ServicePrincipal mode, opt-in, with none configured -- still fails closed exactly as before P235.
+    var unconfiguredIdentities = new FakeIdentityRepository(Guid.NewGuid());
+    var unconfiguredProvider = new ScheduledReadAuthorityProvider(
+        new ScheduledReadAuthorityOptions { Mode = ReadAuthorityMode.ServicePrincipal },
+        unconfiguredIdentities, new WellSiteAutoPilot.Persistence.Scheduling.DelegatedAuthorityAuditWriter(dbContext), clock);
+    var unconfiguredScheduler = new ScheduledShadowSchedulerService(
+        configuredLogicRepository, new ConfiguredLogicScheduleRepository(dbContext), moduleRepository, executionRepository, executionService, clock,
+        unconfiguredProvider);
+    var withoutAuthority = (await unconfiguredScheduler.DispatchDueAsync(100)).Decisions
+        .Single(item => item.ConfiguredLogicId == liveLogic.Id);
+    if (withoutAuthority.ReasonCode != "EXECUTION_READ_AUTHORITY_REQUIRED")
+    {
+        throw new InvalidOperationException("ServicePrincipal mode with none configured did not fail closed.");
+    }
+
+    // Case 3: ServicePrincipal mode, opt-in, with a configured and active principal -- behaves exactly as before
+    // P235: the grant check now passes, so the occurrence reaches the same structural refusal as Gateway mode.
+    var principalId = Guid.NewGuid();
+    var identities = new FakeIdentityRepository(principalId);
+    var authorizedProvider = new ScheduledReadAuthorityProvider(
+        new ScheduledReadAuthorityOptions { Mode = ReadAuthorityMode.ServicePrincipal, ServicePrincipalUserId = principalId },
+        identities, new WellSiteAutoPilot.Persistence.Scheduling.DelegatedAuthorityAuditWriter(dbContext), clock);
+    var authorizedScheduler = new ScheduledShadowSchedulerService(
+        configuredLogicRepository, new ConfiguredLogicScheduleRepository(dbContext), moduleRepository, executionRepository, executionService, clock,
+        authorizedProvider);
+    var withAuthority = (await authorizedScheduler.DispatchDueAsync(100)).Decisions
+        .Single(item => item.ConfiguredLogicId == liveLogic.Id);
+    if (withAuthority.ReasonCode != "EXECUTION_READ_SOURCE_INVALID")
+    {
+        throw new InvalidOperationException("ServicePrincipal mode with an active principal did not pass the authority check.");
+    }
+
+    // The audit actor is present in both modes. The dispatch above never reaches a successful execution (there
+    // is no real connection/source binding in this fixture), so RecordUseAsync is exercised directly here against
+    // each resolved authority, exactly as the scheduler would call it after a successful dispatch.
+    var auditedExecutionId = Guid.NewGuid();
+    var gatewayProvider = new ScheduledReadAuthorityProvider(new ScheduledReadAuthorityOptions(), unconfiguredIdentities,
+        new WellSiteAutoPilot.Persistence.Scheduling.DelegatedAuthorityAuditWriter(dbContext), clock);
+    var gatewayAuthority = await gatewayProvider.ResolveAsync(liveLogic.Id, liveRevision.Id, scheduleStart);
+    await gatewayProvider.RecordUseAsync(liveLogic.Id, liveRevision.Id, scheduleStart, gatewayAuthority, auditedExecutionId);
+    var gatewayAudit = await dbContext.AuditEvents.Where(item =>
+            item.Action == "scheduler.delegation.used" && item.TargetId == liveLogic.Id.ToString() &&
+            item.DetailsJson.Contains(auditedExecutionId.ToString()))
+        .SingleOrDefaultAsync();
+    if (gatewayAudit?.ActorIdentity != "system:scheduler")
+    {
+        throw new InvalidOperationException("Gateway mode did not audit with the system:scheduler actor.");
+    }
+
+    var principalAuthority = await authorizedProvider.ResolveAsync(liveLogic.Id, liveRevision.Id, scheduleStart);
+    var principalExecutionId = Guid.NewGuid();
+    await authorizedProvider.RecordUseAsync(liveLogic.Id, liveRevision.Id, scheduleStart, principalAuthority, principalExecutionId);
+    var principalAudit = await dbContext.AuditEvents.Where(item =>
+            item.Action == "scheduler.delegation.used" && item.TargetId == liveLogic.Id.ToString() &&
+            item.DetailsJson.Contains(principalExecutionId.ToString()))
+        .SingleOrDefaultAsync();
+    if (principalAudit?.ActorIdentity != $"service-principal:{principalId}")
+    {
+        throw new InvalidOperationException("ServicePrincipal mode did not audit with the resolved principal's actor identity.");
+    }
+
+    // Case 4: revocation -- deactivating the service principal still refuses the occurrence and is audited,
+    // unchanged from pre-P235 behavior. Gateway mode has no principal to revoke, so this only applies here.
     identities.Active = false;
     var revoked = (await authorizedScheduler.DispatchDueAsync(100)).Decisions
         .Single(item => item.ConfiguredLogicId == liveLogic.Id);
@@ -625,7 +685,7 @@ if (await executionRepository.ScheduledOccurrenceExistsAsync(
     }
 
     var provider = new ScheduledReadAuthorityProvider(
-        new ScheduledReadAuthorityOptions { ServicePrincipalUserId = configPrincipalId },
+        new ScheduledReadAuthorityOptions { Mode = ReadAuthorityMode.ServicePrincipal, ServicePrincipalUserId = configPrincipalId },
         identities, new WellSiteAutoPilot.Persistence.Scheduling.DelegatedAuthorityAuditWriter(dbContext), clock, settingRepository);
     var beforeSave = await provider.ResolveAsync(Guid.NewGuid(), Guid.NewGuid(), scheduleStart);
     if (beforeSave.PrincipalId != configPrincipalId)

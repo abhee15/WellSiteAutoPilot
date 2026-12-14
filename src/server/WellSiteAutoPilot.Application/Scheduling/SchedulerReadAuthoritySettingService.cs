@@ -16,6 +16,7 @@ public enum SchedulerReadAuthoritySource
 }
 
 public sealed record SchedulerReadAuthorityStatus(
+    ReadAuthorityMode Mode,
     Guid? ServicePrincipalUserId,
     string? ServicePrincipalIdentityName,
     bool ServicePrincipalIsActive,
@@ -64,7 +65,7 @@ public sealed class SchedulerReadAuthoritySettingService(
                 ? SchedulerReadAuthoritySource.Configuration
                 : SchedulerReadAuthoritySource.Unset;
         var identity = effectivePrincipalId is { } id ? await identities.GetIdentityAsync(id, cancellationToken) : null;
-        return new SchedulerReadAuthorityStatus(effectivePrincipalId, identity?.IdentityName, identity?.IsActive ?? false,
+        return new SchedulerReadAuthorityStatus(options.Mode, effectivePrincipalId, identity?.IdentityName, identity?.IsActive ?? false,
             source, stored?.UpdatedAtUtc, stored?.UpdatedByUserId);
     }
 }

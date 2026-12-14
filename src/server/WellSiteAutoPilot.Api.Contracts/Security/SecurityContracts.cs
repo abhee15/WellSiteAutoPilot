@@ -20,7 +20,7 @@ public sealed record SecurityUserDirectoryPageResponse(
 /// or cleared it here, "Configuration" when it still falls back to the deployment configuration file or environment
 /// (dev-only), or "Unset" when nothing is configured at all.
 /// </summary>
-public sealed record SchedulerReadAuthorityResponse(Guid? ServicePrincipalUserId, string? ServicePrincipalIdentityName,
+public sealed record SchedulerReadAuthorityResponse(string Mode, Guid? ServicePrincipalUserId, string? ServicePrincipalIdentityName,
     bool ServicePrincipalIsActive, string Source, DateTimeOffset? UpdatedAtUtc, Guid? UpdatedByUserId);
 
 /// <summary>Sets (or clears, with a null <see cref="ServicePrincipalUserId"/>) the Scheduler read-authority setting.</summary>

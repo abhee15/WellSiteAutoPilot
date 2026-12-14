@@ -2113,10 +2113,18 @@ export const englishMessages = {
   'schedulerAuthority.tab': 'Scheduler',
   'schedulerAuthority.heading': 'Scheduler read authority',
   'schedulerAuthority.intro':
-    'Scheduled runs read live provider data as this service principal. Until an active user is set here, ' +
-    'scheduled recommendations and autonomous actions cannot read live data on a fresh install.',
+    'Scheduled runs read live provider data under the Integration Gateway account by default. The service ' +
+    'principal below only takes effect when the deployment is explicitly configured for ServicePrincipal mode.',
   'schedulerAuthority.refresh': 'Reload scheduler read authority',
   'schedulerAuthority.loading': 'Loading scheduler read authority…',
+  'schedulerAuthority.currentModeLabel': 'Mode:',
+  'schedulerAuthority.modeGateway': 'Gateway (default)',
+  'schedulerAuthority.modeServicePrincipal': 'ServicePrincipal (opt-in)',
+  'schedulerAuthority.modeGatewayNote':
+    'This deployment runs scheduled live reads under the Integration Gateway account. The per-asset grant check ' +
+    'is skipped; every structural check (configuration, source binding, connection, read-plan expiry) still ' +
+    'applies. The service principal picker below has no effect until the deployment is switched to ' +
+    'ServicePrincipal mode.',
   'schedulerAuthority.currentSourceLabel': 'Source:',
   'schedulerAuthority.currentPrincipalLabel': 'Service principal:',
   'schedulerAuthority.sourceUnset': 'Not configured',
@@ -2125,7 +2133,7 @@ export const englishMessages = {
   'schedulerAuthority.principalInactive':
     'The saved service principal is no longer an active user. Scheduled reads will fail until a different active user is chosen.',
   'schedulerAuthority.unsetWarning':
-    'No service principal is set. Scheduled runs cannot read live provider data until an active user is chosen below.',
+    'No service principal is set. In ServicePrincipal mode, scheduled runs cannot read live provider data until an active user is chosen below.',
   'schedulerAuthority.chooseUser': 'Service principal user',
   'schedulerAuthority.none': 'None',
   'schedulerAuthority.inactiveSuffix': '(inactive)',

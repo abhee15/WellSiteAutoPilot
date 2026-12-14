@@ -1,8 +1,10 @@
 import type { SchedulerReadAuthorityResponse } from '../api/generated/v1/types.gen';
 
 export type SchedulerReadAuthoritySource = 'Unset' | 'Configuration' | 'Database';
+export type ReadAuthorityMode = 'Gateway' | 'ServicePrincipal';
 
 export type SchedulerReadAuthorityStatus = {
+  mode: ReadAuthorityMode;
   servicePrincipalUserId: string | null;
   servicePrincipalIdentityName: string | null;
   servicePrincipalIsActive: boolean;
@@ -22,11 +24,14 @@ export class SchedulerReadAuthorityError extends Error {
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const sources: readonly SchedulerReadAuthoritySource[] = ['Unset', 'Configuration', 'Database'];
+const modes: readonly ReadAuthorityMode[] = ['Gateway', 'ServicePrincipal'];
 
 function isStatus(value: unknown): value is SchedulerReadAuthorityStatus {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const body = value as Partial<SchedulerReadAuthorityResponse>;
   return (
+    typeof body.mode === 'string' &&
+    modes.includes(body.mode as ReadAuthorityMode) &&
     (body.servicePrincipalUserId === null ||
       body.servicePrincipalUserId === undefined ||
       (typeof body.servicePrincipalUserId === 'string' && uuid.test(body.servicePrincipalUserId))) &&
@@ -47,6 +52,7 @@ function isStatus(value: unknown): value is SchedulerReadAuthorityStatus {
 
 function toStatus(body: SchedulerReadAuthorityResponse): SchedulerReadAuthorityStatus {
   return {
+    mode: body.mode as ReadAuthorityMode,
     servicePrincipalUserId: body.servicePrincipalUserId ?? null,
     servicePrincipalIdentityName: body.servicePrincipalIdentityName ?? null,
     servicePrincipalIsActive: body.servicePrincipalIsActive ?? false,

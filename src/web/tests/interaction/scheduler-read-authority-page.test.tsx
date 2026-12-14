@@ -27,6 +27,7 @@ const user = (n: number, extra: Partial<VerifiedSecurityUser> = {}): VerifiedSec
 const users = [user(1), user(2, { identityName: 'Scheduler service' })];
 
 const unset: scheduler.SchedulerReadAuthorityStatus = {
+  mode: 'ServicePrincipal',
   servicePrincipalUserId: null,
   servicePrincipalIdentityName: null,
   servicePrincipalIsActive: false,
@@ -35,6 +36,7 @@ const unset: scheduler.SchedulerReadAuthorityStatus = {
   updatedByUserId: null,
 };
 const saved: scheduler.SchedulerReadAuthorityStatus = {
+  mode: 'ServicePrincipal',
   servicePrincipalUserId: user(2).userId,
   servicePrincipalIdentityName: 'Scheduler service',
   servicePrincipalIsActive: true,
@@ -42,6 +44,7 @@ const saved: scheduler.SchedulerReadAuthorityStatus = {
   updatedAtUtc: '2026-10-01T00:00:00Z',
   updatedByUserId: user(1).userId,
 };
+const gateway: scheduler.SchedulerReadAuthorityStatus = { ...unset, mode: 'Gateway' };
 
 beforeEach(() => {
   vi.mocked(access.loadSecurityUsers).mockResolvedValue(users);
@@ -59,6 +62,15 @@ describe('Scheduler read authority page', () => {
     await ready();
     expect(screen.getByText(/No service principal is set/)).toBeTruthy();
     expect(screen.getByText('Not configured')).toBeTruthy();
+  });
+
+  it('shows the Gateway mode note and does not warn about an unset principal', async () => {
+    vi.mocked(scheduler.loadSchedulerReadAuthority).mockResolvedValue(gateway);
+    render(<SchedulerReadAuthorityPage />);
+    await ready();
+    expect(screen.getByText((_, element) => element?.textContent === 'Mode: Gateway (default)')).toBeTruthy();
+    expect(screen.getByText(/runs scheduled live reads under the Integration Gateway account/)).toBeTruthy();
+    expect(screen.queryByText(/No service principal is set/)).toBeNull();
   });
 
   it('shows the saved principal, its active state and the picker preselected to it', async () => {

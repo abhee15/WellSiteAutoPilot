@@ -221,6 +221,7 @@ builder.Services.AddSingleton<IScheduledDispatchBlockLog, ScheduledDispatchBlock
 builder.Services.AddScoped<ConfiguredLogicScheduleControlService>();
 builder.Services.AddSingleton(new ScheduledReadAuthorityOptions
 {
+    Mode = builder.Configuration.GetValue<ReadAuthorityMode?>("Scheduler:ReadAuthority:Mode") ?? ReadAuthorityMode.Gateway,
     ServicePrincipalUserId = builder.Configuration.GetValue<Guid?>("Scheduler:ReadAuthority:ServicePrincipalUserId")
 });
 builder.Services.AddScoped<IDelegatedAuthorityAuditWriter, WellSiteAutoPilot.Persistence.Scheduling.DelegatedAuthorityAuditWriter>();
@@ -2554,6 +2555,7 @@ static SecurityUserResponse ToSecurityUserResponse(
 
 static SchedulerReadAuthorityResponse ToSchedulerReadAuthorityResponse(
     WellSiteAutoPilot.Application.Scheduling.SchedulerReadAuthorityStatus status) => new(
+    status.Mode.ToString(),
     status.ServicePrincipalUserId,
     status.ServicePrincipalIdentityName,
     status.ServicePrincipalIsActive,
