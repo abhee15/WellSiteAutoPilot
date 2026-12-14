@@ -111,3 +111,86 @@ export function groupProposals(
   }
   return [...groups.values()].sort((a, b) => time(b.latest) - time(a.latest));
 }
+
+export type LogicCoverage = {
+  /** Distinct assets bound to a live (active) revision, in any mode. */
+  assetCount: number;
+  /** The modes in use across those assets, so the tile can say what kind of logic runs. */
+  modes: string[];
+};
+
+/** Only active configurations count: the live revision of each, never drafts, validated-only or superseded ones. */
+export function logicCoverage(configurations: readonly ConfiguredLogicResponse[]): LogicCoverage {
+  const assetIds = new Set<string>();
+  const modes = new Set<string>();
+  for (const configuration of configurations) {
+    const active = configuration.revisions?.find((revision) => revision.id === configuration.activeRevisionId);
+    if (!active) continue;
+    let bound = false;
+    for (const binding of active.assetBindings ?? []) {
+      if (!binding.assetId) continue;
+      assetIds.add(binding.assetId);
+      bound = true;
+    }
+    if (bound && active.mode) modes.add(String(active.mode));
+  }
+  return { assetCount: assetIds.size, modes: [...modes].sort() };
+}
+
+/** One row per configuration: its newest run, so a fast schedule cannot fill the list with identical rows. */
+export function latestRunPerConfiguration(
+  executions: readonly ExecutionResponse[],
+  limit: number,
+): ExecutionResponse[] {
+  const newest = new Map<string, ExecutionResponse>();
+  for (const run of executions) {
+    if (!run.executionId) continue;
+    // A run with no configuration is its own row; nothing can be folded into it.
+    const key = run.logicInstanceId ?? `run:${run.executionId}`;
+    const current = newest.get(key);
+    if (!current || Date.parse(run.requestedAtUtc ?? '') > Date.parse(current.requestedAtUtc ?? ''))
+      newest.set(key, run);
+  }
+  return [...newest.values()]
+    .sort((a, b) => Date.parse(b.requestedAtUtc ?? '') - Date.parse(a.requestedAtUtc ?? ''))
+    .slice(0, limit);
+}
+
+export type ConnectionHealth = {
+  total: number;
+  /** Enabled connections whose current check says they need attention or cannot be reached. */
+  failing: number;
+  /** Enabled connections never checked, or changed since their last check. */
+  unchecked: number;
+  /** When the least recently checked connection was last checked; null when none has been. */
+  oldestCheckUtc: string | null;
+};
+
+export function connectionHealth(
+  connections: readonly {
+    isEnabled: boolean;
+    lastTest: { outcome: string; testedAtUtc: string } | null;
+    lastTestIsCurrent: boolean;
+  }[],
+): ConnectionHealth {
+  let failing = 0;
+  let unchecked = 0;
+  let oldest: number | null = null;
+  for (const connection of connections) {
+    if (!connection.isEnabled) continue;
+    if (!connection.lastTest) {
+      unchecked++;
+      continue;
+    }
+    if (!connection.lastTestIsCurrent) unchecked++;
+    else if (connection.lastTest.outcome !== 'Healthy') failing++;
+    const tested = Date.parse(connection.lastTest.testedAtUtc);
+    if (Number.isFinite(tested) && (oldest === null || tested < oldest)) oldest = tested;
+  }
+  return {
+    total: connections.length,
+    failing,
+    unchecked,
+    oldestCheckUtc: oldest === null ? null : new Date(oldest).toISOString(),
+  };
+}

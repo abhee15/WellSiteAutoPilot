@@ -106,18 +106,19 @@ it('links each Overview KPI to its authorized page, including when the count is 
   );
   const glance = within(screen.getByRole('region', { name: 'At a glance' }));
   const destinations = [
-    ['Assets', '#assets'],
-    ['Logic configurations', '#logic'],
-    ['Recent runs', '#operations'],
-    ['Services needing attention', '#status'],
+    [/^Connections/i, '#connections'],
+    [/^Assets(?! running)/i, '#assets'],
+    [/^Assets running logic/i, '#logic'],
+    [/^Recent runs/i, '#operations'],
+    [/^Services/i, '#status'],
   ] as const;
   for (const [label, href] of destinations) {
-    const link = glance.getByRole('link', { name: new RegExp(label, 'i') });
+    const link = glance.getByRole('link', { name: label });
     expect(link.getAttribute('href')).toBe(href);
     expect(link.classList.contains('summary-card-link')).toBe(true);
     expect(link.hasAttribute('aria-pressed')).toBe(false);
   }
-  expect(glance.getByRole('link', { name: /Services needing attention/ }).textContent).toContain('0');
+  expect(glance.getByRole('link', { name: /^Services/ }).textContent).toContain('All healthy');
 });
 
 it('never links to an inaccessible Status page, but permits status-only readers', () => {
@@ -128,13 +129,13 @@ it('never links to an inaccessible Status page, but permits status-only readers'
   const view = render(<OverviewPage {...(props as never)} permissions={['executions.read']} />);
   expect(
     within(screen.getByRole('region', { name: 'At a glance' })).queryByRole('link', {
-      name: /Services needing attention/,
+      name: /^Services/,
     }),
   ).toBeNull();
   view.unmount();
   render(<OverviewPage {...(props as never)} permissions={['connections.read']} />);
   const glance = within(screen.getByRole('region', { name: 'At a glance' }));
-  expect(glance.getByRole('link', { name: /Services needing attention/ }).getAttribute('href')).toBe('#status');
+  expect(glance.getByRole('link', { name: /^Services/ }).getAttribute('href')).toBe('#status');
   expect(glance.queryByRole('link', { name: /Recent runs/ })).toBeNull();
 });
 
@@ -216,7 +217,8 @@ it('shows the bound assets for configured multi-asset runs that have no single a
     />,
   );
   const panel = await screen.findByRole('region', { name: 'Latest runs' });
-  expect(panel.querySelector('a[href="#operations/e1"]')?.textContent).toBe('North Well, South Well');
+  expect(panel.querySelector('a[href="#operations/e1"]')?.textContent).toBe('Pressure watch');
+  expect(panel.querySelector('li')?.textContent).toContain('North Well, South Well');
 });
 
 it('still lists a run that has no request time, without a time, and never throws', async () => {
@@ -264,7 +266,8 @@ it('resolves missing configured run asset names outside the 100-asset snapshot w
       }
     />,
   );
-  expect(await screen.findByText('RPOC_00002 (ForeSite Production)')).toBeTruthy();
+  // The row names the well; its connection is added only when two wells share a name.
+  expect(await screen.findByText('RPOC_00002')).toBeTruthy();
   expect(http.mock.calls.some(([url]) => url === '/api/v1/assets/' + well)).toBe(true);
 });
 
@@ -306,4 +309,72 @@ it('keeps a passive metric quiet and pairs an attention count with a shape and t
   expect(screen.queryByRole('link')).toBeNull();
   expect(document.querySelector('.summary-card-cue')).toBeNull();
   expect(document.querySelector('.status-indicator')).toBeNull();
+});
+
+it('shows the connections count with how many failed their last check, apart from Services', async () => {
+  const stamp = new Date().toISOString();
+  const connection = (n: number, outcome: string) => ({
+    id: `00000000-0000-4000-8000-00000000000${n}`,
+    name: `Connection ${n}`,
+    adapterKey: 'foresite',
+    settingsVersion: 1,
+    settings: {},
+    revision: 1,
+    isEnabled: true,
+    createdAtUtc: stamp,
+    updatedAtUtc: stamp,
+    lastTest: { outcome, message: '', actingAs: null, testedAtUtc: stamp, testedRevision: 1 },
+    lastTestIsCurrent: true,
+    hasImports: false,
+  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) =>
+      response(url === '/api/v1/connections' ? [connection(1, 'Healthy'), connection(2, 'Unreachable')] : []),
+    ),
+  );
+  render(
+    <OverviewPage
+      {...(props as never)}
+      permissions={[...permissions, 'connections.read']}
+      systemHealth={{ unhealthyCount: 0 } as never}
+    />,
+  );
+  const glance = within(screen.getByRole('region', { name: 'At a glance' }));
+  const card = await glance.findByRole('link', { name: /^Connections 2/ });
+  expect(card.textContent).toContain('1 needs attention');
+  expect(card.getAttribute('href')).toBe('#connections');
+  expect(glance.getByRole('link', { name: /^Services/ }).textContent).toContain('All healthy');
+});
+
+it('counts assets running logic from active configurations only', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => response([])),
+  );
+  render(
+    <OverviewPage
+      {...(props as never)}
+      configuredLogic={
+        [
+          {
+            id: 'c1',
+            name: 'Pressure watch',
+            activeRevisionId: 'r1',
+            revisions: [{ id: 'r1', mode: 'Shadow', assetBindings: [{ assetId: 'a1' }, { assetId: 'a2' }] }],
+          },
+          {
+            id: 'c2',
+            name: 'Draft only',
+            revisions: [{ id: 'r2', mode: 'Shadow', assetBindings: [{ assetId: 'a3' }] }],
+          },
+        ] as never
+      }
+    />,
+  );
+  const card = within(screen.getByRole('region', { name: 'At a glance' })).getByRole('link', {
+    name: /^Assets running logic/,
+  });
+  expect(card.textContent).toContain('2');
+  expect(card.textContent).toContain('In active configurations');
 });

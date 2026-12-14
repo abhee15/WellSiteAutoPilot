@@ -92,6 +92,19 @@ export function assetIdentityLabel(id: string | null | undefined,
   return ambiguous ? `${label} · ${shortId(id)}` : label;
 }
 
+/**
+ * The asset's own name. The owning connection is added only when another loaded asset has the same name, so tables
+ * that already sit under a connection filter do not repeat it on every row.
+ */
+export function assetShortLabel(id: string | null | undefined,
+  assets: readonly AssetResponse[], owners: readonly OwnerGroup[]): string {
+  if (!id) return '—';
+  const asset = assets.find(item => item.id === id);
+  if (!asset?.name) return shortId(id);
+  const shared = assets.some(other => other.id !== id && other.name === asset.name);
+  return shared ? assetIdentityLabel(id, assets, owners) : asset.name;
+}
+
 /** Use the same label and truncation in Logic, Schedules and revision details. */
 export function configuredTargetLabel(
   assetIds: readonly string[], assets: readonly AssetResponse[], owners: readonly OwnerGroup[], maximum = 2,
