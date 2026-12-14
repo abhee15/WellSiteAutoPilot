@@ -211,3 +211,10 @@
     justify-self: start;
   }
 }
+
+/* Five totals share one row on a laptop: Overview tiles are short, so they can be narrower than a general card. */
+@container (width >= 62em) {
+  .overview-top > .overview-metrics {
+    grid-template-columns: repeat(auto-fit, minmax(var(--layout-kpi-min), 1fr));
+  }
+}

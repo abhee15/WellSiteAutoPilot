@@ -13,7 +13,17 @@ import { Notice } from '../components/Notice';
 import { useChangeRefresh, usePollingRefresh } from '../live/LiveUpdates';
 import { PanelHeader, SummaryCard } from '../components/common';
 import { hashFor } from '../routing';
-import { assetTotalLabel, attentionItems, cappedCount, groupProposals } from './overview';
+import {
+  assetTotalLabel,
+  attentionItems,
+  cappedCount,
+  connectionHealth,
+  groupProposals,
+  latestRunPerConfiguration,
+  logicCoverage,
+} from './overview';
+import { loadConnections } from './connections';
+import type { Connection } from './connections';
 import { SNAPSHOT_ASSET_LIMIT, fetchOwners } from './assetBrowseApi';
 import type { OwnerGroup } from './assetHierarchy';
 import type { AttentionItem } from './overview';
@@ -25,7 +35,13 @@ import { LoadingIndicator } from '../components/LoadingIndicator';
 import { Status } from '../components/Status';
 import { formatDetailTimestamp } from './executionDetail';
 import { relativeTime } from './auditPresentation';
-import { assetIdentityLabel, describeRunContext, executionAssetLabel } from './runContext';
+import {
+  assetIdentityLabel,
+  assetShortLabel,
+  describeRunContext,
+  executionAssetLabel,
+  summarizeAssetLabels,
+} from './runContext';
 import { useAssetIdentityDirectory } from './useAssetIdentityDirectory';
 import { useModuleName } from '../components/moduleNames';
 
@@ -147,6 +163,34 @@ export function OverviewPage({
   }, [canReadAssets]);
   useChangeRefresh(['assets'], () => reloadOwners.current());
 
+  // Connections are checked on a schedule by the server, which signals when a check changes what a person would see.
+  const canReadConnections = permissions.includes('connections.read');
+  const [connections, setConnections] = useState<Connection[] | null>(null);
+  const reloadConnections = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    if (!canReadConnections) return;
+    let controller = new AbortController();
+    const load = () => {
+      controller.abort();
+      controller = new AbortController();
+      const current = controller;
+      loadConnections(current.signal).then(
+        (items) => {
+          if (!current.signal.aborted) setConnections(items);
+        },
+        () => undefined,
+      );
+    };
+    reloadConnections.current = load;
+    load();
+    return () => {
+      reloadConnections.current = () => undefined;
+      controller.abort();
+    };
+  }, [canReadConnections]);
+  usePollingRefresh(() => reloadConnections.current(), canReadConnections);
+  useChangeRefresh(['connections'], () => reloadConnections.current());
+
   useEffect(() => {
     if (!canReadRecommendations) return;
     let controller = new AbortController();
@@ -223,10 +267,7 @@ export function OverviewPage({
   });
   const ready = isLoaded && recommendationsLoaded;
   const attentionReady = ready && (!canReadRecommendations || controlActions !== null);
-  const latestRuns = [...executions]
-    .filter((run) => run.executionId)
-    .sort((a, b) => Date.parse(b.requestedAtUtc ?? '') - Date.parse(a.requestedAtUtc ?? ''))
-    .slice(0, 5);
+  const latestRuns = latestRunPerConfiguration(executions, 5);
   const now = Date.now();
   const pending = recommendations.filter((item) => recommendationIsAwaiting(item, now));
   const proposals = groupProposals(pending, recommendationProposal);
@@ -259,6 +300,18 @@ export function OverviewPage({
   ];
   const directory = useAssetIdentityDirectory(runAssetIds, assets, canReadAssets, userId);
   const unhealthy = systemHealth?.unhealthyCount;
+  const coverage = logicCoverage(configuredLogic);
+  const health = connectionHealth(connections ?? []);
+  const connectionDetail =
+    connections === null
+      ? ''
+      : health.failing > 0
+        ? t('overview.connectionsFailing', { count: health.failing })
+        : health.unchecked > 0
+          ? t('overview.connectionsUnchecked', { count: health.unchecked })
+          : health.oldestCheckUtc
+            ? t('overview.connectionsChecked', { time: relativeTime(health.oldestCheckUtc, Date.now()) })
+            : '';
   const attentionUnavailable = recommendationsUnavailable || controlUnavailable;
 
   return (
@@ -373,19 +426,28 @@ export function OverviewPage({
           </section>
 
           <section className="summary-grid overview-metrics" aria-label={t('overview.glance')}>
+            {canReadConnections && (
+              <SummaryCard
+                label={t('overview.connections')}
+                value={connections === null ? t('overview.unknown') : String(health.total)}
+                tone={health.failing > 0 ? 'warning' : undefined}
+                detail={connectionDetail}
+                href={hashFor('connections')}
+              />
+            )}
             {canReadAssets && (
               <SummaryCard
                 label={t('overview.assets')}
                 value={assetTotalLabel(owners, assets.length, SNAPSHOT_ASSET_LIMIT)}
-                detail=""
+                detail={t('overview.assetsDetail')}
                 href={hashFor('assets')}
               />
             )}
             {permissions.includes('configured-logic.read') && (
               <SummaryCard
-                label={t('overview.logic')}
-                value={cappedCount(configuredLogic.length, 100)}
-                detail=""
+                label={t('overview.assetsWithLogic')}
+                value={cappedCount(coverage.assetCount, SNAPSHOT_ASSET_LIMIT)}
+                detail={t('overview.assetsWithLogicDetail')}
                 href={hashFor('logic')}
               />
             )}
@@ -400,9 +462,15 @@ export function OverviewPage({
             {canReadServices && (
               <SummaryCard
                 label={t('overview.services')}
-                value={unhealthy == null ? t('overview.unknown') : String(unhealthy)}
+                value={
+                  unhealthy == null
+                    ? t('overview.unknown')
+                    : unhealthy === 0
+                      ? t('overview.servicesHealthy')
+                      : String(unhealthy)
+                }
                 tone={unhealthy != null && unhealthy > 0 ? 'warning' : undefined}
-                detail=""
+                detail={unhealthy != null && unhealthy > 0 ? t('overview.servicesNeedAttention') : ''}
                 href={hashFor('status')}
               />
             )}
@@ -423,9 +491,16 @@ export function OverviewPage({
                     <ContextLink
                       appearance="record"
                       href={`#operations/${run.executionId}`}
-                      label={executionAssetLabel(run, context)}
+                      label={context.logicName ?? moduleName(run.moduleId)}
                     />
-                    <span className="overview-run-module">{context.logicName ?? moduleName(run.moduleId)}</span>
+                    <span className="overview-run-module">
+                      {run.assetExternalId ??
+                        (context.assetIds.length > 0
+                          ? summarizeAssetLabels(
+                              context.assetIds.map((id) => assetShortLabel(id, directory.assets, directory.owners)),
+                            )
+                          : '—')}
+                    </span>
                     {run.requestedAtUtc && (
                       <time
                         dateTime={run.requestedAtUtc}

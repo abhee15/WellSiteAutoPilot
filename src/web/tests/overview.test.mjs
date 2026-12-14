@@ -54,3 +54,42 @@ test('unconfirmed commands need attention only for people who may read recommend
   assert.ok(!attentionItems({ ...withOpen, permissions: ['executions.read'] }).some(i => i.kind === 'inDoubt'));
   assert.ok(!attentionItems({ ...withOpen, openControlActions: 0 }).some(i => i.kind === 'inDoubt'));
 });
+
+test('logic coverage counts distinct assets in active revisions only, in any mode', async () => {
+  const { logicCoverage } = await vite.ssrLoadModule('/src/views/overview.ts');
+  const configurations = [
+    { id: 'c1', activeRevisionId: 'r2', revisions: [
+      { id: 'r1', mode: 'Shadow', assetBindings: [{ assetId: 'old' }] },
+      { id: 'r2', mode: 'Recommendation', assetBindings: [{ assetId: 'a' }, { assetId: 'b' }] }] },
+    { id: 'c2', activeRevisionId: 'r3', revisions: [{ id: 'r3', mode: 'Shadow', assetBindings: [{ assetId: 'b' }, { assetId: 'c' }] }] },
+    { id: 'draft', revisions: [{ id: 'r4', mode: 'Shadow', assetBindings: [{ assetId: 'd' }] }] },
+  ];
+  assert.deepEqual(logicCoverage(configurations), { assetCount: 3, modes: ['Recommendation', 'Shadow'] });
+  assert.deepEqual(logicCoverage([]), { assetCount: 0, modes: [] });
+});
+
+test('latest runs fold a configuration to its newest run', async () => {
+  const { latestRunPerConfiguration } = await vite.ssrLoadModule('/src/views/overview.ts');
+  const runs = [
+    { executionId: 'e1', logicInstanceId: 'c1', requestedAtUtc: '2026-12-14T10:00:00Z' },
+    { executionId: 'e2', logicInstanceId: 'c1', requestedAtUtc: '2026-12-14T10:05:00Z' },
+    { executionId: 'e3', logicInstanceId: 'c2', requestedAtUtc: '2026-12-14T09:00:00Z' },
+    { executionId: 'e4', requestedAtUtc: '2026-12-14T08:00:00Z' },
+    { requestedAtUtc: '2026-12-14T11:00:00Z' },
+  ];
+  assert.deepEqual(latestRunPerConfiguration(runs, 5).map((run) => run.executionId), ['e2', 'e3', 'e4']);
+  assert.deepEqual(latestRunPerConfiguration(runs, 1).map((run) => run.executionId), ['e2']);
+});
+
+test('connection health counts failing and unchecked enabled connections and the oldest check', async () => {
+  const { connectionHealth } = await vite.ssrLoadModule('/src/views/overview.ts');
+  const check = (outcome, at, current = true) => ({ isEnabled: true, lastTest: { outcome, testedAtUtc: at }, lastTestIsCurrent: current });
+  const health = connectionHealth([
+    check('Healthy', '2026-12-14T10:00:00Z'),
+    check('Unreachable', '2026-12-14T10:04:00Z'),
+    check('Healthy', '2026-12-14T09:00:00Z', false),
+    { isEnabled: true, lastTest: null, lastTestIsCurrent: false },
+    { isEnabled: false, lastTest: null, lastTestIsCurrent: false },
+  ]);
+  assert.deepEqual(health, { total: 5, failing: 1, unchecked: 2, oldestCheckUtc: '2026-12-14T09:00:00.000Z' });
+});
