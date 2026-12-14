@@ -93,3 +93,39 @@ test('connection health counts failing and unchecked enabled connections and the
   ]);
   assert.deepEqual(health, { total: 5, failing: 1, unchecked: 2, oldestCheckUtc: '2026-12-14T09:00:00.000Z' });
 });
+
+test('assets with logic list active configurations only, needs-a-person first', async () => {
+  const { assetsWithLogic } = await vite.ssrLoadModule('/src/views/overview.ts');
+  const now = Date.parse('2026-12-14T12:00:00Z');
+  const rev = (id, mode, ...assets) => ({ id, mode, assetBindings: assets.map((assetId) => ({ assetId })) });
+  const configurations = [
+    { id: 'c1', name: 'Pump fillage', activeRevisionId: 'r1', revisions: [rev('r1', 'Recommendation', 'a', 'b')] },
+    { id: 'c2', name: 'SPM band', activeRevisionId: 'r2', revisions: [rev('r2', 'Shadow', 'b', 'c', 'd')] },
+    { id: 'c3', name: 'Draft only', revisions: [rev('r3', 'Shadow', 'e')] },
+  ];
+  const recent = (hours) => new Date(now - hours * 3_600_000).toISOString();
+  const rows = assetsWithLogic({
+    configurations,
+    nowUtc: now,
+    recommendations: [{ id: 'x', assetId: 'a', status: 'Pending', expiresAtUtc: '2026-12-15T00:00:00Z' }],
+    executions: [
+      { executionId: 'e1', logicInstanceId: 'c2', status: 'Failed', requestedAtUtc: recent(1) },
+      { executionId: 'e2', logicInstanceId: 'c1', assetId: 'b', status: 'Completed', requestedAtUtc: recent(0.5) },
+      { executionId: 'e3', logicInstanceId: 'c1', assetId: 'a', status: 'Completed', requestedAtUtc: recent(2) },
+    ],
+  });
+  assert.deepEqual(rows.map((row) => [row.assetId, row.status]), [['a', 'decide'], ['c', 'failed'], ['d', 'failed'], ['b', 'ok']]);
+  assert.deepEqual(rows.find((row) => row.assetId === 'b').configurations, ['Pump fillage', 'SPM band']);
+  assert.equal(rows.some((row) => row.assetId === 'e'), false);
+});
+
+test('an asset whose active logic has not run yet says so, and an old failure is not an alarm', async () => {
+  const { assetsWithLogic } = await vite.ssrLoadModule('/src/views/overview.ts');
+  const now = Date.parse('2026-12-14T12:00:00Z');
+  const configurations = [{ id: 'c1', name: 'A', activeRevisionId: 'r', revisions: [{ id: 'r', mode: 'Shadow', assetBindings: [{ assetId: 'a' }, { assetId: 'b' }] }] }];
+  const rows = assetsWithLogic({
+    configurations, recommendations: [], nowUtc: now,
+    executions: [{ executionId: 'e', logicInstanceId: 'c1', assetId: 'a', status: 'Failed', requestedAtUtc: '2026-12-10T00:00:00Z' }],
+  });
+  assert.deepEqual(rows.map((row) => [row.assetId, row.status]), [['b', 'noRuns'], ['a', 'ok']]);
+});

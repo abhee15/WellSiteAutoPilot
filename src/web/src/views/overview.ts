@@ -194,3 +194,82 @@ export function connectionHealth(
     oldestCheckUtc: oldest === null ? null : new Date(oldest).toISOString(),
   };
 }
+
+export type LogicAssetStatus = 'decide' | 'failed' | 'ok' | 'noRuns';
+
+export type LogicAssetRow = {
+  assetId: string;
+  /** Names of the active configurations on this asset, in order. */
+  configurations: string[];
+  modes: string[];
+  status: LogicAssetStatus;
+  /** Recommendations waiting on this asset, when the status is "decide". */
+  waiting: number;
+};
+
+const STATUS_ORDER: Record<LogicAssetStatus, number> = { decide: 0, failed: 1, noRuns: 2, ok: 3 };
+
+/**
+ * The assets that have active logic, one row each, the ones that need a person first. A recommendation waiting beats
+ * a recent failed run, which beats a healthy run; an asset whose logic has not run yet says so.
+ */
+export function assetsWithLogic(input: {
+  configurations: readonly ConfiguredLogicResponse[];
+  executions: readonly ExecutionResponse[];
+  recommendations: readonly RecommendationSummaryResponse[];
+  nowUtc: number;
+}): LogicAssetRow[] {
+  const rows = new Map<string, LogicAssetRow & { runStatus: string | null; runAt: number }>();
+  const configurationAssets = new Map<string, string[]>();
+  for (const configuration of input.configurations) {
+    const active = configuration.revisions?.find((revision) => revision.id === configuration.activeRevisionId);
+    if (!configuration.id || !active) continue;
+    const assetIds = [
+      ...new Set((active.assetBindings ?? []).flatMap((binding) => (binding.assetId ? [binding.assetId] : []))),
+    ];
+    configurationAssets.set(configuration.id, assetIds);
+    for (const assetId of assetIds) {
+      const row = rows.get(assetId) ?? {
+        assetId,
+        configurations: [],
+        modes: [],
+        status: 'noRuns' as const,
+        waiting: 0,
+        runStatus: null,
+        runAt: 0,
+      };
+      row.configurations.push(configuration.name ?? '');
+      if (active.mode && !row.modes.includes(String(active.mode))) row.modes.push(String(active.mode));
+      rows.set(assetId, row);
+    }
+  }
+  for (const run of input.executions) {
+    const requested = Date.parse(run.requestedAtUtc ?? '');
+    if (!Number.isFinite(requested) || requested > input.nowUtc) continue;
+    const assetIds = run.assetId ? [run.assetId] : (configurationAssets.get(run.logicInstanceId ?? '') ?? []);
+    for (const assetId of assetIds) {
+      const row = rows.get(assetId);
+      if (row && requested > row.runAt) {
+        row.runAt = requested;
+        row.runStatus = run.status ?? null;
+      }
+    }
+  }
+  for (const item of input.recommendations) {
+    const row = item.assetId ? rows.get(item.assetId) : undefined;
+    if (row && recommendationIsAwaiting(item, input.nowUtc)) row.waiting++;
+  }
+  return [...rows.values()]
+    .map(({ runStatus, runAt, ...row }): LogicAssetRow => {
+      const failed = runStatus !== null && PROBLEM_STATUSES.has(runStatus) && input.nowUtc - runAt <= RECENT_MS;
+      const status: LogicAssetStatus =
+        row.waiting > 0 ? 'decide' : failed ? 'failed' : runStatus === null ? 'noRuns' : 'ok';
+      return { ...row, status };
+    })
+    .sort(
+      (a, b) =>
+        STATUS_ORDER[a.status] - STATUS_ORDER[b.status] ||
+        (a.configurations[0] ?? '').localeCompare(b.configurations[0] ?? '') ||
+        a.assetId.localeCompare(b.assetId),
+    );
+}
