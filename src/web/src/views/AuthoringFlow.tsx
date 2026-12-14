@@ -1139,7 +1139,7 @@ export function InputsEditor({
           )}
           {sourceKind === 'setpoint' && (
             <form
-              className="authoring-flow-reported"
+              className="authoring-flow-setpoint"
               onSubmit={(event) => {
                 event.preventDefault();
                 if (!enteredSetpointQuantity || !setpointUnit.trim()) return;

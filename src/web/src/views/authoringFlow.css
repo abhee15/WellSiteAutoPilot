@@ -143,7 +143,8 @@
   flex: none;
 }
 
-/* Two equal fields and a button. Each field spans the label, control and helper rows, so the button sits beside the
+/* Exactly two equal fields and a button; a form with more fields needs its own layout (see
+   .authoring-flow-setpoint). Each field spans the label, control and helper rows, so the button sits beside the
    controls and a helper under one field cannot push it down or make the fields unequal. */
 .authoring-flow-reported {
   display: grid;
@@ -160,6 +161,31 @@
 
 .authoring-flow-reported > .ui-action-button {
   grid-row: 2;
+}
+
+/* Four related fields with a sentence of help under each. They sit two to a line (group with its ordinal, element with
+   its unit) and fall back to one column when the panel is narrow, so help text never wraps a word at a time in a
+   squeezed column. The button ends the last row, where the eye finishes. */
+.authoring-add {
+  container-type: inline-size;
+}
+
+.authoring-flow-setpoint {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-16);
+}
+
+@container (width >= 36em) {
+  .authoring-flow-setpoint {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.authoring-flow-setpoint > .ui-action-button {
+  grid-column: 1 / -1;
+  justify-self: end;
 }
 
 /* A point name, its unit and, for history, the window all stay readable by wrapping instead of squeezing. */
