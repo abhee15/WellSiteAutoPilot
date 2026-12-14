@@ -8,7 +8,7 @@ import type {
   RecommendationSummaryResponse,
   SystemHealthResponse,
 } from '../api/generated/v1/types.gen';
-import { t } from '../localization';
+import { t, type MessageKey } from '../localization';
 import { Notice } from '../components/Notice';
 import { useChangeRefresh, usePollingRefresh } from '../live/LiveUpdates';
 import { PanelHeader, SummaryCard } from '../components/common';
@@ -51,7 +51,7 @@ import { useModuleName } from '../components/moduleNames';
 const ATTENTION_ROWS = 4;
 const LOGIC_ASSET_ROWS = 5;
 
-const LOGIC_STATUS: Record<string, { tone: StatusTone; key: string }> = {
+const LOGIC_STATUS: Record<string, { tone: StatusTone; key: MessageKey }> = {
   decide: { tone: 'warning', key: 'overview.logicAssetDecide' },
   failed: { tone: 'error', key: 'overview.logicAssetFailed' },
   ok: { tone: 'success', key: 'overview.logicAssetOk' },
