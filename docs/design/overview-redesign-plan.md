@@ -46,12 +46,12 @@ Overview refreshes on the existing change areas: Connections (new), Executions, 
 | --- | --- | --- |
 | 1 | KPI row (Connections, Assets, Assets running logic from active configurations bound directly to assets, Runs, Services), Latest runs per configuration, clearer attention lines, new change-area subscriptions | No |
 | 2 | Assets running logic panel with status chips; honest label while wells bound through saved views cannot be counted in the UI | No |
-| 3 | Server endpoint: distinct count and paged list of assets with active logic (including saved views), with mode and run status; "Logic: active" filter on the Assets page; "See all" links there | Yes, then regenerate the client |
+| 3 | Revised: no server work. Wells bound through a saved view are already expanded into the active revision's bindings, so the count and list include them. "Show all" expands the full list in place (first five, then up to 50). A "Logic: active" filter on the Assets page is deferred: that page filters a capped client list and has no way to carry a filter from a link. | No |
 
 ## Decisions
 
 - Active configurations only, any mode, with the mode split visible.
-- "See all" goes to the Assets page filtered to those wells (once step 3 lands); Overview keeps only the short list because the Assets page cannot show run status.
+- "Show all N" expands the list in place on Overview, which can show run status; the Assets page filter is deferred.
 - Connections and Services stay separate tiles.
 
 ## Verification
@@ -60,4 +60,4 @@ Unit tests for the counts and the per-configuration grouping; interaction tests 
 
 ## Out of scope
 
-Runs and Recommendations (next, one page at a time), a live connection status beyond the monitor, per-well run status endpoints (step 3).
+Runs and Recommendations (next, one page at a time), a live connection status beyond the monitor, a "Logic: active" filter on the Assets page (needs a server-side asset set and filter links).

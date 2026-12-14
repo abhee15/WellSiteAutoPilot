@@ -419,8 +419,39 @@ it('lists the assets that have active logic with what each needs, most urgent fi
   expect(rows[0]!.textContent).toContain('Pressure watch');
   expect(rows[1]!.textContent).toContain('South Well');
   expect(rows[1]!.textContent).toContain('OK');
-  expect(within(panel).getByRole('link', { name: 'See all 2' }).getAttribute('href')).toBe('#logic');
+  expect(within(panel).queryByRole('button', { name: /Show all/ })).toBeNull();
   expect(within(panel).getByRole('link', { name: 'North Well' }).getAttribute('href')).toBe('#assets/a1');
+});
+
+it('shows the first five assets with logic and expands the rest in place', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => response([])),
+  );
+  const ids = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7'];
+  render(
+    <OverviewPage
+      {...(props as never)}
+      assets={ids.map((id) => ({ id, name: `Well ${id}` })) as never}
+      configuredLogic={
+        [
+          {
+            id: 'c1',
+            name: 'Pressure watch',
+            activeRevisionId: 'r1',
+            revisions: [{ id: 'r1', mode: 'Shadow', assetBindings: ids.map((assetId) => ({ assetId })) }],
+          },
+        ] as never
+      }
+    />,
+  );
+  const panel = await screen.findByRole('region', { name: 'Assets running logic' });
+  expect(within(panel).getAllByRole('listitem')).toHaveLength(5);
+  const toggle = within(panel).getByRole('button', { name: 'Show all 7' });
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  fireEvent.click(toggle);
+  expect(within(panel).getAllByRole('listitem')).toHaveLength(7);
+  expect(within(panel).getByRole('button', { name: 'Show fewer' }).getAttribute('aria-expanded')).toBe('true');
 });
 
 it('leaves the assets-with-logic panel out when nothing has active logic', async () => {

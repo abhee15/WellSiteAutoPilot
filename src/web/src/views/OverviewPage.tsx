@@ -1,4 +1,5 @@
 import { ContextLink } from '../components/ContextLink';
+import { ActionButton } from '../components/ActionButton';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type {
@@ -50,6 +51,7 @@ import { useModuleName } from '../components/moduleNames';
 
 const ATTENTION_ROWS = 4;
 const LOGIC_ASSET_ROWS = 5;
+const LOGIC_ASSET_ROWS_EXPANDED = 50;
 
 const LOGIC_STATUS: Record<string, { tone: StatusTone; key: MessageKey }> = {
   decide: { tone: 'warning', key: 'overview.logicAssetDecide' },
@@ -150,6 +152,7 @@ export function OverviewPage({
   const canReadServices = permissions.includes('connections.read') || permissions.includes('security.manage');
   // The workspace list stops at SNAPSHOT_ASSET_LIMIT, so the real total comes from the owners' own counts.
   const [owners, setOwners] = useState<OwnerGroup[] | null>(null);
+  const [logicExpanded, setLogicExpanded] = useState(false);
   const reloadOwners = useRef<() => void>(() => undefined);
   useEffect(() => {
     if (!canReadAssets) return;
@@ -301,7 +304,7 @@ export function OverviewPage({
   const logicRows = permissions.includes('configured-logic.read')
     ? assetsWithLogic({ configurations: configuredLogic, executions, recommendations, nowUtc: now })
     : [];
-  const logicRowsShown = logicRows.slice(0, LOGIC_ASSET_ROWS);
+  const logicRowsShown = logicRows.slice(0, logicExpanded ? LOGIC_ASSET_ROWS_EXPANDED : LOGIC_ASSET_ROWS);
   const setup = items.filter((item) => ['noAssets', 'noLogic'].includes(item.kind));
   const runAssetIds = [
     ...new Set(
@@ -497,10 +500,18 @@ export function OverviewPage({
             <PanelHeader
               title={t('overview.logicAssets')}
               actions={
-                <ContextLink
-                  href={hashFor('logic')}
-                  label={t('overview.logicAssetsAll', { count: logicRows.length })}
-                />
+                logicRows.length > LOGIC_ASSET_ROWS ? (
+                  <ActionButton
+                    variant="quiet"
+                    aria-expanded={logicExpanded}
+                    label={
+                      logicExpanded
+                        ? t('overview.logicAssetsFewer')
+                        : t('overview.logicAssetsAll', { count: logicRows.length })
+                    }
+                    onClick={() => setLogicExpanded((value) => !value)}
+                  />
+                ) : undefined
               }
             />
             <ul className="overview-runs">
