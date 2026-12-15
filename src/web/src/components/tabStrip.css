@@ -8,6 +8,10 @@
   /* Tabs never touch what they switch between. */
   margin-block-end: var(--space-16);
 }
+/* Pages that stack their content with a row gap already add --space-12 below the bar; a block page needs it here. */
+.page-body > .tab-bar {
+  margin-block-end: calc(var(--space-16) + var(--space-12));
+}
 
 .tab-strip {
   display: flex;

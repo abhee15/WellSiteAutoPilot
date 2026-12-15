@@ -94,6 +94,11 @@ and Tab, intersects target bounds with every clipping ancestor and verifies the 
 reachable. Hidden panels cannot be a programmatic-scroll workaround. The workflow captures
 before/after screenshots and geometry; the audit never submits a command or changes the kill switch.
 
+`audit-spacing.py OUTPUT BEFORE_URL AFTER_URL` walks every page at desktop and phone width and fails when anything
+under a panel heading is indented differently from the heading, a panel heading sits a different distance from its
+card edge than the others, or a page leaves a different gap below its tab bar or title. It also lists, for review,
+any form that stacks two short fields in a card wide enough to hold both.
+
 `audit-links.py OUTPUT BEFORE_URL AFTER_URL` checks shared record/destination links in six populated
 scenes at four widths, including selected Run/Logic/Asset details and Schedules. It compares computed
 appearance, cue, contrast, fine/coarse targets, keyboard focus and long-label overflow, writes JSON

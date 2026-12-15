@@ -13,11 +13,27 @@
 }
 
 .authoring-new {
-  max-width: var(--layout-form-wide);
+  max-width: var(--layout-readable);
+  container-type: inline-size;
 }
 
 .authoring-new > .authoring-flow-fields {
+  max-width: none;
   padding: var(--space-16) var(--space-panel-inline);
+}
+
+/* A module's name and the provider it reads from identify it together, so they share a line when the card is wide
+   enough and stack when it is not. The button ends the form, where the eye finishes. */
+@container (width >= 36em) {
+  .authoring-new > .authoring-flow-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--space-16);
+  }
+  .authoring-new > .authoring-flow-fields > .ui-action-button {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
 }
 
 .authoring-flow-fields > .ui-field {
