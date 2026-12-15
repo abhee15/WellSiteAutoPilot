@@ -285,3 +285,56 @@ export function atLeast(count: number, listIsFull: boolean): string {
 export function approvedModuleCount(modules: readonly LogicModuleResponse[]): number {
   return new Set(modules.filter((module) => setupManifest(module)).map((module) => module.moduleId)).size;
 }
+
+export type ConnectionGroup<T> = {
+  /** The connection id, or null for work whose connection is not known. */
+  connectionId: string | null;
+  name: string | null;
+  items: T[];
+};
+
+/**
+ * Work grouped under the connection its asset belongs to. Groups follow the order their first item arrives in
+ * (the lists are newest first), and work with no known connection goes last so it is never hidden.
+ */
+export function groupByConnection<T>(
+  items: readonly T[],
+  connectionOf: (item: T) => { id: string; name: string } | null,
+): ConnectionGroup<T>[] {
+  const groups = new Map<string, ConnectionGroup<T>>();
+  for (const item of items) {
+    const connection = connectionOf(item);
+    const key = connection?.id ?? '';
+    const group = groups.get(key) ?? {
+      connectionId: connection?.id ?? null,
+      name: connection?.name ?? null,
+      items: [],
+    };
+    group.items.push(item);
+    groups.set(key, group);
+  }
+  return [...groups.values()].sort((a, b) => Number(a.connectionId === null) - Number(b.connectionId === null));
+}
+
+export type FailureGroup = {
+  /** The newest failed run, which the person inspects. */
+  latest: ExecutionResponse;
+  /** How many failed runs of this logic on this asset are in the window. */
+  count: number;
+};
+
+/** A schedule that fails every minute reads as one line per asset and logic, not one per run. */
+export function groupFailures(runs: readonly ExecutionResponse[]): FailureGroup[] {
+  const groups = new Map<string, FailureGroup>();
+  const time = (run: ExecutionResponse) => Date.parse(run.requestedAtUtc ?? '') || 0;
+  for (const run of runs) {
+    const key = [run.assetId ?? '', run.logicInstanceId ?? run.moduleId ?? ''].join('|');
+    const group = groups.get(key);
+    if (!group) groups.set(key, { latest: run, count: 1 });
+    else {
+      group.count += 1;
+      if (time(run) > time(group.latest)) group.latest = run;
+    }
+  }
+  return [...groups.values()].sort((a, b) => time(b.latest) - time(a.latest));
+}

@@ -2416,6 +2416,8 @@ export const englishMessages = {
   'overview.groupDecisions': 'Awaiting your decision',
   'overview.groupActions': 'Commands not confirmed',
   'overview.groupFailed': 'Failed runs in the last 24 hours',
+  'overview.sameFailure': 'failed {count} {count|time|times}',
+  'overview.unknownConnection': 'Connection not known',
   'overview.sameProposal': '{count} {count|run|runs} proposed this',
   'overview.decide': '{count} {count|recommendation is|recommendations are} waiting for a decision.',
   'overview.decideOne': '1 recommendation is waiting for a decision.',
