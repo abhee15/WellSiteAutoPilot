@@ -1,6 +1,6 @@
 # Open gaps
 
-**Open now: 27** (High 7, Medium 16, Low 4). Last updated 2026-12-15.
+**Open now: 28** (High 8, Medium 16, Low 4). Last updated 2026-12-15.
 
 ## How this list works
 
@@ -59,6 +59,7 @@ Found 2026-12-09 against the running Trunk instance (ForeSite - USDCFSEAPPTS004,
 | 25 | live | L | Import preview on ForeSite - USDCFORSQLTS004 times out at 60 s and 100 s. The host is slow (root page 16 s against 1.5 s for USDCFSEAPPTS004). Needs the ForeSite team. |
 | 26 | live | M | On both ForeSite wells `PumpFillage`, `CasingPressure`, `TubingPressure`, `PumpIntakePressure`, `MotorAmps`, `LoadFactor`, `DailyMaximumLoad` and `StrokesToday` return no value (`FORESITE_MEASUREMENT_MISSING`); only `CurrentSPM`, `AverageSPM`, `RunTimeToday` and `CardArea` are returned. ForeSite's own snapshot confirms it: its fields `CurrentPumpFillage`, `AveragePumpFillage`, `CasingPressure` and `TubingPressure` are empty on these wells (the two wells share one simulated source). Needs the ForeSite team to confirm what these wells publish. Related to #20. |
 | 27 | P236 | L | Live 2026-12-15 (blank draft): the Add rule box takes any text as the name, but a rule name is its identifier (letters, digits and underscores, `RULES_ID_INVALID`; readable text goes in Title). The invalid name is only flagged later in the Edit rule panel, which then blocks Save with "To save, fix what is marked in rules". Same pattern in the other Add name boxes (the field is the generic "Name" label). Suggest validating at entry or labelling it as an identifier. |
+| 28 | P237 | H | Live 2026-12-15 (ForeSite connection): the tester's own domain account, which the Gateway signs in with, was locked repeatedly right after each Test connection (auto-unlocked later). Cause unconfirmed (needs DC 4740/4625 events) but likely repeated failed sign-ins: `ForeSiteSession` retries once on every 401, Negotiate can add Kerberos retries, and Microsoft's lockout guidance says such retries count toward the threshold. No back-off after a 401. Suggest no retry on 401, stop calling a connection after a 401 until retested, and document a dedicated Gateway service account. |
 
 ## Completed
 
