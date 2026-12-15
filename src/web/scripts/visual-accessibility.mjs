@@ -83,8 +83,8 @@ const largeScreenCheck = `(() => {
   const offset = probe.getBoundingClientRect().left - column;
   probe.remove();
   if (Math.abs(offset) > 1) failures.push('a narrow part starts ' + Math.round(offset) + 'px from the page column');
-  const attention = document.querySelector('.overview-attention');
-  const latest = document.querySelector('.overview-latest');
+  const attention = document.querySelector('.overview-decisions');
+  const latest = document.querySelector('.overview-failures');
   if (document.querySelector('.overview-workspace')) {
     if (!attention || !latest) failures.push('overview panels missing');
     else if (latest.getBoundingClientRect().left < attention.getBoundingClientRect().right)

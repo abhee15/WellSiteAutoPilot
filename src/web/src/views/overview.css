@@ -1,72 +1,58 @@
-/* Overview home: semantic tokens only. */
+/* Overview home: semantic tokens only. Totals first, then panels, two to a row when the page is wide enough. */
 .overview-workspace {
   container-type: inline-size;
+  display: grid;
+  gap: var(--space-16);
 }
-.overview-top {
+.overview-workspace .overview-metrics {
+  margin: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--layout-kpi-min)), 1fr));
+}
+/* Two totals to a row on a phone, so the work below is not pushed down the screen. */
+@container (width < 40em) {
+  .overview-workspace .overview-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* A card sharing the row is narrow, so its label and number stack instead of sitting side by side. */
+  .overview-workspace .overview-metrics .summary-card[data-density='default'] {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+}
+.overview-panels {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-16);
   align-items: start;
 }
-/* Put the navigable KPI overview first, spanning the content width rather than a narrow sidebar. */
-.overview-top > .overview-metrics {
-  grid-row: 1;
-}
-.overview-top > .overview-attention {
-  grid-row: 2;
-}
-.overview-top > .overview-attention,
-.overview-top > .overview-metrics {
+/* Each panel is its own container, so a row lays out for the panel's width, not the page's. */
+.overview-decisions,
+.overview-failures,
+.overview-logic-assets,
+.overview-latest,
+.overview-setup-panel {
+  container-type: inline-size;
   margin: 0;
 }
-.overview-attention-body {
-  padding: 0 var(--space-panel-inline) var(--space-12);
-}
-.overview-attention-body > p {
-  margin-block: var(--space-12);
-}
-
-.overview-latest {
-  margin-top: var(--space-16);
-}
-/* Wide enough for both: what needs attention and the latest runs sit side by side under the totals, instead of
-   each stretching across the whole screen. */
-@container (width >= 90em) {
-  .overview-columns:has(> .overview-latest) {
-    display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-    gap: var(--space-16);
-    align-items: start;
+@container (width >= 60em) {
+  .overview-panels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
   }
-  .overview-columns:has(> .overview-latest) > .overview-top {
-    display: contents;
-  }
-  .overview-columns:has(> .overview-latest) > .overview-top > .overview-metrics {
+  .overview-panels > .overview-setup-panel {
     grid-column: 1 / -1;
   }
-  .overview-columns:has(> .overview-latest) > .overview-top > .overview-attention {
-    grid-column: 1;
-  }
-  .overview-columns > .overview-latest {
-    grid-row: 2;
-    grid-column: 2;
-    margin: 0;
-  }
-  /* The assets that have logic sit above the latest runs in the second column; attention spans both rows. */
-  .overview-columns > .overview-logic-assets {
-    grid-row: 2;
-    grid-column: 2;
-    margin: 0;
-  }
-  .overview-columns:has(> .overview-logic-assets) > .overview-latest {
-    grid-row: 3;
-  }
-  .overview-columns:has(> .overview-logic-assets) > .overview-top > .overview-attention {
-    grid-row: 2 / span 2;
-  }
 }
-.overview-logic-assets {
-  margin-top: var(--space-16);
+.overview-panel-body {
+  padding: 0 var(--space-panel-inline) var(--space-12);
+}
+.overview-panel-body > p {
+  margin-block: var(--space-12);
+  color: var(--color-text-muted);
+}
+.overview-setup-panel .overview-setup {
+  margin: 0;
+  padding: 0 var(--space-panel-inline) var(--space-12);
 }
 .overview-runs {
   list-style: none;
@@ -115,19 +101,6 @@
   }
 }
 
-.overview-workspace .overview-metrics {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-@container (width < 60em) {
-  .overview-workspace .overview-metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@container (width <= 25em) {
-  .overview-workspace .overview-metrics {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 .overview-setup {
   display: flex;
   flex-wrap: wrap;
@@ -224,12 +197,5 @@
     grid-column: 1;
     grid-row: auto;
     justify-self: start;
-  }
-}
-
-/* Five totals share one row on a laptop: Overview tiles are short, so they can be narrower than a general card. */
-@container (width >= 62em) {
-  .overview-top > .overview-metrics {
-    grid-template-columns: repeat(auto-fit, minmax(var(--layout-kpi-min), 1fr));
   }
 }

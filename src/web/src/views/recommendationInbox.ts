@@ -79,12 +79,15 @@ export function filterRecommendationInbox(
   });
 }
 
+/** The inbox reads this many recommendations; a count of them is "at least" this once the list is full. */
+export const RECOMMENDATION_INBOX_LIMIT = 50;
+
 export async function fetchRecommendationInbox(
   signal: AbortSignal,
   fetcher: typeof fetch = fetch,
   executionId?: string,
 ): Promise<RecommendationSummaryResponse[]> {
-  const limit = executionId ? 100 : 50;
+  const limit = executionId ? 100 : RECOMMENDATION_INBOX_LIMIT;
   const query = new URLSearchParams({ limit: String(limit) });
   if (executionId) query.set('executionId', executionId);
   const response = await fetcher('/api/v1/recommendations?' + query, {
