@@ -145,6 +145,57 @@ if (process.env.LOGIC_CONFIGURATIONS_PREVIEW === '1') {
   responses['/api/v1/configured-logic'].push(second);
   responses['/api/v1/configured-logic/' + second.id] = second;
 }
+// A realistic estate for judging the Overview (OVERVIEW_ESTATE_PREVIEW=1): about 2,000 assets across three
+// connections, ten wells with active logic in four configurations, a stream of repeated proposals on one well, and
+// a run of repeated failures on another. This is what makes a flat list look wrong, so it is what to design against.
+if (process.env.OVERVIEW_ESTATE_PREVIEW === '1') {
+  const connectionBase = responses['/api/v1/connections'][0];
+  const names = ['ForeSite - USDCFSEAPPTS004', 'CygNet - UDC1', 'Local test'];
+  const outcomes = [['Healthy', 4], ['Healthy', 7], ['Unreachable', 22]];
+  const conns = names.map((name, index) => ({ ...connectionBase, id: id(950 + index), name,
+    lastTest: { ...connectionBase.lastTest, outcome: outcomes[index][0], testedAtUtc: iso(outcomes[index][1]) } }));
+  responses['/api/v1/connections'] = conns;
+  responses['/api/v1/security/me'].permissions.push('connections.read');
+  const totals = [1204, 846, 38];
+  responses['/api/v1/assets/owners'] = conns.map((connection, index) => ({
+    connectionId: connection.id, connectionName: connection.name, isEnabled: true, topLevelCount: 40, assetCount: totals[index] }));
+  const prefixes = ['RPOC_STANDARD_PU_Lufkin', 'AEPOC_ROTAFLEX_PU_WFT', 'ESP_PERMIAN_PU_Pad'];
+  const estate = Array.from({ length: 100 }, (_, index) => ({
+    id: id(2000 + index), assetTypeId: typeWell, name: `${prefixes[index % 3]}-${String(index + 1).padStart(5, '0')}`,
+    parentAssetId: null, attributeValuesJson: '{}', isActive: true, createdAtUtc: iso(9000), ownerConnectionId: conns[index % 3].id }));
+  responses['/api/v1/assets'] = estate;
+  assets.splice(0, assets.length, ...estate);
+  const moduleIds = ['pump-fillage-band-check', 'spm-band-check', 'daily-quantity-check', 'esp-frequency-optimizer',
+    'gas-lift-optimizer', 'well-test-validator', 'alarm-watch'];
+  responses['/api/v1/logic-modules'] = moduleIds.map((moduleId, index) => ({ id: id(400 + index), moduleId, version: '1.0.1',
+    displayName: moduleId.split('-').map(word => word[0].toUpperCase() + word.slice(1)).join(' '), publisher: 'Weatherford',
+    runtime: 'DotNet', executionProfile: 'Shadow', manifestJson: JSON.stringify(espManifest), packageSha256: 'ab'.repeat(32),
+    trustStatus: 'CustomerApproved', isEnabled: true, installedAtUtc: iso(5000) }));
+  const plan = [
+    ['Pump Fillage band check', 'pump-fillage-band-check', 'Recommendation', [0, 3]],
+    ['SPM band check', 'spm-band-check', 'Shadow', [1, 4, 7]],
+    ['Daily quantity check', 'daily-quantity-check', 'Recommendation', [2, 5]],
+    ['Alarm watch', 'alarm-watch', 'Shadow', [6, 8, 9]]];
+  const configs = plan.map(([name, moduleId, mode, wells], index) => ({ ...configuredDetail, id: id(500 + index), name,
+    activeRevisionId: id(300 + index), revisions: [{ ...configuredDetail.revisions[0], id: id(300 + index), configuredLogicId: id(500 + index),
+      moduleId, moduleVersion: '1.0.1', mode, assetBindings: wells.map(well => ({ role: 'well', assetId: estate[well].id, parameterOverridesJson: '{}' })) }] }));
+  responses['/api/v1/configured-logic'] = configs;
+  configs.forEach(config => { responses['/api/v1/configured-logic/' + config.id] = config; });
+  executions.splice(0, executions.length);
+  const failedRun = index => ({ ...exec(index, 'Recommendation', 'Failed', null, index * 1.1, estate[0].id),
+    executionId: id(3000 + index), logicInstanceId: id(500), configurationRevisionId: id(300), moduleId: 'pump-fillage-band-check' });
+  for (let index = 0; index < 26; index++) executions.push(failedRun(index));
+  for (let index = 26; index < 50; index++) {
+    const config = index % 4, well = plan[config][3][index % plan[config][3].length];
+    executions.push({ ...exec(index, plan[config][2], 'Completed', 'NoAction', index * 1.1, estate[well].id),
+      executionId: id(3000 + index), logicInstanceId: id(500 + config), configurationRevisionId: id(300 + config), moduleId: plan[config][1] });
+  }
+  const proposals = Array.from({ length: 50 }, (_, index) => ({ id: id(4000 + index), assetId: estate[0].id, status: 'Created', canDecide: true,
+    command: 'Advisory review: Vfdmax spm', suggestedValue: 10 + (index % 7) * 0.7, unit: null, moduleId: 'pump-fillage-band-check',
+    moduleVersion: '1.0.1', reasonCode: 'band_check', quantity: 'VfdmaxSpm', executionId: id(3000 + index), configuredLogicId: id(500),
+    configurationRevisionId: id(300), createdAtUtc: iso(4 + index * 14), expiresAtUtc: new Date(now + 3_600_000).toISOString() }));
+  responses['/api/v1/recommendations'] = proposals;
+}
 // Optional live-update hub (MOCK_HUB=1): just enough of SignalR's long-polling transport for the
 // browser client to connect. Without it /hubs/changes is a 404 and the page falls back to polling,
 // which is also worth previewing. POST /__mock/change?area=assets pushes a change signal.
@@ -315,7 +366,7 @@ http.createServer(async (req, res) => {
     res.end(JSON.stringify({ isGroupingNode: assetId === id(10), items, hasMore: false })); return;
   }
   const one = url.pathname.match(/^\/api\/v1\/(executions|assets)\/([^/]+)$/);
-  if (one && req.method === 'GET') {
+  if (one && one[2] !== 'owners' && req.method === 'GET') {
     const list = one[1] === 'executions' ? executions : assets;
     const item = list.find(entry => (entry.executionId ?? entry.id) === decodeURIComponent(one[2]));
     res.writeHead(item ? 200 : 404, { 'content-type': 'application/json' }); res.end(JSON.stringify(item ?? {})); return;

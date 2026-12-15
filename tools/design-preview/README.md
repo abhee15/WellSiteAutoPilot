@@ -20,6 +20,12 @@ python3 ../../tools/design-preview/capture.py /tmp/wsa-after http://127.0.0.1:51
 states (empty, failed, long lists). Compare against the prototype under `acl/src` described in
 `docs/development/design-tokens.md`.
 
+## A realistic estate
+
+`OVERVIEW_ESTATE_PREVIEW=1` swaps in about 2,000 assets across three connections, ten wells with active logic in four
+configurations, seven approved modules, fifty proposals on one well and twenty-six failures on one well. Use it when judging
+the Overview or any list, because short mock lists hide the repetition real data shows.
+
 ## Live updates
 
 By default the mock has no `/hubs/changes`, so the page shows the polling fallback ("Checking every 10 s").
