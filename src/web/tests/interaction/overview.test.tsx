@@ -79,7 +79,7 @@ it('says so when nothing needs attention  without the generic Shadow footer', as
       executions={[{ logicInstanceId: 'c1', status: 'Completed', requestedAtUtc: new Date().toISOString() }] as never}
     />,
   );
-  expect(await screen.findByText('Nothing needs your attention right now.')).toBeTruthy();
+  expect(await screen.findByText('Nothing is waiting for your decision.')).toBeTruthy();
   expect(screen.queryByText(/nothing is sent to equipment/)).toBeNull();
 });
 
@@ -106,11 +106,11 @@ it('links each Overview KPI to its authorized page, including when the count is 
   );
   const glance = within(screen.getByRole('region', { name: 'At a glance' }));
   const destinations = [
+    [/^Decisions waiting/i, '#recommendations'],
+    [/^Failed runs/i, '#operations'],
     [/^Connections/i, '#connections'],
-    [/^Assets(?! running)/i, '#assets'],
-    [/^Assets running logic/i, '#logic'],
-    [/^Recent runs/i, '#operations'],
     [/^Services/i, '#status'],
+    [/^Assets running logic/i, '#logic'],
   ] as const;
   for (const [label, href] of destinations) {
     const link = glance.getByRole('link', { name: label });
@@ -136,7 +136,7 @@ it('never links to an inaccessible Status page, but permits status-only readers'
   render(<OverviewPage {...(props as never)} permissions={['connections.read']} />);
   const glance = within(screen.getByRole('region', { name: 'At a glance' }));
   expect(glance.getByRole('link', { name: /^Services/ }).getAttribute('href')).toBe('#status');
-  expect(glance.queryByRole('link', { name: /Recent runs/ })).toBeNull();
+  expect(glance.queryByRole('link', { name: /Failed runs/ })).toBeNull();
 });
 
 it('preserves SummaryCard filter buttons when a card does not navigate', () => {
@@ -238,7 +238,7 @@ it('leaves the panel out when there are no runs to show', async () => {
     vi.fn(async () => response([])),
   );
   render(<OverviewPage {...(props as never)} executions={[]} />);
-  await screen.findByText('Nothing needs your attention right now.');
+  await screen.findByText('Nothing is waiting for your decision.');
   expect(screen.queryByText(/no recorded runs yet/)).toBeNull();
   expect(screen.queryByRole('region', { name: 'Latest runs' })).toBeNull();
 });
@@ -460,6 +460,44 @@ it('leaves the assets-with-logic panel out when nothing has active logic', async
     vi.fn(async () => response([])),
   );
   render(<OverviewPage {...(props as never)} />);
-  await screen.findByText('Nothing needs your attention right now.');
+  await screen.findByText('Nothing is waiting for your decision.');
   expect(screen.queryByRole('region', { name: 'Assets running logic' })).toBeNull();
+});
+
+it('shows the approved modules total and says "at least" when the lists are full', async () => {
+  const manifest = (moduleId: string, version: string) =>
+    JSON.stringify({ moduleId, version, executionProfile: 'Shadow', assetRequirements: [], dataRequirements: [] });
+  const module = (moduleId: string, version: string) => ({
+    moduleId,
+    version,
+    isEnabled: true,
+    runtime: 'DotNet',
+    manifestJson: manifest(moduleId, version),
+  });
+  const proposals = Array.from({ length: 50 }, (_, index) => ({
+    id: 'r' + index,
+    assetId: 'a1',
+    executionId: 'e' + index,
+    command: 'Set frequency',
+    suggestedValue: 48 + index,
+    unit: 'Hz',
+    canDecide: true,
+    status: 'Pending',
+    expiresAtUtc: new Date(Date.now() + 3600_000).toISOString(),
+  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => response(proposals)),
+  );
+  render(
+    <OverviewPage
+      {...(props as never)}
+      permissions={[...permissions, 'logic.read']}
+      modules={[module('a', '1'), module('a', '2'), module('b', '1')] as never}
+    />,
+  );
+  const glance = within(screen.getByRole('region', { name: 'At a glance' }));
+  expect(glance.getByRole('link', { name: /^Approved modules/ }).textContent).toContain('2');
+  expect(glance.getByRole('link', { name: /^Approved modules/ }).getAttribute('href')).toBe('#logic');
+  expect((await glance.findByRole('link', { name: /^Decisions waiting/ })).textContent).toContain('50+');
 });

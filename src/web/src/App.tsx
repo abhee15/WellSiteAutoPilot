@@ -282,6 +282,7 @@ export function App() {
               executions={executions}
               assets={assets}
               configuredLogic={configuredLogic}
+              modules={logicModules}
               isLoaded={isLoaded}
             />
           )}

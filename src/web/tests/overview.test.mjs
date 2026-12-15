@@ -129,3 +129,13 @@ test('an asset whose active logic has not run yet says so, and an old failure is
   });
   assert.deepEqual(rows.map((row) => [row.assetId, row.status]), [['b', 'noRuns'], ['a', 'ok']]);
 });
+
+test('a count from a full list reads "n+", and approved modules count once per module id', async () => {
+  const { atLeast, approvedModuleCount } = await vite.ssrLoadModule('/src/views/overview.ts');
+  assert.equal(atLeast(26, true), '26+');
+  assert.equal(atLeast(3, false), '3');
+  const manifest = (moduleId, version) => JSON.stringify({ moduleId, version, executionProfile: 'Shadow', assetRequirements: [], dataRequirements: [] });
+  const module = (moduleId, version, isEnabled) => ({ moduleId, version, isEnabled, runtime: 'DotNet', manifestJson: manifest(moduleId, version) });
+  assert.equal(approvedModuleCount([module('a', '1', true), module('a', '2', true), module('b', '1', true), module('c', '1', false)]), 2);
+  assert.equal(approvedModuleCount([]), 0);
+});

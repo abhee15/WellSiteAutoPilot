@@ -3,8 +3,10 @@ import type {
   ConfiguredLogicResponse,
   ExecutionResponse,
   ExecutionStatus,
+  LogicModuleResponse,
   RecommendationSummaryResponse,
 } from '../api/generated/v1/types.gen';
+import { setupManifest } from './configuredLogicSetup';
 import { recommendationIsAwaiting } from './recommendationInbox';
 
 export type AttentionKind = 'decide' | 'inDoubt' | 'failedRuns' | 'noAssets' | 'noLogic' | 'idleLogic';
@@ -272,4 +274,14 @@ export function assetsWithLogic(input: {
         (a.configurations[0] ?? '').localeCompare(b.configurations[0] ?? '') ||
         a.assetId.localeCompare(b.assetId),
     );
+}
+
+/** A count read from a list that may have been cut off: "n+" when the list is full, since there may be more. */
+export function atLeast(count: number, listIsFull: boolean): string {
+  return listIsFull ? `${count}+` : String(count);
+}
+
+/** The modules Logic setup offers: enabled and configurable, counted once however many versions are installed. */
+export function approvedModuleCount(modules: readonly LogicModuleResponse[]): number {
+  return new Set(modules.filter((module) => setupManifest(module)).map((module) => module.moduleId)).size;
 }

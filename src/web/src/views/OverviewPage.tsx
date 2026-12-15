@@ -6,6 +6,7 @@ import type {
   AssetResponse,
   ConfiguredLogicResponse,
   ExecutionResponse,
+  LogicModuleResponse,
   RecommendationSummaryResponse,
   SystemHealthResponse,
 } from '../api/generated/v1/types.gen';
@@ -15,8 +16,10 @@ import { useChangeRefresh, usePollingRefresh } from '../live/LiveUpdates';
 import { PanelHeader, SummaryCard } from '../components/common';
 import { hashFor } from '../routing';
 import {
+  approvedModuleCount,
   assetsWithLogic,
   assetTotalLabel,
+  atLeast,
   attentionItems,
   cappedCount,
   connectionHealth,
@@ -31,7 +34,13 @@ import type { OwnerGroup } from './assetHierarchy';
 import type { AttentionItem } from './overview';
 import { CONTROL_ACTION_LIST_LIMIT, fetchControlActions } from './controlActions';
 import type { ControlAction } from './controlActions';
-import { fetchRecommendationInbox, recommendationIsAwaiting, recommendationProposal } from './recommendationInbox';
+import {
+  RECOMMENDATION_INBOX_LIMIT,
+  fetchRecommendationInbox,
+  recommendationIsAwaiting,
+  recommendationProposal,
+} from './recommendationInbox';
+import { SNAPSHOT_EXECUTION_LIMIT } from './workspaceSnapshot';
 import './overview.css';
 import { LoadingIndicator } from '../components/LoadingIndicator';
 import { Status, StatusIndicator } from '../components/Status';
@@ -130,6 +139,7 @@ export function OverviewPage({
   executions,
   assets,
   configuredLogic,
+  modules = [],
   isLoaded,
   userId,
 }: {
@@ -139,6 +149,7 @@ export function OverviewPage({
   executions: ExecutionResponse[];
   assets: AssetResponse[];
   configuredLogic: ConfiguredLogicResponse[];
+  modules?: LogicModuleResponse[];
   isLoaded: boolean;
 }) {
   const moduleName = useModuleName();
@@ -333,33 +344,102 @@ export function OverviewPage({
             : '';
   const attentionUnavailable = recommendationsUnavailable || controlUnavailable;
 
+  const canReadExecutions = permissions.includes('executions.read');
+  const decisionsLabel = atLeast(pending.length, recommendations.length >= RECOMMENDATION_INBOX_LIMIT);
+  const failedLabel = atLeast(failed.length, executions.length >= SNAPSHOT_EXECUTION_LIMIT);
+  const assetTotal = assetTotalLabel(owners, assets.length, SNAPSHOT_ASSET_LIMIT);
+
   return (
     <div className="overview-workspace">
-      <div className="overview-columns">
-        <div className="overview-top">
-          <section className="panel overview-attention" aria-label={t('overview.attention')}>
-            <PanelHeader title={t('overview.attention')} />
-            <div className="overview-attention-body">
+      <section className="summary-grid overview-metrics" aria-label={t('overview.glance')}>
+        {canReadRecommendations && (
+          <SummaryCard
+            label={t('overview.decisions')}
+            value={attentionReady ? decisionsLabel : t('overview.unknown')}
+            tone={attentionReady && pending.length > 0 ? 'info' : undefined}
+            detail={pending.length > 0 ? t('overview.decisionsDetail') : t('overview.decisionsNone')}
+            href={hashFor('recommendations')}
+          />
+        )}
+        {canReadExecutions && (
+          <SummaryCard
+            label={t('overview.failedRunsTile')}
+            value={ready ? failedLabel : t('overview.unknown')}
+            tone={ready && failed.length > 0 ? 'error' : undefined}
+            detail={t('overview.failedRunsDetail')}
+            href={hashFor('operations')}
+          />
+        )}
+        {canReadConnections && (
+          <SummaryCard
+            label={t('overview.connections')}
+            value={connections === null ? t('overview.unknown') : String(health.total)}
+            tone={health.failing > 0 ? 'warning' : undefined}
+            detail={connectionDetail}
+            href={hashFor('connections')}
+          />
+        )}
+        {canReadServices && (
+          <SummaryCard
+            label={t('overview.services')}
+            value={
+              unhealthy == null
+                ? t('overview.unknown')
+                : unhealthy === 0
+                  ? t('overview.servicesHealthy')
+                  : String(unhealthy)
+            }
+            tone={unhealthy != null && unhealthy > 0 ? 'warning' : undefined}
+            detail={unhealthy != null && unhealthy > 0 ? t('overview.servicesNeedAttention') : ''}
+            href={hashFor('status')}
+          />
+        )}
+        {permissions.includes('configured-logic.read') && (
+          <SummaryCard
+            label={t('overview.assetsWithLogic')}
+            value={cappedCount(coverage.assetCount, SNAPSHOT_ASSET_LIMIT)}
+            detail={
+              canReadAssets && owners && owners.length > 0
+                ? t('overview.assetsWithLogicOf', { total: assetTotal })
+                : t('overview.assetsWithLogicDetail')
+            }
+            href={hashFor('logic')}
+          />
+        )}
+        {permissions.includes('logic.read') && (
+          <SummaryCard
+            label={t('overview.approvedModules')}
+            value={String(approvedModuleCount(modules))}
+            detail={t('overview.approvedModulesDetail')}
+            href={hashFor('logic')}
+          />
+        )}
+      </section>
+      <div className="overview-panels">
+        {canReadRecommendations && (
+          <section className="panel overview-decisions" aria-label={t('overview.groupDecisions')}>
+            <PanelHeader
+              title={t('overview.groupDecisions')}
+              actions={
+                <>
+                  {attentionReady && <span className="attention-count">{decisionsLabel}</span>}
+                  {proposals.length > proposalsShown.length && (
+                    <ContextLink href="#recommendations" label={t('overview.allRecommendations')} />
+                  )}
+                </>
+              }
+            />
+            <div className="overview-panel-body">
               {!attentionReady ? (
                 <LoadingIndicator size="small" label={t('overview.loading')} />
               ) : (
                 <>
                   {attentionUnavailable && <Notice tone="warning">{t('overview.attentionUnavailable')}</Notice>}
-                  {!action &&
-                    !proposalsShown.length &&
-                    !failedShown.length &&
-                    !attentionUnavailable &&
-                    setup.length === 0 && <p>{t('overview.allClear')}</p>}
+                  {!attentionUnavailable && proposalsShown.length === 0 && !action && (
+                    <p>{t('overview.noDecisions')}</p>
+                  )}
                   {proposalsShown.length > 0 && (
-                    <AttentionGroup
-                      title={t('overview.groupDecisions')}
-                      count={pending.length}
-                      all={
-                        proposals.length > proposalsShown.length
-                          ? { href: '#recommendations', label: t('overview.allRecommendations') }
-                          : undefined
-                      }
-                    >
+                    <ul className="attention-rows">
                       {proposalsShown.map(({ latest, count }) => (
                         <AttentionRow
                           key={latest.id}
@@ -381,7 +461,7 @@ export function OverviewPage({
                           }
                         />
                       ))}
-                    </AttentionGroup>
+                    </ul>
                   )}
                   {action && (
                     <AttentionGroup title={t('overview.groupActions')} count={controlActions?.length}>
@@ -401,100 +481,53 @@ export function OverviewPage({
                       />
                     </AttentionGroup>
                   )}
-                  {failedShown.length > 0 && (
-                    <AttentionGroup
-                      title={t('overview.groupFailed')}
-                      count={failed.length}
-                      all={
-                        failed.length > failedShown.length
-                          ? { href: '#operations', label: t('overview.allRuns') }
-                          : undefined
-                      }
-                    >
-                      {failedShown.map((run) => {
-                        const context = describeRunContext(run, configuredLogic, directory.assets, directory.owners);
-                        return (
-                          <AttentionRow
-                            key={run.executionId}
-                            asset={executionAssetLabel(run, context)}
-                            what={<Status value={run.status} />}
-                            notes={[
-                              context.logicName ?? moduleName(run.moduleId),
-                              run.requestedAtUtc ? relativeTime(run.requestedAtUtc, now) : null,
-                            ]}
-                            action={
-                              <ContextLink href={`#operations/${run.executionId}`} label={t('overview.inspectRun')} />
-                            }
-                          />
-                        );
-                      })}
-                    </AttentionGroup>
-                  )}{' '}
-                  {setup.length > 0 && (
-                    <ul className="overview-setup">
-                      {setup.map((item) => (
-                        <li key={item.kind}>
-                          <ContextLink href={item.href} label={attentionText(item)} />
-                        </li>
-                      ))}
-                    </ul>
-                  )}
                 </>
               )}
             </div>
           </section>
-
-          <section className="summary-grid overview-metrics" aria-label={t('overview.glance')}>
-            {canReadConnections && (
-              <SummaryCard
-                label={t('overview.connections')}
-                value={connections === null ? t('overview.unknown') : String(health.total)}
-                tone={health.failing > 0 ? 'warning' : undefined}
-                detail={connectionDetail}
-                href={hashFor('connections')}
-              />
-            )}
-            {canReadAssets && (
-              <SummaryCard
-                label={t('overview.assets')}
-                value={assetTotalLabel(owners, assets.length, SNAPSHOT_ASSET_LIMIT)}
-                detail={t('overview.assetsDetail')}
-                href={hashFor('assets')}
-              />
-            )}
-            {permissions.includes('configured-logic.read') && (
-              <SummaryCard
-                label={t('overview.assetsWithLogic')}
-                value={cappedCount(coverage.assetCount, SNAPSHOT_ASSET_LIMIT)}
-                detail={t('overview.assetsWithLogicDetail')}
-                href={hashFor('logic')}
-              />
-            )}
-            {permissions.includes('executions.read') && (
-              <SummaryCard
-                label={t('overview.recentRuns')}
-                value={String(executions.length)}
-                detail={t('overview.recentRunsDetail')}
-                href={hashFor('operations')}
-              />
-            )}
-            {canReadServices && (
-              <SummaryCard
-                label={t('overview.services')}
-                value={
-                  unhealthy == null
-                    ? t('overview.unknown')
-                    : unhealthy === 0
-                      ? t('overview.servicesHealthy')
-                      : String(unhealthy)
-                }
-                tone={unhealthy != null && unhealthy > 0 ? 'warning' : undefined}
-                detail={unhealthy != null && unhealthy > 0 ? t('overview.servicesNeedAttention') : ''}
-                href={hashFor('status')}
-              />
-            )}
+        )}
+        {canReadExecutions && (
+          <section className="panel overview-failures" aria-label={t('overview.groupFailed')}>
+            <PanelHeader
+              title={t('overview.groupFailed')}
+              actions={
+                <>
+                  {ready && <span className="attention-count">{failedLabel}</span>}
+                  {failed.length > failedShown.length && (
+                    <ContextLink href="#operations" label={t('overview.allRuns')} />
+                  )}
+                </>
+              }
+            />
+            <div className="overview-panel-body">
+              {!ready ? (
+                <LoadingIndicator size="small" label={t('overview.loading')} />
+              ) : failedShown.length === 0 ? (
+                <p>{t('overview.noFailures')}</p>
+              ) : (
+                <ul className="attention-rows">
+                  {failedShown.map((run) => {
+                    const context = describeRunContext(run, configuredLogic, directory.assets, directory.owners);
+                    return (
+                      <AttentionRow
+                        key={run.executionId}
+                        asset={executionAssetLabel(run, context)}
+                        what={<Status value={run.status} />}
+                        notes={[
+                          context.logicName ?? moduleName(run.moduleId),
+                          run.requestedAtUtc ? relativeTime(run.requestedAtUtc, now) : null,
+                        ]}
+                        action={
+                          <ContextLink href={`#operations/${run.executionId}`} label={t('overview.inspectRun')} />
+                        }
+                      />
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
           </section>
-        </div>
+        )}
         {logicRowsShown.length > 0 && (
           <section className="panel overview-logic-assets" aria-label={t('overview.logicAssets')}>
             <PanelHeader
@@ -572,6 +605,18 @@ export function OverviewPage({
                   </li>
                 );
               })}
+            </ul>
+          </section>
+        )}
+        {setup.length > 0 && (
+          <section className="panel overview-setup-panel" aria-label={t('overview.setup')}>
+            <PanelHeader title={t('overview.setup')} />
+            <ul className="overview-setup">
+              {setup.map((item) => (
+                <li key={item.kind}>
+                  <ContextLink href={item.href} label={attentionText(item)} />
+                </li>
+              ))}
             </ul>
           </section>
         )}

@@ -169,7 +169,7 @@ if (process.env.OVERVIEW_ESTATE_PREVIEW === '1') {
     'gas-lift-optimizer', 'well-test-validator', 'alarm-watch'];
   responses['/api/v1/logic-modules'] = moduleIds.map((moduleId, index) => ({ id: id(400 + index), moduleId, version: '1.0.1',
     displayName: moduleId.split('-').map(word => word[0].toUpperCase() + word.slice(1)).join(' '), publisher: 'Weatherford',
-    runtime: 'DotNet', executionProfile: 'Shadow', manifestJson: JSON.stringify(espManifest), packageSha256: 'ab'.repeat(32),
+    runtime: 'DotNet', executionProfile: 'Shadow', manifestJson: JSON.stringify({ ...espManifest, moduleId, version: '1.0.1' }), packageSha256: 'ab'.repeat(32),
     trustStatus: 'CustomerApproved', isEnabled: true, installedAtUtc: iso(5000) }));
   const plan = [
     ['Pump Fillage band check', 'pump-fillage-band-check', 'Recommendation', [0, 3]],

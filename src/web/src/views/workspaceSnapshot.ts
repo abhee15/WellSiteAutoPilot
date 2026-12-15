@@ -13,6 +13,8 @@ export type WorkspaceSnapshot = {
 };
 export type SnapshotKey = 'system' | 'executions' | 'assetTypes' | 'assets' | 'capabilities' | 'modules' | 'configurations';
 /** The datasets one change area covers, so a signal refreshes only what it names. */
+/** Runs read for the workspace at a time: a count taken from them is "at least" this many once they reach it. */
+export const SNAPSHOT_EXECUTION_LIMIT = 50;
 export const SNAPSHOT_KEYS_BY_AREA = {
   executions: ['executions'],
   assets: ['assetTypes', 'assets', 'capabilities'],
@@ -70,7 +72,7 @@ export async function loadWorkspaceSnapshot(user: VerifiedSession, signal: Abort
   }
   const [system, executions, assetTypes, assets, capabilities, modules, configurations] = await Promise.all([
     read<SystemHealthResponse | null>('system', null, '/api/v1/system/health', null, object),
-    read<ExecutionResponse[]>('executions', 'executions.read', '/api/v1/executions?limit=50', [], records),
+    read<ExecutionResponse[]>('executions', 'executions.read', '/api/v1/executions?limit=' + SNAPSHOT_EXECUTION_LIMIT, [], records),
     read<AssetTypeResponse[]>('assetTypes', 'assets.read', '/api/v1/asset-types', [], records),
     read<AssetResponse[]>('assets', 'assets.read', '/api/v1/assets?limit=100', [], records),
     read<AssetCreationCapabilitiesResponse | null>('capabilities', 'assets.read', '/api/v1/assets/capabilities', null,
