@@ -21,6 +21,17 @@ export function setpointQuantity(group: string, ordinal: string, elementId: stri
   return `${group}#${ordinal}:${elementId}`;
 }
 
+// How many active alarms on the well: see ForeSiteAlarmContract.CountQuantity/CountUnit.
+export const alarmCountQuantity = 'ActiveAlarmCount';
+export const alarmCountUnit = 'count';
+
+/** Assembles an alarm count's wire-form quantity ("ActiveAlarmCount" or "ActiveAlarmCount:{typeId}"); see ForeSiteAlarmContract.CountOfType. */
+export function alarmQuantity(typeId: string): string | null {
+  if (typeId === '') return alarmCountQuantity;
+  if (!/^[1-9][0-9]{0,8}$/.test(typeId)) return null;
+  return `${alarmCountQuantity}:${typeId}`;
+}
+
 // Scalar current readings are served under this registered capability; see AdapterOperationDescriptor.
 const scalarCurrentCapability = 'engineering.current';
 /** A provider's own production-day field, read as the latest finished day; see AdapterReadRules. */
@@ -303,15 +314,17 @@ export function addHistoryInput(
 }
 
 /**
- * Adds a well test field or a controller setpoint as an input. A setpoint always states its unit. A well test
- * field's unit is null: ForeSite's well-test unit is read live, not from this adapter's static catalogue (see
+ * Adds a well test field, a controller setpoint, or an alarm count as an input. A setpoint always states its unit.
+ * A well test field's unit is null: ForeSite's well-test unit is read live, not from this adapter's static catalogue (see
  * docs/architecture/foresite-adapter.md, "Well test and setpoint reads"), and the author is trusted to assume the
  * connection's provider reports well test values in the expected unit system, so no canonicalUnit is pinned and
- * no unit check runs at execution (LogicModuleInputValidation only checks a non-null CanonicalUnit).
+ * no unit check runs at execution (LogicModuleInputValidation only checks a non-null CanonicalUnit). An alarm count
+ * always states its unit too (ForeSiteAlarmContract.CountUnit, "count").
  */
 export function addReportedInput(
   manifestJson: string,
-  capability: typeof wellTestCapability | typeof wellTestValidCapability | typeof setpointCapability,
+  capability:
+    typeof wellTestCapability | typeof wellTestValidCapability | typeof setpointCapability | typeof alarmCapability,
   quantity: string,
   unit: string | null,
 ): string {
@@ -332,9 +345,11 @@ export function addReportedInput(
       quantity,
       capability === setpointCapability
         ? 'Setpoint'
-        : capability === wellTestValidCapability
-          ? 'WellTestValid'
-          : 'WellTest',
+        : capability === alarmCapability
+          ? 'Alarm'
+          : capability === wellTestValidCapability
+            ? 'WellTestValid'
+            : 'WellTest',
     ),
   };
   return JSON.stringify(withInputs(manifest, [...ports, port]));

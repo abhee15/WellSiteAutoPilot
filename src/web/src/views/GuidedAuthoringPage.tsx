@@ -194,7 +194,11 @@ export function ModuleReview({
           <>
             {review.reviewedManifestJson && <h3>{displayName(review.reviewedManifestJson)}</h3>}
             {review.rulesJson ? (
-              <RulesReview rulesJson={review.rulesJson} evidenceJson={review.rulesEvidenceJson} />
+              <RulesReview
+                rulesJson={review.rulesJson}
+                evidenceJson={review.rulesEvidenceJson}
+                manifestJson={review.reviewedManifestJson}
+              />
             ) : (
               <>
                 <p>

@@ -5,10 +5,12 @@ namespace WellSiteAutoPilot.Api.Contracts.Connections;
 /// quantities are suggestions and an author may enter another name.
 /// <paramref name="ServesSetpoints"/> is true when the adapter can read a controller setpoint, so the module
 /// author may declare one directly by group, ordinal and element id; see SetpointQuantity.
+/// <paramref name="ServesAlarmCounts"/> is true when the adapter can read the count of active alarms, for the
+/// whole well or one alarm type, so the module author may declare that input directly; see ForeSiteAlarmContract.
 /// </summary>
 public sealed record AdapterOperationsResponse(string AdapterKey, string DisplayName, string Description,
     IReadOnlyList<AdapterOperationResponse> Operations, IReadOnlyList<AdapterCapabilityGroupResponse> Capabilities,
-    bool ServesNamedPoints = false, bool ServesSetpoints = false);
+    bool ServesNamedPoints = false, bool ServesSetpoints = false, bool ServesAlarmCounts = false);
 public sealed record AdapterOperationFieldResponse(string Name, string DataType, bool Required, string Description);
 public sealed record AdapterOperationSchemaResponse(string Id, IReadOnlyList<AdapterOperationFieldResponse> Fields, string DataType);
 public sealed record AdapterOperationLimitsResponse(int MaximumQuantities, int MaximumValueBytes, int MaximumReplyBytes,

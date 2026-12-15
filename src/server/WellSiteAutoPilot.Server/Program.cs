@@ -2301,7 +2301,8 @@ static GuidedRulesPreviewResponse ToRulesPreview(int revision, WellSiteAutoPilot
                 proposal.Unit, proposal.Limited, proposal.Reason, proposal.ReasonCode)
             : null,
         result.Calculations.Select(item => new GuidedRuleValue(item.Key, item.Value)).ToArray(),
-        result.Trace.Select(step => new GuidedRulesTraceResponse(step.Kind, step.Id, step.Detail)).ToArray());
+        result.Trace.Select(step => new GuidedRulesTraceResponse(step.Kind, step.Id, step.Detail)).ToArray(),
+        result.Reason, result.ReasonCode);
 
 static GuidedRulesDiagnosticsResponse ToRulesDiagnostics(WellSiteAutoPilot.Application.Logic.Rules.RulesDiagnosticsResult result) =>
     new(result.Diagnostics.Select(item => new GuidedRulesDiagnosticResponse(item.Code, item.Severity, item.Message, item.Path, item.Start, item.End)).ToArray(),

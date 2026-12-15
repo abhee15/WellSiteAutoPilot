@@ -140,9 +140,15 @@ public sealed record GuidedRulesProposalResponse(string Setpoint, decimal Reques
 
 public sealed record GuidedRulesTraceResponse(string Kind, string Id, string Detail);
 
+/// <summary>
+/// <paramref name="Reason"/> and <paramref name="ReasonCode"/> are the engine's rendered reason for this outcome,
+/// whether or not it carries a setpoint <paramref name="Proposal"/>: a report-only rule, a held group and an
+/// audit failure all have one, same as a rule that proposes a setpoint (whose own copy on Proposal is identical).
+/// </summary>
 public sealed record GuidedRulesPreviewResponse(int Revision, string OutcomeCode, string? RuleId, string? Title,
     GuidedRulesProposalResponse? Proposal, IReadOnlyList<GuidedRuleValue> Calculations,
-    IReadOnlyList<GuidedRulesTraceResponse> Trace);
+    IReadOnlyList<GuidedRulesTraceResponse> Trace, string? Reason = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReasonCode = null);
 
 /// <summary>
 /// A saved scenario. PreviousState is what the last run left, by state name; ExpectedGroupStatus (proposed, held or NONE),
