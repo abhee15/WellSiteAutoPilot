@@ -85,12 +85,13 @@ public sealed partial class ExecutionRepository(
 
     public Task<ExecutionRecord> AddConfiguredRequestedAsync(ExecutionRecord execution,
         ConfiguredShadowExecutionCommand command, CancellationToken cancellationToken = default) =>
-        AddConfiguredRequestedAsync(execution, command, null, cancellationToken);
+        AddConfiguredRequestedAsync(execution, command, null, true, cancellationToken);
 
     public async Task<ExecutionRecord> AddConfiguredRequestedAsync(
         ExecutionRecord execution,
         ConfiguredShadowExecutionCommand command,
         AccessSubject? readSubject,
+        bool requireReadAuthorityGrant = true,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(execution);
@@ -99,7 +100,8 @@ public sealed partial class ExecutionRepository(
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         await LockRequestKeyAsync(ConfigurationDispatchLock, command.ConfiguredLogicId, cancellationToken);
         if (command.Trigger == ExecutionTriggerKind.Scheduled && command.ScheduledForUtc is { } occurrence &&
-            await ScheduledOccurrenceExistsAsync(command.ConfigurationRevisionId, occurrence, cancellationToken))
+            await ScheduledOccurrenceExistsAsync(command.ConfigurationRevisionId, occurrence,
+                command.Assets.Select(a => a.AssetId).ToArray(), cancellationToken))
             throw new WellSiteAutoPilotException("EXECUTION_SCHEDULED_OCCURRENCE_EXISTS", FailureKind.Conflict,
                 "This scheduled occurrence has already been dispatched.");
         if (command.Trigger == ExecutionTriggerKind.Scheduled &&
@@ -108,7 +110,7 @@ public sealed partial class ExecutionRepository(
             throw new WellSiteAutoPilotException("EXECUTION_ASSET_OVERLAP", FailureKind.Conflict,
                 "A configured execution is already pending or running.");
         await RequireEnabledViewConnectionAsync(command.ConfigurationRevisionId, cancellationToken);
-        execution = await StageConfiguredRequestAsync(execution, command, cancellationToken, readSubject);
+        execution = await StageConfiguredRequestAsync(execution, command, cancellationToken, readSubject, requireReadAuthorityGrant);
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return execution;
@@ -128,9 +130,9 @@ public sealed partial class ExecutionRepository(
     }
 
     private async Task<ExecutionRecord> StageConfiguredRequestAsync(ExecutionRecord execution, ConfiguredShadowExecutionCommand command,
-        CancellationToken cancellationToken, AccessSubject? readSubject = null)
+        CancellationToken cancellationToken, AccessSubject? readSubject = null, bool requireReadAuthorityGrant = true)
     {
-        var inputs = await PinReadSourcesAsync(command, readSubject, cancellationToken);
+        var inputs = await PinReadSourcesAsync(command, readSubject, requireReadAuthorityGrant, cancellationToken);
         var payload = new ExecutionRequestedV2(
             execution.Id,
             command.ConfiguredLogicId,
@@ -165,7 +167,7 @@ public sealed partial class ExecutionRepository(
 
         if (inputs.Any(input => input.Source is not null))
             dbContext.Executions.Local.Single(item => item.Id == execution.Id).ReadAuthorityJson =
-                JsonSerializer.Serialize(ReadAuthority.Create(readSubject!, execution.RequestedAtUtc), SerializerOptions);
+                JsonSerializer.Serialize(ReadAuthority.Create(readSubject, requireReadAuthorityGrant, execution.RequestedAtUtc), SerializerOptions);
 
         AddAssetScopes(
             execution,
@@ -375,16 +377,34 @@ public sealed partial class ExecutionRepository(
             .Select(item => item.AssetId)
             .ToArrayAsync(cancellationToken);
 
-    public Task<bool> ScheduledOccurrenceExistsAsync(
+    public async Task<bool> ScheduledOccurrenceExistsAsync(
         Guid configurationRevisionId,
         DateTimeOffset scheduledForUtc,
-        CancellationToken cancellationToken = default) =>
-        dbContext.Executions
-            .AsNoTracking()
-            .AnyAsync(
-                item => item.ConfigurationRevisionId == configurationRevisionId &&
-                        item.ScheduledForUtc == scheduledForUtc,
-                cancellationToken);
+        IReadOnlyCollection<Guid> assetIds,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(assetIds);
+
+        var ids = assetIds
+            .Where(item => item != Guid.Empty)
+            .Distinct()
+            .ToArray();
+
+        if (ids.Length == 0)
+        {
+            return false;
+        }
+
+        return await (
+            from scope in dbContext.ExecutionAssetScopes.AsNoTracking()
+            join execution in dbContext.Executions.AsNoTracking()
+                on scope.ExecutionId equals execution.Id
+            where execution.ConfigurationRevisionId == configurationRevisionId &&
+                  execution.ScheduledForUtc == scheduledForUtc &&
+                  ids.Contains(scope.AssetId)
+            select scope.ExecutionId)
+            .AnyAsync(cancellationToken);
+    }
 
     public async Task<bool> HasActiveAssetOverlapAsync(
         Guid logicInstanceId,

@@ -13,7 +13,7 @@ namespace WellSiteAutoPilot.Persistence.Executions;
 public sealed partial class ExecutionRepository
 {
     private async Task<ExecutionInputBindingV2[]> PinReadSourcesAsync(ConfiguredShadowExecutionCommand command,
-        AccessSubject? subject, CancellationToken ct)
+        AccessSubject? subject, bool requireGrant, CancellationToken ct)
     {
         var result = new List<ExecutionInputBindingV2>();
         foreach (var input in command.Inputs)
@@ -29,7 +29,11 @@ public sealed partial class ExecutionRepository
             if (!legacySimulator && (AdapterReadRules.Find(input.ProviderId) is not null ||
                 asset?.OwnerConnectionId is not null && !simulatorOwned))
             {
-                if (subject is null) throw ReadFailure("EXECUTION_READ_AUTHORITY_REQUIRED");
+                // Gateway mode (requireGrant == false) runs the read under the Integration Gateway's own account:
+                // no subject is resolved and the per-asset grant check below is skipped. Every structural check
+                // below it (Asset/connection identity, binding, enabled state, quantity/mapping support) still
+                // applies unconditionally.
+                if (requireGrant && subject is null) throw ReadFailure("EXECUTION_READ_AUTHORITY_REQUIRED");
                 if (asset is null || !asset.IsActive || asset.OwnerConnectionId is not { } connectionId)
                     throw ReadFailure("EXECUTION_READ_SOURCE_INVALID");
                 var connection = await dbContext.Connections.FromSqlInterpolated($"""
@@ -53,10 +57,13 @@ public sealed partial class ExecutionRepository
                 using var mapping = JsonDocument.Parse(input.ProviderMappingJson);
                 if (mapping.RootElement.ValueKind != JsonValueKind.Object || mapping.RootElement.EnumerateObject().Any())
                     throw ReadFailure("EXECUTION_READ_MAPPING_UNSUPPORTED");
-                await GrantWriteGuard.RequireAssetsAsync(dbContext, subject, WellSitePermissions.ExecutionsRequest,
-                    [input.AssetId], clock ?? TimeProvider.System, ct);
-                await GrantWriteGuard.RequireAssetsAsync(dbContext, subject, WellSitePermissions.ConfiguredLogicRead,
-                    [input.AssetId], clock ?? TimeProvider.System, ct);
+                if (requireGrant)
+                {
+                    await GrantWriteGuard.RequireAssetsAsync(dbContext, subject!, WellSitePermissions.ExecutionsRequest,
+                        [input.AssetId], clock ?? TimeProvider.System, ct);
+                    await GrantWriteGuard.RequireAssetsAsync(dbContext, subject!, WellSitePermissions.ConfiguredLogicRead,
+                        [input.AssetId], clock ?? TimeProvider.System, ct);
+                }
                 source = new(Guid.NewGuid(), connectionId, connection.Revision, bindings[0].Id, bindings[0].ResourceKind);
             }
             result.Add(new(input.RequirementId, input.AssetId, input.ProviderId, input.ProviderAssetExternalId,
@@ -92,10 +99,13 @@ public sealed partial class ExecutionRepository
         var targets = await dbContext.ExecutionAssetScopes.AsNoTracking().Where(s => s.ExecutionId == executionId)
             .Select(s => s.AssetId).ToArrayAsync(cancellationToken);
         if (targets.Length == 0 || !targets.Contains(input.AssetId)) throw ReadFailure("EXECUTION_READ_PLAN_INVALID");
-        await GrantWriteGuard.RequireAssetsAsync(dbContext, subject, WellSitePermissions.ExecutionsRequest,
-            targets, clock ?? TimeProvider.System, cancellationToken);
-        await GrantWriteGuard.RequireAssetsAsync(dbContext, subject, WellSitePermissions.ConfiguredLogicRead,
-            targets, clock ?? TimeProvider.System, cancellationToken);
+        if (authority.RequiresGrantCheck)
+        {
+            await GrantWriteGuard.RequireAssetsAsync(dbContext, subject!, WellSitePermissions.ExecutionsRequest,
+                targets, clock ?? TimeProvider.System, cancellationToken);
+            await GrantWriteGuard.RequireAssetsAsync(dbContext, subject!, WellSitePermissions.ConfiguredLogicRead,
+                targets, clock ?? TimeProvider.System, cancellationToken);
+        }
         var configurations = await dbContext.ConfiguredLogicDefinitions.FromSqlInterpolated($"""
             SELECT c.* FROM logic.configured_logic AS c WHERE c."Id" = {execution.LogicInstanceId} FOR SHARE OF c
             """).AsNoTracking().ToArrayAsync(cancellationToken);
@@ -118,10 +128,13 @@ public sealed partial class ExecutionRepository
             ?? throw ReadFailure("EXECUTION_READ_CONNECTION_INVALID");
         now = (clock ?? TimeProvider.System).GetUtcNow();
         if (now >= authority.ExpiresAtUtc) throw ReadFailure("EXECUTION_READ_PLAN_EXPIRED");
-        await GrantWriteGuard.RequireAssetsAsync(dbContext, subject, WellSitePermissions.ExecutionsRequest,
-            targets, clock ?? TimeProvider.System, cancellationToken);
-        await GrantWriteGuard.RequireAssetsAsync(dbContext, subject, WellSitePermissions.ConfiguredLogicRead,
-            targets, clock ?? TimeProvider.System, cancellationToken);
+        if (authority.RequiresGrantCheck)
+        {
+            await GrantWriteGuard.RequireAssetsAsync(dbContext, subject!, WellSitePermissions.ExecutionsRequest,
+                targets, clock ?? TimeProvider.System, cancellationToken);
+            await GrantWriteGuard.RequireAssetsAsync(dbContext, subject!, WellSitePermissions.ConfiguredLogicRead,
+                targets, clock ?? TimeProvider.System, cancellationToken);
+        }
         await transaction.CommitAsync(cancellationToken);
         // The window ends at the request time, not at each read, so a retry or replay of the run reads the same window.
         return new(connection.AdapterKey, connection.Id, connection.Revision, binding.ExternalId, input.Quantity, settings, input.RequiredCapability,
@@ -129,15 +142,20 @@ public sealed partial class ExecutionRepository
             request.Execution.RequestedAtUtc, input.CanonicalUnit);
     }
 
-    // Persisted only on the execution row, never in transport/public projections or module input.
-    private sealed record ReadAuthority(Guid UserId, string? DirectoryId, string[]? GroupIds, DateTimeOffset? ObservedAtUtc,
-        DateTimeOffset CreatedAtUtc, DateTimeOffset ExpiresAtUtc)
+    // Persisted only on the execution row, never in transport/public projections or module input. RequiresGrantCheck
+    // is pinned at request time (not re-read from live configuration at resolve time) so a mid-flight mode change
+    // can never silently change how an already-dispatched execution is authorized (no silent fallback, P235).
+    private sealed record ReadAuthority(bool RequiresGrantCheck, Guid? UserId, string? DirectoryId, string[]? GroupIds,
+        DateTimeOffset? ObservedAtUtc, DateTimeOffset CreatedAtUtc, DateTimeOffset ExpiresAtUtc)
     {
-        public static ReadAuthority Create(AccessSubject subject, DateTimeOffset now) => new(subject.UserId, subject.Groups?.DirectoryId,
-            subject.Groups?.GroupIds.ToArray(), subject.Groups?.ObservedAtUtc, now,
-            subject.Groups is { } groups ? groups.ObservedAtUtc + VerifiedGroupMembership.MaximumAge : now.AddMinutes(5));
-        public AccessSubject ToSubject() => new(UserId, DirectoryId is not null && GroupIds is not null && ObservedAtUtc is { } observed
-            ? new VerifiedGroupMembership(UserId, GroupIds, observed, DirectoryId) : null);
+        public static ReadAuthority Create(AccessSubject? subject, bool requiresGrantCheck, DateTimeOffset now) => new(
+            requiresGrantCheck, subject?.UserId, subject?.Groups?.DirectoryId, subject?.Groups?.GroupIds.ToArray(),
+            subject?.Groups?.ObservedAtUtc, now,
+            subject?.Groups is { } groups ? groups.ObservedAtUtc + VerifiedGroupMembership.MaximumAge : now.AddMinutes(5));
+        // Null only in Gateway mode (no principal was resolved); callers must branch on RequiresGrantCheck first.
+        public AccessSubject? ToSubject() => UserId is not { } userId ? null : new AccessSubject(userId,
+            DirectoryId is not null && GroupIds is not null && ObservedAtUtc is { } observed
+                ? new VerifiedGroupMembership(userId, GroupIds, observed, DirectoryId) : null);
     }
 
     private static WellSiteAutoPilotException ReadFailure(string code) => new(code, FailureKind.Authorization,

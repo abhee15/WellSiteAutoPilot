@@ -65,8 +65,8 @@ internal static class ScalarRuntimeChecks
             "A group-qualified setpoint declaration was refused assignment.");
         Assert(!foresite.AllowsCurrentRead("SetPoints:POLoadSP", AdapterReadRules.EngineeringCurrentCapability, SchemaId) &&
                !foresite.AllowsCurrentRead("POLoadSP", AdapterReadRules.EngineeringSetpointCapability, null) &&
-               !cygnet.AllowsCurrentRead("SetPoints:POLoadSP", AdapterReadRules.EngineeringSetpointCapability, SchemaId),
-            "A setpoint was served outside its capability, bare of its group, or by an adapter without setpoints.");
+               cygnet.AllowsCurrentRead("SetPoints:POLoadSP", AdapterReadRules.EngineeringSetpointCapability, SchemaId),
+            "A setpoint was served outside its capability, bare of its group, or by an adapter that should serve it.");
         Assert(foresite.AllowsScalarCurrentDeclaration("SetPoints:POLoadSP", AdapterReadRules.EngineeringSetpointCapability, "number") &&
                !foresite.AllowsScalarCurrentDeclaration("SetPoints:POLoadSP", AdapterReadRules.EngineeringSetpointCapability, "string") &&
                AdapterReadRules.IsScalarCapability(AdapterReadRules.EngineeringSetpointCapability),

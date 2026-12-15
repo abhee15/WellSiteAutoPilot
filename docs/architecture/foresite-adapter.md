@@ -67,3 +67,28 @@ UDC mapping; AutoPilot addresses ForeSite field names. See
 [controller acquisition semantics](../implementation/foresite-controller-acquisition.md)
 for the quality definition, exclusions and tests. Trends remain a historical-data
 capability, not a replacement current-read path.
+
+## Well test and setpoint reads
+
+Well test and setpoint quantities (`well-test.*`, `well-test-valid.*`, `setpoint.*` operations) are read with the
+same session and the same Integration Gateway Windows account as everything else on the connection (see
+Identity, above) -- there is no separate account or unit configuration for these reads. ForeSite itself resolves
+the unit for every field of a well test from the *calling account's* unit-system preference (it has no
+per-well or per-quantity fixed unit of its own), so because that account's unit system is the same required,
+install-time-configured imperial/US setting the current-controller-read path depends on, a well test's reported
+unit is expected to be stable for a given connection in practice, not arbitrary.
+
+For well test inputs (`well-test.*`, `well-test-valid.*`), the authoring UI does not ask for a unit and does not
+pin a `canonicalUnit` on the input: the author is trusted to assume the Gateway account's configured unit system
+applies, matching the current-controller-read path, and whatever unit ForeSite reports for a field is accepted
+as-is with no `EXECUTION_INPUT_UNIT_MISMATCH` check at execution (that check only runs when `canonicalUnit` is
+non-null). This was a deliberate simplification: unlike Surveillance quantities, well test quantities have no
+adapter-owned fixed-unit catalogue (ForeSite's full well test record spans around 100 numeric fields, most
+without an authoritative imperial unit string available to hardcode without live verification per field), so
+building and maintaining one, or requiring the author to type and have one strictly validated, was judged not
+worth the added complexity for now. Setpoint inputs (`setpoint.*`) are unchanged: the author still enters a unit
+and it is still checked at execution, since a setpoint is written back to the controller rather than only read.
+If the Gateway account's unit-system preference is ever changed in ForeSite, well test values would silently
+start arriving in a different unit with no error raised; there is no proactive detection of that change today,
+and no validation safety net for well test units specifically (tracked separately, see
+`gap-foresite-unit-metadata` / `gap-foresite-unit-system-churn`).

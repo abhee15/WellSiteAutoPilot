@@ -169,6 +169,13 @@ export function SchedulerReadAuthorityPage() {
           <>
             <div className="access-review">
               <p>
+                {t('schedulerAuthority.currentModeLabel')}{' '}
+                {status.mode === 'Gateway'
+                  ? t('schedulerAuthority.modeGateway')
+                  : t('schedulerAuthority.modeServicePrincipal')}
+              </p>
+              {status.mode === 'Gateway' && <Notice>{t('schedulerAuthority.modeGatewayNote')}</Notice>}
+              <p>
                 {t('schedulerAuthority.currentSourceLabel')}{' '}
                 <Status value={sourceTone} label={t(sourceLabels[status.source])} />
               </p>
@@ -179,7 +186,9 @@ export function SchedulerReadAuthorityPage() {
               {status.servicePrincipalUserId && !status.servicePrincipalIsActive && (
                 <Notice tone="warning">{t('schedulerAuthority.principalInactive')}</Notice>
               )}
-              {status.source === 'Unset' && <Notice tone="warning">{t('schedulerAuthority.unsetWarning')}</Notice>}
+              {status.mode === 'ServicePrincipal' && status.source === 'Unset' && (
+                <Notice tone="warning">{t('schedulerAuthority.unsetWarning')}</Notice>
+              )}
             </div>
             <SelectField
               label={t('schedulerAuthority.chooseUser')}

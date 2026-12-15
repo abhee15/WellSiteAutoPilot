@@ -114,6 +114,14 @@ internal sealed class CygNetRuntime
     public static object AlarmClient(object alarmService) =>
         Activator.CreateInstance(Find("CygNet.API.Alarms.Client", "CygNet.API.Alarms"), alarmService)!;
 
+    /// <summary>The DDS device configuration client (data groups, device templates) for a DDS service.</summary>
+    public static object DeviceConfigurationClient(object deviceService) =>
+        Activator.CreateInstance(Find("CygNet.API.Devices.ConfigClient", "CygNet.API.Devices"), deviceService)!;
+
+    /// <summary><c>TransactionGetOptions.WithData</c>: data-group transaction history including each transaction's data.</summary>
+    public static object DataGroupTransactionsWithData() =>
+        Enum.Parse(Find("CygNet.Data.Devices.TransactionGetOptions", "CygNet.Data.Devices"), "WithData");
+
     public object PointTagList(IEnumerable<object> tags)
     {
         var list = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(pointTag))!;

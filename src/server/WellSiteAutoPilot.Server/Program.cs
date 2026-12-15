@@ -221,6 +221,7 @@ builder.Services.AddSingleton<IScheduledDispatchBlockLog, ScheduledDispatchBlock
 builder.Services.AddScoped<ConfiguredLogicScheduleControlService>();
 builder.Services.AddSingleton(new ScheduledReadAuthorityOptions
 {
+    Mode = builder.Configuration.GetValue<ReadAuthorityMode?>("Scheduler:ReadAuthority:Mode") ?? ReadAuthorityMode.Gateway,
     ServicePrincipalUserId = builder.Configuration.GetValue<Guid?>("Scheduler:ReadAuthority:ServicePrincipalUserId")
 });
 builder.Services.AddScoped<IDelegatedAuthorityAuditWriter, WellSiteAutoPilot.Persistence.Scheduling.DelegatedAuthorityAuditWriter>();
@@ -928,8 +929,7 @@ v1.MapPost(
     {
         var schedule = new ConfiguredLogicSchedule(true, request.CadenceSeconds, request.StartAtUtc, request.TimeZoneId)
         {
-            Recurrence = request.Unit is null && request.Every is null ? null
-                : new ConfiguredLogicRecurrence(request.Every ?? 0, request.Unit ?? "", request.SkipMissingMonthDay),
+            Recurrence = ConfiguredLogicRecurrence.From(request.Every, request.Unit, request.SkipMissingMonthDay),
             EndAtUtc = request.EndAtUtc
         };
         return ScheduleOccurrences.Preview(schedule, clock.GetUtcNow());
@@ -1206,7 +1206,8 @@ v1.MapPut(
         RequestAccessContext access, HttpContext context, CancellationToken cancellationToken) =>
         await ToScheduleControlResponseAsync(
             await schedules.ChangeFrequencyAsync(access.Subject, access.CreateActor(context), configuredLogicId,
-                ifMatch ?? "", request.CadenceSeconds, request.Reason, cancellationToken), actions, access, cancellationToken))
+                ifMatch ?? "", request.CadenceSeconds, request.Every, request.Unit, request.SkipMissingMonthDay,
+                request.EndAtUtc, request.Reason, cancellationToken), actions, access, cancellationToken))
     .WithName("ChangeConfiguredLogicScheduleFrequency")
     .NotifiesChange(ChangeArea.ConfiguredLogic)
     .RequireAuthorization(WellSitePolicies.ConfiguredLogicManage)
@@ -2554,6 +2555,7 @@ static SecurityUserResponse ToSecurityUserResponse(
 
 static SchedulerReadAuthorityResponse ToSchedulerReadAuthorityResponse(
     WellSiteAutoPilot.Application.Scheduling.SchedulerReadAuthorityStatus status) => new(
+    status.Mode.ToString(),
     status.ServicePrincipalUserId,
     status.ServicePrincipalIdentityName,
     status.ServicePrincipalIsActive,

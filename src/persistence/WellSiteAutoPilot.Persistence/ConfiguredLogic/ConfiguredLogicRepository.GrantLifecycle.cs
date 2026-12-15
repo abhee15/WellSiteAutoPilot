@@ -45,7 +45,11 @@ public sealed partial class ConfiguredLogicRepository
             definition.Revisions.SelectMany(DraftAssets).Distinct().Order().ToArray(), time, cancellationToken);
         await GrantWriteGuard.RequireAssetsAsync(dbContext, subject, WellSitePermissions.ExecutionsRequest,
             DraftAssets(revision), time, cancellationToken);
-        return ConfiguredExecutionSnapshot.Create(definition, revision, ExecutionTriggerKind.Manual, null);
+        var commands = ConfiguredExecutionSnapshot.Create(definition, revision, ExecutionTriggerKind.Manual, null);
+        if (commands.Count > 1)
+            throw new WellSiteAutoPilotException("CONFIGURED_LOGIC_MANUAL_RUN_BATCH_UNSUPPORTED", FailureKind.Validation,
+                "Manual run-now is not yet supported for a revision configured as a batch across multiple assets. Use the schedule instead.");
+        return commands[0];
     }
     public Task SetRevisionValidatedAuthorizedAsync(ConfiguredLogicRevision reviewedRevision, AccessSubject subject,
         SecurityActorContext actor, CancellationToken cancellationToken = default) =>

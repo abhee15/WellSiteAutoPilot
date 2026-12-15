@@ -1249,11 +1249,11 @@ namespace WellSiteAutoPilot.Persistence.Migrations
 
                     b.HasIndex("LogicInstanceId");
 
-                    b.HasIndex("ConfigurationRevisionId", "ScheduledForUtc")
+                    b.HasIndex("Status", "RequestedAtUtc");
+
+                    b.HasIndex("ConfigurationRevisionId", "ScheduledForUtc", "AssetId")
                         .IsUnique()
                         .HasFilter("\"ScheduledForUtc\" IS NOT NULL");
-
-                    b.HasIndex("Status", "RequestedAtUtc");
 
                     b.ToTable("executions", "operations");
                 });

@@ -8,14 +8,14 @@ public sealed class DelegatedAuthorityAuditWriter(WellSiteAutoPilotDbContext dbC
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public async Task WriteAsync(DateTimeOffset atUtc, string action, Guid principalId, Guid configuredLogicId,
+    public async Task WriteAsync(DateTimeOffset atUtc, string action, string actorIdentity, Guid configuredLogicId,
         object details, CancellationToken cancellationToken = default)
     {
         dbContext.AuditEvents.Add(new AuditEventEntity
         {
             Id = Guid.NewGuid(),
             OccurredAtUtc = atUtc.ToUniversalTime(),
-            ActorIdentity = $"service-principal:{principalId}",
+            ActorIdentity = actorIdentity,
             Action = action,
             TargetType = "configured-logic",
             TargetId = configuredLogicId.ToString(),

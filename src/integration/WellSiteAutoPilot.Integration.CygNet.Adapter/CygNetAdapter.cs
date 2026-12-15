@@ -18,6 +18,9 @@ public static class CygNetAdapter
     public const string PointMapSetting = "pointMap";
     public const string ResourceKind = AdapterReadRules.CygNetResourceKind;
 
+    /// <summary>The read operation key of the generic configured-setpoint read (see <see cref="CygNetSetpointOperations"/>).</summary>
+    public const string SetpointOperationKey = "setpoint.read";
+
     /// <summary>Longest facility tag a read accepts; a longer discovered facility is not offered.</summary>
     public const int MaximumFacilityTagLength = 128;
 
@@ -89,7 +92,8 @@ public static class CygNetAdapter
                 AdapterReadRules.CygNetQuantities.Order(StringComparer.Ordinal).Select(quantity => "history." + quantity.ToLowerInvariant()).ToArray())).ToArray()
         } : Descriptor;
         if (client is ICygNetPointCatalogClient) descriptor = CygNetPointCatalog.Describe(descriptor);
-        return client is ICygNetAlarmClient ? CygNetActiveAlarms.Describe(descriptor) : descriptor;
+        if (client is ICygNetAlarmClient) descriptor = CygNetActiveAlarms.Describe(descriptor);
+        return client is ICygNetDataGroupClient ? CygNetSetpointOperations.Describe(descriptor) : descriptor;
     }
 
     /// <summary>Reads and checks the settings. Returns null with a plain-words reason when they cannot be used.</summary>
@@ -399,6 +403,56 @@ public static class CygNetAdapter
         catch (Exception error)
         {
             throw Failure("CYGNET_READ_FAILED", FailureKind.DependencyUnavailable, "CygNet could not provide the value.", error);
+        }
+    }
+
+    /// <summary>
+    /// Reads one configured setpoint for a saved connection: a DDS data-group element, not a point. The external id
+    /// must be a facility tag of this connection's service; the quantity must be a valid "Group:Element" or
+    /// "Group#Ordinal:Element" declaration. Failures carry a stable code and a fixed sentence; what CygNet said stays
+    /// in the inner exception.
+    /// </summary>
+    public static async Task<EngineeringValue> ReadSetpointAsync(
+        ICygNetClient client, CygNetConnection connection, string externalId, string quantity,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+        ArgumentNullException.ThrowIfNull(connection);
+        if (!SetpointQuantity.TryParse(quantity, out var target) || target is null)
+            throw Failure("CYGNET_SETPOINT_QUANTITY_INVALID", FailureKind.Validation,
+                "This is not a valid \"Group:Element\" or \"Group#Ordinal:Element\" setpoint declaration.");
+        if (!connection.TryResolve(externalId, out var facility))
+            throw Failure("CYGNET_FACILITY_INVALID", FailureKind.Validation,
+                "The asset external id is not a facility tag this CygNet connection can read (SITE.SERVICE::FACILITYID).");
+        if (client is not ICygNetDataGroupClient dataGroups)
+            throw Failure("CYGNET_SETPOINT_UNSUPPORTED", FailureKind.DependencyUnavailable,
+                "This Integration Gateway's installed CygNet backend does not read data groups.");
+        try
+        {
+            var value = await dataGroups.ReadSetpointAsync(connection, facility, target, cancellationToken);
+            if (value.Value is null || value.TimestampUtc == default)
+                throw Failure("CYGNET_VALUE_INVALID", FailureKind.DependencyUnavailable, "CygNet returned a value that cannot be used.");
+            return value;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw Failure("CYGNET_READ_TIMEOUT", FailureKind.DependencyTimeout, "CygNet did not return the value in time.");
+        }
+        catch (WellSiteAutoPilotException)
+        {
+            throw;
+        }
+        catch (CygNetReadException error)
+        {
+            throw Failure(error.Code, error.Retryable ? FailureKind.DependencyUnavailable : FailureKind.Validation, error.Message, error);
+        }
+        catch (CygNetUnavailableException error)
+        {
+            throw Failure("CYGNET_UNAVAILABLE", FailureKind.DependencyUnavailable, error.Message, error);
+        }
+        catch (Exception error)
+        {
+            throw Failure("CYGNET_SETPOINT_READ_FAILED", FailureKind.DependencyUnavailable, "CygNet could not provide the setpoint.", error);
         }
     }
 

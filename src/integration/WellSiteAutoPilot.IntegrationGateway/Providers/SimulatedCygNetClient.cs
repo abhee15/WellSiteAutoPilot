@@ -11,7 +11,7 @@ namespace WellSiteAutoPilot.IntegrationGateway.Providers;
 /// discovery, read rules, quality handling) runs unchanged. Current values and a deterministic 30 minute history.
 /// It exists only when <c>CygNet:Simulator:BaseUrl</c> is set; a deployment without that setting never uses it.
 /// </summary>
-public sealed class SimulatedCygNetClient(HttpClient http) : ICygNetClient, ICygNetHistoryClient
+public sealed class SimulatedCygNetClient(HttpClient http) : ICygNetClient, ICygNetHistoryClient, ICygNetDataGroupClient
 {
     public async Task<IReadOnlyList<CygNetFacilityTag>> CheckAsync(CygNetConnection connection, CancellationToken cancellationToken) =>
         (await FacilitiesAsync(connection, cancellationToken)).Select(item => item.Tag).Take(3).ToArray();
@@ -55,6 +55,21 @@ public sealed class SimulatedCygNetClient(HttpClient http) : ICygNetClient, ICyg
         if (!response.IsSuccessStatusCode) throw Unavailable();
         var ids = await response.Content.ReadFromJsonAsync<string[]>(cancellationToken) ?? throw Unavailable();
         return ids.Select(id => new CygNetFacility(new CygNetFacilityTag(connection.Site ?? "SIM", connection.Service ?? "UIS", id), "Simulated " + id, "RRL", "Rod pump")).ToArray();
+    }
+
+    // Simulated setpoint: no simulator data-group endpoint exists, so this re-uses the current-value endpoint keyed
+    // by the declared element id, carrying the data-group read's own source and timestamp kind. Good enough to prove
+    // the capability is wired end to end in development; it is not a model of real DDS transaction data.
+    public async Task<EngineeringValue> ReadSetpointAsync(CygNetConnection connection, CygNetFacilityTag facility,
+        SetpointQuantity target, CancellationToken cancellationToken)
+    {
+        using var response = await Send(
+            $"/cygnet/sim/facilities/{Uri.EscapeDataString(facility.Id)}/current/{Uri.EscapeDataString(target.ElementId)}", cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+            throw new CygNetReadException("CYGNET_SETPOINT_DEVICE_NOT_FOUND", "CygNet has no such element for this facility.");
+        if (!response.IsSuccessStatusCode) throw Unavailable();
+        var value = await response.Content.ReadFromJsonAsync<EngineeringValue>(cancellationToken) ?? throw Unavailable();
+        return value with { Source = CygNetDataGroupSetpoint.Source, TimestampKind = CygNetDataGroupSetpoint.TimestampKind, RetrievedAtUtc = DateTimeOffset.UtcNow };
     }
 
     private async Task<HttpResponseMessage> Send(string path, CancellationToken cancellationToken)

@@ -39,17 +39,22 @@ Implementation status after #289–#295 and the package-readiness slice:
 - Direct-user read authority expires after five minutes. Windows group proof
   retains its original one-minute lifetime; persistence never refreshes it. A
   delayed request needs a fresh authenticated Shadow request.
-- Scheduled live reads act as one designated service principal, an ordinary
-  security user named by `Scheduler:ReadAuthority:ServicePrincipalUserId`. Its
-  scoped paired grants bound what schedules may read; there is no ambient
-  authority and no fabricated user/group identity. With none configured, live
-  reads fail closed (`EXECUTION_READ_AUTHORITY_REQUIRED`) and the occurrence is
-  recorded as an invalid configuration with that reason. Each occurrence
-  re-resolves the principal: a missing or deactivated user refuses it
-  (`SCHEDULER_READ_AUTHORITY_REVOKED`), and the refusal and every use are audited
-  (`scheduler.delegation.refused` / `.used`, actor `service-principal:<id>`).
-  Grants are re-checked when the read plan is pinned and again when it is
-  resolved. Existing simulator scheduling remains supported.
+- Scheduled live reads resolve a read-authority mode, `Scheduler:ReadAuthority:Mode` (P235), pinned into the
+  execution's persisted authority at request time: **Gateway** (default) or **ServicePrincipal** (opt-in).
+  In Gateway mode the read runs under the Integration Gateway's own account; the per-asset grant check is
+  skipped entirely (there is no security user to evaluate it against), but every other structural check below
+  still applies unconditionally. In ServicePrincipal mode, scheduled live reads act as one designated service
+  principal, an ordinary security user named by `Scheduler:ReadAuthority:ServicePrincipalUserId`. Its scoped
+  paired grants bound what schedules may read; there is no ambient authority and no fabricated user/group
+  identity. With none configured, ServicePrincipal-mode live reads fail closed
+  (`EXECUTION_READ_AUTHORITY_REQUIRED`) and the occurrence is recorded as an invalid configuration with that
+  reason. Each occurrence re-resolves the principal: a missing or deactivated user refuses it
+  (`SCHEDULER_READ_AUTHORITY_REVOKED`). Independent of mode, the structural pin checks — active configuration,
+  current Asset owner/SourceBinding, enabled connection at the pinned revision, and read-plan expiry/revocation —
+  are re-checked when the read plan is pinned and again when it is resolved. Every refusal and every use is
+  audited with an explicit actor (`scheduler.delegation.refused` / `.used`, actor `system:scheduler` in Gateway
+  mode or `service-principal:<id>` in ServicePrincipal mode); there is no silent fallback between modes.
+  Existing simulator scheduling remains supported.
 - V3 input Source metadata is additive. V1/V2 simulator behavior is retained.
   Connection-backed Assets cannot opt into the simulator path. Unpinned packages,
   unsupported providers/quantities/mappings are rejected for live reads.
@@ -172,9 +177,10 @@ guarantee future availability. Actual execution still verifies hash/manifest and
 current saved-connection permissions. The panel uses the existing catalog,
 outbox, approval controls and generated client; there is no second package store.
 
-Remaining work: owner live deployment acceptance and
-a separate service-account design before scheduled live reads. Python production
-parity requires a real host/dependency-isolation design and is not enabled here.
+Remaining work: owner live deployment acceptance. Scheduled live reads now default to Gateway mode (P235);
+ServicePrincipal mode remains available as an opt-in and still needs its installer slice (ADR-010 rollout step
+5) before it is usable in a fresh install. Python production parity requires a real host/dependency-isolation
+design and is not enabled here.
 
 ## ForeSite HTTP failure path through the hosted execution
 

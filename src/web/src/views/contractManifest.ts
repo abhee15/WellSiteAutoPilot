@@ -108,6 +108,13 @@ export function inputsOf(manifestJson: string): Record<string, unknown>[] {
   return manifest ? inputPorts(manifest) : [];
 }
 
+/** The id the next add*Input call on this manifest would assign, so a caller can tag that input (for example with
+ * an external source) in the same action that adds it, without waiting for a render round-trip. */
+export function peekNextInputId(manifestJson: string): string {
+  const manifest = parseManifest(manifestJson);
+  return nextId(manifest ? inputPorts(manifest) : []);
+}
+
 function scalarSchema(id: string) {
   return { schemaId: 'authoring.' + id + '.number/v1', schema: { type: 'number' } };
 }
@@ -295,21 +302,28 @@ export function addHistoryInput(
   return JSON.stringify(withInputs(manifest, [...ports, port]));
 }
 
-/** Adds a well test field or a controller setpoint as an input. The unit is the one the provider states for it. */
+/**
+ * Adds a well test field or a controller setpoint as an input. A setpoint always states its unit. A well test
+ * field's unit is null: ForeSite's well-test unit is read live, not from this adapter's static catalogue (see
+ * docs/architecture/foresite-adapter.md, "Well test and setpoint reads"), and the author is trusted to assume the
+ * connection's provider reports well test values in the expected unit system, so no canonicalUnit is pinned and
+ * no unit check runs at execution (LogicModuleInputValidation only checks a non-null CanonicalUnit).
+ */
 export function addReportedInput(
   manifestJson: string,
   capability: typeof wellTestCapability | typeof wellTestValidCapability | typeof setpointCapability,
   quantity: string,
-  unit: string,
+  unit: string | null,
 ): string {
   const manifest = parseManifest(manifestJson);
-  if (!manifest || !identifier.test(quantity) || !unit.trim()) return manifestJson;
+  if (!manifest || !identifier.test(quantity) || (capability === setpointCapability && !unit?.trim()))
+    return manifestJson;
   const ports = inputPorts(manifest);
   if (ports.some((port) => port.quantity === quantity && port.requiredCapability === capability)) return manifestJson;
   const port: Json = {
     ...newInput(manifest, ports),
     quantity,
-    canonicalUnit: unit.trim(),
+    canonicalUnit: unit?.trim() || null,
     // These records carry no verified quality, so a module reading them must accept uncertain data.
     allowUncertainQuality: true,
     requiredCapability: capability,

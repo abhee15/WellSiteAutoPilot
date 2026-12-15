@@ -13,10 +13,12 @@ public enum StubCygNetProfile { Current, DemoStale }
 /// WELL_005 uncertain and stale, WELL_006 has points that never received a value.
 /// With <see cref="StubCygNetProfile.DemoStale"/> every value is years old, like an idle demo domain.
 /// </summary>
-public sealed class StubCygNetClient(TimeProvider? clock = null, StubCygNetProfile profile = StubCygNetProfile.Current) : ICygNetClient, ICygNetHistoryClient
+public sealed class StubCygNetClient(TimeProvider? clock = null, StubCygNetProfile profile = StubCygNetProfile.Current)
+    : ICygNetClient, ICygNetHistoryClient, ICygNetDataGroupClient
 {
     public const string Source = "cygnet-simulated";
     private const string NoValueWell = "WELL_006";
+    private const string NoGroupElement = "Missing";
 
     private sealed record Point(decimal Value, string Unit, string Quality = "Good", int AgeSeconds = 5);
 
@@ -111,4 +113,20 @@ public sealed class StubCygNetClient(TimeProvider? clock = null, StubCygNetProfi
 
     // The stub serves the same facilities for any site and service: it places them in the connection's scope, or a default one.
     private static CygNetFacilityTag TagOf(CygNetConnection connection, string id) => new(connection.Site ?? "SITE", connection.Service ?? "UIS", id);
+
+    // One scripted setpoint, served for every facility except the no-value well (device not found) and the "Missing" element
+    // (declared but not present in the data group, as EXECUTION_INPUT_SETPOINT_MISSING is found only by reading).
+    public Task<EngineeringValue> ReadSetpointAsync(CygNetConnection connection, CygNetFacilityTag facility,
+        SetpointQuantity target, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (string.Equals(facility.Id, NoValueWell, StringComparison.OrdinalIgnoreCase))
+            throw new CygNetReadException("CYGNET_SETPOINT_DEVICE_NOT_FOUND", "CygNet has no device for this facility.");
+        if (string.Equals(target.ElementId, NoGroupElement, StringComparison.Ordinal))
+            throw new CygNetReadException("EXECUTION_INPUT_SETPOINT_MISSING", "The declared element is not in this data group's transaction.");
+        var now = _clock.GetUtcNow();
+        return Task.FromResult(new EngineeringValue(target.ToString(), 82m, "%",
+            now.AddDays(-1), "Uncertain", CygNetDataGroupSetpoint.Source, now, CygNetDataGroupSetpoint.TimestampKind));
+    }
 }

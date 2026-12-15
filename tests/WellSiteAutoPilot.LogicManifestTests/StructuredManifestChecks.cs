@@ -87,7 +87,7 @@ internal static class StructuredManifestChecks
         var revision = new ConfiguredLogicRevision(Guid.NewGuid(), id, 1, manifest.ModuleId, manifest.Version, serialized,
             ExecutionMode.Shadow, "{}", ConfiguredLogicRevisionStatus.Active, DateTimeOffset.UtcNow, null, null, null, [new("well", id, "{}")], [new("matrix", id, "foresite", "42", "{}")]);
         var configuration = new ConfiguredLogicDefinition(id, "Structured", revision.Id, DateTimeOffset.UtcNow, [revision]);
-        var snapshot = ConfiguredExecutionSnapshot.Create(configuration, revision, ExecutionTriggerKind.Manual, null);
+        var snapshot = ConfiguredExecutionSnapshot.Create(configuration, revision, ExecutionTriggerKind.Manual, null).Single();
         if (snapshot.Inputs.Single().SchemaId != shape.SchemaId || snapshot.Inputs.Single().RequiredCapability != "structured.current")
             throw new InvalidOperationException("Execution snapshot lost the reviewed shape or capability.");
         using var cancellation = new CancellationTokenSource();

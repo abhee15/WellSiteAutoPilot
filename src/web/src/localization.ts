@@ -1101,7 +1101,6 @@ export const englishMessages = {
   'scheduleControl.resume': 'Resume',
   'scheduleControl.confirmResume': 'Resume now',
   'scheduleControl.confirmFrequency': 'Change frequency',
-  'scheduleControl.secondsLabel': 'Seconds between runs ({minimum} to {maximum})',
   'scheduleControl.preview': 'Runs will start every {interval} from the moment you save.',
   'scheduleControl.resumeNote':
     'Runs will start again every {interval}, beginning one interval from now. Runs missed while paused are not made up.',
@@ -1573,7 +1572,7 @@ export const englishMessages = {
   'flow.setpointUnitHelp':
     'The unit this setpoint is stored in on the controller. Checked, along with the group and element, against the real asset before the module can be used.',
   'flow.sourceAlarm': 'Active alarms',
-  'flow.reportedUnitHelp': 'Use the unit the provider reports for this value; a different unit stops the run.',
+  'flow.sourceExternal': 'External source',
   'flow.historyReading': 'Reading',
   'flow.historyWindow': 'Window (minutes)',
   'flow.historyAggregation': 'Reduce to',
@@ -1657,6 +1656,10 @@ export const englishMessages = {
   'flow.problemValues': 'List 1 to 32 different values.',
   'flow.inputOptional': 'Optional: run without it',
   'flow.inputOptionalHelp': 'Rules can test it with hasValue({name}); any other use needs a value.',
+  'flow.inputReadFrom': 'Read from',
+  'flow.inputReadFromHelp':
+    "Where this input's value comes from. Defaults to the module's own provider; pick an external source to read it from a different registered system instead.",
+  'flow.inputReadFromProvider': "This module's provider",
   'flow.inputChoices': 'One of {values}',
   'flow.inputWindowFrom': 'Window set by {name}',
   'flow.inputFilter': 'Only samples where {filter}',
@@ -1886,7 +1889,6 @@ export const englishMessages = {
   'flow.useSample': 'Use this sample',
   'flow.useSampleNamed': 'Use the sample {name}',
   'flow.sampleStartFailed': 'The sample could not be started. Try again.',
-  'guided.externalInput': 'Read this input from an external source',
   'guided.externalSource': 'External source',
   'guided.draftsTab': 'Modules',
   'guided.reviewsTab': 'Reviews',
@@ -2113,10 +2115,18 @@ export const englishMessages = {
   'schedulerAuthority.tab': 'Scheduler',
   'schedulerAuthority.heading': 'Scheduler read authority',
   'schedulerAuthority.intro':
-    'Scheduled runs read live provider data as this service principal. Until an active user is set here, ' +
-    'scheduled recommendations and autonomous actions cannot read live data on a fresh install.',
+    'Scheduled runs read live provider data under the Integration Gateway account by default. The service ' +
+    'principal below only takes effect when the deployment is explicitly configured for ServicePrincipal mode.',
   'schedulerAuthority.refresh': 'Reload scheduler read authority',
   'schedulerAuthority.loading': 'Loading scheduler read authority…',
+  'schedulerAuthority.currentModeLabel': 'Mode:',
+  'schedulerAuthority.modeGateway': 'Gateway (default)',
+  'schedulerAuthority.modeServicePrincipal': 'ServicePrincipal (opt-in)',
+  'schedulerAuthority.modeGatewayNote':
+    'This deployment runs scheduled live reads under the Integration Gateway account. The per-asset grant check ' +
+    'is skipped; every structural check (configuration, source binding, connection, read-plan expiry) still ' +
+    'applies. The service principal picker below has no effect until the deployment is switched to ' +
+    'ServicePrincipal mode.',
   'schedulerAuthority.currentSourceLabel': 'Source:',
   'schedulerAuthority.currentPrincipalLabel': 'Service principal:',
   'schedulerAuthority.sourceUnset': 'Not configured',
@@ -2125,7 +2135,7 @@ export const englishMessages = {
   'schedulerAuthority.principalInactive':
     'The saved service principal is no longer an active user. Scheduled reads will fail until a different active user is chosen.',
   'schedulerAuthority.unsetWarning':
-    'No service principal is set. Scheduled runs cannot read live provider data until an active user is chosen below.',
+    'No service principal is set. In ServicePrincipal mode, scheduled runs cannot read live provider data until an active user is chosen below.',
   'schedulerAuthority.chooseUser': 'Service principal user',
   'schedulerAuthority.none': 'None',
   'schedulerAuthority.inactiveSuffix': '(inactive)',

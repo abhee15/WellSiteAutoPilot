@@ -15,6 +15,12 @@ public sealed class DeclarativeThresholdModule : ILogicModuleV1
     public const string PayloadPath = "payload/definition.json";
     public const int MaximumDefinitionBytes = 8192;
 
+    /// <summary>
+    /// A configured logic revision may bind its single asset role to a batch of up to this many assets (e.g. all
+    /// AEBEAM wells in a system); the engine still executes the module once per asset, independently.
+    /// </summary>
+    public const int MaximumBatchAssetCount = 500;
+
     private static readonly JsonSerializerOptions DefinitionOptions = new(JsonSerializerDefaults.Web)
     {
         RespectNullableAnnotations = true,
@@ -58,12 +64,13 @@ public sealed class DeclarativeThresholdModule : ILogicModuleV1
         if (manifest.ManifestVersion != 1 || manifest.Runtime != LogicRuntimeKind.DotNet ||
             manifest.ExecutionProfile != ExecutionProfile.ScheduledOneShot ||
             manifest.AssetRequirements.Count != 1 ||
-            manifest.AssetRequirements.Single() is not { MinimumCount: 1, MaximumCount: 1 } ||
+            manifest.AssetRequirements.Single() is not { MinimumCount: 1 } assetRequirement ||
+            assetRequirement.MaximumCount is < 1 or > MaximumBatchAssetCount ||
             manifest.DataRequirements.Count != (difference ? 2 : 1) ||
             manifest.DataRequirements.Any(input => input is not { Access: "Current", CanonicalUnit.Length: > 0 }) ||
             manifest.CommandRequirements.Count != 0 ||
             manifest.ParameterSchema is not { ValueKind: JsonValueKind.Object })
-            Fail("MODULE_DECLARATIVE_CONTRACT_INVALID", "A threshold module requires one asset, one current scalar input with a unit, and a numeric settings schema.");
+            Fail("MODULE_DECLARATIVE_CONTRACT_INVALID", "A threshold module requires one batched asset role (minimum 1), one current scalar input with a unit, and a numeric settings schema.");
 
         if (difference &&
             (!manifest.DataRequirements.Any(input => input is { Id: "casing-pressure", Quantity: "CasingPressure", CanonicalUnit: "psi", ValueSchema: null, RequiredCapability: null }) ||

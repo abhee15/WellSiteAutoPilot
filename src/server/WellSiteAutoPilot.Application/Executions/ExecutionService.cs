@@ -44,12 +44,13 @@ public sealed class ExecutionService(
         ConfiguredShadowExecutionCommand command,
         string correlationId,
         CancellationToken cancellationToken = default) =>
-        RequestConfiguredShadowAsync(command, correlationId, null, cancellationToken);
+        RequestConfiguredShadowAsync(command, correlationId, null, true, cancellationToken);
 
     public async Task<ExecutionRecord> RequestConfiguredShadowAsync(
         ConfiguredShadowExecutionCommand command,
         string correlationId,
         WellSiteAutoPilot.Application.Security.AccessSubject? readSubject,
+        bool requireReadAuthorityGrant,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(command);
@@ -63,6 +64,7 @@ public sealed class ExecutionService(
             execution,
             normalized,
             readSubject,
+            requireReadAuthorityGrant,
             cancellationToken);
     }
 

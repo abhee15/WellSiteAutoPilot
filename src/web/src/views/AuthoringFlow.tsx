@@ -60,13 +60,13 @@ import {
   contractIsComplete,
   inputsOf,
   parseManifest,
+  peekNextInputId,
   removeInput,
   setInputMaximumAge,
   setInputOptional,
   sourceOptionsFrom,
 } from './contractManifest';
 import type { HistoryAggregation, SourceOption } from './contractManifest';
-import { GuidedSourceHintFields } from './GuidedSourceHintFields';
 import { useAuthoringMode } from './useAuthoringMode';
 import type { AuthoringMode } from './useAuthoringMode';
 import './authoringFlow.css';
@@ -183,6 +183,7 @@ const sourceLabels = {
   setpoint: 'flow.sourceSetpoint',
   alarm: 'flow.sourceAlarm',
   history: 'flow.sourceHistory',
+  external: 'flow.sourceExternal',
 } as const;
 const defaultWindowMinutes = 60;
 const sourceOf = (capability: unknown): keyof typeof sourceLabels =>
@@ -808,6 +809,7 @@ export function InputsEditor({
   const [guidance, setGuidance] = useState<GuidedAuthoringGuidanceResponse | null>(null);
   const [expectedWellType, setExpectedWellType] = useState('');
   const [setpoints, setSetpoints] = useState(false);
+  const [externalSourceKey, setExternalSourceKey] = useState('');
   const [pointName, setPointName] = useState('');
   const [pointUnit, setPointUnit] = useState('');
   const [sourceKind, setSourceKind] = useState('');
@@ -815,7 +817,6 @@ export function InputsEditor({
   const [dailyUnit, setDailyUnit] = useState('');
   const [dailyChoice, setDailyChoice] = useState('');
   const [reportedQuantity, setReportedQuantity] = useState('');
-  const [reportedUnit, setReportedUnit] = useState('');
   const [setpointGroup, setSetpointGroup] = useState('');
   const [setpointOrdinal, setSetpointOrdinal] = useState('');
   const [setpointElement, setSetpointElement] = useState('');
@@ -824,6 +825,11 @@ export function InputsEditor({
   const [historyWindow, setHistoryWindow] = useState(String(defaultWindowMinutes));
   const [historyAggregation, setHistoryAggregation] = useState<HistoryAggregation>('average');
   const inputs = useMemo(() => inputsOf(manifest), [manifest]);
+  // "External source" is only a meaningful choice when the provider actually names any (see GuidedProviderCatalogue).
+  const availableSources = useMemo(
+    () => (externalSources.length > 0 ? [...inputSources, 'external' as const] : inputSources),
+    [externalSources],
+  );
   // Advisory only (P222/P226): no asset exists yet, so this is ForeSite's published list, never a live check.
   const wellTypesByQuantity = useMemo(() => {
     const map = new Map<string, readonly string[]>();
@@ -970,13 +976,24 @@ export function InputsEditor({
                     checked={inputIsOptional(input)}
                     onChange={(event) => onEdit(setInputOptional(manifest, id, event.target.checked))}
                   />
-                  <GuidedSourceHintFields
-                    inputId={id}
-                    externalSources={externalSources}
-                    hint={hints.find((item) => item.inputId === id)}
-                    disabled={false}
-                    onChange={(next) => onHint(id, next)}
-                  />
+                  {externalSources.length > 0 && (
+                    <SelectField
+                      label={t('flow.inputReadFrom')}
+                      helper={t('flow.inputReadFromHelp')}
+                      value={hints.find((hint) => hint.inputId === id)?.externalSource ?? ''}
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        onHint(id, value ? { inputId: id, externalSource: value } : null);
+                      }}
+                    >
+                      <option value="">{t('flow.inputReadFromProvider')}</option>
+                      {externalSources.map((source) => (
+                        <option key={source.key} value={source.key ?? ''}>
+                          {source.displayName ?? source.key}
+                        </option>
+                      ))}
+                    </SelectField>
+                  )}
                 </div>
               </li>
             );
@@ -1001,10 +1018,11 @@ export function InputsEditor({
               setSetpointOrdinal('');
               setSetpointElement('');
               setSetpointUnit('');
+              setExternalSourceKey('');
             }}
           >
             <option value="">{t('flow.chooseSource')}</option>
-            {inputSources.map((kind) => (
+            {availableSources.map((kind) => (
               <option key={kind} value={kind}>
                 {t(sourceLabels[kind])}
               </option>
@@ -1105,20 +1123,18 @@ export function InputsEditor({
               className="authoring-flow-reported"
               onSubmit={(event) => {
                 event.preventDefault();
-                if (!reportedQuantity || !reportedUnit.trim()) return;
-                onEdit(addReportedInput(manifest, reportedCapability, reportedQuantity, reportedUnit));
+                if (!reportedQuantity) return;
+                // No unit is pinned here: the connection's provider is trusted to report well test values in the
+                // expected unit system, so no unit check runs at execution. See contractManifest.ts addReportedInput.
+                onEdit(addReportedInput(manifest, reportedCapability, reportedQuantity, null));
                 setReportedQuantity('');
-                setReportedUnit('');
                 setSourceKind('');
               }}
             >
               <SelectField
                 label={t(sourceKind === 'wellTestValid' ? 'flow.wellTestValidReading' : 'flow.wellTestReading')}
                 value={reportedQuantity}
-                onChange={(event) => {
-                  setReportedQuantity(event.target.value);
-                  setReportedUnit(offeredReported.find((item) => item.quantity === event.target.value)?.unit ?? '');
-                }}
+                onChange={(event) => setReportedQuantity(event.target.value)}
               >
                 <option value="">{t('flow.chooseInput')}</option>
                 {offeredReported.map((option) => (
@@ -1127,14 +1143,7 @@ export function InputsEditor({
                   </option>
                 ))}
               </SelectField>
-              <TextField
-                label={t('flow.dailyUnit')}
-                helper={t('flow.reportedUnitHelp')}
-                value={reportedUnit}
-                maxLength={64}
-                onChange={(event) => setReportedUnit(event.target.value)}
-              />
-              <ActionButton type="submit" label={t('flow.add')} disabled={!reportedQuantity || !reportedUnit.trim()} />
+              <ActionButton type="submit" label={t('flow.add')} disabled={!reportedQuantity} />
             </form>
           )}
           {sourceKind === 'setpoint' && (
@@ -1267,6 +1276,54 @@ export function InputsEditor({
                 onChange={(event) => setDailyUnit(event.target.value)}
               />
               <ActionButton type="submit" label={t('flow.add')} disabled={!dailyField.trim()} />
+            </form>
+          )}
+          {sourceKind === 'external' && (
+            <form
+              className="authoring-flow-search authoring-flow-point"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!pointNamePattern.test(pointName) || !externalSourceKey) return;
+                const id = peekNextInputId(manifest);
+                onEdit(
+                  addCurrentInput(manifest, {
+                    quantity: pointName,
+                    capabilityId: 'engineering.current',
+                    unit: pointUnit.trim() || null,
+                    adapters: [],
+                  }),
+                );
+                onHint(id, { inputId: id, externalSource: externalSourceKey });
+                setPointName('');
+                setPointUnit('');
+                setExternalSourceKey('');
+                setSourceKind('');
+              }}
+            >
+              <SelectField
+                label={t('guided.externalSource')}
+                value={externalSourceKey}
+                onChange={(event) => setExternalSourceKey(event.target.value)}
+              >
+                <option value="">{t('flow.chooseInput')}</option>
+                {externalSources.map((source) => (
+                  <option key={source.key} value={source.key ?? ''}>
+                    {source.displayName ?? source.key}
+                  </option>
+                ))}
+              </SelectField>
+              <PointFields
+                name={pointName}
+                unit={pointUnit}
+                suggestions={[]}
+                onName={setPointName}
+                onUnit={setPointUnit}
+              />
+              <ActionButton
+                type="submit"
+                label={t('flow.add')}
+                disabled={!pointNamePattern.test(pointName) || !externalSourceKey}
+              />
             </form>
           )}
         </div>
