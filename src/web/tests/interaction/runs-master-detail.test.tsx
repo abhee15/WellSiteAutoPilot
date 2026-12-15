@@ -19,7 +19,7 @@ it('opens a run beside the list when its row is clicked, marks the row, and clos
   await user.click(within(container.querySelector('tbody')!).getByText('sample.module'));
   expect(await screen.findByRole('heading', { name: 'Run details' })).toBeTruthy();
   expect(layout?.getAttribute('data-has-selection')).toBe('true');
-  expect(container.querySelector('tbody tr')?.getAttribute('data-selected')).toBe('true');
+  expect(container.querySelector('tbody tr:not(.run-group-row)')?.getAttribute('data-selected')).toBe('true');
 
   await user.click(screen.getByRole('button', { name: 'Back to runs' }));
   expect(layout?.getAttribute('data-has-selection')).toBe('false');
@@ -41,9 +41,10 @@ it('shows the owning connection in run history and run summary when the asset is
   vi.stubGlobal('fetch', http);
   render(<OperationsPage executions={[item] as never} configuredLogic={config as never}
     assets={[]} userId="11111111-1111-4111-8111-111111111111" canReadAssets />);
-  // The same label also appears as an asset-filter option, so scope to the row link.
-  const rowLink = await screen.findByRole('button', { name: /RPOC_00002 \(CygNet Test\)/ });
+  // The connection heads the group instead of repeating on the row, so the row link is the asset's own name.
+  const rowLink = await screen.findByRole('button', { name: /^RPOC_00002: inspect run/ });
   expect(rowLink).toBeTruthy();
+  expect(document.querySelector('.run-group-row')?.textContent).toContain('CygNet Test');
   await userEvent.setup().click(rowLink);
   // Both split-pane and detail sections are intentionally labeled Run details; select the link itself.
   expect(await screen.findByRole('link', { name: 'RPOC_00002 (CygNet Test)' })).toBeTruthy();
