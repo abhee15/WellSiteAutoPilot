@@ -61,20 +61,20 @@ it('adds a window of a reading as an uncertain-quality history input, once per w
   expect(more.dataRequirements.map(inputName)).toEqual(['PumpFillageAverage60m', 'PumpFillageMin60m']);
 });
 
-it('adds a latest well test field with its stated unit, once, and refuses a missing unit', () => {
+it('adds a latest well test field with no pinned unit, trusting the provider, once; a setpoint still requires one', () => {
   const blank = blankContractManifest('Test');
-  const added = addReportedInput(blank, 'engineering.welltest', 'Oil', 'bbl/d');
+  const added = addReportedInput(blank, 'engineering.welltest', 'Oil', null);
   const input = (JSON.parse(added) as { dataRequirements: Record<string, unknown>[] }).dataRequirements.at(0);
   expect(input).toMatchObject({
     quantity: 'Oil',
-    canonicalUnit: 'bbl/d',
+    canonicalUnit: null,
     access: 'Current',
     allowUncertainQuality: true,
     requiredCapability: 'engineering.welltest',
     maximumAgeSeconds: null,
   });
-  expect(addReportedInput(added, 'engineering.welltest', 'Oil', 'bbl/d')).toBe(added);
-  expect(addReportedInput(blank, 'engineering.welltest', 'Oil', ' ')).toBe(blank);
+  expect(addReportedInput(added, 'engineering.welltest', 'Oil', null)).toBe(added);
+  expect(addReportedInput(blank, 'engineering.setpoint', 'HiLim', ' ')).toBe(blank);
   const setpoint = JSON.parse(addReportedInput(blank, 'engineering.setpoint', 'HiLim', 'lb')) as {
     dataRequirements: Record<string, unknown>[];
   };
@@ -87,17 +87,17 @@ it('adds a latest well test field with its stated unit, once, and refuses a miss
 
 it('adds a latest-valid well test field as a distinct input from the plain latest reading', () => {
   const blank = blankContractManifest('Test');
-  const latest = addReportedInput(blank, 'engineering.welltest', 'Oil', 'bbl/d');
-  const both = addReportedInput(latest, 'engineering.welltest-valid', 'Oil', 'bbl/d');
+  const latest = addReportedInput(blank, 'engineering.welltest', 'Oil', null);
+  const both = addReportedInput(latest, 'engineering.welltest-valid', 'Oil', null);
   const parsed = JSON.parse(both) as { dataRequirements: Record<string, unknown>[] };
   expect(parsed.dataRequirements).toHaveLength(2);
   expect(parsed.dataRequirements[1]).toMatchObject({
     quantity: 'Oil',
-    canonicalUnit: 'bbl/d',
+    canonicalUnit: null,
     requiredCapability: 'engineering.welltest-valid',
   });
   expect(parsed.dataRequirements[0].alias).not.toBe(parsed.dataRequirements[1].alias);
-  expect(addReportedInput(both, 'engineering.welltest-valid', 'Oil', 'bbl/d')).toBe(both);
+  expect(addReportedInput(both, 'engineering.welltest-valid', 'Oil', null)).toBe(both);
 });
 
 it('names a daily value apart from a current reading of the same field', () => {

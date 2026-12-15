@@ -66,7 +66,6 @@ import {
   sourceOptionsFrom,
 } from './contractManifest';
 import type { HistoryAggregation, SourceOption } from './contractManifest';
-import { GuidedSourceHintFields } from './GuidedSourceHintFields';
 import { useAuthoringMode } from './useAuthoringMode';
 import type { AuthoringMode } from './useAuthoringMode';
 import './authoringFlow.css';
@@ -815,7 +814,6 @@ export function InputsEditor({
   const [dailyUnit, setDailyUnit] = useState('');
   const [dailyChoice, setDailyChoice] = useState('');
   const [reportedQuantity, setReportedQuantity] = useState('');
-  const [reportedUnit, setReportedUnit] = useState('');
   const [setpointGroup, setSetpointGroup] = useState('');
   const [setpointOrdinal, setSetpointOrdinal] = useState('');
   const [setpointElement, setSetpointElement] = useState('');
@@ -970,13 +968,11 @@ export function InputsEditor({
                     checked={inputIsOptional(input)}
                     onChange={(event) => onEdit(setInputOptional(manifest, id, event.target.checked))}
                   />
-                  <GuidedSourceHintFields
-                    inputId={id}
-                    externalSources={externalSources}
-                    hint={hints.find((item) => item.inputId === id)}
-                    disabled={false}
-                    onChange={(next) => onHint(id, next)}
-                  />
+                  {/* gap-external-source-as-source: the per-input "read from an external source" checkbox is
+                      hidden here pending a redesign that offers "External source" as a Source choice (alongside
+                      the provider's own quantities), not a checkbox on every input. See docs/design/
+                      module-authoring-data-flow-ux.md. Hints already set on a draft are preserved and still take
+                      effect; only the editing control is hidden. */}
                 </div>
               </li>
             );
@@ -1105,20 +1101,18 @@ export function InputsEditor({
               className="authoring-flow-reported"
               onSubmit={(event) => {
                 event.preventDefault();
-                if (!reportedQuantity || !reportedUnit.trim()) return;
-                onEdit(addReportedInput(manifest, reportedCapability, reportedQuantity, reportedUnit));
+                if (!reportedQuantity) return;
+                // No unit is pinned here: the connection's provider is trusted to report well test values in the
+                // expected unit system, so no unit check runs at execution. See contractManifest.ts addReportedInput.
+                onEdit(addReportedInput(manifest, reportedCapability, reportedQuantity, null));
                 setReportedQuantity('');
-                setReportedUnit('');
                 setSourceKind('');
               }}
             >
               <SelectField
                 label={t(sourceKind === 'wellTestValid' ? 'flow.wellTestValidReading' : 'flow.wellTestReading')}
                 value={reportedQuantity}
-                onChange={(event) => {
-                  setReportedQuantity(event.target.value);
-                  setReportedUnit(offeredReported.find((item) => item.quantity === event.target.value)?.unit ?? '');
-                }}
+                onChange={(event) => setReportedQuantity(event.target.value)}
               >
                 <option value="">{t('flow.chooseInput')}</option>
                 {offeredReported.map((option) => (
@@ -1127,14 +1121,7 @@ export function InputsEditor({
                   </option>
                 ))}
               </SelectField>
-              <TextField
-                label={t('flow.dailyUnit')}
-                helper={t('flow.reportedUnitHelp')}
-                value={reportedUnit}
-                maxLength={64}
-                onChange={(event) => setReportedUnit(event.target.value)}
-              />
-              <ActionButton type="submit" label={t('flow.add')} disabled={!reportedQuantity || !reportedUnit.trim()} />
+              <ActionButton type="submit" label={t('flow.add')} disabled={!reportedQuantity} />
             </form>
           )}
           {sourceKind === 'setpoint' && (

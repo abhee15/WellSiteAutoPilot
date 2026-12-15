@@ -79,6 +79,8 @@ The sample and observed value are **illustrative**, not claimed live data. When 
 
 **Multiple providers**: Model logically named provider roles 1..N in contract and dependency projection (e.g. production data and controller data); do not limit the UX to two fixed columns. The initial guided/runtime slice still supports only the proven paths. Mark unavailable combinations explicitly, rather than implying a cross-provider binding can currently execute.
 
+**External source belongs under Source, not as a per-input checkbox** (tracked as `gap-external-source-as-source`): today each input in the guided Inputs list carries its own "Read this input from an external source" checkbox plus a source-key dropdown (`GuidedSourceHintFields`), sitting alongside unrelated per-input settings like optional/max-age. That checkbox is hidden for now (see `AuthoringFlow.tsx`'s `InputsEditor`); existing drafts that already set a hint keep working, only the editing control is hidden. The intended redesign: present "External source" as one of the **Source** choices for an input (alongside the module's own provider-backed quantities), and only once an author picks it, let them configure which external source (for example WAMI or another registered source) and how it's addressed — the same place and shape as picking any other source, not a separate toggle bolted onto the input row. This needs its own research pass (what an "external source" configuration should look like per source kind) before implementation; do that when picking this gap up.
+
 ## Observable flow and failure-state semantics
 
 The trace's minimal chain is:
