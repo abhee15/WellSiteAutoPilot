@@ -840,8 +840,7 @@ public sealed class ConfiguredLogicService(
                 innerException: exception);
         }
 
-        var recurrence = command.Unit is null && command.Every is null ? null
-            : new ConfiguredLogicRecurrence(command.Every ?? 0, command.Unit ?? "", command.SkipMissingMonthDay);
+        var recurrence = ConfiguredLogicRecurrence.From(command.Every, command.Unit, command.SkipMissingMonthDay);
         var schedule = new ConfiguredLogicSchedule(command.Enabled, command.CadenceSeconds,
             command.StartAtUtc.ToUniversalTime(), timeZoneId)
             { Recurrence = recurrence, EndAtUtc = command.EndAtUtc?.ToUniversalTime() };

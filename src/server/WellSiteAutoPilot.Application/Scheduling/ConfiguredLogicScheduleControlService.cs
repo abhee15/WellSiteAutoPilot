@@ -85,27 +85,49 @@ public sealed class ConfiguredLogicScheduleControlService(
 
     public Task<ConfiguredLogicScheduleView> ChangeFrequencyAsync(
         AccessSubject subject, SecurityActorContext actor, Guid configuredLogicId, string expectedToken,
-        int cadenceSeconds, string? reason, CancellationToken cancellationToken = default)
+        int cadenceSeconds, int? every, string? unit, bool skipMissingMonthDay, DateTimeOffset? endAtUtc,
+        string? reason, CancellationToken cancellationToken = default)
     {
         if (cadenceSeconds is < MinimumCadenceSeconds or > MaximumCadenceSeconds)
             throw new WellSiteAutoPilotException("SCHEDULE_CADENCE_INVALID", FailureKind.Validation,
                 $"The frequency must be between {MinimumCadenceSeconds} seconds and {MaximumCadenceSeconds / 86400} days.");
+        var recurrence = ConfiguredLogicRecurrence.From(every, unit, skipMissingMonthDay);
         return ChangeAsync(subject, actor, configuredLogicId, expectedToken, reason,
             ConfiguredLogicScheduleChangeKind.FrequencyChanged, (effective, now, floor) =>
             {
                 RequireAtLeastFloor(cadenceSeconds, floor);
-                if (effective.CadenceSeconds == cadenceSeconds && effective.Recurrence is null)
+                if (effective.CadenceSeconds == cadenceSeconds && effective.Recurrence == recurrence && effective.EndAtUtc == endAtUtc)
                     throw new WellSiteAutoPilotException("SCHEDULE_UNCHANGED", FailureKind.Validation,
                         "The schedule already runs at this frequency.");
-                // A paused schedule stays paused; its first run is set when it is resumed.
-                return effective with
-                {
-                    CadenceSeconds = cadenceSeconds,
-                    Recurrence = null,
-                    StartAtUtc = effective.Enabled ? now.AddSeconds(cadenceSeconds) : effective.StartAtUtc
-                };
+                var next = ApplyFrequencyChange(effective, cadenceSeconds, recurrence, endAtUtc, now);
+                WellSiteAutoPilot.Application.Scheduling.ScheduleOccurrences.Validate(next);
+                return next;
             }, cancellationToken);
     }
+
+    /// <summary>
+    /// The schedule a frequency change produces: a paused schedule stays paused, its first run set only when it is
+    /// resumed. A running schedule otherwise restarts its cadence from now, the same reset a plain-interval change
+    /// has always made -- except when both the old and the new frequency are calendar-based (Days, Weeks or
+    /// Months), where the original start is kept so only the interval or end date changes, not the anchored
+    /// time-of-day (and, for Months, day-of-month) a calendar schedule is defined by.
+    /// </summary>
+    public static ConfiguredLogicSchedule ApplyFrequencyChange(ConfiguredLogicSchedule effective, int cadenceSeconds,
+        ConfiguredLogicRecurrence? recurrence, DateTimeOffset? endAtUtc, DateTimeOffset now)
+    {
+        var keepAnchor = IsCalendar(recurrence) && IsCalendar(effective.Recurrence);
+        return effective with
+        {
+            CadenceSeconds = cadenceSeconds,
+            Recurrence = recurrence,
+            EndAtUtc = endAtUtc,
+            StartAtUtc = keepAnchor ? effective.StartAtUtc
+                : effective.Enabled ? now.AddSeconds(cadenceSeconds) : effective.StartAtUtc
+        };
+    }
+
+    private static bool IsCalendar(ConfiguredLogicRecurrence? recurrence) =>
+        recurrence?.Unit is "Days" or "Weeks" or "Months";
 
     private async Task<ConfiguredLogicScheduleView> ChangeAsync(
         AccessSubject subject, SecurityActorContext actor, Guid configuredLogicId, string expectedToken, string? reason,

@@ -124,8 +124,19 @@ public sealed record ConfiguredLogicActivityResponse(Guid? ActiveRevisionId, Dat
 /// <summary>Pause or resume the live schedule. The reviewed version is sent in If-Match.</summary>
 public sealed record ChangeConfiguredLogicScheduleStateRequest(string? Reason);
 
-/// <summary>Change how often the live schedule runs. The reviewed version is sent in If-Match.</summary>
-public sealed record ChangeConfiguredLogicScheduleFrequencyRequest(int CadenceSeconds, string? Reason);
+/// <summary>
+/// Change how often the live schedule runs. The reviewed version is sent in If-Match. CadenceSeconds is always the
+/// total seconds the client computed; Every/Unit/SkipMissingMonthDay/EndAtUtc are the same calendar-recurrence shape
+/// ConfiguredLogicScheduleRequest already models, present only when the new frequency is calendar-based (Days,
+/// Weeks or Months) rather than a plain interval.
+/// </summary>
+public sealed record ChangeConfiguredLogicScheduleFrequencyRequest(int CadenceSeconds, string? Reason)
+{
+    public int? Every { get; init; }
+    public string? Unit { get; init; }
+    public bool SkipMissingMonthDay { get; init; }
+    public DateTimeOffset? EndAtUtc { get; init; }
+}
 
 public sealed record ConfiguredLogicScheduleChangeResponse(
     Guid Id,

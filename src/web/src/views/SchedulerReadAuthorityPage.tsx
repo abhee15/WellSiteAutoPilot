@@ -170,7 +170,9 @@ export function SchedulerReadAuthorityPage() {
             <div className="access-review">
               <p>
                 {t('schedulerAuthority.currentModeLabel')}{' '}
-                {status.mode === 'Gateway' ? t('schedulerAuthority.modeGateway') : t('schedulerAuthority.modeServicePrincipal')}
+                {status.mode === 'Gateway'
+                  ? t('schedulerAuthority.modeGateway')
+                  : t('schedulerAuthority.modeServicePrincipal')}
               </p>
               {status.mode === 'Gateway' && <Notice>{t('schedulerAuthority.modeGatewayNote')}</Notice>}
               <p>

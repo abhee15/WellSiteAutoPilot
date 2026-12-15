@@ -1,17 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActionButton } from '../components/ActionButton';
-import { CheckboxField, FormActions, NumberField, TextAreaField } from '../components/FormFields';
+import { CheckboxField, FormActions, TextAreaField } from '../components/FormFields';
 import { LoadingIndicator } from '../components/LoadingIndicator';
 import { Notice } from '../components/Notice';
 import { formatTimestamp } from '../format';
 import { t } from '../localization';
 import type { MessageKey } from '../localization';
+import { cadenceToRecurrenceDraft, buildScheduleCadence, buildScheduleEnd, scheduleErrorKeys, wallTime } from './assignmentSchedule';
+import type { ScheduleRecurrenceDraft } from './ScheduleRecurrenceFields';
 import { formatDuration } from './executionDetail';
 import { intervalText } from './logicSummary';
 import { SCHEDULE_REASON_MAX, ScheduleControlError, canResume, changeSchedule, fetchScheduleControl, scheduleRunState } from './scheduleControl';
 import type { ScheduleChange, ScheduleControl, ScheduleControlErrorKind } from './scheduleControl';
+import { ScheduleRecurrenceFields } from './ScheduleRecurrenceFields';
 import { useLiveResource } from './useLiveResource';
 import './scheduleControl.css';
+
+const EMPTY_RECURRENCE: ScheduleRecurrenceDraft = { every: '', unit: 'Seconds', hasEnd: false, endDate: '', skipMissingMonthDay: false };
 
 type Props = {
   configuredLogicId: string;
@@ -59,7 +64,7 @@ export function ConfiguredLogicSchedulePanel({ configuredLogicId, activeRevision
   const [saved, setSaved] = useState<ScheduleControl | null>(null);
   const [form, setForm] = useState<Form>(null);
   const [reason, setReason] = useState('');
-  const [seconds, setSeconds] = useState('');
+  const [recurrence, setRecurrence] = useState<ScheduleRecurrenceDraft>(EMPTY_RECURRENCE);
   const [acknowledged, setAcknowledged] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<ScheduleControlErrorKind | null>(null);
@@ -70,7 +75,7 @@ export function ConfiguredLogicSchedulePanel({ configuredLogicId, activeRevision
   const control = saved ?? live.data ?? null;
   useEffect(() => { if (live.data) setSaved(null); }, [live.data]);
 
-  const close = () => { setForm(null); setReason(''); setSeconds(''); setAcknowledged(false); setError(null); };
+  const close = () => { setForm(null); setReason(''); setRecurrence(EMPTY_RECURRENCE); setAcknowledged(false); setError(null); };
   const run = async (change: Parameters<typeof changeSchedule>[1]) => {
     if (!control || saving) return;
     request.current?.abort();
@@ -111,9 +116,15 @@ export function ConfiguredLogicSchedulePanel({ configuredLogicId, activeRevision
   const state = scheduleRunState(control);
   const manage = mayManage && control.canManage && state !== 'none' && state !== 'ended';
   const busy = disabled || saving;
-  const parsed = Number(seconds);
-  const cadenceValid = seconds.trim() !== '' && Number.isInteger(parsed) &&
-    parsed >= control.minimumCadenceSeconds && parsed <= control.maximumCadenceSeconds;
+  const timeZone = control.effective?.timeZoneId || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  const anchorDate = wallTime(new Date(), timeZone).slice(0, 10);
+  const cadenceBuild = buildScheduleCadence(recurrence);
+  const endBuild = buildScheduleEnd(recurrence, anchorDate, timeZone);
+  const cadenceSeconds = cadenceBuild.cadence?.cadenceSeconds ?? null;
+  const boundsError = cadenceSeconds !== null && (cadenceSeconds < control.minimumCadenceSeconds || cadenceSeconds > control.maximumCadenceSeconds)
+    ? 'interval' as const : null;
+  const recurrenceError = cadenceBuild.error ?? boundsError ?? endBuild.error;
+  const cadenceValid = cadenceSeconds !== null && !recurrenceError;
   const latest = control.changes[0];
   const summary = state === 'ended' ? t('assignment.ended') : state === 'none' ? t('scheduleControl.none')
     : state === 'paused'
@@ -142,14 +153,23 @@ export function ConfiguredLogicSchedulePanel({ configuredLogicId, activeRevision
       interval: control.declared?.unit ? intervalText(control.declared.every, control.declared.unit) : interval(control.declared?.cadenceSeconds ?? null),
     })}</Notice>}
     {manage && form === null && <FormActions>
-      {!control.effective?.unit && <ActionButton label={t('scheduleControl.changeFrequency')} disabled={busy} onClick={() => { setError(null); setSeconds(String(control.effective?.cadenceSeconds ?? '')); setForm('frequency'); }} />}
+      <ActionButton label={t('scheduleControl.changeFrequency')} disabled={busy} onClick={() => {
+        setError(null);
+        const effective = control.effective;
+        const seedCadence = effective?.cadenceSeconds ?? control.minimumCadenceSeconds;
+        const seeded = cadenceToRecurrenceDraft(seedCadence, effective?.every, effective?.unit);
+        setRecurrence({ ...seeded, hasEnd: Boolean(effective?.endAtUtc),
+          endDate: effective?.endAtUtc ? wallTime(new Date(effective.endAtUtc), effective?.timeZoneId || timeZone).slice(0, 10) : '',
+          skipMissingMonthDay: effective?.skipMissingMonthDay ?? false });
+        setForm('frequency');
+      }} />
       {primaryAction}
     </FormActions>}
     {manage && form !== null && <div className="schedule-control-form">
-      {form === 'frequency' && <NumberField label={t('scheduleControl.secondsLabel', { minimum: control.minimumCadenceSeconds, maximum: control.maximumCadenceSeconds })}
-        inputMode="numeric" min={control.minimumCadenceSeconds} max={control.maximumCadenceSeconds} step={1}
-        value={seconds} disabled={busy} onChange={event => { setSeconds(event.target.value); setError(null); }} />}
-      {form === 'frequency' && cadenceValid && <Notice announce={false}>{t('scheduleControl.preview', { interval: interval(parsed) })}</Notice>}
+      {form === 'frequency' && <ScheduleRecurrenceFields value={recurrence} disabled={busy} anchorDate={anchorDate}
+        onChange={patch => { setRecurrence({ ...recurrence, ...patch }); setError(null); }} />}
+      {form === 'frequency' && recurrenceError && <Notice tone="error">{t(scheduleErrorKeys[recurrenceError])}</Notice>}
+      {form === 'frequency' && cadenceValid && <Notice announce={false}>{t('scheduleControl.preview', { interval: interval(cadenceSeconds) })}</Notice>}
       {form === 'resume' && <>
         <p>{t('scheduleControl.resumeNote', { interval: control.effective?.unit ? intervalText(control.effective.every, control.effective.unit) : interval(control.effective?.cadenceSeconds ?? null) })}</p>
         <CheckboxField label={t('scheduleControl.resumeConfirmation')} checked={acknowledged} disabled={busy}
@@ -162,7 +182,9 @@ export function ConfiguredLogicSchedulePanel({ configuredLogicId, activeRevision
         <ActionButton variant="primary" busy={saving}
           label={form === 'resume' ? t('scheduleControl.confirmResume') : t('scheduleControl.confirmFrequency')}
           disabled={disabled || (form === 'resume' ? !acknowledged : !cadenceValid)}
-          onClick={() => void run(form === 'resume' ? { kind: 'resume' } : { kind: 'frequency', cadenceSeconds: parsed })} />
+          onClick={() => void run(form === 'resume' ? { kind: 'resume' } : { kind: 'frequency',
+            cadenceSeconds: cadenceBuild.cadence!.cadenceSeconds, every: cadenceBuild.cadence!.every, unit: cadenceBuild.cadence!.unit,
+            skipMissingMonthDay: recurrence.skipMissingMonthDay, endAtUtc: endBuild.endAtUtc })} />
       </FormActions>
     </div>}
     {error && <Notice tone="error">{errors[error]}</Notice>}

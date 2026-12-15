@@ -68,8 +68,8 @@ internal static class AuthorizedScheduleChecks
             servicePaused.Changes[0].Kind != ConfiguredLogicScheduleChangeKind.Paused || servicePaused.Changes[0].Reason != "sensor swap")
             throw new InvalidOperationException("Pausing must stop the schedule, show no next run and record a trimmed reason.");
         await ExpectAsync(() => ServiceAsync(service => service.PauseAsync(subject, actor, id, servicePaused.Token, null)), FailureKind.Conflict);
-        await ExpectAsync(() => ServiceAsync(service => service.ChangeFrequencyAsync(subject, actor, id, servicePaused.Token, 5, null)), FailureKind.Validation);
-        var retimed = await ServiceAsync(service => service.ChangeFrequencyAsync(subject, actor, id, servicePaused.Token, 600, null));
+        await ExpectAsync(() => ServiceAsync(service => service.ChangeFrequencyAsync(subject, actor, id, servicePaused.Token, 5, null, null, false, null, null)), FailureKind.Validation);
+        var retimed = await ServiceAsync(service => service.ChangeFrequencyAsync(subject, actor, id, servicePaused.Token, 600, null, null, false, null, null));
         if (retimed.Effective?.Enabled != false || retimed.Effective!.CadenceSeconds != 600 ||
             retimed.Effective.StartAtUtc != servicePaused.Effective!.StartAtUtc)
             throw new InvalidOperationException("Changing the frequency of a paused schedule must keep it paused.");
@@ -78,7 +78,7 @@ internal static class AuthorizedScheduleChecks
             serviceResumed.Effective.StartAtUtc <= DateTimeOffset.UtcNow.AddSeconds(500) || !serviceResumed.Declared!.Enabled ||
             serviceResumed.Declared.CadenceSeconds != 300)
             throw new InvalidOperationException("Resuming must start one cadence from now and leave the declared schedule untouched.");
-        await ExpectAsync(() => ServiceAsync(service => service.ChangeFrequencyAsync(subject, actor, id, serviceResumed.Token, 600, null)), FailureKind.Validation);
+        await ExpectAsync(() => ServiceAsync(service => service.ChangeFrequencyAsync(subject, actor, id, serviceResumed.Token, 600, null, null, false, null, null)), FailureKind.Validation);
 
         // The module's adapter sets a floor: a frequency or a resume below it is refused, the view reports it, and a valid one is applied.
         var originalManifest = await setup.ConfiguredLogicRevisions.Where(item => item.Id == activeRevisionId)
@@ -95,9 +95,9 @@ internal static class AuthorizedScheduleChecks
             var unknown = await ServiceAsync(service => service.GetAsync(subject, id), new AdapterScheduleFloorCache());
             if (unknown.AdapterMinimumCadenceSeconds != 0 || unknown.BelowMinimum || unknown.EffectiveMinimumCadenceSeconds != 15)
                 throw new InvalidOperationException("An unknown adapter floor must leave only the Server-wide bounds.");
-            await ExpectAsync(() => ServiceAsync(service => service.ChangeFrequencyAsync(subject, actor, id, below.Token, 899, null), adapterFloors),
+            await ExpectAsync(() => ServiceAsync(service => service.ChangeFrequencyAsync(subject, actor, id, below.Token, 899, null, null, false, null, null), adapterFloors),
                 FailureKind.Validation);
-            var raised = await ServiceAsync(service => service.ChangeFrequencyAsync(subject, actor, id, below.Token, 900, null), adapterFloors);
+            var raised = await ServiceAsync(service => service.ChangeFrequencyAsync(subject, actor, id, below.Token, 900, null, null, false, null, null), adapterFloors);
             if (raised.Effective?.CadenceSeconds != 900 || raised.BelowMinimum)
                 throw new InvalidOperationException("A frequency at the adapter floor must be applied and no longer be below minimum.");
         }

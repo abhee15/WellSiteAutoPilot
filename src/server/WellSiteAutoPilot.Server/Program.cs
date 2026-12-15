@@ -929,8 +929,7 @@ v1.MapPost(
     {
         var schedule = new ConfiguredLogicSchedule(true, request.CadenceSeconds, request.StartAtUtc, request.TimeZoneId)
         {
-            Recurrence = request.Unit is null && request.Every is null ? null
-                : new ConfiguredLogicRecurrence(request.Every ?? 0, request.Unit ?? "", request.SkipMissingMonthDay),
+            Recurrence = ConfiguredLogicRecurrence.From(request.Every, request.Unit, request.SkipMissingMonthDay),
             EndAtUtc = request.EndAtUtc
         };
         return ScheduleOccurrences.Preview(schedule, clock.GetUtcNow());
@@ -1207,7 +1206,8 @@ v1.MapPut(
         RequestAccessContext access, HttpContext context, CancellationToken cancellationToken) =>
         await ToScheduleControlResponseAsync(
             await schedules.ChangeFrequencyAsync(access.Subject, access.CreateActor(context), configuredLogicId,
-                ifMatch ?? "", request.CadenceSeconds, request.Reason, cancellationToken), actions, access, cancellationToken))
+                ifMatch ?? "", request.CadenceSeconds, request.Every, request.Unit, request.SkipMissingMonthDay,
+                request.EndAtUtc, request.Reason, cancellationToken), actions, access, cancellationToken))
     .WithName("ChangeConfiguredLogicScheduleFrequency")
     .NotifiesChange(ChangeArea.ConfiguredLogic)
     .RequireAuthorization(WellSitePolicies.ConfiguredLogicManage)

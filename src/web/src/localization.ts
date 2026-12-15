@@ -1101,7 +1101,6 @@ export const englishMessages = {
   'scheduleControl.resume': 'Resume',
   'scheduleControl.confirmResume': 'Resume now',
   'scheduleControl.confirmFrequency': 'Change frequency',
-  'scheduleControl.secondsLabel': 'Seconds between runs ({minimum} to {maximum})',
   'scheduleControl.preview': 'Runs will start every {interval} from the moment you save.',
   'scheduleControl.resumeNote':
     'Runs will start again every {interval}, beginning one interval from now. Runs missed while paused are not made up.',
@@ -1573,7 +1572,6 @@ export const englishMessages = {
   'flow.setpointUnitHelp':
     'The unit this setpoint is stored in on the controller. Checked, along with the group and element, against the real asset before the module can be used.',
   'flow.sourceAlarm': 'Active alarms',
-  'flow.reportedUnitHelp': 'Use the unit the provider reports for this value; a different unit stops the run.',
   'flow.historyReading': 'Reading',
   'flow.historyWindow': 'Window (minutes)',
   'flow.historyAggregation': 'Reduce to',

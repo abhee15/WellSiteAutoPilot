@@ -75,7 +75,18 @@ test('pause, resume and frequency go to their endpoints with the reviewed versio
   assert.equal(seen[1].init.headers['If-Match'], `"${REVISION}.1"`);
   assert.deepEqual(JSON.parse(seen[0].init.body), { reason: 'Sensor swap' });
   assert.deepEqual(JSON.parse(seen[1].init.body), { reason: null });
-  assert.deepEqual(JSON.parse(seen[2].init.body), { cadenceSeconds: 600, reason: null });
+  assert.deepEqual(JSON.parse(seen[2].init.body), { cadenceSeconds: 600, reason: null, every: null, unit: null, skipMissingMonthDay: false, endAtUtc: null });
+});
+
+test('a calendar-based live frequency change sends its recurrence and end date', async () => {
+  const seen = [];
+  const send = (body) => async (url, init) => { seen.push({ url, init }); return reply(body); };
+  const weeklyEffective = { ...shape(true, 604800), every: 1, unit: 'Weeks' };
+  await client.changeSchedule(control({ effective: weeklyEffective }),
+    { kind: 'frequency', cadenceSeconds: 604800, every: 1, unit: 'Weeks', skipMissingMonthDay: true, endAtUtc: '2027-01-01T00:00:00Z' },
+    '', signal(), send(control({ effective: { ...weeklyEffective, endAtUtc: '2027-01-01T00:00:00Z', skipMissingMonthDay: true }, differsFromRevision: true })));
+  assert.deepEqual(JSON.parse(seen[0].init.body),
+    { cadenceSeconds: 604800, reason: null, every: 1, unit: 'Weeks', skipMissingMonthDay: true, endAtUtc: '2027-01-01T00:00:00Z' });
 });
 
 test('an answer that does not show the requested outcome is not a success', async () => {

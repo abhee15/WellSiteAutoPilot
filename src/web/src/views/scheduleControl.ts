@@ -14,7 +14,7 @@ export type ScheduleShape = {
   cadenceSeconds: number | null;
   startAtUtc: string | null;
   timeZoneId: string | null;
-  every?: number | null; unit?: string | null; endAtUtc?: string | null;
+  every?: number | null; unit?: string | null; endAtUtc?: string | null; skipMissingMonthDay?: boolean;
 };
 
 export type ScheduleChangeKind = 'Paused' | 'Resumed' | 'FrequencyChanged' | 'Reset';
@@ -102,6 +102,7 @@ function readShape(value: unknown): ScheduleShape {
     ...(typeof value.every === 'number' && typeof value.unit === 'string'
       ? { every: value.every, unit: value.unit } : {}),
     ...(typeof value.endAtUtc === 'string' ? { endAtUtc: value.endAtUtc } : {}),
+    ...(typeof value.skipMissingMonthDay === 'boolean' ? { skipMissingMonthDay: value.skipMissingMonthDay } : {}),
   };
 }
 
@@ -163,7 +164,8 @@ export async function fetchScheduleControl(configuredLogicId: string, signal: Ab
   return readBody(response);
 }
 
-type Change = { kind: 'pause' } | { kind: 'resume' } | { kind: 'frequency'; cadenceSeconds: number };
+type Change = { kind: 'pause' } | { kind: 'resume' } |
+  { kind: 'frequency'; cadenceSeconds: number; every?: number; unit?: string; skipMissingMonthDay?: boolean; endAtUtc?: string | null };
 
 /**
  * Pause, resume or change the frequency of the live schedule against the version the person reviewed. The answer must
@@ -180,7 +182,10 @@ export async function changeSchedule(current: ScheduleControl, change: Change, r
     credentials: 'same-origin',
     cache: 'no-store',
     headers: { 'Content-Type': 'application/json', 'If-Match': `"${current.version}"` },
-    body: JSON.stringify(frequency === null ? { reason: normalized } : { cadenceSeconds: frequency, reason: normalized }),
+    body: JSON.stringify(change.kind !== 'frequency' ? { reason: normalized } : {
+      cadenceSeconds: frequency, reason: normalized, every: change.every ?? null, unit: change.unit ?? null,
+      skipMissingMonthDay: change.skipMissingMonthDay ?? false, endAtUtc: change.endAtUtc ?? null,
+    }),
     signal,
   });
   if (!response.ok) throw failFor(response.status);
