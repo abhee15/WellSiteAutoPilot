@@ -239,7 +239,12 @@ export function TestsEditor({
                   onChange={(event) => onChangeExpected(index, event.target.value)}
                 >
                   <option value="NONE">{t('flow.testNoRule')}</option>
-                  {[...new Set(rules.rules.map((rule) => rule.outcomeCode))].map((code) => (
+                  {[
+                    ...new Set([
+                      ...rules.rules.map((rule) => rule.outcomeCode),
+                      ...(rules.audits ?? []).map((audit) => audit.onFail.outcomeCode),
+                    ]),
+                  ].map((code) => (
                     <option key={code} value={code}>
                       {code}
                     </option>
@@ -280,7 +285,12 @@ export function TestsEditor({
               <strong>{proposal.setpoint}</strong>
               {' → ' + proposal.suggestedValue + (proposal.unit ? ' ' + proposal.unit : '')}
               {proposal.limited && ' (' + t('flow.testLimited') + ' ' + proposal.requestedValue + ')'}
-              {' — ' + proposal.reason}
+            </p>
+          )}
+          {result.reason && (
+            <p className="authoring-result-line">
+              <strong>{t('flow.testReason')}</strong>
+              {' ' + result.reason + (result.reasonCode ? ' (' + result.reasonCode + ')' : '')}
             </p>
           )}
           {(result.calculations ?? []).length > 0 && (

@@ -1572,6 +1572,9 @@ export const englishMessages = {
   'flow.setpointUnitHelp':
     'The unit this setpoint is stored in on the controller. Checked, along with the group and element, against the real asset before the module can be used.',
   'flow.sourceAlarm': 'Active alarms',
+  'flow.alarmTypeId': 'Alarm type id (optional)',
+  'flow.alarmTypeIdHelp':
+    'Counts only alarms of this provider alarm type. Leave empty to count every active alarm on the well.',
   'flow.sourceExternal': 'External source',
   'flow.historyReading': 'Reading',
   'flow.historyWindow': 'Window (minutes)',
@@ -1841,6 +1844,7 @@ export const englishMessages = {
   'flow.testFailed': 'The test could not run.',
   'flow.testOutcome': 'Result',
   'flow.testNoRule': 'No rule matched',
+  'flow.testReason': 'Reason',
   'flow.addScenario': 'Keep as scenario',
   'flow.scenarioName': 'Scenario',
   'flow.scenarioExpects': 'Expected outcome',
@@ -1872,6 +1876,19 @@ export const englishMessages = {
   'review.suggestion': 'Suggested change',
   'review.sendsCommand': 'Sends the command {command} to the control gate',
   'review.scenarios': 'Scenarios the author ran',
+  'review.inputs': 'Inputs',
+  'review.runState': 'Run state and alarms',
+  'review.source': 'Source',
+  'review.unit': 'Unit',
+  'review.range': 'Range',
+  'review.alarm': 'Alarm',
+  'review.commands': 'Setpoint commands',
+  'review.commandsHint':
+    'The commands a rule can send to the control gate, applied only when the mode and a control policy allow it.',
+  'review.noCommands': 'No rule in this module sends a command.',
+  'review.noRunState': 'No rule in this module writes state or sets an alarm.',
+  'review.runStateHint':
+    'Values this module keeps between runs, and the alarms every run clears, in addition to what each rule in Rules sets or clears on its own.',
   'flow.testLimited': 'held to the limits from',
   'flow.removeInput': 'Remove input',
   'flow.noInputsOffered': 'This provider offers no readings.',

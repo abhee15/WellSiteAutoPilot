@@ -1,6 +1,9 @@
 import { DataTable } from '../components/DataTable';
 import { Section } from '../components/Section';
 import { t } from '../localization';
+import { aggregationLabels, sourceLabels, sourceOf, text } from './AuthoringFlow';
+import { historyCapability, inputIsOptional, inputName, inputsOf } from './contractManifest';
+import type { HistoryAggregation } from './contractManifest';
 import { emptyRules, parseRules } from './rulesModel';
 
 interface ScenarioEvidence {
@@ -22,12 +25,133 @@ function evidenceOf(json: string | null | undefined): ScenarioEvidence[] {
 }
 
 /** What a reviewer reads before approving a rules module: its rules, then what the author's scenarios did. */
-export function RulesReview({ rulesJson, evidenceJson }: { rulesJson: string; evidenceJson?: string | null }) {
+export function RulesReview({
+  rulesJson,
+  evidenceJson,
+  manifestJson,
+}: {
+  rulesJson: string;
+  evidenceJson?: string | null;
+  manifestJson?: string | null;
+}) {
   const rules = parseRules(rulesJson) ?? emptyRules;
   const scenarios = evidenceOf(evidenceJson);
   const inputNames = [...new Set(scenarios.flatMap((item) => Object.keys(item.values)))];
+  const inputs = manifestJson ? inputsOf(manifestJson) : [];
+  const commands = [
+    ...new Set(
+      rules.rules.flatMap((rule) =>
+        [rule.recommend, ...(rule.group?.members ?? [])]
+          .map((recommend) => recommend?.command)
+          .filter((command): command is string => Boolean(command)),
+      ),
+    ),
+  ];
+  const sourceOfInput = (input: Record<string, unknown>) =>
+    input.requiredCapability === historyCapability
+      ? input.windowMinutes == null
+        ? t(aggregationLabels[text(input.aggregation) as HistoryAggregation])
+        : t('flow.historySummary', {
+            aggregation: t(aggregationLabels[text(input.aggregation) as HistoryAggregation]),
+            minutes: String(input.windowMinutes),
+          })
+      : t(sourceLabels[sourceOf(input.requiredCapability)]);
   return (
     <>
+      {inputs.length > 0 && (
+        <Section title={t('review.inputs')}>
+          <DataTable label={t('review.inputs')} variant="embedded">
+            <thead>
+              <tr>
+                <th scope="col">{t('review.name')}</th>
+                <th scope="col">{t('review.source')}</th>
+                <th scope="col">{t('review.unit')}</th>
+                <th scope="col">{t('flow.maximumAge')}</th>
+                <th scope="col">{t('flow.inputOptional')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {inputs.map((input) => (
+                <tr key={String(input.id)}>
+                  <th scope="row">{inputName(input)}</th>
+                  <td>{sourceOfInput(input)}</td>
+                  <td>{text(input.canonicalUnit)}</td>
+                  <td>{typeof input.maximumAgeSeconds === 'number' ? input.maximumAgeSeconds : '—'}</td>
+                  <td>{inputIsOptional(input) ? t('flow.inputOptional') : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </DataTable>
+        </Section>
+      )}
+      {rules.parameters.length > 0 && (
+        <Section title={t('flow.parametersTitle')}>
+          <DataTable label={t('flow.parametersTitle')} variant="embedded">
+            <thead>
+              <tr>
+                <th scope="col">{t('review.name')}</th>
+                <th scope="col">{t('flow.parameterKind')}</th>
+                <th scope="col">{t('flow.parameterDefault')}</th>
+                <th scope="col">{t('review.range')}</th>
+                <th scope="col">{t('flow.parameterUnit')}</th>
+                <th scope="col">{t('flow.parameterAssignable')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rules.parameters.map((item) => (
+                <tr key={item.id}>
+                  <th scope="row">{item.id}</th>
+                  <td>{item.kind ?? 'number'}</td>
+                  <td>
+                    {item.kind === 'enum'
+                      ? (item.defaultValue ?? '—')
+                      : item.optional
+                        ? t('flow.parameterOptional')
+                        : (item.default ?? '—')}
+                  </td>
+                  <td>
+                    {item.kind === 'enum'
+                      ? (item.values ?? []).join(', ')
+                      : [item.minimum, item.maximum].some((bound) => bound !== null)
+                        ? (item.minimum ?? '—') + ' … ' + (item.maximum ?? '—')
+                        : '—'}
+                  </td>
+                  <td>{item.unit ?? '—'}</td>
+                  <td>{item.assignable ? t('flow.parameterAssignable') : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </DataTable>
+        </Section>
+      )}
+      {(rules.audits ?? []).length > 0 && (
+        <Section title={t('flow.auditsTitle')}>
+          <DataTable label={t('flow.auditsTitle')} variant="embedded">
+            <thead>
+              <tr>
+                <th scope="col">{t('review.name')}</th>
+                <th scope="col">{t('flow.auditElements')}</th>
+                <th scope="col">{t('flow.auditExpected')}</th>
+                <th scope="col">{t('flow.outcomeCode')}</th>
+                <th scope="col">{t('flow.reason')}</th>
+                <th scope="col">{t('review.alarm')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(rules.audits ?? []).map((item) => (
+                <tr key={item.id}>
+                  <th scope="row">{item.id}</th>
+                  <td>{item.elements.join(', ')}</td>
+                  <td>{item.expected}</td>
+                  <td>{item.onFail.outcomeCode}</td>
+                  <td>{item.onFail.reason ?? '—'}</td>
+                  <td>{item.onFail.alarm ? item.onFail.alarm.action + ' ' + item.onFail.alarm.id : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </DataTable>
+        </Section>
+      )}
       {rules.calculations.length > 0 && (
         <Section title={t('review.calculations')}>
           <DataTable label={t('review.calculations')} variant="embedded">
@@ -71,15 +195,82 @@ export function RulesReview({ rulesJson, evidenceJson }: { rulesJson: string; ev
                 </td>
                 <td>
                   {rule.outcomeCode}
-                  {rule.recommend?.command && (
-                    <strong>{' · ' + t('review.sendsCommand', { command: rule.recommend.command })}</strong>
-                  )}
+                  {[rule.recommend, ...(rule.group?.members ?? [])]
+                    .map((recommend) => recommend?.command)
+                    .filter((command): command is string => Boolean(command))
+                    .map((command) => (
+                      <strong key={command}>{' · ' + t('review.sendsCommand', { command })}</strong>
+                    ))}
                 </td>
                 <td>{rule.reason}</td>
               </tr>
             ))}
           </tbody>
         </DataTable>
+      </Section>
+      <Section title={t('review.runState')} hint={t('review.runStateHint')}>
+        {(rules.state ?? []).length === 0 &&
+        (rules.clearAlarms ?? []).length === 0 &&
+        rules.rules.every((rule) => !rule.alarm && !rule.set) ? (
+          <p>{t('review.noRunState')}</p>
+        ) : (
+          <>
+            {(rules.state ?? []).length > 0 && (
+              <DataTable label={t('flow.stateTitle')} variant="embedded">
+                <thead>
+                  <tr>
+                    <th scope="col">{t('review.name')}</th>
+                    <th scope="col">{t('flow.stateKind')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(rules.state ?? []).map((item) => (
+                    <tr key={item.name}>
+                      <th scope="row">{item.name}</th>
+                      <td>{item.kind}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </DataTable>
+            )}
+            {(rules.clearAlarms ?? []).length > 0 && (
+              <p>
+                <strong>{t('flow.clearAlarms')}</strong> {(rules.clearAlarms ?? []).join(', ')}
+              </p>
+            )}
+            {rules.rules.some((rule) => rule.alarm || rule.set) && (
+              <DataTable label={t('review.rules')} variant="embedded">
+                <thead>
+                  <tr>
+                    <th scope="col">{t('review.name')}</th>
+                    <th scope="col">{t('review.alarm')}</th>
+                    <th scope="col">{t('flow.stateTitle')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rules.rules
+                    .filter((rule) => rule.alarm || rule.set)
+                    .map((rule) => (
+                      <tr key={rule.id}>
+                        <th scope="row">{rule.id}</th>
+                        <td>{rule.alarm ? rule.alarm.action + ' ' + rule.alarm.id : '—'}</td>
+                        <td>
+                          {rule.set
+                            ? Object.entries(rule.set)
+                                .map(([name, value]) => name + ' = ' + value)
+                                .join(', ')
+                            : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </DataTable>
+            )}
+          </>
+        )}
+      </Section>
+      <Section title={t('review.commands')} hint={t('review.commandsHint')}>
+        {commands.length === 0 ? <p>{t('review.noCommands')}</p> : <p>{commands.join(', ')}</p>}
       </Section>
       <Section title={t('review.scenarios')}>
         <DataTable label={t('review.scenarios')} variant="embedded">

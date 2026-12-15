@@ -54,6 +54,8 @@ import {
   setpointCapability,
   setpointQuantity,
   alarmCapability,
+  alarmCountUnit,
+  alarmQuantity,
   wellTestCapability,
   wellTestValidCapability,
   blankContractManifest,
@@ -175,7 +177,7 @@ function SetpointFields({
     </>
   );
 }
-const sourceLabels = {
+export const sourceLabels = {
   current: 'flow.sourceCurrent',
   daily: 'flow.sourceDaily',
   wellTest: 'flow.sourceWellTest',
@@ -186,7 +188,7 @@ const sourceLabels = {
   external: 'flow.sourceExternal',
 } as const;
 const defaultWindowMinutes = 60;
-const sourceOf = (capability: unknown): keyof typeof sourceLabels =>
+export const sourceOf = (capability: unknown): keyof typeof sourceLabels =>
   capability === dailyCapability
     ? 'daily'
     : capability === wellTestCapability
@@ -198,7 +200,7 @@ const sourceOf = (capability: unknown): keyof typeof sourceLabels =>
           : capability === alarmCapability
             ? 'alarm'
             : 'current';
-const aggregationLabels: Record<HistoryAggregation, MessageKey> = {
+export const aggregationLabels: Record<HistoryAggregation, MessageKey> = {
   last: 'flow.aggregationLast',
   min: 'flow.aggregationMin',
   max: 'flow.aggregationMax',
@@ -207,7 +209,7 @@ const aggregationLabels: Record<HistoryAggregation, MessageKey> = {
   count: 'flow.aggregationCount',
 };
 
-const text = (value: unknown) => (typeof value === 'string' ? value : '');
+export const text = (value: unknown) => (typeof value === 'string' ? value : '');
 
 // The server explains why it refused a save (an unknown name in an expression, say); show that, not a generic line.
 const detailOf = (error: unknown) =>
@@ -809,6 +811,7 @@ export function InputsEditor({
   const [guidance, setGuidance] = useState<GuidedAuthoringGuidanceResponse | null>(null);
   const [expectedWellType, setExpectedWellType] = useState('');
   const [setpoints, setSetpoints] = useState(false);
+  const [alarmCounts, setAlarmCounts] = useState(false);
   const [externalSourceKey, setExternalSourceKey] = useState('');
   const [pointName, setPointName] = useState('');
   const [pointUnit, setPointUnit] = useState('');
@@ -821,15 +824,18 @@ export function InputsEditor({
   const [setpointOrdinal, setSetpointOrdinal] = useState('');
   const [setpointElement, setSetpointElement] = useState('');
   const [setpointUnit, setSetpointUnit] = useState('');
+  const [alarmTypeId, setAlarmTypeId] = useState('');
   const [historyQuantity, setHistoryQuantity] = useState('');
   const [historyWindow, setHistoryWindow] = useState(String(defaultWindowMinutes));
   const [historyAggregation, setHistoryAggregation] = useState<HistoryAggregation>('average');
   const inputs = useMemo(() => inputsOf(manifest), [manifest]);
-  // "External source" is only a meaningful choice when the provider actually names any (see GuidedProviderCatalogue).
-  const availableSources = useMemo(
-    () => (externalSources.length > 0 ? [...inputSources, 'external' as const] : inputSources),
-    [externalSources],
-  );
+  // "External source" and "Active alarms" are only meaningful choices when the provider actually offers them
+  // (see GuidedProviderCatalogue and AdapterReadRules.ServesAlarmCounts).
+  const availableSources = useMemo(() => {
+    const kinds: (typeof inputSources)[number][] = [...inputSources];
+    const withAlarm = alarmCounts ? [...kinds, 'alarm' as const] : kinds;
+    return externalSources.length > 0 ? [...withAlarm, 'external' as const] : withAlarm;
+  }, [externalSources, alarmCounts]);
   // Advisory only (P222/P226): no asset exists yet, so this is ForeSite's published list, never a live check.
   const wellTypesByQuantity = useMemo(() => {
     const map = new Map<string, readonly string[]>();
@@ -880,6 +886,7 @@ export function InputsEditor({
       !inputs.some((input) => input.quantity === option.quantity && input.requiredCapability === reportedCapability),
   );
   const enteredSetpointQuantity = setpointQuantity(setpointGroup, setpointOrdinal, setpointElement);
+  const enteredAlarmQuantity = alarmQuantity(alarmTypeId.trim());
   const optionLabel = (option: SourceOption) =>
     (option.unit ? option.quantity + ' (' + option.unit + ')' : option.quantity) +
     (implausibleFor(option.quantity)
@@ -904,6 +911,7 @@ export function InputsEditor({
         const own = adapters.filter((adapter) => adapter.adapterKey?.toLowerCase() === providerKey.toLowerCase());
         setNamedPoints(own.some((adapter) => adapter.servesNamedPoints));
         setSetpoints(own.some((adapter) => adapter.servesSetpoints));
+        setAlarmCounts(own.some((adapter) => adapter.servesAlarmCounts));
         setOptions(sourceOptionsFrom(own));
       })
       .catch(() => {
@@ -1000,7 +1008,7 @@ export function InputsEditor({
           })}
         </ul>
       )}
-      {options !== null && options.length === 0 && !namedPoints && !setpoints ? (
+      {options !== null && options.length === 0 && !namedPoints && !setpoints && !alarmCounts ? (
         <Notice tone="info" announce={false}>
           {t('flow.noInputsOffered')}
         </Notice>
@@ -1018,6 +1026,7 @@ export function InputsEditor({
               setSetpointOrdinal('');
               setSetpointElement('');
               setSetpointUnit('');
+              setAlarmTypeId('');
               setExternalSourceKey('');
             }}
           >
@@ -1175,6 +1184,28 @@ export function InputsEditor({
                 label={t('flow.add')}
                 disabled={!enteredSetpointQuantity || !setpointUnit.trim()}
               />
+            </form>
+          )}
+          {sourceKind === 'alarm' && (
+            <form
+              className="authoring-flow-reported"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!enteredAlarmQuantity) return;
+                onEdit(addReportedInput(manifest, alarmCapability, enteredAlarmQuantity, alarmCountUnit));
+                setAlarmTypeId('');
+                setSourceKind('');
+              }}
+            >
+              <NumberField
+                label={t('flow.alarmTypeId')}
+                helper={t('flow.alarmTypeIdHelp')}
+                min={1}
+                step={1}
+                value={alarmTypeId}
+                onChange={(event) => setAlarmTypeId(event.target.value)}
+              />
+              <ActionButton type="submit" label={t('flow.add')} disabled={!enteredAlarmQuantity} />
             </form>
           )}
           {sourceKind === 'history' && (

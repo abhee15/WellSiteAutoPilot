@@ -4,6 +4,8 @@ import {
   addDailyInput,
   addHistoryInput,
   addReportedInput,
+  alarmCountUnit,
+  alarmQuantity,
   blankContractManifest,
   inputName,
   peekNextInputId,
@@ -99,6 +101,29 @@ it('adds a latest-valid well test field as a distinct input from the plain lates
   });
   expect(parsed.dataRequirements[0].alias).not.toBe(parsed.dataRequirements[1].alias);
   expect(addReportedInput(both, 'engineering.welltest-valid', 'Oil', null)).toBe(both);
+});
+
+it('builds an alarm count quantity the same way the ForeSite adapter parses it: bare for any type, qualified for one type', () => {
+  expect(alarmQuantity('')).toBe('ActiveAlarmCount');
+  expect(alarmQuantity('3')).toBe('ActiveAlarmCount:3');
+  // Not digit-only, or a leading zero: the adapter would refuse to parse these, so refuse to build them too.
+  expect(alarmQuantity('abc')).toBeNull();
+  expect(alarmQuantity('03')).toBeNull();
+});
+
+it('adds an active-alarm-count input, with the fixed "count" unit and an Alarm-prefixed alias on a clash, once', () => {
+  const blank = blankContractManifest('Alarms');
+  const added = addReportedInput(blank, 'engineering.alarm', alarmQuantity(''), alarmCountUnit);
+  const input = (JSON.parse(added) as { dataRequirements: Record<string, unknown>[] }).dataRequirements.at(0);
+  expect(input).toMatchObject({
+    quantity: 'ActiveAlarmCount',
+    canonicalUnit: 'count',
+    requiredCapability: 'engineering.alarm',
+  });
+  expect(addReportedInput(added, 'engineering.alarm', alarmQuantity(''), alarmCountUnit)).toBe(added);
+  const typed = addReportedInput(added, 'engineering.alarm', alarmQuantity('3'), alarmCountUnit);
+  const ports = (JSON.parse(typed) as { dataRequirements: Record<string, unknown>[] }).dataRequirements;
+  expect(ports.map((port) => port.quantity)).toEqual(['ActiveAlarmCount', 'ActiveAlarmCount:3']);
 });
 
 it('names a daily value apart from a current reading of the same field', () => {
