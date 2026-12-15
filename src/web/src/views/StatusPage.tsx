@@ -1,4 +1,5 @@
 import { PageRefresh } from '../components/PageRefresh';
+import { PanelHeader } from '../components/common';
 import { ContextLink } from '../components/ContextLink';
 import './connections.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -78,8 +79,8 @@ export function StatusPage({ canSeeServices, canSeeConnections }: { canSeeServic
       <PageRefresh label={t('status.refresh')} onRefresh={() => void reload()}
         updatedAt={updatedAt ? new Date(updatedAt) : null} />
       {canSeeServices && (
-        <section aria-labelledby="status-services">
-          <h2 id="status-services">{t('status.services')}</h2>
+        <section aria-label={t('status.services')}>
+          <PanelHeader title={t('status.services')} />
           {services.state === 'loading' && <PanelLoading label={t('status.loading')} />}
           {services.state === 'failed' && <Notice tone="error">{t('status.servicesFailed')}</Notice>}
           {services.state === 'ready' && (
@@ -98,8 +99,8 @@ export function StatusPage({ canSeeServices, canSeeConnections }: { canSeeServic
         </section>
       )}
       {canSeeConnections && (
-        <section aria-labelledby="status-connections">
-          <h2 id="status-connections">{t('status.connections')}</h2>
+        <section aria-label={t('status.connections')}>
+          <PanelHeader title={t('status.connections')} />
           {connections.state === 'loading' && <PanelLoading label={t('status.loading')} />}
           {connections.state === 'failed' && <Notice tone="error">{t('status.connectionsFailed')}</Notice>}
           {connections.state === 'ready' && connections.value.items.length === 0 && <p>{t('status.noConnections')}</p>}

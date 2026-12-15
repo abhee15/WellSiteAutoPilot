@@ -3,7 +3,7 @@
 @media (width <= 56.25em) { .connections-layout { grid-template-columns: 1fr; } }
 .connection-list { list-style: none; margin: 0; padding: 0; }
 .connection-list li + li { border-top: var(--border-width-thin) solid var(--color-border-row); }
-.connection-row { display: grid; gap: var(--space-4); width: 100%; text-align: start; padding: var(--space-12) var(--space-18); background: transparent; border: 0; border-inline-start: var(--border-width-thick) solid transparent; color: var(--color-text-primary); font: inherit; cursor: pointer; }
+.connection-row { display: grid; gap: var(--space-4); width: 100%; text-align: start; padding: var(--space-12) var(--space-panel-inline); padding-inline-start: calc(var(--space-panel-inline) - var(--border-width-thick)); background: transparent; border: 0; border-inline-start: var(--border-width-thick) solid transparent; color: var(--color-text-primary); font: inherit; cursor: pointer; }
 .connection-row:hover { background: var(--color-surface-row-hover); }
 .connection-row[aria-current='true'] { border-inline-start-color: var(--color-border-selected); background: var(--color-surface-row-hover); }
 .connection-row small { color: var(--color-text-subtle); }

@@ -88,7 +88,7 @@ label.split-note { display: flex; align-items: center; gap: var(--space-8); }
   }
 }
 /* Uploading a package sits in the browse pane like the filters: a quiet disclosure with the same gutters. */
-.module-upload { padding: var(--space-8) 0 0; }
+.module-upload { padding: var(--space-8) 0 var(--space-8); }
 .module-upload > summary { cursor: pointer; padding: var(--space-4) var(--space-18); color: var(--color-text-subtle); }
 .module-upload > :not(summary) { margin-inline: var(--space-18); }
 .module-upload[open] { display: grid; gap: var(--space-8); padding-bottom: var(--space-8); }

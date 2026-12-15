@@ -333,10 +333,13 @@
 .health-row[data-tone='warning'] {
   background: var(--color-surface-status-warning);
   border-inline-start: var(--border-width-thick) solid var(--color-text-status-warning);
+  /* The accent takes its width out of the padding so the text still lines up with the other rows. */
+  padding-inline-start: calc(var(--space-panel-inline) - var(--border-width-thick));
 }
 .health-row[data-tone='error'] {
   background: var(--color-surface-status-error);
   border-inline-start: var(--border-width-thick) solid var(--color-text-status-error);
+  padding-inline-start: calc(var(--space-panel-inline) - var(--border-width-thick));
 }
 .health-row:last-child {
   border-bottom: 0;

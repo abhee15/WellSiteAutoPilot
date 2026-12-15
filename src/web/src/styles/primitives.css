@@ -160,11 +160,11 @@ a.primary-button:hover {
   background: var(--color-surface-panel);
   border: var(--border-width-thin) solid var(--color-border-subtle);
   border-radius: var(--radius-8);
-  padding: var(--space-16) var(--space-18);
+  overflow: hidden;
 }
-.status-page > section > h2 {
-  margin: 0 0 var(--space-8);
-  font-size: var(--font-size-body);
+/* Anything under the panel header lines up with the header's text, like every other panel. */
+.status-page > section > :is(p, .ui-notice, [role='status']) {
+  margin: var(--space-12) var(--space-panel-inline);
 }
 .health-row-end {
   display: flex;
