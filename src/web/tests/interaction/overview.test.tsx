@@ -498,6 +498,6 @@ it('shows the approved modules total and says "at least" when the lists are full
   );
   const glance = within(screen.getByRole('region', { name: 'At a glance' }));
   expect(glance.getByRole('link', { name: /^Approved modules/ }).textContent).toContain('2');
-  expect(glance.getByRole('link', { name: /^Approved modules/ }).getAttribute('href')).toBe('#logic');
+  expect(glance.getByRole('link', { name: /^Approved modules/ }).getAttribute('href')).toBe('#logic/modules');
   expect((await glance.findByRole('link', { name: /^Decisions waiting/ })).textContent).toContain('50+');
 });
