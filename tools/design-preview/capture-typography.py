@@ -57,13 +57,13 @@ with sync_playwright() as playwright:
                     const expected = {section:token('--font-size-section-heading'),metric:token('--font-size-metric'),
                         body:token('--font-size-body'),support:token('--font-size-body-small')};
                     probe.remove();
-                    const grid=document.querySelector('.overview-top');
+                    const grid=document.querySelector('.overview-metrics'),panels=document.querySelector('.overview-panels');
                     return {viewport:innerWidth,documentWidth:document.documentElement.scrollWidth,expected,
                         sectionHeadings:[...document.querySelectorAll('.panel-header h2')].filter(visible).map(style),
                         metrics:[...document.querySelectorAll('.summary-card[data-density="default"] > strong')].filter(visible).map(style),
                         compact:[...document.querySelectorAll('.summary-card[data-density="compact"] > strong')].filter(visible).map(style),
                         support:[...document.querySelectorAll('.operator-item-context > small')].filter(visible).map(style),
-                        topColumns:grid?getComputedStyle(grid).gridTemplateColumns:null,
+                        metricsAbovePanels:grid&&panels?grid.getBoundingClientRect().bottom<=panels.getBoundingClientRect().top:null,
                         fontLoaded:document.fonts.check('400 14px Roboto')&&document.fonts.check('500 18px Roboto')&&document.fonts.check('700 28px Roboto')};
                 }""")
                 assert audit['documentWidth'] <= width, (revision, section, state, width, 'horizontal overflow', audit)
@@ -78,13 +78,13 @@ with sync_playwright() as playwright:
                     for item in audit['support']:
                         assert item['size'] == audit['expected']['support'], (section, item, audit)
                     if section == 'overview':
-                        # KPIs occupy the full width above Attention at every viewport.
-                        assert len(audit['topColumns'].split()) == 1, ('full-width overview layout', audit)
+                        # KPIs sit in their own band above the decision and failure panels at every viewport.
+                        assert audit['metricsAbovePanels'], ('full-width overview layout', audit)
                         if state == 'clear':
-                            assert page.get_by_text('Nothing needs your attention right now.', exact=True).is_visible()
+                            assert page.get_by_text('Nothing is waiting for your decision.', exact=True).is_visible()
                         if state == 'unavailable':
                             assert page.get_by_text('Some attention items could not be loaded.', exact=True).is_visible()
-                            assert page.get_by_text('Nothing needs your attention right now.', exact=True).count() == 0
+                            assert page.get_by_text('Nothing is waiting for your decision.', exact=True).count() == 0
                         if state == 'restricted':
                             metrics = page.get_by_role('region', name='At a glance', exact=True)
                             assert metrics.get_by_role('link').count() == 1
