@@ -23,6 +23,8 @@ import {
   attentionItems,
   cappedCount,
   connectionHealth,
+  groupByConnection,
+  groupFailures,
   groupProposals,
   latestRunPerConfiguration,
   logicCoverage,
@@ -58,7 +60,9 @@ import {
 import { useAssetIdentityDirectory } from './useAssetIdentityDirectory';
 import { useModuleName } from '../components/moduleNames';
 
-const ATTENTION_ROWS = 4;
+const ATTENTION_ROWS = 6;
+/** Assets whose connection is looked up beyond the loaded ones, so grouping never costs an unbounded number of reads. */
+const GROUPED_ASSET_LOOKUPS = 40;
 const LOGIC_ASSET_ROWS = 5;
 const LOGIC_ASSET_ROWS_EXPANDED = 50;
 
@@ -311,7 +315,8 @@ export function OverviewPage({
     : [];
   const action = controlActions?.[0];
   const proposalsShown = proposals.slice(0, ATTENTION_ROWS);
-  const failedShown = failed.slice(0, ATTENTION_ROWS);
+  const failures = groupFailures(failed);
+  const failuresShown = failures.slice(0, ATTENTION_ROWS);
   const logicRows = permissions.includes('configured-logic.read')
     ? assetsWithLogic({ configurations: configuredLogic, executions, recommendations, nowUtc: now })
     : [];
@@ -319,16 +324,29 @@ export function OverviewPage({
   const setup = items.filter((item) => ['noAssets', 'noLogic'].includes(item.kind));
   const runAssetIds = [
     ...new Set(
-      [...latestRuns, ...failedShown]
+      [...latestRuns, ...failuresShown.map(({ latest }) => latest)]
         .flatMap((run) => describeRunContext(run, configuredLogic, assets).assetIds.slice(0, 2))
         .concat(
           proposalsShown.flatMap(({ latest }) => (latest.assetId ? [latest.assetId] : [])),
+          [...proposals.map(({ latest }) => latest.assetId), ...failures.map(({ latest }) => latest.assetId)]
+            .flatMap((id) => (id ? [id] : []))
+            .slice(0, GROUPED_ASSET_LOOKUPS),
           action?.assetId ? [action.assetId] : [],
           logicRowsShown.map((row) => row.assetId),
         ),
     ),
   ];
   const directory = useAssetIdentityDirectory(runAssetIds, assets, canReadAssets, userId);
+  const connectionOfAsset = (assetId: string | null | undefined) => {
+    const connectionId = directory.assets.find((asset) => asset.id === assetId)?.ownerConnectionId;
+    if (!connectionId) return null;
+    const name =
+      connections?.find((connection) => connection.id === connectionId)?.name ??
+      directory.owners.find((owner) => owner.connectionId === connectionId)?.name;
+    return name ? { id: connectionId, name } : null;
+  };
+  const decisionGroups = groupByConnection(proposalsShown, ({ latest }) => connectionOfAsset(latest.assetId));
+  const failureGroups = groupByConnection(failuresShown, ({ latest }) => connectionOfAsset(latest.assetId));
   const unhealthy = systemHealth?.unhealthyCount;
   const coverage = logicCoverage(configuredLogic);
   const health = connectionHealth(connections ?? []);
@@ -423,7 +441,7 @@ export function OverviewPage({
               actions={
                 <>
                   {attentionReady && <span className="attention-count">{decisionsLabel}</span>}
-                  {proposals.length > proposalsShown.length && (
+                  {proposals.length > 0 && (
                     <ContextLink href="#recommendations" label={t('overview.allRecommendations')} />
                   )}
                 </>
@@ -438,9 +456,13 @@ export function OverviewPage({
                   {!attentionUnavailable && proposalsShown.length === 0 && !action && (
                     <p>{t('overview.noDecisions')}</p>
                   )}
-                  {proposalsShown.length > 0 && (
-                    <ul className="attention-rows">
-                      {proposalsShown.map(({ latest, count }) => (
+                  {decisionGroups.map((group) => (
+                    <AttentionGroup
+                      key={group.connectionId ?? 'unknown'}
+                      title={group.name ?? t('overview.unknownConnection')}
+                      count={group.items.reduce((sum, { count }) => sum + count, 0)}
+                    >
+                      {group.items.map(({ latest, count }) => (
                         <AttentionRow
                           key={latest.id}
                           asset={assetIdentityLabel(latest.assetId, directory.assets, directory.owners)}
@@ -461,8 +483,8 @@ export function OverviewPage({
                           }
                         />
                       ))}
-                    </ul>
-                  )}
+                    </AttentionGroup>
+                  ))}
                   {action && (
                     <AttentionGroup title={t('overview.groupActions')} count={controlActions?.length}>
                       <AttentionRow
@@ -493,37 +515,42 @@ export function OverviewPage({
               actions={
                 <>
                   {ready && <span className="attention-count">{failedLabel}</span>}
-                  {failed.length > failedShown.length && (
-                    <ContextLink href="#operations" label={t('overview.allRuns')} />
-                  )}
+                  {failures.length > 0 && <ContextLink href="#operations" label={t('overview.allRuns')} />}
                 </>
               }
             />
             <div className="overview-panel-body">
               {!ready ? (
                 <LoadingIndicator size="small" label={t('overview.loading')} />
-              ) : failedShown.length === 0 ? (
+              ) : failuresShown.length === 0 ? (
                 <p>{t('overview.noFailures')}</p>
               ) : (
-                <ul className="attention-rows">
-                  {failedShown.map((run) => {
-                    const context = describeRunContext(run, configuredLogic, directory.assets, directory.owners);
-                    return (
-                      <AttentionRow
-                        key={run.executionId}
-                        asset={executionAssetLabel(run, context)}
-                        what={<Status value={run.status} />}
-                        notes={[
-                          context.logicName ?? moduleName(run.moduleId),
-                          run.requestedAtUtc ? relativeTime(run.requestedAtUtc, now) : null,
-                        ]}
-                        action={
-                          <ContextLink href={`#operations/${run.executionId}`} label={t('overview.inspectRun')} />
-                        }
-                      />
-                    );
-                  })}
-                </ul>
+                failureGroups.map((group) => (
+                  <AttentionGroup
+                    key={group.connectionId ?? 'unknown'}
+                    title={group.name ?? t('overview.unknownConnection')}
+                    count={group.items.reduce((sum, { count }) => sum + count, 0)}
+                  >
+                    {group.items.map(({ latest: run, count }) => {
+                      const context = describeRunContext(run, configuredLogic, directory.assets, directory.owners);
+                      return (
+                        <AttentionRow
+                          key={run.executionId}
+                          asset={executionAssetLabel(run, context)}
+                          what={<Status value={run.status} />}
+                          notes={[
+                            context.logicName ?? moduleName(run.moduleId),
+                            count > 1 ? t('overview.sameFailure', { count }) : null,
+                            run.requestedAtUtc ? relativeTime(run.requestedAtUtc, now) : null,
+                          ]}
+                          action={
+                            <ContextLink href={`#operations/${run.executionId}`} label={t('overview.inspectRun')} />
+                          }
+                        />
+                      );
+                    })}
+                  </AttentionGroup>
+                ))
               )}
             </div>
           </section>
