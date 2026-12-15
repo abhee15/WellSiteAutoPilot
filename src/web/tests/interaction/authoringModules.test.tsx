@@ -10,6 +10,7 @@ import {
   startGuidedModuleSample,
 } from '../../src/api/generated/v1/sdk.gen';
 import { AuthoringModules } from '../../src/views/AuthoringModules';
+import { AuthoringStarterKits } from '../../src/views/AuthoringSamples';
 import { moduleStage } from '../../src/views/moduleStage';
 
 vi.mock('../../src/api/generated/v1/sdk.gen', () => ({
@@ -40,6 +41,7 @@ const draft = (id: string, name: string, provider: string, extra: object = {}) =
 afterEach(cleanup);
 
 beforeEach(() => {
+  vi.clearAllMocks();
   vi.mocked(listGuidedModuleSamples).mockResolvedValue({ data: [] } as never);
   vi.mocked(listGuidedModuleProviders).mockResolvedValue({
     data: [
@@ -154,7 +156,7 @@ test('offers each sample with what it shows and cannot do, and starting one open
     ],
   } as never);
   vi.mocked(startGuidedModuleSample).mockResolvedValue({ data: { id: 'new-draft' } } as never);
-  render(<AuthoringModules />);
+  render(<AuthoringStarterKits />);
   const list = await screen.findByRole('list', { name: 'Start from a sample' });
   expect(list.textContent).toContain('Keeps fillage near target.');
   expect(list.textContent).toContain('ForeSite');
@@ -172,11 +174,11 @@ test('says so and stays on the list when a sample cannot be started', async () =
     data: [{ id: 's1', title: 'Sample one', summary: 'One.', adapterKey: 'foresite', showcases: [], limitations: [] }],
   } as never);
   vi.mocked(startGuidedModuleSample).mockResolvedValue({ error: { status: 400 } } as never);
-  window.location.hash = '#authoring';
-  render(<AuthoringModules />);
+  window.location.hash = '#authoring/starter-kits';
+  render(<AuthoringStarterKits />);
   fireEvent.click(await screen.findByRole('button', { name: 'Use the sample Sample one' }));
   expect(await screen.findByText('The sample could not be started. Try again.')).toBeTruthy();
-  expect(window.location.hash).toBe('#authoring');
+  expect(window.location.hash).toBe('#authoring/starter-kits');
   expect((screen.getByRole('button', { name: 'Use the sample Sample one' }) as HTMLButtonElement).disabled).toBe(false);
 });
 

@@ -7,6 +7,7 @@ import { PageTabNav } from '../components/PageTabNav';
 import { GuidedReviewQueue } from './GuidedReviewQueue';
 import { AuthoringFlow } from './AuthoringFlow';
 import { AuthoringModules } from './AuthoringModules';
+import { AuthoringStarterKits } from './AuthoringSamples';
 import { RulesReview } from './AuthoringReview';
 import { TextField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
@@ -68,25 +69,34 @@ export function ModuleAuthoringWorkspace({
   const [detail] = useHashDetail('authoring');
   const canAuthor = permissions.includes('logic.authoring.manage');
   const canReview = permissions.includes('logic.authoring.review');
-  const showReviews = canReview && (Boolean(detail) || !canAuthor);
-  const reviewReference = showReviews && detail !== 'reviews' ? (detail ?? '') : '';
+  const showStarterKits = canAuthor && detail === 'starter-kits';
+  const showReviews = canReview && !showStarterKits && (!canAuthor || (Boolean(detail) && detail !== 'starter-kits'));
+  const reviewReference = showReviews && detail !== 'reviews' && detail !== 'starter-kits' ? (detail ?? '') : '';
   if (canAuthor && (detail === 'new' || detail?.startsWith('new:')))
     return <AuthoringFlow key={detail} initialProvider={detail.slice('new:'.length)} canReview={canReview} />;
   if (canAuthor && detail?.startsWith('draft:'))
     return <AuthoringFlow key={detail} draftId={detail.slice('draft:'.length)} canReview={canReview} />;
   return (
     <>
-      {canAuthor && canReview && (
+      {canAuthor && (
         <PageTabNav
           label={t('guided.workspaceTabs')}
-          activeId={showReviews ? 'reviews' : 'drafts'}
+          activeId={showReviews ? 'reviews' : showStarterKits ? 'starterKits' : 'drafts'}
           tabs={[
             { id: 'drafts', label: t('guided.draftsTab'), href: hashFor('authoring') },
-            { id: 'reviews', label: t('guided.reviewsTab'), href: hashFor('authoring', 'reviews') },
+            {
+              id: 'starterKits',
+              label: t('guided.starterKitsTab'),
+              href: hashFor('authoring', 'starter-kits'),
+            },
+            ...(canReview
+              ? [{ id: 'reviews', label: t('guided.reviewsTab'), href: hashFor('authoring', 'reviews') }]
+              : []),
           ]}
         />
       )}
-      {canAuthor && !showReviews && <AuthoringModules />}
+      {canAuthor && !showReviews && !showStarterKits && <AuthoringModules />}
+      {showStarterKits && <AuthoringStarterKits />}
       {showReviews && (
         <ModuleReview
           key={reviewReference || 'reviews'}
