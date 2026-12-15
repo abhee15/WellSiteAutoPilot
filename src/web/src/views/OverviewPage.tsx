@@ -429,7 +429,7 @@ export function OverviewPage({
             label={t('overview.approvedModules')}
             value={String(approvedModuleCount(modules))}
             detail={t('overview.approvedModulesDetail')}
-            href={hashFor('logic')}
+            href={hashFor('logic', 'modules')}
           />
         )}
       </section>
