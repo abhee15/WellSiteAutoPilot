@@ -23,9 +23,14 @@ public interface IConnectionRepository
     Task<ConnectionRecord> SetEnabledAuthorizedAsync(Guid id, int expectedRevision, bool enabled, AccessSubject subject,
         SecurityActorContext actor, CancellationToken cancellationToken = default);
 
-    /// <summary>Keeps the result only when it was produced for the stored revision; otherwise the stored record is returned unchanged.</summary>
-    Task<ConnectionRecord> RecordTestAuthorizedAsync(Guid id, ConnectionTestRecord result, AccessSubject subject,
-        SecurityActorContext actor, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Keeps the result only when it was produced for the stored revision; otherwise the stored record is returned
+    /// unchanged. A successful test resets the monitor's back-off; a failing one advances it using
+    /// <paramref name="delayAfter"/> instead of letting the automatic monitor retry within seconds, which is what can
+    /// lock the outside system's account out.
+    /// </summary>
+    Task<ConnectionRecord> RecordTestAuthorizedAsync(Guid id, ConnectionTestRecord result, Func<int, TimeSpan> delayAfter,
+        AccessSubject subject, SecurityActorContext actor, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Takes up to <paramref name="limit"/> enabled connections whose next check is due, and leases each for

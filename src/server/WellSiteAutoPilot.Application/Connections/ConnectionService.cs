@@ -9,7 +9,8 @@ public sealed class ConnectionService(
     IConnectionRepository repository,
     IGatewayAdapters gateway,
     DiscoverySnapshotStore snapshots,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    ConnectionMonitorOptions monitorOptions)
 {
     public const int MaximumNameLength = 100;
 
@@ -71,7 +72,10 @@ public sealed class ConnectionService(
                 "The integration gateway returned an answer the server does not understand.");
         var record = new ConnectionTestRecord(result.Outcome, Truncate(result.Message, 500), Truncate(result.ActingAs, 256),
             timeProvider.GetUtcNow(), connection.Revision);
-        return await repository.RecordTestAuthorizedAsync(id, record, subject, actor, cancellationToken);
+        var interval = monitorOptions.Interval;
+        return await repository.RecordTestAuthorizedAsync(id, record,
+            failures => ConnectionMonitorService.DelayAfter(failures, interval, Random.Shared.NextDouble()), subject, actor,
+            cancellationToken);
     }
 
     /// <summary>
