@@ -1,6 +1,6 @@
 # Open gaps
 
-**Open now: 26** (High 7, Medium 16, Low 3). Last updated 2026-12-11.
+**Open now: 27** (High 7, Medium 16, Low 4). Last updated 2026-12-15.
 
 ## How this list works
 
@@ -50,7 +50,7 @@
 | 23 | P172 | M | Reading names disagree with ForeSite (`PumpFillage` against `CurrentPumpFillage`). Renaming touches the contract, samples and golden hashes. |
 | 24 | P174, P175 | H | The setpoint list is a fixed catalogue in our contract, but ForeSite's setpoint data groups are configured per controller (device type) and each group lists its own elements. The user cannot pick a group and a setpoint that exist on their well, and the rule Setpoint field is free text. Decided direction (`adapter-research\setpoint-data-groups.md`): the author types group, ordinal, element and unit, the same for ForeSite and CygNet modules, and the compatibility check validates them on each asset. Proof of concept is waiting on a working ForeSite login (the handshake now answers 401) and a well that serves setpoints. |
 
-## Found in live testing (2)
+## Found in live testing (3)
 
 Found 2026-12-09 against the running Trunk instance (ForeSite - USDCFSEAPPTS004, wells `AEPOC_ROTAFLEX_PU_WFT-00001` and `-00002`).
 
@@ -58,6 +58,7 @@ Found 2026-12-09 against the running Trunk instance (ForeSite - USDCFSEAPPTS004,
 |---|---|---|---|
 | 25 | live | L | Import preview on ForeSite - USDCFORSQLTS004 times out at 60 s and 100 s. The host is slow (root page 16 s against 1.5 s for USDCFSEAPPTS004). Needs the ForeSite team. |
 | 26 | live | M | On both ForeSite wells `PumpFillage`, `CasingPressure`, `TubingPressure`, `PumpIntakePressure`, `MotorAmps`, `LoadFactor`, `DailyMaximumLoad` and `StrokesToday` return no value (`FORESITE_MEASUREMENT_MISSING`); only `CurrentSPM`, `AverageSPM`, `RunTimeToday` and `CardArea` are returned. ForeSite's own snapshot confirms it: its fields `CurrentPumpFillage`, `AveragePumpFillage`, `CasingPressure` and `TubingPressure` are empty on these wells (the two wells share one simulated source). Needs the ForeSite team to confirm what these wells publish. Related to #20. |
+| 27 | P236 | L | Live 2026-12-15 (blank draft): the Add rule box takes any text as the name, but a rule name is its identifier (letters, digits and underscores, `RULES_ID_INVALID`; readable text goes in Title). The invalid name is only flagged later in the Edit rule panel, which then blocks Save with "To save, fix what is marked in rules". Same pattern in the other Add name boxes (the field is the generic "Name" label). Suggest validating at entry or labelling it as an identifier. |
 
 ## Completed
 
