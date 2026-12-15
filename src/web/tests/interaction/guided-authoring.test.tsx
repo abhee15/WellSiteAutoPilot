@@ -16,6 +16,7 @@ import {
   listGuidedModuleDrafts,
   listGuidedModuleProviders,
   listGuidedModuleQuantitySources,
+  listGuidedModuleSamples,
   listLogicModules,
   listPendingGuidedModuleSubmissions,
   previewGuidedModuleInputHistory,
@@ -101,6 +102,14 @@ it('shows an author only the modules list and a link to the new flow, never the 
   await atHash('#authoring', async () => {
     render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
     expect(await screen.findByRole('link', { name: 'Existing draft' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Modules' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('link', { name: 'Starter kits' }).getAttribute('href')).toBe('#authoring/starter-kits');
+    expect(
+      screen
+        .queryByRole('navigation', { name: 'Module authoring sections' })
+        ?.querySelector('a[href="#authoring/reviews"]'),
+    ).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Start from a sample' })).toBeNull();
     expect(screen.getByRole('link', { name: 'New module' }).getAttribute('href')).toBe('#authoring/new');
     expect(screen.getByRole('tab', { name: 'In progress (1)' })).toBeTruthy();
     expect(screen.queryByLabelText('Open draft')).toBeNull();
@@ -109,6 +118,38 @@ it('shows an author only the modules list and a link to the new flow, never the 
     expect(screen.queryByRole('heading', { name: 'Untitled module' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Save draft' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Submit for review' })).toBeNull();
+  });
+});
+
+it('gives starter kits their own addressable tab without loading the modules list', async () => {
+  vi.mocked(listGuidedModuleProviders).mockResolvedValue({
+    data: [{ adapterKey: 'foresite', displayName: 'ForeSite' }],
+  } as never);
+  vi.mocked(listGuidedModuleSamples).mockResolvedValue({
+    data: [
+      {
+        id: 'target-fillage',
+        title: 'Target fillage',
+        summary: 'Keeps fillage near target.',
+        adapterKey: 'foresite',
+        showcases: ['Ordered rules'],
+        limitations: ['Advisory only'],
+      },
+    ],
+  } as never);
+  vi.mocked(listGuidedModuleDrafts).mockClear();
+  await atHash('#authoring/starter-kits', async () => {
+    render(
+      <ModuleAuthoringWorkspace
+        permissions={['logic.authoring.manage', 'logic.authoring.review']}
+        onRefresh={async () => {}}
+      />,
+    );
+    expect(await screen.findByRole('heading', { name: 'Target fillage' })).toBeTruthy();
+    expect(screen.getByText('ForeSite')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Starter kits' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('link', { name: 'Reviews' }).getAttribute('href')).toBe('#authoring/reviews');
+    expect(listGuidedModuleDrafts).not.toHaveBeenCalled();
   });
 });
 
