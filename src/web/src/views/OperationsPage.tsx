@@ -1,7 +1,7 @@
 import { DataTable } from '../components/DataTable';
 import { PanelLoading } from '../components/LoadingIndicator';
 import { useSplitPaneFocus } from '../components/useSplitPaneFocus';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useHashDetail } from '../routing';
 import type {
   AssetResponse, ConfiguredLogicResponse, ExecutionResponse,
@@ -11,7 +11,10 @@ import { EmptyRow, PanelHeader } from '../components/common';
 import { Status, StatusIndicator } from '../components/Status';
 import { formatTimestamp } from '../format';
 import { outcomeLabel } from '../words';
-import { describeRunContext, executionAssetLabel, shortId } from './runContext';
+import { assetShortLabel, describeRunContext, executionAssetLabel, shortId } from './runContext';
+import { groupRuns } from './runGroups';
+import type { RunFold } from './runGroups';
+import { relativeTime } from './auditPresentation';
 import { useAssetIdentityDirectory } from './useAssetIdentityDirectory';
 import { ExecutionDetailPanel } from './ExecutionDetailPanel';
 import { OperationsViewControls } from './OperationsViewControls';
@@ -119,8 +122,96 @@ function RecentOperationsPage({
     [executions, viewCriteria, rowLookup],
   );
   const recommendations = useRunRecommendations(canReadRecommendations);
-  const pendingRuns = new Set(recommendations.items.filter(item => recommendationIsAwaiting(item, Date.now()))
-    .map(item => item.executionId));
+  const pendingRuns = useMemo(() => new Set(recommendations.items
+    .filter(item => recommendationIsAwaiting(item, Date.now())).map(item => item.executionId)), [recommendations.items]);
+
+  const [expandedFolds, setExpandedFolds] = useState<ReadonlySet<string>>(new Set());
+  const awaitingRun = useCallback((run: ExecutionResponse) => pendingRuns.has(run.executionId), [pendingRuns]);
+  const runGroups = useMemo(() => groupRuns(visibleExecutions, {
+    connectionOf: run => {
+      const id = rowLookup(run).connectionIds[0];
+      return id ? { id, name: connectionName.get(id) ?? shortId(id) } : null;
+    },
+    foldKey: run => `${rowLookup(run).assetIds[0] ?? run.assetId ?? run.assetExternalId ?? ''}|${run.logicInstanceId ?? run.moduleId ?? ''}`,
+    awaitingDecision: awaitingRun,
+  }), [visibleExecutions, rowLookup, connectionName, awaitingRun]);
+  const nowMs = Date.now();
+
+  const renderRun = (execution: ExecutionResponse, fold: { fold: RunFold; open: boolean; earlier: number } | null,
+    isEarlier: boolean) => {
+    const context = describeRunContext(execution, configuredLogic, assetDirectory.assets, assetDirectory.owners);
+    // The connection is the group heading, so the asset keeps only its own name unless another asset shares it.
+    const assetLabel = execution.assetExternalId ? execution.assetExternalId
+      : context.assetIds.length === 1 ? assetShortLabel(context.assetIds[0], assetDirectory.assets, assetDirectory.owners)
+      : executionAssetLabel(execution, context);
+    const awaiting = awaitingRun(execution);
+    return (
+    <tr key={execution.executionId} className={isEarlier ? 'run-earlier-row' : undefined}
+      data-selected={hasSelection && selectedExecutionId === execution.executionId}
+      onClick={event => {
+        // The row is a convenience; the asset name button stays the keyboard and screen-reader route.
+        if ((event.target as HTMLElement).closest('button, a')) return;
+        if (execution.executionId) setSelectedExecutionId(execution.executionId);
+      }}>
+      <td>
+        <Status value={execution.status} />
+        <small className="run-outcome-wide">{awaiting ?
+          <StatusIndicator tone="warning" label={t('operations.awaitingDecision')} /> :
+          <OutcomeCell execution={execution} />}</small>
+        {awaiting && <span className="run-pending-compact">
+          <StatusIndicator tone="warning" label={t('operations.awaitingDecision')} />
+        </span>}
+      </td>
+      <td>
+        <button
+          className="row-link"
+          type="button"
+          disabled={!execution.executionId}
+          aria-controls={hasSelection && selectedExecutionId === execution.executionId ? 'execution-details' : undefined}
+          aria-expanded={hasSelection && selectedExecutionId === execution.executionId}
+          aria-label={t('execution.inspectFor', {
+            asset: assetLabel,
+            time: formatTimestamp(execution.requestedAtUtc),
+          })}
+          onClick={() => setSelectedExecutionId(current =>
+            current === execution.executionId ? null : execution.executionId ?? null)}
+        >
+          <strong>{assetLabel}</strong>
+        </button>
+        {execution.quantity && <small>{execution.quantity}</small>}
+        {fold && (
+          <button type="button" className="run-fold-toggle" aria-expanded={fold.open}
+            onClick={() => setExpandedFolds(current => {
+              const next = new Set(current);
+              if (!next.delete(fold.fold.key)) next.add(fold.fold.key);
+              return next;
+            })}>
+            {fold.open ? t('operations.foldHide') : t('operations.foldShow', { count: fold.earlier })}
+          </button>
+        )}
+        <span className="run-compact-context">
+          <small>{context.logicName ?? moduleName(execution.moduleId)} · v{execution.moduleVersion}</small>
+          <small>{relativeTime(execution.requestedAtUtc ?? '', nowMs)}</small>
+          <small><OutcomeCell execution={execution} /></small>
+        </span>
+      </td>
+      <td className="run-col-logic">
+        <strong>{context.logicName ?? moduleName(execution.moduleId)}</strong>
+        <small>{[
+          context.logicName
+            ? `${moduleName(execution.moduleId)} v${execution.moduleVersion}${context.revisionNumber ? ' · ' + t('setup.revision', { number: context.revisionNumber }) : ''}`
+            : `v${execution.moduleVersion}`,
+          execution.mode,
+        ].filter(Boolean).join(' · ')}</small>
+      </td>
+      <td className="activity-time run-col-secondary">
+        <time dateTime={execution.requestedAtUtc ?? undefined} title={formatTimestamp(execution.requestedAtUtc)}>
+          {relativeTime(execution.requestedAtUtc ?? '', nowMs)}
+        </time>
+      </td>
+    </tr>
+    );
+  };
 
   return (
     <>
@@ -144,77 +235,36 @@ function RecentOperationsPage({
                 <th scope="col">{t('operations.colStatus')}</th>
                 <th scope="col">{t('operations.colAsset')}</th>
                 <th scope="col" className="run-col-logic">{t('operations.colLogicModule')}</th>
-                <th scope="col" className="run-col-secondary">{t('operations.colMode')}</th>
                 <th scope="col" className="run-col-secondary">{t('operations.colRequested')}</th>
-                <th scope="col" className="run-col-secondary">{t('operations.colOutcome')}</th>
               </tr>
             </thead>
-            <tbody>
-              {visibleExecutions.map(execution => {
-                const context = describeRunContext(execution, configuredLogic, assetDirectory.assets, assetDirectory.owners);
-                return (
-                <tr key={execution.executionId} data-selected={hasSelection && selectedExecutionId === execution.executionId}
-                  onClick={event => {
-                    // The row is a convenience; the asset name button stays the keyboard and screen-reader route.
-                    if ((event.target as HTMLElement).closest('button, a')) return;
-                    if (execution.executionId) setSelectedExecutionId(execution.executionId);
-                  }}>
-                  <td>
-                    <Status value={execution.status} />
-                    {pendingRuns.has(execution.executionId) && <span className="run-pending-compact">
-                      <StatusIndicator tone="warning" label={t('operations.awaitingDecision')} />
-                    </span>}
-                  </td>
-                  <td>
-                    <button
-                      className="row-link"
-                      type="button"
-                      disabled={!execution.executionId}
-                      aria-controls={hasSelection &&
-                        selectedExecutionId === execution.executionId
-                          ? 'execution-details'
-                          : undefined}
-                      aria-expanded={hasSelection &&
-                        selectedExecutionId === execution.executionId}
-                      aria-label={t('execution.inspectFor', {
-                        asset: executionAssetLabel(execution, context),
-                        time: formatTimestamp(execution.requestedAtUtc),
-                      })}
-                      onClick={() => setSelectedExecutionId(current =>
-                        current === execution.executionId ? null : execution.executionId ?? null)}
-                    >
-                      <strong>{executionAssetLabel(execution, context)}</strong>
-                    </button>
-                    {execution.quantity && <small>{execution.quantity}</small>}
-                    <span className="run-compact-context">
-                      <small>{context.logicName ?? moduleName(execution.moduleId)} · v{execution.moduleVersion}</small>
-                      <small>{formatTimestamp(execution.requestedAtUtc)}</small>
-                      <small><OutcomeCell execution={execution} /></small>
+            {runGroups.map(group => (
+              <tbody key={group.connectionId ?? 'unknown'}>
+                <tr className="run-group-row">
+                  <th scope="rowgroup" colSpan={4}>
+                    <span className="run-group-heading">
+                      <span>{group.name ?? t('operations.unknownConnection')}</span>
+                      <span className="attention-count">{group.runCount}</span>
                     </span>
-                  </td>
-                  <td className="run-col-logic">
-                    <strong>{context.logicName ?? moduleName(execution.moduleId)}</strong>
-                    <small>{context.logicName
-                      ? `${moduleName(execution.moduleId)} v${execution.moduleVersion}${context.revisionNumber ? ' · ' + t('setup.revision', { number: context.revisionNumber }) : ''}`
-                      : `v${execution.moduleVersion}`}</small>
-                  </td>
-                  <td className="run-col-secondary">{execution.mode}</td>
-                  <td className="activity-time run-col-secondary">{formatTimestamp(execution.requestedAtUtc)}</td>
-                  <td className="run-col-secondary">
-                    {pendingRuns.has(execution.executionId) ?
-                      <StatusIndicator tone="warning" label={t('operations.awaitingDecision')} /> :
-                      <OutcomeCell execution={execution} />}
-                  </td>
+                  </th>
                 </tr>
-                );
-              })}
-              {visibleExecutions.length === 0 && (
-                <EmptyRow columns={6} loading={!isLoaded} hint={isLoaded && executions.length === 0 ? t('views.noActivityHint') : undefined}
+                {group.folds.flatMap(fold => {
+                  const open = expandedFolds.has(fold.key);
+                  const earlier = fold.runs.length - 1;
+                  const shown = open ? fold.runs : [fold.latest];
+                  return shown.map((execution, index) => renderRun(execution, index === 0 && earlier > 0 ? {
+                    fold, open, earlier } : null, index > 0));
+                })}
+              </tbody>
+            ))}
+            {visibleExecutions.length === 0 && (
+              <tbody>
+                <EmptyRow columns={4} loading={!isLoaded} hint={isLoaded && executions.length === 0 ? t('views.noActivityHint') : undefined}
                   action={isLoaded && executions.length > 0 ? <ActionButton label={t('views.clearFilters')} onClick={() => setViewCriteria(DEFAULT_OPERATIONS_VIEW)} /> : undefined}>{!isLoaded ? t('views.loading') : executions.length === 0
                   ? t('views.noActivity')
                   : t('views.noMatches')}</EmptyRow>
-              )}
-            </tbody>
+              </tbody>
+            )}
           </DataTable>}
       </section>
       <section className="split-selected" tabIndex={-1} aria-label={t('operations.selectedPane')}>

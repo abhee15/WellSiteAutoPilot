@@ -43,4 +43,37 @@
   .operations-layout .activity-table tbody td.run-col-logic, .operations-layout .activity-table tbody td.run-col-secondary { display: none; }
   .operations-layout .activity-table .status-indicator { margin-inline-end: var(--space-8); }
   .operations-layout .activity-table .run-pending-compact { display: inline; }
+  .operations-layout .run-outcome-wide { display: none; }
 }
+
+/* Runs are grouped under the connection they read from; each group has one heading row. */
+.run-group-row th {
+  padding-block: var(--space-8);
+  background: var(--color-surface-canvas);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: var(--letter-spacing-wide);
+  text-align: start;
+  text-transform: uppercase;
+}
+.runs-layout .activity-table tbody tr.run-group-row { cursor: default; }
+.run-group-heading {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-8);
+}
+/* Earlier runs of a folded row read as part of it. */
+.run-earlier-row td:first-child,
+.run-earlier-row td:nth-child(2) { padding-inline-start: var(--space-24); }
+.run-fold-toggle {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-link);
+  font: inherit;
+  font-size: var(--font-size-body-small);
+  cursor: pointer;
+}
+.run-outcome-wide { display: block; color: var(--color-text-muted); }
