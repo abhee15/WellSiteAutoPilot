@@ -108,6 +108,13 @@ export function inputsOf(manifestJson: string): Record<string, unknown>[] {
   return manifest ? inputPorts(manifest) : [];
 }
 
+/** The id the next add*Input call on this manifest would assign, so a caller can tag that input (for example with
+ * an external source) in the same action that adds it, without waiting for a render round-trip. */
+export function peekNextInputId(manifestJson: string): string {
+  const manifest = parseManifest(manifestJson);
+  return nextId(manifest ? inputPorts(manifest) : []);
+}
+
 function scalarSchema(id: string) {
   return { schemaId: 'authoring.' + id + '.number/v1', schema: { type: 'number' } };
 }

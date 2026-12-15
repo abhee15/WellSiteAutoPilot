@@ -1572,6 +1572,7 @@ export const englishMessages = {
   'flow.setpointUnitHelp':
     'The unit this setpoint is stored in on the controller. Checked, along with the group and element, against the real asset before the module can be used.',
   'flow.sourceAlarm': 'Active alarms',
+  'flow.sourceExternal': 'External source',
   'flow.historyReading': 'Reading',
   'flow.historyWindow': 'Window (minutes)',
   'flow.historyAggregation': 'Reduce to',
@@ -1655,6 +1656,10 @@ export const englishMessages = {
   'flow.problemValues': 'List 1 to 32 different values.',
   'flow.inputOptional': 'Optional: run without it',
   'flow.inputOptionalHelp': 'Rules can test it with hasValue({name}); any other use needs a value.',
+  'flow.inputReadFrom': 'Read from',
+  'flow.inputReadFromHelp':
+    "Where this input's value comes from. Defaults to the module's own provider; pick an external source to read it from a different registered system instead.",
+  'flow.inputReadFromProvider': "This module's provider",
   'flow.inputChoices': 'One of {values}',
   'flow.inputWindowFrom': 'Window set by {name}',
   'flow.inputFilter': 'Only samples where {filter}',
@@ -1884,7 +1889,6 @@ export const englishMessages = {
   'flow.useSample': 'Use this sample',
   'flow.useSampleNamed': 'Use the sample {name}',
   'flow.sampleStartFailed': 'The sample could not be started. Try again.',
-  'guided.externalInput': 'Read this input from an external source',
   'guided.externalSource': 'External source',
   'guided.draftsTab': 'Modules',
   'guided.reviewsTab': 'Reviews',

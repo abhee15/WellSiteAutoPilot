@@ -6,6 +6,7 @@ import {
   addReportedInput,
   blankContractManifest,
   inputName,
+  peekNextInputId,
   sourceOptionsFrom,
 } from '../../src/views/contractManifest';
 
@@ -133,4 +134,15 @@ it('keeps a name that is both a current reading and a daily value as two options
     ['engineering.current', 'THP', 'psia'],
     ['engineering.daily', 'THP', 'psia'],
   ]);
+});
+
+it('predicts the id the next input would be assigned, so a caller can tag it (for example with an external source) in one action', () => {
+  const blank = blankContractManifest('Tagged');
+  expect(peekNextInputId(blank)).toBe('input-1');
+  const withOne = addCurrentInput(blank, { capabilityId: 'engineering.current', quantity: 'THP', unit: 'psia' } as never);
+  expect(peekNextInputId(withOne)).toBe('input-2');
+  // The prediction matches what the next add call actually assigns.
+  const withTwo = addCurrentInput(withOne, { capabilityId: 'engineering.current', quantity: 'CHP', unit: 'psia' } as never);
+  const ports = (JSON.parse(withTwo) as { dataRequirements: Record<string, unknown>[] }).dataRequirements;
+  expect(ports[1]!.id).toBe('input-2');
 });
