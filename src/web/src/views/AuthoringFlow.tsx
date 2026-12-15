@@ -1312,7 +1312,13 @@ export function InputsEditor({
                   </option>
                 ))}
               </SelectField>
-              <PointFields name={pointName} unit={pointUnit} suggestions={[]} onName={setPointName} onUnit={setPointUnit} />
+              <PointFields
+                name={pointName}
+                unit={pointUnit}
+                suggestions={[]}
+                onName={setPointName}
+                onUnit={setPointUnit}
+              />
               <ActionButton
                 type="submit"
                 label={t('flow.add')}
