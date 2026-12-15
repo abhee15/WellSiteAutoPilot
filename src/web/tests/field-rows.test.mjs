@@ -15,3 +15,8 @@ test('the four-field setpoint form has its own layout, not the two-field one', (
     assert.match(css, /\.authoring-flow-setpoint \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
     assert.match(css, /@container \(width >= 36em\)/);
 });
+
+test('saved-view fields stack on a phone instead of sharing a line in narrow columns', () => {
+    const css = read('components/filterToolbar.css');
+    assert.match(css, /\.data-saved-view-fields \{[^}]*var\(--layout-field-min\)/);
+});
