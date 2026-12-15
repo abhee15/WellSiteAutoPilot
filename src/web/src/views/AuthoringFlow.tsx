@@ -789,13 +789,14 @@ export function AuthoringFlow({
 
 export function InputsEditor({
   providerKey,
-  externalSources,
   manifest,
-  hints,
   onEdit,
   onHint,
 }: {
   providerKey: string;
+  // gap-external-source-as-source: externalSources/hints stay in the props contract so callers are unaffected,
+  // but the editing control that used them is hidden (see the comment below) until the redesign lands. onHint is
+  // still used to clear a removed input's hint.
   externalSources: NonNullable<GuidedProviderResponse['externalSources']>;
   manifest: string;
   hints: GuidedSourceHintRequest[];
