@@ -91,7 +91,7 @@ describe('external source as a Source choice (gap-external-source-as-source)', (
     expect(onHint).toHaveBeenCalledWith('input-1', { inputId: 'input-1', externalSource: 'wami' });
   });
 
-  it('lets an already-added input be read from an external source, or set back to the module\'s own provider, via the same Select control', async () => {
+  it("lets an already-added input be read from an external source, or set back to the module's own provider, via the same Select control", async () => {
     mockProvider();
     const onHint = vi.fn();
     const manifest = JSON.stringify({
@@ -110,10 +110,10 @@ describe('external source as a Source choice (gap-external-source-as-source)', (
         onHint={onHint}
       />,
     );
-    const readFrom = await screen.findByLabelText('Read from');
-    expect((readFrom as HTMLSelectElement).value).toBe('');
-    fireEvent.change(readFrom, { target: { value: 'wami' } });
-    expect(onHint).toHaveBeenCalledWith('input-1', { inputId: 'input-1', externalSource: 'wami' });
+    // A provider input says nothing about its source; only external inputs carry the marker and the control.
+    expect(await screen.findByText('PumpFillage')).toBeTruthy();
+    expect(screen.queryByLabelText('Read from')).toBeNull();
+    expect(screen.queryByText('External')).toBeNull();
 
     rerender(
       <InputsEditor
@@ -125,9 +125,37 @@ describe('external source as a Source choice (gap-external-source-as-source)', (
         onHint={onHint}
       />,
     );
+    expect(screen.getByText('External')).toBeTruthy();
     const reselected = await screen.findByLabelText('Read from');
     expect((reselected as HTMLSelectElement).value).toBe('wami');
     fireEvent.change(reselected, { target: { value: '' } });
     expect(onHint).toHaveBeenCalledWith('input-1', null);
+  });
+});
+
+describe('input requirement', () => {
+  it('is required by default and switches to optional with a radio choice', async () => {
+    mockProvider();
+    const onEdit = vi.fn();
+    const manifest = JSON.stringify({
+      moduleId: 'authoring.d1',
+      version: '1.0.0',
+      displayName: 'D1',
+      dataRequirements: [{ id: 'input-1', quantity: 'PumpFillage', requiredCapability: 'engineering.current' }],
+    });
+    render(
+      <InputsEditor
+        providerKey="foresite"
+        externalSources={[]}
+        manifest={manifest}
+        hints={[]}
+        onEdit={onEdit}
+        onHint={vi.fn()}
+      />,
+    );
+    const required = (await screen.findByRole('radio', { name: 'Required' })) as HTMLInputElement;
+    expect(required.checked).toBe(true);
+    fireEvent.click(screen.getByRole('radio', { name: 'Optional' }));
+    expect(JSON.parse(onEdit.mock.calls[0][0]).dataRequirements[0].required).toBe(false);
   });
 });

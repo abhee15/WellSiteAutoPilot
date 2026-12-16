@@ -7,7 +7,7 @@ before(async () => {
   saved = await vite.ssrLoadModule('/src/views/assetSavedViews.ts');
 });
 after(async () => { await vite?.close(); });
-const criteria = { search: 'pump', activity: 'active', hierarchy: 'roots', sort: 'name' };
+const criteria = { search: 'pump', activity: 'active', hierarchy: 'roots', sort: 'name', connection: '' };
 const view = { id: 'one', name: 'Pump wells', criteria };
 function storage() {
   const data = new Map();

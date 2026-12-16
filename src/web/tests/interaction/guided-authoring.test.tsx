@@ -192,7 +192,7 @@ it('locks the authoring editor while the current revision is in review', async (
     render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
     const name = await screen.findByLabelText('Module name');
     expect((name as HTMLInputElement).disabled).toBe(true);
-    expect(screen.getByText(/Submitted for review as revision 3/)).toBeTruthy();
+    expect(screen.getByText(/Submitted as revision 3/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
   });
 });
@@ -401,7 +401,7 @@ it('after submitting for review, links straight to it for a reviewer, with no li
       />,
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Submit for review' }));
-    expect(await screen.findByText(/Submitted for review as revision 3/)).toBeTruthy();
+    expect(await screen.findByText(/Submitted as revision 3/)).toBeTruthy();
     const link = (await screen.findByRole('link', { name: 'Open for review' })) as HTMLAnchorElement;
     expect(link.getAttribute('href')).toBe('#authoring/d20%2F3');
   });
@@ -426,7 +426,7 @@ it('offers no review link after submitting when the author cannot open Reviews',
   await atHash('#authoring/draft:d21', async () => {
     render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Submit for review' }));
-    expect(await screen.findByText(/Submitted for review as revision 5/)).toBeTruthy();
+    expect(await screen.findByText(/Submitted as revision 5/)).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Open for review' })).toBeNull();
   });
 });
@@ -447,7 +447,7 @@ it('opens an approved version read-only and offers a new version instead of edit
   vi.mocked(createGuidedModuleDraftVersion).mockResolvedValue({ data: { id: 'd10' } } as never);
   await atHash('#authoring/draft:d9', async () => {
     render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
-    expect(await screen.findByText(/approved and in use/)).toBeTruthy();
+    expect(await screen.findByText(/Approved and in use/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Submit for review' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Create new version' }));

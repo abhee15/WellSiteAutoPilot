@@ -271,6 +271,44 @@ it('resolves missing configured run asset names outside the 100-asset snapshot w
   expect(http.mock.calls.some(([url]) => url === '/api/v1/assets/' + well)).toBe(true);
 });
 
+it('groups a scheduled failed run under the connection of its first bound asset and omits the connection from the row', async () => {
+  const well = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const owner = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (url === '/api/v1/assets/' + well) return response({ id: well, name: 'RPOC_00002', ownerConnectionId: owner });
+      if (url === '/api/v1/assets/owners')
+        return response([{ connectionId: owner, connectionName: 'ForeSite Production', assetCount: 1 }]);
+      return response([]);
+    }),
+  );
+  render(
+    <OverviewPage
+      {...(props as never)}
+      assets={[]}
+      userId="11111111-1111-4111-8111-111111111111"
+      configuredLogic={[{ id: 'cfg', revisions: [{ id: 'rev', assetBindings: [{ assetId: well }] }] }] as never}
+      executions={
+        [
+          run('e1', {
+            status: 'Failed',
+            assetId: null,
+            assetExternalId: null,
+            logicInstanceId: 'cfg',
+            configurationRevisionId: 'rev',
+          }),
+        ] as never
+      }
+    />,
+  );
+  const failed = await screen.findByRole('region', { name: /Failed runs/ });
+  expect(await within(failed).findByText('ForeSite Production')).toBeTruthy();
+  expect(failed.textContent).toContain('RPOC_00002');
+  expect(failed.textContent).not.toContain('RPOC_00002 (');
+  expect(failed.textContent).not.toContain('Connection not known');
+});
+
 it('keeps KPIs above Latest runs and offers one Inspect action for multiple unconfirmed commands', async () => {
   const actionId = '22222222-2222-4222-8222-222222222222';
   const actions = [actionId, '33333333-3333-4333-8333-333333333333'].map((id) => ({

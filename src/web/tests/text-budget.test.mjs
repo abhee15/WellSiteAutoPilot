@@ -6,7 +6,7 @@ import { createServer } from 'vite';
 // interface strings may only go down. When you shorten or remove some, lower the budget to the new count; a new long
 // string needs a reason in review, and room in the budget that someone else freed.
 const WORDS = 18;
-const BUDGET = 127;
+const BUDGET = 112;
 
 let vite, messages;
 before(async () => {

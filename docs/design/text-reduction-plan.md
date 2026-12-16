@@ -29,4 +29,4 @@ Drawn from common UX-writing guidance (be concise, avoid long blocks, reveal det
 
 ## Next passes, by remaining long strings
 
-Authoring flow (about 23), logic setup (12), connections (7), adapter reference (6), module upload, source changes and module approval (5 each), control, logic detail, shadow, asset types, control actions, inventory (4 each). Each pass: list the strings, decide cut, shorten or disclose, update tests, lower the budget.
+Authoring flow and logic setup were shortened in pass 2. Remaining: connections (7), adapter reference (6), module upload, source changes and module approval (5 each), control, logic detail, shadow, asset types, control actions, inventory (4 each). Each pass: list the strings, decide cut, shorten or disclose, update tests, lower the budget.
