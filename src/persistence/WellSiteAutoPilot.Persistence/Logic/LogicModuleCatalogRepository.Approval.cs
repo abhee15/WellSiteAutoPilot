@@ -39,6 +39,14 @@ public sealed partial class LogicModuleCatalogRepository : ILogicModuleApprovalR
                 throw new WellSiteAutoPilotException("MODULE_NOT_INSTALLED", FailureKind.NotFound,
                     $"Logic Module '{moduleId}' version '{version}' is not installed.");
             var current = ToDomain(rows[0]);
+            // A guided review decision and package approval must not both win. Request-changes reads this catalog
+            // state while updating the submission; this serializable transaction reads the submission while updating
+            // the catalog, so PostgreSQL aborts one side of a concurrent decision.
+            if (action == LogicModuleApprovalAction.Approve && await dbContext.GuidedModuleSubmissions.AsNoTracking()
+                    .AnyAsync(item => item.PackageSha256 == current.PackageSha256 &&
+                        item.ReviewDecision == GuidedModuleReview.ChangesRequestedDecision, cancellationToken))
+                throw new WellSiteAutoPilotException("GUIDED_SUBMISSION_CHANGES_REQUESTED", FailureKind.Conflict,
+                    "Changes were requested for this submitted package. Review a newly submitted revision instead.");
             var change = LogicModuleApproval.Decide(current, action);
             if (change is null)
             {

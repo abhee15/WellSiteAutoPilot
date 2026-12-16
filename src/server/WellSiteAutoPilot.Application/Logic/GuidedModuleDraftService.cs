@@ -102,6 +102,9 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
         string reason, AccessSubject subject, SecurityActorContext actor, CancellationToken cancellationToken = default)
     {
         var reviewed = await GetSubmissionAsync(id, revision, subject, cancellationToken);
+        if (reviewed.Status != GuidedModuleReviewStatus.InReview)
+            throw new WellSiteAutoPilotException("GUIDED_SUBMISSION_NOT_PENDING", FailureKind.Conflict,
+                "This submitted revision is no longer waiting for review.");
         if (!string.Equals(expectedPackageSha256, reviewed.PackageSha256, StringComparison.Ordinal))
             throw new WellSiteAutoPilotException("GUIDED_SUBMISSION_HASH_MISMATCH", FailureKind.Conflict,
                 "The submitted package differs from the reviewed package.");
@@ -114,6 +117,11 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
         return await approvals.ApproveAsync(registered.ModuleId, registered.Version, reviewedReason,
             subject, actor, cancellationToken);
     }
+
+    public Task<GuidedModuleReviewSummary> RequestChangesAsync(Guid id, int revision, string? reason,
+        AccessSubject subject, SecurityActorContext actor, CancellationToken cancellationToken = default) =>
+        drafts.RequestChangesAsync(id, revision, GuidedModuleReview.ValidateChangeRequestReason(reason), subject, actor,
+            cancellationToken);
 
     public async Task<GuidedModuleSubmissionReceipt> SubmitRulesAsync(Guid id, int expectedRevision,
         IReadOnlyList<Rules.RulesCase> cases, AccessSubject subject, SecurityActorContext actor,

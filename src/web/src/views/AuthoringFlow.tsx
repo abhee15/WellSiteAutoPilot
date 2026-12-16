@@ -336,6 +336,8 @@ export function AuthoringFlow({
         setRules(stored);
         setScenarios(parseScenarios(data.scenariosJson));
         setDraft(data);
+        setSubmitted(data.latestReview?.status === 'InReview' ? (data.latestReview.revision ?? null) : null);
+        if (data.latestReview?.status === 'Approved') setApproved(true);
         setDirty(false);
         void listLogicModules({ query: { moduleId: text(loaded.moduleId), limit: 100 }, signal: controller.signal })
           .then(({ data: installed }) => {
@@ -378,6 +380,10 @@ export function AuthoringFlow({
     tests: 0,
   };
   const logicIssues = logicProblems(rules, inputNames);
+  const inReview = submitted !== null;
+  const locked = approved || inReview;
+  const needsRevisionAfterFeedback =
+    draft?.latestReview?.status === 'ChangesRequested' && (draft.revision ?? 0) <= (draft.latestReview.revision ?? 0);
   const problemSections: Partial<Record<Section, true>> = {
     ...(!contractIsComplete(manifest) && { inputs: true }),
     ...(hasParameterProblems(rules, inputNames) && { parameters: true }),
@@ -386,7 +392,8 @@ export function AuthoringFlow({
     ...(logicIssues.rules && { rules: true }),
     ...(logicIssues.state && { state: true }),
   };
-  const canSave = draft !== null && Object.keys(problemSections).length === 0 && (dirty || scenariosChanged) && !busy;
+  const canSave =
+    draft !== null && !locked && Object.keys(problemSections).length === 0 && (dirty || scenariosChanged) && !busy;
 
   const canSubmit =
     draft !== null &&
@@ -395,7 +402,8 @@ export function AuthoringFlow({
     scenarios.length > 0 &&
     !scenariosChanged &&
     !busy &&
-    submitted === null;
+    !inReview &&
+    !needsRevisionAfterFeedback;
 
   // Say why saving is unavailable instead of leaving a silently disabled button.
   const saveBlocker =
@@ -414,9 +422,11 @@ export function AuthoringFlow({
       ? null
       : dirty || scenariosChanged
         ? t('flow.submitSaveFirst')
-        : rules.rules.length === 0
-          ? t('flow.submitNeedRule')
-          : t('flow.submitNeedScenario');
+        : needsRevisionAfterFeedback
+          ? t('flow.submitChangeFirst')
+          : rules.rules.length === 0
+            ? t('flow.submitNeedRule')
+            : t('flow.submitNeedScenario');
 
   async function persist(body: {
     manifestJson: string;
@@ -567,7 +577,7 @@ export function AuthoringFlow({
             label={t('flow.moduleName')}
             maxLength={128}
             value={name}
-            disabled={approved}
+            disabled={locked}
             helper={
               name.trim() !== '' && takenNames.has(nameKey(name))
                 ? t('flow.nameTaken', { name: name.trim() })
@@ -618,7 +628,18 @@ export function AuthoringFlow({
                 )}
               </>
             )}
-            {!approved && (
+            {!approved &&
+              !inReview &&
+              draft.latestReview?.status === 'ChangesRequested' &&
+              draft.latestReview.reason && (
+                <Notice tone="info">
+                  {t('flow.changesRequested', {
+                    revision: draft.latestReview.revision,
+                    reason: draft.latestReview.reason,
+                  })}
+                </Notice>
+              )}
+            {!approved && !inReview && (
               <>
                 <ActionButton
                   label={t('flow.submit')}
@@ -652,8 +673,8 @@ export function AuthoringFlow({
               </>
             )}
           </div>
-          {!approved && saveBlocker && <HelpText id="authoring-save-blocker">{saveBlocker}</HelpText>}
-          {!approved && submitBlocker && <HelpText id="authoring-submit-blocker">{submitBlocker}</HelpText>}
+          {!locked && saveBlocker && <HelpText id="authoring-save-blocker">{saveBlocker}</HelpText>}
+          {!locked && submitBlocker && <HelpText id="authoring-submit-blocker">{submitBlocker}</HelpText>}
         </div>
       </header>
       <SectionTabs
@@ -680,7 +701,7 @@ export function AuthoringFlow({
                 draftId={draft.id}
                 rules={rules}
                 inputs={inputs.map(rulesInputOf)}
-                readOnly={approved}
+                readOnly={locked}
                 onChange={editRules}
                 onProblem={setEditorProblem}
               />
@@ -711,7 +732,7 @@ export function AuthoringFlow({
               ))}
             </nav>
             <div className="authoring-workbench-main">
-              <fieldset className="authoring-workbench-editor" disabled={approved}>
+              <fieldset className="authoring-workbench-editor" disabled={locked}>
                 {selected === 'parameters' && (
                   <ParametersEditor rules={rules} takenNames={inputNames} onChange={editRules} />
                 )}

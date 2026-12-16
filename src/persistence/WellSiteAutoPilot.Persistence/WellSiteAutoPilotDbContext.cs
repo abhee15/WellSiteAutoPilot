@@ -288,11 +288,15 @@ public sealed class WellSiteAutoPilotDbContext(DbContextOptions<WellSiteAutoPilo
         guidedDraft.Property(x => x.ContentJson).HasColumnType("jsonb").IsRequired();
 
         var guidedSubmission = modelBuilder.Entity<GuidedModuleSubmissionEntity>();
-        guidedSubmission.ToTable("guided_module_submissions", "logic");
+        guidedSubmission.ToTable("guided_module_submissions", "logic", table => table.HasCheckConstraint(
+            "CK_guided_module_submissions_review_decision", $"\"ReviewDecision\" IN ('{GuidedModuleReview.PendingDecision}', '{GuidedModuleReview.ChangesRequestedDecision}')"));
         guidedSubmission.HasKey(x => new { x.DraftId, x.Revision });
         guidedSubmission.HasOne<GuidedModuleDraftEntity>().WithMany().HasForeignKey(x => x.DraftId).OnDelete(DeleteBehavior.Restrict);
         guidedSubmission.Property(x => x.PackageSha256).HasMaxLength(64).IsRequired();
         guidedSubmission.Property(x => x.EvidenceJson).HasColumnType("jsonb").IsRequired();
+        guidedSubmission.Property(x => x.ReviewDecision).HasMaxLength(32).IsRequired();
+        guidedSubmission.Property(x => x.DecisionByIdentity).HasMaxLength(256);
+        guidedSubmission.Property(x => x.DecisionReason).HasMaxLength(GuidedModuleReview.MaximumReasonLength);
 
         var modulePackage = modelBuilder.Entity<LogicModulePackageEntity>();
         modulePackage.ToTable("module_packages", "logic", table => table.HasCheckConstraint(

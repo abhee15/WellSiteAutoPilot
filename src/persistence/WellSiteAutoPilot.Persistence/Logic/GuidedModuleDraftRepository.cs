@@ -22,7 +22,9 @@ public sealed class GuidedModuleDraftRepository(WellSiteAutoPilotDbContext db, T
     public async Task<GuidedModuleDraft?> FindOwnedAsync(Guid id, AccessSubject subject, CancellationToken cancellationToken = default)
     {
         var entity = await OwnedDrafts(subject).SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
-        return entity is null ? null : ToDraft(entity);
+        if (entity is null) return null;
+        var reviews = await LoadLatestReviewsAsync([id], cancellationToken);
+        return ToDraft(entity) with { LatestReview = reviews.GetValueOrDefault(id) };
     }
 
     public async Task<IReadOnlyList<GuidedModuleDraft>> ListOwnedAsync(AccessSubject subject, int offset, int limit,
@@ -36,10 +38,39 @@ public sealed class GuidedModuleDraftRepository(WellSiteAutoPilotDbContext db, T
         var entities = await drafts.OrderByDescending(item => item.UpdatedAtUtc).ThenBy(item => item.Id)
             .Skip(offset).Take(limit).ToArrayAsync(cancellationToken);
         var ids = entities.Select(item => item.Id).ToArray();
-        var submitted = (await db.GuidedModuleSubmissions.AsNoTracking().Where(item => ids.Contains(item.DraftId))
-            .Select(item => item.DraftId).Distinct().ToArrayAsync(cancellationToken)).ToHashSet();
-        return entities.Select(item => ToDraft(item) with { Submitted = submitted.Contains(item.Id) }).ToArray();
+        var reviews = await LoadLatestReviewsAsync(ids, cancellationToken);
+        return entities.Select(item => ToDraft(item) with { LatestReview = reviews.GetValueOrDefault(item.Id) }).ToArray();
     }
+
+    private async Task<IReadOnlyDictionary<Guid, GuidedModuleReviewSummary>> LoadLatestReviewsAsync(Guid[] draftIds,
+        CancellationToken cancellationToken)
+    {
+        if (draftIds.Length == 0) return new Dictionary<Guid, GuidedModuleReviewSummary>();
+        var submissions = await db.GuidedModuleSubmissions.AsNoTracking()
+            .Where(item => draftIds.Contains(item.DraftId))
+            .Select(item => new
+            {
+                item.DraftId, item.Revision, item.PackageSha256, item.SubmittedAtUtc, item.ReviewDecision,
+                item.DecisionAtUtc, item.DecisionByIdentity, item.DecisionReason
+            }).ToArrayAsync(cancellationToken);
+        var hashes = submissions.Select(item => item.PackageSha256).Distinct().ToArray();
+        var approved = (await db.LogicModules.AsNoTracking()
+            .Where(module => hashes.Contains(module.PackageSha256) && module.TrustStatus != nameof(LogicModuleTrustStatus.Untrusted))
+            .Select(module => module.PackageSha256).Distinct().ToArrayAsync(cancellationToken)).ToHashSet(StringComparer.Ordinal);
+        return submissions.GroupBy(item => item.DraftId).ToDictionary(group => group.Key, group =>
+        {
+            var latest = group.MaxBy(item => item.Revision)!;
+            return new GuidedModuleReviewSummary(latest.Revision,
+                ReviewStatus(latest.ReviewDecision, approved.Contains(latest.PackageSha256)), latest.SubmittedAtUtc,
+                latest.DecisionAtUtc, latest.DecisionByIdentity, latest.DecisionReason);
+        });
+    }
+
+    private static GuidedModuleReviewStatus ReviewStatus(string decision, bool approved) => approved
+        ? GuidedModuleReviewStatus.Approved
+        : decision == GuidedModuleReview.ChangesRequestedDecision
+            ? GuidedModuleReviewStatus.ChangesRequested
+            : GuidedModuleReviewStatus.InReview;
 
     private IQueryable<GuidedModuleDraftEntity> OwnedDrafts(AccessSubject subject)
     {
@@ -70,6 +101,9 @@ public sealed class GuidedModuleDraftRepository(WellSiteAutoPilotDbContext db, T
         WriteAsync(draft, subject, actor, "guided-draft.edited", async () =>
         {
             if (expectedRevision < 1 || draft.Revision != (long)expectedRevision + 1) throw Conflict();
+            if (await HasPendingReviewAsync(draft.Id, cancellationToken))
+                throw new WellSiteAutoPilotException("GUIDED_DRAFT_IN_REVIEW", FailureKind.Conflict,
+                    "This draft is in review. Wait for a decision before editing it.");
             var content = JsonSerializer.Serialize(draft.Content, Json);
             var changed = await db.GuidedModuleDrafts
                 .Where(item => item.Id == draft.Id && item.OwnerUserId == subject.UserId && item.Revision == expectedRevision)
@@ -101,7 +135,8 @@ public sealed class GuidedModuleDraftRepository(WellSiteAutoPilotDbContext db, T
         // The immutable package supplies the original name, including for existing submissions.
         // Filter and page before fetching the bounded guided packages. Evidence stays on the detail path.
         var page = await ReviewableSubmissions(subject)
-            .Where(item => !reviewed.Any(module => module.PackageSha256 == item.PackageSha256))
+            .Where(item => item.ReviewDecision == GuidedModuleReview.PendingDecision &&
+                !reviewed.Any(module => module.PackageSha256 == item.PackageSha256))
             .OrderByDescending(item => item.SubmittedAtUtc).ThenBy(item => item.DraftId).ThenByDescending(item => item.Revision)
             .Skip(offset).Take(limit)
             .Select(item => new { item.DraftId, item.Revision, item.SubmittedAtUtc, item.PackageSha256, item.PackageBytes })
@@ -138,14 +173,80 @@ public sealed class GuidedModuleDraftRepository(WellSiteAutoPilotDbContext db, T
         var entity = await ReviewableSubmissions(subject)
             .SingleOrDefaultAsync(item => item.DraftId == id && item.Revision == revision, cancellationToken);
         if (entity is null) return null;
+        var approved = await db.LogicModules.AsNoTracking().AnyAsync(module => module.PackageSha256 == entity.PackageSha256 &&
+            module.TrustStatus != nameof(LogicModuleTrustStatus.Untrusted), cancellationToken);
         var inspected = await InspectSubmissionAsync(entity.PackageBytes, entity.PackageSha256, cancellationToken);
         if (inspected.RulesModule is { } rules)
             return new(id, revision, entity.PackageSha256, entity.SubmittedAtUtc, entity.PackageBytes, inspected.ManifestJson,
-                null, [], false) { RulesJson = rules.Definition.ToJson(), RulesEvidenceJson = entity.EvidenceJson };
+                null, [], false)
+            {
+                RulesJson = rules.Definition.ToJson(), RulesEvidenceJson = entity.EvidenceJson,
+                Status = ReviewStatus(entity.ReviewDecision, approved), DecidedAtUtc = entity.DecisionAtUtc,
+                DecisionBy = entity.DecisionByIdentity, Reason = entity.DecisionReason
+            };
         return new(id, revision, entity.PackageSha256, entity.SubmittedAtUtc, entity.PackageBytes, inspected.ManifestJson,
             inspected.DeclarativeModule!.Definition,
             JsonSerializer.Deserialize<DeclarativeThresholdEvidence[]>(entity.EvidenceJson, Json)!,
-            inspected.Manifest.EntryPoint == DeclarativeThresholdModule.DifferenceEntryPoint);
+            inspected.Manifest.EntryPoint == DeclarativeThresholdModule.DifferenceEntryPoint)
+        {
+            Status = ReviewStatus(entity.ReviewDecision, approved), DecidedAtUtc = entity.DecisionAtUtc,
+            DecisionBy = entity.DecisionByIdentity, Reason = entity.DecisionReason
+        };
+    }
+
+    public async Task<GuidedModuleReviewSummary> RequestChangesAsync(Guid id, int revision, string reason,
+        AccessSubject subject, SecurityActorContext actor, CancellationToken cancellationToken = default)
+    {
+        RequireBoundActor(subject, actor);
+        try
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+            await GrantWriteGuard.RequireDeploymentAsync(db, subject, WellSitePermissions.GuidedDraftReview, clock, cancellationToken);
+            var submission = await db.GuidedModuleSubmissions.FromSqlInterpolated($"""
+                SELECT * FROM logic.guided_module_submissions
+                 WHERE "DraftId" = {id} AND "Revision" = {revision}
+                 FOR UPDATE
+                """).AsNoTracking().SingleOrDefaultAsync(cancellationToken);
+            if (submission is null)
+                throw new WellSiteAutoPilotException("GUIDED_SUBMISSION_NOT_FOUND", FailureKind.NotFound,
+                    "The guided submission was not found.");
+            await GrantWriteGuard.RequireDeploymentAsync(db, subject, WellSitePermissions.GuidedDraftReview, clock, cancellationToken);
+            if (submission.ReviewDecision != GuidedModuleReview.PendingDecision ||
+                await db.LogicModules.AsNoTracking().AnyAsync(module => module.PackageSha256 == submission.PackageSha256 &&
+                    module.TrustStatus != nameof(LogicModuleTrustStatus.Untrusted), cancellationToken))
+                throw new WellSiteAutoPilotException("GUIDED_SUBMISSION_NOT_PENDING", FailureKind.Conflict,
+                    "This submitted revision is no longer waiting for review.");
+
+            var now = clock.GetUtcNow();
+            var changed = await db.GuidedModuleSubmissions
+                .Where(item => item.DraftId == id && item.Revision == revision &&
+                    item.ReviewDecision == GuidedModuleReview.PendingDecision)
+                .ExecuteUpdateAsync(set => set
+                    .SetProperty(item => item.ReviewDecision, GuidedModuleReview.ChangesRequestedDecision)
+                    .SetProperty(item => item.DecisionAtUtc, now)
+                    .SetProperty(item => item.DecisionByUserId, subject.UserId)
+                    .SetProperty(item => item.DecisionByIdentity, actor.IdentityName.Trim())
+                    .SetProperty(item => item.DecisionReason, reason), cancellationToken);
+            if (changed != 1) throw Conflict();
+            db.AuditEvents.Add(new AuditEventEntity
+            {
+                Id = Guid.NewGuid(), OccurredAtUtc = now, ActorUserId = subject.UserId,
+                ActorIdentity = actor.IdentityName.Trim(), CorrelationId = actor.CorrelationId,
+                Action = "guided-submission.changes-requested", TargetType = "guided-submission",
+                TargetId = $"{id:D}/{revision}", DetailsJson = JsonSerializer.Serialize(new { id, revision, Reason = reason })
+            });
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return new(revision, GuidedModuleReviewStatus.ChangesRequested, submission.SubmittedAtUtc, now,
+                actor.IdentityName.Trim(), reason);
+        }
+        catch (Exception error) when (error.GetBaseException() is PostgresException postgres &&
+            postgres.SqlState is PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected or
+                PostgresErrorCodes.UniqueViolation)
+        {
+            throw new WellSiteAutoPilotException("GUIDED_SUBMISSION_REVIEW_CONFLICT", FailureKind.Conflict,
+                "The review decision changed. Reload it before retrying.", innerException: error);
+        }
     }
 
     public async Task<GuidedModuleSubmissionReceipt> SubmitOwnedAsync(GuidedModuleDraft draft, GuidedModuleSubmission submission,
@@ -163,6 +264,10 @@ public sealed class GuidedModuleDraftRepository(WellSiteAutoPilotDbContext db, T
                 """).AsNoTracking().SingleOrDefaultAsync(cancellationToken);
             if (current is null || current.Revision != draft.Revision) throw Conflict();
 
+            if (await HasPendingReviewAsync(draft.Id, cancellationToken))
+                throw new WellSiteAutoPilotException("GUIDED_DRAFT_IN_REVIEW", FailureKind.Conflict,
+                    "This draft already has a revision in review.");
+
             var existing = await db.GuidedModuleSubmissions.AsNoTracking()
                 .SingleOrDefaultAsync(item => item.DraftId == draft.Id && item.Revision == draft.Revision, cancellationToken);
             if (existing is not null)
@@ -175,11 +280,30 @@ public sealed class GuidedModuleDraftRepository(WellSiteAutoPilotDbContext db, T
             {
                 DraftId = draft.Id, Revision = draft.Revision, PackageSha256 = hash,
                 PackageBytes = submission.Artifact.Bytes.ToArray(),
-                EvidenceJson = submission.EvidenceJson ?? JsonSerializer.Serialize(submission.Evidence, Json), SubmittedAtUtc = now
+                EvidenceJson = submission.EvidenceJson ?? JsonSerializer.Serialize(submission.Evidence, Json), SubmittedAtUtc = now,
+                ReviewDecision = GuidedModuleReview.PendingDecision
             });
             receipt = new(draft.Id, draft.Revision, hash, now);
         }, cancellationToken);
         return receipt!;
+    }
+
+    private Task<bool> HasPendingReviewAsync(Guid draftId, CancellationToken cancellationToken)
+    {
+        var approved = db.LogicModules.Where(module => module.TrustStatus != nameof(LogicModuleTrustStatus.Untrusted));
+        return db.GuidedModuleSubmissions.AsNoTracking().AnyAsync(item => item.DraftId == draftId &&
+            item.ReviewDecision == GuidedModuleReview.PendingDecision &&
+            !approved.Any(module => module.PackageSha256 == item.PackageSha256), cancellationToken);
+    }
+
+    private static void RequireBoundActor(AccessSubject subject, SecurityActorContext actor)
+    {
+        if (subject.UserId == Guid.Empty || actor.UserId != subject.UserId || string.IsNullOrWhiteSpace(actor.IdentityName) ||
+            actor.IdentityName.Length > 256 || actor.IdentityName.Any(char.IsControl) ||
+            (actor.CorrelationId is { } correlation && (string.IsNullOrWhiteSpace(correlation) || correlation.Length > 128 ||
+                correlation.Any(char.IsControl))))
+            throw new WellSiteAutoPilotException("SECURITY_REQUEST_SUBJECT_INVALID", FailureKind.Authorization,
+                "A bound authenticated reviewer is required.");
     }
 
     private async Task WriteAsync(GuidedModuleDraft draft, AccessSubject subject, SecurityActorContext actor,

@@ -23,6 +23,7 @@ import {
   previewGuidedModuleProductionDays,
   previewGuidedModuleRulesWithLiveInputs,
   previewGuidedModuleSurfaceCards,
+  requestGuidedModuleSubmissionChanges,
   submitGuidedModuleRules,
 } from '../../src/api/generated/v1/sdk.gen';
 
@@ -50,6 +51,7 @@ vi.mock('../../src/api/generated/v1/sdk.gen', () => ({
   previewGuidedModuleProductionDays: vi.fn(),
   previewGuidedModuleRulesWithLiveInputs: vi.fn(),
   previewGuidedModuleSurfaceCards: vi.fn(),
+  requestGuidedModuleSubmissionChanges: vi.fn(),
   submitGuidedModuleRules: vi.fn(),
 }));
 
@@ -149,6 +151,11 @@ it('gives starter kits their own addressable tab without loading the modules lis
     expect(screen.getByText('ForeSite')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Starter kits' }).getAttribute('aria-current')).toBe('page');
     expect(screen.getByRole('link', { name: 'Reviews' }).getAttribute('href')).toBe('#authoring/reviews');
+    expect(
+      [...screen.getByRole('navigation', { name: 'Module authoring sections' }).querySelectorAll('a')].map(
+        (link) => link.textContent,
+      ),
+    ).toEqual(['Modules', 'Reviews', 'Starter kits']);
     expect(listGuidedModuleDrafts).not.toHaveBeenCalled();
   });
 });
@@ -165,6 +172,57 @@ it('warns when a new module reuses a name the author already has, without blocki
     expect(screen.queryByText(/already have a module called/)).toBeNull();
     fireEvent.change(name, { target: { value: ' plunger lift ' } });
     expect(await screen.findByText(/already have a module called plunger lift/)).toBeTruthy();
+  });
+});
+
+it('locks the authoring editor while the current revision is in review', async () => {
+  vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listGuidedModuleDrafts).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listLogicModules).mockResolvedValue({ data: [] } as never);
+  vi.mocked(getGuidedModuleDraft).mockResolvedValue({
+    data: {
+      id: 'locked-draft',
+      revision: 3,
+      manifestJson: JSON.stringify({ moduleId: 'locked', version: '1.0.0', displayName: 'Locked review' }),
+      rulesJson: serializeRules(emptyRules),
+      latestReview: { revision: 3, status: 'InReview', submittedAtUtc: '2026-12-15T18:00:00Z' },
+    },
+  } as never);
+  await atHash('#authoring/draft:locked-draft', async () => {
+    render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
+    const name = await screen.findByLabelText('Module name');
+    expect((name as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByText(/Submitted for review as revision 3/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+});
+
+it('restores editing and shows the reviewer feedback after changes are requested', async () => {
+  vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listGuidedModuleDrafts).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listLogicModules).mockResolvedValue({ data: [] } as never);
+  vi.mocked(getGuidedModuleDraft).mockResolvedValue({
+    data: {
+      id: 'returned-draft',
+      revision: 3,
+      manifestJson: JSON.stringify({ moduleId: 'returned', version: '1.0.0', displayName: 'Returned review' }),
+      rulesJson: serializeRules(emptyRules),
+      latestReview: {
+        revision: 3,
+        status: 'ChangesRequested',
+        submittedAtUtc: '2026-12-15T18:00:00Z',
+        decidedAtUtc: '2026-12-15T18:05:00Z',
+        decisionBy: 'FIELD\\reviewer',
+        reason: 'Add the missing boundary case.',
+      },
+    },
+  } as never);
+  await atHash('#authoring/draft:returned-draft', async () => {
+    render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
+    const name = await screen.findByLabelText('Module name');
+    expect((name as HTMLInputElement).disabled).toBe(false);
+    expect(screen.getByText(/Changes were requested for revision 3: Add the missing boundary case/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
   });
 });
 
@@ -449,6 +507,43 @@ it('approves the immutable package shown to the reviewer', async () => {
     path: { id: 'draft-2', revision: 3 },
     body: { packageSha256, reason: 'Reviewed sample evidence' },
   });
+  expect(refresh).toHaveBeenCalledOnce();
+});
+
+it('returns an immutable submitted revision to the author with required feedback', async () => {
+  vi.mocked(getGuidedModuleSubmission).mockResolvedValue({
+    data: {
+      draftId: 'draft-3',
+      revision: 4,
+      status: 'InReview',
+      reviewedManifestJson: '{"displayName":"Needs limits"}',
+      rulesJson: serializeRules(emptyRules),
+      rulesEvidenceJson: '[]',
+      cases: [],
+    },
+  } as never);
+  vi.mocked(requestGuidedModuleSubmissionChanges).mockResolvedValue({
+    data: {
+      revision: 4,
+      status: 'ChangesRequested',
+      submittedAtUtc: '2026-12-15T18:00:00Z',
+      decidedAtUtc: '2026-12-15T18:05:00Z',
+      decisionBy: 'FIELD\\reviewer',
+      reason: 'Add a maximum step change and a boundary scenario.',
+    },
+  } as never);
+  const refresh = vi.fn(async () => {});
+  render(<ModuleReview canApprove={false} initialReviewReference="draft-3/4" onRefresh={refresh} />);
+  fireEvent.change(await screen.findByLabelText('Changes needed'), {
+    target: { value: 'Add a maximum step change and a boundary scenario.' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Request changes' }));
+  expect(await screen.findByText(/Changes were sent back to the author/)).toBeTruthy();
+  expect(requestGuidedModuleSubmissionChanges).toHaveBeenCalledWith({
+    path: { id: 'draft-3', revision: 4 },
+    body: { reason: 'Add a maximum step change and a boundary scenario.' },
+  });
+  expect(screen.queryByRole('button', { name: 'Request changes' })).toBeNull();
   expect(refresh).toHaveBeenCalledOnce();
 });
 

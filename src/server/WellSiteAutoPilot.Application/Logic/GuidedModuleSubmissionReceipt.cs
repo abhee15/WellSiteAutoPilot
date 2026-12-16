@@ -1,5 +1,16 @@
 namespace WellSiteAutoPilot.Application.Logic;
 
+public enum GuidedModuleReviewStatus
+{
+    InReview = 0,
+    ChangesRequested = 1,
+    Approved = 2
+}
+
+public sealed record GuidedModuleReviewSummary(int Revision, GuidedModuleReviewStatus Status,
+    DateTimeOffset SubmittedAtUtc, DateTimeOffset? DecidedAtUtc = null, string? DecisionBy = null,
+    string? Reason = null);
+
 public sealed record GuidedModuleSubmissionReceipt(Guid DraftId, int Revision, string PackageSha256,
     DateTimeOffset SubmittedAtUtc);
 
@@ -11,4 +22,28 @@ public sealed record GuidedModuleReviewSnapshot(Guid DraftId, int Revision, stri
     /// <summary>Set for rules modules: the reviewed definition and the author's scenario results, as stored.</summary>
     public string? RulesJson { get; init; }
     public string? RulesEvidenceJson { get; init; }
+    public required GuidedModuleReviewStatus Status { get; init; }
+    public DateTimeOffset? DecidedAtUtc { get; init; }
+    public string? DecisionBy { get; init; }
+    public string? Reason { get; init; }
+}
+
+public static class GuidedModuleReview
+{
+    public const int MaximumReasonLength = 2000;
+    public const string PendingDecision = "Pending";
+    public const string ChangesRequestedDecision = "ChangesRequested";
+
+    public static string ValidateChangeRequestReason(string? reason)
+    {
+        var trimmed = reason?.Trim();
+        if (string.IsNullOrEmpty(trimmed))
+            throw new WellSiteAutoPilot.Failures.WellSiteAutoPilotException("GUIDED_REVIEW_REASON_REQUIRED", WellSiteAutoPilot.Failures.FailureKind.Validation,
+                "Describe the changes the author needs to make.");
+        if (trimmed.Length > MaximumReasonLength || trimmed.Any(character =>
+                char.IsControl(character) && character is not ('\r' or '\n' or '\t')))
+            throw new WellSiteAutoPilot.Failures.WellSiteAutoPilotException("GUIDED_REVIEW_REASON_INVALID", WellSiteAutoPilot.Failures.FailureKind.Validation,
+                $"The review feedback must be plain text of at most {MaximumReasonLength} characters.");
+        return trimmed;
+    }
 }
