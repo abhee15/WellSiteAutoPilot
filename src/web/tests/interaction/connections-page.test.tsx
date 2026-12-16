@@ -54,7 +54,7 @@ describe('Connections page', () => {
     await screen.findByText('Field simulator');
     expect(screen.getByText('Not tested')).toBeTruthy();
     await userEvent.click(screen.getByText('Field simulator'));
-    expect((await screen.findByLabelText('Simulator address (required)') as HTMLInputElement).value).toBe('http://127.0.0.1:5091');
+    expect((await screen.findByLabelText(/^Simulator address/) as HTMLInputElement).value).toBe('http://127.0.0.1:5091');
     expect(screen.getByText(/system cannot be changed/i)).toBeTruthy();
   });
 
@@ -64,9 +64,9 @@ describe('Connections page', () => {
     render(<ConnectionsPage canManage />);
     await screen.findByText('There are no connections yet.');
     await userEvent.click(screen.getByText('New connection'));
-    await userEvent.type(await screen.findByLabelText('Name'), 'Field simulator');
+    await userEvent.type(await screen.findByLabelText(/^Name/), 'Field simulator');
     await userEvent.selectOptions(screen.getByLabelText('System'), 'simulator');
-    await userEvent.type(screen.getByLabelText('Simulator address (required)'), 'http://127.0.0.1:5091');
+    await userEvent.type(screen.getByLabelText(/^Simulator address/), 'http://127.0.0.1:5091');
     await userEvent.click(screen.getByText('Create connection'));
     await waitFor(() => expect(api.createConnection).toHaveBeenCalledTimes(1));
     const [chosen, draft] = vi.mocked(api.createConnection).mock.calls[0];
@@ -81,7 +81,7 @@ describe('Connections page', () => {
       .mockRejectedValueOnce(new api.ConnectionsError('invalidSettings', 'baseUrl: Enter a full http or https address.'));
     render(<ConnectionsPage canManage />);
     await userEvent.click(await screen.findByText('Field simulator'));
-    const name = await screen.findByLabelText('Name');
+    const name = await screen.findByLabelText(/^Name/);
     await userEvent.type(name, ' 2');
     await userEvent.click(screen.getByText('Save'));
     expect((await screen.findByRole('alert')).textContent).toBe('Another connection already uses that name.');
@@ -100,11 +100,11 @@ describe('Connections page', () => {
     render(<ConnectionsPage canManage />);
     await userEvent.click(await screen.findByText('Field simulator'));
     const test = (await screen.findByText('Test connection')).closest('button') as HTMLButtonElement;
-    await userEvent.type(screen.getByLabelText('Name'), 'x');
+    await userEvent.type(screen.getByLabelText(/^Name/), 'x');
     expect(test.disabled).toBe(true);
     expect(screen.getByText('Save your changes before testing.')).toBeTruthy();
-    await userEvent.clear(screen.getByLabelText('Name'));
-    await userEvent.type(screen.getByLabelText('Name'), 'Field simulator');
+    await userEvent.clear(screen.getByLabelText(/^Name/));
+    await userEvent.type(screen.getByLabelText(/^Name/), 'Field simulator');
     expect(test.disabled).toBe(false);
     await userEvent.click(test);
     expect(await screen.findByText(/Reached as NT AUTHORITY/)).toBeTruthy();
@@ -124,7 +124,7 @@ describe('Connections page', () => {
     vi.mocked(api.loadConnections).mockResolvedValue([saved()]);
     render(<ConnectionsPage canManage />);
     await userEvent.click(await screen.findByText('Field simulator'));
-    const name = await screen.findByLabelText('Name') as HTMLInputElement;
+    const name = await screen.findByLabelText(/^Name/) as HTMLInputElement;
     expect(screen.queryByText('Discard changes')).toBeNull();
     const checks = screen.getByRole('group', { name: 'Check this connection' });
     expect(checks.textContent).toContain('Test connection');
@@ -155,11 +155,11 @@ describe('Connections page', () => {
     render(<><UnsavedChangesPrompt /><ConnectionsPage canManage /></>);
     await userEvent.click(await screen.findByText('Field simulator'));
     await userEvent.click(await screen.findByText('Second simulator'));
-    expect((await screen.findByLabelText('Name') as HTMLInputElement).value).toBe('Second simulator');
-    await userEvent.type(screen.getByLabelText('Name'), ' edited');
+    expect((await screen.findByLabelText(/^Name/) as HTMLInputElement).value).toBe('Second simulator');
+    await userEvent.type(screen.getByLabelText(/^Name/), ' edited');
     await userEvent.click(screen.getByText('Field simulator'));
     expect(screen.getByRole('heading', { name: 'Leave without saving?' }).textContent).toBeTruthy();
-    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Second simulator edited');
+    expect((screen.getByLabelText(/^Name/) as HTMLInputElement).value).toBe('Second simulator edited');
   });
 
   it('moves focus to the delete question, and back to Delete when kept', async () => {
@@ -178,7 +178,7 @@ describe('Connections page', () => {
     vi.mocked(api.loadConnections).mockResolvedValue([saved()]);
     render(<ConnectionsPage canManage={false} />);
     await userEvent.click(await screen.findByText('Field simulator'));
-    expect((await screen.findByLabelText('Name') as HTMLInputElement).disabled).toBe(true);
+    expect((await screen.findByLabelText(/^Name/) as HTMLInputElement).disabled).toBe(true);
     expect(screen.queryByText('New connection')).toBeNull();
     expect(screen.queryByText('Save')).toBeNull();
     expect(screen.queryByText('Delete')).toBeNull();
@@ -197,7 +197,7 @@ describe('Connections page', () => {
       vi.mocked(api.loadConnections).mockResolvedValue([saved({ hasImports: true })]);
       render(<ConnectionsPage canManage />);
       await userEvent.click(await screen.findByText('Field simulator'));
-      const address = await screen.findByLabelText('Simulator address (required)') as HTMLInputElement;
+      const address = await screen.findByLabelText(/^Simulator address/) as HTMLInputElement;
       expect(address.readOnly).toBe(true);
       expect(address.value).toBe('http://127.0.0.1:5091');
       const reason = screen.getByText('Settings marked required are locked because assets were imported from this connection.');
@@ -212,7 +212,7 @@ describe('Connections page', () => {
       vi.mocked(api.loadConnections).mockResolvedValue([saved({ hasImports: false })]);
       render(<ConnectionsPage canManage />);
       await userEvent.click(await screen.findByText('Field simulator'));
-      const address = await screen.findByLabelText('Simulator address (required)') as HTMLInputElement;
+      const address = await screen.findByLabelText(/^Simulator address/) as HTMLInputElement;
       expect(address.readOnly).toBe(false);
       await userEvent.type(address, '/x');
       expect(address.value).toBe('http://127.0.0.1:5091/x');
@@ -223,8 +223,8 @@ describe('Connections page', () => {
       vi.mocked(api.loadConnections).mockResolvedValue([saved({ hasImports: true })]);
       render(<ConnectionsPage canManage />);
       await userEvent.click(await screen.findByText('Field simulator'));
-      const filter = await screen.findByLabelText('Facility filter') as HTMLInputElement;
-      const name = screen.getByLabelText('Name') as HTMLInputElement;
+      const filter = await screen.findByLabelText(/^Facility filter/) as HTMLInputElement;
+      const name = screen.getByLabelText(/^Name/) as HTMLInputElement;
       expect(filter.readOnly).toBe(false);
       expect(name.readOnly).toBe(false);
       await userEvent.type(filter, 'RPOC*');
@@ -257,7 +257,7 @@ describe('Connections page', () => {
     expect(screen.getByText(/This list is kept until/)).toBeTruthy();
     expect(screen.getByText('Step 1 of 2 · Discover')).toBeTruthy();
     expect(screen.queryByText(/You have unsaved changes\. This list was read/)).toBeNull();
-    await userEvent.type(screen.getByLabelText('Name'), ' 2');
+    await userEvent.type(screen.getByLabelText(/^Name/), ' 2');
     expect(screen.getByText(/You have unsaved changes\. This list was read/)).toBeTruthy();
   });
 
@@ -371,7 +371,7 @@ describe('Connections page', () => {
     vi.mocked(api.loadConnections).mockResolvedValue([saved()]);
     render(<ConnectionsPage canManage />);
     await userEvent.click(await screen.findByText('Field simulator'));
-    await screen.findByLabelText('Name');
+    await screen.findByLabelText(/^Name/);
     expect(screen.queryByText('Discover')).toBeNull();
   });
 
@@ -474,7 +474,7 @@ describe('Connections page', () => {
     vi.mocked(api.loadConnections).mockResolvedValue([saved({ adapterKey: 'foresite', isEnabled: false })]);
     render(<ConnectionsPage canManage />);
     await userEvent.click(await screen.findByText('Field simulator'));
-    await screen.findByLabelText('Name');
+    await screen.findByLabelText(/^Name/);
     expect(screen.queryByText('Import into assets')).toBeNull();
   });
 });
@@ -518,7 +518,7 @@ it('offers the values the server already knows for a setting, and still accepts 
   render(<ConnectionsPage canManage />);
   await userEvent.click(await screen.findByText('New connection'));
   await userEvent.selectOptions(screen.getByLabelText('System'), 'cygnet');
-  const input = await screen.findByLabelText('Domain (required)') as HTMLInputElement;
+  const input = await screen.findByLabelText(/^Domain/) as HTMLInputElement;
   await waitFor(() => expect(input.getAttribute('list')).toBeTruthy());
   const options = document.getElementById(input.getAttribute('list')!)!.querySelectorAll('option');
   expect(Array.from(options).map(option => option.value)).toEqual(['27212']);

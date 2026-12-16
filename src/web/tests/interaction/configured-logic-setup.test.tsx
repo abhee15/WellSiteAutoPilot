@@ -204,7 +204,7 @@ describe('Module settings form', () => {
     expect(screen.getByText('This is above the allowed maximum.')).toBeTruthy();
     await user.clear(screen.getByRole('textbox', { name: 'Target fillage (%)' }));
     await user.type(screen.getByRole('textbox', { name: 'Target fillage (%)' }), '75');
-    await user.selectOptions(screen.getByRole('combobox', { name: /^Mode \(optional\)$/ }), 'Trim');
+    await user.selectOptions(screen.getByRole('combobox', { name: /^Mode Optional$/ }), 'Trim');
     await user.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(http).toHaveBeenCalled());
     expect(JSON.parse(http.mock.calls[0][1]?.body as string).parametersJson).toBe('{"targetFillage":75,"mode":"Trim"}');
@@ -545,7 +545,7 @@ describe('Configured logic setup journey', () => {
     expect(screen.getByLabelText(/^Start date/)).toHaveProperty('type', 'date');
     expect(screen.getByLabelText(/^Start time/)).toHaveProperty('type', 'time');
     expect(screen.queryByRole('textbox', { name: /timestamp.*UTC/i })).toBeNull();
-    await user.click(screen.getByRole('checkbox', { name: 'Set an end date (optional)' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Set an end date Optional' }));
     expect(screen.getByLabelText(/^End date/)).toHaveProperty('type', 'date');
   });
   it('clears the draft and selected configuration when the same user loses scope in the real App', async () => {

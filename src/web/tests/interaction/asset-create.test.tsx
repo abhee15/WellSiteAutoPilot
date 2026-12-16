@@ -288,7 +288,7 @@ describe('Asset create form generated from the type schema', () => {
     expect(await screen.findByText('This detail is required.')).toBeTruthy();
     expect(http).not.toHaveBeenCalled();
     await user.type(screen.getByRole('textbox', { name: 'Depth (ft)' }), '1200');
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Lift (optional)' }), 'Rod');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Lift Optional' }), 'Rod');
     await user.click(screen.getByRole('button', { name: 'Create asset' }));
     await vi.waitFor(() => expect(http).toHaveBeenCalled());
     const body = JSON.parse(String(http.mock.calls[0][1]?.body));
