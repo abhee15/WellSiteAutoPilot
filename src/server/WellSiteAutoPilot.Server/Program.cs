@@ -1424,7 +1424,10 @@ v1.MapPost("/guided-module-drafts/{id:guid}/submissions/{revision:int}/request-c
     })
     .WithName("RequestGuidedModuleSubmissionChanges").RequireAuthorization(WellSitePolicies.GuidedDraftReview)
     .NotifiesChange(ChangeArea.Modules)
-    .Produces<GuidedModuleReviewSummaryResponse>();
+    .Produces<GuidedModuleReviewSummaryResponse>()
+    .Produces<WellSiteProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+    .Produces<WellSiteProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")
+    .Produces<WellSiteProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
 
 v1.MapPost("/guided-module-drafts/{id:guid}/rules-submit",
     async (Guid id, SubmitGuidedRulesRequest request, GuidedModuleDraftService drafts, RequestAccessContext access,
