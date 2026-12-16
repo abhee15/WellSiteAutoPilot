@@ -45,7 +45,7 @@ export function parseSavedAssetViews(raw: string | null): SavedAssetView[] {
       if (ids.has(item.id) || names.has(normalizedName)) continue;
       ids.add(item.id);
       names.add(normalizedName);
-      views.push({ id: item.id, name: item.name, criteria: { connection: '', ...item.criteria } });
+      views.push({ id: item.id, name: item.name, criteria: { ...item.criteria, connection: (item.criteria as Partial<AssetInventoryCriteria>).connection ?? '' } });
       if (views.length >= MAX_SAVED_ASSET_VIEWS) break;
     }
     return views;
