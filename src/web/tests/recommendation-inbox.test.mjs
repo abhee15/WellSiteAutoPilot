@@ -164,3 +164,18 @@ test('runs are listed under their connection, busiest first, unknown last', asyn
   const groups = groupRunsByConnection([run('a1', 1), run('x1', 5), run('b1', 3), run('b2', 2)], connectionOf);
   assert.deepEqual(groups.map((g) => [g.name, g.runs.map((r) => r.key)]), [['B', ['b1', 'b2']], ['A', ['a1']], [null, ['x1']]]);
 });
+
+test('server totals are read as whole non-negative numbers or not at all', async () => {
+  const original = globalThis.fetch;
+  const read = async (body, ok = true) => {
+    globalThis.fetch = async () => ({ ok, json: async () => body });
+    return inbox.fetchRecommendationCounts(new AbortController().signal);
+  };
+  try {
+    assert.deepEqual(await read({ awaiting: 120, expired: 3, decided: 40 }), { awaiting: 120, expired: 3, decided: 40 });
+    assert.equal(await read({ awaiting: -1, expired: 0, decided: 0 }), null);
+    assert.equal(await read({ awaiting: 1.5, expired: 0, decided: 0 }), null);
+    assert.equal(await read([]), null);
+    assert.equal(await read({}, false), null);
+  } finally { globalThis.fetch = original; }
+});

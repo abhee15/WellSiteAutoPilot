@@ -19,6 +19,12 @@ public interface IRecommendationRepository
     Task<IReadOnlyCollection<RecommendationRecord>> ListAuthorizedAsync(AccessSubject subject, RecommendationStatus? status, int limit,
         Guid? configuredLogicId = null, Guid? assetId = null, Guid? executionId = null, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Counts every authorized recommendation by how an operator sees it, with no page limit. Scope is applied
+    /// before counting, so nothing outside the caller's authorized Assets is included.
+    /// </summary>
+    Task<RecommendationCounts> CountAuthorizedAsync(AccessSubject subject, CancellationToken cancellationToken = default);
+
     Task<int> AddMissingAsync(
         IReadOnlyCollection<RecommendationRecord> recommendations,
         CancellationToken cancellationToken = default);

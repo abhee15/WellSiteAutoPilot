@@ -17,6 +17,7 @@ import { ControlActionsPanel } from './ControlActionsPanel';
 import { CONTROL_MANAGE_PERMISSION, outcomeMessageKey, readbackSummary, recommendationIsExecutable } from './controlExecution';
 import {
   DEFAULT_RECOMMENDATION_INBOX_CRITERIA,
+  fetchRecommendationCounts,
   fetchRecommendationInbox,
   fetchRecommendationById,
   filterRecommendationInbox,
@@ -26,7 +27,7 @@ import {
   proposalCommand,
   RECOMMENDATION_INBOX_FILTERS,
 } from './recommendationInbox';
-import type { RecommendationInboxCriteria } from './recommendationInbox';
+import type { RecommendationCounts, RecommendationInboxCriteria } from './recommendationInbox';
 import { PanelLoading } from '../components/LoadingIndicator';
 import { Status } from '../components/Status';
 import { ActionButton } from '../components/ActionButton';
@@ -172,6 +173,8 @@ export function RecommendationsPage({
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<InboxError | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  // Exact totals from the server; null until read or when unavailable, when the cards count the loaded list.
+  const [serverCounts, setServerCounts] = useState<RecommendationCounts | null>(null);
   const [detail, setSelectedReviewId] = useHashDetail('recommendations');
   const controlSelected = detail === 'actions' || detail?.startsWith('actions/');
   const selectedActionId = detail?.startsWith('actions/') ? detail.slice('actions/'.length) : null;
@@ -191,15 +194,18 @@ export function RecommendationsPage({
     setIsLoading(true);
 
     try {
+      const totals = fetchRecommendationCounts(controller.signal);
       const data = await fetchRecommendationInbox(controller.signal);
       if (controller.signal.aborted) return;
       setItems(data);
+      setServerCounts(await totals);
       setLastUpdated(new Date());
       setError(null);
     } catch (reason) {
       if (controller.signal.aborted) return;
       // Never retain a previously authorized inbox after errors or revocation.
       setItems([]);
+      setServerCounts(null);
       setLastUpdated(null);
       setError(reason instanceof Error &&
         reason.message === 'RECOMMENDATION_INBOX_ACCESS_DENIED' ? 'accessDenied'
@@ -265,7 +271,7 @@ export function RecommendationsPage({
   const executing = Boolean(selectedRecommendation && recommendationIsExecutable(selectedRecommendation, nowUtc, canExecute));
   const reviewOpen = reviewing || executing;
   const splitFocus = useSplitPaneFocus(reviewOpen ? selectedRecommendation?.id ?? null : null);
-  const counts = inboxCounts(items, nowUtc);
+  const counts = serverCounts ?? inboxCounts(items, nowUtc);
   const visible = useMemo(
     () => filterRecommendationInbox(items, criteria, nowUtc),
     [items, criteria, nowUtc],
