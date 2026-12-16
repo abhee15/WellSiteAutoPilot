@@ -140,14 +140,19 @@ describe('configured Shadow execution', () => {
     expect(sessionStorage.getItem(storageKey)).toBeNull();
     expect(screen.getByRole('button', { name: 'Review shadow run' })).toBeTruthy();
   });
-  it('names the logic, asset and input of a Shadow run and never repeats a result label', async () => {
+  it('names the logic, module, asset and inputs of a Shadow run and never repeats a result label', async () => {
     const user = userEvent.setup();
     const assetId = '66666666-6666-4666-8666-666666666666';
     const configuration = { id: configurationId, name: 'Pump runtime check', revisions: [
-      { ...revision, assetBindings: [{ requirementId: 'input-1', assetId }] }] };
+      { ...revision, assetBindings: [{ role: 'well', assetId }], moduleManifestJson: JSON.stringify({
+        moduleId: 'authoring.77777777-7777-4777-8777-777777777777', displayName: 'Pump runtime', dataRequirements: [
+          { id: 'input-1', quantity: 'RunHours' }, { id: 'input-2', quantity: 'RunHours', alias: 'DailyRunHours' }] }) }] };
     const named = { ...completed, moduleId: 'authoring.77777777-7777-4777-8777-777777777777', moduleVersion: '1.0.0',
       outputJson: JSON.stringify({
         inputDiagnostics: [{ requirementId: 'input-1', assetId, connectionId: null, quantity: 'RunHours', value: 12, unit: 'h',
+          timestampUtc: '2026-12-16T12:00:00Z', retrievedAtUtc: '2026-12-16T12:00:01Z', timestampKind: null,
+          quality: 'Good', outcomeCode: 'EXECUTION_INPUT_READ' },
+        { requirementId: 'input-2', assetId, connectionId: null, quantity: 'RunHours', value: 20, unit: 'h',
           timestampUtc: '2026-12-16T12:00:00Z', retrievedAtUtc: '2026-12-16T12:00:01Z', timestampKind: null,
           quality: 'Good', outcomeCode: 'EXECUTION_INPUT_READ' }],
         engineeringResults: [{ id: 'run-hours', quantity: 'RunHours', value: 12, unit: 'h' },
@@ -159,9 +164,12 @@ describe('configured Shadow execution', () => {
     const summary = screen.getByLabelText('Run summary');
     expect(within(summary).getByRole('link', { name: 'Pump runtime check' })).toBeTruthy();
     expect(within(summary).getByRole('link', { name: 'North Well' })).toBeTruthy();
+    expect(within(summary).getByText('Module Pump runtime · v1.0.0')).toBeTruthy();
+    expect(summary.textContent).not.toMatch(/authoring\./);
     const inputs = screen.getByRole('region', { name: 'Inputs this run read' });
     expect(within(inputs).getByText('Run hours')).toBeTruthy();
-    expect(within(inputs).getByText('North Well')).toBeTruthy();
+    expect(within(inputs).getByText('Daily run hours')).toBeTruthy();
+    expect(within(inputs).getAllByText('North Well')).toHaveLength(2);
     expect(inputs.textContent).not.toMatch(/Input 1|66666666/);
     const result = screen.getByRole('region', { name: 'Result' });
     expect(result.textContent).not.toMatch(/Run hours · Run hours|66666666/);
