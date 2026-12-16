@@ -64,6 +64,11 @@ const active: VerifiedConfiguration = {
   activeRevisionId: revisionId,
   revisions: [{ ...draft.revisions[0], status: 'Active' }],
 };
+/** The resolve-inputs answer: bindings for every readable input, and each input's readiness on each well. */
+const resolution = (readiness: 'Ready' | 'NotReported' | 'Unsupported' = 'Ready', reasonCode: string | null = null) => ({
+  dataBindings: readiness === 'Unsupported' ? [] : draft.revisions[0].dataBindings,
+  inputs: [{ requirementId: 'fillage', assetId, readiness, reasonCode }],
+});
 const response = (value: unknown, status = 200) =>
   new Response(status === 204 ? null : JSON.stringify(value), { status });
 const props = { modules: [module], assets, assetTypes: types, onSaved: vi.fn(), onCancel: vi.fn() };
@@ -78,7 +83,7 @@ async function fill(user: ReturnType<typeof userEvent.setup>) {
   const original = globalThis.fetch;
   vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
     url === '/api/v1/configured-logic/resolve-inputs'
-      ? Promise.resolve(response(draft.revisions[0].dataBindings))
+      ? Promise.resolve(response(resolution()))
       : original(url, init),
   );
   await user.type(screen.getByRole('textbox', { name: 'Configuration name' }), 'Observer');
@@ -328,27 +333,96 @@ describe('Configured logic setup journey', () => {
     expect(await screen.findByRole('alert')).toHaveProperty('textContent', expect.stringContaining('server accepted'));
     expect(props.onSaved).not.toHaveBeenCalled();
   });
-  it('surfaces a specific, non-blocking-free message when the chosen asset fails the well-type compatibility check (P226)', async () => {
+  async function choose(user: ReturnType<typeof userEvent.setup>, chosen: LogicModuleResponse = module) {
+    await user.type(screen.getByRole('textbox', { name: 'Configuration name' }), 'Observer');
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Approved module version' }),
+      JSON.stringify([chosen.moduleId, chosen.version]),
+    );
+    await user.selectOptions(screen.getByRole('listbox', { name: 'Assets for well' }), assetId);
+  }
+  it('names the input and well when a required input is never reported for the well type, and blocks saving (P226, P241)', async () => {
     const user = userEvent.setup();
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) =>
         url === '/api/v1/configured-logic/resolve-inputs'
-          ? response({ code: 'CONFIGURED_LOGIC_INPUT_WELL_TYPE_UNSUPPORTED', detail: 'secret adapter detail' }, 400)
+          ? response(resolution('Unsupported', 'GUIDED_LIVE_WELL_TYPE_UNSUPPORTED'))
           : response(draft),
       ),
     );
     render(<ConfiguredLogicSetupPanel {...props} />);
-    await user.type(screen.getByRole('textbox', { name: 'Configuration name' }), 'Observer');
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: 'Approved module version' }),
-      JSON.stringify(['sample', '1.0.0']),
-    );
-    await user.selectOptions(screen.getByRole('listbox', { name: 'Assets for well' }), assetId);
-    expect(await screen.findByText(/not reported for the well type/)).toBeTruthy();
-    // The server's own text is never reflected; only a stable, client-authored message is shown.
-    expect(screen.queryByText(/secret adapter detail/)).toBeNull();
+    await choose(user);
+    const alert = await screen.findByText(/never reports PumpFillage/);
+    expect(alert.textContent).toContain('Well 101');
     expect(screen.getByRole('button', { name: 'Save draft' })).toHaveProperty('disabled', true);
+  });
+  it('names the input when it cannot be read for any other reason, without reflecting server text', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url === '/api/v1/configured-logic/resolve-inputs'
+          ? response(resolution('Unsupported', 'GUIDED_LIVE_ADAPTER_MISMATCH'))
+          : response(draft),
+      ),
+    );
+    render(<ConfiguredLogicSetupPanel {...props} />);
+    await choose(user);
+    expect(await screen.findByText(/PumpFillage can’t be read from Well 101/)).toBeTruthy();
+    expect(screen.queryByText(/GUIDED_LIVE_ADAPTER_MISMATCH/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Save draft' })).toHaveProperty('disabled', true);
+  });
+  it('accepts an optional input the well never reports, says so by name, and keeps it bound (P241)', async () => {
+    const user = userEvent.setup();
+    const optional = {
+      ...manifest,
+      moduleId: 'optional',
+      dataRequirements: [{ id: 'fillage', assetRole: 'well', quantity: 'MotorAmps', alias: 'Amps', required: false }],
+    };
+    const optionalModule: LogicModuleResponse = {
+      ...module, id: 'optional-module', moduleId: 'optional', manifestJson: JSON.stringify(optional),
+    };
+    const http = vi.fn(async (url: string, init?: RequestInit) =>
+      url === '/api/v1/configured-logic/resolve-inputs'
+        ? response(resolution('NotReported', 'GUIDED_LIVE_WELL_TYPE_UNSUPPORTED'))
+        : response({ ...draft, revisions: [{ ...draft.revisions[0], moduleId: 'optional', moduleManifestJson: optionalModule.manifestJson }] },
+          init?.method === 'POST' ? 201 : 200),
+    );
+    vi.stubGlobal('fetch', http);
+    render(<ConfiguredLogicSetupPanel {...props} modules={[optionalModule]} />);
+    await choose(user, optionalModule);
+    const note = await screen.findByText(/doesn’t report Amps, so runs there will go ahead without it/);
+    expect(note.textContent).toContain('Well 101');
+    expect(screen.queryByText(/never reports|can’t be read from|could not be resolved/)).toBeNull();
+    const save = screen.getByRole('button', { name: 'Save draft' });
+    expect(save).toHaveProperty('disabled', false);
+    await user.click(save);
+    await waitFor(() => expect(props.onSaved).toHaveBeenCalled());
+    const created = http.mock.calls.find(([url, init]) => url === '/api/v1/configured-logic' && init?.method === 'POST');
+    expect(JSON.parse(created?.[1]?.body as string).dataBindings).toEqual([
+      { requirementId: 'fillage', assetId, providerId: 'provider-simulator', providerAssetExternalId: 'WELL-101', providerMappingJson: '{}' },
+    ]);
+  });
+  it('refuses a resolution it does not recognise instead of guessing', async () => {
+    const user = userEvent.setup();
+    for (const bad of [
+      draft.revisions[0].dataBindings,
+      { dataBindings: [], inputs: [{ requirementId: 'fillage', assetId, readiness: 'Maybe', reasonCode: null }] },
+      { dataBindings: [], inputs: [{ requirementId: 'fillage', assetId, readiness: 'Unsupported', reasonCode: 'secret adapter detail' }] },
+      { dataBindings: draft.revisions[0].dataBindings, inputs: [{ requirementId: 'fillage', assetId, readiness: 'Unsupported', reasonCode: 'GUIDED_LIVE_WELL_TYPE_UNSUPPORTED' }] },
+    ]) {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string) => (url === '/api/v1/configured-logic/resolve-inputs' ? response(bad) : response(draft))),
+      );
+      const view = render(<ConfiguredLogicSetupPanel {...props} />);
+      await choose(user);
+      expect(await screen.findByText(/Some inputs could not be resolved/)).toBeTruthy();
+      expect(screen.queryByText(/secret adapter detail/)).toBeNull();
+      expect(screen.getByRole('button', { name: 'Save draft' })).toHaveProperty('disabled', true);
+      view.unmount();
+    }
   });
   it('aborts stale form requests on unmount without publishing a result', async () => {
     const user = userEvent.setup();

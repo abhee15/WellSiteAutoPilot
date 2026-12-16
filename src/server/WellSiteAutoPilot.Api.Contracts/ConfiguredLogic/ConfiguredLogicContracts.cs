@@ -61,6 +61,21 @@ public sealed record ConfiguredLogicDataBindingResponse(
     string ProviderAssetExternalId,
     string ProviderMappingJson);
 
+/// <summary>How one declared input stands on one selected asset. ReasonCode is set unless Readiness is Ready.</summary>
+public sealed record ConfiguredLogicInputCheckResponse(
+    string RequirementId,
+    Guid AssetId,
+    ConfiguredLogicInputReadiness Readiness,
+    string? ReasonCode);
+
+/// <summary>
+/// The input check for an assignment: the data bindings to save, and every input on every selected asset. An
+/// Unsupported input has no binding, so it blocks saving until the module or the asset changes.
+/// </summary>
+public sealed record ResolveConfiguredLogicInputsResponse(
+    IReadOnlyCollection<ConfiguredLogicDataBindingResponse> DataBindings,
+    IReadOnlyCollection<ConfiguredLogicInputCheckResponse> Inputs);
+
 public sealed record ConfiguredLogicScheduleResponse(
     bool Enabled,
     int CadenceSeconds,

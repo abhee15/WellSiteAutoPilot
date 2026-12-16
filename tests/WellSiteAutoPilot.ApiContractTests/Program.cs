@@ -50,6 +50,8 @@ Parity<DomainConfiguredLogicScheduleChangeKind, ContractConfiguredLogicScheduleC
 
 Parity<WellSiteAutoPilot.Application.Connections.AssetOperationEligibilityState,
     WellSiteAutoPilot.Api.Contracts.Connections.AssetOperationEligibilityState>(value => value.ToContract());
+Parity<WellSiteAutoPilot.Application.ConfiguredLogic.ConfiguredLogicInputReadiness,
+    WellSiteAutoPilot.Api.Contracts.ConfiguredLogic.ConfiguredLogicInputReadiness>(value => value.ToContract());
 
 // Pinned literals guard the documented wire values themselves.
 ExpectJson(AccessGrantSubjectKind.Group, "\"Group\"");
@@ -58,6 +60,7 @@ ExpectJson(ExecutionStatus.TimedOut, "\"TimedOut\"");
 ExpectJson(ContractLogicRuntimeKind.DotNet, "\"DotNet\"");
 ExpectJson(ContractExecutionProfile.ScheduledOneShot, "\"ScheduledOneShot\"");
 ExpectJson(ContractLogicModuleTrustStatus.CustomerApproved, "\"CustomerApproved\"");
+ExpectJson(WellSiteAutoPilot.Api.Contracts.ConfiguredLogic.ConfiguredLogicInputReadiness.NotReported, "\"NotReported\"");
 
 // Unknown, malformed, numeric, differently cased, padded, null and non-string
 // values must never deserialize, for every converted enum.
@@ -68,7 +71,8 @@ foreach (var type in new[]
     typeof(ExecutionStatus), typeof(ExecutionTriggerKind), typeof(ContractLogicRuntimeKind),
     typeof(ContractExecutionProfile), typeof(ContractLogicModuleTrustStatus), typeof(RecommendationStatus),
     typeof(RecommendationDecision), typeof(ContractConfiguredLogicRevisionStatus),
-    typeof(ContractPlatformComponentStatus), typeof(ContractConfiguredLogicScheduleChangeKind)
+    typeof(ContractPlatformComponentStatus), typeof(ContractConfiguredLogicScheduleChangeKind),
+    typeof(WellSiteAutoPilot.Api.Contracts.ConfiguredLogic.ConfiguredLogicInputReadiness)
 })
 {
     var first = Enum.GetNames(type)[0];

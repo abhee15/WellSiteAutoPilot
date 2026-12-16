@@ -27,7 +27,9 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         var initial = await ReadContextAsync(subject, assetId, cancellationToken);
         var manifest = artifact.Package.Manifest;
         var rule = await ReadRuleAsync(initial, cancellationToken);
-        if (manifest.DataRequirements.Any(input => UnsupportedReason(manifest, initial, rule, input) is not null))
+        // A threshold module needs every declared input, so any unsupported input blocks it, optional or not.
+        if (manifest.DataRequirements.Any(input => UnsupportedReason(manifest, initial, rule, input) is { } reason &&
+                OptionalInputs.Blocks(input, reason, optionalHonoured: false)))
             throw new WellSiteAutoPilotException("GUIDED_LIVE_INPUT_UNSUPPORTED", FailureKind.Validation,
                 "This connection does not support the draft inputs.");
 
@@ -97,9 +99,11 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
                 continue;
             }
 
+            // An optional input the provider never reports for this well is left out, exactly as a run leaves it out.
             if (UnsupportedReason(manifest, initial, rule, input) is { } reason)
             {
-                failure ??= reason;
+                if (OptionalInputs.Blocks(input, reason, optionalHonoured: true))
+                    failure ??= reason;
                 continue;
             }
 
@@ -121,7 +125,8 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
                     else values[input.Name] = value.Value!.Value;
                 }
             }
-            catch (WellSiteAutoPilotException exception) when (!input.IsRequired && MissingValueCodes.Contains(exception.Code))
+            catch (WellSiteAutoPilotException exception) when (OptionalInputs.MayBeAbsent(input, optionalHonoured: true) &&
+                OptionalInputs.MissingValueCodes.Contains(exception.Code))
             {
                 // An optional input with no value is left out of the run.
             }
@@ -144,12 +149,6 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         return new(result, failure, readings);
     }
 
-    private static readonly HashSet<string> MissingValueCodes = new(StringComparer.Ordinal)
-    {
-        "FORESITE_MEASUREMENT_MISSING", "EXECUTION_INPUT_WELL_TEST_MISSING", "EXECUTION_INPUT_SETPOINT_MISSING",
-        "EXECUTION_INPUT_HISTORY_EMPTY", "CYGNET_POINT_NO_VALUE", "CYGNET_POINT_NOT_FOUND"
-    };
-
     public async Task<IReadOnlyList<GuidedInputCompatibility>> CheckCompatibilityAsync(Guid draftId, int expectedRevision,
         Guid assetId, AccessSubject subject, CancellationToken cancellationToken = default)
     {
@@ -159,6 +158,8 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         var source = await ReadContextAsync(subject, assetId, cancellationToken);
         var matchesAsset = await MatchesAssetAsync(manifest, source, subject, cancellationToken);
         var rule = await ReadRuleAsync(source, cancellationToken);
+        // Only a rules draft can run without an optional input; a threshold draft needs every input it declares.
+        var optionalHonoured = draft.Content.RulesJson is not null;
         Task<IReadOnlyCollection<int>?>? applicableQuantityIds = null;
         var results = new List<GuidedInputCompatibility>(manifest.DataRequirements.Count);
         foreach (var input in manifest.DataRequirements)
@@ -170,14 +171,15 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
             else if (external is not null)
                 results.Add(new(input.Id, input.Quantity, "External", external.ExternalSource));
             else if (UnsupportedReason(manifest, source, rule, input) is { } reason)
-                results.Add(new(input.Id, input.Quantity, "Unsupported", reason));
+                results.Add(new(input.Id, input.Quantity, SupportStatus(input, reason, optionalHonoured), reason));
             // ForeSite's live per-well applicability read may rule a catalogued surveillance quantity out beyond
             // well type alone (device type also matters). Only the name-independent "nothing applicable" case
             // gates here: the provider WellQuantity enum ID-to-name map is unverified, so no specific quantity's
             // ID may be checked yet. See docs/implementation/foresite-native-applicability.md.
             else if (IsForeSiteSurveillanceInput(source, input) && GuidedInputSupport.NoApplicableQuantitiesReported(
                 await (applicableQuantityIds ??= ReadApplicableQuantityIdsAsync(source, cancellationToken))))
-                results.Add(new(input.Id, input.Quantity, "Unsupported", GuidedInputSupport.NoApplicableQuantities));
+                results.Add(new(input.Id, input.Quantity,
+                    SupportStatus(input, GuidedInputSupport.NoApplicableQuantities, optionalHonoured), GuidedInputSupport.NoApplicableQuantities));
             else
             {
                 await RequireCurrentDraftSourceAsync(draftId, expectedRevision, assetId, subject, source, cancellationToken);
@@ -188,6 +190,10 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         await RequireCurrentDraftSourceAsync(draftId, expectedRevision, assetId, subject, source, cancellationToken);
         return results;
     }
+
+    /// <summary>NotReported when a run would simply leave the input out (P241); otherwise the input is Unsupported.</summary>
+    private static string SupportStatus(LogicDataRequirement input, string reason, bool optionalHonoured) =>
+        OptionalInputs.Blocks(input, reason, optionalHonoured) ? "Unsupported" : "NotReported";
 
     private static bool IsForeSiteSurveillanceInput(PreviewSource source, LogicDataRequirement input) =>
         string.Equals(source.Connection.AdapterKey, AdapterReadRules.ForeSiteKey, StringComparison.OrdinalIgnoreCase) &&

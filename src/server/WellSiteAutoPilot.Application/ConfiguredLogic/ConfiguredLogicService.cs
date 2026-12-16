@@ -26,7 +26,14 @@ public sealed class ConfiguredLogicService(
 {
     private static readonly JsonSerializerOptions ManifestSerializerOptions = CreateManifestSerializerOptions();
 
-    public async Task<IReadOnlyCollection<ConfiguredLogicDataBinding>> ResolveInputsAuthorizedAsync(
+    /// <summary>
+    /// Checks every declared input against every selected asset's own connection, before anything is saved: the single
+    /// up-front check of the module's needs against real assets (P222/P226). It reports each input rather than stopping
+    /// at the first problem, so the person sees every input that blocks the assignment, by name, at once. An optional
+    /// input the provider never reports for the asset stays bound and is reported as NotReported (P241): runs leave it
+    /// out, so it must not block. An asset whose source cannot be used at all still fails the whole check.
+    /// </summary>
+    public async Task<ConfiguredLogicInputResolution> ResolveInputsAuthorizedAsync(
         string manifestJson, IReadOnlyCollection<ConfiguredLogicAssetBindingCommand> targets,
         AccessSubject subject, CancellationToken cancellationToken = default)
     {
@@ -39,7 +46,9 @@ public sealed class ConfiguredLogicService(
                 throw new WellSiteAutoPilotException("CONFIGURED_LOGIC_ASSET_NOT_FOUND", FailureKind.NotFound,
                     "The selected asset was not found or is unavailable.");
         var bindings = await ValidateAssetBindingsAsync(manifest, targets, cancellationToken);
+        var optionalHonoured = OptionalInputs.HonouredBy(manifest);
         var resolved = new List<ConfiguredLogicDataBinding>();
+        var checks = new List<ConfiguredLogicInputCheck>();
         foreach (var assetId in bindings.Select(binding => binding.AssetId).Distinct())
         {
             var asset = await assetRepository.GetAuthorizedAsync(subject, assetId, cancellationToken);
@@ -66,19 +75,15 @@ public sealed class ConfiguredLogicService(
                 // The read rule sees only the schema identity, so a scalar declaration must prove its numeric type here.
                 if (reason is null && !GuidedInputSupport.ScalarDeclarationIsNumeric(input))
                     reason = GuidedInputSupport.ValueTypeUnsupported;
-                if (reason is not null)
-                    throw new WellSiteAutoPilotException(
-                        reason == GuidedInputSupport.WellTypeUnsupported
-                            ? "CONFIGURED_LOGIC_INPUT_WELL_TYPE_UNSUPPORTED"
-                            : "CONFIGURED_LOGIC_INPUT_UNSUPPORTED",
-                        FailureKind.Validation,
-                        reason == GuidedInputSupport.WellTypeUnsupported
-                            ? $"Input '{input.Id}' for asset '{assetId}' is not reported by '{connection.AdapterKey}' for well type '{wellType}'."
-                            : $"Input '{input.Id}' for asset '{assetId}' is not supported by adapter '{connection.AdapterKey}'.");
-                resolved.Add(new(input.Id, assetId, connection.AdapterKey, source.ExternalId, "{}"));
+                var readiness = reason is null ? ConfiguredLogicInputReadiness.Ready
+                    : OptionalInputs.Blocks(input, reason, optionalHonoured) ? ConfiguredLogicInputReadiness.Unsupported
+                    : ConfiguredLogicInputReadiness.NotReported;
+                checks.Add(new(input.Id, assetId, readiness, reason));
+                if (readiness != ConfiguredLogicInputReadiness.Unsupported)
+                    resolved.Add(new(input.Id, assetId, connection.AdapterKey, source.ExternalId, "{}"));
             }
         }
-        return resolved;
+        return new(resolved, checks);
     }
 
     public async Task<ConfiguredLogicDefinition> CreateAsync(

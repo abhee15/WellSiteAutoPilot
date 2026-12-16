@@ -253,6 +253,7 @@ jobs:
               RecommendationDecision = "Approved,Rejected"
               ConfiguredLogicRevisionStatus = "Draft,Validated,Active,Superseded"
               PlatformComponentStatus = "Unknown,Healthy,Degraded,Unavailable"
+              ConfiguredLogicInputReadiness = "Ready,NotReported,Unsupported"
             }
             foreach ($name in $closedValues.Keys) {
               $schema = $openApi.components.schemas.$name
@@ -283,6 +284,7 @@ jobs:
               "ConfiguredLogicRevisionResponse.mode" = "ExecutionMode"
               "ConfiguredLogicRevisionResponse.status" = "ConfiguredLogicRevisionStatus"
               "PlatformComponentResponse.status" = "PlatformComponentStatus"
+              "ConfiguredLogicInputCheckResponse.readiness" = "ConfiguredLogicInputReadiness"
             }
             foreach ($field in $closedFields.Keys) {
               $owner, $property = $field -split "\."

@@ -48,7 +48,11 @@ const compatibilityLabels = {
   Rejected: 'guided.assetInputRejected',
   Unavailable: 'guided.assetInputUnavailable',
   External: 'guided.assetInputExternal',
+  NotReported: 'guided.assetInputNotReported',
 } as const;
+
+/** A run can go ahead with these: the input is read, supplied elsewhere, or optional and never reported here (P241). */
+const runnableStatuses = new Set(['Satisfied', 'External', 'NotReported']);
 
 /** Previews a saved draft's rules on a well's live readings and inspects what the provider can supply. Read-only. */
 export function GuidedLivePreview({
@@ -353,7 +357,7 @@ export function GuidedLivePreview({
         <Notice>
           <p>
             {t(
-              compatibility.inputs.every((input) => input.status === 'Satisfied' || input.status === 'External')
+              compatibility.inputs.every((input) => runnableStatuses.has(input.status))
                 ? 'guided.assetCompatible'
                 : 'guided.assetCompatibilityIncomplete',
             )}

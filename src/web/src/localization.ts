@@ -127,8 +127,14 @@ export const englishMessages = {
   'assignment.wells': 'wells',
   'assignment.mappingError':
     'Some inputs could not be resolved. Check that the selected wells have an enabled source connection and that the module supports their data.',
-  'assignment.mappingWellTypeError':
-    'At least one reading or setpoint this module declares is not reported for the well type of a selected well. Review the module’s declared inputs against this asset, or choose a different well.',
+  'assignment.inputNeverReported':
+    '{asset} never reports {input}, and this logic can’t run without it. Choose a different well or a module that doesn’t need {input}.',
+  'assignment.inputUnsupported':
+    '{input} can’t be read from {asset} through its connection. Choose a different well or a module that matches its data.',
+  'assignment.inputProblemsMore': '{count} more {count|input|inputs} can’t be read on the selected wells.',
+  'assignment.optionalNotReported': '{asset} doesn’t report {input}, so runs there will go ahead without it.',
+  'assignment.optionalNotReportedMore':
+    '{count} more optional {count|input isn’t|inputs aren’t} reported on the selected wells and will be left out there.',
   'assignment.resolving': 'Checking data sources…',
   'assignment.dataSources': 'Data sources (read-only)',
   'assignment.derived': 'Input mappings are derived from the selected wells and checked again when you save.',
@@ -1986,6 +1992,7 @@ export const englishMessages = {
   'guided.assetInputRejected': 'Reading did not meet requirements',
   'guided.assetInputUnavailable': 'Could not verify reading',
   'guided.assetInputExternal': 'External source, not read from this asset',
+  'guided.assetInputNotReported': 'Not reported for this asset; optional, so the rules run without it',
   'guided.assetInputStale':
     '(reading is {age} old; the module accepts {limit}. To accept it, allow at least {seconds} seconds.)',
   'guided.recheckAsset': 'Check again',
