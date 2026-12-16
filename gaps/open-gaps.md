@@ -1,6 +1,6 @@
 # Open gaps
 
-**Open now: 36** (High 9, Medium 22, Low 5). Last updated 2026-12-16.
+**Open now: 37** (High 9, Medium 22, Low 6). Last updated 2026-12-16.
 
 ## How this list works
 
@@ -68,6 +68,7 @@ Found 2026-12-09 against the running Trunk instance (ForeSite - USDCFSEAPPTS004,
 | 34 | P243 | M | Live 2026-12-16: the Shadow run details cannot name anything. The Shadow panel does not pass configurations or assets to the run detail, so Logic shows `authoring.<guid>` and the asset a short id; inputs read "Input 1" although the quantity is in the run output; result rows repeat the same label twice ("Run hours · Run hours"). Web-only fix. |
 | 35 | P244 | M | Live 2026-12-16: the Tests sample panel cannot exercise state rules. The server already accepts `PreviousState` and an expected state on a scenario (`GuidedRulesCases.cs`), but `AuthoringTests.tsx` only displays `previousState` for an existing scenario; the sample form has no field to enter it, so rules using `previous()` and `hasPrevious()` (for example FillageDropping) can only be tested live. Wanted: a "Previous run left" field per declared state and an "Expected state after run" field, carried into Keep as scenario. |
 | 36 | P245 | L | Live 2026-12-16: creating a new version of an approved module shows "You already have a module called X. You can still create this one, but the two will be hard to tell apart." under the module name (`AuthoringFlow.tsx` ~line 573), although a new version intentionally keeps its name. The notice should only show for a new module with a taken name. |
+| 37 | P246 | L | Live 2026-12-16: a rule with an empty "When" is flagged, but weakly. The Rules tab shows a warning icon, the rule shows "Needs more detail" and "No condition yet", and Save is disabled with "To save, fix what is marked in rules.", but the When field itself has no "(required)" label or inline message (Reason and Outcome code do), so the author has to work out which field is missing. Wanted: mark When as required and show a message on the field. |
 
 ## Completed
 
