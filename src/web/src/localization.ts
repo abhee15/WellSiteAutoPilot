@@ -128,9 +128,9 @@ export const englishMessages = {
   'assignment.mappingError':
     'Some inputs could not be resolved. Check that the selected wells have an enabled source connection and that the module supports their data.',
   'assignment.mappingErrorSource':
-    'At least one selected well has no enabled source connection, or its connection does not match the adapter this module requires. Review the well’s connection.',
+    'A selected well has no enabled source connection, or its connection does not match this module’s adapter.',
   'assignment.mappingErrorUnsupported':
-    'At least one reading or setpoint this module declares is not supported by a selected well’s connection. Review the module’s declared inputs against this asset, or choose a different well.',
+    'A selected well’s connection does not support a reading or setpoint this module declares. Choose another well.',
   'assignment.mappingWellTypeError':
     'At least one reading or setpoint this module declares is not reported for the well type of a selected well. Review the module’s declared inputs against this asset, or choose a different well.',
   'assignment.emptyViewError': 'The selected view has no wells. Add wells to the view, or choose a different view.',
@@ -393,7 +393,8 @@ export const englishMessages = {
   'shadow.uncertain':
     'The request outcome could not be verified. Keep this key and recover the same request; do not start a second run.',
   'shadow.newRun': 'Prepare another shadow run',
-  'shadow.fanOutStarted': 'Started {count} runs, one for each well in the view. Run history shows every well’s result.',
+  'shadow.fanOutStarted':
+    'Started {count} {count|run|runs}, one for each well in the view. Run history shows every well’s result.',
   'shadow.observations': 'Inputs this run read',
   'shadow.source': 'Source',
   'setup.heading': 'Configure logic',
@@ -897,9 +898,9 @@ export const englishMessages = {
   'setup.assetRoleFanOutHint': 'Assigning a view to this role runs the module once for each well in the view.',
   'setup.individualAssets': 'Choose individual assets',
   'setup.viewSnapshot':
-    'View revision {revision} · {count} selected wells. Each run follows the view\u2019s current membership: a well added or removed later is picked up the next time this configuration runs, once re-saved to resolve its data.',
+    'View revision {revision} · {count} selected wells. Runs follow the view. Save again to include new wells.',
   'setup.viewFanOutCapWarning':
-    'This view currently has {count} wells, above the {cap}-well review threshold for one configuration. Each run still covers every member; double-check this is the intended scope before saving.',
+    'This view has {count} {count|well|wells}, above the {cap}-well review limit. Check the scope before saving.',
   'setup.refreshView': 'Review latest view selection',
   'setup.viewUnavailable': 'The complete view selection could not be loaded. Review it again before saving.',
   'setup.viewTargets': 'Targets come from the complete saved view. Choose individual assets to change them manually.',

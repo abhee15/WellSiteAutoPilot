@@ -161,7 +161,7 @@ describe('Revision settings summary', () => {
     await workspace();
     const summary = await screen.findByLabelText('Settings used by this revision');
     expect(summary.textContent).toContain('View revision 7 · 1 selected wells');
-    expect(summary.textContent).toContain('Each run follows the view’s current membership');
+    expect(summary.textContent).toContain('Runs follow the view. Save again to include new wells.');
   });
   it('shows nothing when a revision has no settings', async () => {
     vi.stubGlobal(
