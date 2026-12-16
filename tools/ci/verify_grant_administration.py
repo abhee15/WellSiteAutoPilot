@@ -1,4 +1,5 @@
 """Verify the live paired-grant HTTP boundary against the CI Server/PostgreSQL."""
+import concurrent.futures
 import json
 import hashlib
 import io
@@ -248,6 +249,39 @@ assert approved_guided["packageSha256"] == second_receipt["packageSha256"] and a
 assert request("POST", second_review_url + "/approve", body=approve_guided)["packageSha256"] == second_receipt["packageSha256"]
 assert request("GET", queue_url, OTHER) == []
 assert request("GET", second_review_url, OTHER)["status"] == "Approved"
+
+# Approval and request-changes are competing review decisions. Start both against a fresh PostgreSQL-backed
+# submission; the serializable boundary must allow exactly one winner and return a conflict for the other.
+race_manifest = dict(guided_manifest, moduleId="ci.guided-race-" + uuid.uuid4().hex,
+    displayName="Concurrent guided review")
+race_content = dict(guided_content, manifestJson=json.dumps(race_manifest))
+race_draft = request("POST", "/guided-module-drafts", OPERATOR, race_content)
+race_url = "/guided-module-drafts/" + race_draft["id"]
+race_receipt = request("POST", race_url + "/submit", OPERATOR,
+    {"expectedRevision":1,"readings":[62,70,None]})
+race_review_url = race_url + "/submissions/1"
+race_approve = {"packageSha256":race_receipt["packageSha256"],"reason":"Concurrent approval"}
+race_change = {"reason":"Concurrent change request"}
+
+def competing_review(action):
+    try:
+        action()
+        return 200
+    except AssertionError as error:
+        if "got 409" not in str(error):
+            raise
+        return 409
+
+with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+    futures = [
+        pool.submit(competing_review, lambda: request("POST", race_review_url + "/approve", body=race_approve)),
+        pool.submit(competing_review, lambda: request("POST", race_review_url + "/request-changes", OTHER, race_change)),
+    ]
+    race_statuses = sorted(future.result() for future in futures)
+assert race_statuses == [200, 409], race_statuses
+race_decision = request("GET", race_review_url, OTHER)
+assert race_decision["status"] in ("Approved", "ChangesRequested"), race_decision
+assert request("GET", queue_url, OTHER) == []
 retire(other["userId"], review_grant)
 request("GET", queue_url, OTHER, expected=403)
 request("GET", review_url, OTHER, expected=403)
