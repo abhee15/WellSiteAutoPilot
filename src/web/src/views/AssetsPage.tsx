@@ -22,7 +22,7 @@ import { AssetTypeDetail } from './AssetTypeDetail';
 import { AssetTree } from './AssetTree';
 import { descendantsOf } from './assetHierarchy';
 import { AssetInventoryControls } from './AssetInventoryControls';
-import { DEFAULT_ASSET_INVENTORY_CRITERIA, filterAssetInventory } from './assetInventory';
+import { DEFAULT_ASSET_INVENTORY_CRITERIA, STANDALONE_CONNECTION, filterAssetInventory, matchesConnection } from './assetInventory';
 import type { AssetInventoryCriteria } from './assetInventory';
 import { assetAncestors } from './assetPage';
 import { SNAPSHOT_ASSET_LIMIT, fetchOwners } from './assetBrowseApi';
@@ -146,8 +146,15 @@ export function AssetsPage({
     () => filterAssetInventory(assets, typeNames, criteria),
     [assets, typeNames, criteria],
   );
+  // Narrowing to one connection keeps the tree; every other filter turns the list into results.
   const filtering = (Object.keys(DEFAULT_ASSET_INVENTORY_CRITERIA) as (keyof AssetInventoryCriteria)[])
-    .some(key => criteria[key] !== DEFAULT_ASSET_INVENTORY_CRITERIA[key]);
+    .some(key => key !== 'connection' && criteria[key] !== DEFAULT_ASSET_INVENTORY_CRITERIA[key]);
+  const connectionOptions = useMemo(
+    () => owners.map(owner => ({ id: owner.connectionId ?? STANDALONE_CONNECTION, name: ownerLabel(owner) })),
+    [owners]);
+  const shownOwners = useMemo(
+    () => owners.filter(owner => matchesConnection(criteria.connection, owner.connectionId)),
+    [owners, criteria.connection]);
   const canAdd = !!userId && !!capabilities
     && (capabilities.canCreateRoot === true || capabilities.canCreateUnderAuthorizedParents === true);
   const canManageTypes = permissions.includes('asset-types.manage');
@@ -165,7 +172,10 @@ export function AssetsPage({
   const selectType = (id: string | null) => setDetail(id ? TYPE_PREFIX + id : TYPES_TAB);
   // Stable between renders, so the tree's rows are not redrawn just because the page was.
   const select = useCallback((id: string | null) => { setDetail(id); setAdding(false); }, [setDetail, setAdding]);
-  const treeAssets = useMemo(() => focusId ? descendantsOf(assets, focusId) : assets, [assets, focusId]);
+  const treeAssets = useMemo(
+    () => (focusId ? descendantsOf(assets, focusId) : assets).filter(asset =>
+      matchesConnection(criteria.connection, (asset as { ownerConnectionId?: string | null }).ownerConnectionId)),
+    [assets, focusId, criteria.connection]);
   const showTypeAssets = (typeName: string) => {
     setCriteria({ ...DEFAULT_ASSET_INVENTORY_CRITERIA, search: typeName });
     setDetail(null);
@@ -308,6 +318,7 @@ export function AssetsPage({
                 matchingCount={visibleAssets.length}
                 totalCount={assets.length}
                 searchOnly={lazy || Boolean(activeView)}
+                connections={activeView ? [] : connectionOptions}
               />
               {activeView ? null : focus ? (
                 <p className="split-focus">
@@ -334,14 +345,14 @@ export function AssetsPage({
                 ) : lazy ? (
                   criteria.search.trim()
                     ? <AssetSearchResults query={criteria.search.trim()} selectedId={selectedId}
-                      typeNames={typeNames} onSelect={select} owners={owners} />
-                    : <AssetBrowser key={focusId ?? 'all'} rootId={focusId} selectedId={selectedId} refreshKey={refreshKey} onSelect={select}
+                      typeNames={typeNames} onSelect={select} owners={owners} connection={criteria.connection} />
+                    : <AssetBrowser key={focusId ?? 'all'} connection={criteria.connection} rootId={focusId} selectedId={selectedId} refreshKey={refreshKey} onSelect={select}
                       selectedOwnerId={context.asset ? context.asset.ownerConnectionId ?? null : undefined}
                       canOpenConnection={canOpenConnection} typeNames={typeNames}
                       ancestorIds={context.ancestors.map(item => item.id ?? '')} />
                 ) : !filtering ? (
                   <AssetTree assets={treeAssets} selectedId={selectedId} onSelect={select}
-                    owners={owners} canOpenConnection={canOpenConnection} typeNames={typeNames} />
+                    owners={shownOwners} canOpenConnection={canOpenConnection} typeNames={typeNames} />
                 ) : visibleAssets.length === 0 ? (
                   <p className="split-note">{t('assets.noMatches')}</p>
                 ) : (

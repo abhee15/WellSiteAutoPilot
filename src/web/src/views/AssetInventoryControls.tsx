@@ -19,6 +19,8 @@ type Props = {
   totalCount: number;
   /** A very large inventory is searched on the server, so only the search box is offered. */
   searchOnly?: boolean;
+  /** Offered only when more than one connection (or standalone assets) exist. */
+  connections?: readonly { id: string; name: string }[];
 
 };
 
@@ -31,7 +33,7 @@ function newViewId(): string {
     ? crypto.randomUUID() : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
 }
 export function AssetInventoryControls({
-  userId, criteria, onChange, matchingCount, totalCount, searchOnly = false,
+  userId, criteria, onChange, matchingCount, totalCount, searchOnly = false, connections = [],
 }: Props) {
   const [views, setViews] = useState<SavedAssetView[]>(
     () => loadSavedAssetViews(userId, browserStorage()),
@@ -90,6 +92,9 @@ export function AssetInventoryControls({
       onRemove: () => modify({ ...criteria, activity: D.activity }) },
     criteria.hierarchy !== D.hierarchy && { id: 'hierarchy', label: t(criteria.hierarchy === 'roots' ? 'assets.roots' : 'assets.children'),
       onRemove: () => modify({ ...criteria, hierarchy: D.hierarchy }) },
+    criteria.connection !== D.connection && { id: 'connection',
+      label: connections.find(connection => connection.id === criteria.connection)?.name ?? t('assetOwner.unknown'),
+      onRemove: () => modify({ ...criteria, connection: D.connection }) },
   ].filter((chip): chip is FilterChip => chip !== false);
   const isFiltered = criteria.search !== D.search || chips.length > 0 || criteria.sort !== D.sort;
   return (
@@ -98,6 +103,11 @@ export function AssetInventoryControls({
         onChange: search => modify({ ...criteria, search }) }}
       chips={chips} isFiltered={isFiltered} onClear={() => modify({ ...D })}
       note={matchingCount !== totalCount || totalCount >= SNAPSHOT_ASSET_LIMIT ? t('assets.count', { shown: matchingCount, total: totalCount }) : undefined}>
+        {connections.length > 1 && <FilterSelect label={t('assets.connection')} value={criteria.connection}
+            onChange={event => modify({ ...criteria, connection: event.target.value })}>
+            <option value="">{t('assets.allConnections')}</option>
+            {connections.map(connection => <option key={connection.id} value={connection.id}>{connection.name}</option>)}
+          </FilterSelect>}
         {!searchOnly && <>
       <FilterSelect label={t('assets.activity')} value={criteria.activity}
             onChange={event => modify({

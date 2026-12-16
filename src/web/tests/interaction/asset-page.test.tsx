@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { App } from '../../src/App';
 import { AssetDetail } from '../../src/views/AssetDetail';
 
@@ -180,4 +180,33 @@ it('an asset owned by a connection names the connection once and does not repeat
     onSelect={() => undefined} onClose={() => undefined} owner={{ connectionId: userId, name: 'ForeSite Production' }} />);
   expect(await screen.findByText(/Owned by connection/)).toBeTruthy();
   expect(screen.queryByText(/Located under|Top-level/)).toBeNull();
+});
+
+it('filters the asset tree by connection when more than one connection owns assets', async () => {
+  window.location.hash = '#assets';
+  const c1 = 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1';
+  const c2 = 'cccccccc-cccc-4ccc-8ccc-ccccccccccc2';
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url === '/api/v1/security/me') return response({ userId, identityName: 'FIELD\\link', isActive: true, roles: [], permissions: ['assets.read'], assetScopeIds: [] });
+    if (url.includes('capabilities')) return response({ canCreateRoot: false, canCreateUnderAuthorizedParents: false });
+    if (url.includes('/asset-types')) return response([{ id: typeId, key: 'well', displayName: 'Well', schemaVersion: 1, isActive: true }]);
+    if (url.includes('/assets/owners')) return response([
+      { connectionId: c1, connectionName: 'North field', assetCount: 1 },
+      { connectionId: c2, connectionName: 'South field', assetCount: 1 },
+    ]);
+    if (url.includes('/assets?')) return response([
+      { id: parentId, assetTypeId: typeId, name: 'Alpha', isActive: true, ownerConnectionId: c1 },
+      { id: assetId, assetTypeId: typeId, name: 'Beta', isActive: true, ownerConnectionId: c2 },
+    ]);
+    return response([]);
+  }));
+  render(<App />);
+  const tree = await screen.findByRole('navigation', { name: 'Asset hierarchy' });
+  expect(within(tree).getByText('Alpha')).toBeTruthy();
+  expect(within(tree).getByText('Beta')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+  fireEvent.change(screen.getByLabelText('Connection'), { target: { value: c1 } });
+  const filtered = await screen.findByRole('navigation', { name: 'Asset hierarchy' });
+  expect(within(filtered).getByText('Alpha')).toBeTruthy();
+  expect(within(filtered).queryByText('Beta')).toBeNull();
 });
