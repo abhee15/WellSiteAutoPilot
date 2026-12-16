@@ -9,10 +9,6 @@
   margin: 0;
 }
 
-.scheduler-authority-intro {
-  max-inline-size: var(--layout-readable);
-}
-
 .scheduler-authority-facts {
   display: grid;
   gap: var(--space-8);

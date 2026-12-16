@@ -29,7 +29,7 @@ export function LogicCatalogControls({
         onChange: search => onChange({ ...criteria, search }) }}
       chips={chips} isFiltered={criteria.search !== D.search || chips.length > 0 || criteria.sort !== D.sort}
       onClear={() => onChange({ ...D })}
-      note={t('logicCatalog.count', { shown: matchingCount, total: totalCount })}>
+      note={matchingCount !== totalCount ? t('logicCatalog.count', { shown: matchingCount, total: totalCount }) : undefined}>
         <FilterSelect label={t('logicCatalog.eligibility')} value={criteria.eligibility}
             onChange={event => onChange({
               ...criteria,

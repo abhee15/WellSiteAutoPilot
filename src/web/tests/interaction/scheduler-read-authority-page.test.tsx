@@ -69,7 +69,7 @@ describe('Scheduler read authority page', () => {
     render(<SchedulerReadAuthorityPage />);
     await ready();
     expect(screen.getByText('Mode').nextElementSibling?.textContent).toBe('Gateway (default)');
-    expect(screen.getByText(/runs scheduled live reads under the Integration Gateway account/)).toBeTruthy();
+    expect(screen.getByText(/Scheduled live reads run under the Integration Gateway account/)).toBeTruthy();
     expect(screen.queryByText(/No service principal is set/)).toBeNull();
   });
 
