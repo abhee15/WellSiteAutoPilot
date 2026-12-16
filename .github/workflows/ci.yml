@@ -326,9 +326,24 @@ jobs:
         working-directory: src/web
         run: npm run test:ui
 
-      - name: Test frontend interactions
+      - name: Test frontend interactions, with coverage that may not fall
         working-directory: src/web
-        run: npm run test:interaction
+        run: npm run test:coverage
+
+      - name: Show frontend coverage in the run summary
+        if: always()
+        working-directory: src/web
+        run: |
+          if [ -f coverage/coverage-summary.json ]; then
+            python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          total = json.load(open('coverage/coverage-summary.json'))['total']
+          print('### Frontend coverage (interaction suite)')
+          print('| lines | statements | functions | branches |')
+          print('|---|---|---|---|')
+          print('| ' + ' | '.join(str(round(total[k]['pct'], 1)) + '%' for k in ('lines', 'statements', 'functions', 'branches')) + ' |')
+          PY
+          fi
 
       - name: Build frontend
         working-directory: src/web
