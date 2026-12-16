@@ -7,4 +7,8 @@
     <ProjectReference Include="../../src/modules/WellSiteAutoPilot.ModuleSdk/WellSiteAutoPilot.ModuleSdk.csproj" />
     <ProjectReference Include="../../src/workers/WellSiteAutoPilot.Worker.DotNet/WellSiteAutoPilot.Worker.DotNet.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Shared with the web app's tests, so both sides judge names the same way. -->
+    <None Include="../fixtures/logic-names.json" Link="logic-names.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
