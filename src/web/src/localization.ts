@@ -1879,6 +1879,12 @@ export const englishMessages = {
   'flow.removeInput': 'Remove input',
   'flow.noInputsOffered': 'This provider offers no readings.',
   'flow.save': 'Save',
+  'flow.revert': 'Revert to saved',
+  'flow.revertTitle': 'Revert to the saved draft?',
+  'flow.revertBody':
+    'Every change since the last save is thrown away, on every part of the module. This cannot be undone.',
+  'flow.revertNo': 'Keep editing',
+  'flow.revertYes': 'Revert',
   'flow.saveNeedAttention': 'To save, fix what is marked in {parts}.',
   'flow.outlineNeedsAttention': 'Needs attention',
   'flow.saved': 'Saved.',

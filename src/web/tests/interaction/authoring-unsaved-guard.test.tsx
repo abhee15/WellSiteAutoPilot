@@ -5,6 +5,7 @@ import { ModuleAuthoringWorkspace } from '../../src/views/GuidedAuthoringPage';
 import { addCurrentInput, blankContractManifest } from '../../src/views/contractManifest';
 import { emptyRules, serializeRules } from '../../src/views/rulesModel';
 import {
+  editGuidedModuleDraft,
   getGuidedModuleAuthoringGuidance,
   getGuidedModuleDraft,
   listAdapterOperations,
@@ -18,6 +19,7 @@ import {
 } from '../../src/api/generated/v1/sdk.gen';
 
 vi.mock('../../src/api/generated/v1/sdk.gen', () => ({
+  editGuidedModuleDraft: vi.fn(),
   getGuidedModuleAuthoringGuidance: vi.fn(),
   getGuidedModuleDraft: vi.fn(),
   listAdapterOperations: vi.fn(),
@@ -48,10 +50,13 @@ const savedDraft = {
   sourceHints: [{ inputId, externalSource: 'scada' }],
   rulesJson: serializeRules({
     ...emptyRules,
-    parameters: [{ name: 'limit', defaultValue: 100 }],
-    calculations: [{ name: 'doubled', expression: 'casing_pressure * 2' }],
-    rules: [{ id: 'r1', when: 'casing_pressure > limit', reason: 'High', outcomeCode: 'HIGH' }],
-  } as never),
+    // A draft that can be saved as it is: every part complete.
+    parameters: [{ id: 'limit', unit: null, default: 100, minimum: null, maximum: null, assignable: false }],
+    calculations: [{ id: 'doubled', expression: 'casing_pressure * 2', unit: null }],
+    rules: [
+      { id: 'r1', when: 'casing_pressure > limit', reason: 'High', outcomeCode: 'HIGH', title: null, recommend: null },
+    ],
+  }),
   scenariosJson: JSON.stringify([
     { name: 'High casing', values: [{ name: 'casing_pressure', value: 200 }], settings: [], expectedOutcome: 'HIGH' },
   ]),
@@ -83,7 +88,9 @@ function renderPage() {
 
 /** Opens `hash` from the module list, as a person does, so Back has somewhere to go. */
 async function openAt(hash: string) {
-  window.history.replaceState(null, '', '/#authoring');
+  // Moved to by a hash change, as a link or a typed address does, so the entry is one the app has seen.
+  window.location.hash = '#authoring';
+  await settle();
   renderPage();
   await settle();
   window.location.hash = hash;
@@ -137,6 +144,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  // The Workflow or Editor choice is remembered in the browser; each test starts from the default.
+  localStorage.clear();
   window.history.replaceState(null, '', '/');
 });
 
@@ -221,9 +230,9 @@ describe.each(moves)('leaving by %s', (_, move) => {
 
 it('keeps asking when the person stays and then tries another way out', async () => {
   await edits[1][1]();
-  // Back is left out: Stay puts the address back on the entry the link added, so the next Back only returns to the
-  // same address and nothing happens (known, separate from P221; each move above is checked from a fresh page).
-  for (const [how, move] of moves) if (how !== 'Back') await expectMoveAsks(move);
+  for (const [, move] of moves) await expectMoveAsks(move);
+  // And once more, so a move after a Stay on Back is checked too.
+  for (const [, move] of moves) await expectMoveAsks(move);
 });
 
 describe('an existing draft', () => {
@@ -266,4 +275,107 @@ it('asks when the only edit is Editor text the rules cannot read yet', async () 
   await settle();
   expect(asked()).toBeTruthy();
   expect(window.location.hash).toBe('#authoring/draft:dg');
+});
+
+describe('Revert to saved', () => {
+  const revertButton = () => screen.queryByRole('button', { name: 'Revert to saved' });
+  async function revert() {
+    fireEvent.click(revertButton()!);
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: 'Revert' }));
+    await settle();
+  }
+  async function expectLeavesWithoutAsking() {
+    fireEvent.click(screen.getByRole('link', { name: 'All modules' }));
+    await settle();
+    expect(asked()).toBeNull();
+    expect(window.location.hash).toBe('#authoring');
+  }
+
+  it.each(edits.slice(1))('puts back %s, and the page is clean again', async (_, edit) => {
+    await edit();
+    await settle();
+    await revert();
+    expect(revertButton()).toBeNull();
+    await expectLeavesWithoutAsking();
+  });
+
+  it('shows the saved values again on every part of the module', async () => {
+    await openAt('#authoring/draft:dg');
+    tab(/^Tests/);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove scenario' }));
+    tab(/^Inputs/);
+    fireEvent.click(screen.getByRole('radio', { name: 'Optional' }));
+    fireEvent.change(screen.getByLabelText('Module name'), { target: { value: 'Renamed' } });
+    await settle();
+    await revert();
+    expect((screen.getByLabelText('Module name') as HTMLInputElement).value).toBe('Guarded');
+    expect((screen.getByRole('radio', { name: 'Required' }) as HTMLInputElement).checked).toBe(true);
+    tab(/^Tests/);
+    expect(screen.getByRole('button', { name: 'Remove scenario' })).toBeTruthy();
+  });
+
+  it('is offered only while something differs from the saved draft', async () => {
+    await openAt('#authoring/draft:dg');
+    expect(revertButton()).toBeNull();
+    fireEvent.change(screen.getByLabelText('Module name'), { target: { value: 'Renamed' } });
+    expect(revertButton()).toBeTruthy();
+    // Typing the saved name back makes the draft the same as the saved one, so nothing is left to revert or lose.
+    fireEvent.change(screen.getByLabelText('Module name'), { target: { value: 'Guarded' } });
+    expect(revertButton()).toBeNull();
+    await expectLeavesWithoutAsking();
+  });
+
+  it('is not offered for a module that was never saved', async () => {
+    await openNewModule();
+    tab(/^Rules/);
+    addNamed('Add rule', 'blank_rule');
+    await settle();
+    expect(revertButton()).toBeNull();
+  });
+
+  it('keeps the edits when the person chooses Keep editing', async () => {
+    await openAt('#authoring/draft:dg');
+    fireEvent.change(screen.getByLabelText('Module name'), { target: { value: 'Renamed' } });
+    fireEvent.click(revertButton()!);
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+    await settle();
+    expect((screen.getByLabelText('Module name') as HTMLInputElement).value).toBe('Renamed');
+    await expectMoveAsks(moves[0][1]);
+  });
+
+  it('puts back Editor text the rules cannot read yet', async () => {
+    await openAt('#authoring/draft:dg');
+    fireEvent.click(screen.getByRole('tab', { name: 'Editor' }));
+    const content = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>('.cm-content');
+      expect(found).toBeTruthy();
+      return found!;
+    });
+    const { EditorView } = await import('@codemirror/view');
+    act(() => EditorView.findFromDOM(content)!.dispatch({ changes: { from: 0, insert: '{ broken' } }));
+    await settle();
+    await revert();
+    const reopened = document.querySelector<HTMLElement>('.cm-content')!;
+    expect(reopened.textContent).not.toContain('{ broken');
+    expect(reopened.textContent).toContain('r1');
+    await expectLeavesWithoutAsking();
+  });
+
+  it('counts edits made while a save is under way as unsaved', async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    vi.mocked(editGuidedModuleDraft).mockReturnValue(new Promise((resolve) => (finish = resolve)) as never);
+    await openAt('#authoring/draft:dg');
+    fireEvent.change(screen.getByLabelText('Module name'), { target: { value: 'Renamed' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.change(screen.getByLabelText('Module name'), { target: { value: 'Renamed again' } });
+    await act(async () => finish({ data: { ...savedDraft, revision: 4 } }));
+    await settle();
+    expect(revertButton()).toBeTruthy();
+    await revert();
+    // The saved draft is now the one the save sent.
+    expect((screen.getByLabelText('Module name') as HTMLInputElement).value).toBe('Renamed');
+    await expectLeavesWithoutAsking();
+  });
 });

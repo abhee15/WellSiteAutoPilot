@@ -42,7 +42,6 @@
   "live/LiveUpdates.tsx",
   "live/changeSignal.ts",
   "main.tsx",
-  "navigationGuard.ts",
   "routing.ts",
   "security/directoryGroup.ts",
   "security/identifiers.ts",
