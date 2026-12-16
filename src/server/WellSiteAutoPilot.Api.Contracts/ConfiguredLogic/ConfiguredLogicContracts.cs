@@ -134,6 +134,7 @@ public sealed record ConfiguredLogicActivityResponse(Guid? ActiveRevisionId, Dat
 /// AddedSinceLastRunAssetIds/RemovedSinceLastRunAssetIds compare the View's current membership against the
 /// wells actually covered by the most recent run batch (only set when the active revision is View-bound and
 /// at least one run has happened); both are empty when nothing has changed or there is no prior run to diff.
+/// Both lists only name wells the caller may read; a well the caller cannot see is counted, never named.
 /// </summary>
 public sealed record ConfiguredLogicFanOutSummaryResponse(
     int MemberCount, int HealthyCount, int FailedCount, int PendingCount,

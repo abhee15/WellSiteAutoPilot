@@ -393,6 +393,7 @@ export const englishMessages = {
   'shadow.uncertain':
     'The request outcome could not be verified. Keep this key and recover the same request; do not start a second run.',
   'shadow.newRun': 'Prepare another shadow run',
+  'shadow.fanOutStarted': 'Started {count} runs, one for each well in the view. Run history shows every well’s result.',
   'shadow.observations': 'Inputs this run read',
   'shadow.source': 'Source',
   'setup.heading': 'Configure logic',

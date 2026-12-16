@@ -84,6 +84,9 @@ public sealed partial class ExecutionRepository
 
             if (freshCommands.Count > 0)
             {
+                // Fail closed for the whole click: the grant fence covers every well this click would start, so one
+                // well the caller may not run refuses the request rather than quietly running a subset. Skipping
+                // such wells would be a separate, deliberate change to the paired-grant model.
                 var freshTargets = freshCommands.SelectMany(item => item.Command.Assets.Select(asset => asset.AssetId)).Distinct().Order().ToArray();
                 await configurations.ValidateManualRequestDependenciesAsync(definition, revision, subject, freshTargets, cancellationToken);
                 foreach (var (command, executionId) in freshCommands)

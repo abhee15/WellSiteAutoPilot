@@ -95,8 +95,16 @@ internal static class AssetDetailReadChecks
         var configurationPage2 = await history.ListHistoryAuthorizedAsync(subject, null, target[0].Id, configurationPage1[^1].Id, 2, default);
         if (!configurationPage1.Concat(configurationPage2).Select(item => item.Id).SequenceEqual(unpaged.Select(item => item.Id)))
             throw new InvalidOperationException("Configuration-wide cursor paging changed pinned scope ordering.");
+        // A View fan-out summary reads each well's latest readable run in one pass and only names readable wells:
+        // the hidden well's only run also spans an unreadable Asset, so it is neither named nor counted.
+        var coverage = await history.GetCoverageAuthorizedAsync(subject, target[0].Id, [assetA, assetB, hiddenAsset], default);
+        if (!coverage.VisibleMemberAssetIds.SetEquals([assetA, assetB]) ||
+            coverage.LatestByAsset.Count != 2 || coverage.LatestByAsset.ContainsKey(hiddenAsset) ||
+            coverage.LatestByAsset[assetA].Id != page1[0].Id || coverage.LatestByAsset[assetB].Id != runs[3])
+            throw new InvalidOperationException("Fan-out coverage disclosed an unreadable well or picked the wrong latest run.");
         await db.RolePermissions.Where(item => item.RoleId == role && item.Permission == WellSitePermissions.ExecutionsRead).ExecuteDeleteAsync();
         if ((await history.ListHistoryAuthorizedAsync(subject, null, target[0].Id, null, 25, default)).Count != 0 ||
+            (await history.GetCoverageAuthorizedAsync(subject, target[0].Id, [assetA, assetB], default)).LatestByAsset.Count != 0 ||
             (await reader.ListLogicAuthorizedAsync(subject, assetA, 0, 5, default)).Count != 5)
             throw new InvalidOperationException("Configuration read must not substitute for execution read authority.");
         await db.AccessGrants.Where(item => item.Id == grant).ExecuteUpdateAsync(set => set.SetProperty(item => item.IsActive, false));

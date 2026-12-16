@@ -2666,12 +2666,13 @@ static async Task<ConfiguredLogicFanOutSummaryResponse?> GetFanOutSummaryAsync(
     }
     if (members.Count <= 1) return null;
 
+    // A fixed number of scoped queries regardless of the View's size, instead of one history read per well.
+    var coverage = await history.GetCoverageAuthorizedAsync(access.Subject, item.Id, members, cancellationToken);
     int healthy = 0, failed = 0, pending = 0;
     foreach (var assetId in members)
     {
         // A well the caller cannot see never reveals its outcome here; it simply never leaves Pending.
-        var results = await history.ListHistoryAuthorizedAsync(access.Subject, assetId, item.Id, null, 1, cancellationToken);
-        var latest = results.Count > 0 ? results[0] : null;
+        coverage.LatestByAsset.TryGetValue(assetId, out var latest);
         switch (latest?.Status)
         {
             case WellSiteAutoPilot.Domain.Executions.ExecutionStatus.Completed: healthy++; break;
@@ -2683,24 +2684,22 @@ static async Task<ConfiguredLogicFanOutSummaryResponse?> GetFanOutSummaryAsync(
     }
 
     IReadOnlyList<Guid>? added = null, removed = null;
-    if (active.View is not null)
+    if (active.View is not null && coverage.LatestByAsset.Count > 0)
     {
         // The most recent run batch is identified by its timestamp, not a stored batch id: every well's
         // execution within a single click or scheduler tick is requested within milliseconds of each other,
         // so a short tolerance window around the single latest RequestedAtUtc reliably recovers the whole
-        // batch without needing a new persisted column.
-        var recent = await history.ListHistoryAuthorizedAsync(access.Subject, null, item.Id, null, 200, cancellationToken);
-        if (recent.Count > 0)
-        {
-            var latestAtUtc = recent.Max(execution => execution.RequestedAtUtc);
-            var lastRunMembers = recent
-                .Where(execution => latestAtUtc - execution.RequestedAtUtc <= TimeSpan.FromMinutes(10) && execution.AssetId is not null)
-                .Select(execution => execution.AssetId!.Value)
-                .Distinct()
-                .ToArray();
-            added = members.Except(lastRunMembers).ToArray();
-            removed = lastRunMembers.Except(members).ToArray();
-        }
+        // batch without needing a new persisted column. Each well's latest run is read directly, so a large
+        // View's batch is never cut short by a page limit.
+        var latestAtUtc = coverage.LatestByAsset.Values.Max(execution => execution.RequestedAtUtc);
+        var lastRunMembers = coverage.LatestByAsset
+            .Where(entry => latestAtUtc - entry.Value.RequestedAtUtc <= TimeSpan.FromMinutes(10))
+            .Select(entry => entry.Key)
+            .ToHashSet();
+        var currentMembers = members.ToHashSet();
+        // Only wells the caller may read are ever named. A removed well comes from a run the caller can already read.
+        added = members.Where(id => coverage.VisibleMemberAssetIds.Contains(id) && !lastRunMembers.Contains(id)).ToArray();
+        removed = lastRunMembers.Where(id => !currentMembers.Contains(id)).Order().ToArray();
     }
 
     return new ConfiguredLogicFanOutSummaryResponse(members.Count, healthy, failed, pending, added, removed);

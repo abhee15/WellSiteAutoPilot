@@ -102,6 +102,16 @@ internal static class ConfiguredExecutionSnapshotFanOutChecks
         if (compositionCommands.Count != 1 || compositionCommands.Single().Assets.Count != 2)
             throw new InvalidOperationException("A composition module's roles must still run together in one command.");
 
+        // A fanned-out manual click gets one execution id per well, stable on replay, and none of them can collide
+        // with the single-asset id of the same request (even for a View holding one member).
+        var userId = Guid.NewGuid();
+        var requestId = Guid.NewGuid();
+        var perWell = wells.Select(id => ManualShadowRequestService.DeriveExecutionId(userId, requestId, id)).ToArray();
+        if (perWell.Distinct().Count() != wells.Length ||
+            perWell.Contains(ManualShadowRequestService.DeriveExecutionId(userId, requestId)) ||
+            !perWell.SequenceEqual(wells.Select(id => ManualShadowRequestService.DeriveExecutionId(userId, requestId, id))))
+            throw new InvalidOperationException("Per-well manual execution ids must be distinct, replay-stable and separate from the single-asset id.");
+
         Console.WriteLine("ConfiguredExecutionSnapshot fans a one-well module out to every live View member, drops removed/unresolved members, and keeps composition modules combined.");
     }
 }
