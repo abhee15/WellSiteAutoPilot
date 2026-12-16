@@ -65,7 +65,7 @@ describe('"Active alarms" as a Source choice (gap4-alarm-ui)', () => {
     expect(first.dataRequirements[0]).toMatchObject({ quantity: 'ActiveAlarmCount', canonicalUnit: 'count' });
 
     fireEvent.change(await screen.findByLabelText('Source'), { target: { value: 'alarm' } });
-    fireEvent.change(screen.getByLabelText('Alarm type id (optional)'), { target: { value: '3' } });
+    fireEvent.change(screen.getByLabelText(/^Alarm type id/), { target: { value: '3' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     const second = JSON.parse(onEdit.mock.calls[1][0] as string) as { dataRequirements: Record<string, unknown>[] };
     expect(second.dataRequirements[0]).toMatchObject({ quantity: 'ActiveAlarmCount:3', canonicalUnit: 'count' });

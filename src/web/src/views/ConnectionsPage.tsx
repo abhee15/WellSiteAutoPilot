@@ -3,7 +3,7 @@ import { AdaptersPanel } from './AdaptersPanel';
 import './connections.css';
 import { ConnectionInventory } from './ConnectionInventory';
 import { ActionButton } from '../components/ActionButton';
-import { ConfirmPanel, FormActions, SelectField, TextField } from '../components/FormFields';
+import { ConfirmPanel, FormActions, RequiredKey, SelectField, TextField } from '../components/FormFields';
 import { HelpText } from '../components/HelpText';
 import { Notice } from '../components/Notice';
 import { PanelHeader } from '../components/common';
@@ -229,7 +229,8 @@ function ConnectionForm({ connection, adapters, canManage, onSaved, onGone }: {
   const status = connection ? connectionStatus(connection) : null;
   return (
     <form className="connection-form" onSubmit={event => { event.preventDefault(); void save(); }}>
-      <TextField label={t('connections.name')} value={draft.name} maxLength={100} disabled={disabled}
+      <RequiredKey />
+      <TextField label={t('connections.name')} required value={draft.name} maxLength={100} disabled={disabled}
         onChange={event => setDraft(current => ({ ...current, name: event.target.value }))} />
       {connection === null ? (
         <SelectField label={t('connections.system')} value={adapterKey} disabled={disabled}
@@ -246,13 +247,13 @@ function ConnectionForm({ connection, adapters, canManage, onSaved, onGone }: {
       )}
       {adapter && <p className="connection-help">{adapter.description}</p>}
       {adapter?.fields.map(field => {
-        const label = field.required ? t('connections.requiredLabel', { label: field.label }) : field.label;
+        const { label } = field;
         const value = draft.settings[field.key] ?? '';
         const id = `connection-setting-${field.key}`;
         const locked = sourceLocked && field.required;
         const lockedReason = locked ? 'connection-source-locked' : undefined;
         return field.kind === 'YesNo' ? (
-          <SelectField key={field.key} id={id} label={label} helper={field.helpText} value={value} disabled={disabled || locked}
+          <SelectField key={field.key} id={id} label={label} required={field.required} optional={!field.required} helper={field.helpText} value={value} disabled={disabled || locked}
             aria-describedby={lockedReason} onChange={event => setValue(field.key, event.target.value)}>
             <option value="">{t('connections.notSet')}</option>
             <option value="yes">{t('connections.yes')}</option>
@@ -260,7 +261,7 @@ function ConnectionForm({ connection, adapters, canManage, onSaved, onGone }: {
           </SelectField>
         ) : (
           <Fragment key={field.key}>
-            <TextField id={id} label={label} helper={field.helpText}
+            <TextField id={id} label={label} required={field.required} optional={!field.required} helper={field.helpText}
               inputMode={field.kind === 'WholeNumber' ? 'numeric' : field.kind === 'Url' ? 'url' : 'text'}
               list={suggestions[field.key]?.length ? id + '-known' : undefined}
               value={value} maxLength={field.maxLength} disabled={disabled} readOnly={locked} aria-describedby={lockedReason}

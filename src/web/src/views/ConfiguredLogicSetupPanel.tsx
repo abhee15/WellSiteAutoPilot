@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { ActionButton } from '../components/ActionButton';
-import { FormActions, SelectField, TextAreaField, TextField } from '../components/FormFields';
+import { FormActions, RequiredKey, SelectField, TextAreaField, TextField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
 import type { FormEvent } from 'react';
 import type {
@@ -505,6 +505,7 @@ export function ConfiguredLogicSetupPanel({
           if ((event.target as HTMLElement).id !== MODULE_FIELD_ID) setEdited(true);
         }}
       >
+        <RequiredKey />
         <fieldset disabled={busy || blocked}>
           <Section title={t('setupStep.logic')} hint={t('setupStep.logicHint')}>
             <SelectField
@@ -735,7 +736,7 @@ export function ConfiguredLogicSetupPanel({
                   </label>
                 )}
                 {(bindings[r.role]?.length ?? 0) > 0 && (
-                  <CollapsibleSection title={t('assignment.overrides')}>
+                  <CollapsibleSection title={t('assignment.overrides')} meta={t('form.optional')}>
                     {(bindings[r.role] ?? []).slice(0, detailLimit).map((id) => (
                       <ParameterOverridesEditor
                         key={moduleKey + JSON.stringify([r.role, id])}
