@@ -22,7 +22,7 @@ export const englishMessages = {
   'adapterReference.selected': 'Selected capability',
   'adapterReference.back': 'Back to capabilities',
   'adapterReference.capability': 'Capability',
-  'adapterReference.select': 'Select a capability to explore its APIs, contracts and examples.',
+  'adapterReference.select': 'Select a capability.',
   'adapterReference.details': 'Capability details',
   'adapterReference.overview': 'Overview',
   'adapterReference.api': 'API and examples',
@@ -735,7 +735,7 @@ export const englishMessages = {
   'assetTypes.noteInvalid': 'The note must be at most 200 characters.',
   'assetTypes.actionUncertain': 'The change could not be confirmed. Refresh and check the type before retrying.',
   'assetTypes.keyHidden': 'A hidden asset type already uses that key. Show hidden types and restore it instead.',
-  'assets.pickOne': 'Choose an asset to see where it sits and what runs on it.',
+  'assets.pickOne': 'Select an asset.',
   'assets.results': 'Matching assets',
   'assets.resultsCapped':
     'Showing the first {shown} of {total} {total|match|matches}. Narrow the search to see the rest.',
@@ -758,7 +758,6 @@ export const englishMessages = {
   'assets.deleted': 'Asset view deleted.',
   'assets.localNote': 'Saved views are browser-local preferences for the signed-in user.',
   'assets.createTitle': 'Create asset',
-  'assets.createHelp': 'Create an asset using an approved type and authorized parent.',
   'assets.createUnavailable': 'Asset creation access is unavailable for this session.',
   'assets.createNoTypes': 'No active asset types are available.',
   'assets.createNoScope': 'You do not have an authorized parent or permission to create a root asset.',
@@ -780,8 +779,6 @@ export const englishMessages = {
   'assets.createField.maximum': 'This is above the allowed maximum.',
   'assets.createField.length': 'This is shorter or longer than allowed.',
   'assets.createSchemaInfo': 'View selected asset type schema',
-  'assets.createValidationNote':
-    'The server validates attributes against the selected asset type. No write occurs before Create asset.',
   'assets.createNameInvalid': 'Enter an asset name up to 256 characters.',
   'assets.createAttributesInvalid': 'Enter a valid JSON object for asset attributes.',
   'assets.createDenied': 'You do not have permission to create this asset. Refresh your access.',
@@ -1144,7 +1141,6 @@ export const englishMessages = {
     'The kill switch state could not be confirmed. Treat commands as possibly enabled and try again.',
   'killSwitch.invalidResponse': 'The server answered in an unexpected way. The kill switch state is not confirmed.',
   'schedules.heading': 'Schedules',
-  'schedules.intro': 'Schedules for active logic. Select a logic to review its schedule and controls.',
   'schedules.logic': 'Logic',
   'schedules.frequency': 'Frequency',
   'schedules.nextRun': 'Next run',
@@ -1250,8 +1246,7 @@ export const englishMessages = {
   'control.execute.untilConfirmed': 'Nothing is sent until you confirm.',
   'control.execute.notice':
     "Executing sends the approved command through the control gate. The gate checks the kill switch, the configuration's autonomy policy, value bounds and rate limit again, and may refuse it. Only the simulator can be commanded in this build; no real equipment receives anything.",
-  'control.execute.pageNotice':
-    'Approval records a decision only. Executing an approved recommendation is a separate, explicit step.',
+  'control.execute.pageNotice': 'Approving records a decision. Executing it is a separate, explicit step.',
   'control.execute.confirmation': 'I understand this sends the approved command through the control gate.',
   'control.execute.submit': 'Execute command',
   'control.execute.submitting': 'Sending the command through the control gate…',
@@ -2137,19 +2132,13 @@ export const englishMessages = {
   'access.denied': 'Administrator access is required to manage users.',
   'schedulerAuthority.tab': 'Scheduler',
   'schedulerAuthority.heading': 'Scheduler read authority',
-  'schedulerAuthority.intro':
-    'Scheduled runs read live provider data under the Integration Gateway account by default. The service ' +
-    'principal below only takes effect when the deployment is explicitly configured for ServicePrincipal mode.',
   'schedulerAuthority.refresh': 'Reload scheduler read authority',
   'schedulerAuthority.loading': 'Loading scheduler read authority…',
   'schedulerAuthority.currentModeLabel': 'Mode',
   'schedulerAuthority.modeGateway': 'Gateway (default)',
   'schedulerAuthority.modeServicePrincipal': 'ServicePrincipal (opt-in)',
   'schedulerAuthority.modeGatewayNote':
-    'This deployment runs scheduled live reads under the Integration Gateway account. The per-asset grant check ' +
-    'is skipped; every structural check (configuration, source binding, connection, read-plan expiry) still ' +
-    'applies. The service principal picker below has no effect until the deployment is switched to ' +
-    'ServicePrincipal mode.',
+    'Scheduled live reads run under the Integration Gateway account, which skips the per-asset grant check. Every other check still applies. The picker below has no effect until the deployment uses ServicePrincipal mode.',
   'schedulerAuthority.currentSourceLabel': 'Source',
   'schedulerAuthority.currentPrincipalLabel': 'Service principal',
   'schedulerAuthority.sourceUnset': 'Not configured',

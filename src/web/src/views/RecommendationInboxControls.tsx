@@ -2,7 +2,7 @@ import { FilterToolbar, FilterSelect } from '../components/FilterToolbar';
 import { MultiSelect } from '../components/MultiSelect';
 import { t } from '../localization';
 import type { MessageKey } from '../localization';
-import { DEFAULT_RECOMMENDATION_INBOX_CRITERIA, RECOMMENDATION_INBOX_FILTERS } from './recommendationInbox';
+import { DEFAULT_RECOMMENDATION_INBOX_CRITERIA, RECOMMENDATION_INBOX_FILTERS, RECOMMENDATION_INBOX_LIMIT } from './recommendationInbox';
 import type { RecommendationInboxCriteria, RecommendationInboxFilter } from './recommendationInbox';
 
 const filterLabels: Record<RecommendationInboxFilter, MessageKey> = {
@@ -32,7 +32,7 @@ export function RecommendationInboxControls({
       search={{ value: criteria.search, label: t('inbox.search'), placeholder: t('inbox.searchPlaceholder'),
         onChange: search => onChange({ ...criteria, search }) }}
       chips={chips} isFiltered={!isDefault} onClear={() => onChange(DEFAULT_RECOMMENDATION_INBOX_CRITERIA)}
-      note={t('inbox.count', { shown: matchingCount, total: loadedCount })}>
+      note={matchingCount !== loadedCount || loadedCount >= RECOMMENDATION_INBOX_LIMIT ? t('inbox.count', { shown: matchingCount, total: loadedCount }) : undefined}>
       <MultiSelect
         label={t('inbox.filter')}
         allLabel={t('inbox.all')}

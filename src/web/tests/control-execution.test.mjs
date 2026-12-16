@@ -175,7 +175,7 @@ test('the page tells those who can execute that approval and execution are separ
   const executing = renderToStaticMarkup(createElement(page.RecommendationsPage, {
     userId: 'operator', permissions: ['recommendations.decide', 'control.manage'],
   }));
-  assert.match(executing, /Executing an approved recommendation is a separate, explicit step/);
+  assert.match(executing, /Executing it is a separate, explicit step/);
   const decidingOnly = renderToStaticMarkup(createElement(page.RecommendationsPage, {
     userId: 'operator', permissions: ['recommendations.decide'],
   }));

@@ -6,6 +6,7 @@ import { Notice } from '../components/Notice';
 import { useState } from 'react';
 import { t } from '../localization';
 import { DEFAULT_ASSET_INVENTORY_CRITERIA } from './assetInventory';
+import { SNAPSHOT_ASSET_LIMIT } from './assetBrowseApi';
 import { MAX_SAVED_ASSET_VIEWS, loadSavedAssetViews, persistSavedAssetViews } from './assetSavedViews';
 import type { SavedAssetView } from './assetSavedViews';
 import type { AssetInventoryCriteria } from './assetInventory';
@@ -96,7 +97,7 @@ export function AssetInventoryControls({
       search={{ value: criteria.search, label: t('assets.search'), placeholder: t('assets.searchPlaceholder'),
         onChange: search => modify({ ...criteria, search }) }}
       chips={chips} isFiltered={isFiltered} onClear={() => modify({ ...D })}
-      note={t('assets.count', { shown: matchingCount, total: totalCount })}>
+      note={matchingCount !== totalCount || totalCount >= SNAPSHOT_ASSET_LIMIT ? t('assets.count', { shown: matchingCount, total: totalCount }) : undefined}>
         {!searchOnly && <>
       <FilterSelect label={t('assets.activity')} value={criteria.activity}
             onChange={event => modify({

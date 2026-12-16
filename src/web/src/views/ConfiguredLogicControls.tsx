@@ -28,7 +28,7 @@ export function ConfiguredLogicControls({
         onChange: search => onChange({ ...criteria, search }) }}
       chips={chips} isFiltered={criteria.search !== D.search || chips.length > 0 || criteria.sort !== D.sort}
       onClear={() => onChange({ ...D })}
-      note={t('configured.count', { shown: matchingCount, total: totalCount })}>
+      note={matchingCount !== totalCount ? t('configured.count', { shown: matchingCount, total: totalCount }) : undefined}>
         <FilterSelect label={t('configured.lifecycle')} value={criteria.lifecycle}
             onChange={event => onChange({
               ...criteria,

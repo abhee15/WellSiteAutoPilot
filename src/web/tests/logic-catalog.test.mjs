@@ -70,7 +70,7 @@ test('the toolbar is one search box plus a Filters button, with the other filter
   assert.equal(html.match(/type="search"/g)?.length, 1);
   assert.match(html, /aria-expanded="false"/);
   assert.match(html, /class="filter-toolbar-panel[^"]*" hidden=""/);
-  assert.match(html, /Showing 3 of 3 loaded versions/);
+  assert.doesNotMatch(html, /Showing 3 of 3/);
 });
 
 test('groups stable module identities, orders numeric versions and does not alter authorization or filters', () => {

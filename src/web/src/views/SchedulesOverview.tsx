@@ -49,7 +49,6 @@ export function SchedulesOverview({ configuredLogic, assets, owners = [], execut
     <div className="split-panes">
       <section className="panel split-browse" aria-label={t('logic.tabSchedules')}>
         <PanelHeader title={t('schedules.heading')} count={overview.rows.length} />
-        <p className="split-note">{t('schedules.intro')}</p>
         <DataTable label={t('schedules.heading')} stack="wide" className="schedules-table">
             <thead>
               <tr>
