@@ -51,13 +51,7 @@ import type { StatusTone } from '../components/Status';
 import { modeLabel } from '../words';
 import { formatDetailTimestamp } from './executionDetail';
 import { relativeTime } from './auditPresentation';
-import {
-  assetIdentityLabel,
-  assetShortLabel,
-  describeRunContext,
-  executionAssetLabel,
-  summarizeAssetLabels,
-} from './runContext';
+import { assetIdentityLabel, assetShortLabel, describeRunContext, summarizeAssetLabels } from './runContext';
 import { useAssetIdentityDirectory } from './useAssetIdentityDirectory';
 import { useModuleName } from '../components/moduleNames';
 
@@ -352,8 +346,17 @@ export function OverviewPage({
       directory.owners.find((owner) => owner.connectionId === connectionId)?.name;
     return name ? { id: connectionId, name } : null;
   };
+  // A scheduled run covers a set of assets and records none itself, so fall back to the first asset it is set up for.
+  const runAssetOf = (run: ExecutionResponse) =>
+    run.assetId ?? describeRunContext(run, configuredLogic, directory.assets).assetIds[0];
+  // Inside a connection group the connection is the heading, so rows carry the asset name alone.
+  const shortRunAssets = (run: ExecutionResponse, context: ReturnType<typeof describeRunContext>) =>
+    run.assetExternalId ??
+    (context.assetIds.length > 0
+      ? summarizeAssetLabels(context.assetIds.map((id) => assetShortLabel(id, directory.assets, directory.owners)))
+      : '—');
   const decisionGroups = groupByConnection(proposalsShown, ({ latest }) => connectionOfAsset(latest.assetId));
-  const failureGroups = groupByConnection(failuresShown, ({ latest }) => connectionOfAsset(latest.assetId));
+  const failureGroups = groupByConnection(failuresShown, ({ latest }) => connectionOfAsset(runAssetOf(latest)));
   const unhealthy = systemHealth?.unhealthyCount;
   const coverage = logicCoverage(configuredLogic);
   const health = connectionHealth(connections ?? []);
@@ -475,7 +478,7 @@ export function OverviewPage({
                       {group.items.map(({ latest, count }) => (
                         <AttentionRow
                           key={latest.id}
-                          asset={assetIdentityLabel(latest.assetId, directory.assets, directory.owners)}
+                          asset={assetShortLabel(latest.assetId, directory.assets, directory.owners)}
                           what={recommendationProposal(latest)}
                           notes={[
                             configuredLogic.find((logic) => logic.id === latest.configuredLogicId)?.name ??
@@ -546,7 +549,7 @@ export function OverviewPage({
                       return (
                         <AttentionRow
                           key={run.executionId}
-                          asset={executionAssetLabel(run, context)}
+                          asset={shortRunAssets(run, context)}
                           what={<Status value={run.status} />}
                           notes={[
                             context.logicName ?? moduleName(run.moduleId),

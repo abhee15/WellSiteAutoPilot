@@ -6,6 +6,7 @@ import { Notice } from '../components/Notice';
 import { useEffect, useState } from 'react';
 import { MultiSelect } from '../components/MultiSelect';
 import { t } from '../localization';
+import { SNAPSHOT_EXECUTION_LIMIT } from './workspaceSnapshot';
 import type { MessageKey } from '../localization';
 import type { OperationsViewCriteria, SavedOperationsView } from './operationsViews';
 import {
@@ -166,7 +167,7 @@ export function OperationsViewControls({
       </div>}
       chips={chips} isFiltered={!sameCriteria(criteria, DEFAULT_OPERATIONS_VIEW)}
       onClear={() => changeCriteria({ ...DEFAULT_OPERATIONS_VIEW })}
-      note={<>{t('views.count', { shown: matchingCount, total: recentCount })}</>}>
+      note={matchingCount !== recentCount || recentCount >= SNAPSHOT_EXECUTION_LIMIT ? t('views.count', { shown: matchingCount, total: recentCount }) : undefined}>
       <MultiSelect
         label={t('views.status')}
         allLabel={t('views.all')}

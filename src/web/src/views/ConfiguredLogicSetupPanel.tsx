@@ -782,7 +782,7 @@ export function ConfiguredLogicSetupPanel({
                     </label>
                   )}
                   {(bindings[r.role]?.length ?? 0) > 0 && (
-                    <CollapsibleSection title={t('assignment.overrides')}>
+                    <CollapsibleSection title={t('assignment.overrides')} meta={t('form.optional')}>
                       {(bindings[r.role] ?? []).slice(0, detailLimit).map((id) => (
                         <ParameterOverridesEditor
                           key={moduleKey + JSON.stringify([r.role, id])}

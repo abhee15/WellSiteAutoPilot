@@ -44,7 +44,7 @@ describe('reading list in the inputs editor', () => {
     const source = await screen.findByLabelText('Source');
     await screen.findByRole('option', { name: 'Current values' });
     fireEvent.change(source, { target: { value: 'current' } });
-    expect(await screen.findByText(/A reading you have already added is not listed again/)).toBeTruthy();
+    expect(await screen.findByText(/Added readings are not listed again/)).toBeTruthy();
     expect(screen.getByLabelText(/^Reading/).getAttribute('aria-describedby')).toBeTruthy();
   });
 });

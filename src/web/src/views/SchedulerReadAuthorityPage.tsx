@@ -160,7 +160,6 @@ export function SchedulerReadAuthorityPage() {
         }
       />
       <div className="scheduler-authority">
-        <p className="access-note scheduler-authority-intro">{t('schedulerAuthority.intro')}</p>
         {error && <Notice tone="error">{errorLabel(error)}</Notice>}
         {notice && <Notice>{notice}</Notice>}
         {loading ? (

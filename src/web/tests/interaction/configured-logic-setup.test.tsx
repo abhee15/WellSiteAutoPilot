@@ -204,7 +204,7 @@ describe('Module settings form', () => {
     expect(screen.getByText('This is above the allowed maximum.')).toBeTruthy();
     await user.clear(screen.getByRole('textbox', { name: 'Target fillage (%)' }));
     await user.type(screen.getByRole('textbox', { name: 'Target fillage (%)' }), '75');
-    await user.selectOptions(screen.getByRole('combobox', { name: /^Mode \(optional\)$/ }), 'Trim');
+    await user.selectOptions(screen.getByRole('combobox', { name: /^Mode Optional$/ }), 'Trim');
     await user.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(http).toHaveBeenCalled());
     expect(JSON.parse(http.mock.calls[0][1]?.body as string).parametersJson).toBe('{"targetFillage":75,"mode":"Trim"}');
@@ -421,7 +421,7 @@ describe('Configured logic setup journey', () => {
   it('names Recommendation mode and its approval step before activation', async () => {
     const { user } = await reviewActivation('Recommendation');
     expect(screen.getByRole('heading', { name: 'Activate revision 1 in recommendation mode?' })).toBeTruthy();
-    expect(screen.getByText(/must approve a proposal before anything is sent/)).toBeTruthy();
+    expect(screen.getByText(/approves it before anything reaches the equipment/)).toBeTruthy();
     expect(screen.queryByText(/shadow mode/)).toBeNull();
     expect(screen.queryByRole('checkbox')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Activate reviewed revision' }));
@@ -432,7 +432,7 @@ describe('Configured logic setup journey', () => {
   it('requires an explicit acknowledgment before activating an Autonomous revision', async () => {
     const { user, http } = await reviewActivation('Autonomous');
     expect(screen.getByRole('heading', { name: 'Activate revision 1 in autonomous mode?' })).toBeTruthy();
-    expect(screen.getByText(/without a person deciding/)).toBeTruthy();
+    expect(screen.getByText(/without approval/)).toBeTruthy();
     const activate = screen.getByRole('button', { name: 'Activate reviewed revision' });
     expect(activate).toHaveProperty('disabled', true);
     await user.click(activate);
@@ -545,7 +545,7 @@ describe('Configured logic setup journey', () => {
     expect(screen.getByLabelText(/^Start date/)).toHaveProperty('type', 'date');
     expect(screen.getByLabelText(/^Start time/)).toHaveProperty('type', 'time');
     expect(screen.queryByRole('textbox', { name: /timestamp.*UTC/i })).toBeNull();
-    await user.click(screen.getByRole('checkbox', { name: 'Set an end date (optional)' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Set an end date Optional' }));
     expect(screen.getByLabelText(/^End date/)).toHaveProperty('type', 'date');
   });
   it('clears the draft and selected configuration when the same user loses scope in the real App', async () => {
@@ -749,14 +749,14 @@ describe('Setup guidance', () => {
     const user = userEvent.setup();
     render(<ConfiguredLogicSetupPanel {...props} />);
     expect(screen.getByText('Choose the logic first to see which assets it needs.')).toBeTruthy();
-    expect(screen.queryByText(/Start in shadow to watch results/)).toBeNull();
+    expect(screen.queryByText(/Start in shadow, move to recommendation/)).toBeNull();
     await user.selectOptions(
       screen.getByRole('combobox', { name: 'Approved module version' }),
       JSON.stringify(['sample', '1.0.0']),
     );
     expect(screen.queryByText('Choose the logic first to see which assets it needs.')).toBeNull();
     await user.selectOptions(screen.getByRole('combobox', { name: 'Run mode' }), 'Recommendation');
-    expect(screen.getByText(/Start in shadow to watch results/)).toBeTruthy();
+    expect(screen.getByText(/Start in shadow, move to recommendation/)).toBeTruthy();
   });
 });
 describe('Asset overlap warning', () => {
@@ -781,7 +781,7 @@ describe('Asset overlap warning', () => {
     expect(screen.queryByText(/already runs this module/)).toBeNull();
     await user.selectOptions(screen.getByRole('combobox', { name: 'Run mode' }), 'Recommendation');
     expect(screen.getByText(/"Fillage guard" already runs this module/)).toBeTruthy();
-    expect(screen.getByText(/Activating it in recommendation or autonomous mode will be blocked/)).toBeTruthy();
+    expect(screen.getByText(/Recommendation or autonomous activation stays blocked/)).toBeTruthy();
   });
   it('does not warn about its own configuration, a Shadow owner, or an unrelated Asset', async () => {
     const user = userEvent.setup();

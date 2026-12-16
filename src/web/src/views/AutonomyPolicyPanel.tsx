@@ -235,7 +235,7 @@ export function AutonomyPolicyPanel({ configuredLogicId, canManage, disabled = f
                 aria-label={t('autonomyPolicy.row', { row: index + 1 })}>
                 <TextField label={t('autonomyPolicy.command')} value={limit.command} maxLength={POLICY_COMMAND_MAX}
                   onChange={event => editLimit(index, { command: event.target.value })} />
-                <TextField label={t('autonomyPolicy.unit')} value={limit.unit} maxLength={POLICY_UNIT_MAX}
+                <TextField label={t('autonomyPolicy.unit')} optional value={limit.unit} maxLength={POLICY_UNIT_MAX}
                   onChange={event => editLimit(index, { unit: event.target.value })} />
                 <TextField label={t('autonomyPolicy.minimum')} inputMode="decimal" value={limit.minimumValue}
                   onChange={event => editLimit(index, { minimumValue: event.target.value })} />

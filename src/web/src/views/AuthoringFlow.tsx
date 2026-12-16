@@ -20,7 +20,7 @@ import type {
   GuidedSourceHintRequest,
 } from '../api/generated/v1/types.gen';
 import { ActionButton, ActionLink } from '../components/ActionButton';
-import { CheckboxField, NumberField, SelectField, TextField } from '../components/FormFields';
+import { NumberField, RadioGroup, SelectField, TextField } from '../components/FormFields';
 import { PanelLoading } from '../components/LoadingIndicator';
 import { HelpText } from '../components/HelpText';
 import { Notice } from '../components/Notice';
@@ -154,6 +154,7 @@ function SetpointFields({
       />
       <NumberField
         label={t('flow.setpointOrdinal')}
+        optional
         helper={t('flow.setpointOrdinalHelp')}
         min={0}
         step={1}
@@ -931,10 +932,12 @@ export function InputsEditor({
         <ul className="authoring-flow-inputs">
           {inputs.map((input) => {
             const id = text(input.id);
+            // Inputs come from the module's own provider unless added from an external source; only those say so.
+            const externalSource = hints.find((hint) => hint.inputId === id)?.externalSource ?? '';
             return (
               <li key={id} className="authoring-flow-input">
                 <CardHead
-                  tag={t('flow.tagWellData')}
+                  tag={externalSource ? t('flow.tagExternal') : t('flow.tagWellData')}
                   name={inputName(input)}
                   meta={[
                     input.requiredCapability === historyCapability
@@ -978,17 +981,20 @@ export function InputsEditor({
                       )
                     }
                   />
-                  <CheckboxField
-                    label={t('flow.inputOptional')}
-                    helper={t('flow.inputOptionalHelp', { name: inputName(input) })}
-                    checked={inputIsOptional(input)}
-                    onChange={(event) => onEdit(setInputOptional(manifest, id, event.target.checked))}
+                  <RadioGroup
+                    label={t('flow.inputRequirement')}
+                    name={`requirement-${id}`}
+                    value={inputIsOptional(input) ? 'optional' : 'required'}
+                    options={[
+                      { value: 'required', label: t('flow.inputRequired') },
+                      { value: 'optional', label: t('flow.inputOptional') },
+                    ]}
+                    onChange={(value) => onEdit(setInputOptional(manifest, id, value === 'optional'))}
                   />
-                  {externalSources.length > 0 && (
+                  {externalSource && (
                     <SelectField
                       label={t('flow.inputReadFrom')}
-                      helper={t('flow.inputReadFromHelp')}
-                      value={hints.find((hint) => hint.inputId === id)?.externalSource ?? ''}
+                      value={externalSource}
                       onChange={(event) => {
                         const value = event.target.value;
                         onHint(id, value ? { inputId: id, externalSource: value } : null);
@@ -1041,6 +1047,7 @@ export function InputsEditor({
             (sourceKind === 'current' || sourceKind === 'daily' || sourceKind === 'history') && (
               <SelectField
                 label={t('flow.expectedWellType')}
+                optional
                 helper={t('flow.expectedWellTypeHelp')}
                 value={expectedWellType}
                 onChange={(event) => setExpectedWellType(event.target.value)}
@@ -1199,6 +1206,7 @@ export function InputsEditor({
             >
               <NumberField
                 label={t('flow.alarmTypeId')}
+                optional
                 helper={t('flow.alarmTypeIdHelp')}
                 min={1}
                 step={1}

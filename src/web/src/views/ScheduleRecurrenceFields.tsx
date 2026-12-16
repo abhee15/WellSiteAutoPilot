@@ -65,6 +65,7 @@ export function ScheduleRecurrenceFields({
       </div>
       <CheckboxField
         label={t('assignment.setEnd')}
+        optional
         checked={value.hasEnd}
         disabled={disabled}
         onChange={(event) => change({ hasEnd: event.target.checked })}
