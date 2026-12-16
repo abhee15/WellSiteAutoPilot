@@ -40,6 +40,9 @@ function onHashChange(event: HashChangeEvent) {
 
 function attach() {
   committedHash = window.location.hash;
+  // A Leave whose form went away before its hashchange arrived (an in-page selection re-renders at once) detached
+  // the listener with that address still allowed; it must not let a later move there through unasked.
+  allowedHash = null;
   window.addEventListener('beforeunload', onBeforeUnload);
   window.addEventListener('hashchange', onHashChange, true);
 }

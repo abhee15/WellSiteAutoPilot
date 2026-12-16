@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { UnsavedChangesPrompt } from '../../src/components/UnsavedChangesPrompt';
 import { hasUnsavedChanges, requestNavigation, useUnsavedChangesGuard } from '../../src/navigationGuard';
-import { sectionFromHash } from '../../src/routing';
+import { sectionFromHash, useHashDetail } from '../../src/routing';
 
 function Editor({ saved = 'Field simulator' }: { saved?: string }) {
   const [value, setValue] = useState(saved);
@@ -106,5 +106,26 @@ describe('unsaved-changes guard', () => {
     expect(screen.getByRole('heading', { name: 'Leave without saving?' })).toBeTruthy();
     rerender(<Shell showEditor={false} />);
     expect(screen.queryByRole('heading', { name: 'Leave without saving?' })).toBeNull();
+  });
+
+  it('asks again after a confirmed in-page selection took the form away before the address changed', async () => {
+    // A selection (useHashDetail) that unmounts the editor as soon as Leave is chosen releases the guard before the
+    // hashchange arrives; the address it allowed must not let a later move to the same address through unasked.
+    function Selector() {
+      const [detail, setDetail] = useHashDetail('connections');
+      return <><UnsavedChangesPrompt />
+        {detail === null ? <Editor /> : <p>Selected {detail}</p>}
+        <button type="button" onClick={() => setDetail('c1')}>Open c1</button></>;
+    }
+    const user = userEvent.setup(); render(<Selector />);
+    await user.type(screen.getByLabelText('Name'), ' 2');
+    await user.click(screen.getByRole('button', { name: 'Open c1' }));
+    await user.click(screen.getByRole('button', { name: 'Leave without saving' }));
+    expect(await screen.findByText('Selected c1')).toBeTruthy();
+    await changeHash('#connections');
+    await user.type(screen.getByLabelText('Name'), ' 3');
+    await changeHash('#connections/c1');
+    expect(screen.getByRole('heading', { name: 'Leave without saving?' })).toBeTruthy();
+    expect(window.location.hash).toBe('#connections');
   });
 });
