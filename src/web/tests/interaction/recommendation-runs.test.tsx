@@ -32,10 +32,10 @@ function fixture() {
   return { http, state, ...view };
 }
 
-it('shows three distinct runs and fetches the selected run including proposals outside the inbox window', async () => {
+it('lists every distinct run and fetches the selected run including proposals outside the inbox window', async () => {
   const { http } = fixture();
   const picker = await screen.findByRole('combobox', { name: 'Recommendation runs' });
-  await waitFor(() => expect(within(picker).getAllByRole('option')).toHaveLength(3));
+  await waitFor(() => expect(within(picker).getAllByRole('option')).toHaveLength(4));
   expect(await screen.findByText('Proposal 6')).toBeTruthy();
   expect(screen.getByText('Proposal 1')).toBeTruthy();
   expect(screen.queryByText('Proposal 3')).toBeNull();
@@ -47,7 +47,7 @@ it('shows three distinct runs and fetches the selected run including proposals o
   expect(http.mock.calls.some(([url]) => url.includes('executionId=' + id(12)))).toBe(true);
 });
 
-it('preserves direct review links outside the three-run preview', async () => {
+it('preserves direct review links outside the loaded runs', async () => {
   window.location.hash = '#recommendations/' + id(70);
   fixture();
   expect(await screen.findByRole('region', { name: 'Recommendation decision review' })).toBeTruthy();

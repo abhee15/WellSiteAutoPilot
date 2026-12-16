@@ -190,7 +190,7 @@ if (process.env.OVERVIEW_ESTATE_PREVIEW === '1') {
     executions.push({ ...exec(index, plan[config][2], 'Completed', 'NoAction', index * 1.1, estate[well].id),
       executionId: id(3000 + index), logicInstanceId: id(500 + config), configurationRevisionId: id(300 + config), moduleId: plan[config][1] });
   }
-  const proposals = Array.from({ length: 50 }, (_, index) => ({ id: id(4000 + index), assetId: estate[0].id, status: 'Created', canDecide: true,
+  const proposals = Array.from({ length: 50 }, (_, index) => ({ id: id(4000 + index), assetId: estate[index % 6].id, status: 'Created', canDecide: true,
     command: 'Advisory review: Vfdmax spm', suggestedValue: 10 + (index % 7) * 0.7, unit: null, moduleId: 'pump-fillage-band-check',
     moduleVersion: '1.0.1', reasonCode: 'band_check', quantity: 'VfdmaxSpm', executionId: id(3000 + index), configuredLogicId: id(500),
     configurationRevisionId: id(300), createdAtUtc: iso(4 + index * 14), expiresAtUtc: new Date(now + 3_600_000).toISOString() }));

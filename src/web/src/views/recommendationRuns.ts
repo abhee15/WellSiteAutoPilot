@@ -25,3 +25,39 @@ export function groupRecommendationRuns(items: readonly RecommendationSummaryRes
   }
   return [...groups.values()];
 }
+
+export type RunConnectionGroup = {
+  connectionId: string | null;
+  name: string | null;
+  runs: RecommendationRun[];
+  /** How many proposed changes the connection's runs hold. */
+  proposalCount: number;
+};
+
+/**
+ * Runs listed under the connection their asset reads from, busiest connection first, so a person picks a run by
+ * where it happened. Runs whose connection is not known come last and stay reachable.
+ */
+export function groupRunsByConnection(
+  runs: readonly RecommendationRun[],
+  connectionOf: (run: RecommendationRun) => { id: string; name: string } | null,
+): RunConnectionGroup[] {
+  const groups = new Map<string, RunConnectionGroup>();
+  for (const run of runs) {
+    const connection = connectionOf(run);
+    const key = connection?.id ?? '';
+    const group = groups.get(key) ?? {
+      connectionId: connection?.id ?? null,
+      name: connection?.name ?? null,
+      runs: [],
+      proposalCount: 0,
+    };
+    group.runs.push(run);
+    group.proposalCount += run.items.length;
+    groups.set(key, group);
+  }
+  return [...groups.values()].sort((a, b) => {
+    if ((a.connectionId === null) !== (b.connectionId === null)) return a.connectionId === null ? 1 : -1;
+    return b.proposalCount - a.proposalCount || (a.name ?? '').localeCompare(b.name ?? '');
+  });
+}
