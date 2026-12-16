@@ -1,0 +1,51 @@
+/* Scheduler read authority: one gutter for the whole panel body, facts as a key/value list, change form last. */
+.scheduler-authority {
+  display: grid;
+  gap: var(--space-16);
+  padding: var(--space-16) var(--space-panel-inline) var(--space-panel-inline);
+}
+
+.scheduler-authority > * {
+  margin: 0;
+}
+
+.scheduler-authority-intro {
+  max-inline-size: var(--layout-readable);
+}
+
+.scheduler-authority-facts {
+  display: grid;
+  gap: var(--space-8);
+  margin: 0;
+  max-inline-size: var(--layout-readable);
+}
+
+.scheduler-authority-facts > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--space-8);
+  align-items: center;
+}
+
+.scheduler-authority-facts dt {
+  color: var(--color-text-subtle);
+}
+
+.scheduler-authority-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.scheduler-authority-change {
+  display: grid;
+  gap: var(--space-12);
+  max-inline-size: var(--layout-form-wide);
+  padding-block-start: var(--space-16);
+  border-block-start: var(--border-width-thin) solid var(--color-border-subtle);
+}
+
+.scheduler-authority-heading {
+  margin: 0;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-medium);
+}

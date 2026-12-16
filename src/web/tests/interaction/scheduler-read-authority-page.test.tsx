@@ -68,7 +68,7 @@ describe('Scheduler read authority page', () => {
     vi.mocked(scheduler.loadSchedulerReadAuthority).mockResolvedValue(gateway);
     render(<SchedulerReadAuthorityPage />);
     await ready();
-    expect(screen.getByText((_, element) => element?.textContent === 'Mode: Gateway (default)')).toBeTruthy();
+    expect(screen.getByText('Mode').nextElementSibling?.textContent).toBe('Gateway (default)');
     expect(screen.getByText(/runs scheduled live reads under the Integration Gateway account/)).toBeTruthy();
     expect(screen.queryByText(/No service principal is set/)).toBeNull();
   });
@@ -77,7 +77,8 @@ describe('Scheduler read authority page', () => {
     vi.mocked(scheduler.loadSchedulerReadAuthority).mockResolvedValue(saved);
     render(<SchedulerReadAuthorityPage />);
     await ready();
-    expect(screen.getByText('Scheduler service')).toBeTruthy();
+    // Shown as the current principal in the facts list, and again as the selected option.
+    expect(screen.getByText('Service principal').nextElementSibling?.textContent).toBe('Scheduler service');
     expect((screen.getByRole('combobox', { name: 'Service principal user' }) as HTMLSelectElement).value).toBe(
       user(2).userId,
     );

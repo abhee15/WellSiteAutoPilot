@@ -125,7 +125,7 @@ spinner strokes, shadows, the pill radius and the measured `--pane-top`. Everyth
 
 On tablets and wider (>= 48em) the window never scrolls. The navigation and page header stay put and the page body is
 the one scroll region; master-detail pages give each pane its own scroll instead. Never put a scroller inside another
-scroller (nested scroll areas are hard to use with keyboard, screen readers and magnifiers). Phones scroll the page.
+scroller (nested scroll areas are hard to use with keyboard, screen readers and magnifiers). Phones scroll the page. A wide table stacks its rows below `--layout-table-min` (55 em) instead of adding a horizontal scrollbar inside a pane. `tools/design-preview/audit-scroll.py` fails on any nested scroller or window scrollbar, with classic scrollbars on, at five desktop sizes.
 
 ## Search and filters
 

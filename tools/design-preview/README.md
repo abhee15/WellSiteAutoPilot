@@ -108,3 +108,5 @@ in the existing visual-review artifact and submits no actions.
 Access and Status, checks the loading-region center/announcement/navigation scope and then releases
 populated, empty or failed results at four widths (72 cases). It also verifies retained Status rows
 during a held background refresh. It writes JSON in visual-review artifacts and submits no actions.
+
+`audit-scroll.py OUTPUT BEFORE_URL AFTER_URL` loads every page at five desktop sizes with classic scrollbars on (as on Windows), loaded and with the first list item open, and fails when one scroller sits inside another or the window itself scrolls.
