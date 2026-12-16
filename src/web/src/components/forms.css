@@ -1,6 +1,9 @@
 .ui-field { display: grid; gap: var(--space-6); min-width: 0; }
 .ui-field-label, .ui-radio-group legend { color: var(--color-text-primary); font-size: var(--font-size-label); font-weight: var(--font-weight-medium); }
 /* Required is an asterisk, optional is the word. Colour is never the only cue (WCAG 1.4.1). */
+/* The text and its mark share one span, so a page rule such as `form label { display: grid }` cannot put them on two lines;
+   the block display keeps the label itself out of such rules too. */
+.ui-field > .ui-field-label { display: block; }
 .ui-field-mark { font-weight: var(--font-weight-regular); }
 /* Bold and a size up from the label so it is seen at a glance without adding any text to the form. */
 .ui-field-mark-required { color: var(--color-text-status-error); margin-inline-start: var(--space-4); font-size: var(--font-size-body); font-weight: var(--font-weight-bold); line-height: 1; }

@@ -261,6 +261,16 @@ try {
       }).length`);
             if (narrow) problems.push(`${key}: ${narrow} attention row(s) share their text width with the action`);
         }
+        // A required mark belongs on the line of its label text; a page rule once dropped it underneath.
+        const stranded = await evaluate(`[...document.querySelectorAll('.ui-field-mark-required')].filter(mark => {
+        const text = mark.previousSibling;
+        if (!text || text.nodeType !== 3) return false;
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        const lines = range.getClientRects();
+        return lines.length > 0 && mark.getBoundingClientRect().top >= lines[lines.length - 1].bottom - 1;
+      }).length`);
+        if (stranded) problems.push(`${key}: ${stranded} required mark(s) are not on the line of their label`);
         const container = containedPanels[page];
         if (container) {
             const spill = await evaluate(`(() => {
