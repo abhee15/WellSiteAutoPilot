@@ -33,3 +33,9 @@ jobs:
         run: |
           git add -N src/persistence/WellSiteAutoPilot.Persistence/Migrations
           git diff -- src/persistence/WellSiteAutoPilot.Persistence/Migrations
+      - name: Upload generated migration
+        uses: actions/upload-artifact@v4
+        with:
+          name: guided-review-migration
+          path: src/persistence/WellSiteAutoPilot.Persistence/Migrations
+          if-no-files-found: error

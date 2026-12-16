@@ -295,7 +295,10 @@ public sealed class WellSiteAutoPilotDbContext(DbContextOptions<WellSiteAutoPilo
         guidedSubmission.HasOne<GuidedModuleDraftEntity>().WithMany().HasForeignKey(x => x.DraftId).OnDelete(DeleteBehavior.Restrict);
         guidedSubmission.Property(x => x.PackageSha256).HasMaxLength(64).IsRequired();
         guidedSubmission.Property(x => x.EvidenceJson).HasColumnType("jsonb").IsRequired();
-        guidedSubmission.Property(x => x.ReviewDecision).HasMaxLength(32).IsRequired();
+        guidedSubmission.Property(x => x.ReviewDecision)
+            .HasMaxLength(32)
+            .HasDefaultValue(GuidedModuleReview.PendingDecision)
+            .IsRequired();
         guidedSubmission.Property(x => x.DecisionByIdentity).HasMaxLength(256);
         guidedSubmission.Property(x => x.DecisionReason).HasMaxLength(GuidedModuleReview.MaximumReasonLength);
 
