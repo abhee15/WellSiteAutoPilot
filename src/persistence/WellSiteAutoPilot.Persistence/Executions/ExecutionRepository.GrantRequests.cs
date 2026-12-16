@@ -6,6 +6,7 @@ using Npgsql;
 using WellSiteAutoPilot.Application.Executions;
 using WellSiteAutoPilot.Application.Logic;
 using WellSiteAutoPilot.Application.Security;
+using WellSiteAutoPilot.Domain.ConfiguredLogic;
 using WellSiteAutoPilot.Domain.Executions;
 using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.Messaging.Contracts.Execution;
@@ -39,7 +40,30 @@ public sealed partial class ExecutionRepository
             await LockRequestKeyAsync(ConfigurationDispatchLock, configurationId, cancellationToken);
             var configurations = new ConfiguredLogicRepository(dbContext, clock);
             var definition = await configurations.LockForManualRequestAsync(configurationId, subject, cancellationToken);
-            var revision = ConfiguredLogicRepository.ResolveManualRequestRevision(definition, revisionId);
+            ConfiguredLogicRevision revision;
+            try
+            {
+                revision = ConfiguredLogicRepository.ResolveManualRequestRevision(definition, revisionId);
+            }
+            catch (WellSiteAutoPilotException)
+            {
+                // The revision is no longer the active one. As before fan-out, a click whose executions are already
+                // persisted stays replayable and returns its original receipts; only a new run is refused.
+                var replayed = new List<ManualShadowRequestReceipt>();
+                var replayedTargets = new List<Guid>();
+                foreach (var priorId in await PriorManualRequestIdsAsync(definition, revisionId, subject.UserId, requestId, requestLockId, cancellationToken))
+                {
+                    if (await ReplayManualRequestAsync(priorId, configurationId, revisionId, subject, time, cancellationToken) is not { } prior) continue;
+                    replayed.Add(prior.Receipt);
+                    replayedTargets.AddRange(prior.Targets);
+                }
+                if (replayed.Count == 0) throw;
+                await configurations.LockForManualRequestAsync(configurationId, subject, cancellationToken);
+                await GrantWriteGuard.RequireAssetsAsync(dbContext, subject, WellSitePermissions.ExecutionsRequest,
+                    replayedTargets.Distinct().Order().ToArray(), time, cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                return replayed;
+            }
             var commands = await configurations.ResolveManualRequestCandidatesAsync(definition, revision, cancellationToken);
             if (commands.Count == 0)
                 throw new WellSiteAutoPilotException("CONFIGURED_LOGIC_MANUAL_RUN_NO_ASSETS", FailureKind.Validation,
@@ -60,22 +84,10 @@ public sealed partial class ExecutionRepository
                 var executionId = isViewFanout
                     ? ManualShadowRequestService.DeriveExecutionId(subject.UserId, requestId, command.Assets.First().AssetId)
                     : requestLockId;
-                var previous = await dbContext.Executions.FromSqlInterpolated($"""
-                    SELECT e.* FROM operations.executions AS e WHERE e."Id" = {executionId} FOR UPDATE OF e
-                    """).AsNoTracking().ToArrayAsync(cancellationToken);
-                if (previous.Length == 1)
+                if (await ReplayManualRequestAsync(executionId, configurationId, revisionId, subject, time, cancellationToken) is { } prior)
                 {
-                    var receipt = ManualShadowRequestService.Match(ToDomain(previous[0]), configurationId, revisionId);
-                    var scopes = await dbContext.ExecutionAssetScopes.FromSqlInterpolated($"""
-                        SELECT s.* FROM operations.execution_asset_scopes AS s WHERE s."ExecutionId" = {executionId}
-                        ORDER BY s."AssetId" FOR SHARE OF s
-                        """).AsNoTracking().ToArrayAsync(cancellationToken);
-                    var targets = scopes.Select(item => item.AssetId).Distinct().Order().ToArray();
-                    await GrantWriteGuard.RequireAssetsAsync(dbContext, subject, WellSitePermissions.ExecutionsRequest, targets, time, cancellationToken);
-                    if (scopes.Any(item => item.LogicInstanceId != configurationId)) throw RequestConflict();
-                    await ValidateReceiptSnapshotAsync(receipt, targets, cancellationToken);
-                    touchedTargets.AddRange(targets);
-                    receipts.Add(Receipt(receipt));
+                    touchedTargets.AddRange(prior.Targets);
+                    receipts.Add(prior.Receipt);
                     continue;
                 }
 
@@ -133,6 +145,44 @@ public sealed partial class ExecutionRepository
             throw new WellSiteAutoPilotException("EXECUTION_REQUEST_CONFLICT", FailureKind.Conflict,
                 "The request or its authority changed concurrently. Reload before retrying.", innerException: exception);
         }
+    }
+
+    // Loads and checks a persisted manual execution for replay: same configuration and revision, grants still
+    // held on every scoped asset, and an intact request snapshot. Returns null when nothing is persisted yet.
+    private async Task<(ManualShadowRequestReceipt Receipt, Guid[] Targets)?> ReplayManualRequestAsync(Guid executionId,
+        Guid configurationId, Guid revisionId, AccessSubject subject, TimeProvider time, CancellationToken cancellationToken)
+    {
+        var previous = await dbContext.Executions.FromSqlInterpolated($"""
+            SELECT e.* FROM operations.executions AS e WHERE e."Id" = {executionId} FOR UPDATE OF e
+            """).AsNoTracking().ToArrayAsync(cancellationToken);
+        if (previous.Length != 1) return null;
+        var receipt = ManualShadowRequestService.Match(ToDomain(previous[0]), configurationId, revisionId);
+        var scopes = await dbContext.ExecutionAssetScopes.FromSqlInterpolated($"""
+            SELECT s.* FROM operations.execution_asset_scopes AS s WHERE s."ExecutionId" = {executionId}
+            ORDER BY s."AssetId" FOR SHARE OF s
+            """).AsNoTracking().ToArrayAsync(cancellationToken);
+        var targets = scopes.Select(item => item.AssetId).Distinct().Order().ToArray();
+        await GrantWriteGuard.RequireAssetsAsync(dbContext, subject, WellSitePermissions.ExecutionsRequest, targets, time, cancellationToken);
+        if (scopes.Any(item => item.LogicInstanceId != configurationId)) throw RequestConflict();
+        await ValidateReceiptSnapshotAsync(receipt, targets, cancellationToken);
+        return (Receipt(receipt), targets);
+    }
+
+    // Execution ids this click may already have persisted for a revision that is no longer active. A direct
+    // revision has the single request id; a View-bound one has one id per well it ran on, and those wells are
+    // the ones with an execution of that revision.
+    private async Task<IReadOnlyList<Guid>> PriorManualRequestIdsAsync(ConfiguredLogicDefinition definition, Guid revisionId,
+        Guid userId, Guid requestId, Guid requestLockId, CancellationToken cancellationToken)
+    {
+        var revision = definition.Revisions.SingleOrDefault(item => item.Id == revisionId);
+        if (revision is null) return [];
+        if (revision.View is null) return [requestLockId];
+        var assetIds = await dbContext.ExecutionAssetScopes.AsNoTracking()
+            .Where(scope => scope.LogicInstanceId == definition.Id)
+            .Join(dbContext.Executions.AsNoTracking().Where(execution => execution.ConfigurationRevisionId == revisionId),
+                scope => scope.ExecutionId, execution => execution.Id, (scope, _) => scope.AssetId)
+            .Distinct().OrderBy(assetId => assetId).ToArrayAsync(cancellationToken);
+        return assetIds.Select(assetId => ManualShadowRequestService.DeriveExecutionId(userId, requestId, assetId)).ToArray();
     }
 
     private static ManualShadowRequestReceipt Receipt(ExecutionRecord execution) => new(execution.Id, execution.LogicInstanceId,
