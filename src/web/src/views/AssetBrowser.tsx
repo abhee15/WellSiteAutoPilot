@@ -10,6 +10,7 @@ import './assetTree.css';
 import { LoadingIndicator } from '../components/LoadingIndicator';
 import { Notice } from '../components/Notice';
 import { ChevronMark, Disclosure } from '../components/Chevron';
+import { matchesConnection } from './assetInventory';
 
 const ROOT = '__root__';
 
@@ -20,8 +21,10 @@ type Level = { items: BrowseNode[]; hasMore: boolean; loading: boolean; failed: 
  * when it is opened, so a very large hierarchy never has to be loaded at once.
  */
 export function AssetBrowser({
-  selectedId, ancestorIds, refreshKey, onSelect, rootId, selectedOwnerId, canOpenConnection = false, typeNames, selection,
+  selectedId, ancestorIds, refreshKey, onSelect, rootId, selectedOwnerId, canOpenConnection = false, typeNames, selection, connection = '',
 }: {
+  /** Shows only this connection's tree (see matchesConnection). */
+  connection?: string;
   selection?: { connectionId: string; wellTypeIds: ReadonlySet<string>; selectedIds: ReadonlySet<string>;
     onToggle: (node: BrowseNode) => void; onNodes: (nodes: BrowseNode[]) => void;
     onSelectBranch: (id: string | null) => void; busy: boolean };
@@ -169,7 +172,7 @@ export function AssetBrowser({
 
   return (
     <nav className="asset-tree" aria-label={t('assetTree.label')}>
-      <ul role="tree">{grouped && owners ? owners.map(owner => {
+      <ul role="tree">{grouped && owners ? owners.filter(owner => matchesConnection(connection, owner.connectionId)).map(owner => {
         const key = ownerKey(owner.connectionId);
         const open = expanded.has(key);
         return (
@@ -188,8 +191,9 @@ export function AssetBrowser({
 
 /** Matches found by the server, each with where it sits. */
 export function AssetSearchResults({
-  query, selectedId, typeNames, onSelect, owners = [],
+  query, selectedId, typeNames, onSelect, owners = [], connection = '',
 }: {
+  connection?: string;
   query: string;
   selectedId: string | null;
   typeNames: ReadonlyMap<string | undefined, string | null | undefined>;
@@ -224,7 +228,7 @@ export function AssetSearchResults({
   return (
     <>
       <ul className="split-results" aria-label={t('assets.results')}>
-        {state.hits.map(hit => {
+        {state.hits.filter(hit => matchesConnection(connection, hit.ownerConnectionId)).map(hit => {
           const owner = ownerNameFor(owners, hit.ownerConnectionId);
           const path = [...(owner ? [owner] : []), ...hit.path.map(step => step.name)].join(' › ');
           return (

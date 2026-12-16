@@ -21,7 +21,7 @@ const assets = [
   { id: 'b', name: 'Alpha', assetTypeId: 'type-well', parentAssetId: null, isActive: true,
     createdAtUtc: '2026-10-12T10:00:00Z' },
 ];
-const criteria = { search: '', activity: 'all', hierarchy: 'all', sort: 'name' };
+const criteria = { search: '', activity: 'all', hierarchy: 'all', sort: 'name', connection: '' };
 const ids = value => value.map(asset => asset.id);
 
 test('search matches only supplied authorized records and readable type names', () => {
@@ -59,4 +59,16 @@ test('responsive control markup exposes accessible labels and counts', () => {
   assert.match(markup, /Showing 2 of 3 loaded assets/);
   assert.match(markup, /Saved filters \(this browser only\)/);
   assert.match(markup, /disabled=""/);
+});
+test('the connection filter keeps one connection or the standalone assets, and an old saved view still loads', () => {
+  const owned = [
+    { ...assets[0], ownerConnectionId: 'c1' },
+    { ...assets[1], ownerConnectionId: 'c2' },
+    { ...assets[2], ownerConnectionId: null },
+  ];
+  assert.deepEqual(ids(inventory.filterAssetInventory(owned, types, { ...criteria, connection: 'c1' })), ['z']);
+  assert.deepEqual(ids(inventory.filterAssetInventory(owned, types, { ...criteria, connection: 'standalone' })), ['b']);
+  assert.deepEqual(ids(inventory.filterAssetInventory(owned, types, criteria)), ['a', 'b', 'z']);
+  assert.equal(inventory.matchesConnection('', 'c9'), true);
+  assert.equal(inventory.matchesConnection('c1', 'c2'), false);
 });

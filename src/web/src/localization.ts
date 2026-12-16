@@ -658,6 +658,8 @@ export const englishMessages = {
   'assets.allActivity': 'All assets',
   'assets.active': 'Active',
   'assets.inactive': 'Inactive',
+  'assets.connection': 'Connection',
+  'assets.allConnections': 'All connections',
   'assets.hierarchy': 'Hierarchy',
   'assets.allHierarchy': 'All levels',
   'assets.roots': 'Root assets',
