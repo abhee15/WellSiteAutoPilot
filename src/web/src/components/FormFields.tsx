@@ -27,7 +27,7 @@ function FieldShell({ label, helper, error, id: suppliedId, required, optional, 
   const id = suppliedId ?? generatedId;
   const message = error || helper;
   return <div className="ui-field" data-invalid={Boolean(error) || undefined}>
-    <label className="ui-field-label" htmlFor={id}>{label}<RequirementMark required={required} optional={optional} /></label>
+    <label className="ui-field-label" htmlFor={id}><span>{label}<RequirementMark required={required} optional={optional} /></span></label>
     {children({ id, 'aria-describedby': describedBy(description, message ? id + '-message' : undefined), 'aria-invalid': error ? true : invalid })}
     {message && <p className="ui-field-message" data-error={Boolean(error) || undefined} id={id + '-message'}>{message}</p>}
   </div>;
@@ -83,7 +83,7 @@ export function RadioGroup({ label, helper, error, id: suppliedId, name, require
   const message = error || helper;
   return <fieldset className="ui-radio-group" disabled={disabled} aria-invalid={error ? true : undefined}
     aria-describedby={message ? id + '-message' : undefined}>
-    <legend>{label}<RequirementMark required={required} optional={optional} /></legend>
+    <legend><span>{label}<RequirementMark required={required} optional={optional} /></span></legend>
     {options.map((option, index) => <label className="ui-choice" key={option.value} htmlFor={`${id}-${index}`}>
       <input id={`${id}-${index}`} className="ui-choice-control" type="radio" name={name ?? id} required={required}
         value={option.value} checked={value === option.value} disabled={option.disabled}
