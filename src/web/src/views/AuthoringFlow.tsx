@@ -631,6 +631,7 @@ export function AuthoringFlow({
             {!approved &&
               !inReview &&
               draft.latestReview?.status === 'ChangesRequested' &&
+              typeof draft.latestReview.revision === 'number' &&
               draft.latestReview.reason && (
                 <Notice tone="info">
                   {t('flow.changesRequested', {
