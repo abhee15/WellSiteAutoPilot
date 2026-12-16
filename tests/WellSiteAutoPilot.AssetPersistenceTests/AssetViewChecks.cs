@@ -288,14 +288,21 @@ internal static class AssetViewChecks
             var moduleId = JsonDocument.Parse(dataManifest).RootElement.GetProperty("moduleId").GetString()!;
             optionalThreshold = optionalThreshold.Replace(moduleId, moduleId + "-optional", StringComparison.Ordinal);
             if (optionalThreshold == dataManifest) throw new InvalidOperationException("The optional fixture manifest was not derived.");
-            await modules.RegisterAsync(new RegisterLogicModuleCommand(optionalThreshold, new string('e', 64), LogicModuleTrustStatus.TrustedPublisher));
+            var optionalModule = await modules.RegisterAsync(
+                new RegisterLogicModuleCommand(optionalThreshold, new string('e', 64), LogicModuleTrustStatus.TrustedPublisher));
             var notHonoured = await service.ResolveInputsAuthorizedAsync(optionalThreshold, targets, subject);
             if (notHonoured.IsComplete || notHonoured.Inputs.Single(input => input.AssetId == espWell).Readiness != ConfiguredLogicInputReadiness.Unsupported)
                 throw new InvalidOperationException("An optional input was waived for a runtime that needs every input.");
 
             var optionalRules = optionalThreshold.Replace(moduleId + "-optional", moduleId + "-rules", StringComparison.Ordinal)
                 .Replace("\"entryPoint\":\"ViewFixture.EntryPoint\"", "\"entryPoint\":\"wsa.declarative.rules.v1\"", StringComparison.Ordinal);
-            await modules.RegisterAsync(new RegisterLogicModuleCommand(optionalRules, new string('f', 64), LogicModuleTrustStatus.TrustedPublisher));
+            // Rules modules only install through their reviewed definition package, which this check is not about: it seeds
+            // the catalog row that upload leaves behind, so resolve-inputs sees a real installed rules module.
+            await new LogicModuleCatalogRepository(db).AddAsync(optionalModule with
+            {
+                Id = Guid.NewGuid(), ModuleId = moduleId + "-rules", ManifestJson = optionalRules, PackageSha256 = new string('f', 64),
+            });
+            db.ChangeTracker.Clear();
             var waived = await service.ResolveInputsAuthorizedAsync(optionalRules, targets, subject);
             var note = waived.Inputs.Single(input => input.AssetId == espWell);
             if (!waived.IsComplete || note.Readiness != ConfiguredLogicInputReadiness.NotReported ||

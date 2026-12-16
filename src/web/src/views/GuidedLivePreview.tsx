@@ -357,7 +357,7 @@ export function GuidedLivePreview({
         <Notice>
           <p>
             {t(
-              compatibility.inputs.every((input) => runnableStatuses.has(input.status))
+              compatibility.inputs.every((input) => input.status != null && runnableStatuses.has(input.status))
                 ? 'guided.assetCompatible'
                 : 'guided.assetCompatibilityIncomplete',
             )}
