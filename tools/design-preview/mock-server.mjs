@@ -309,6 +309,11 @@ http.createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify({ canCreateRoot: can, canCreateUnderAuthorizedParents: can })); return;
   }
+  if (url.pathname === '/api/v1/security/scheduler-read-authority' && req.method === 'GET') {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ mode: 'Gateway', source: 'Unset', servicePrincipalUserId: null, servicePrincipalIdentityName: null,
+      servicePrincipalIsActive: false, updatedAtUtc: null, updatedByUserId: null })); return;
+  }
   if (url.pathname === '/api/v1/recommendations/counts' && req.method === 'GET') {
     const items = responses['/api/v1/recommendations'];
     const waiting = items.filter(item => ['Created', 'Pending'].includes(item.status)).length;

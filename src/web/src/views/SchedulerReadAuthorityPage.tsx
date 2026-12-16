@@ -7,6 +7,7 @@ import { PanelLoading } from '../components/LoadingIndicator';
 import { Status } from '../components/Status';
 import { RefreshCw } from 'lucide-react';
 import { t } from '../localization';
+import './schedulerAuthority.css';
 import { loadSecurityUsers } from './accessManagement';
 import type { VerifiedSecurityUser } from './accessManagement';
 import {
@@ -158,64 +159,75 @@ export function SchedulerReadAuthorityPage() {
           />
         }
       />
-      <p className="access-note access-intro">{t('schedulerAuthority.intro')}</p>
-      {error && <Notice tone="error">{errorLabel(error)}</Notice>}
-      {notice && <Notice>{notice}</Notice>}
-      {loading ? (
-        <PanelLoading label={t('schedulerAuthority.loading')} />
-      ) : (
-        !error &&
-        status && (
-          <>
-            <div className="access-review">
-              <p>
-                {t('schedulerAuthority.currentModeLabel')}{' '}
-                {status.mode === 'Gateway'
-                  ? t('schedulerAuthority.modeGateway')
-                  : t('schedulerAuthority.modeServicePrincipal')}
-              </p>
+      <div className="scheduler-authority">
+        <p className="access-note scheduler-authority-intro">{t('schedulerAuthority.intro')}</p>
+        {error && <Notice tone="error">{errorLabel(error)}</Notice>}
+        {notice && <Notice>{notice}</Notice>}
+        {loading ? (
+          <PanelLoading label={t('schedulerAuthority.loading')} />
+        ) : (
+          !error &&
+          status && (
+            <>
+              <dl className="scheduler-authority-facts">
+                <div>
+                  <dt>{t('schedulerAuthority.currentModeLabel')}</dt>
+                  <dd>
+                    {status.mode === 'Gateway'
+                      ? t('schedulerAuthority.modeGateway')
+                      : t('schedulerAuthority.modeServicePrincipal')}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{t('schedulerAuthority.currentSourceLabel')}</dt>
+                  <dd>
+                    <Status value={sourceTone} label={t(sourceLabels[status.source])} />
+                  </dd>
+                </div>
+                <div>
+                  <dt>{t('schedulerAuthority.currentPrincipalLabel')}</dt>
+                  <dd>{status.servicePrincipalIdentityName ?? t('schedulerAuthority.none')}</dd>
+                </div>
+              </dl>
               {status.mode === 'Gateway' && <Notice>{t('schedulerAuthority.modeGatewayNote')}</Notice>}
-              <p>
-                {t('schedulerAuthority.currentSourceLabel')}{' '}
-                <Status value={sourceTone} label={t(sourceLabels[status.source])} />
-              </p>
-              <p>
-                {t('schedulerAuthority.currentPrincipalLabel')}{' '}
-                {status.servicePrincipalIdentityName ?? t('schedulerAuthority.none')}
-              </p>
               {status.servicePrincipalUserId && !status.servicePrincipalIsActive && (
                 <Notice tone="warning">{t('schedulerAuthority.principalInactive')}</Notice>
               )}
               {status.mode === 'ServicePrincipal' && status.source === 'Unset' && (
                 <Notice tone="warning">{t('schedulerAuthority.unsetWarning')}</Notice>
               )}
-            </div>
-            <SelectField
-              label={t('schedulerAuthority.chooseUser')}
-              value={selectedUserId}
-              disabled={saving}
-              onChange={(event) => setSelectedUserId(event.target.value)}
-            >
-              <option value="">{t('schedulerAuthority.none')}</option>
-              {users
-                .filter((user) => user.isActive || user.userId === selectedUserId)
-                .sort((a, b) => a.identityName.localeCompare(b.identityName))
-                .map((user) => (
-                  <option key={user.userId} value={user.userId}>
-                    {user.identityName}
-                    {!user.isActive ? ' ' + t('schedulerAuthority.inactiveSuffix') : ''}
-                  </option>
-                ))}
-            </SelectField>
-            <ActionButton
-              label={saving ? t('schedulerAuthority.saving') : t('schedulerAuthority.save')}
-              variant="primary"
-              disabled={!dirty || saving}
-              onClick={() => void save()}
-            />
-          </>
-        )
-      )}
+              <div className="scheduler-authority-change">
+                <h3 className="scheduler-authority-heading">{t('schedulerAuthority.changeHeading')}</h3>
+                <SelectField
+                  label={t('schedulerAuthority.chooseUser')}
+                  value={selectedUserId}
+                  disabled={saving}
+                  onChange={(event) => setSelectedUserId(event.target.value)}
+                >
+                  <option value="">{t('schedulerAuthority.none')}</option>
+                  {users
+                    .filter((user) => user.isActive || user.userId === selectedUserId)
+                    .sort((a, b) => a.identityName.localeCompare(b.identityName))
+                    .map((user) => (
+                      <option key={user.userId} value={user.userId}>
+                        {user.identityName}
+                        {!user.isActive ? ' ' + t('schedulerAuthority.inactiveSuffix') : ''}
+                      </option>
+                    ))}
+                </SelectField>
+                <div className="ui-form-actions">
+                  <ActionButton
+                    label={saving ? t('schedulerAuthority.saving') : t('schedulerAuthority.save')}
+                    variant="primary"
+                    disabled={!dirty || saving}
+                    onClick={() => void save()}
+                  />
+                </div>
+              </div>
+            </>
+          )
+        )}
+      </div>
     </section>
   );
 }
