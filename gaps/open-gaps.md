@@ -1,6 +1,6 @@
 # Open gaps
 
-**Open now: 35** (High 9, Medium 22, Low 4). Last updated 2026-12-16.
+**Open now: 36** (High 9, Medium 22, Low 5). Last updated 2026-12-16.
 
 ## How this list works
 
@@ -67,6 +67,7 @@ Found 2026-12-09 against the running Trunk instance (ForeSite - USDCFSEAPPTS004,
 | 33 | P242 | M | Live 2026-12-16: a module with a "Latest well test" or "Latest valid well test" input cannot be submitted. The editor adds the input with no unit (by design, the unit is read live) but the rules module requires a unit on every non-enum input, so submit fails with "A rules module requires one batched asset role (minimum 1), current or history inputs with units, and a settings schema." naming no input. Decision pending: let the author declare the unit, fail the run on a unit mismatch, and name the input in the error. |
 | 34 | P243 | M | Live 2026-12-16: the Shadow run details cannot name anything. The Shadow panel does not pass configurations or assets to the run detail, so Logic shows `authoring.<guid>` and the asset a short id; inputs read "Input 1" although the quantity is in the run output; result rows repeat the same label twice ("Run hours · Run hours"). Web-only fix. |
 | 35 | P244 | M | Live 2026-12-16: the Tests sample panel cannot exercise state rules. The server already accepts `PreviousState` and an expected state on a scenario (`GuidedRulesCases.cs`), but `AuthoringTests.tsx` only displays `previousState` for an existing scenario; the sample form has no field to enter it, so rules using `previous()` and `hasPrevious()` (for example FillageDropping) can only be tested live. Wanted: a "Previous run left" field per declared state and an "Expected state after run" field, carried into Keep as scenario. |
+| 36 | P245 | L | Live 2026-12-16: creating a new version of an approved module shows "You already have a module called X. You can still create this one, but the two will be hard to tell apart." under the module name (`AuthoringFlow.tsx` ~line 573), although a new version intentionally keeps its name. The notice should only show for a new module with a taken name. |
 
 ## Completed
 
