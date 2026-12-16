@@ -24,6 +24,16 @@ internal static class GuidedModuleReviewLifecycleChecks
     /// </summary>
     public static async Task RunAsync(DbContextOptions<WellSiteAutoPilotDbContext> options, TimeProvider clock)
     {
+        // Later suites share this database and check global invariants (legacy grant migration compares every active
+        // user with legacy access), so these fixture principals step aside even when a check fails.
+        var principals = new List<Guid>();
+        try { await RunLifecycleAsync(options, clock, principals); }
+        finally { await RetirePrincipalsAsync(options, principals); }
+    }
+
+    private static async Task RunLifecycleAsync(DbContextOptions<WellSiteAutoPilotDbContext> options, TimeProvider clock,
+        List<Guid> principals)
+    {
         var now = clock.GetUtcNow();
         var draftId = Guid.NewGuid();
         var sample = GuidedModuleSamples.Find("cygnet-low-fillage-review");
@@ -35,9 +45,9 @@ internal static class GuidedModuleReviewLifecycleChecks
         // fixed hashes such as 'a' x 64, which would make this submission look approved.
         var firstHash = UniqueHash();
 
-        var (authorId, authorIdentity) = await CreatePrincipalAsync(options, now, "guided-author",
+        var (authorId, authorIdentity) = await CreatePrincipalAsync(options, principals, now, "guided-author",
             WellSitePermissions.GuidedDraftManage);
-        var (reviewerId, reviewerIdentity) = await CreatePrincipalAsync(options, now, "guided-reviewer",
+        var (reviewerId, reviewerIdentity) = await CreatePrincipalAsync(options, principals, now, "guided-reviewer",
             WellSitePermissions.GuidedDraftReview);
         await using (var setup = new WellSiteAutoPilotDbContext(options))
         {
@@ -127,15 +137,15 @@ internal static class GuidedModuleReviewLifecycleChecks
                 throw new InvalidOperationException("The change request did not have exactly one audit record.");
         }
 
-        await ConcurrentDecisionAsync(options, clock, content, now);
+        await ConcurrentDecisionAsync(options, principals, clock, content, now);
         Console.WriteLine("Guided review return-to-author, immutable resubmission history, owner visibility, audit, and decision concurrency passed.");
     }
 
     private static async Task ConcurrentDecisionAsync(DbContextOptions<WellSiteAutoPilotDbContext> options,
-        TimeProvider clock, GuidedModuleDraftContent content, DateTimeOffset now)
+        List<Guid> principals, TimeProvider clock, GuidedModuleDraftContent content, DateTimeOffset now)
     {
         // One principal may both request changes and approve, so the race is decided by the data, not by authority.
-        var (deciderId, deciderIdentity) = await CreatePrincipalAsync(options, now, "guided-decider",
+        var (deciderId, deciderIdentity) = await CreatePrincipalAsync(options, principals, now, "guided-decider",
             WellSitePermissions.GuidedDraftReview, WellSitePermissions.LogicManage);
         var draftId = Guid.NewGuid();
         var hash = UniqueHash();
@@ -212,9 +222,11 @@ internal static class GuidedModuleReviewLifecycleChecks
     }
 
     private static async Task<(Guid Id, string Identity)> CreatePrincipalAsync(
-        DbContextOptions<WellSiteAutoPilotDbContext> options, DateTimeOffset now, string label, params string[] permissions)
+        DbContextOptions<WellSiteAutoPilotDbContext> options, List<Guid> principals, DateTimeOffset now, string label,
+        params string[] permissions)
     {
         var userId = Guid.NewGuid();
+        principals.Add(userId);
         var roleId = Guid.NewGuid();
         var identity = label + "-" + userId.ToString("N");
         await using var setup = new WellSiteAutoPilotDbContext(options);
@@ -238,6 +250,17 @@ internal static class GuidedModuleReviewLifecycleChecks
         });
         await setup.SaveChangesAsync();
         return (userId, identity);
+    }
+
+    private static async Task RetirePrincipalsAsync(DbContextOptions<WellSiteAutoPilotDbContext> options,
+        List<Guid> principals)
+    {
+        if (principals.Count == 0) return;
+        await using var cleanup = new WellSiteAutoPilotDbContext(options);
+        await cleanup.AccessGrants.Where(item => item.UserId != null && principals.Contains(item.UserId.Value))
+            .ExecuteUpdateAsync(set => set.SetProperty(item => item.IsActive, false));
+        await cleanup.Users.Where(item => principals.Contains(item.Id))
+            .ExecuteUpdateAsync(set => set.SetProperty(item => item.IsActive, false));
     }
 
     private static async Task ExpectAuthorizationAsync(Func<Task> action)
