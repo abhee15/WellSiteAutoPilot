@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using WellSiteAutoPilot.Application.Logic;
 using WellSiteAutoPilot.Application.Security;
 using WellSiteAutoPilot.Domain.Logic;
+using WellSiteAutoPilot.Domain.Security;
 using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.Persistence;
 using WellSiteAutoPilot.Persistence.Logic;
