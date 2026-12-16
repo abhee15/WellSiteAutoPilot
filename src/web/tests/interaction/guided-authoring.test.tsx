@@ -153,7 +153,7 @@ it('gives starter kits their own addressable tab without loading the modules lis
     expect(screen.getByRole('link', { name: 'Reviews' }).getAttribute('href')).toBe('#authoring/reviews');
     expect(
       [...screen.getByRole('navigation', { name: 'Module authoring sections' }).querySelectorAll('a')].map(
-        (link) => link.textContent,
+        (link) => link.textContent?.trim(),
       ),
     ).toEqual(['Modules', 'Reviews', 'Starter kits']);
     expect(listGuidedModuleDrafts).not.toHaveBeenCalled();
@@ -511,9 +511,10 @@ it('approves the immutable package shown to the reviewer', async () => {
 });
 
 it('returns an immutable submitted revision to the author with required feedback', async () => {
+  const draftId = '9e262e35-9452-46ee-932d-1e44c2f0f9da';
   vi.mocked(getGuidedModuleSubmission).mockResolvedValue({
     data: {
-      draftId: 'draft-3',
+      draftId,
       revision: 4,
       status: 'InReview',
       reviewedManifestJson: '{"displayName":"Needs limits"}',
@@ -533,14 +534,14 @@ it('returns an immutable submitted revision to the author with required feedback
     },
   } as never);
   const refresh = vi.fn(async () => {});
-  render(<ModuleReview canApprove={false} initialReviewReference="draft-3/4" onRefresh={refresh} />);
+  render(<ModuleReview canApprove={false} initialReviewReference={`${draftId}/4`} onRefresh={refresh} />);
   fireEvent.change(await screen.findByLabelText('Changes needed'), {
     target: { value: 'Add a maximum step change and a boundary scenario.' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Request changes' }));
   expect(await screen.findByText(/Changes were sent back to the author/)).toBeTruthy();
   expect(requestGuidedModuleSubmissionChanges).toHaveBeenCalledWith({
-    path: { id: 'draft-3', revision: 4 },
+    path: { id: draftId, revision: 4 },
     body: { reason: 'Add a maximum step change and a boundary scenario.' },
   });
   expect(screen.queryByRole('button', { name: 'Request changes' })).toBeNull();
