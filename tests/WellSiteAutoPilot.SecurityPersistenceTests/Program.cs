@@ -635,6 +635,7 @@ await AuthorizedConfigurationDraftChecks.RunAsync(options, assetType.Id);
 await AuthorizedRecommendationChecks.RunAsync(options, assetType.Id);
 await ConnectionCommandCatalogChecks.RunAsync(options);
 await ControlTargetResolverChecks.RunAsync(options, assetType.Id);
+await GuidedModuleReviewLifecycleChecks.RunAsync(options, secondAdministrator, clock);
 
 await ScopedAccessInspectionChecks.RunAsync(
     options, operatorUser, administrator, secondAdministrator, otherAsset.Id, clock);
