@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UnsavedChangesPrompt } from '../../src/components/UnsavedChangesPrompt';
 import { ModuleAuthoringWorkspace } from '../../src/views/GuidedAuthoringPage';
@@ -29,6 +29,8 @@ vi.mock('../../src/api/generated/v1/sdk.gen', () => ({
   listLogicModules: vi.fn(),
   listPendingGuidedModuleSubmissions: vi.fn(),
 }));
+
+vi.mock('../../src/views/rulesDiagnosticsApi', () => ({ loadRulesDiagnostics: vi.fn(() => new Promise(() => {})) }));
 
 // P221: every in-app move away from an authoring page with unsaved edits must ask Stay or Leave first.
 
@@ -246,4 +248,22 @@ describe('an existing draft', () => {
     await settle();
     expect(asked()).toBeNull();
   });
+});
+
+it('asks when the only edit is Editor text the rules cannot read yet', async () => {
+  await openAt('#authoring/draft:dg');
+  fireEvent.click(screen.getByRole('tab', { name: 'Editor' }));
+  // The code editor loads on first use.
+  const content = await waitFor(() => {
+    const found = document.querySelector<HTMLElement>('.cm-content');
+    expect(found).toBeTruthy();
+    return found!;
+  });
+  const { EditorView } = await import('@codemirror/view');
+  act(() => EditorView.findFromDOM(content)!.dispatch({ changes: { from: 0, insert: '{ broken' } }));
+  await settle();
+  fireEvent.click(screen.getByRole('link', { name: 'Overview' }));
+  await settle();
+  expect(asked()).toBeTruthy();
+  expect(window.location.hash).toBe('#authoring/draft:dg');
 });

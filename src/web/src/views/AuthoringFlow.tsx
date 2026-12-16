@@ -272,7 +272,6 @@ export function AuthoringFlow({
   // The revision last submitted for review, or null while nothing has been submitted since the last edit.
   const [submitted, setSubmitted] = useState<number | null>(null);
   const [scenariosChanged, setScenariosChanged] = useState(false);
-  useUnsavedChangesGuard(dirty || scenariosChanged);
   const [commands, setCommands] = useState<AdapterCommandResponse[]>([]);
   // Names the author already uses, excluding the draft now open, read page by page so the field can flag a collision.
   const [takenNames, setTakenNames] = useState<ReadonlySet<string>>(new Set());
@@ -281,6 +280,8 @@ export function AuthoringFlow({
   const [approved, setApproved] = useState(false);
   const [mode, setMode] = useAuthoringMode();
   const [editorProblem, setEditorProblem] = useState<string | null>(null);
+  // Editor text the rules model cannot read yet never reaches the model, so it counts as unsaved on its own.
+  useUnsavedChangesGuard(dirty || scenariosChanged || editorProblem !== null);
   const [leaveRefused, setLeaveRefused] = useState(false);
 
   useEffect(() => {
