@@ -1,6 +1,6 @@
 # Open gaps
 
-**Open now: 31** (High 9, Medium 18, Low 4). Last updated 2026-12-16.
+**Open now: 32** (High 9, Medium 19, Low 4). Last updated 2026-12-16.
 
 ## How this list works
 
@@ -63,6 +63,7 @@ Found 2026-12-09 against the running Trunk instance (ForeSite - USDCFSEAPPTS004,
 | 29 | P238 | H | Live 2026-12-16: a view cannot be used as a batch. Authored modules are one-well (1–1); assigning one to a saved 5-well view selects all 5 wells but Save draft stays disabled with only the generic "Some inputs could not be resolved…" message. Wanted: assigning a one-well module to a view creates one execution per well (5 separate runs), with a clear message when a view does not fit. Decided 12/16: follow the view, one schedule per configuration that fans out. See the log for the code references. |
 | 30 | P239 | M | Live 2026-12-16: a ForeSite server with a self-signed certificate (`meinwesswks6`, Kerberos) shows Unreachable, because the Gateway rejects the certificate (`SEC_E_UNTRUSTED_ROOT`) and no setting lets it be trusted. Importing the served certificate does not help (issuer not sent). Test workaround: a local Gateway thumbprint list, not for release. Decide: install the real issuing certificate on the Gateway host, and whether a connection may carry a trusted thumbprint. |
 | 31 | P240 | M | Live 2026-12-16: a failed setpoint read shows only "Foresite setpoints error" on the run; ForeSite's message ("Failed to execute UIS command GETSPDATA on well 10 …", the controller link is down) is not shown, and the readings show "An input was too old", so a down controller looks like a stale feed. |
+| 32 | P241 | M | Live 2026-12-16: an input marked "Optional: run without it" still blocks assignment when the asset's well type never reports it (`MotorAmps` on a rod pump). The assignment check ignores `Required = false`, Save draft stays disabled, and the message names no input. Decision pending: skip the well-type rejection for optional inputs, keep other rejections, show an info note, name the input in the error, and confirm the run reader skips the missing optional input. |
 
 ## Completed
 
