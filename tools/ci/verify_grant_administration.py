@@ -6,6 +6,7 @@ import io
 from pathlib import Path
 import zipfile
 import sys
+import threading
 import urllib.error
 import urllib.request
 import uuid
@@ -263,7 +264,10 @@ race_review_url = race_url + "/submissions/1"
 race_approve = {"packageSha256":race_receipt["packageSha256"],"reason":"Concurrent approval"}
 race_change = {"reason":"Concurrent change request"}
 
+review_barrier = threading.Barrier(2)
+
 def competing_review(action):
+    review_barrier.wait(timeout=10)
     try:
         action()
         return 200
