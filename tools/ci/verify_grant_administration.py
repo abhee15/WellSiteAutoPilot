@@ -205,19 +205,49 @@ assert reviewed["packageSha256"] == receipt["packageSha256"]
 assert [item["outcomeCode"] for item in reviewed["cases"]] == ["LOW_FILLAGE", "THRESHOLD_NOT_MET", None]
 assert reviewed["cases"][2]["failureCode"] == "MODULE_DECLARATIVE_INPUT_UNAVAILABLE"
 changed_guided_content = dict(guided_content, expectedRevision=2,
-    manifestJson=json.dumps(dict(guided_manifest, displayName="Edited after submission")),
+    manifestJson=json.dumps(dict(guided_manifest, displayName="Edited after change request")),
     definition=dict(guided_content["definition"], default=71))
-assert request("PUT", guided_url, OPERATOR, changed_guided_content)["revision"] == 3
-assert request("GET", review_url, OTHER) == reviewed
-assert request("GET", queue_url, OTHER) == queue
-approve_guided = {"packageSha256":receipt["packageSha256"],"reason":"Verified immutable guided evidence"}
-request("POST", review_url + "/approve", OTHER, approve_guided, expected=403)
-request("POST", review_url + "/approve", body=dict(approve_guided, packageSha256="0" * 64), expected=409)
-approved_guided = request("POST", review_url + "/approve", body=approve_guided)
-assert approved_guided["packageSha256"] == receipt["packageSha256"] and approved_guided["isEnabled"]
-assert request("POST", review_url + "/approve", body=approve_guided)["packageSha256"] == receipt["packageSha256"]
+# Authors cannot bypass review by editing a pending revision, and only a reviewer can return it for changes.
+request("PUT", guided_url, OPERATOR, changed_guided_content, expected=409)
+request("POST", review_url + "/request-changes", OPERATOR, {"reason":"Author cannot decide review"}, expected=403)
+request("POST", review_url + "/request-changes", OTHER, {"reason":" "}, expected=400)
+change_reason = "Add the boundary evidence before approval."
+change_request = request("POST", review_url + "/request-changes", OTHER, {"reason":change_reason})
+assert change_request["revision"] == 2 and change_request["status"] == "ChangesRequested"
+assert change_request["reason"] == change_reason and change_request["decidedAtUtc"], change_request
 assert request("GET", queue_url, OTHER) == []
-assert request("GET", review_url, OTHER) == reviewed
+decided_review = request("GET", review_url, OTHER)
+assert decided_review["status"] == "ChangesRequested" and decided_review["reason"] == change_reason
+assert decided_review["packageSha256"] == reviewed["packageSha256"] and decided_review["cases"] == reviewed["cases"]
+owner_after_request = request("GET", guided_url, OPERATOR)
+assert owner_after_request["latestReview"]["revision"] == 2
+assert owner_after_request["latestReview"]["status"] == "ChangesRequested"
+assert owner_after_request["latestReview"]["reason"] == change_reason
+
+# The author now creates a new revision; the reviewed revision remains immutable and cannot later be approved.
+assert request("PUT", guided_url, OPERATOR, changed_guided_content)["revision"] == 3
+assert request("GET", review_url, OTHER) == decided_review
+request("POST", review_url + "/approve", body={
+    "packageSha256":receipt["packageSha256"],"reason":"Stale review must not approve"}, expected=409)
+
+resubmit = {"expectedRevision":3,"readings":[62,70,None]}
+second_receipt = request("POST", guided_url + "/submit", OPERATOR, resubmit)
+assert second_receipt["revision"] == 3 and second_receipt["packageSha256"] != receipt["packageSha256"]
+second_review_url = guided_url + "/submissions/3"
+second_queue = request("GET", queue_url + "?limit=1", OTHER)
+assert len(second_queue) == 1 and second_queue[0]["draftId"] == guided["id"] and second_queue[0]["revision"] == 3
+second_reviewed = request("GET", second_review_url, OTHER)
+assert second_reviewed["status"] == "Pending" and second_reviewed["packageSha256"] == second_receipt["packageSha256"]
+assert json.loads(second_reviewed["manifestJson"])["displayName"] == "Edited after change request"
+
+approve_guided = {"packageSha256":second_receipt["packageSha256"],"reason":"Verified revised immutable guided evidence"}
+request("POST", second_review_url + "/approve", OTHER, approve_guided, expected=403)
+request("POST", second_review_url + "/approve", body=dict(approve_guided, packageSha256="0" * 64), expected=409)
+approved_guided = request("POST", second_review_url + "/approve", body=approve_guided)
+assert approved_guided["packageSha256"] == second_receipt["packageSha256"] and approved_guided["isEnabled"]
+assert request("POST", second_review_url + "/approve", body=approve_guided)["packageSha256"] == second_receipt["packageSha256"]
+assert request("GET", queue_url, OTHER) == []
+assert request("GET", second_review_url, OTHER)["status"] == "Approved"
 retire(other["userId"], review_grant)
 request("GET", queue_url, OTHER, expected=403)
 request("GET", review_url, OTHER, expected=403)
