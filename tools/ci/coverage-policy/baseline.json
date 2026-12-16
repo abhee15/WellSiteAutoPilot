@@ -1,10 +1,9 @@
 {
   "reason": "First baseline, measured by CI when the coverage ratchet was introduced.",
   "tolerance": 0.002,
-  "dotnet": {
-    "lineRate": 0.0
-  },
-  "web": {
-    "lineRate": 0.0
+  "dotnet": {"lineRate": 0.907},
+  "web": {"lineRate": 0.836},
+  "unmeasured": {
+    "WellSiteAutoPilot.ProviderSimulator": "Test double for provider APIs; the coverage settings exclude it."
   }
 }

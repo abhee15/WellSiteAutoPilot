@@ -55,5 +55,7 @@ job succeeded, and the conventions guard fails if a new job is not added to its 
   below `tools/ci/coverage-policy/baseline.json` by more than its tolerance. When coverage rises,
   the job's notice gives the new value: raise `lineRate` in the same PR to keep the gain.
   Lowering a value, or widening the tolerance, requires changing `reason` in the same PR.
+  Every product assembly under `src/` must be loaded by some CI test; one that isn't is
+  invisible to the line rate, so it fails the job unless `unmeasured` lists it with a reason.
 - **Warnings are errors.** .NET builds treat warnings as errors, ESLint runs with
   `--max-warnings 0`, and `ruff check` (configured in `ruff.toml`) lints product and CI Python.

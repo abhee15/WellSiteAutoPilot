@@ -26,7 +26,17 @@ class CoverageTests(unittest.TestCase):
             linux = root / "linux.xml"
             windows.write_text(REPORT.format(path=r"D:\a\Repo\Repo\src\App\A.cs", lines=line(1, 1) + line(2, 0)), encoding="utf-8")
             linux.write_text(REPORT.format(path="/home/runner/work/Repo/Repo/src/App/A.cs", lines=line(2, 3) + line(3, 0)), encoding="utf-8")
-            self.assertEqual(coverage.merge_cobertura([str(windows), str(linux)], root), (2, 3))
+            self.assertEqual(coverage.merge_cobertura([str(windows), str(linux)], root), (2, 3, {"App": (2, 3)}))
+
+    def test_product_assembly_no_test_loads_must_be_declared(self):
+        expected = ["App", "Idle", "Simulator"]
+        measured = {"App": (2, 3)}
+        errors = coverage.unmeasured(expected, measured, {"unmeasured": {"Simulator": "Test double."}})
+        self.assertEqual(len(errors), 1)
+        self.assertIn("Idle is loaded by no CI test", errors[0])
+        stale = coverage.unmeasured(expected, measured, {"unmeasured": {"App": "Old.", "Idle": "x", "Simulator": "y", "Gone": "z"}})
+        self.assertTrue(any("App is now measured" in e for e in stale))
+        self.assertTrue(any("Gone as unmeasured" in e for e in stale))
 
     def test_drop_beyond_tolerance_fails_and_small_drop_passes(self):
         baseline = {"tolerance": 0.002, "dotnet": {"lineRate": 0.5}, "web": {"lineRate": 0.4}}

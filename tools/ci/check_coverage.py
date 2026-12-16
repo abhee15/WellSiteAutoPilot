@@ -36,18 +36,53 @@ def repo_relative(filename: str, root: Path, cache: dict[str, str]) -> str:
     return resolved
 
 
-def merge_cobertura(paths: list[str], root: Path) -> tuple[int, int]:
-    """Union of line hits across reports: a line counts once, covered if any report hit it."""
+def merge_cobertura(paths: list[str], root: Path) -> tuple[int, int, dict[str, tuple[int, int]]]:
+    """Union of line hits across reports: a line counts once, covered if any report hit it.
+
+    Also returns (covered, total) per assembly, from each report's `package` names.
+    """
     lines: dict[tuple[str, int], bool] = {}
+    owners: dict[tuple[str, int], str] = {}
     cache: dict[str, str] = {}
     for path in paths:
-        for cls in ET.parse(path).getroot().iter("class"):
-            source = repo_relative(cls.get("filename") or "", root, cache)
-            for line in cls.iter("line"):
-                key = (source, int(line.get("number", "0")))
-                hit = int(line.get("hits", "0")) > 0
-                lines[key] = lines.get(key, False) or hit
-    return sum(lines.values()), len(lines)
+        for package in ET.parse(path).getroot().iter("package"):
+            assembly = package.get("name") or "?"
+            for cls in package.iter("class"):
+                source = repo_relative(cls.get("filename") or "", root, cache)
+                for line in cls.iter("line"):
+                    key = (source, int(line.get("number", "0")))
+                    hit = int(line.get("hits", "0")) > 0
+                    lines[key] = lines.get(key, False) or hit
+                    owners.setdefault(key, assembly)
+    assemblies: dict[str, list[int]] = {}
+    for key, hit in lines.items():
+        counts = assemblies.setdefault(owners[key], [0, 0])
+        counts[0] += hit
+        counts[1] += 1
+    per_assembly = {name: (covered, total) for name, (covered, total) in assemblies.items()}
+    return sum(lines.values()), len(lines), per_assembly
+
+
+def product_assemblies(root: Path) -> list[str]:
+    """Every product assembly under src/: the code the .NET coverage figure is meant to describe."""
+    return sorted(path.stem for path in (root / "src").rglob("*.csproj")
+                  if not any(part in {"bin", "obj"} for part in path.parts))
+
+
+def unmeasured(expected: list[str], measured: dict[str, tuple[int, int]], baseline: dict) -> list[str]:
+    """A product assembly no CI run loads is invisible to the line rate, so it must be declared."""
+    declared = baseline.get("unmeasured", {})
+    errors = []
+    for name in expected:
+        if name in measured:
+            if name in declared:
+                errors.append(f"{name} is now measured; remove it from `unmeasured` in the baseline.")
+        elif not str(declared.get(name, "")).strip():
+            errors.append(f"{name} is loaded by no CI test, so its code is not in the coverage figure. "
+                          "Add a test that exercises it, or list it under `unmeasured` with a reason.")
+    for name in sorted(set(declared) - set(expected)):
+        errors.append(f"The baseline lists {name} as unmeasured, but src/ has no such project.")
+    return errors
 
 
 def web_line_rate(summary_path: str) -> tuple[int, int]:
@@ -86,11 +121,12 @@ def measure(args: argparse.Namespace) -> int:
     if not reports:
         print(f"No .NET coverage reports match {args.dotnet}.", file=sys.stderr)
         return 1
-    dotnet = merge_cobertura(reports, root)
+    covered, total, per_assembly = merge_cobertura(reports, root)
+    dotnet = (covered, total)
     web = web_line_rate(args.web)
     measured = {"dotnet": rate(*dotnet), "web": rate(*web)}
     baseline = json.loads(Path(args.baseline).read_text(encoding="utf-8"))
-    errors = compare(measured, baseline)
+    errors = compare(measured, baseline) + unmeasured(product_assemblies(root), per_assembly, baseline)
     hints = raise_hints(measured, baseline)
 
     rows = [
@@ -99,7 +135,11 @@ def measure(args: argparse.Namespace) -> int:
         f"| .NET ({len(reports)} jobs merged) | {dotnet[0]} / {dotnet[1]} | {measured['dotnet']:.2%} | {float(baseline['dotnet']['lineRate']):.2%} |",
         f"| Frontend (interaction tests) | {web[0]} / {web[1]} | {measured['web']:.2%} | {float(baseline['web']['lineRate']):.2%} |",
     ]
-    report = "\n".join(["## Coverage", "", *rows, "", *[f"- {line}" for line in errors + hints]])
+    assembly_rows = ["| Assembly | Lines covered | Line rate |", "| --- | --- | --- |"] + [
+        f"| {name} | {c} / {t} | {rate(c, t):.2%} |"
+        for name, (c, t) in sorted(per_assembly.items(), key=lambda item: rate(*item[1]))]
+    report = "\n".join(["## Coverage", "", *rows, "", *[f"- {line}" for line in errors + hints],
+                        "", "### .NET by assembly, lowest first", "", *assembly_rows])
     print(report)
     if args.summary:
         with open(args.summary, "a", encoding="utf-8") as summary:
