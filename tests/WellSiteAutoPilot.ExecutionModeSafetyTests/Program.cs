@@ -28,6 +28,12 @@ using WellSiteAutoPilot.Persistence.Recommendations;
 // on that set. Autonomous is scheduler-only: a person never runs it, and only the autonomy gate may turn its
 // intents into ControlActions.
 
+if (args.Contains("--fanout-presentation", StringComparer.Ordinal))
+{
+    ConfiguredExecutionSnapshotFanOutChecks.Run();
+    return 0;
+}
+
 var connectionString = Environment.GetEnvironmentVariable("WSA_DATABASE_CONNECTION_STRING");
 if (string.IsNullOrWhiteSpace(connectionString))
     throw new InvalidOperationException("WSA_DATABASE_CONNECTION_STRING is required.");

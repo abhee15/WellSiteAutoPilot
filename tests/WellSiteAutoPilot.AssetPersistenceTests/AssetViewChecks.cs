@@ -159,11 +159,16 @@ internal static class AssetViewChecks
                 await modules.RegisterAsync(new RegisterLogicModuleCommand(wrongAdapter, new string('b', 64), LogicModuleTrustStatus.TrustedPublisher));
                 await RejectAsync(() => service.CreateAuthorizedAsync(command with { Name = "Wrong adapter", ModuleManifestJson = wrongAdapter,
                     View = command.View! with { ExpectedRevision = 3 } }, subject, actor), "CONFIGURED_LOGIC_VIEW_INCOMPATIBLE");
+                // A module that needs exactly one well still fans out over a View: the per-well cardinality check
+                // does not apply to the View's member count, since each member becomes its own independent run.
                 var single = manifest.Replace(moduleId, moduleId + "-single", StringComparison.Ordinal)
                     .Replace("\"maximumCount\":10000", "\"maximumCount\":1", StringComparison.Ordinal);
                 await modules.RegisterAsync(new RegisterLogicModuleCommand(single, new string('c', 64), LogicModuleTrustStatus.TrustedPublisher));
-                await RejectAsync(() => service.CreateAuthorizedAsync(command with { Name = "Single-well mismatch", ModuleManifestJson = single,
-                    View = command.View! with { ExpectedRevision = 3 } }, subject, actor), "CONFIGURED_LOGIC_ASSET_CARDINALITY_INVALID");
+                var singleWellFanout = await service.CreateAuthorizedAsync(command with { Name = "Single-well fanout", ModuleManifestJson = single,
+                    View = command.View! with { ExpectedRevision = 3 } }, subject, actor);
+                extraConfigurations.Add(singleWellFanout.Id);
+                if (singleWellFanout.Revisions.Single().AssetBindings.Count != 10_000)
+                    throw new InvalidOperationException("A one-well module bound to a View must follow every current member, not a single asset.");
                 // Adapter routing and stored source identity are authoritative for View data inputs.
                 var sourceView = await UseAsync(repo => repo.CreateAsync(subject, actor, connectionId, "Source identity fixture", [originalIds[0]]));
                 db.SourceBindings.Add(new SourceBindingEntity { Id = Guid.NewGuid(), ConnectionId = connectionId, AssetId = originalIds[0],

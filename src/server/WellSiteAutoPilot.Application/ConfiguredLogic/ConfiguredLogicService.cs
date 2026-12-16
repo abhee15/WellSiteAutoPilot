@@ -28,7 +28,7 @@ public sealed class ConfiguredLogicService(
 
     public async Task<IReadOnlyCollection<ConfiguredLogicDataBinding>> ResolveInputsAuthorizedAsync(
         string manifestJson, IReadOnlyCollection<ConfiguredLogicAssetBindingCommand> targets,
-        AccessSubject subject, CancellationToken cancellationToken = default)
+        AccessSubject subject, ConfiguredLogicViewBindingCommand? view = null, CancellationToken cancellationToken = default)
     {
         var requested = DeserializeAndValidateManifest(manifestJson);
         var installed = await GetInstalledModuleAsync(requested.ModuleId, requested.Version, cancellationToken);
@@ -38,7 +38,19 @@ public sealed class ConfiguredLogicService(
             if (await assetRepository.GetAuthorizedAsync(subject, assetId, cancellationToken) is null)
                 throw new WellSiteAutoPilotException("CONFIGURED_LOGIC_ASSET_NOT_FOUND", FailureKind.NotFound,
                     "The selected asset was not found or is unavailable.");
-        var bindings = await ValidateAssetBindingsAsync(manifest, targets, cancellationToken);
+        // A single-asset role bound through a View supplies every current member here (mirroring the Create/Update
+        // path), so the same ResolveViewAsync bypass is needed: without it, this endpoint always rejects a
+        // View's member count against a 1-1 role before the user ever reaches Save (the create/update endpoints
+        // apply the bypass, but this preview/mapping-check endpoint did not).
+        Guid? requiredConnectionId = null;
+        var resolvedTargets = targets;
+        if (view is not null)
+        {
+            var (viewBindings, viewBinding) = await ResolveViewAsync(view, targets, manifest, subject, cancellationToken);
+            resolvedTargets = viewBindings;
+            requiredConnectionId = viewBinding?.ConnectionId;
+        }
+        var bindings = await ValidateAssetBindingsAsync(manifest, resolvedTargets, cancellationToken, requiredConnectionId);
         var resolved = new List<ConfiguredLogicDataBinding>();
         foreach (var assetId in bindings.Select(binding => binding.AssetId).Distinct())
         {
@@ -298,6 +310,9 @@ public sealed class ConfiguredLogicService(
         var manifest = DeserializeAndValidateManifest(installedModule.ManifestJson);
         await LogicModuleManifestValidator.ValidateParametersAsync(
             manifest, revision.ParametersJson, cancellationToken);
+        // A View-bound revision's stored bindings already cover every current member (mirroring Create/Update),
+        // so the cardinality check needs the same bypass used there; otherwise re-validating a View-bound
+        // revision after Save always fails.
         var assetBindings = await ValidateAssetBindingsAsync(
             manifest,
             revision.AssetBindings
@@ -306,7 +321,8 @@ public sealed class ConfiguredLogicService(
                     item.AssetId,
                     item.ParameterOverridesJson))
                 .ToArray(),
-            cancellationToken);
+            cancellationToken,
+            revision.View?.ConnectionId);
 
         ValidateDataBindings(
             manifest,
@@ -391,11 +407,12 @@ public sealed class ConfiguredLogicService(
                 FailureKind.Conflict, "The active revision changed. Refresh and review before activating.");
         }
 
-        // Assets may have been retired after validation. Check again at activation.
+        // Assets may have been retired after validation. Check again at activation, with the same
+        // View-bound cardinality bypass used by Create/Update/Validate.
         var manifest = DeserializeAndValidateManifest(installedModule.ManifestJson);
         await ValidateAssetBindingsAsync(manifest, revision.AssetBindings.Select(item =>
             new ConfiguredLogicAssetBindingCommand(item.Role, item.AssetId,
-                item.ParameterOverridesJson)).ToArray(), cancellationToken);
+                item.ParameterOverridesJson)).ToArray(), cancellationToken, revision.View?.ConnectionId);
 
         if (subject is not null)
             await repository.ActivateRevisionAuthorizedAsync(revision, configuredLogic.ActiveRevisionId, subject, actor!, cancellationToken);
@@ -674,6 +691,21 @@ public sealed class ConfiguredLogicService(
                     item.Role,
                     requirement.Role,
                     StringComparison.OrdinalIgnoreCase));
+
+            // A single-asset role bound through a View fans out to one run per current member (see
+            // ConfiguredExecutionSnapshot.Create), so the view's member count is not a cardinality violation:
+            // only an empty view is rejected here. Multi-asset roles (MaximumCount > 1) keep the exact range
+            // check, since those modules still execute as one combined run across their bound assets.
+            var isFannedOutViewRole = requiredConnectionId is not null && requirement is { MinimumCount: 1, MaximumCount: 1 };
+            if (isFannedOutViewRole)
+            {
+                if (count < 1)
+                    throw new WellSiteAutoPilotException(
+                        "CONFIGURED_LOGIC_ASSET_CARDINALITY_INVALID",
+                        FailureKind.Validation,
+                        $"Asset role '{requirement.Role}' requires at least one Asset; the View has none.");
+                continue;
+            }
 
             if (count < requirement.MinimumCount || count > requirement.MaximumCount)
             {

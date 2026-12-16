@@ -126,8 +126,13 @@ export const englishMessages = {
   'assignment.wells': 'wells',
   'assignment.mappingError':
     'Some inputs could not be resolved. Check that the selected wells have an enabled source connection and that the module supports their data.',
+  'assignment.mappingErrorSource':
+    'At least one selected well has no enabled source connection, or its connection does not match the adapter this module requires. Review the well’s connection.',
+  'assignment.mappingErrorUnsupported':
+    'At least one reading or setpoint this module declares is not supported by a selected well’s connection. Review the module’s declared inputs against this asset, or choose a different well.',
   'assignment.mappingWellTypeError':
     'At least one reading or setpoint this module declares is not reported for the well type of a selected well. Review the module’s declared inputs against this asset, or choose a different well.',
+  'assignment.emptyViewError': 'The selected view has no wells. Add wells to the view, or choose a different view.',
   'assignment.resolving': 'Checking data sources…',
   'assignment.dataSources': 'Data sources (read-only)',
   'assignment.derived': 'Input mappings are derived from the selected wells and checked again when you save.',
@@ -227,6 +232,9 @@ export const englishMessages = {
   'assetDetail.id': 'Asset ID',
   'assetDetail.logicAndRuns': 'Logic and recent runs',
   'assetDetail.viewSchedule': 'View configuration · schedule shared across its members',
+  'logicDetail.fanOutSummary': '{count} {count|well|wells}: {healthy} healthy, {failed} failed, {pending} pending',
+  'logicDetail.fanOutAdded': '{count} {count|well|wells} added to the view since the last run',
+  'logicDetail.fanOutRemoved': '{count} {count|well|wells} removed from the view since the last run',
   'assetDetail.runAt': '{time} · {status} · Run {id}',
   'assetDetail.latestRuns': 'Latest 2 runs',
   'assetDetail.history': 'View history',
@@ -890,10 +898,13 @@ export const englishMessages = {
   'assetTree.below': 'below',
   'setup.targetView': 'Target view',
   'setup.viewCompatibility':
-    'Views must match the module adapter and target count. A single-well module requires a one-well view.',
+    'Views must match the module adapter. A single-well module runs once for each well in the view you choose.',
+  'setup.assetRoleFanOutHint': 'Assigning a view to this role runs the module once for each well in the view.',
   'setup.individualAssets': 'Choose individual assets',
   'setup.viewSnapshot':
-    'View revision {revision} · {count} selected wells. Later view edits do not change these targets.',
+    'View revision {revision} · {count} selected wells. Each run follows the view\u2019s current membership: a well added or removed later is picked up the next time this configuration runs, once re-saved to resolve its data.',
+  'setup.viewFanOutCapWarning':
+    'This view currently has {count} wells, above the {cap}-well review threshold for one configuration. Each run still covers every member; double-check this is the intended scope before saving.',
   'setup.refreshView': 'Review latest view selection',
   'setup.viewUnavailable': 'The complete view selection could not be loaded. Review it again before saving.',
   'setup.viewTargets': 'Targets come from the complete saved view. Choose individual assets to change them manually.',
@@ -906,6 +917,8 @@ export const englishMessages = {
   'assetViews.editTitle': 'Edit view',
   'assetViews.intro':
     'Select wells from one connection and save the selection for logic assignment. Everyone who can view that connection can see this view.',
+  'assetViews.affectedConfigurations':
+    'Used by {count} active {count|configuration|configurations}. Adding or removing wells changes what they run against:',
   'assetViews.name': 'View name',
   'assetViews.unavailableWell': 'Inactive or ineligible: remove before saving',
   'assetViews.errReferenced': 'This view is used by a logic configuration and cannot be deleted.',
