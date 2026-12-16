@@ -3,7 +3,7 @@ import { AdaptersPanel } from './AdaptersPanel';
 import './connections.css';
 import { ConnectionInventory } from './ConnectionInventory';
 import { ActionButton } from '../components/ActionButton';
-import { ConfirmPanel, FormActions, RequiredKey, SelectField, TextField } from '../components/FormFields';
+import { ConfirmPanel, FormActions, SelectField, TextField } from '../components/FormFields';
 import { HelpText } from '../components/HelpText';
 import { Notice } from '../components/Notice';
 import { PanelHeader } from '../components/common';
@@ -229,7 +229,6 @@ function ConnectionForm({ connection, adapters, canManage, onSaved, onGone }: {
   const status = connection ? connectionStatus(connection) : null;
   return (
     <form className="connection-form" onSubmit={event => { event.preventDefault(); void save(); }}>
-      <RequiredKey />
       <TextField label={t('connections.name')} required value={draft.name} maxLength={100} disabled={disabled}
         onChange={event => setDraft(current => ({ ...current, name: event.target.value }))} />
       {connection === null ? (

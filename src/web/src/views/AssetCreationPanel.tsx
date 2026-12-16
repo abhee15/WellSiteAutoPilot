@@ -1,7 +1,7 @@
 import './assetCreation.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActionButton } from '../components/ActionButton';
-import { FormActions, RequiredKey, SelectField, TextAreaField, TextField } from '../components/FormFields';
+import { FormActions, SelectField, TextAreaField, TextField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
 import type { FormEvent } from 'react';
 import type {
@@ -234,7 +234,6 @@ export function AssetCreationPanel({
         <p className="asset-create-hint">{t('assets.createNoScope')}</p>
       ) : (
         <form className="asset-create-form" onSubmit={event => void submit(event)}>
-          <RequiredKey />
           <SelectField label={t('assets.createType')} value={typeId} onChange={event => {
             setTypeId(event.target.value); setError(null);
             setValues({}); setFieldErrors({}); setJsonMode(false); setAttributes('{}');
