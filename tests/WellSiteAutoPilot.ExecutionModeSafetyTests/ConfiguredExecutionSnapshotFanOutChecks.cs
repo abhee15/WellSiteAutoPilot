@@ -102,6 +102,39 @@ internal static class ConfiguredExecutionSnapshotFanOutChecks
         if (compositionCommands.Count != 1 || compositionCommands.Single().Assets.Count != 2)
             throw new InvalidOperationException("A composition module's roles must still run together in one command.");
 
+        // The fan-out rule follows the View-bound role, not the number of roles a manifest declares: binding a View
+        // to one one-well role of a multi-role module still gives one command per member, each with only its well.
+        var viewOnUpstream = new ConfiguredLogicViewBinding(viewId, 2, connectionId, "upstream");
+        var multiRoleViewRevision = compositionRevision with
+        {
+            AssetBindings = wells.Take(3).Select(id => new ConfiguredLogicAssetBinding("upstream", id, "{}")).ToArray(),
+            View = viewOnUpstream,
+        };
+        var multiRoleCommands = ConfiguredExecutionSnapshot.Create(configuredLogic, multiRoleViewRevision, ExecutionTriggerKind.Manual, null, wells);
+        if (multiRoleCommands.Count != 3 || multiRoleCommands.Any(command => command.Assets.Count != 1) ||
+            !multiRoleCommands.Select(command => command.Assets.Single().AssetId).Order().SequenceEqual(wells.Take(3).Order()))
+            throw new InvalidOperationException("A View bound to one one-well role of a multi-role module must fan out to one command per member.");
+
+        // A fanned-out run carries one well, so a revision that also binds another role must fail closed rather
+        // than run every member with the same shared well (validation rejects such a configuration up front).
+        var mixedRevision = multiRoleViewRevision with
+        {
+            AssetBindings = [.. multiRoleViewRevision.AssetBindings, new ConfiguredLogicAssetBinding("downstream", wells[4], "{}")],
+        };
+        try
+        {
+            ConfiguredExecutionSnapshot.Create(configuredLogic, mixedRevision, ExecutionTriggerKind.Manual, null, wells);
+            throw new InvalidOperationException("A fanned-out View revision that also binds another role must not build commands.");
+        }
+        catch (InvalidOperationException error) when (error.Message.Contains("other than the View", StringComparison.Ordinal))
+        {
+        }
+
+        // Pending members are judged against the View's own role only.
+        var pendingOnUpstream = ConfiguredExecutionSnapshot.GetPendingViewMembers(multiRoleViewRevision, wells);
+        if (!pendingOnUpstream.Order().SequenceEqual(wells.Skip(3).Order()))
+            throw new InvalidOperationException("GetPendingViewMembers must compare live members with the View role's bindings only.");
+
         // A fanned-out manual click gets one execution id per well, stable on replay, and none of them can collide
         // with the single-asset id of the same request (even for a View holding one member).
         var userId = Guid.NewGuid();
@@ -112,6 +145,6 @@ internal static class ConfiguredExecutionSnapshotFanOutChecks
             !perWell.SequenceEqual(wells.Select(id => ManualShadowRequestService.DeriveExecutionId(userId, requestId, id))))
             throw new InvalidOperationException("Per-well manual execution ids must be distinct, replay-stable and separate from the single-asset id.");
 
-        Console.WriteLine("ConfiguredExecutionSnapshot fans a one-well module out to every live View member, drops removed/unresolved members, and keeps composition modules combined.");
+        Console.WriteLine("ConfiguredExecutionSnapshot fans a one-well module out to every live View member, drops removed/unresolved members, keeps composition modules combined, and fans out the View role of a multi-role module.");
     }
 }

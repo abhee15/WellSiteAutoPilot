@@ -42,15 +42,11 @@ public sealed class ConfiguredLogicService(
         // path), so the same ResolveViewAsync bypass is needed: without it, this endpoint always rejects a
         // View's member count against a 1-1 role before the user ever reaches Save (the create/update endpoints
         // apply the bypass, but this preview/mapping-check endpoint did not).
-        Guid? requiredConnectionId = null;
+        ConfiguredLogicViewBinding? resolvedView = null;
         var resolvedTargets = targets;
         if (view is not null)
-        {
-            var (viewBindings, viewBinding) = await ResolveViewAsync(view, targets, manifest, subject, cancellationToken);
-            resolvedTargets = viewBindings;
-            requiredConnectionId = viewBinding?.ConnectionId;
-        }
-        var bindings = await ValidateAssetBindingsAsync(manifest, resolvedTargets, cancellationToken, requiredConnectionId);
+            (resolvedTargets, resolvedView) = await ResolveViewAsync(view, targets, manifest, subject, cancellationToken);
+        var bindings = await ValidateAssetBindingsAsync(manifest, resolvedTargets, cancellationToken, resolvedView);
         var resolved = new List<ConfiguredLogicDataBinding>();
         foreach (var assetId in bindings.Select(binding => binding.AssetId).Distinct())
         {
@@ -137,7 +133,7 @@ public sealed class ConfiguredLogicService(
             manifest,
             targetBindings,
             cancellationToken,
-            viewBinding?.ConnectionId);
+            viewBinding);
         var dataBindings = ValidateDataBindings(
             manifest,
             assetBindings,
@@ -239,7 +235,7 @@ public sealed class ConfiguredLogicService(
             manifest,
             targetBindings,
             cancellationToken,
-            viewBinding?.ConnectionId);
+            viewBinding);
         var dataBindings = ValidateDataBindings(
             manifest,
             assetBindings,
@@ -322,7 +318,7 @@ public sealed class ConfiguredLogicService(
                     item.ParameterOverridesJson))
                 .ToArray(),
             cancellationToken,
-            revision.View?.ConnectionId);
+            revision.View);
 
         ValidateDataBindings(
             manifest,
@@ -412,7 +408,7 @@ public sealed class ConfiguredLogicService(
         var manifest = DeserializeAndValidateManifest(installedModule.ManifestJson);
         await ValidateAssetBindingsAsync(manifest, revision.AssetBindings.Select(item =>
             new ConfiguredLogicAssetBindingCommand(item.Role, item.AssetId,
-                item.ParameterOverridesJson)).ToArray(), cancellationToken, revision.View?.ConnectionId);
+                item.ParameterOverridesJson)).ToArray(), cancellationToken, revision.View);
 
         if (subject is not null)
             await repository.ActivateRevisionAuthorizedAsync(revision, configuredLogic.ActiveRevisionId, subject, actor!, cancellationToken);
@@ -458,7 +454,7 @@ public sealed class ConfiguredLogicService(
         EnsureManifestMatchesInstalled(revision.ModuleManifestJson, installed);
         var manifest = DeserializeAndValidateManifest(installed.ManifestJson);
         await ValidateAssetBindingsAsync(manifest, revision.AssetBindings.Select(b =>
-            new ConfiguredLogicAssetBindingCommand(b.Role, b.AssetId, b.ParameterOverridesJson)).ToArray(), cancellationToken);
+            new ConfiguredLogicAssetBindingCommand(b.Role, b.AssetId, b.ParameterOverridesJson)).ToArray(), cancellationToken, revision.View);
         var commands = ConfiguredExecutionSnapshot.Create(definition, revision, ExecutionTriggerKind.Manual, null);
         if (commands.Count > 1)
             throw new WellSiteAutoPilotException("CONFIGURED_LOGIC_MANUAL_RUN_BATCH_UNSUPPORTED", FailureKind.Validation,
@@ -602,8 +598,9 @@ public sealed class ConfiguredLogicService(
     private async Task<IReadOnlyCollection<ConfiguredLogicAssetBinding>> ValidateAssetBindingsAsync(
         LogicModuleManifest manifest,
         IReadOnlyCollection<ConfiguredLogicAssetBindingCommand> commands,
-        CancellationToken cancellationToken, Guid? requiredConnectionId = null)
+        CancellationToken cancellationToken, ConfiguredLogicViewBinding? view = null)
     {
+        var requiredConnectionId = view?.ConnectionId;
         if (commands is null)
         {
             throw new WellSiteAutoPilotException(
@@ -684,6 +681,18 @@ public sealed class ConfiguredLogicService(
                 NormalizeJson(command.ParameterOverridesJson)));
         }
 
+        // Each fanned-out run carries exactly one well, so no other role may hold wells alongside the View:
+        // a shared well would be in every per-well run at once and each run would block the others.
+        var fanOutRole = ConfiguredExecutionSnapshot.ViewFanOutRole(manifest, view);
+        if (fanOutRole is not null && normalized.FirstOrDefault(item =>
+                !string.Equals(item.Role, fanOutRole.Role, StringComparison.OrdinalIgnoreCase)) is { } extra)
+        {
+            throw new WellSiteAutoPilotException(
+                "CONFIGURED_LOGIC_VIEW_FANOUT_ROLE_CONFLICT",
+                FailureKind.Validation,
+                $"The View runs this module once per well, so role '{extra.Role}' can't also have wells bound. Bind only the View's role '{fanOutRole.Role}'.");
+        }
+
         foreach (var requirement in manifest.AssetRequirements)
         {
             var count = normalized.Count(
@@ -692,11 +701,10 @@ public sealed class ConfiguredLogicService(
                     requirement.Role,
                     StringComparison.OrdinalIgnoreCase));
 
-            // A single-asset role bound through a View fans out to one run per current member (see
-            // ConfiguredExecutionSnapshot.Create), so the view's member count is not a cardinality violation:
-            // only an empty view is rejected here. Multi-asset roles (MaximumCount > 1) keep the exact range
-            // check, since those modules still execute as one combined run across their bound assets.
-            var isFannedOutViewRole = requiredConnectionId is not null && requirement is { MinimumCount: 1, MaximumCount: 1 };
+            // The View-bound one-well role fans out to one run per current member (the shared rule in
+            // ConfiguredExecutionSnapshot.ViewFanOutRole), so the View's member count is not a cardinality
+            // violation: only an empty View is rejected. Every other role keeps the exact range check.
+            var isFannedOutViewRole = ReferenceEquals(requirement, fanOutRole);
             if (isFannedOutViewRole)
             {
                 if (count < 1)

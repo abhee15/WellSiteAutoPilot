@@ -82,7 +82,7 @@ public sealed partial class ExecutionRepository
             foreach (var command in commands)
             {
                 var executionId = isViewFanout
-                    ? ManualShadowRequestService.DeriveExecutionId(subject.UserId, requestId, command.Assets.First().AssetId)
+                    ? ManualShadowRequestService.DeriveExecutionId(subject.UserId, requestId, command.Assets.Single().AssetId)
                     : requestLockId;
                 if (await ReplayManualRequestAsync(executionId, configurationId, revisionId, subject, time, cancellationToken) is { } prior)
                 {
