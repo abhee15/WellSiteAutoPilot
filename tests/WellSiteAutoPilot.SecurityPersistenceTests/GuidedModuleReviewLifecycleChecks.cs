@@ -31,7 +31,9 @@ internal static class GuidedModuleReviewLifecycleChecks
         var manifest = await LogicModuleManifestReader.ReadDraftAsync(manifestSource);
         var content = new GuidedModuleDraftContent(manifest, RulesJson: sample.RulesJson,
             ScenariosJson: sample.ScenariosJson);
-        var firstHash = new string('a', 64);
+        // Unique hashes: earlier suites in the shared CI database register trusted modules with
+        // fixed hashes such as 'a' x 64, which would make this submission look approved.
+        var firstHash = UniqueHash();
 
         await using (var setup = new WellSiteAutoPilotDbContext(options))
         {
@@ -107,7 +109,7 @@ internal static class GuidedModuleReviewLifecycleChecks
 
         await using (var resubmit = new WellSiteAutoPilotDbContext(options))
         {
-            var secondHash = new string('b', 64);
+            var secondHash = UniqueHash();
             resubmit.GuidedModuleSubmissions.Add(new GuidedModuleSubmissionEntity
             {
                 DraftId = draftId, Revision = 2, PackageSha256 = secondHash,
@@ -140,7 +142,7 @@ internal static class GuidedModuleReviewLifecycleChecks
         UserAccessProfile reviewer, TimeProvider clock, GuidedModuleDraftContent content, DateTimeOffset now)
     {
         var draftId = Guid.NewGuid();
-        var hash = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N");
+        var hash = UniqueHash();
         var moduleId = "guided-review-race-" + Guid.NewGuid().ToString("N");
         const string version = "1.0.0";
         await using (var setup = new WellSiteAutoPilotDbContext(options))
@@ -212,4 +214,6 @@ internal static class GuidedModuleReviewLifecycleChecks
         catch (WellSiteAutoPilotException exception) when (exception.Code == code) { return; }
         throw new InvalidOperationException($"Expected guided review refusal {code}.");
     }
+
+    private static string UniqueHash() => Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N");
 }
