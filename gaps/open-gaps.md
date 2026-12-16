@@ -46,7 +46,7 @@
 
 | # | Ref | Sev | Gap |
 |---|---|---|---|
-| 22 | P170 | H | ForeSite had no write path. Done: the setpoint writer (#810). Left: a live end-to-end write, blocked by a 401 on the test server, and modules must declare a command to use Autonomous. |
+| 22 | P170 | H | ForeSite had no write path. Done: the setpoint writer (#810). Left: a live end-to-end write. The 401 is gone (CreateToken is a GET), but on 2026-12-16 wells 1 to 40 all fail `GETSPDATA` with a UIS error, so no well serves setpoints and the writer refuses before sending. Also modules must declare a command to use Autonomous. |
 | 23 | P172 | M | Reading names disagree with ForeSite (`PumpFillage` against `CurrentPumpFillage`). Renaming touches the contract, samples and golden hashes. |
 | 24 | P174, P175 | H | The setpoint list is a fixed catalogue in our contract, but ForeSite's setpoint data groups are configured per controller (device type) and each group lists its own elements. The user cannot pick a group and a setpoint that exist on their well, and the rule Setpoint field is free text. Decided direction (`adapter-research\setpoint-data-groups.md`): the author types group, ordinal, element and unit, the same for ForeSite and CygNet modules, and the compatibility check validates them on each asset. Proof of concept is waiting on a working ForeSite login (the handshake now answers 401) and a well that serves setpoints. |
 
