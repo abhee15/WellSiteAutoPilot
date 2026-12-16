@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActionButton } from '../components/ActionButton';
 import type {
-  ConfiguredLogicRevisionResponse, ExecutionResponse, ExecutionStatus, ConfiguredShadowReceiptResponse,
+  AssetResponse, ConfiguredLogicResponse, ConfiguredLogicRevisionResponse, ExecutionResponse, ExecutionStatus, ConfiguredShadowReceiptResponse,
 } from '../api/generated/v1/types.gen';
+import type { OwnerGroup } from './assetHierarchy';
 import { isSecurityId } from '../security/identifiers';
 import { t } from '../localization';
 import { Notice } from '../components/Notice';
@@ -14,6 +15,8 @@ import './configuredShadow.css';
 type Props = {
   userId: string; configurationId: string; revision: ConfiguredLogicRevisionResponse;
   canRequest: boolean; disabled?: boolean;
+  /** The configuration and already resolved asset names, so the run detail names its logic, assets and inputs. */
+  configuration?: ConfiguredLogicResponse; assets?: readonly AssetResponse[]; owners?: readonly OwnerGroup[];
 };
 // `satisfies` makes the compiler check each name against the server's ExecutionStatus.
 const terminal = new Set<string>(['Completed', 'Failed', 'Cancelled', 'Suspended', 'TimedOut'] satisfies ExecutionStatus[]);
@@ -37,7 +40,8 @@ function receipt(value: unknown, configurationId: string, revisionId: string): v
 }
 /** A request key is saved before the POST and survives navigation/reload.
  * Explicit recovery repeats that same idempotent command, never a new key. */
-export function ConfiguredShadowPanel({ userId, configurationId, revision, canRequest, disabled }: Props) {
+export function ConfiguredShadowPanel({ userId, configurationId, revision, canRequest, disabled,
+  configuration, assets, owners }: Props) {
   const revisionId = revision.id ?? '';
   const storageKey = shadowRequestStorageKey(userId, configurationId, revisionId);
   const [requestId, setRequestId] = useState<string | null>(() => {
@@ -113,6 +117,7 @@ export function ConfiguredShadowPanel({ userId, configurationId, revision, canRe
     {error && <Notice tone="error">{error}</Notice>}
     {execution && <>
       <ExecutionDetailPanel key={execution.executionId} executionId={execution.executionId} poll
+        configuredLogic={configuration ? [configuration] : undefined} assets={assets} assetOwners={owners}
         onObserved={value => { if (receipt(value, configurationId, revisionId)) setExecution(value); }}
         onAccessLost={() => { setExecution(null); setDenied(true); setError(t('shadow.denied')); }}
         onClose={() => setExecution(null)} />

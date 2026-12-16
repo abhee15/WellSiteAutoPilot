@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ConfiguredShadowPanel, shadowRequestStorageKey } from '../../src/views/ConfiguredShadowPanel';
 import { ExecutionDetailContent } from '../../src/views/ExecutionDetailPanel';
@@ -139,6 +139,36 @@ describe('configured Shadow execution', () => {
     await user.click(screen.getByRole('button', { name: 'Prepare another shadow run' }));
     expect(sessionStorage.getItem(storageKey)).toBeNull();
     expect(screen.getByRole('button', { name: 'Review shadow run' })).toBeTruthy();
+  });
+  it('names the logic, asset and input of a Shadow run and never repeats a result label', async () => {
+    const user = userEvent.setup();
+    const assetId = '66666666-6666-4666-8666-666666666666';
+    const configuration = { id: configurationId, name: 'Pump runtime check', revisions: [
+      { ...revision, assetBindings: [{ requirementId: 'input-1', assetId }] }] };
+    const named = { ...completed, moduleId: 'authoring.77777777-7777-4777-8777-777777777777', moduleVersion: '1.0.0',
+      outputJson: JSON.stringify({
+        inputDiagnostics: [{ requirementId: 'input-1', assetId, connectionId: null, quantity: 'RunHours', value: 12, unit: 'h',
+          timestampUtc: '2026-12-16T12:00:00Z', retrievedAtUtc: '2026-12-16T12:00:01Z', timestampKind: null,
+          quality: 'Good', outcomeCode: 'EXECUTION_INPUT_READ' }],
+        engineeringResults: [{ id: 'run-hours', quantity: 'RunHours', value: 12, unit: 'h' },
+          { id: 'run-hours', assetId, quantity: 'RunHours', value: 12, unit: 'h' }] }) };
+    vi.stubGlobal('fetch', vi.fn(async () => response(named)));
+    render(<ConfiguredShadowPanel userId={userId} configurationId={configurationId} revision={revision} canRequest
+      configuration={configuration as never} assets={[{ id: assetId, name: 'North Well' }] as never} />);
+    await confirm(user); await screen.findByText('Completed');
+    const summary = screen.getByLabelText('Run summary');
+    expect(within(summary).getByRole('link', { name: 'Pump runtime check' })).toBeTruthy();
+    expect(within(summary).getByRole('link', { name: 'North Well' })).toBeTruthy();
+    const inputs = screen.getByRole('region', { name: 'Inputs this run read' });
+    expect(within(inputs).getByText('Run hours')).toBeTruthy();
+    expect(within(inputs).getByText('North Well')).toBeTruthy();
+    expect(inputs.textContent).not.toMatch(/Input 1|66666666/);
+    const result = screen.getByRole('region', { name: 'Result' });
+    expect(result.textContent).not.toMatch(/Run hours · Run hours|66666666/);
+    for (const row of result.querySelectorAll('dl > div')) {
+      const labels = [row.querySelector('dt')!.textContent, ...(row.querySelector('small')?.textContent?.split(' · ') ?? [])];
+      expect(new Set(labels).size).toBe(labels.length);
+    }
   });
   it('renders bounded input quality and provenance as escaped text with locale-aware values', () => {
     render(<ExecutionDetailContent detail={{ ...completed, outputJson: JSON.stringify({ inputObservations: [{

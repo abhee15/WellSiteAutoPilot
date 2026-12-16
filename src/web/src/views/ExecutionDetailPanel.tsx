@@ -236,7 +236,7 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
           const age = ageWhenRead(o.timestampUtc, o.retrievedAtUtc);
           return <li key={index} className="run-input">
             <div className="run-input-head">
-              <strong>{humanizeName(o.requirementId)}</strong>
+              <strong title={o.requirementId}>{humanizeName(o.quantity)}</strong>
               <span>{assetIdentityLabel(o.assetId, assets, assetOwners)}</span>
             </div>
             <p className="run-input-value">
@@ -268,11 +268,16 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
       {(result.engineering.length > 0 || resultRows.length > 0) && <section className="run-section" aria-label={t('execution.result.heading')}>
         <h4>{t('execution.result.heading')}</h4>
         <dl className="detail-facts">
-          {result.engineering.map((item, index) => <div key={`${item.id}:${item.assetId}:${index}`}>
-            <dt>{item.assetId ? assetIdentityLabel(item.assetId, assets, assetOwners) : humanizeName(item.id)}</dt>
-            <dd>{quantity(item.value, item.unit)}
-              <small>{[humanizeName(item.id), item.quantity ? humanizeName(item.quantity) : null].filter(Boolean).join(' · ')}</small></dd>
-          </div>)}
+          {result.engineering.map((item, index) => {
+            const label = item.assetId ? assetIdentityLabel(item.assetId, assets, assetOwners) : humanizeName(item.id);
+            // A result id and its quantity often read the same ("Run hours"); say each name once, and not again under itself.
+            const names = [...new Set([humanizeName(item.id), item.quantity ? humanizeName(item.quantity) : ''])]
+              .filter(name => name && name !== label);
+            return <div key={`${item.id}:${item.assetId}:${index}`}>
+              <dt>{label}</dt>
+              <dd>{quantity(item.value, item.unit)}{names.length > 0 && <small>{names.join(' · ')}</small>}</dd>
+            </div>;
+          })}
           {resultRows.map(row => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
         </dl>
         {!hasOtherOutputs && <p className="run-result-note">{t('execution.noOtherOutputs')}</p>}
