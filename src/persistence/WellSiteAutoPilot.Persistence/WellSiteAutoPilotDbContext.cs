@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using WellSiteAutoPilot.Application.Logic;
 using WellSiteAutoPilot.Persistence.Assets;
 using WellSiteAutoPilot.Persistence.Audit;
 using WellSiteAutoPilot.Persistence.ConfiguredLogic;
