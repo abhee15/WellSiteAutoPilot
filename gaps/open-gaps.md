@@ -1,6 +1,6 @@
 # Open gaps
 
-**Open now: 37** (High 9, Medium 22, Low 6). Last updated 2026-12-16.
+**Open now: 37** (High 8, Medium 23, Low 6). Last updated 2026-12-16.
 
 ## How this list works
 
