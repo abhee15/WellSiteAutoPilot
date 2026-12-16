@@ -1,4 +1,5 @@
 using WellSiteAutoPilot.Application.Connections;
+using WellSiteAutoPilot.Application.Connections.Discovery;
 using WellSiteAutoPilot.Application.Security;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
 
@@ -17,6 +18,34 @@ internal static class ConnectionMonitorChecks
         Check(new ConnectionMonitorOptions { IntervalSeconds = 5 }.Interval == TimeSpan.FromSeconds(60), "the interval is never under a minute");
 
         CheckRecording().GetAwaiter().GetResult();
+        CheckManualTestBackoff().GetAwaiter().GetResult();
+    }
+
+    /// <summary>
+    /// A failing manual test must pace the automatic monitor the same way a failing scheduled check does, instead of
+    /// re-arming it to retry within seconds (the bug that let repeated manual clicks lock the outside system's
+    /// account out).
+    /// </summary>
+    private static async Task CheckManualTestBackoff()
+    {
+        var connection = new ConnectionRecord(Guid.NewGuid(), "Field", "simulator", 1, new Dictionary<string, string>(), true, 3,
+            DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, null);
+        var repository = new Repository(connection);
+        var gateway = new Gateway(new AdapterTestResult(AdapterTestOutcomes.Unreachable, "No answer", null));
+        var service = new ConnectionService(repository, gateway, new DiscoverySnapshotStore(TimeProvider.System), TimeProvider.System,
+            new ConnectionMonitorOptions { IntervalSeconds = 300 });
+        var subject = new AccessSubject(Guid.NewGuid());
+        var actor = new SecurityActorContext(subject.UserId, "manual-test-fixture", null);
+
+        await service.TestAsync(connection.Id, subject, actor, CancellationToken.None);
+        Check(repository.Recorded?.Source == ConnectionTestSources.Manual, "a manual test is recorded as manual");
+        Check(repository.DelayFor(1) >= TimeSpan.FromMinutes(5) && repository.DelayFor(2) > repository.DelayFor(1),
+            "a failing manual test paces the next automatic check instead of re-arming it immediately");
+
+        gateway.Result = new AdapterTestResult(AdapterTestOutcomes.Healthy, "OK", "svc");
+        await service.TestAsync(connection.Id, subject, actor, CancellationToken.None);
+        Check(repository.DelayFor(0) >= TimeSpan.FromMinutes(5) && repository.DelayFor(0) <= TimeSpan.FromMinutes(5.5),
+            "a healthy manual test paces with the normal interval, not an escalated one");
     }
 
     private static async Task CheckRecording()
@@ -104,8 +133,13 @@ internal static class ConnectionMonitorChecks
             SecurityActorContext actor, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<ConnectionRecord> SetEnabledAuthorizedAsync(Guid id, int expectedRevision, bool enabled, AccessSubject subject,
             SecurityActorContext actor, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task<ConnectionRecord> RecordTestAuthorizedAsync(Guid id, ConnectionTestRecord result, AccessSubject subject,
-            SecurityActorContext actor, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<ConnectionRecord> RecordTestAuthorizedAsync(Guid id, ConnectionTestRecord result, Func<int, TimeSpan> delayAfter,
+            AccessSubject subject, SecurityActorContext actor, CancellationToken cancellationToken = default)
+        {
+            Recorded = result;
+            delay = delayAfter;
+            return Task.FromResult(Connection);
+        }
         public Task<IReadOnlyList<Guid>> ClaimDueChecksAsync(DateTimeOffset now, TimeSpan lease, int limit,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task RecordDiscoveryAuthorizedAsync(Guid id, int found, int warnings, bool complete, AccessSubject subject,
