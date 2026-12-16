@@ -1,0 +1,56 @@
+"""Tests for the coverage ratchet: merging reports across runners and the baseline rules."""
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "ci"))
+import check_coverage as coverage
+
+REPORT = """<coverage><packages><package name="App"><classes>
+<class name="A" filename="{path}"><lines>{lines}</lines></class>
+</classes></package></packages></coverage>"""
+
+
+def line(number: int, hits: int) -> str:
+    return f'<line number="{number}" hits="{hits}" />'
+
+
+class CoverageTests(unittest.TestCase):
+    def test_reports_from_different_runners_merge_by_repo_path(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "src/App").mkdir(parents=True)
+            (root / "src/App/A.cs").write_text("", encoding="utf-8")
+            windows = root / "windows.xml"
+            linux = root / "linux.xml"
+            windows.write_text(REPORT.format(path=r"D:\a\Repo\Repo\src\App\A.cs", lines=line(1, 1) + line(2, 0)), encoding="utf-8")
+            linux.write_text(REPORT.format(path="/home/runner/work/Repo/Repo/src/App/A.cs", lines=line(2, 3) + line(3, 0)), encoding="utf-8")
+            self.assertEqual(coverage.merge_cobertura([str(windows), str(linux)], root), (2, 3))
+
+    def test_drop_beyond_tolerance_fails_and_small_drop_passes(self):
+        baseline = {"tolerance": 0.002, "dotnet": {"lineRate": 0.5}, "web": {"lineRate": 0.4}}
+        self.assertEqual(coverage.compare({"dotnet": 0.499, "web": 0.4}, baseline), [])
+        errors = coverage.compare({"dotnet": 0.49, "web": 0.4}, baseline)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("dotnet line coverage", errors[0])
+
+    def test_rise_suggests_raising_the_baseline(self):
+        baseline = {"dotnet": {"lineRate": 0.5}, "web": {"lineRate": 0.4}}
+        hints = coverage.raise_hints({"dotnet": 0.51, "web": 0.401}, baseline)
+        self.assertEqual(len(hints), 1)
+        self.assertIn("dotnet", hints[0])
+
+    def test_baseline_can_only_be_lowered_with_a_new_reason(self):
+        base = {"reason": "a", "tolerance": 0.002, "dotnet": {"lineRate": 0.5}, "web": {"lineRate": 0.4}}
+        raised = {**base, "dotnet": {"lineRate": 0.6}}
+        lowered = {**base, "dotnet": {"lineRate": 0.45}}
+        widened = {**base, "tolerance": 0.05}
+        self.assertEqual(coverage.lowered(base, raised), [])
+        self.assertEqual(len(coverage.lowered(base, lowered)), 1)
+        self.assertEqual(len(coverage.lowered(base, widened)), 1)
+        self.assertEqual(coverage.lowered(base, {**lowered, "reason": "Removed the legacy importer."}), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

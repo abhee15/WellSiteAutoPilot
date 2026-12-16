@@ -1,0 +1,90 @@
+"""Negative and positive tests for the test inventory guard."""
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "ci"))
+import check_test_inventory as inventory
+
+CI = """name: CI
+jobs:
+  unit:
+    steps:
+      - run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/App.Tests/App.Tests.csproj"
+      - run: python -m unittest discover -s tests/ci -p 'test_*.py'
+  ci-passed:
+    needs:
+      - unit
+"""
+
+
+def write(root: Path, relative: str, text: str = "") -> None:
+    path = root / relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+class TestInventoryTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name)
+        write(self.root, "WellSiteAutoPilot.slnx",
+              '<Solution><Project Path="src/App/App.csproj" /><Project Path="tests/App.Tests/App.Tests.csproj" />'
+              '<Project Path="tests/Live.Validation/Live.Validation.csproj" /></Solution>')
+        write(self.root, "dev/WellSiteAutoPilot.Dev.slnx", "<Solution />")
+        for project in ("src/App/App.csproj", "tests/App.Tests/App.Tests.csproj", "tests/Live.Validation/Live.Validation.csproj"):
+            write(self.root, project, "<Project />")
+        write(self.root, ".github/workflows/ci.yml", CI)
+        write(self.root, "tools/ci/test-inventory.json", json.dumps({"liveOnly": {"Live.Validation": "Needs a live provider."}}))
+        write(self.root, "src/web/package.json", json.dumps({"scripts": {"test:ui": "node --test tests/*.test.mjs"}}))
+        write(self.root, "src/web/vitest.config.ts", "test: { include: ['tests/interaction/**/*.test.tsx'] }")
+        write(self.root, "src/web/tests/a.test.mjs")
+        write(self.root, "src/web/tests/interaction/deep/b.test.tsx")
+        write(self.root, "tests/ci/test_guard.py")
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def test_complete_inventory_passes(self):
+        self.assertEqual(inventory.check(self.root), [])
+
+    def test_project_outside_every_solution_fails(self):
+        write(self.root, "tools/Probe/Probe.csproj", "<Project />")
+        self.assertTrue(any("tools/Probe/Probe.csproj is in no solution" in e for e in inventory.check(self.root)))
+
+    def test_test_project_that_no_workflow_runs_fails(self):
+        write(self.root, "tests/Orphan.Tests/Orphan.Tests.csproj", "<Project />")
+        write(self.root, "WellSiteAutoPilot.slnx", (self.root / "WellSiteAutoPilot.slnx").read_text().replace(
+            "</Solution>", '<Project Path="tests/Orphan.Tests/Orphan.Tests.csproj" /></Solution>'))
+        self.assertTrue(any("tests/Orphan.Tests is run by no workflow" in e for e in inventory.check(self.root)))
+
+    def test_live_only_project_needs_a_reason_and_must_exist(self):
+        write(self.root, "tools/ci/test-inventory.json", json.dumps({"liveOnly": {"Live.Validation": " ", "Gone": "x"}}))
+        errors = inventory.check(self.root)
+        self.assertTrue(any("gives no reason" in e for e in errors))
+        self.assertTrue(any("tests/Gone does not exist" in e for e in errors))
+
+    def test_unmeasured_dotnet_run_fails(self):
+        write(self.root, ".github/workflows/ci.yml", CI + "      - run: dotnet run --project src/App/App.csproj\n")
+        self.assertTrue(any("must go through `dotnet-coverage connect" in e for e in inventory.check(self.root)))
+
+    def test_frontend_test_outside_runner_globs_fails(self):
+        write(self.root, "src/web/tests/nested/c.test.mjs")
+        write(self.root, "src/web/src/d.test.ts")
+        errors = inventory.check(self.root)
+        self.assertTrue(any("src/web/tests/nested/c.test.mjs matches no" in e for e in errors))
+        self.assertTrue(any("src/web/src/d.test.ts matches no" in e for e in errors))
+
+    def test_python_test_outside_discovered_directories_fails(self):
+        write(self.root, "src/worker/tests/test_main.py")
+        self.assertTrue(any("src/worker/tests/test_main.py is in no directory" in e for e in inventory.check(self.root)))
+
+    def test_job_missing_from_aggregate_fails(self):
+        write(self.root, ".github/workflows/ci.yml", CI + "  extra:\n    steps: []\n")
+        self.assertTrue(any("does not need `extra`" in e for e in inventory.check(self.root)))
+
+
+if __name__ == "__main__":
+    unittest.main()

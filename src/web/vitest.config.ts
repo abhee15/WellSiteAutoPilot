@@ -9,6 +9,14 @@ export default defineConfig({
     setupFiles: ['tests/interaction/setup.ts'],
     testTimeout: 30000,
     restoreMocks: true,
-    clearMocks: true
+    clearMocks: true,
+    // Measured in CI with `--coverage` and compared with tools/ci/coverage/baseline.json.
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['src/api/generated/**', 'src/**/*.d.ts', 'src/main.tsx'],
+      reporter: ['text-summary', 'json-summary'],
+      reportsDirectory: '../../artifacts/coverage/web'
+    }
   }
 });

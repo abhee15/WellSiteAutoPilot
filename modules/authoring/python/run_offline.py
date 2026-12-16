@@ -1,13 +1,12 @@
 """Run the trusted starter locally; this is not a package loader or a sandbox."""
 from __future__ import annotations
 
+from datetime import timedelta
 import json
 from pathlib import Path
 import sys
 
-from datetime import timedelta
-from well_input_check import execute, _time
-
+from well_input_check import _time, execute
 
 
 def evaluate(context: dict, manifest: dict) -> dict:

@@ -6,7 +6,6 @@ import os
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-
 SIMULATOR = "http://127.0.0.1:5091/api/sim/v1"
 GATEWAY = "http://127.0.0.1:5081/api/internal/v1"
 

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import argparse
 import os
-import re
 from pathlib import Path
+import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -125,7 +125,7 @@ def validate_gateway_routes(program: str) -> list[str]:
     starts = [match.start() for match in GATEWAY_ROUTE.finditer(program)]
     end = program.find("app.Run()")
     boundaries = starts + [end if end > (starts[-1] if starts else -1) else len(program)]
-    for begin, stop in zip(starts, boundaries[1:]):
+    for begin, stop in zip(starts, boundaries[1:], strict=True):
         block = program[begin:stop]
         route = re.search(r'"(/[^"]*)"', block)
         name = route.group(1) if route else block[:40].strip()
