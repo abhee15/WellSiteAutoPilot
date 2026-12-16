@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Product code only. Test harnesses, live-only validations, simulators, design-time
+  and generated EF migration code would distort the measure, so they are left out.
+  Used by every CI job that starts a dotnet-coverage session (see "CI guardrails" in CONTRIBUTING.md).
+-->
+<Configuration>
+  <CodeCoverage>
+    <ModulePaths>
+      <Include>
+        <ModulePath>.*[\\/]WellSiteAutoPilot\.[^\\/]*\.dll$</ModulePath>
+      </Include>
+      <Exclude>
+        <ModulePath>.*Tests\.dll$</ModulePath>
+        <ModulePath>.*Validation\.dll$</ModulePath>
+        <ModulePath>.*[\\/]WellSiteAutoPilot\.ProviderSimulator\.dll$</ModulePath>
+        <ModulePath>.*[\\/]WellSiteAutoPilot\.Dev\.[^\\/]*\.dll$</ModulePath>
+        <ModulePath>.*[\\/]WellSiteAutoPilot\.CygNetHistoryProbe\.dll$</ModulePath>
+      </Exclude>
+    </ModulePaths>
+    <Functions>
+      <Exclude>
+        <Function>^WellSiteAutoPilot\.Persistence\.Migrations\..*</Function>
+      </Exclude>
+    </Functions>
+    <Attributes>
+      <Exclude>
+        <Attribute>^System\.Diagnostics\.CodeAnalysis\.ExcludeFromCodeCoverageAttribute$</Attribute>
+        <Attribute>^System\.CodeDom\.Compiler\.GeneratedCodeAttribute$</Attribute>
+        <Attribute>^System\.Runtime\.CompilerServices\.CompilerGeneratedAttribute$</Attribute>
+      </Exclude>
+    </Attributes>
+    <IncludeTestAssembly>false</IncludeTestAssembly>
+  </CodeCoverage>
+</Configuration>

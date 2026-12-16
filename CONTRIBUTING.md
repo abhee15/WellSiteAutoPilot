@@ -52,7 +52,7 @@ job succeeded, and the conventions guard fails if a new job is not added to its 
   `dotnet run` in `ci.yml` goes through `dotnet-coverage connect --nologo wsa-ci`.
 - **Coverage only goes up.** The `Coverage ratchet` job merges the .NET reports from every
   job and reads the frontend interaction-test summary, then fails if either line rate falls
-  below `tools/ci/coverage/baseline.json` by more than its tolerance. When coverage rises,
+  below `tools/ci/coverage-policy/baseline.json` by more than its tolerance. When coverage rises,
   the job's notice gives the new value: raise `lineRate` in the same PR to keep the gain.
   Lowering a value, or widening the tolerance, requires changing `reason` in the same PR.
 - **Warnings are errors.** .NET builds treat warnings as errors, ESLint runs with

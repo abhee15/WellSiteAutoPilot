@@ -10,7 +10,7 @@ export default defineConfig({
     testTimeout: 30000,
     restoreMocks: true,
     clearMocks: true,
-    // Measured in CI with `--coverage` and compared with tools/ci/coverage/baseline.json.
+    // Measured in CI with `--coverage` and compared with tools/ci/coverage-policy/baseline.json.
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],

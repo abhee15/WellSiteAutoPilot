@@ -1,6 +1,7 @@
 """Negative and positive tests for the test inventory guard."""
 import json
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -88,6 +89,18 @@ class TestInventoryTests(unittest.TestCase):
         write(self.root, ".github/workflows/ci.yml", CI.replace(
             "      - run: dotnet-coverage collect --nologo --session-id wsa-ci --server-mode --background\n", ""))
         self.assertTrue(any("before its coverage session starts" in e for e in inventory.check(self.root)))
+
+    def test_workflow_file_that_does_not_exist_fails(self):
+        write(self.root, ".github/workflows/ci.yml", CI + "      - run: python tools/ci/gone.py\n")
+        self.assertTrue(any("tools/ci/gone.py, which does not exist" in e for e in inventory.check(self.root)))
+
+    def test_workflow_file_that_git_ignores_fails(self):
+        write(self.root, ".github/workflows/ci.yml", CI + "      - run: cat tools/ci/coverage/baseline.json\n")
+        write(self.root, "tools/ci/coverage/baseline.json", "{}")
+        write(self.root, ".gitignore", "coverage/\n")
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        subprocess.run(["git", "add", "-A"], cwd=self.root, check=True)
+        self.assertTrue(any("which git does not track" in e for e in inventory.check(self.root)))
 
     def test_frontend_test_outside_runner_globs_fails(self):
         write(self.root, "src/web/tests/nested/c.test.mjs")

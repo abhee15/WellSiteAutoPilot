@@ -20,7 +20,7 @@ permissions:
   contents: read
 
 env:
-  # Coverage is measured on every run and compared with tools/ci/coverage/baseline.json.
+  # Coverage is measured on every run and compared with tools/ci/coverage-policy/baseline.json.
   WSA_COVERAGE_TOOL_VERSION: 18.12.0
   DOTNET_COVERAGE_TELEMETRY_OPTOUT: '1'
   DOTNET_COVERAGE_NOLOGO: '1'
@@ -101,7 +101,7 @@ jobs:
         id: coverage-session
         run: |
           New-Item -ItemType Directory -Force artifacts/coverage | Out-Null
-          dotnet-coverage collect --nologo --session-id wsa-ci --server-mode --background --settings tools/ci/coverage/dotnet-coverage.settings.xml --output-format cobertura --output artifacts/coverage/dotnet-${{ github.job }}.cobertura.xml
+          dotnet-coverage collect --nologo --session-id wsa-ci --server-mode --background --settings tools/ci/coverage-policy/dotnet-coverage.settings.xml --output-format cobertura --output artifacts/coverage/dotnet-${{ github.job }}.cobertura.xml
 
       - name: Verify failure contracts
         run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.FailureContractTests/WellSiteAutoPilot.FailureContractTests.csproj --configuration Release --no-build"
@@ -1119,7 +1119,7 @@ jobs:
         id: coverage-session
         run: |
           mkdir -p artifacts/coverage
-          dotnet-coverage collect --nologo --session-id wsa-ci --server-mode --background --settings tools/ci/coverage/dotnet-coverage.settings.xml --output-format cobertura --output artifacts/coverage/dotnet-${{ github.job }}.cobertura.xml
+          dotnet-coverage collect --nologo --session-id wsa-ci --server-mode --background --settings tools/ci/coverage-policy/dotnet-coverage.settings.xml --output-format cobertura --output artifacts/coverage/dotnet-${{ github.job }}.cobertura.xml
 
       - name: Apply migrations to clean PostgreSQL
         run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tools/WellSiteAutoPilot.DatabaseMigrator/WellSiteAutoPilot.DatabaseMigrator.csproj --configuration Release --no-build"
@@ -1261,7 +1261,7 @@ jobs:
         id: coverage-session
         run: |
           mkdir -p artifacts/coverage
-          dotnet-coverage collect --nologo --session-id wsa-ci --server-mode --background --settings tools/ci/coverage/dotnet-coverage.settings.xml --output-format cobertura --output artifacts/coverage/dotnet-${{ github.job }}.cobertura.xml
+          dotnet-coverage collect --nologo --session-id wsa-ci --server-mode --background --settings tools/ci/coverage-policy/dotnet-coverage.settings.xml --output-format cobertura --output artifacts/coverage/dotnet-${{ github.job }}.cobertura.xml
 
       - name: Verify JetStream topology and deduplication
         run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.MessagingIntegrationTests/WellSiteAutoPilot.MessagingIntegrationTests.csproj --configuration Release --no-build"
@@ -1371,7 +1371,7 @@ jobs:
         id: coverage-session
         run: |
           mkdir -p artifacts/coverage
-          dotnet-coverage collect --nologo --session-id wsa-ci --server-mode --background --settings tools/ci/coverage/dotnet-coverage.settings.xml --output-format cobertura --output artifacts/coverage/dotnet-${{ github.job }}.cobertura.xml
+          dotnet-coverage collect --nologo --session-id wsa-ci --server-mode --background --settings tools/ci/coverage-policy/dotnet-coverage.settings.xml --output-format cobertura --output artifacts/coverage/dotnet-${{ github.job }}.cobertura.xml
 
       - name: Apply database migrations
         run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tools/WellSiteAutoPilot.DatabaseMigrator/WellSiteAutoPilot.DatabaseMigrator.csproj --configuration Release --no-build"
@@ -1432,7 +1432,7 @@ jobs:
         id: coverage-session
         run: |
           mkdir -p artifacts/coverage
-          dotnet-coverage collect --nologo --session-id wsa-ci --server-mode --background --settings tools/ci/coverage/dotnet-coverage.settings.xml --output-format cobertura --output artifacts/coverage/dotnet-${{ github.job }}.cobertura.xml
+          dotnet-coverage collect --nologo --session-id wsa-ci --server-mode --background --settings tools/ci/coverage-policy/dotnet-coverage.settings.xml --output-format cobertura --output artifacts/coverage/dotnet-${{ github.job }}.cobertura.xml
 
       - name: Start provider simulator and Integration Gateway
         shell: bash
@@ -1811,7 +1811,7 @@ jobs:
         id: coverage-session
         run: |
           mkdir -p artifacts/coverage
-          dotnet-coverage collect --nologo --session-id wsa-ci --server-mode --background --settings tools/ci/coverage/dotnet-coverage.settings.xml --output-format cobertura --output artifacts/coverage/dotnet-${{ github.job }}.cobertura.xml
+          dotnet-coverage collect --nologo --session-id wsa-ci --server-mode --background --settings tools/ci/coverage-policy/dotnet-coverage.settings.xml --output-format cobertura --output artifacts/coverage/dotnet-${{ github.job }}.cobertura.xml
 
       - name: Apply database migrations
         run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tools/WellSiteAutoPilot.DatabaseMigrator/WellSiteAutoPilot.DatabaseMigrator.csproj --configuration Release --no-build"
@@ -2008,7 +2008,7 @@ jobs:
           python tools/ci/check_coverage.py measure
           --dotnet 'artifacts/coverage/dotnet-*.cobertura.xml'
           --web artifacts/coverage/coverage-summary.json
-          --baseline tools/ci/coverage/baseline.json
+          --baseline tools/ci/coverage-policy/baseline.json
           --summary "$GITHUB_STEP_SUMMARY"
 
   # The one check to require in branch protection. A job added to this workflow

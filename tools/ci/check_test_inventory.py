@@ -10,6 +10,8 @@ Dependency-free. Rules, each with the drift it prevents:
 4. Every frontend test file is matched by a runner's glob.
 5. Every Python test file sits in a directory that a workflow discovers.
 6. The `CI passed` job needs every other job in ci.yml, so one required check covers all.
+7. Every repo file a workflow names exists and is committed, so a .gitignore rule or a rename can't
+   silently drop a CI policy or script.
 """
 from __future__ import annotations
 
@@ -17,6 +19,7 @@ import fnmatch
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -150,6 +153,32 @@ def validate_python_tests(root: Path, flows: dict[str, str]) -> list[str]:
     return errors
 
 
+WORKFLOW_FILE = re.compile(
+    r"(?<![A-Za-z0-9_./-])((?:tools|tests|src|modules|dev)/[A-Za-z0-9_./-]+"
+    r"\.(?:py|json|xml|ps1|sh|mjs|js|ts|toml|ya?ml|csproj|slnx|md|txt))\b")
+
+
+def tracked_files(root: Path) -> set[str] | None:
+    try:
+        listing = subprocess.run(["git", "ls-files"], cwd=root, capture_output=True, text=True, check=True)
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return set(listing.stdout.splitlines())
+
+
+def validate_workflow_files(root: Path, flows: dict[str, str]) -> list[str]:
+    """A file a workflow names must be committed; an ignored or missing one silently changes what CI does."""
+    tracked = tracked_files(root)
+    errors = []
+    for name, text in sorted(flows.items()):
+        for path in sorted(set(WORKFLOW_FILE.findall(text))):
+            if not (root / path).is_file():
+                errors.append(f"{name} names {path}, which does not exist.")
+            elif tracked is not None and path not in tracked:
+                errors.append(f"{name} names {path}, which git does not track (check .gitignore), so CI never sees it.")
+    return errors
+
+
 def ci_jobs(ci: str) -> list[str]:
     body = ci.split("\njobs:\n", 1)[1]
     return re.findall(r"(?m)^  ([A-Za-z0-9_-]+):\s*$", body)
@@ -175,6 +204,7 @@ def check(root: Path) -> list[str]:
             + validate_coverage_wiring(ci)
             + validate_web_tests(root)
             + validate_python_tests(root, flows)
+            + validate_workflow_files(root, flows)
             + validate_aggregate(ci))
 
 

@@ -3,7 +3,7 @@
 
 `measure` merges the Cobertura reports that every .NET job writes (one per job, from
 different operating systems), reads the frontend summary, and fails when either line
-rate falls below tools/ci/coverage/baseline.json by more than its tolerance.
+rate falls below tools/ci/coverage-policy/baseline.json by more than its tolerance.
 
 `guard-baseline` runs on pull requests and fails when a baseline value is lowered
 without its `reason` changing, so coverage can only go down as a visible decision.
@@ -129,7 +129,7 @@ def guard_baseline(args: argparse.Namespace) -> int:
     if not args.base_sha:
         print("No pull request base; baseline guard skipped.")
         return 0
-    path = "tools/ci/coverage/baseline.json"
+    path = "tools/ci/coverage-policy/baseline.json"
     root = Path(__file__).resolve().parents[2]
     shown = subprocess.run(["git", "show", f"{args.base_sha}:{path}"], cwd=root,
                            capture_output=True, text=True, check=False)

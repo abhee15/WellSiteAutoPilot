@@ -1,0 +1,10 @@
+{
+  "reason": "First baseline, measured by CI when the coverage ratchet was introduced.",
+  "tolerance": 0.002,
+  "dotnet": {
+    "lineRate": 0.0
+  },
+  "web": {
+    "lineRate": 0.0
+  }
+}
