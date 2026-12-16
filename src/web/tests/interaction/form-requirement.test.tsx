@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { englishMessages } from '../../src/localization';
-import { RequiredKey, SelectField, TextField } from '../../src/components/FormFields';
+import { SelectField, TextField } from '../../src/components/FormFields';
 
 afterEach(cleanup);
 
@@ -23,11 +23,6 @@ it('says Optional in words, as part of the control name, and never marks a plain
   );
   expect(screen.getByRole('textbox', { name: 'Reason Optional' })).toBeTruthy();
   expect(screen.getByRole('combobox', { name: 'Unit' })).toBeTruthy();
-});
-
-it('explains the asterisk once with the form key', () => {
-  render(<RequiredKey />);
-  expect(screen.getByText('Required')).toBeTruthy();
 });
 
 it('keeps requirement out of label strings, so every form marks it the same way', () => {

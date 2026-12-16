@@ -1,7 +1,7 @@
 import './assetCreation.css';
 import { useEffect, useRef, useState } from 'react';
 import { ActionButton } from '../components/ActionButton';
-import { RequiredKey, TextAreaField, TextField } from '../components/FormFields';
+import { TextAreaField, TextField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
 import type { FormEvent } from 'react';
 import type { AssetTypeResponse } from '../api/generated/v1/types.gen';
@@ -104,7 +104,6 @@ export function AssetTypeDefinitionPanel({ onCreated }: {
       <summary>{t('assetTypes.defineTitle')}</summary>
       <form className="asset-create-form" onSubmit={event => void submit(event)}>
         <p className="asset-create-hint">{t('assetTypes.defineHelp')}</p>
-        <RequiredKey />
         <TextField label={t('assetTypes.key')} value={key} maxLength={128} required disabled={isSubmitting}
           onChange={event => { setKey(event.target.value); setError(null); }} />
         <TextField label={t('assetTypes.displayName')} value={displayName} maxLength={256} required disabled={isSubmitting}

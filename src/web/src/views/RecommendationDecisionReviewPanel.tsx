@@ -1,7 +1,7 @@
 import { ContextLink } from '../components/ContextLink';
 import { useEffect, useRef, useState } from 'react';
 import { ActionButton } from '../components/ActionButton';
-import { CheckboxField, ConfirmPanel, FormActions, RadioGroup, RequiredKey, TextAreaField } from '../components/FormFields';
+import { CheckboxField, ConfirmPanel, FormActions, RadioGroup, TextAreaField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
 import type { ConfiguredLogicResponse, RecommendationSummaryResponse } from '../api/generated/v1/types.gen';
 import { t } from '../localization';
@@ -135,7 +135,6 @@ export function RecommendationDecisionReviewPanel({
       </CollapsibleSection>
       <div className="decision-form">
         <Notice announce={false}>{t('decision.recordedNotice')}</Notice>
-        <RequiredKey />
         <RadioGroup label={t('decision.chooseAction')} required
           disabled={submitting} value={choice}
           options={[{ value: 'Approved', label: t('decision.approve') }, { value: 'Rejected', label: t('decision.reject') }]}

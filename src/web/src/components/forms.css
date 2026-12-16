@@ -2,9 +2,9 @@
 .ui-field-label, .ui-radio-group legend { color: var(--color-text-primary); font-size: var(--font-size-label); font-weight: var(--font-weight-medium); }
 /* Required is an asterisk, optional is the word. Colour is never the only cue (WCAG 1.4.1). */
 .ui-field-mark { font-weight: var(--font-weight-regular); }
-.ui-field-mark-required { color: var(--color-text-status-error); margin-inline-start: var(--space-4); font-weight: var(--font-weight-medium); }
+/* Bold and a size up from the label so it is seen at a glance without adding any text to the form. */
+.ui-field-mark-required { color: var(--color-text-status-error); margin-inline-start: var(--space-4); font-size: var(--font-size-body); font-weight: var(--font-weight-bold); line-height: 1; }
 .ui-field-mark-optional { color: var(--color-text-muted); font-size: var(--font-size-caption); }
-.ui-required-key { grid-column: 1 / -1; margin: 0; color: var(--color-text-muted); font-size: var(--font-size-caption); }
 .ui-field > .ui-field-control {
   display: block; width: 100%; min-width: 0; min-height: var(--size-control); margin: 0;
   border: var(--border-width-thin) solid var(--color-border-control); border-radius: var(--radius-6);
