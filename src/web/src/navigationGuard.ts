@@ -26,10 +26,11 @@ let allowedHash: string | null = null;
 const indexKey = 'wsaHistoryIndex';
 let currentIndex = 0;
 /**
- * The entry an undo of the guard's own is heading to. Its hashchange passes silently, and Stay or Leave is asked only
- * once it lands, so the question never shows while the address still names the page being left.
+ * The entry an undo of the guard's own is heading to. Its hashchange passes silently. The question shows at once,
+ * and a Leave chosen before the undo has landed waits for it (`then`), so the redo is always measured from the entry
+ * the person is really on.
  */
-let restoring: { index: number; ask: () => void } | null = null;
+let restoring: { index: number; then: (() => void) | null } | null = null;
 
 const emit = () => listeners.forEach((listener) => listener());
 
@@ -59,10 +60,9 @@ function onHashChange(event: HashChangeEvent) {
     const undo = restoring;
     restoring = null;
     if (known === undo.index) {
-      // The guard's own undo landed: the person is back where they were, so ask now.
       event.stopImmediatePropagation();
       currentIndex = index;
-      undo.ask();
+      undo.then?.();
       return;
     }
   }
@@ -82,30 +82,25 @@ function onHashChange(event: HashChangeEvent) {
   // Registered in the capture phase, so the router's own listeners never see a change that is being asked about.
   event.stopImmediatePropagation();
   const attempted = target;
+  const distance = known === undefined ? 0 : known - currentIndex;
+  const undo: { index: number; then: (() => void) | null } = { index: currentIndex, then: null };
+  restoring = undo;
   if (known === undefined) {
     // A new entry: step back off it. Leave makes it again; Stay leaves it as a forward entry nobody sees.
-    restoring = {
-      index: currentIndex,
-      ask: () =>
-        requestNavigation(() => {
-          allowedHash = attempted;
-          window.location.hash = attempted;
-        }),
-    };
     window.history.back();
   } else {
     // Back, Forward or a jump in the history list: move the same distance the other way, and again on Leave.
-    const distance = known - currentIndex;
-    restoring = {
-      index: currentIndex,
-      ask: () =>
-        requestNavigation(() => {
-          allowedHash = attempted;
-          window.history.go(distance);
-        }),
-    };
     window.history.go(-distance);
   }
+  const redo = () => {
+    allowedHash = attempted;
+    if (known === undefined) window.location.hash = attempted;
+    else window.history.go(distance);
+  };
+  requestNavigation(() => {
+    if (restoring === undo) undo.then = redo;
+    else redo();
+  });
 }
 
 /** Starts watching address changes; the guard only acts on them while a form has unsaved edits. */

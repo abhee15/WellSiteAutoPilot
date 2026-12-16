@@ -119,6 +119,6 @@ it.each(['', '/configured-logic'])('asks before a left navigation page (refused 
   fireEvent.click(screen.getAllByRole('link', { name: 'Overview' })[0]!);
   await settle();
   expect(screen.queryByRole('heading', { name: 'Leave without saving?' })).toBeTruthy();
-  expect(window.location.hash).toBe('#authoring/draft:dg');
+  await waitFor(() => expect(window.location.hash).toBe('#authoring/draft:dg'));
   expect((screen.getByLabelText('Module name') as HTMLInputElement).value).toBe('Renamed');
 });

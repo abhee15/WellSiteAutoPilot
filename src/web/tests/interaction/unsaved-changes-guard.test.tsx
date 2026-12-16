@@ -1,7 +1,7 @@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UnsavedChangesPrompt } from '../../src/components/UnsavedChangesPrompt';
 import { hasUnsavedChanges, requestNavigation, useUnsavedChangesGuard } from '../../src/navigationGuard';
 import { sectionFromHash, useHashDetail } from '../../src/routing';
@@ -69,11 +69,11 @@ describe('unsaved-changes guard', () => {
     await changeHash('#assets');
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Leave without saving?' }));
     expect(screen.getByText('Section: connections')).toBeTruthy();
-    expect(window.location.hash).toBe('#connections');
+    await waitFor(() => expect(window.location.hash).toBe('#connections'));
     await user.click(screen.getByRole('button', { name: 'Stay and keep editing' }));
     expect(screen.queryByRole('heading', { name: 'Leave without saving?' })).toBeNull();
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Field simulator 2');
-    expect(window.location.hash).toBe('#connections');
+    await waitFor(() => expect(window.location.hash).toBe('#connections'));
   });
 
   it('navigates to the address that was asked for when the person chooses Leave', async () => {
@@ -85,7 +85,7 @@ describe('unsaved-changes guard', () => {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
-    expect(window.location.hash).toBe('#assets');
+    await waitFor(() => expect(window.location.hash).toBe('#assets'));
     expect(screen.getByText('Section: assets')).toBeTruthy();
   });
 
@@ -183,7 +183,7 @@ describe('unsaved-changes guard', () => {
     await user.type(screen.getByLabelText('Name'), ' 3');
     await changeHash('#connections/c1');
     expect(screen.getByRole('heading', { name: 'Leave without saving?' })).toBeTruthy();
-    expect(window.location.hash).toBe('#connections');
+    await waitFor(() => expect(window.location.hash).toBe('#connections'));
   });
 });
 
@@ -217,7 +217,7 @@ describe('unsaved-changes guard and the history list', () => {
       window.history.back();
     });
     await waitFor(() => expect(asked()).toBeTruthy());
-    expect(window.location.hash).toBe('#connections');
+    await waitFor(() => expect(window.location.hash).toBe('#connections'));
     await user.click(screen.getByRole('button', { name: 'Leave without saving' }));
     await waitFor(() => expect(window.location.hash).toBe('#assets'));
     expect(screen.getByText('Section: assets')).toBeTruthy();
@@ -256,5 +256,28 @@ describe('unsaved-changes guard and the history list', () => {
     await user.click(screen.getByRole('button', { name: 'Leave without saving' }));
     await waitFor(() => expect(window.location.hash).toBe('#status'));
     expect(screen.getByText('Section: status')).toBeTruthy();
+  });
+
+  it('a Leave chosen before the undo has landed waits for it, then goes where the person asked', async () => {
+    const user = await openWithEdit();
+    // Hold the guard's undo, as a busy browser would, so Leave is pressed while it is still on its way.
+    const realBack = window.history.back.bind(window.history);
+    let held: (() => void) | null = null;
+    vi.spyOn(window.history, 'back').mockImplementation(() => {
+      held = realBack;
+    });
+    await changeHash('#status');
+    expect(asked()).toBeTruthy();
+    expect(held).not.toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Leave without saving' }));
+    await settle();
+    await waitFor(() => expect(window.location.hash).toBe('#status'));
+    expect(screen.queryByText('Section: status')).toBeNull();
+    vi.mocked(window.history.back).mockRestore();
+    await act(async () => {
+      held!();
+    });
+    await waitFor(() => expect(screen.getByText('Section: status')).toBeTruthy());
+    await waitFor(() => expect(window.location.hash).toBe('#status'));
   });
 });

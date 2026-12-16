@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UnsavedChangesPrompt } from '../../src/components/UnsavedChangesPrompt';
@@ -27,7 +27,7 @@ describe('asset creation panel', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Parent asset' }), field.id);
     await changeHash('#logic');
     expect(askedToLeave()).toBeNull();
-    expect(window.location.hash).toBe('#logic');
+    await waitFor(() => expect(window.location.hash).toBe('#logic'));
   });
 
   it('asks once a name has been typed, and goes clean again when it is deleted', async () => {
@@ -36,7 +36,7 @@ describe('asset creation panel', () => {
     await user.type(name, 'W');
     await changeHash('#logic');
     expect(askedToLeave()).toBeTruthy();
-    expect(window.location.hash).toBe('#assets');
+    await waitFor(() => expect(window.location.hash).toBe('#assets'));
     await user.click(screen.getByRole('button', { name: 'Stay and keep editing' }));
     await user.clear(name);
     await changeHash('#logic');

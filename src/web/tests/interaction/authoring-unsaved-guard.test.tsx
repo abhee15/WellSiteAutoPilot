@@ -114,13 +114,13 @@ const moves: [string, () => void][] = [
 async function expectMoveAsks(move: () => void) {
   const here = window.location.hash;
   move();
-  // The question waits until the move has been undone in the history list, which takes a turn of the event loop.
+  // The move is undone in the history list, which takes a turn of the event loop.
   await waitFor(() => expect(asked()).toBeTruthy());
-  expect(window.location.hash).toBe(here);
+  await waitFor(() => expect(window.location.hash).toBe(here));
   fireEvent.click(screen.getByRole('button', { name: 'Stay and keep editing' }));
   await settle();
   expect(asked()).toBeNull();
-  expect(window.location.hash).toBe(here);
+  await waitFor(() => expect(window.location.hash).toBe(here));
 }
 
 beforeEach(() => {
@@ -241,7 +241,7 @@ describe('an existing draft', () => {
     fireEvent.click(screen.getByRole('link', { name: 'All modules' }));
     await settle();
     expect(asked()).toBeNull();
-    expect(window.location.hash).toBe('#authoring');
+    await waitFor(() => expect(window.location.hash).toBe('#authoring'));
   });
 
   it('leaves when the person chooses Leave, and does not ask again', async () => {
@@ -272,7 +272,7 @@ it('asks when the only edit is Editor text the rules cannot read yet', async () 
   await settle();
   fireEvent.click(screen.getByRole('link', { name: 'Overview' }));
   await waitFor(() => expect(asked()).toBeTruthy());
-  expect(window.location.hash).toBe('#authoring/draft:dg');
+  await waitFor(() => expect(window.location.hash).toBe('#authoring/draft:dg'));
 });
 
 describe('Revert to saved', () => {
@@ -287,7 +287,7 @@ describe('Revert to saved', () => {
     fireEvent.click(screen.getByRole('link', { name: 'All modules' }));
     await settle();
     expect(asked()).toBeNull();
-    expect(window.location.hash).toBe('#authoring');
+    await waitFor(() => expect(window.location.hash).toBe('#authoring'));
   }
 
   it.each(edits.slice(1))('puts back %s, and the page is clean again', async (_, edit) => {

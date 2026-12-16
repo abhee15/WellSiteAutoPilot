@@ -129,7 +129,7 @@ it('asks before leaving a changed policy, keeps the edit on Stay, and is clean a
   await user.click(screen.getByRole('checkbox', { name: CHECK }));
   await goTo('#assets');
   expect(leaveQuestion()).toBeTruthy();
-  expect(window.location.hash).toBe('#logic');
+  await waitFor(() => expect(window.location.hash).toBe('#logic'));
   await user.click(screen.getByRole('button', { name: 'Stay and keep editing' }));
   expect((screen.getByRole('checkbox', { name: CHECK }) as HTMLInputElement).checked).toBe(true);
   await user.click(screen.getByRole('checkbox', { name: CHECK }));
