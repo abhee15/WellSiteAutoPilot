@@ -117,6 +117,27 @@ export async function fetchRecommendationInbox(
   return payload as RecommendationSummaryResponse[];
 }
 
+/** Server totals over every recommendation the caller may read, not just the newest page. */
+export type RecommendationCounts = { awaiting: number; expired: number; decided: number };
+
+/**
+ * Exact totals, or null when they cannot be read. The counts are an improvement on what the loaded list shows,
+ * never a requirement, so a failure falls back to counting the list.
+ */
+export async function fetchRecommendationCounts(signal: AbortSignal): Promise<RecommendationCounts | null> {
+  try {
+    const response = await fetch('/api/v1/recommendations/counts', { credentials: 'same-origin', cache: 'no-store', signal });
+    if (!response.ok) return null;
+    const payload: unknown = await response.json();
+    if (payload === null || typeof payload !== 'object') return null;
+    const { awaiting, expired, decided } = payload as Record<string, unknown>;
+    const valid = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0;
+    return valid(awaiting) && valid(expired) && valid(decided) ? { awaiting, expired, decided } : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchRecommendationById(id: string, signal: AbortSignal): Promise<RecommendationSummaryResponse> {
   const response = await fetch('/api/v1/recommendations/' + encodeURIComponent(id), {
     credentials: 'same-origin', cache: 'no-store', signal,

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using WellSiteAutoPilot.Application.Recommendations;
 using WellSiteAutoPilot.Application.Security;
 using WellSiteAutoPilot.Domain.Recommendations;
 using WellSiteAutoPilot.Persistence.Security;
@@ -31,5 +32,22 @@ public sealed partial class RecommendationRepository
         if (executionId is { } execution) query = query.Where(recommendation => recommendation.ExecutionId == execution);
         return (await query.OrderByDescending(recommendation => recommendation.CreatedAtUtc).ThenByDescending(recommendation => recommendation.Id)
             .Take(limit).ToArrayAsync(cancellationToken)).Select(ToDomain).ToArray();
+    }
+
+    public async Task<RecommendationCounts> CountAuthorizedAsync(AccessSubject subject, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(subject);
+        var now = (clock ?? TimeProvider.System).GetUtcNow();
+        var query = ScopedAccessQueries.Recommendations(dbContext, subject.UserId, WellSitePermissions.RecommendationsRead,
+            subject.Groups, now);
+        // Same vocabulary as the operator inbox: Created/Pending wait for a decision (or have expired), the rest are decided.
+        var pending = new[] { nameof(RecommendationStatus.Created), nameof(RecommendationStatus.Pending) };
+        var decided = new[] { nameof(RecommendationStatus.Approved), nameof(RecommendationStatus.Rejected), nameof(RecommendationStatus.Executed) };
+        var awaiting = await query.CountAsync(item => pending.Contains(item.Status)
+            && (item.ExpiresAtUtc == null || item.ExpiresAtUtc > now), cancellationToken);
+        var expired = await query.CountAsync(item => pending.Contains(item.Status)
+            && item.ExpiresAtUtc != null && item.ExpiresAtUtc <= now, cancellationToken);
+        var done = await query.CountAsync(item => decided.Contains(item.Status), cancellationToken);
+        return new RecommendationCounts(awaiting, expired, done);
     }
 }

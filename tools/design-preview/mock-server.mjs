@@ -309,6 +309,14 @@ http.createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify({ canCreateRoot: can, canCreateUnderAuthorizedParents: can })); return;
   }
+  if (url.pathname === '/api/v1/recommendations/counts' && req.method === 'GET') {
+    const items = responses['/api/v1/recommendations'];
+    const waiting = items.filter(item => ['Created', 'Pending'].includes(item.status)).length;
+    // The estate preview pretends more are waiting than the 50 the inbox loads, so exact totals are visible.
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ awaiting: waiting + (process.env.OVERVIEW_ESTATE_PREVIEW ? 87 : 0), expired: 0,
+      decided: items.filter(item => ['Approved', 'Rejected', 'Executed'].includes(item.status)).length })); return;
+  }
   if (url.pathname.startsWith('/api/v1/recommendations') && req.method === 'GET') {
     const decide = !granted || granted.includes('recommendations.decide');
     const items = responses['/api/v1/recommendations'].map(item => ({ ...item, canDecide: item.canDecide && decide }));

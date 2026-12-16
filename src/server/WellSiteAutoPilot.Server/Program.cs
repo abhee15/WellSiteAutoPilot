@@ -1787,6 +1787,17 @@ v1.MapGet(
         StatusCodes.Status400BadRequest, "application/problem+json");
 
 v1.MapGet(
+    "/recommendations/counts",
+    async (IRecommendationRepository recommendations, RequestAccessContext access, CancellationToken cancellationToken) =>
+    {
+        var counts = await recommendations.CountAuthorizedAsync(access.Subject, cancellationToken);
+        return new RecommendationCountsResponse(counts.Awaiting, counts.Expired, counts.Decided);
+    })
+    .WithName("GetRecommendationCounts")
+    .RequireAuthorization(WellSitePolicies.RecommendationsRead)
+    .Produces<RecommendationCountsResponse>(StatusCodes.Status200OK);
+
+v1.MapGet(
     "/recommendations/{recommendationId:guid}",
     async (Guid recommendationId, IRecommendationRepository recommendations, IResourceActionRepository actions,
         RequestAccessContext access, CancellationToken cancellationToken) =>
