@@ -237,7 +237,7 @@ second_review_url = guided_url + "/submissions/3"
 second_queue = request("GET", queue_url + "?limit=1", OTHER)
 assert len(second_queue) == 1 and second_queue[0]["draftId"] == guided["id"] and second_queue[0]["revision"] == 3
 second_reviewed = request("GET", second_review_url, OTHER)
-assert second_reviewed["status"] == "Pending" and second_reviewed["packageSha256"] == second_receipt["packageSha256"]
+assert second_reviewed["status"] == "InReview" and second_reviewed["packageSha256"] == second_receipt["packageSha256"]
 assert json.loads(second_reviewed["manifestJson"])["displayName"] == "Edited after change request"
 
 approve_guided = {"packageSha256":second_receipt["packageSha256"],"reason":"Verified revised immutable guided evidence"}
