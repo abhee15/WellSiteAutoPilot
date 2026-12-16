@@ -18,13 +18,13 @@ internal static class GuidedModuleReviewLifecycleChecks
         Converters = { new JsonStringEnumConverter() }
     };
 
-    public static async Task RunAsync(DbContextOptions<WellSiteAutoPilotDbContext> options,
-        UserAccessProfile reviewer, TimeProvider clock)
+    /// <summary>
+    /// Each party in the lifecycle is its own principal holding only the permission its step needs, so the check
+    /// proves the authorization boundaries and does not depend on grants that earlier suites change on shared users.
+    /// </summary>
+    public static async Task RunAsync(DbContextOptions<WellSiteAutoPilotDbContext> options, TimeProvider clock)
     {
         var now = clock.GetUtcNow();
-        var authorId = Guid.NewGuid();
-        var roleId = Guid.NewGuid();
-        var authorIdentity = "guided-author-" + authorId.ToString("N");
         var draftId = Guid.NewGuid();
         var sample = GuidedModuleSamples.Find("cygnet-low-fillage-review");
         using var manifestSource = new MemoryStream(Encoding.UTF8.GetBytes(sample.ManifestJson));
@@ -35,26 +35,12 @@ internal static class GuidedModuleReviewLifecycleChecks
         // fixed hashes such as 'a' x 64, which would make this submission look approved.
         var firstHash = UniqueHash();
 
+        var (authorId, authorIdentity) = await CreatePrincipalAsync(options, now, "guided-author",
+            WellSitePermissions.GuidedDraftManage);
+        var (reviewerId, reviewerIdentity) = await CreatePrincipalAsync(options, now, "guided-reviewer",
+            WellSitePermissions.GuidedDraftReview);
         await using (var setup = new WellSiteAutoPilotDbContext(options))
         {
-            setup.Users.Add(new UserEntity
-            {
-                Id = authorId, IdentityKey = authorIdentity, IdentityName = authorIdentity,
-                NormalizedIdentityName = authorIdentity.ToUpperInvariant(), IsActive = true,
-                CreatedAtUtc = now, LastSeenAtUtc = now
-            });
-            setup.RoleDefinitions.Add(new RoleDefinitionEntity
-            {
-                Id = roleId, Key = authorIdentity, Name = authorIdentity, NormalizedName = authorIdentity.ToUpperInvariant(),
-                IsActive = true, Revision = 1, CreatedAtUtc = now, UpdatedAtUtc = now
-            });
-            setup.RolePermissions.Add(new RolePermissionEntity
-                { RoleId = roleId, Permission = WellSitePermissions.GuidedDraftManage });
-            setup.AccessGrants.Add(new AccessGrantEntity
-            {
-                Id = Guid.NewGuid(), UserId = authorId, RoleId = roleId, ScopeKind = "DeploymentWide",
-                IsActive = true, Revision = 1, CreatedAtUtc = now, UpdatedAtUtc = now
-            });
             setup.GuidedModuleDrafts.Add(new GuidedModuleDraftEntity
             {
                 Id = draftId, OwnerUserId = authorId, Revision = 1,
@@ -70,8 +56,8 @@ internal static class GuidedModuleReviewLifecycleChecks
 
         var author = new AccessSubject(authorId);
         var authorActor = new SecurityActorContext(authorId, authorIdentity, "guided-author-lifecycle");
-        var reviewerSubject = new AccessSubject(reviewer.Id);
-        var reviewerActor = new SecurityActorContext(reviewer.Id, reviewer.IdentityName, "guided-review-lifecycle");
+        var reviewerSubject = new AccessSubject(reviewerId);
+        var reviewerActor = new SecurityActorContext(reviewerId, reviewerIdentity, "guided-review-lifecycle");
 
         // Owning a draft only requires authoring permission. The author can see
         // the review state without receiving access to the reviewer queue.
@@ -87,6 +73,13 @@ internal static class GuidedModuleReviewLifecycleChecks
         }
 
         const string feedback = "Add a boundary scenario and show the expected hold outcome.";
+        // Authoring permission alone cannot decide a review, not even on the author's own submission.
+        await using (var authorDecision = new WellSiteAutoPilotDbContext(options))
+        {
+            await ExpectAuthorizationAsync(() => new GuidedModuleDraftRepository(authorDecision, clock)
+                .RequestChangesAsync(draftId, 1, feedback, author, authorActor));
+        }
+
         await using (var reviewWrite = new WellSiteAutoPilotDbContext(options))
         {
             var decision = await new GuidedModuleDraftRepository(reviewWrite, clock)
@@ -134,13 +127,16 @@ internal static class GuidedModuleReviewLifecycleChecks
                 throw new InvalidOperationException("The change request did not have exactly one audit record.");
         }
 
-        await ConcurrentDecisionAsync(options, reviewer, clock, content, now);
+        await ConcurrentDecisionAsync(options, clock, content, now);
         Console.WriteLine("Guided review return-to-author, immutable resubmission history, owner visibility, audit, and decision concurrency passed.");
     }
 
     private static async Task ConcurrentDecisionAsync(DbContextOptions<WellSiteAutoPilotDbContext> options,
-        UserAccessProfile reviewer, TimeProvider clock, GuidedModuleDraftContent content, DateTimeOffset now)
+        TimeProvider clock, GuidedModuleDraftContent content, DateTimeOffset now)
     {
+        // One principal may both request changes and approve, so the race is decided by the data, not by authority.
+        var (deciderId, deciderIdentity) = await CreatePrincipalAsync(options, now, "guided-decider",
+            WellSitePermissions.GuidedDraftReview, WellSitePermissions.LogicManage);
         var draftId = Guid.NewGuid();
         var hash = UniqueHash();
         var moduleId = "guided-review-race-" + Guid.NewGuid().ToString("N");
@@ -149,7 +145,7 @@ internal static class GuidedModuleReviewLifecycleChecks
         {
             setup.GuidedModuleDrafts.Add(new GuidedModuleDraftEntity
             {
-                Id = draftId, OwnerUserId = reviewer.Id, Revision = 1,
+                Id = draftId, OwnerUserId = deciderId, Revision = 1,
                 ContentJson = JsonSerializer.Serialize(content, Json), UpdatedAtUtc = now
             });
             setup.GuidedModuleSubmissions.Add(new GuidedModuleSubmissionEntity
@@ -168,8 +164,8 @@ internal static class GuidedModuleReviewLifecycleChecks
             await setup.SaveChangesAsync();
         }
 
-        var subject = new AccessSubject(reviewer.Id);
-        var actor = new SecurityActorContext(reviewer.Id, reviewer.IdentityName, "guided-review-race");
+        var subject = new AccessSubject(deciderId);
+        var actor = new SecurityActorContext(deciderId, deciderIdentity, "guided-review-race");
         var outcomes = await Task.WhenAll(RequestAsync(), ApproveAsync());
         if (outcomes.Count(result => result) != 1)
             throw new InvalidOperationException("Approve and request-changes did not produce exactly one winner.");
@@ -213,6 +209,42 @@ internal static class GuidedModuleReviewLifecycleChecks
         try { await action(); }
         catch (WellSiteAutoPilotException exception) when (exception.Code == code) { return; }
         throw new InvalidOperationException($"Expected guided review refusal {code}.");
+    }
+
+    private static async Task<(Guid Id, string Identity)> CreatePrincipalAsync(
+        DbContextOptions<WellSiteAutoPilotDbContext> options, DateTimeOffset now, string label, params string[] permissions)
+    {
+        var userId = Guid.NewGuid();
+        var roleId = Guid.NewGuid();
+        var identity = label + "-" + userId.ToString("N");
+        await using var setup = new WellSiteAutoPilotDbContext(options);
+        setup.Users.Add(new UserEntity
+        {
+            Id = userId, IdentityKey = identity, IdentityName = identity,
+            NormalizedIdentityName = identity.ToUpperInvariant(), IsActive = true,
+            CreatedAtUtc = now, LastSeenAtUtc = now
+        });
+        setup.RoleDefinitions.Add(new RoleDefinitionEntity
+        {
+            Id = roleId, Key = identity, Name = identity, NormalizedName = identity.ToUpperInvariant(),
+            IsActive = true, Revision = 1, CreatedAtUtc = now, UpdatedAtUtc = now
+        });
+        foreach (var permission in permissions)
+            setup.RolePermissions.Add(new RolePermissionEntity { RoleId = roleId, Permission = permission });
+        setup.AccessGrants.Add(new AccessGrantEntity
+        {
+            Id = Guid.NewGuid(), UserId = userId, RoleId = roleId, ScopeKind = "DeploymentWide",
+            IsActive = true, Revision = 1, CreatedAtUtc = now, UpdatedAtUtc = now
+        });
+        await setup.SaveChangesAsync();
+        return (userId, identity);
+    }
+
+    private static async Task ExpectAuthorizationAsync(Func<Task> action)
+    {
+        try { await action(); }
+        catch (WellSiteAutoPilotException exception) when (exception.Kind == FailureKind.Authorization) { return; }
+        throw new InvalidOperationException("Expected an authorization refusal.");
     }
 
     private static string UniqueHash() => Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N");
