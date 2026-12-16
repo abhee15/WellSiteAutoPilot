@@ -156,3 +156,11 @@ test('a schedule interval of one uses the singular unit', async () => {
   assert.equal(intervalText(1, 'Hours'), '1 hour');
   assert.equal(intervalText(2, 'Hours'), '2 hours');
 });
+
+test('runs are listed under their connection, busiest first, unknown last', async () => {
+  const { groupRunsByConnection } = await vite.ssrLoadModule('/src/views/recommendationRuns.ts');
+  const run = (key, count) => ({ key, executionId: key, items: new Array(count).fill({}), latestAtUtc: null });
+  const connectionOf = (r) => (r.key.startsWith('a') ? { id: 'a', name: 'A' } : r.key.startsWith('b') ? { id: 'b', name: 'B' } : null);
+  const groups = groupRunsByConnection([run('a1', 1), run('x1', 5), run('b1', 3), run('b2', 2)], connectionOf);
+  assert.deepEqual(groups.map((g) => [g.name, g.runs.map((r) => r.key)]), [['B', ['b1', 'b2']], ['A', ['a1']], [null, ['x1']]]);
+});
