@@ -535,7 +535,7 @@ it('returns an immutable submitted revision to the author with required feedback
   } as never);
   const refresh = vi.fn(async () => {});
   render(<ModuleReview canApprove={false} initialReviewReference={`${draftId}/4`} onRefresh={refresh} />);
-  fireEvent.change(await screen.findByLabelText('Changes needed'), {
+  fireEvent.change(await screen.findByLabelText(/^Changes needed/), {
     target: { value: 'Add a maximum step change and a boundary scenario.' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Request changes' }));
