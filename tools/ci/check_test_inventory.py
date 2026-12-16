@@ -5,7 +5,8 @@ Dependency-free. Rules, each with the drift it prevents:
 1. Every .csproj is in a solution, so CI compiles it (live-only projects included).
 2. Every test project under tests/ is run by a workflow, or is declared live-only in
    tools/ci/test-inventory.json with a reason (and then must not also be run).
-3. Every `dotnet run` in ci.yml connects to the coverage session, so it is measured.
+3. Every `dotnet run` in ci.yml connects to the coverage session, so it is measured, and does so while
+   its job's session is open (between `dotnet-coverage collect` and `dotnet-coverage shutdown`).
 4. Every frontend test file is matched by a runner's glob.
 5. Every Python test file sits in a directory that a workflow discovers.
 6. The `CI passed` job needs every other job in ci.yml, so one required check covers all.
@@ -80,6 +81,28 @@ def validate_coverage_wiring(ci: str) -> list[str]:
             if "Start-Process" in line or line.strip().startswith("#"):
                 continue
             errors.append(f"{CI_WORKFLOW}:{number}: `dotnet run` must go through `dotnet-coverage connect --nologo wsa-ci` so it is measured.")
+    return errors + validate_coverage_windows(ci)
+
+
+def validate_coverage_windows(ci: str) -> list[str]:
+    """A `connect` only works while its job's session is open: after `collect` starts it, before `shutdown`."""
+    errors = []
+    job, opened, closed = None, None, None
+    for number, line in enumerate(ci.splitlines(), start=1):
+        heading = re.match(r"^  ([A-Za-z0-9_-]+):\s*$", line)
+        if heading:
+            job, opened, closed = heading.group(1), None, None
+            continue
+        if line.strip().startswith("#"):
+            continue
+        if "dotnet-coverage collect" in line:
+            opened = number
+        elif "dotnet-coverage shutdown" in line:
+            closed = number
+        elif "dotnet-coverage connect" in line and (opened is None or closed is not None):
+            where = "before its coverage session starts" if opened is None else "after its coverage session is collected"
+            errors.append(f"{CI_WORKFLOW}:{number}: job `{job}` connects to coverage {where}, so the step would fail. "
+                          "Keep every measured run between `dotnet-coverage collect` and `dotnet-coverage shutdown`.")
     return errors
 
 

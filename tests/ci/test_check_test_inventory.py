@@ -12,7 +12,9 @@ CI = """name: CI
 jobs:
   unit:
     steps:
+      - run: dotnet-coverage collect --nologo --session-id wsa-ci --server-mode --background
       - run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/App.Tests/App.Tests.csproj"
+      - run: dotnet-coverage shutdown --nologo wsa-ci
       - run: python -m unittest discover -s tests/ci -p 'test_*.py'
   ci-passed:
     needs:
@@ -69,6 +71,23 @@ class TestInventoryTests(unittest.TestCase):
     def test_unmeasured_dotnet_run_fails(self):
         write(self.root, ".github/workflows/ci.yml", CI + "      - run: dotnet run --project src/App/App.csproj\n")
         self.assertTrue(any("must go through `dotnet-coverage connect" in e for e in inventory.check(self.root)))
+
+    def test_measured_run_after_the_session_is_collected_fails(self):
+        moved = CI.replace(
+            '      - run: dotnet-coverage shutdown --nologo wsa-ci\n', '').replace(
+            '      - run: python', '      - run: dotnet-coverage shutdown --nologo wsa-ci\n'
+            '      - run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/App.Tests/App.Tests.csproj"\n'
+            '      - run: python')
+        moved = moved.replace(
+            '      - run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/App.Tests/App.Tests.csproj"\n'
+            '      - run: dotnet-coverage shutdown', '      - run: dotnet-coverage shutdown', 1)
+        write(self.root, ".github/workflows/ci.yml", moved)
+        self.assertTrue(any("after its coverage session is collected" in e for e in inventory.check(self.root)))
+
+    def test_measured_run_in_a_job_without_a_session_fails(self):
+        write(self.root, ".github/workflows/ci.yml", CI.replace(
+            "      - run: dotnet-coverage collect --nologo --session-id wsa-ci --server-mode --background\n", ""))
+        self.assertTrue(any("before its coverage session starts" in e for e in inventory.check(self.root)))
 
     def test_frontend_test_outside_runner_globs_fails(self):
         write(self.root, "src/web/tests/nested/c.test.mjs")

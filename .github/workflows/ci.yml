@@ -198,19 +198,6 @@ jobs:
         run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.ConnectionImportTests/WellSiteAutoPilot.ConnectionImportTests.csproj --configuration Release --no-build"
 
       # Runs before any process is stopped, so long-running hosts report what they executed.
-      - name: Collect .NET coverage
-        if: always() && steps.coverage-session.outcome == 'success'
-        run: dotnet-coverage shutdown --nologo wsa-ci
-
-      - name: Upload .NET coverage
-        if: always() && steps.coverage-session.outcome == 'success'
-        uses: actions/upload-artifact@v4
-        with:
-          name: coverage-dotnet-${{ github.job }}
-          path: artifacts/coverage/dotnet-${{ github.job }}.cobertura.xml
-          if-no-files-found: error
-          retention-days: 7
-
       - name: Generate OpenAPI contract
         shell: pwsh
         run: |
@@ -1060,6 +1047,19 @@ jobs:
               throw "Uninstaller smoke test left Windows service registered: $serviceName"
             }
           }
+
+      - name: Collect .NET coverage
+        if: always() && steps.coverage-session.outcome == 'success'
+        run: dotnet-coverage shutdown --nologo wsa-ci
+
+      - name: Upload .NET coverage
+        if: always() && steps.coverage-session.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-dotnet-${{ github.job }}
+          path: artifacts/coverage/dotnet-${{ github.job }}.cobertura.xml
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Upload installer
         uses: actions/upload-artifact@v4
