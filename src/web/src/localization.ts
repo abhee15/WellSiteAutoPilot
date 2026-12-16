@@ -187,8 +187,7 @@ export const englishMessages = {
   'logicDetail.autonomousModeHint':
     'Autonomous runs may send setpoint commands without asking, but only when autonomous control is enabled, the kill switch is off and the command is inside the configured limits.',
   'setup.runMode': 'Run mode',
-  'setup.autonomousUnavailable':
-    'Autonomous is unavailable for this module because it declares no command to apply. It can run as a shadow run or in the recommendation mode.',
+  'setup.autonomousUnavailable': 'Autonomous is unavailable: this module declares no command to apply.',
   'logicDetail.reviewedRevision': 'Reviewed revision',
   'logicDetail.reviewedContext': 'Reviewed revision {number} · {mode} mode · {count} assets',
   'logicDetail.activeContextOne': 'Revision {number} is live in {mode} mode · 1 asset',
@@ -279,8 +278,7 @@ export const englishMessages = {
   'execution.structured': 'Structured inputs and results',
   'execution.structuredInput': 'Input',
   'execution.structuredResult': 'Result',
-  'setup.directWellHint':
-    'Select one imported ForeSite well directly, or choose a saved view for a reusable group. The server verifies its connection and source identity.',
+  'setup.directWellHint': 'Select one imported well, or choose a saved view for a group.',
   'setup.selectedConnection': 'Selected connection: {connection}',
   'moduleUpload.refreshFailed':
     'The upload was verified, but the catalog could not be refreshed. Reload the catalog to review the stored version.',
@@ -392,23 +390,22 @@ export const englishMessages = {
   'setup.heading': 'Configure logic',
   'setup.newRevision': 'Create immutable revision',
   'setup.modeIntro':
-    'Choose how this logic runs. Start in shadow to watch results, then move to recommendation, and to autonomous only once recommendations have proven reliable.',
+    'Start in shadow, move to recommendation once results look right, and to autonomous only after recommendations prove reliable.',
   'setup.assetOverlapWarning':
     '"{name}" already runs this module on a selected asset in recommendation or autonomous mode.',
   'setup.assetOverlapWarningMore': 'And {count|1 more configuration does|{count} more configurations do}, too.',
   'setup.assetOverlapWarningHint':
-    'You can still save this as Shadow. Activating it in recommendation or autonomous mode will be blocked here until the overlap is resolved.',
+    'You can still save as Shadow. Recommendation or autonomous activation stays blocked until the overlap is resolved.',
   'setup.name': 'Configuration name',
   'setup.module': 'Approved module version',
   'setup.choose': 'Choose a module',
   'setup.parameters': 'Parameters (JSON object)',
   'setup.parametersHint':
-    'Use the module documentation for parameter names and units. This module does not describe its settings, so they are entered as JSON. The server checks bindings and module readiness; it does not verify live provider connectivity.',
+    'Parameter names and units are in the module documentation. Settings are entered as JSON. The server checks bindings and module readiness, not live provider connectivity.',
   'setup.parametersHintSchema':
-    'These settings are shown as JSON because the form cannot display all of them. The server checks them when you save.',
+    'Shown as JSON because the form cannot display all of these settings. The server checks them on save.',
   'setup.settingsLegend': 'Settings',
-  'setup.startingFromAsset':
-    'Starting from {name}. It is chosen for you below once you pick a logic it fits; you can change that.',
+  'setup.startingFromAsset': 'Starting from {name}. You can change it once you pick a logic.',
   'setup.moduleDescription': 'About this logic',
   'setup.assetRole': 'Asset role {role} ({min}–{max})',
   'setup.assetsFor': 'Assets for {role}',
@@ -437,9 +434,9 @@ export const englishMessages = {
   'setup.invalid': 'The server rejected this configuration. Review the requirements and validation code.',
   'setup.unavailable': 'Could not load the configuration. Refresh before continuing.',
   'setup.uncertain':
-    'The write outcome is unknown. Do not repeat it. Close the editor, refresh the list and inspect persisted revisions first.',
+    'The write outcome is unknown. Do not repeat it. Close the editor, refresh and inspect persisted revisions.',
   'setup.committed':
-    'The server accepted the write, but its current state could not be verified. Refresh and inspect persisted revisions before another action.',
+    'The server accepted the write but its state could not be verified. Refresh and inspect persisted revisions first.',
   'setup.workspace': 'Configured logic setup',
   'setup.loading': 'Loading authorized revision details…',
   'draftEditor.edit': 'Edit draft revision {number}',
@@ -458,7 +455,7 @@ export const englishMessages = {
   'draftEditor.settings': 'Settings',
   'draftEditor.targets': 'Targets and overrides',
   'setup.immutable':
-    'Draft revisions can be edited until validation succeeds. Validated, active and superseded revisions are locked; copy one to make changes. Activation is a separate step.',
+    'Draft revisions are editable until validated. Validated, active and superseded revisions are locked: copy one to change it.',
   'setup.revision': 'Revision {number}',
   'setup.exactScope': 'Exact asset scope: {assets}',
   'setup.revisionSettings': 'Settings used by this revision',
@@ -478,9 +475,9 @@ export const englishMessages = {
   'setup.confirmAutonomous': 'Activate revision {number} in autonomous mode?',
   'setup.confirmShadowMeaning': 'It calculates and records results for each run, and sends nothing to the equipment.',
   'setup.confirmRecommendationMeaning':
-    'Each run may propose a set-point change. A person must approve a proposal before anything is sent to the equipment.',
+    'Each run may propose a set-point change. A person approves it before anything reaches the equipment.',
   'setup.confirmAutonomousMeaning':
-    'Each run may send set-point changes to the equipment without a person deciding, within the autonomy policy and kill switch.',
+    'Each run may send set-point changes to the equipment without approval, within the autonomy policy and kill switch.',
   'setup.confirmScope': 'Assets in scope: {count}',
   'setup.confirmSupersedes':
     'This supersedes the current active revision. An enabled schedule will start automatic runs.',
@@ -1519,8 +1516,7 @@ export const englishMessages = {
   'flow.modeWorkflow': 'Workflow',
   'flow.modeEditor': 'Editor',
   'flow.editorTitle': 'Rules editor',
-  'flow.editorHint':
-    'The rules as text. Changes go to the same draft as the Workflow view, which shows them straight away.',
+  'flow.editorHint': 'The rules as text. Edits update the same draft as the workflow view.',
   'flow.editorLabel': 'Rules text',
   'flow.editorLoading': 'Loading the editor',
   'flow.editorInvalidJson': 'The text is not valid JSON: {detail}',
@@ -1546,9 +1542,9 @@ export const englishMessages = {
   'flow.inputSource': 'Source',
   'flow.chooseSource': 'Choose a source',
   'flow.inputsGuide':
-    'Start here: choose the well data this module reads, such as pump fillage. Rules and tests can only use what you add.',
+    'Choose the well data this module reads, such as pump fillage. Rules and tests only see what you add.',
   'flow.rulesGuide':
-    'A rule says: when a condition is true, decide. It can recommend a setpoint change, raise an alarm, or only report and stop. For example: when Pump fillage is below 60, recommend lowering the speed setpoint by 2, with the reason "Fillage is {fillage}, below target" and the outcome code LOWER_SPEED. Give it a name and add it, then fill in the condition.',
+    'When a condition is true, a rule decides: recommend a setpoint change, raise an alarm, or report and stop. Name the rule, add it, then fill in the condition.',
   'flow.rulesNeedInputs': 'Add at least one input first, so your rules have well data to check.',
   'flow.sourceCurrent': 'Current values',
   'flow.sourceDaily': 'Daily averages',
@@ -1562,15 +1558,14 @@ export const englishMessages = {
   'flow.setpointGroupHelp': 'The controller data group that holds this setpoint, for example SetPoints or GLCtlParms.',
   'flow.setpointOrdinal': 'Ordinal',
   'flow.setpointOrdinalHelp':
-    'Distinguishes repeated groups of the same type, for example a second VSD speed configuration. Leave empty for the default instance.',
+    'Tells repeated groups of one type apart, such as a second VSD speed configuration. Empty means the default instance.',
   'flow.setpointElement': 'Element',
   'flow.setpointElementHelp': 'The element id within the group, for example POLoadSP.',
   'flow.setpointUnitHelp':
-    'The unit this setpoint is stored in on the controller. Checked, along with the group and element, against the real asset before the module can be used.',
+    'The unit stored on the controller. Checked with the group and element against the real asset.',
   'flow.sourceAlarm': 'Active alarms',
   'flow.alarmTypeId': 'Alarm type id',
-  'flow.alarmTypeIdHelp':
-    'Counts only alarms of this provider alarm type. Leave empty to count every active alarm on the well.',
+  'flow.alarmTypeIdHelp': 'Counts only this provider alarm type. Empty counts every active alarm on the well.',
   'flow.sourceExternal': 'External source',
   'flow.historyReading': 'Reading',
   'flow.historyWindow': 'Window (minutes)',
@@ -1589,22 +1584,22 @@ export const englishMessages = {
   'flow.add': 'Add',
   'flow.addInput': 'Reading',
   'flow.addInputHelp':
-    'The latest value the provider reports for the well. A reading you have already added is not listed again. Controller setpoints are a separate source.',
+    'The latest value the provider reports for the well. Added readings are not listed again. Controller setpoints are a separate source.',
   'flow.pointName': 'Point name',
   'flow.pointNameHelp': 'The provider’s own name, for example RRLCYCTDY. Suggestions never limit it.',
   'flow.pointUnitHelp':
-    'Leave empty for a point with no unit. A unit converts the reading when the point’s own unit is in the same category; otherwise the run stops.',
+    'Empty for a point with no unit. A unit converts the reading within the same category; otherwise the run stops.',
   'flow.chooseInput': 'Choose a reading',
   'flow.expectedWellType': 'Expected well type',
   'flow.expectedWellTypeHelp':
-    'No asset is attached yet, so this only checks against ForeSite’s own published reading list for well types — advisory, not a guarantee. The chosen asset is checked for real when you configure this module.',
+    "No asset is attached yet, so this checks only ForeSite's published well types (advisory). The asset is checked for real when you configure the module.",
   'flow.anyWellType': 'Any well type',
   'flow.readingWellTypeImplausibleShort': '⚠ not typical for {wellType}',
   'flow.maximumAge': 'Maximum age (seconds)',
   'flow.ruleWording': 'Wording and codes',
   'flow.ruleAction': 'What it does',
   'flow.ruleActionHint':
-    'Runs when the condition is true and no earlier rule decided. Report and hold make no setpoint change, and either way, the rules below it do not run this time.',
+    'Runs when its condition is true and no earlier rule decided. Report and hold change no setpoint and skip the rules below.',
   'flow.ruleOutcome': 'Outcome',
   'flow.outcomeGroupReport': 'Report or hold',
   'flow.outcomeReport': 'Report only',
@@ -1657,7 +1652,7 @@ export const englishMessages = {
   'flow.inputOptionalHelp': 'Rules can test it with hasValue({name}); any other use needs a value.',
   'flow.inputReadFrom': 'Read from',
   'flow.inputReadFromHelp':
-    "Where this input's value comes from. Defaults to the module's own provider; pick an external source to read it from a different registered system instead.",
+    "Where the value comes from. Defaults to the module's provider; pick an external source to read from another registered system.",
   'flow.inputReadFromProvider': "This module's provider",
   'flow.inputChoices': 'One of {values}',
   'flow.inputWindowFrom': 'Window set by {name}',
@@ -1685,7 +1680,7 @@ export const englishMessages = {
   'flow.exprAt': '(at character {position}: "{text}")',
   'flow.exprUnknownName': '"{name}" is not a value in this module. Use one of the names below.',
   'flow.exprUnknownFunction':
-    '"{name}" is not a function. Use min, max, avg, abs, round, ceil, floor, clamp, if, hasValue, previous or hasPrevious.',
+    '"{name}" is not a function. Available: min, max, avg, abs, round, ceil, floor, clamp, if, hasValue, previous, hasPrevious.',
   'flow.exprArguments': '"{name}" takes {count} {count|value|values}.',
   'flow.exprNeeds': '"{what}" needs {kind} values.',
   'flow.exprChar': 'Unexpected character "{text}".',
@@ -1719,7 +1714,7 @@ export const englishMessages = {
   'flow.ruleStarterSetpoint': 'Change a setpoint when a value crosses a limit',
   'flow.ruleStarterCatchAll': 'No change, always matches (catch-all)',
   'flow.groupGuide':
-    'Every setpoint below is recommended together, or none is. Name each setpoint and choose its current value so the run can record what to restore.',
+    'Setpoints below are recommended together or not at all. Name each and choose its current value so the run can record what to restore.',
   'flow.tagGroupMember': 'Setpoint',
   'flow.addGroupMember': 'Add setpoint',
   'flow.removeGroupMember': 'Remove setpoint',
@@ -1728,7 +1723,7 @@ export const englishMessages = {
   'flow.removeInvariant': 'Remove invariant',
   'flow.invariantMustHold': 'Must hold (uses the setpoint names)',
   'flow.groupRollbackNote':
-    'If an invariant fails the whole group is held. The run records the previous values as a rollback plan; nothing is written.',
+    'If an invariant fails the whole group is held. The run records previous values as a rollback plan; nothing is written.',
   'flow.setpoint': 'Setpoint',
   'flow.suggestedValue': 'Suggested value',
   'flow.currentValue': 'Current value',
@@ -1743,7 +1738,7 @@ export const englishMessages = {
   'flow.limitMinimum': 'Lowest allowed',
   'flow.limitMaximum': 'Highest allowed',
   'flow.nameTaken':
-    'You already have a module called {name}. You can still create this one, but the two will be hard to tell apart.',
+    'You already have a module called {name}. You can still create this one, but they will be hard to tell apart.',
   'flow.limitChange': 'Largest change',
   'flow.limitDeadband': 'Ignore moves smaller than',
   'flow.limitIncrement': 'Round to a multiple of',
@@ -1784,19 +1779,16 @@ export const englishMessages = {
   'flow.noModulesInView': 'No modules at this stage.',
   'flow.newProviderModule': 'New {provider} module',
   'flow.allModules': 'All modules',
-  'flow.approvedLocked':
-    'This version is approved and in use, so it cannot be changed. Create a new version to make changes.',
+  'flow.approvedLocked': 'Approved and in use, so it cannot be changed. Create a new version to edit.',
   'flow.newVersion': 'Create new version',
   'flow.limitFixed': 'The number above',
   'flow.minimumFrom': 'Lowest allowed from',
   'flow.maximumFrom': 'Highest allowed from',
   'flow.maximumChangeFrom': 'Largest change from',
-  'flow.minimumFromHelp':
-    'The proposed value is never set below this. Pick the number above to use the figure entered there.',
-  'flow.maximumFromHelp':
-    'The proposed value is never set above this. Pick the number above to use the figure entered there.',
+  'flow.minimumFromHelp': 'The proposed value is never set below this. Pick the number above to use that figure.',
+  'flow.maximumFromHelp': 'The proposed value is never set above this. Pick the number above to use that figure.',
   'flow.maximumChangeFromHelp':
-    'How far one run may move the setpoint from its current value. Pick the number above to use the figure entered there.',
+    'How far one run may move the setpoint from its current value. Pick the number above to use that figure.',
   'flow.cannotOpen': 'This module could not be opened.',
   'flow.opening': 'Opening the module.',
   'flow.outlineTests': 'Tests',
@@ -1815,7 +1807,7 @@ export const englishMessages = {
   'flow.auditReasonHelp': 'May use {Audit}, {Elements}, {Failed} and {Expected}.',
   'flow.stateTitle': 'Run state and alarms',
   'flow.stateGuide':
-    'State keeps a value from the last completed run of this logic on the same asset. Read it with previous(Name) and hasPrevious(Name), and change it with a rule.',
+    'Keeps a value from the last completed run on the same asset. Read it with previous(Name) and hasPrevious(Name); change it with a rule.',
   'flow.tagState': 'State',
   'flow.removeState': 'Remove state',
   'flow.addState': 'Add state',
@@ -1846,16 +1838,14 @@ export const englishMessages = {
   'flow.scenarioExpects': 'Expected outcome',
   'flow.removeScenario': 'Remove scenario',
   'flow.submit': 'Submit for review',
-  'flow.submitted':
-    'Submitted for review as revision {revision}. It is not approved or running yet: a reviewer must approve it first.',
+  'flow.submitted': 'Submitted as revision {revision}. A reviewer must approve it before it runs.',
   'flow.goToReview': 'Open for review',
   'flow.submitSaveFirst': 'Save your changes before submitting for review.',
   'flow.submitNeedRule': 'Add at least one rule before submitting for review.',
   'flow.submitNeedScenario': 'Add at least one test scenario before submitting for review.',
   'flow.sendCommand': 'Command to send',
   'flow.sendCommandAdvice': 'Advice only, send nothing',
-  'flow.sendCommandHint':
-    'A command goes to the control gate. It is applied only when the mode allows it and a control policy permits it.',
+  'flow.sendCommandHint': 'Goes to the control gate. Applied only when the mode and a control policy allow it.',
   'flow.sendCommandNone': 'This provider publishes no commands, so a rule can only give advice.',
   'flow.sendCommandMissing': '{command} (not published by this provider)',
   'review.rules': 'Rules',
@@ -1895,7 +1885,7 @@ export const englishMessages = {
   'flow.saveFailed': 'Could not save. Try again.',
   'flow.startModule': 'New module',
   'flow.samplesTitle': 'Start from a sample',
-  'flow.samplesHint': 'Open a working example and change it to fit your wells. Using a sample makes your own copy.',
+  'flow.samplesHint': 'Open an example and adapt it. A sample makes your own copy.',
   'flow.samplesLoading': 'Loading starter kits',
   'flow.samplesEmpty': 'No starter kits are available.',
   'flow.samplesFailed': 'Starter kits could not be loaded.',
