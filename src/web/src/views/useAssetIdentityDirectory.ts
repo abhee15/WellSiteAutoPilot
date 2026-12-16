@@ -20,7 +20,7 @@ export function useAssetIdentityDirectory(
   const [generation, setGeneration] = useState(0);
   useChangeRefresh(['assets', 'connections'], () => setGeneration(value => value + 1));
   const missing = targetIds.filter(id => !known.some(asset => asset.id === id && asset.name));
-  const key = JSON.stringify([userId, canReadAssets, missing, generation]);
+  const key = JSON.stringify([userId, canReadAssets, targetIds.length > 0, missing, generation]);
   const [directory, setDirectory] = useState<Directory>({ key: '', assets: [], owners: [] });
 
   useEffect(() => {

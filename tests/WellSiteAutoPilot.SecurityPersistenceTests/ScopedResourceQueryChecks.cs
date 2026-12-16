@@ -565,6 +565,9 @@ internal static class ScopedResourceQueryChecks
                 await recommendationRepository.GetAuthorizedAsync(request, recommendationC) is not null ||
                 (await recommendationRepository.GetAuthorizedAsync(request, recommendationB))?.Id != recommendationB)
                 throw new InvalidOperationException("Recommendation repository lost authorized detail/page semantics.");
+            // Totals use the same scope as the list: the two readable Pending recommendations count, the unreadable one does not.
+            if ((await recommendationRepository.CountAuthorizedAsync(request)) != new WellSiteAutoPilot.Application.Recommendations.RecommendationCounts(2, 0, 0))
+                throw new InvalidOperationException("Recommendation counts disclosed or dropped authorized recommendations.");
             if ((await recommendationRepository.ListAuthorizedAsync(request, null, 100, assetId: assetB)).Single().Id != recommendationB ||
                 (await recommendationRepository.ListAuthorizedAsync(request, null, 100, configuredLogicId: allowed.Id)).Single().Id != recommendationA ||
                 (await recommendationRepository.ListAuthorizedAsync(request, null, 100, assetId: assetC)).Count != 0 ||

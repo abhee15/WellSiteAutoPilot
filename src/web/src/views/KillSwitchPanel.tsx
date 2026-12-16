@@ -153,7 +153,7 @@ export function KillSwitchPanel({ userId, canManage, compact = false }: Props) {
       </div>
       {canManage && formOpen && (
         <div className="kill-switch-form">
-          <TextAreaField label={t('killSwitch.reasonLabel')} rows={2} maxLength={KILL_SWITCH_REASON_MAX} value={reason} disabled={saving}
+          <TextAreaField label={t('killSwitch.reasonLabel')} optional rows={2} maxLength={KILL_SWITCH_REASON_MAX} value={reason} disabled={saving}
             onChange={event => { setReason(event.target.value); setSaveError(null); }} />
           {engaged && (
             <ConfirmPanel title={t('killSwitch.confirmTitle')} level={3}>

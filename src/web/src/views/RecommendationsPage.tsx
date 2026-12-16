@@ -17,6 +17,7 @@ import { ControlActionsPanel } from './ControlActionsPanel';
 import { CONTROL_MANAGE_PERMISSION, outcomeMessageKey, readbackSummary, recommendationIsExecutable } from './controlExecution';
 import {
   DEFAULT_RECOMMENDATION_INBOX_CRITERIA,
+  fetchRecommendationCounts,
   fetchRecommendationInbox,
   fetchRecommendationById,
   filterRecommendationInbox,
@@ -26,17 +27,21 @@ import {
   proposalCommand,
   RECOMMENDATION_INBOX_FILTERS,
 } from './recommendationInbox';
-import type { RecommendationInboxCriteria } from './recommendationInbox';
+import type { RecommendationCounts, RecommendationInboxCriteria } from './recommendationInbox';
 import { PanelLoading } from '../components/LoadingIndicator';
 import { Status } from '../components/Status';
 import { ActionButton } from '../components/ActionButton';
 import { EmptyRow, SummaryCard } from '../components/common';
-import { humanize } from './auditPresentation';
+import { humanize, relativeTime } from './auditPresentation';
 import { PageRefresh } from '../components/PageRefresh';
 import { useSplitPaneFocus } from '../components/useSplitPaneFocus';
 import { useAssetIdentityDirectory } from './useAssetIdentityDirectory';
 import { assetIdentityLabel } from './runContext';
-import { groupRecommendationRuns } from './recommendationRuns';
+import { groupRecommendationRuns, groupRunsByConnection } from './recommendationRuns';
+import type { RecommendationRun } from './recommendationRuns';
+
+/** Runs the picker offers; the inbox itself holds at most 50 recommendations. */
+const RUN_PICKER_LIMIT = 25;
 import { shortId } from '../format';
 import './recommendationRuns.css';
 import './splitLayout.css';
@@ -121,7 +126,7 @@ export function RecommendationInboxTable({
               </td>
               <td className="run-col-secondary">{item.reasonCode ? humanize(item.reasonCode) : '—'}</td>
               <td className="run-col-secondary">
-                <strong>{formatDetailTimestamp(item.createdAtUtc)}</strong>
+                <strong title={formatDetailTimestamp(item.createdAtUtc)}>{item.createdAtUtc ? relativeTime(item.createdAtUtc, nowUtc) : '—'}</strong>
               </td>
               <td className="run-col-secondary">
                 <strong>{item.decisionBy ?? '—'}</strong>
@@ -168,6 +173,8 @@ export function RecommendationsPage({
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<InboxError | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  // Exact totals from the server; null until read or when unavailable, when the cards count the loaded list.
+  const [serverCounts, setServerCounts] = useState<RecommendationCounts | null>(null);
   const [detail, setSelectedReviewId] = useHashDetail('recommendations');
   const controlSelected = detail === 'actions' || detail?.startsWith('actions/');
   const selectedActionId = detail?.startsWith('actions/') ? detail.slice('actions/'.length) : null;
@@ -187,15 +194,18 @@ export function RecommendationsPage({
     setIsLoading(true);
 
     try {
+      const totals = fetchRecommendationCounts(controller.signal);
       const data = await fetchRecommendationInbox(controller.signal);
       if (controller.signal.aborted) return;
       setItems(data);
+      setServerCounts(await totals);
       setLastUpdated(new Date());
       setError(null);
     } catch (reason) {
       if (controller.signal.aborted) return;
       // Never retain a previously authorized inbox after errors or revocation.
       setItems([]);
+      setServerCounts(null);
       setLastUpdated(null);
       setError(reason instanceof Error &&
         reason.message === 'RECOMMENDATION_INBOX_ACCESS_DENIED' ? 'accessDenied'
@@ -261,12 +271,12 @@ export function RecommendationsPage({
   const executing = Boolean(selectedRecommendation && recommendationIsExecutable(selectedRecommendation, nowUtc, canExecute));
   const reviewOpen = reviewing || executing;
   const splitFocus = useSplitPaneFocus(reviewOpen ? selectedRecommendation?.id ?? null : null);
-  const counts = inboxCounts(items, nowUtc);
+  const counts = serverCounts ?? inboxCounts(items, nowUtc);
   const visible = useMemo(
     () => filterRecommendationInbox(items, criteria, nowUtc),
     [items, criteria, nowUtc],
   );
-  const runs = useMemo(() => groupRecommendationRuns(visible).slice(0, 3), [visible]);
+  const runs = useMemo(() => groupRecommendationRuns(visible).slice(0, RUN_PICKER_LIMIT), [visible]);
   // A direct recommendation link takes priority over the preview and its filters.
   const linkedRun = selectedRecommendation?.executionId;
   const selectedRun = linkedRun ?? (runs.some(run => run.key === chosenRun) ? chosenRun : runs[0]?.key) ?? null;
@@ -298,6 +308,17 @@ export function RecommendationsPage({
   const assetNames = new Map(assetDirectory.assets.flatMap(asset =>
     asset.id && asset.name
       ? [[asset.id, assetIdentityLabel(asset.id, assetDirectory.assets, assetDirectory.owners)] as const] : []));
+  const runConnection = (run: RecommendationRun) => {
+    const connectionId = assetDirectory.assets.find(asset => asset.id === run.items[0]?.assetId)?.ownerConnectionId;
+    const name = connectionId ? assetDirectory.owners.find(owner => owner.connectionId === connectionId)?.name : null;
+    return connectionId && name ? { id: connectionId, name } : null;
+  };
+  const runGroups = groupRunsByConnection(runs, runConnection);
+  const runOption = (run: RecommendationRun) => <option key={run.key} value={run.key}>
+    {[...new Set(run.items.map(item => configuredLogic.find(logic => logic.id === item.configuredLogicId)?.name ?? (item.moduleId ? moduleName(item.moduleId) : null)).filter(Boolean))].join(', ') || t('inbox.runUnavailable')}
+    {' · '}{run.executionId ? t('overview.runReference', { id: shortId(run.executionId) }) : t('inbox.runUnavailable')}
+    {run.latestAtUtc ? ' · ' + formatDetailTimestamp(run.latestAtUtc) : ''}
+  </option>;
   const errorMessages: Record<InboxError, string> = {
     accessDenied: t('inbox.accessDenied'),
     invalidResponse: t('inbox.invalidResponse'),
@@ -355,14 +376,13 @@ export function RecommendationsPage({
               onChange={event => { setChosenRun(event.target.value); setSelectedReviewId(null); setReviewNotice(null); }}>
               {!runs.length && !linkedRun && <option value="">{t('inbox.noRuns')}</option>}
               {linkedRun && !selectedGroup && <option value={linkedRun}>{t('overview.runReference', { id: shortId(linkedRun) })}</option>}
-              {runs.map(run => <option key={run.key} value={run.key}>
-                {[...new Set(run.items.map(item => configuredLogic.find(logic => logic.id === item.configuredLogicId)?.name ?? (item.moduleId ? moduleName(item.moduleId) : null)).filter(Boolean))].join(', ') || t('inbox.runUnavailable')}
-                {' · '}{run.executionId ? t('overview.runReference', { id: shortId(run.executionId) }) : t('inbox.runUnavailable')}
-                {run.latestAtUtc ? ' · ' + formatDetailTimestamp(run.latestAtUtc) : ''}
-              </option>)}
+              {runGroups.length > 1
+                ? runGroups.map(group => <optgroup key={group.connectionId ?? 'unknown'}
+                    label={group.name ?? t('inbox.unknownConnection')}>{group.runs.map(runOption)}</optgroup>)
+                : runs.map(runOption)}
             </SelectField>
             <div className="recommendation-run-scope">
-              <span>{t('workspace.runScope')}</span>
+              <span>{t('workspace.runScope', { count: runs.length })}</span>
               {!runLoading && !runFailed && <span>{t('workspace.proposalCount', { count: proposals.length })}</span>}
               {permissions?.includes('executions.read') && <ContextLink href={hashFor('operations')} label={t('inbox.viewAllRuns')} />}
             </div>

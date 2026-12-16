@@ -190,7 +190,7 @@ if (process.env.OVERVIEW_ESTATE_PREVIEW === '1') {
     executions.push({ ...exec(index, plan[config][2], 'Completed', 'NoAction', index * 1.1, estate[well].id),
       executionId: id(3000 + index), logicInstanceId: id(500 + config), configurationRevisionId: id(300 + config), moduleId: plan[config][1] });
   }
-  const proposals = Array.from({ length: 50 }, (_, index) => ({ id: id(4000 + index), assetId: estate[0].id, status: 'Created', canDecide: true,
+  const proposals = Array.from({ length: 50 }, (_, index) => ({ id: id(4000 + index), assetId: estate[index % 6].id, status: 'Created', canDecide: true,
     command: 'Advisory review: Vfdmax spm', suggestedValue: 10 + (index % 7) * 0.7, unit: null, moduleId: 'pump-fillage-band-check',
     moduleVersion: '1.0.1', reasonCode: 'band_check', quantity: 'VfdmaxSpm', executionId: id(3000 + index), configuredLogicId: id(500),
     configurationRevisionId: id(300), createdAtUtc: iso(4 + index * 14), expiresAtUtc: new Date(now + 3_600_000).toISOString() }));
@@ -308,6 +308,19 @@ http.createServer(async (req, res) => {
     const can = !granted || granted.includes('assets.manage');
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify({ canCreateRoot: can, canCreateUnderAuthorizedParents: can })); return;
+  }
+  if (url.pathname === '/api/v1/security/scheduler-read-authority' && req.method === 'GET') {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ mode: 'Gateway', source: 'Unset', servicePrincipalUserId: null, servicePrincipalIdentityName: null,
+      servicePrincipalIsActive: false, updatedAtUtc: null, updatedByUserId: null })); return;
+  }
+  if (url.pathname === '/api/v1/recommendations/counts' && req.method === 'GET') {
+    const items = responses['/api/v1/recommendations'];
+    const waiting = items.filter(item => ['Created', 'Pending'].includes(item.status)).length;
+    // The estate preview pretends more are waiting than the 50 the inbox loads, so exact totals are visible.
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ awaiting: waiting + (process.env.OVERVIEW_ESTATE_PREVIEW ? 87 : 0), expired: 0,
+      decided: items.filter(item => ['Approved', 'Rejected', 'Executed'].includes(item.status)).length })); return;
   }
   if (url.pathname.startsWith('/api/v1/recommendations') && req.method === 'GET') {
     const decide = !granted || granted.includes('recommendations.decide');

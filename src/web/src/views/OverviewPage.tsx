@@ -38,6 +38,7 @@ import { CONTROL_ACTION_LIST_LIMIT, fetchControlActions } from './controlActions
 import type { ControlAction } from './controlActions';
 import {
   RECOMMENDATION_INBOX_LIMIT,
+  fetchRecommendationCounts,
   fetchRecommendationInbox,
   recommendationIsAwaiting,
   recommendationProposal,
@@ -159,6 +160,8 @@ export function OverviewPage({
   const moduleName = useModuleName();
   const canReadRecommendations = permissions.includes('recommendations.read');
   const [recommendations, setRecommendations] = useState<RecommendationSummaryResponse[]>([]);
+  // Exact number awaiting a decision from the server; null until read or when unavailable.
+  const [awaitingTotal, setAwaitingTotal] = useState<number | null>(null);
   const [recommendationsLoaded, setRecommendationsLoaded] = useState(!canReadRecommendations);
   const [recommendationsUnavailable, setRecommendationsUnavailable] = useState(false);
   const reload = useRef<() => void>(() => undefined);
@@ -227,9 +230,12 @@ export function OverviewPage({
       controller.abort();
       controller = new AbortController();
       const current = controller;
+      const totals = fetchRecommendationCounts(current.signal);
       fetchRecommendationInbox(current.signal)
-        .then((items) => {
+        .then(async (items) => {
+          const counts = await totals;
           if (current.signal.aborted) return;
+          setAwaitingTotal(counts?.awaiting ?? null);
           setRecommendations(items);
           setRecommendationsUnavailable(false);
           setRecommendationsLoaded(true);
@@ -237,6 +243,7 @@ export function OverviewPage({
         .catch(() => {
           if (!current.signal.aborted) {
             setRecommendations([]);
+            setAwaitingTotal(null);
             setRecommendationsUnavailable(true);
             setRecommendationsLoaded(true);
           }
@@ -363,7 +370,10 @@ export function OverviewPage({
   const attentionUnavailable = recommendationsUnavailable || controlUnavailable;
 
   const canReadExecutions = permissions.includes('executions.read');
-  const decisionsLabel = atLeast(pending.length, recommendations.length >= RECOMMENDATION_INBOX_LIMIT);
+  const decisionsLabel =
+    awaitingTotal !== null
+      ? String(awaitingTotal)
+      : atLeast(pending.length, recommendations.length >= RECOMMENDATION_INBOX_LIMIT);
   const failedLabel = atLeast(failed.length, executions.length >= SNAPSHOT_EXECUTION_LIMIT);
   const assetTotal = assetTotalLabel(owners, assets.length, SNAPSHOT_ASSET_LIMIT);
 

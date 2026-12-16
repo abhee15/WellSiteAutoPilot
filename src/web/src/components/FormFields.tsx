@@ -3,52 +3,64 @@ import type { ComponentProps, ReactNode } from 'react';
 import { t } from '../localization';
 import './forms.css';
 
-type Description = { label: string; helper?: string; error?: string };
+type Description = { label: string; helper?: string; error?: string; optional?: boolean };
 type NativeInput = Omit<ComponentProps<'input'>, 'children' | 'className' | 'style' | 'type' | 'size'>;
 type FieldState = { id: string; 'aria-describedby'?: string; 'aria-invalid'?: ComponentProps<'input'>['aria-invalid'] };
+/**
+ * How a field says whether it must be filled in. Required is an asterisk (colour plus a symbol, so colour is never the
+ * only cue) and is hidden from assistive technology, which already hears `required` from the control. Optional is the
+ * word itself, muted, because it is part of the label a screen reader reads. The asterisk explains itself on hover. A field with neither is neither marked required nor optional.
+ */
+export function RequirementMark({ required, optional }: { required?: boolean; optional?: boolean }) {
+  if (required) return <span className="ui-field-mark ui-field-mark-required" aria-hidden="true" title={t('form.requiredKey')}>*</span>;
+  // The space is a text node of its own, so the control's accessible name reads "Reason Optional", not "ReasonOptional".
+  if (optional) return <>{' '}<span className="ui-field-mark ui-field-mark-optional">{t('form.optional')}</span></>;
+  return null;
+}
+
 const describedBy = (...ids: (string | undefined)[]) => ids.filter(Boolean).join(' ') || undefined;
 
-function FieldShell({ label, helper, error, id: suppliedId, required, description, invalid, children }: Description & {
+function FieldShell({ label, helper, error, id: suppliedId, required, optional, description, invalid, children }: Description & {
   id?: string; required?: boolean; description?: string; invalid?: FieldState['aria-invalid']; children: (state: FieldState) => ReactNode;
 }) {
   const generatedId = useId();
   const id = suppliedId ?? generatedId;
   const message = error || helper;
   return <div className="ui-field" data-invalid={Boolean(error) || undefined}>
-    <label className="ui-field-label" htmlFor={id}>{label}{required && <span className="ui-field-required" aria-hidden="true"> {t('form.required')}</span>}</label>
+    <label className="ui-field-label" htmlFor={id}>{label}<RequirementMark required={required} optional={optional} /></label>
     {children({ id, 'aria-describedby': describedBy(description, message ? id + '-message' : undefined), 'aria-invalid': error ? true : invalid })}
     {message && <p className="ui-field-message" data-error={Boolean(error) || undefined} id={id + '-message'}>{message}</p>}
   </div>;
 }
 
-export function TextField({ label, helper, error, id, required, type = 'text', 'aria-describedby': description, 'aria-invalid': invalid, ...props }: NativeInput & Description & {
+export function TextField({ label, helper, error, id, required, optional, type = 'text', 'aria-describedby': description, 'aria-invalid': invalid, ...props }: NativeInput & Description & {
   type?: 'text' | 'url' | 'email' | 'password' | 'tel' | 'date' | 'time' | 'datetime-local';
 }) {
-  return <FieldShell {...{ label, helper, error, id, required, description, invalid }}>{state =>
+  return <FieldShell {...{ label, helper, error, id, required, optional, description, invalid }}>{state =>
     <input {...props} {...state} type={type} required={required} className="ui-field-control" />}</FieldShell>;
 }
 
-export function FileField({ label, helper, error, id, required, 'aria-describedby': description, 'aria-invalid': invalid, ...props }: NativeInput & Description) {
-  return <FieldShell {...{ label, helper, error, id, required, description, invalid }}>{state =>
+export function FileField({ label, helper, error, id, required, optional, 'aria-describedby': description, 'aria-invalid': invalid, ...props }: NativeInput & Description) {
+  return <FieldShell {...{ label, helper, error, id, required, optional, description, invalid }}>{state =>
     <input {...props} {...state} type="file" required={required} className="ui-field-control" />}</FieldShell>;
 }
 
-export function NumberField({ label, helper, error, id, required, 'aria-describedby': description, 'aria-invalid': invalid, ...props }: NativeInput & Description) {
-  return <FieldShell {...{ label, helper, error, id, required, description, invalid }}>{state =>
+export function NumberField({ label, helper, error, id, required, optional, 'aria-describedby': description, 'aria-invalid': invalid, ...props }: NativeInput & Description) {
+  return <FieldShell {...{ label, helper, error, id, required, optional, description, invalid }}>{state =>
     <input {...props} {...state} type="number" required={required} className="ui-field-control" />}</FieldShell>;
 }
 
-export function TextAreaField({ label, helper, error, id, required, 'aria-describedby': description, 'aria-invalid': invalid, ...props }: Omit<ComponentProps<'textarea'>, 'children' | 'className' | 'style'> & Description) {
-  return <FieldShell {...{ label, helper, error, id, required, description, invalid }}>{state =>
+export function TextAreaField({ label, helper, error, id, required, optional, 'aria-describedby': description, 'aria-invalid': invalid, ...props }: Omit<ComponentProps<'textarea'>, 'children' | 'className' | 'style'> & Description) {
+  return <FieldShell {...{ label, helper, error, id, required, optional, description, invalid }}>{state =>
     <textarea {...props} {...state} required={required} className="ui-field-control" />}</FieldShell>;
 }
 
-export function SelectField({ label, helper, error, id, required, 'aria-describedby': description, 'aria-invalid': invalid, children, ...props }: Omit<ComponentProps<'select'>, 'className' | 'style' | 'multiple' | 'size'> & Description) {
-  return <FieldShell {...{ label, helper, error, id, required, description, invalid }}>{state =>
+export function SelectField({ label, helper, error, id, required, optional, 'aria-describedby': description, 'aria-invalid': invalid, children, ...props }: Omit<ComponentProps<'select'>, 'className' | 'style' | 'multiple' | 'size'> & Description) {
+  return <FieldShell {...{ label, helper, error, id, required, optional, description, invalid }}>{state =>
     <select {...props} {...state} required={required} className="ui-field-control">{children}</select>}</FieldShell>;
 }
 
-export function CheckboxField({ label, helper, error, id: suppliedId, required, 'aria-describedby': description, 'aria-invalid': invalid, ...props }: Omit<NativeInput, 'readOnly'> & Description) {
+export function CheckboxField({ label, helper, error, id: suppliedId, required, optional, 'aria-describedby': description, 'aria-invalid': invalid, ...props }: Omit<NativeInput, 'readOnly'> & Description) {
   const generatedId = useId();
   const id = suppliedId ?? generatedId;
   const message = error || helper;
@@ -56,13 +68,13 @@ export function CheckboxField({ label, helper, error, id: suppliedId, required, 
     <label className="ui-choice" htmlFor={id}>
       <input {...props} id={id} type="checkbox" required={required} className="ui-choice-control"
         aria-invalid={error ? true : invalid} aria-describedby={describedBy(description, message ? id + '-message' : undefined)} />
-      <span>{label}{required && <span className="ui-field-required" aria-hidden="true"> {t('form.required')}</span>}</span>
+      <span>{label}<RequirementMark required={required} optional={optional} /></span>
     </label>
     {message && <p className="ui-field-message" data-error={Boolean(error) || undefined} id={id + '-message'}>{message}</p>}
   </div>;
 }
 
-export function RadioGroup({ label, helper, error, id: suppliedId, name, required, disabled, value, options, onChange }: Description & {
+export function RadioGroup({ label, helper, error, id: suppliedId, name, required, optional, disabled, value, options, onChange }: Description & {
   id?: string; name?: string; required?: boolean; disabled?: boolean; value: string | null;
   options: readonly { value: string; label: string; disabled?: boolean }[]; onChange: (value: string) => void;
 }) {
@@ -71,7 +83,7 @@ export function RadioGroup({ label, helper, error, id: suppliedId, name, require
   const message = error || helper;
   return <fieldset className="ui-radio-group" disabled={disabled} aria-invalid={error ? true : undefined}
     aria-describedby={message ? id + '-message' : undefined}>
-    <legend>{label}{required && <span className="ui-field-required" aria-hidden="true"> {t('form.required')}</span>}</legend>
+    <legend>{label}<RequirementMark required={required} optional={optional} /></legend>
     {options.map((option, index) => <label className="ui-choice" key={option.value} htmlFor={`${id}-${index}`}>
       <input id={`${id}-${index}`} className="ui-choice-control" type="radio" name={name ?? id} required={required}
         value={option.value} checked={value === option.value} disabled={option.disabled}

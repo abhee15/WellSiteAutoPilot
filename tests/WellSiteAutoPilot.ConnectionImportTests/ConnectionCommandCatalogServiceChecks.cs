@@ -115,8 +115,9 @@ internal static class ConnectionCommandCatalogServiceChecks
             SecurityActorContext actor, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<ConnectionRecord> SetEnabledAuthorizedAsync(Guid id, int expectedRevision, bool enabled, AccessSubject subject,
             SecurityActorContext actor, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task<ConnectionRecord> RecordTestAuthorizedAsync(Guid id, ConnectionTestRecord result, AccessSubject subject,
-            SecurityActorContext actor, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<ConnectionRecord> RecordTestAuthorizedAsync(Guid id, ConnectionTestRecord result, Func<int, TimeSpan> delayAfter,
+            AccessSubject subject, SecurityActorContext actor, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
         public Task<IReadOnlyList<Guid>> ClaimDueChecksAsync(DateTimeOffset now, TimeSpan lease, int limit,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<ScheduledCheckOutcome> RecordScheduledCheckAsync(Guid id, ConnectionTestRecord result,

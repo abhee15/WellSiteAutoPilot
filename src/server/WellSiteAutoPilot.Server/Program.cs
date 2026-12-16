@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Negotiate;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
 using WellSiteAutoPilot.Api.Contracts.Assets;
 using WellSiteAutoPilot.Api.Contracts.Connections;
 using WellSiteAutoPilot.Api.Contracts.Executions;
@@ -202,6 +203,8 @@ builder.Services.AddScoped<WellSiteAutoPilot.Application.Control.ConnectionComma
 builder.Services.AddScoped<ConnectionMonitorService>();
 builder.Services.Configure<ConnectionMonitorOptions>(
     builder.Configuration.GetSection(ConnectionMonitorOptions.SectionName));
+// ConnectionService lives in the Application project, which does not reference Options; give it the plain value.
+builder.Services.AddScoped(sp => sp.GetRequiredService<IOptions<ConnectionMonitorOptions>>().Value);
 builder.Services.AddScoped<ConnectionImportService>();
 builder.Services.AddScoped<SourceChangeService>();
 builder.Services.AddScoped<ExecutionService>();
@@ -1798,6 +1801,17 @@ v1.MapGet(
     .Produces<RecommendationSummaryResponse[]>(StatusCodes.Status200OK)
     .Produces<WellSiteProblemDetails>(
         StatusCodes.Status400BadRequest, "application/problem+json");
+
+v1.MapGet(
+    "/recommendations/counts",
+    async (IRecommendationRepository recommendations, RequestAccessContext access, CancellationToken cancellationToken) =>
+    {
+        var counts = await recommendations.CountAuthorizedAsync(access.Subject, cancellationToken);
+        return new RecommendationCountsResponse(counts.Awaiting, counts.Expired, counts.Decided);
+    })
+    .WithName("GetRecommendationCounts")
+    .RequireAuthorization(WellSitePolicies.RecommendationsRead)
+    .Produces<RecommendationCountsResponse>(StatusCodes.Status200OK);
 
 v1.MapGet(
     "/recommendations/{recommendationId:guid}",

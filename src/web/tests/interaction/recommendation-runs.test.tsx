@@ -17,12 +17,13 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.location.hash = ''; }
 function fixture() {
   const items = [proposal(1, 11), proposal(2, 11), proposal(3, 12), proposal(4, 13), proposal(5, 14)];
   const extra = proposal(6, 11);
-  const state = { scopedFailure: false };
+  const state = { scopedFailure: false, counts: null as null | object };
   const http = vi.fn(async (url: string) => {
     if (url.startsWith('/api/v1/recommendations?')) {
       const run = new URL(url, 'http://localhost').searchParams.get('executionId');
       return run ? state.scopedFailure ? response({}, 403) : response([...items, extra].filter(item => item.executionId === run)) : response(items);
     }
+    if (url === '/api/v1/recommendations/counts') return state.counts ? response(state.counts) : response({}, 500);
     if (url.startsWith('/api/v1/recommendations/')) return response(proposal(70, 77));
     if (url === '/api/v1/control/kill-switch') return response({ engaged: false, autonomousControlEnabled: true });
     return response([]);
@@ -32,10 +33,10 @@ function fixture() {
   return { http, state, ...view };
 }
 
-it('shows three distinct runs and fetches the selected run including proposals outside the inbox window', async () => {
+it('lists every distinct run and fetches the selected run including proposals outside the inbox window', async () => {
   const { http } = fixture();
   const picker = await screen.findByRole('combobox', { name: 'Recommendation runs' });
-  await waitFor(() => expect(within(picker).getAllByRole('option')).toHaveLength(3));
+  await waitFor(() => expect(within(picker).getAllByRole('option')).toHaveLength(4));
   expect(await screen.findByText('Proposal 6')).toBeTruthy();
   expect(screen.getByText('Proposal 1')).toBeTruthy();
   expect(screen.queryByText('Proposal 3')).toBeNull();
@@ -47,7 +48,7 @@ it('shows three distinct runs and fetches the selected run including proposals o
   expect(http.mock.calls.some(([url]) => url.includes('executionId=' + id(12)))).toBe(true);
 });
 
-it('preserves direct review links outside the three-run preview', async () => {
+it('preserves direct review links outside the loaded runs', async () => {
   window.location.hash = '#recommendations/' + id(70);
   fixture();
   expect(await screen.findByRole('region', { name: 'Recommendation decision review' })).toBeTruthy();
@@ -70,4 +71,12 @@ it('routes a command deep link to its open-command context instead of attempting
   expect(await screen.findByText(/no longer in the authorized open-command list/)).toBeTruthy();
   expect(http.mock.calls.some(([url]) => url.includes('/recommendations/actions'))).toBe(false);
   expect(screen.queryByRole('region', { name: 'Recommendation decision review' })).toBeNull();
+});
+
+it('shows the server totals on the summary cards instead of counting the loaded page', async () => {
+  const { state } = fixture();
+  state.counts = { awaiting: 137, expired: 4, decided: 900 };
+  render(<RecommendationsPage userId={userId} permissions={['recommendations.read', 'executions.read']} />);
+  expect(await screen.findAllByText('137')).not.toHaveLength(0);
+  expect(screen.getAllByText('900')).not.toHaveLength(0);
 });

@@ -223,7 +223,11 @@ export function AuthoringModules() {
                 setProviderKeys([]);
                 setSearch('');
               }}
-              note={t('flow.modulesShown', { shown: String(visible.length), total: String(started.length) })}
+              note={
+                visible.length !== started.length
+                  ? t('flow.modulesShown', { shown: String(visible.length), total: String(started.length) })
+                  : undefined
+              }
             >
               {providers.length > 1 && (
                 <MultiSelect

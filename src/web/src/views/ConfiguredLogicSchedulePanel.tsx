@@ -175,7 +175,7 @@ export function ConfiguredLogicSchedulePanel({ configuredLogicId, activeRevision
         <CheckboxField label={t('scheduleControl.resumeConfirmation')} checked={acknowledged} disabled={busy}
           onChange={event => setAcknowledged(event.target.checked)} />
       </>}
-      <TextAreaField label={t('scheduleControl.reasonLabel')} rows={2} maxLength={SCHEDULE_REASON_MAX} value={reason} disabled={busy}
+      <TextAreaField label={t('scheduleControl.reasonLabel')} optional rows={2} maxLength={SCHEDULE_REASON_MAX} value={reason} disabled={busy}
         onChange={event => { setReason(event.target.value); setError(null); }} />
       <FormActions>
         <ActionButton label={t('decision.cancel')} disabled={saving} onClick={close} />

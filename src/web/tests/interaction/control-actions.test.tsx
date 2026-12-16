@@ -101,7 +101,7 @@ it('resolving needs a choice and a note, then sends the attestation once', async
   expect(confirm).toHaveProperty('disabled', true);
   await user.click(screen.getByRole('radio', { name: 'The command was not applied' }));
   expect(confirm).toHaveProperty('disabled', true);
-  await user.type(screen.getByRole('textbox', { name: 'What did you check? (required)' }), 'Choke unchanged on site');
+  await user.type(screen.getByRole('textbox', { name: 'What did you check?' }), 'Choke unchanged on site');
   expect(confirm).toHaveProperty('disabled', false);
   await user.click(confirm);
   await waitFor(() => expect(posts).toHaveLength(1));
@@ -115,10 +115,10 @@ it('cancelling a resolution sends nothing and discards the draft', async () => {
   const user = userEvent.setup();
   render(<ControlActionsPanel userId={userId} canManage />);
   await user.click(await screen.findByRole('button', { name: 'Resolve SET_CHOKE' }));
-  await user.type(screen.getByRole('textbox', { name: 'What did you check? (required)' }), 'draft');
+  await user.type(screen.getByRole('textbox', { name: 'What did you check?' }), 'draft');
   await user.click(screen.getByRole('button', { name: 'Cancel' }));
   await user.click(screen.getByRole('button', { name: 'Resolve SET_CHOKE' }));
-  expect(screen.getByRole('textbox', { name: 'What did you check? (required)' })).toHaveProperty('value', '');
+  expect(screen.getByRole('textbox', { name: 'What did you check?' })).toHaveProperty('value', '');
   expect(posts).toEqual([]);
 });
 

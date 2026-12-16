@@ -91,9 +91,11 @@ public sealed class ConnectionRepository(WellSiteAutoPilotDbContext dbContext, T
     }
 
     public async Task<ConnectionRecord> RecordTestAuthorizedAsync(Guid id, ConnectionTestRecord result,
-        AccessSubject subject, SecurityActorContext actor, CancellationToken cancellationToken = default)
+        Func<int, TimeSpan> delayAfter, AccessSubject subject, SecurityActorContext actor,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(result);
+        ArgumentNullException.ThrowIfNull(delayAfter);
         await WriteAsync(subject, actor, async () =>
         {
             var entity = await LockAsync(id, null, cancellationToken);
@@ -105,9 +107,21 @@ public sealed class ConnectionRepository(WellSiteAutoPilotDbContext dbContext, T
             entity.LastTestAtUtc = result.TestedAtUtc;
             entity.LastTestRevision = result.TestedRevision;
             entity.LastTestSource = result.Source;
-            // A person's test always counts at once and starts the monitor's back-off over.
-            entity.ConsecutiveFailureCount = 0;
-            entity.NextCheckAtUtc = null;
+            if (result.Outcome == WellSiteAutoPilot.Integration.Contracts.Providers.AdapterTestOutcomes.Healthy)
+            {
+                // A working test always counts at once and starts the monitor's back-off over.
+                entity.ConsecutiveFailureCount = 0;
+                entity.NextCheckAtUtc = null;
+            }
+            else
+            {
+                // A failing manual test must not re-arm the automatic monitor to retry within seconds: that silently
+                // doubles the sign-in attempts the outside system sees for every manual click, which is what can lock
+                // a Windows account out. The scheduled check still runs, but only after the same back-off a failing
+                // scheduled check would already wait out.
+                entity.ConsecutiveFailureCount++;
+                entity.NextCheckAtUtc = result.TestedAtUtc + delayAfter(entity.ConsecutiveFailureCount);
+            }
             Audit("connection.tested", id, subject, actor, new { entity.AdapterKey, result.Outcome });
         }, cancellationToken);
         return await ReloadRecord(id, cancellationToken);

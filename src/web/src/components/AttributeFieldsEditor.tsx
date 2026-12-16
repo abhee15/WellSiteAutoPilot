@@ -1,6 +1,7 @@
 import type { AttributeField, AttributeFieldError, AttributeValues } from '../views/assetAttributeForm';
 import { t } from '../localization';
 import { ActionButton } from './ActionButton';
+import { RequirementMark } from './FormFields';
 import './attributeFields.css';
 
 type Props = {
@@ -31,8 +32,8 @@ export function AttributeFieldsEditor({
         const problem = errors[field.key];
         const id = idPrefix + field.key;
         const set = (value: string | boolean) => onChange(field.key, value);
-        const label = field.label + (field.required ? '' : ' ' + t('assets.createOptional'));
-        const common = { id, 'aria-invalid': problem ? true : undefined,
+        const label = <>{field.label}<RequirementMark required={field.required} optional={!field.required} /></>;
+        const common = { id, 'aria-invalid': problem ? true : undefined, 'aria-required': field.required ? true : undefined,
           'aria-describedby': problem ? id + '-error' : undefined } as const;
         return <div className="attribute-field" key={field.key}>
           {field.kind === 'boolean' && optionalBooleans ? (

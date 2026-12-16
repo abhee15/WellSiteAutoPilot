@@ -223,8 +223,6 @@ export function AssetCreationPanel({
     <section className="panel asset-create-panel" aria-labelledby="asset-create-title">
       <header className="asset-create-heading">
         <h2 id="asset-create-title">{t('assets.createTitle')}</h2>
-        <p>{t('assets.createHelp')}</p>
-        {onCancel && <ActionButton label={t('assets.cancelAdd')} onClick={onCancel} />}
       </header>
       {!userId || !capabilities ? (
         <p className="asset-create-hint">{t('assets.createUnavailable')}</p>
@@ -287,7 +285,6 @@ export function AssetCreationPanel({
               <CodeBlock label={t('assets.createSchemaInfo')}>{selectedType.attributeSchemaJson}</CodeBlock>
             </details>
           )}
-          <p className="asset-create-hint">{t('assets.createValidationNote')}</p>
           {error && <Notice tone="error">{error}</Notice>}
           {notice && <Notice tone="success">{notice}</Notice>}
           <div className="asset-create-actions">

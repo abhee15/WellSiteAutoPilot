@@ -249,7 +249,7 @@ export function ControlActionsPanel({ userId, canManage, selectedActionId, compa
                   <RadioGroup label={t('controlActions.appliedLegend')} name={`applied-${action.id}`} disabled={busy}
                     value={applied === null ? null : applied ? 'yes' : 'no'} onChange={value => setApplied(value === 'yes')}
                     options={[{ value: 'yes', label: t('controlActions.wasApplied') }, { value: 'no', label: t('controlActions.wasNotApplied') }]} />
-                  <TextAreaField label={t('controlActions.noteLabel')} rows={2} maxLength={RESOLUTION_NOTE_MAX} value={note} disabled={busy}
+                  <TextAreaField label={t('controlActions.noteLabel')} required rows={2} maxLength={RESOLUTION_NOTE_MAX} value={note} disabled={busy}
                     onChange={event => { setNote(event.target.value); setRowError(null); }} />
                   <FormActions>
                     <ActionButton label={t('decision.cancel')} disabled={busy} onClick={closeResolve} />

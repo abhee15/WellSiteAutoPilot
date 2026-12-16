@@ -76,8 +76,9 @@ CHECK = """() => {
     gutters.push([(panel.getAttribute('aria-label') || panel.className || 'section').toString().slice(0, 30),
                   Math.round(titleLeft - panel.getBoundingClientRect().left)]);
     for (const child of panel.children) {
-      // Centred empty states are laid out by their own rule.
-      if (child === head || !shown(child) || getComputedStyle(child).textAlign === 'center') continue;
+      // Centred empty states and end-aligned toolbars are laid out by their own rule.
+      const childStyle = child === head || !shown(child) ? null : getComputedStyle(child);
+      if (!childStyle || childStyle.textAlign === 'center' || ['flex-end', 'end', 'right'].includes(childStyle.justifyContent)) continue;
       const left = leftmost(child, panel.getBoundingClientRect().left);
       if (left === null) continue;
       if (Math.abs(left - titleLeft) > %(tolerance)d)

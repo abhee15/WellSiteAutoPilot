@@ -48,7 +48,7 @@ it('engaging needs no confirmation, sends the optional reason once, and shows th
   render(<KillSwitchPanel userId={userId} canManage />);
   await user.click(await screen.findByRole('button', { name: 'Engage kill switch' }));
   expect(screen.queryByRole('checkbox')).toBeNull();
-  await user.type(screen.getByRole('textbox', { name: 'Reason (optional)' }), 'Pump trip');
+  await user.type(screen.getByRole('textbox', { name: 'Reason Optional' }), 'Pump trip');
   await user.click(screen.getByRole('button', { name: 'Engage now' }));
   expect(await screen.findByText('The kill switch is engaged. No control command will be sent until it is released.')).toBeTruthy();
   expect(puts).toEqual([{ engaged: true, reason: 'Pump trip' }]);
@@ -76,10 +76,10 @@ it('cancelling sends nothing and discards the draft', async () => {
   const user = userEvent.setup();
   render(<KillSwitchPanel userId={userId} canManage />);
   await user.click(await screen.findByRole('button', { name: 'Engage kill switch' }));
-  await user.type(screen.getByRole('textbox', { name: 'Reason (optional)' }), 'draft');
+  await user.type(screen.getByRole('textbox', { name: 'Reason Optional' }), 'draft');
   await user.click(screen.getByRole('button', { name: 'Cancel' }));
   await user.click(screen.getByRole('button', { name: 'Engage kill switch' }));
-  expect(screen.getByRole('textbox', { name: 'Reason (optional)' })).toHaveProperty('value', '');
+  expect(screen.getByRole('textbox', { name: 'Reason Optional' })).toHaveProperty('value', '');
   expect(puts).toEqual([]);
 });
 

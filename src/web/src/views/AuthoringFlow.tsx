@@ -154,6 +154,7 @@ function SetpointFields({
       />
       <NumberField
         label={t('flow.setpointOrdinal')}
+        optional
         helper={t('flow.setpointOrdinalHelp')}
         min={0}
         step={1}
@@ -1063,6 +1064,7 @@ export function InputsEditor({
             (sourceKind === 'current' || sourceKind === 'daily' || sourceKind === 'history') && (
               <SelectField
                 label={t('flow.expectedWellType')}
+                optional
                 helper={t('flow.expectedWellTypeHelp')}
                 value={expectedWellType}
                 onChange={(event) => setExpectedWellType(event.target.value)}
@@ -1221,6 +1223,7 @@ export function InputsEditor({
             >
               <NumberField
                 label={t('flow.alarmTypeId')}
+                optional
                 helper={t('flow.alarmTypeIdHelp')}
                 min={1}
                 step={1}
