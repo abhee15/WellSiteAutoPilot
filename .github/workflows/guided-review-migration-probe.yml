@@ -30,4 +30,6 @@ jobs:
           --context WellSiteAutoPilotDbContext
           --output-dir Migrations
       - name: Print generated migration patch
-        run: git diff -- src/persistence/WellSiteAutoPilot.Persistence/Migrations
+        run: |
+          git add -N src/persistence/WellSiteAutoPilot.Persistence/Migrations
+          git diff -- src/persistence/WellSiteAutoPilot.Persistence/Migrations
