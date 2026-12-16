@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -209,48 +209,39 @@ describe('unsaved-changes guard and the history list', () => {
     await act(async () => {
       window.history.back();
     });
-    await settle();
-    expect(asked()).toBeTruthy();
+    await waitFor(() => expect(asked()).toBeTruthy());
     await user.click(screen.getByRole('button', { name: 'Stay and keep editing' }));
-    await settle();
-    expect(window.location.hash).toBe('#connections');
+    await waitFor(() => expect(window.location.hash).toBe('#connections'));
 
     await act(async () => {
       window.history.back();
     });
-    await settle();
-    expect(asked()).toBeTruthy();
+    await waitFor(() => expect(asked()).toBeTruthy());
     expect(window.location.hash).toBe('#connections');
     await user.click(screen.getByRole('button', { name: 'Leave without saving' }));
-    await settle();
-    expect(window.location.hash).toBe('#assets');
+    await waitFor(() => expect(window.location.hash).toBe('#assets'));
     expect(screen.getByText('Section: assets')).toBeTruthy();
     // This shell keeps the editor open after leaving, so Forward is asked about too and stays put on Stay.
     await act(async () => {
       window.history.forward();
     });
-    await settle();
-    expect(asked()).toBeTruthy();
+    await waitFor(() => expect(asked()).toBeTruthy());
     await user.click(screen.getByRole('button', { name: 'Stay and keep editing' }));
-    await settle();
-    expect(window.location.hash).toBe('#assets');
+    await waitFor(() => expect(window.location.hash).toBe('#assets'));
   });
 
   it('after Stay on a link, Back still moves to the entry before, asking first', async () => {
     const user = await openWithEdit();
     await changeHash('#status');
     await user.click(screen.getByRole('button', { name: 'Stay and keep editing' }));
-    await settle();
-    expect(window.location.hash).toBe('#connections');
+    await waitFor(() => expect(window.location.hash).toBe('#connections'));
 
     await act(async () => {
       window.history.back();
     });
-    await settle();
-    expect(asked()).toBeTruthy();
+    await waitFor(() => expect(asked()).toBeTruthy());
     await user.click(screen.getByRole('button', { name: 'Leave without saving' }));
-    await settle();
-    expect(window.location.hash).toBe('#assets');
+    await waitFor(() => expect(window.location.hash).toBe('#assets'));
   });
 
   it('after Stay on Back, Leave on a link still goes to that link', async () => {
@@ -263,8 +254,7 @@ describe('unsaved-changes guard and the history list', () => {
     await settle();
     await changeHash('#status');
     await user.click(screen.getByRole('button', { name: 'Leave without saving' }));
-    await settle();
-    expect(window.location.hash).toBe('#status');
+    await waitFor(() => expect(window.location.hash).toBe('#status'));
     expect(screen.getByText('Section: status')).toBeTruthy();
   });
 });

@@ -15,8 +15,6 @@ import { useCallback, useEffect, useId, useSyncExternalStore } from 'react';
 const unsaved = new Set<string>();
 const listeners = new Set<() => void>();
 let pending: (() => void) | null = null;
-/** The address the person is really on, kept so an intercepted change can be undone. */
-let committedHash = '';
 /** The address a confirmed Leave is about to set; its hashchange passes through once. */
 let allowedHash: string | null = null;
 
@@ -27,8 +25,11 @@ let allowedHash: string | null = null;
  */
 const indexKey = 'wsaHistoryIndex';
 let currentIndex = 0;
-/** The address a move of the guard's own (undoing or redoing a history move) is heading to; it passes silently. */
-let restoring: string | null = null;
+/**
+ * The entry an undo of the guard's own is heading to. Its hashchange passes silently, and Stay or Leave is asked only
+ * once it lands, so the question never shows while the address still names the page being left.
+ */
+let restoring: { index: number; ask: () => void } | null = null;
 
 const emit = () => listeners.forEach((listener) => listener());
 
@@ -55,16 +56,17 @@ function onHashChange(event: HashChangeEvent) {
   const known = indexOfEntry(window.history.state);
   const index = known ?? currentIndex + 1;
   if (restoring !== null) {
-    const ours = restoring === target;
+    const undo = restoring;
     restoring = null;
-    if (ours) {
+    if (known === undo.index) {
+      // The guard's own undo landed: the person is back where they were, so ask now.
       event.stopImmediatePropagation();
       currentIndex = index;
+      undo.ask();
       return;
     }
   }
   const commit = () => {
-    committedHash = target;
     if (known === undefined) stampEntry(index);
     else currentIndex = index;
   };
@@ -80,30 +82,34 @@ function onHashChange(event: HashChangeEvent) {
   // Registered in the capture phase, so the router's own listeners never see a change that is being asked about.
   event.stopImmediatePropagation();
   const attempted = target;
-  const back = committedHash;
   if (known === undefined) {
     // A new entry: step back off it. Leave makes it again; Stay leaves it as a forward entry nobody sees.
-    restoring = back;
+    restoring = {
+      index: currentIndex,
+      ask: () =>
+        requestNavigation(() => {
+          allowedHash = attempted;
+          window.location.hash = attempted;
+        }),
+    };
     window.history.back();
-    requestNavigation(() => {
-      allowedHash = attempted;
-      window.location.hash = attempted;
-    });
   } else {
     // Back, Forward or a jump in the history list: move the same distance the other way, and again on Leave.
     const distance = known - currentIndex;
-    restoring = back;
+    restoring = {
+      index: currentIndex,
+      ask: () =>
+        requestNavigation(() => {
+          allowedHash = attempted;
+          window.history.go(distance);
+        }),
+    };
     window.history.go(-distance);
-    requestNavigation(() => {
-      allowedHash = attempted;
-      window.history.go(distance);
-    });
   }
 }
 
 /** Starts watching address changes; the guard only acts on them while a form has unsaved edits. */
 function install() {
-  committedHash = window.location.hash;
   const known = indexOfEntry(window.history.state);
   if (known === undefined) stampEntry(currentIndex);
   else currentIndex = known;
@@ -112,9 +118,8 @@ function install() {
 if (typeof window !== 'undefined') install();
 
 function attach() {
-  // An address can change without a hashchange (a first save puts the new draft's address in place), so read the
-  // address the edits are being made on, and give its entry a position if it lost one.
-  committedHash = window.location.hash;
+  // An entry can be replaced without a hashchange (a first save puts the new draft's address in place); if that
+  // dropped its position, give it one again.
   if (indexOfEntry(window.history.state) === undefined) stampEntry(currentIndex);
   window.addEventListener('beforeunload', onBeforeUnload);
 }

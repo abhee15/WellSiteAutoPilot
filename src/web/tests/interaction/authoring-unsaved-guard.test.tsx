@@ -114,8 +114,8 @@ const moves: [string, () => void][] = [
 async function expectMoveAsks(move: () => void) {
   const here = window.location.hash;
   move();
-  await settle();
-  expect(asked()).toBeTruthy();
+  // The question waits until the move has been undone in the history list, which takes a turn of the event loop.
+  await waitFor(() => expect(asked()).toBeTruthy());
   expect(window.location.hash).toBe(here);
   fireEvent.click(screen.getByRole('button', { name: 'Stay and keep editing' }));
   await settle();
@@ -250,8 +250,7 @@ describe('an existing draft', () => {
     fireEvent.click(screen.getByRole('link', { name: 'All modules' }));
     await settle();
     fireEvent.click(screen.getByRole('button', { name: 'Leave without saving' }));
-    await settle();
-    expect(window.location.hash).toBe('#authoring');
+    await waitFor(() => expect(window.location.hash).toBe('#authoring'));
     expect(screen.queryByLabelText('Module name')).toBeNull();
     window.location.hash = '#logic';
     await settle();
@@ -272,8 +271,7 @@ it('asks when the only edit is Editor text the rules cannot read yet', async () 
   act(() => EditorView.findFromDOM(content)!.dispatch({ changes: { from: 0, insert: '{ broken' } }));
   await settle();
   fireEvent.click(screen.getByRole('link', { name: 'Overview' }));
-  await settle();
-  expect(asked()).toBeTruthy();
+  await waitFor(() => expect(asked()).toBeTruthy());
   expect(window.location.hash).toBe('#authoring/draft:dg');
 });
 
