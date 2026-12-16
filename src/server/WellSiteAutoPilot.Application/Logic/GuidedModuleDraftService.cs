@@ -102,7 +102,9 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
         string reason, AccessSubject subject, SecurityActorContext actor, CancellationToken cancellationToken = default)
     {
         var reviewed = await GetSubmissionAsync(id, revision, subject, cancellationToken);
-        if (reviewed.Status != GuidedModuleReviewStatus.InReview)
+        // Approval is retry-safe for the same immutable package. A repeated call after a successful approval
+        // flows through the catalog's existing idempotent approval path; a revision returned for changes remains terminal.
+        if (reviewed.Status == GuidedModuleReviewStatus.ChangesRequested)
             throw new WellSiteAutoPilotException("GUIDED_SUBMISSION_NOT_PENDING", FailureKind.Conflict,
                 "This submitted revision is no longer waiting for review.");
         if (!string.Equals(expectedPackageSha256, reviewed.PackageSha256, StringComparison.Ordinal))
