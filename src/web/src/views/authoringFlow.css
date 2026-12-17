@@ -90,8 +90,8 @@
   gap: var(--space-12);
 }
 
-/* The provider a module reads from and its name identify it together, so they share one line: the provider first,
-   fixed, then the name to edit. They stack when the header is narrow. */
+/* The provider is fixed once the module exists, so it is a tag, not a field: a value with a field label and no box reads
+   as a broken input. It sits level with the name box and stacks above it when narrow. */
 .authoring-identity {
   display: flex;
   flex-wrap: wrap;
@@ -99,18 +99,23 @@
   gap: var(--space-12) var(--space-16);
 }
 
-.authoring-identity > .authoring-provider {
-  width: auto;
-}
-
-.authoring-provider-value {
-  display: flex;
+.authoring-provider-tag {
+  display: inline-flex;
   align-items: center;
   min-height: var(--size-control);
-  color: var(--color-text-muted);
+  padding: 0 var(--space-12);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-canvas);
+  border: var(--border-width-thin) solid var(--color-border-subtle);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-control);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  /* Level with the name box: skip the label row of the field beside it. */
+  margin-top: calc(var(--font-size-label) * var(--line-height-body) + var(--space-6));
 }
 
-.authoring-identity > .ui-field:not(.authoring-provider) {
+.authoring-identity > .ui-field {
   width: calc(var(--layout-field-min) * 1.5);
   max-width: 100%;
 }
