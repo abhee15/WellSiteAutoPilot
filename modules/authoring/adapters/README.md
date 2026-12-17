@@ -23,9 +23,9 @@ type a role reads from is settled per asset when the module is configured.
 The files are generated from the installed adapter descriptors
 (`AdapterReadRule.ForAssetTypes`), never edited by hand. CygNet is described as
 on a Gateway with the CygNet API installed. CI fails when a descriptor's reads
-change and these files were not regenerated. To regenerate them, the copy in
-`tests/fixtures/module-project` and the description version record, from the
-repository root:
+change and these files were not regenerated. To regenerate them, the copy and
+the adapter named in `tests/fixtures/module-project`, and the description version
+record, from the repository root:
 
 ```sh
 WSA_WRITE_ADAPTER_STUBS=1 dotnet run --project tests/WellSiteAutoPilot.ConnectionImportTests
