@@ -112,9 +112,7 @@ export function AuditCard({
           value={item.onFail.outcomeCode}
           maxLength={128}
           onChange={(event) =>
-            onChange(
-              updateAudit(rules, index, { onFail: { ...item.onFail, outcomeCode: code(event.target.value) } }),
-            )
+            onChange(updateAudit(rules, index, { onFail: { ...item.onFail, outcomeCode: code(event.target.value) } }))
           }
         />
         <TextField

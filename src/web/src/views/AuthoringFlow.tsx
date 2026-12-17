@@ -183,7 +183,6 @@ const detailOf = (error: unknown) =>
     ? (error as { detail: string }).detail
     : '';
 
-
 /**
  * Module authoring workbench. A module is created with a name and a provider, then edited here: an outline of the
  * parts of the module, and the editor for the selected part. Parts are added to the outline as they can be run.
@@ -755,12 +754,7 @@ export function AuthoringFlow({
           </div>
         ) : (
           <>
-            <AuthoringOutline
-              selected={selected}
-              counts={counts}
-              problems={problemSections}
-              onSelect={setSelected}
-            />
+            <AuthoringOutline selected={selected} counts={counts} problems={problemSections} onSelect={setSelected} />
             <div className="authoring-workbench-main">
               <fieldset className="authoring-workbench-editor" disabled={locked}>
                 {selected === 'parameters' && (

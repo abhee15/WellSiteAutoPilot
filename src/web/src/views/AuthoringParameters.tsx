@@ -131,9 +131,7 @@ export function ParameterCard({
           <SelectField
             label={t('flow.parameterDefaultChoice')}
             value={String(item.default ?? 0)}
-            onChange={(event) =>
-              onChange(updateParameter(rules, index, { default: Number(event.target.value) }))
-            }
+            onChange={(event) => onChange(updateParameter(rules, index, { default: Number(event.target.value) }))}
           >
             <option value="1">{t('flow.parameterDefaultYes')}</option>
             <option value="0">{t('flow.parameterDefaultNo')}</option>
@@ -163,9 +161,7 @@ export function ParameterCard({
               label={t('flow.parameterDefaultChoice')}
               value={item.defaultValue ?? item.values?.[0] ?? ''}
               error={problem === 'default' ? t(problemCopy.default) : undefined}
-              onChange={(event) =>
-                onChange(updateParameter(rules, index, { defaultValue: event.target.value }))
-              }
+              onChange={(event) => onChange(updateParameter(rules, index, { defaultValue: event.target.value }))}
             >
               {(item.values ?? []).map((value) => (
                 <option key={value} value={value}>
@@ -183,35 +179,27 @@ export function ParameterCard({
                 value={item.default ?? ''}
                 step="any"
                 error={problem === 'default' || problem === 'outside' ? t(problemCopy[problem]) : undefined}
-                onChange={(event) =>
-                  onChange(updateParameter(rules, index, { default: numberOf(event.target.value) }))
-                }
+                onChange={(event) => onChange(updateParameter(rules, index, { default: numberOf(event.target.value) }))}
               />
             )}{' '}
             <TextField
               label={t('flow.parameterUnit')}
               value={item.unit ?? ''}
               maxLength={32}
-              onChange={(event) =>
-                onChange(updateParameter(rules, index, { unit: event.target.value || null }))
-              }
+              onChange={(event) => onChange(updateParameter(rules, index, { unit: event.target.value || null }))}
             />
             <NumberField
               label={t('flow.parameterMinimum')}
               value={item.minimum ?? ''}
               step="any"
               error={problem === 'range' ? t(problemCopy.range) : undefined}
-              onChange={(event) =>
-                onChange(updateParameter(rules, index, { minimum: numberOf(event.target.value) }))
-              }
+              onChange={(event) => onChange(updateParameter(rules, index, { minimum: numberOf(event.target.value) }))}
             />
             <NumberField
               label={t('flow.parameterMaximum')}
               value={item.maximum ?? ''}
               step="any"
-              onChange={(event) =>
-                onChange(updateParameter(rules, index, { maximum: numberOf(event.target.value) }))
-              }
+              onChange={(event) => onChange(updateParameter(rules, index, { maximum: numberOf(event.target.value) }))}
             />
           </>
         )}

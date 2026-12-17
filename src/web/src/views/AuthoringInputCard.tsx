@@ -80,79 +80,76 @@ export function InputCard({
   const externalSource = hints.find((hint) => hint.inputId === id)?.externalSource ?? '';
   return (
     <>
-    <CardHead
-      tag={externalSource ? t('flow.tagExternal') : t('flow.tagWellData')}
-      name={inputName(input)}
-      meta={[
-        input.requiredCapability === historyCapability
-          ? input.windowMinutes == null
-            ? t(aggregationLabels[text(input.aggregation) as HistoryAggregation])
-            : t('flow.historySummary', {
-                aggregation: t(aggregationLabels[text(input.aggregation) as HistoryAggregation]),
-                minutes: String(input.windowMinutes),
-              })
-          : t(sourceLabels[sourceOf(input.requiredCapability)]),
-        text(input.alias) && text(input.quantity),
-        Array.isArray(input.values) &&
-          t('flow.inputChoices', { values: (input.values as string[]).join(', ') }),
-        text(input.windowMinutesFrom) && t('flow.inputWindowFrom', { name: text(input.windowMinutesFrom) }),
-        text(input.where) && t('flow.inputFilter', { filter: text(input.where) }),
-        text(input.canonicalUnit),
-      ]}
-      actions={
-        <ActionButton
-          label={t('flow.removeInput')}
-          icon={Trash2}
-          iconOnly
-          variant="quiet"
-          onClick={() => {
-            onEdit(removeInput(manifest, id));
-            onHint(id, null);
-          }}
-        />
-      }
-    />
-    <div className="authoring-card-body">
-      <NumberField
-        label={t('flow.maximumAge')}
-        helper={t('flow.maximumAgeHelp')}
-        min={1}
-        step={1}
-        value={typeof input.maximumAgeSeconds === 'number' ? input.maximumAgeSeconds : ''}
-        onChange={(event) =>
-          onEdit(
-            setInputMaximumAge(manifest, id, event.target.value === '' ? null : Number(event.target.value)),
-          )
+      <CardHead
+        tag={externalSource ? t('flow.tagExternal') : t('flow.tagWellData')}
+        name={inputName(input)}
+        meta={[
+          input.requiredCapability === historyCapability
+            ? input.windowMinutes == null
+              ? t(aggregationLabels[text(input.aggregation) as HistoryAggregation])
+              : t('flow.historySummary', {
+                  aggregation: t(aggregationLabels[text(input.aggregation) as HistoryAggregation]),
+                  minutes: String(input.windowMinutes),
+                })
+            : t(sourceLabels[sourceOf(input.requiredCapability)]),
+          text(input.alias) && text(input.quantity),
+          Array.isArray(input.values) && t('flow.inputChoices', { values: (input.values as string[]).join(', ') }),
+          text(input.windowMinutesFrom) && t('flow.inputWindowFrom', { name: text(input.windowMinutesFrom) }),
+          text(input.where) && t('flow.inputFilter', { filter: text(input.where) }),
+          text(input.canonicalUnit),
+        ]}
+        actions={
+          <ActionButton
+            label={t('flow.removeInput')}
+            icon={Trash2}
+            iconOnly
+            variant="quiet"
+            onClick={() => {
+              onEdit(removeInput(manifest, id));
+              onHint(id, null);
+            }}
+          />
         }
       />
-      <RadioGroup
-        label={t('flow.inputRequirement')}
-        name={`requirement-${id}`}
-        value={inputIsOptional(input) ? 'optional' : 'required'}
-        options={[
-          { value: 'required', label: t('flow.inputRequired') },
-          { value: 'optional', label: t('flow.inputOptional') },
-        ]}
-        onChange={(value) => onEdit(setInputOptional(manifest, id, value === 'optional'))}
-      />
-      {externalSource && (
-        <SelectField
-          label={t('flow.inputReadFrom')}
-          value={externalSource}
-          onChange={(event) => {
-            const value = event.target.value;
-            onHint(id, value ? { inputId: id, externalSource: value } : null);
-          }}
-        >
-          <option value="">{t('flow.inputReadFromProvider')}</option>
-          {externalSources.map((source) => (
-            <option key={source.key} value={source.key ?? ''}>
-              {source.displayName ?? source.key}
-            </option>
-          ))}
-        </SelectField>
-      )}
-    </div>
+      <div className="authoring-card-body">
+        <NumberField
+          label={t('flow.maximumAge')}
+          helper={t('flow.maximumAgeHelp')}
+          min={1}
+          step={1}
+          value={typeof input.maximumAgeSeconds === 'number' ? input.maximumAgeSeconds : ''}
+          onChange={(event) =>
+            onEdit(setInputMaximumAge(manifest, id, event.target.value === '' ? null : Number(event.target.value)))
+          }
+        />
+        <RadioGroup
+          label={t('flow.inputRequirement')}
+          name={`requirement-${id}`}
+          value={inputIsOptional(input) ? 'optional' : 'required'}
+          options={[
+            { value: 'required', label: t('flow.inputRequired') },
+            { value: 'optional', label: t('flow.inputOptional') },
+          ]}
+          onChange={(value) => onEdit(setInputOptional(manifest, id, value === 'optional'))}
+        />
+        {externalSource && (
+          <SelectField
+            label={t('flow.inputReadFrom')}
+            value={externalSource}
+            onChange={(event) => {
+              const value = event.target.value;
+              onHint(id, value ? { inputId: id, externalSource: value } : null);
+            }}
+          >
+            <option value="">{t('flow.inputReadFromProvider')}</option>
+            {externalSources.map((source) => (
+              <option key={source.key} value={source.key ?? ''}>
+                {source.displayName ?? source.key}
+              </option>
+            ))}
+          </SelectField>
+        )}
+      </div>
     </>
   );
 }

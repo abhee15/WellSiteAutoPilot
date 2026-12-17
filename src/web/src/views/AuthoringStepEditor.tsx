@@ -17,9 +17,9 @@ import type { RulesModel } from './rulesModel';
  * an input keeps its id while the list around it changes; the other steps are named by their place in their list,
  * which is how the rules model addresses them.
  */
-export type AuthoringStep =
-  | { kind: 'input'; id: string }
-  | { kind: 'parameter' | 'audit' | 'calculation' | 'rule' | 'state'; index: number };
+type InputStep = { kind: 'input'; id: string };
+type ListStep = { kind: 'parameter' | 'audit' | 'calculation' | 'rule' | 'state'; index: number };
+export type AuthoringStep = InputStep | ListStep;
 
 /** What the input card needs: the draft's contract, the provider's external sources and where each input reads. */
 export type AuthoringInputContext = {
