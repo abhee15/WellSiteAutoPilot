@@ -80,12 +80,10 @@ public static class ModuleProjectFormat
         var content = project.Content;
         var file = new ModuleProjectFile(CurrentFormat, project.Adapter, project.Definition,
             content.SourceHints is { Count: > 0 } hints ? hints : null);
-        var entries = new List<ModuleProjectEntry>
-        {
-            new(ProjectFileName, Text(JsonSerializer.SerializeToNode(file, FileOptions))),
-            new(ManifestFileName, Text(JsonSerializer.SerializeToNode(content.Manifest, LogicModuleManifestReader.SerializerOptions)))
-        };
+        // The adapter stub sits beside the project file it belongs to, ahead of the module's own files.
+        var entries = new List<ModuleProjectEntry> { new(ProjectFileName, Text(JsonSerializer.SerializeToNode(file, FileOptions))) };
         if (project.AdapterReads is { } reads) entries.Add(WriteAdapterStub(new(project.Adapter, reads)));
+        entries.Add(new(ManifestFileName, Text(JsonSerializer.SerializeToNode(content.Manifest, LogicModuleManifestReader.SerializerOptions))));
         if (content.RulesJson is { } rules) entries.Add(new(RulesFileName, Text(JsonNode.Parse(rules))));
         if (content.ScenariosJson is { } scenarios) entries.Add(new(ScenariosFileName, Text(JsonNode.Parse(scenarios))));
         foreach (var code in project.CodeFiles.OrderBy(item => item.Path, StringComparer.Ordinal))
