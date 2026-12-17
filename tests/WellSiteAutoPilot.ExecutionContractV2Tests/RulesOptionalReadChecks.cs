@@ -9,7 +9,8 @@ namespace WellSiteAutoPilot.ExecutionContractV2Tests;
 
 /// <summary>
 /// P241: the hosted run reader leaves out an optional input the provider has no value for, so a rule's hasValue()
-/// decides; a required input, or an optional input whose read was refused for any other reason, still fails the run.
+/// decides; a required input, or an optional input whose read was refused for any other reason, still fails the run. "No value"
+/// reaches the engine as <see cref="FailureKind.NotFound"/> from the reader, never as a provider's code.
 /// </summary>
 internal static class RulesOptionalReadChecks
 {
@@ -48,26 +49,30 @@ internal static class RulesOptionalReadChecks
         var directory = Path.Combine(Path.GetTempPath(), "wsa-optional-read-" + Guid.NewGuid().ToString("N"));
         var host = new DotNetModulePackageHost(new CopySource(bytes), directory);
 
-        async Task<ObservedExecutionResult> Run(string? ampsFailure, string? fillageFailure = null) =>
-            await new ModuleExecutionEngine(new Reader(now, ampsFailure, fillageFailure), new BuiltInLogicModuleResolver(), packageHost: host)
+        async Task<ObservedExecutionResult> Run(Refusal? amps, Refusal? fillage = null) =>
+            await new ModuleExecutionEngine(new Reader(now, amps, fillage), new BuiltInLogicModuleResolver(), packageHost: host)
                 .ExecuteObservedAsync(hosted, "optional-read", now);
 
         var present = await Run(null);
         if (present.Result.OutcomeCode != "LOW_WITH_AMPS" || present.InputObservations.Count != 2)
             throw new InvalidOperationException("A present optional input did not reach the rules.");
 
-        var skipped = await Run("FORESITE_MEASUREMENT_MISSING");
-        if (skipped.Result.OutcomeCode != "LOW_WITHOUT_AMPS" || skipped.InputObservations.Single().RequirementId != "fillage")
-            throw new InvalidOperationException("A missing optional input failed the run instead of being left out for hasValue().");
+        // The reader reports "the provider has no value" as NotFound, whichever adapter's code it carries (the Server decides
+        // that from the adapter's declared read failures); the engine never looks at the code itself.
+        foreach (var code in new[] { "FORESITE_MEASUREMENT_MISSING", "CYGNET_POINT_NO_VALUE", "EXECUTION_INPUT_SETPOINT_MISSING", "ACME_READING_EMPTY" })
+        {
+            var skipped = await Run(new(code, FailureKind.NotFound));
+            if (skipped.Result.OutcomeCode != "LOW_WITHOUT_AMPS" || skipped.InputObservations.Single().RequirementId != "fillage")
+                throw new InvalidOperationException($"{code} with no value on an optional input failed the run instead of being left out for hasValue().");
+        }
 
-        foreach (var code in new[] { "CYGNET_POINT_NO_VALUE", "EXECUTION_INPUT_SETPOINT_MISSING" })
-            if ((await Run(code)).Result.OutcomeCode != "LOW_WITHOUT_AMPS")
-                throw new InvalidOperationException($"{code} on an optional input was not treated as a missing value.");
-
-        // A refused read is not a missing value: it still stops the run, with evidence naming the input.
-        await RejectAsync(() => Run("FORESITE_UNAVAILABLE"), "FORESITE_UNAVAILABLE");
+        // A refused read is not a missing value: it still stops the run, with evidence naming the input. That holds for a code
+        // that means "no value" on another adapter too, because the meaning came from the Server, not from the code.
+        await RejectAsync(() => Run(new("FORESITE_UNAVAILABLE", FailureKind.DependencyUnavailable)), "FORESITE_UNAVAILABLE");
+        await RejectAsync(() => Run(new("FORESITE_MEASUREMENT_MISSING", FailureKind.DependencyUnavailable)), "FORESITE_MEASUREMENT_MISSING");
+        await RejectAsync(() => Run(new("FORESITE_MEASUREMENT_INVALID", FailureKind.Validation)), "FORESITE_MEASUREMENT_INVALID");
         // A required input is never left out, whatever the read said.
-        await RejectAsync(() => Run(null, "FORESITE_MEASUREMENT_MISSING"), "FORESITE_MEASUREMENT_MISSING");
+        await RejectAsync(() => Run(null, new("FORESITE_MEASUREMENT_MISSING", FailureKind.NotFound)), "FORESITE_MEASUREMENT_MISSING");
 
         if (Directory.Exists(directory)) throw new InvalidOperationException("Rules execution extracted package files.");
         Console.WriteLine("Hosted rules runs leave out a missing optional input and still fail a required or refused one.");
@@ -86,13 +91,15 @@ internal static class RulesOptionalReadChecks
             destination.WriteAsync(bytes, cancellationToken).AsTask();
     }
 
-    private sealed class Reader(DateTimeOffset now, string? ampsFailure, string? fillageFailure) : IExecutionInputReader
+    private sealed record Refusal(string Code, FailureKind Kind);
+
+    private sealed class Reader(DateTimeOffset now, Refusal? ampsFailure, Refusal? fillageFailure) : IExecutionInputReader
     {
         public Task<EngineeringValue> GetCurrentAsync(Guid executionId, ExecutionInputBindingV2 input, CancellationToken cancellationToken = default)
         {
             var failure = input.Quantity == "MotorAmps" ? ampsFailure : fillageFailure;
             if (failure is not null)
-                throw new WellSiteAutoPilotException(failure, FailureKind.DependencyUnavailable, "The fixture refused this read.");
+                throw new WellSiteAutoPilotException(failure.Code, failure.Kind, "The fixture refused this read.");
             return Task.FromResult(input.Quantity == "MotorAmps"
                 ? new EngineeringValue("MotorAmps", 41.5m, "A", now, "Good", "fixture")
                 : new EngineeringValue("PumpFillage", 55m, "%", now, "Good", "fixture"));

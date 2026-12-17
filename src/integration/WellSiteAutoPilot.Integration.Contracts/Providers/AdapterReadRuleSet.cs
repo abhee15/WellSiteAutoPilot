@@ -9,11 +9,14 @@ namespace WellSiteAutoPilot.Integration.Contracts.Providers;
 public sealed class AdapterReadRuleSet
 {
     private readonly Dictionary<string, IReadOnlyList<AdapterReadRule>> byAdapter;
+    private readonly Dictionary<string, AdapterDescriptor> descriptors;
     private readonly Func<Exception>? unavailable;
 
-    private AdapterReadRuleSet(Dictionary<string, IReadOnlyList<AdapterReadRule>> byAdapter, Func<Exception>? unavailable = null)
+    private AdapterReadRuleSet(Dictionary<string, IReadOnlyList<AdapterReadRule>> byAdapter,
+        Dictionary<string, AdapterDescriptor>? descriptors = null, Func<Exception>? unavailable = null)
     {
         this.byAdapter = byAdapter;
+        this.descriptors = descriptors ?? new(StringComparer.OrdinalIgnoreCase);
         this.unavailable = unavailable;
     }
 
@@ -28,7 +31,7 @@ public sealed class AdapterReadRuleSet
     public static AdapterReadRuleSet Unavailable(Func<Exception> failure)
     {
         ArgumentNullException.ThrowIfNull(failure);
-        return new(new(StringComparer.OrdinalIgnoreCase), failure);
+        return new(new(StringComparer.OrdinalIgnoreCase), unavailable: failure);
     }
 
     /// <summary>False when the rules could not be read; then every lookup throws.</summary>
@@ -38,6 +41,7 @@ public sealed class AdapterReadRuleSet
     {
         ArgumentNullException.ThrowIfNull(descriptors);
         var byAdapter = new Dictionary<string, IReadOnlyList<AdapterReadRule>>(StringComparer.OrdinalIgnoreCase);
+        var byKey = new Dictionary<string, AdapterDescriptor>(StringComparer.OrdinalIgnoreCase);
         var claimedTwice = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var descriptor in descriptors)
         {
@@ -46,10 +50,13 @@ public sealed class AdapterReadRuleSet
             {
                 claimedTwice.Add(descriptor.Key);
                 byAdapter.Remove(descriptor.Key);
+                byKey.Remove(descriptor.Key);
+                continue;
             }
+            byKey[descriptor.Key] = descriptor;
         }
         foreach (var key in byAdapter.Where(item => item.Value.Count == 0).Select(item => item.Key).ToArray()) byAdapter.Remove(key);
-        return new(byAdapter);
+        return new(byAdapter, byKey);
     }
 
     /// <summary>
@@ -66,6 +73,14 @@ public sealed class AdapterReadRuleSet
         if (unavailable is not null) throw unavailable();
         return adapterKey is not null && byAdapter.TryGetValue(adapterKey, out var rules) ? rules : null;
     }
+
+    /// <summary>
+    /// What a read failure from the adapter means (see <see cref="AdapterReadFailures"/>). Unlike the rules it never throws: when the
+    /// adapters could not be read only the platform's own codes are known, so a provider's "no value" counts as a failed read, which
+    /// can hold a run back but never lets a bad read through.
+    /// </summary>
+    public AdapterReadFailureMeaning? FailureMeaning(string? adapterKey, string? code) =>
+        AdapterReadFailures.Meaning(adapterKey is not null && descriptors.TryGetValue(adapterKey, out var descriptor) ? descriptor : null, code);
 
     /// <summary>The rule for objects of one resource kind of the adapter; null when the adapter reads nothing from that kind.</summary>
     public AdapterReadRule? For(string? adapterKey, string? resourceKind) =>

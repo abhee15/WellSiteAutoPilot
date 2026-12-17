@@ -128,7 +128,13 @@ public static class ForeSiteAdapter
         // Version 2: the ForeSite well is declared as an asset type classified by well type, and surveillance readings name the
         // well types they apply to. Version 3: any daily field and the count of one alarm type are declared as reading families.
         DescriptionVersion: 3,
-        AssetTypes: [new AdapterAssetType(WellResourceKind, AdapterAssetNoun.Well, ForeSiteWellTypes.Classification)]);
+        AssetTypes: [new AdapterAssetType(WellResourceKind, AdapterAssetNoun.Well, ForeSiteWellTypes.Classification)],
+        ReadFailures:
+        [
+            new("FORESITE_MEASUREMENT_MISSING", AdapterReadFailureMeaning.NoValue),
+            new("FORESITE_MEASUREMENT_INVALID", AdapterReadFailureMeaning.InvalidValue),
+            new("FORESITE_TIMESTAMP_INVALID", AdapterReadFailureMeaning.InvalidValue)
+        ]);
 
     private static readonly JsonSerializerOptions JsonOptions =
         new(JsonSerializerDefaults.Web) { NumberHandling = JsonNumberHandling.AllowReadingFromString };

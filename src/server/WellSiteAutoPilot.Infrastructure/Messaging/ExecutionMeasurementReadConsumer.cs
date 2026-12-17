@@ -3,8 +3,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using NATS.Client.Core;
+using WellSiteAutoPilot.Application.Connections;
 using WellSiteAutoPilot.Application.Executions;
 using WellSiteAutoPilot.Failures;
+using WellSiteAutoPilot.Integration.Contracts.Providers;
 using WellSiteAutoPilot.Messaging.Contracts;
 using WellSiteAutoPilot.Messaging.Contracts.Execution;
 
@@ -32,6 +34,8 @@ public sealed partial class ExecutionMeasurementReadConsumer(IServiceScopeFactor
                         ExecutionReadReplyV1 reply;
                         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
                         deadline.CancelAfter(WellSiteAutoPilot.Integration.Contracts.Providers.MeasurementReadBudgets.ServerDeadline);
+                        await using var scope = scopeFactory.CreateAsyncScope();
+                        AuthorizedExecutionRead? read = null;
                         try
                         {
                             if (connection.ServerInfo?.AuthRequired != true)
@@ -39,15 +43,17 @@ public sealed partial class ExecutionMeasurementReadConsumer(IServiceScopeFactor
                                     "Authorized reads require an authenticated broker.");
                             if (message.Data is null || message.Data.Length > 256) throw new JsonException();
                             var request = JsonSerializer.Deserialize<ExecutionReadCurrentV1>(message.Data, JsonOptions) ?? throw new JsonException();
-                            await using var scope = scopeFactory.CreateAsyncScope();
-                            var read = await scope.ServiceProvider.GetRequiredService<IExecutionReadRepository>()
+                            read = await scope.ServiceProvider.GetRequiredService<IExecutionReadRepository>()
                                 .ResolveReadAsync(request.ExecutionId, request.ReadPlanId, deadline.Token);
                             var value = await scope.ServiceProvider.GetRequiredService<IExecutionMeasurementGateway>()
                                 .GetCurrentAsync(read, deadline.Token);
                             reply = new(value, null);
                         }
                         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-                        catch (WellSiteAutoPilotException error) { reply = new(null, error.Code); }
+                        catch (WellSiteAutoPilotException error)
+                        {
+                            reply = new(null, error.Code, await IsNoValueAsync(scope.ServiceProvider, read?.AdapterKey, error.Code, ct));
+                        }
                         catch (JsonException) { reply = new(null, "EXECUTION_READ_PLAN_INVALID"); }
                         catch (OperationCanceledException) { reply = new(null, "EXECUTION_READ_TIMEOUT"); }
                         catch (Exception) { reply = new(null, "EXECUTION_READ_UNAVAILABLE"); }
@@ -65,6 +71,22 @@ public sealed partial class ExecutionMeasurementReadConsumer(IServiceScopeFactor
             }
         }
     }
+    // What the refusal means is the adapter's to say; the platform's own codes mean the same from every adapter. When the
+    // adapters cannot be read the answer is no, which fails the run on an optional input rather than letting a bad read through.
+    private static async Task<bool> IsNoValueAsync(IServiceProvider services, string? adapterKey, string code, CancellationToken cancellationToken)
+    {
+        var rules = AdapterReadRuleSet.Empty;
+        try
+        {
+            if (services.GetService<IAdapterReadRuleSource>() is { } source) rules = await source.GetAsync(cancellationToken);
+        }
+        catch (Exception failure) when (failure is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            // The platform's own codes are still known.
+        }
+        return rules.FailureMeaning(adapterKey, code) == AdapterReadFailureMeaning.NoValue;
+    }
+
     [LoggerMessage(EventId = 2130, Level = LogLevel.Warning, Message = "The authorized measurement transport is reconnecting.")]
     private static partial void LogReadTransportFailure(ILogger logger);
 }

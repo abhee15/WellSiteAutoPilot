@@ -231,7 +231,7 @@ public sealed class ModuleExecutionEngine(
                         ? new InputHistoryObservation(binding.RequirementId, binding.AssetId, window) : null);
                 }
                 catch (WellSiteAutoPilotException error) when (optional.Contains(binding.RequirementId) &&
-                    WellSiteAutoPilot.Application.Logic.OptionalInputs.MissingValueCodes.Contains(error.Code))
+                    error.Kind == FailureKind.NotFound)
                 {
                     diagnostics.Record(binding, measurement, error.Code);
                     return (Input: null, History: null);

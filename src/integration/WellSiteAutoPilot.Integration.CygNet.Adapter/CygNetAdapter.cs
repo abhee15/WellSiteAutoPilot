@@ -105,7 +105,15 @@ public static class CygNetAdapter
             [.. AdapterReadRules.CygNetQuantities.Order(StringComparer.Ordinal).Select(quantity => "current." + quantity.ToLowerInvariant()), CurrentPoint.Key])],
         AssetNoun: new AdapterAssetNoun("facility", "facilities"),
         // Version 2: any point a facility names (its UDC) is declared as a family of readings, current and history.
-        DescriptionVersion: 2);
+        DescriptionVersion: 2,
+        ReadFailures:
+        [
+            new(CygNetValues.NoValueCode, AdapterReadFailureMeaning.NoValue),
+            new("CYGNET_POINT_NOT_FOUND", AdapterReadFailureMeaning.NoValue),
+            new(CygNetValues.NotNumericCode, AdapterReadFailureMeaning.InvalidValue),
+            new("CYGNET_TIMESTAMP_INVALID", AdapterReadFailureMeaning.InvalidValue),
+            new("CYGNET_QUANTITY_UNSUPPORTED", AdapterReadFailureMeaning.NotServed)
+        ]);
 
     /// <summary>Installed backend support, distinct from connection and individual point availability.</summary>
     public static AdapterDescriptor Describe(ICygNetClient? client)

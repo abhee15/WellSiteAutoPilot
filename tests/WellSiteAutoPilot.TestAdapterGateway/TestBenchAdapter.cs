@@ -7,7 +7,8 @@ namespace WellSiteAutoPilot.TestAdapterGateway;
 /// <summary>
 /// A made-up provider for CI: a test bench of compressors and tanks. It shares nothing with the shipped adapters on purpose:
 /// its own key, settings, asset types and nouns, a classification (how a compressor is driven) with a reading that applies to
-/// one class only, a family of readings named by tag, and a history read. Every answer is fixed, so a check can say exactly
+/// one class only, a family of readings named by tag, a history read, and its own codes for a reading it has no value for or
+/// does not serve, declared with their meaning. Every answer is fixed, so a check can say exactly
 /// what authoring, preview, packaging and execution must report. CI only; it is never installed.
 /// </summary>
 public static class TestBenchAdapter
@@ -24,7 +25,13 @@ public static class TestBenchAdapter
 
     private const int ReadTimeoutSeconds = 5;
     private const string TimestampSemantics = "Bench clock in UTC at the moment of the read.";
-    private const string QualitySemantics = "Every bench reading is Good; the bench never reports a missing value.";
+    private const string QualitySemantics = "Every bench reading is Good; a reading the bench has no value for is refused as empty.";
+
+    /// <summary>The bench serves this reading for the object but has no value for it now. Declared as "no value".</summary>
+    public const string EmptyCode = "TESTBENCH_READING_EMPTY";
+
+    /// <summary>The bench does not serve this reading for the object at all. Declared as "not served".</summary>
+    public const string UnknownCode = "TESTBENCH_READING_UNKNOWN";
 
     /// <summary>What the bench holds: id, name, asset type and the facts discovery reports.</summary>
     private static readonly (string Id, string Name, string Kind, Dictionary<string, string> Facts)[] Objects =
@@ -38,12 +45,16 @@ public static class TestBenchAdapter
     private static readonly Dictionary<(string Id, string Quantity), (decimal Value, string Unit)> Values = new()
     {
         [("CMP-1", "SuctionPressure")] = (85m, "psi"),
+        [("CMP-1", "DischargePressure")] = (310m, "psi"),
         [("CMP-2", "SuctionPressure")] = (40m, "psi"),
         [("CMP-2", "MotorTemperature")] = (210m, "degF"),
         [("TNK-1", "TankLevel")] = (12.5m, "ft"),
         [("CMP-1", "RUN_HOURS")] = (1200m, "h"),
         [("CMP-2", "RUN_HOURS")] = (300m, "h")
     };
+
+    /// <summary>Readings the bench serves for an object but has no value for: the electric compressor's discharge gauge is out.</summary>
+    private static readonly HashSet<(string Id, string Quantity)> Empty = [("CMP-2", "DischargePressure")];
 
     public static AdapterDescriptor Descriptor { get; } = new(
         Key, "Test bench",
@@ -61,6 +72,8 @@ public static class TestBenchAdapter
         [
             Current("current.suctionpressure", "Suction pressure", "Pressure at the compressor inlet.", "SuctionPressure",
                 CompressorKind, "psi"),
+            Current("current.dischargepressure", "Discharge pressure", "Pressure at the compressor outlet.", "DischargePressure",
+                CompressorKind, "psi"),
             Current("current.motortemperature", "Motor temperature", "Winding temperature of an electric compressor's motor.",
                 "MotorTemperature", CompressorKind, "degF") with { AppliesTo = ["electric"] },
             Current("current.tanklevel", "Tank level", "Liquid level in the tank.", "TankLevel", TankKind, "ft"),
@@ -73,7 +86,7 @@ public static class TestBenchAdapter
         OperationGroups:
         [
             new("bench-readings", "Bench readings", "Current values the bench reports for its equipment.", "1.0",
-                ["current.suctionpressure", "current.motortemperature", "current.tanklevel", "current.tag"]),
+                ["current.suctionpressure", "current.dischargepressure", "current.motortemperature", "current.tanklevel", "current.tag"]),
             new("bench-trends", "Bench trends", "Raw history of compressor suction pressure.", "1.0", ["history.suctionpressure"])
         ],
         AssetNoun: new AdapterAssetNoun("unit", "units"),
@@ -83,6 +96,11 @@ public static class TestBenchAdapter
                 new AdapterAssetClassification(DriveAttribute, "Drive",
                     [new AdapterAssetClass("gas", "Gas engine"), new AdapterAssetClass("electric", "Electric motor")])),
             new AdapterAssetType(TankKind, new AdapterAssetNoun("tank", "tanks"))
+        ],
+        ReadFailures:
+        [
+            new AdapterReadFailure(EmptyCode, AdapterReadFailureMeaning.NoValue),
+            new AdapterReadFailure(UnknownCode, AdapterReadFailureMeaning.NotServed)
         ]);
 
     /// <summary>The registration a host adds to the Gateway's services.</summary>
@@ -115,8 +133,11 @@ public static class TestBenchAdapter
 
     private static EngineeringValue Read(ConnectionMeasurementRequest request)
     {
+        if (Empty.Contains((request.ExternalId, request.Quantity)))
+            throw new WellSiteAutoPilotException(EmptyCode, FailureKind.DependencyUnavailable,
+                $"The bench has no {request.Quantity} value for {request.ExternalId} right now.");
         if (!Values.TryGetValue((request.ExternalId, request.Quantity), out var reading))
-            throw new WellSiteAutoPilotException("TESTBENCH_READING_UNKNOWN", FailureKind.DependencyUnavailable,
+            throw new WellSiteAutoPilotException(UnknownCode, FailureKind.DependencyUnavailable,
                 $"The bench has no {request.Quantity} reading for {request.ExternalId}.");
         var now = DateTimeOffset.UtcNow;
         return new(request.Quantity, reading.Value, reading.Unit, now, "Good", "testbench:" + request.ExternalId, now);
@@ -127,7 +148,7 @@ public static class TestBenchAdapter
     {
         var read = request.Read;
         if (!Values.TryGetValue((read.AssetExternalId, read.Quantity), out var reading))
-            throw new WellSiteAutoPilotException("TESTBENCH_READING_UNKNOWN", FailureKind.DependencyUnavailable,
+            throw new WellSiteAutoPilotException(UnknownCode, FailureKind.DependencyUnavailable,
                 $"The bench has no {read.Quantity} history for {read.AssetExternalId}.");
         var startTicks = read.StartUtc.UtcTicks;
         var first = new DateTimeOffset(startTicks - startTicks % TimeSpan.TicksPerMinute, TimeSpan.Zero);

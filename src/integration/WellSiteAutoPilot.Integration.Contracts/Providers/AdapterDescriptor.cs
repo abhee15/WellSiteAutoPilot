@@ -44,6 +44,9 @@ public sealed record AdapterSettingSuggestion(string Value, string Label);
 /// external sources, asset noun and asset types, including which classes each reading applies to. Raise it when any of those
 /// change; CI compares a fingerprint of that surface with the one recorded for the version. A module project records the version it was written
 /// against, and the app refuses to import a project written against a newer description than the one installed.
+/// <paramref name="ReadFailures"/> are the adapter's own read failure codes that live preview and runs must understand, each with its
+/// meaning (see <see cref="AdapterReadFailures"/>); a code not listed is a read that failed. They change what a check reports, not what a
+/// module is written against, so they are not part of the description version.
 /// </summary>
 public sealed record AdapterDescriptor(
     string Key,
@@ -60,7 +63,8 @@ public sealed record AdapterDescriptor(
     IReadOnlyList<AdapterExternalSource>? ExternalSources = null,
     AdapterAssetNoun? AssetNoun = null,
     int DescriptionVersion = 1,
-    IReadOnlyList<AdapterAssetType>? AssetTypes = null)
+    IReadOnlyList<AdapterAssetType>? AssetTypes = null,
+    IReadOnlyList<AdapterReadFailure>? ReadFailures = null)
 {
     /// <summary>
     /// The asset types authoring offers: the declared ones, or else one per resource kind the reads are on, in the order the

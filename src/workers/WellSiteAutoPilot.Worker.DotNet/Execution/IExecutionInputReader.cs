@@ -10,7 +10,11 @@ namespace WellSiteAutoPilot.Worker.DotNet.Execution;
 /// </summary>
 public interface IExecutionInputReader
 {
-    /// <summary>Reads one bound input for an execution; a refused read throws with its closed failure code.</summary>
+    /// <summary>
+    /// Reads one bound input for an execution; a refused read throws with its closed failure code. A refusal that means the provider
+    /// has no value for the input now throws with <see cref="WellSiteAutoPilot.Failures.FailureKind.NotFound"/>, and only such a
+    /// refusal does, so the engine can leave an optional input out without knowing any provider's codes.
+    /// </summary>
     Task<EngineeringValue> GetCurrentAsync(Guid executionId, ExecutionInputBindingV2 input, CancellationToken cancellationToken = default);
 
     /// <summary>The legacy V1 read of one quantity for one asset.</summary>
