@@ -483,7 +483,9 @@ for profile in profiles:
         assert operation["request"]["id"] and operation["response"]["id"] and operation["limits"]["maximumQuantities"] == 1, operation
     # Authoring guidance comes from each adapter's own description: its asset types, how each is classified, and which
     # classes each read applies to. An operation never names a class its adapter does not declare.
-    assert profile["assetTypes"] and all(item["resourceKind"] and item["singular"] and item["plural"] for item in profile["assetTypes"]), profile
+    # An adapter with no reads (PetroVisor today, discovery only) has no asset types to author against.
+    assert (bool(profile["assetTypes"]) or not profile["operations"]) and all(
+        item["resourceKind"] and item["singular"] and item["plural"] for item in profile["assetTypes"]), profile
     declared = {entry["key"] for item in profile["assetTypes"] if item["classification"] for entry in item["classification"]["classes"]}
     for operation in profile["operations"]:
         assert operation.get("appliesTo") is None or (operation["appliesTo"] and set(operation["appliesTo"]) <= declared), operation
