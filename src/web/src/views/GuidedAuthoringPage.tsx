@@ -133,6 +133,20 @@ export function ModuleReview({
     }
   }
 
+  // A refused decision usually means the revision changed state elsewhere (the author withdrew it, or another
+  // reviewer decided), so show where it stands now instead of leaving actions that can no longer succeed.
+  async function decide(action: () => Promise<void>) {
+    await run(async () => {
+      try {
+        await action();
+      } catch (failure) {
+        if (review?.draftId && review.revision)
+          setReview(await loadReview(`${review.draftId}/${review.revision}`).catch(() => review));
+        throw failure;
+      }
+    });
+  }
+
   async function openReview() {
     setReview(null);
     setReview(await loadReview(reviewKey));
@@ -223,7 +237,7 @@ export function ModuleReview({
                 <ActionButton
                   label={t('guided.requestChanges')}
                   disabled={busy || !changeReason.trim() || approved || changesRequested}
-                  onClick={() => void run(requestChanges)}
+                  onClick={() => void decide(requestChanges)}
                 />
                 {canApprove && (
                   <TextAreaField
@@ -239,7 +253,7 @@ export function ModuleReview({
                   <ActionButton
                     label={t('guided.approve')}
                     disabled={busy || !approvalReason.trim() || approved || changesRequested}
-                    onClick={() => void run(approve)}
+                    onClick={() => void decide(approve)}
                   />
                 )}
               </div>
@@ -247,6 +261,7 @@ export function ModuleReview({
             {(review.status ?? 'InReview') === 'ChangesRequested' && review.reason && (
               <Notice tone="info">{t('guided.changesRequestedDetail', { reason: review.reason })}</Notice>
             )}
+            {review.status === 'Withdrawn' && <Notice tone="info">{t('guided.withdrawnDetail')}</Notice>}
           </>
         )}
       </section>

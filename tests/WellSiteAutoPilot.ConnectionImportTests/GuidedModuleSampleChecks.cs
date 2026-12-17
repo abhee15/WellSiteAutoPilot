@@ -314,6 +314,8 @@ internal static class GuidedModuleSampleChecks
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<GuidedModuleReviewSummary> RequestChangesAsync(Guid id, int revision, string reason, AccessSubject subject,
             SecurityActorContext actor, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<GuidedModuleReviewSummary> WithdrawOwnedAsync(Guid id, int revision, AccessSubject subject,
+            SecurityActorContext actor, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<GuidedModuleSubmissionReceipt> SubmitOwnedAsync(GuidedModuleDraft draft, GuidedModuleSubmission submission,
             AccessSubject subject, SecurityActorContext actor, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }

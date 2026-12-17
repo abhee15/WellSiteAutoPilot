@@ -1336,7 +1336,7 @@ namespace WellSiteAutoPilot.Persistence.Migrations
 
                     b.ToTable("guided_module_submissions", "logic", t =>
                         {
-                            t.HasCheckConstraint("CK_guided_module_submissions_review_decision", "\"ReviewDecision\" IN ('Pending', 'ChangesRequested')");
+                            t.HasCheckConstraint("CK_guided_module_submissions_review_decision", "\"ReviewDecision\" IN ('Pending', 'ChangesRequested', 'Withdrawn')");
                         });
                 });
 

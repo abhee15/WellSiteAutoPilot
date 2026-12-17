@@ -92,8 +92,8 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
     {
         var reviewed = await GetSubmissionAsync(id, revision, subject, cancellationToken);
         // Approval is retry-safe for the same immutable package. A repeated call after a successful approval
-        // flows through the catalog's existing idempotent approval path; a revision returned for changes remains terminal.
-        if (reviewed.Status == GuidedModuleReviewStatus.ChangesRequested)
+        // flows through the catalog's existing idempotent approval path; a returned or withdrawn revision stays closed.
+        if (reviewed.Status is GuidedModuleReviewStatus.ChangesRequested or GuidedModuleReviewStatus.Withdrawn)
             throw new WellSiteAutoPilotException("GUIDED_SUBMISSION_NOT_PENDING", FailureKind.Conflict,
                 "This submitted revision is no longer waiting for review.");
         if (!string.Equals(expectedPackageSha256, reviewed.PackageSha256, StringComparison.Ordinal))
@@ -113,6 +113,14 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
         AccessSubject subject, SecurityActorContext actor, CancellationToken cancellationToken = default) =>
         drafts.RequestChangesAsync(id, revision, GuidedModuleReview.ValidateChangeRequestReason(reason), subject, actor,
             cancellationToken);
+
+    /// <summary>
+    /// The owner takes a pending revision back from review. It leaves the queue, stays as history, and the draft becomes
+    /// editable; submitting again needs a newly saved revision, because each submission is one immutable revision.
+    /// </summary>
+    public Task<GuidedModuleReviewSummary> WithdrawAsync(Guid id, int revision, AccessSubject subject,
+        SecurityActorContext actor, CancellationToken cancellationToken = default) =>
+        drafts.WithdrawOwnedAsync(id, revision, subject, actor, cancellationToken);
 
     public async Task<GuidedModuleSubmissionReceipt> SubmitRulesAsync(Guid id, int expectedRevision,
         IReadOnlyList<Rules.RulesCase> cases, AccessSubject subject, SecurityActorContext actor,

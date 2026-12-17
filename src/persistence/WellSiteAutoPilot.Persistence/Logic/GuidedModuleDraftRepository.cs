@@ -66,11 +66,14 @@ public sealed class GuidedModuleDraftRepository(WellSiteAutoPilotDbContext db, T
         });
     }
 
-    private static GuidedModuleReviewStatus ReviewStatus(string decision, bool approved) => approved
-        ? GuidedModuleReviewStatus.Approved
-        : decision == GuidedModuleReview.ChangesRequestedDecision
-            ? GuidedModuleReviewStatus.ChangesRequested
-            : GuidedModuleReviewStatus.InReview;
+    // A submission's own decision comes first: approval is recorded per package hash, so identical bytes resubmitted
+    // as a later revision and approved there must not relabel an earlier revision that was returned or withdrawn.
+    private static GuidedModuleReviewStatus ReviewStatus(string decision, bool approved) => decision switch
+    {
+        GuidedModuleReview.ChangesRequestedDecision => GuidedModuleReviewStatus.ChangesRequested,
+        GuidedModuleReview.WithdrawnDecision => GuidedModuleReviewStatus.Withdrawn,
+        _ => approved ? GuidedModuleReviewStatus.Approved : GuidedModuleReviewStatus.InReview
+    };
 
     private IQueryable<GuidedModuleDraftEntity> OwnedDrafts(AccessSubject subject)
     {
@@ -185,23 +188,48 @@ public sealed class GuidedModuleDraftRepository(WellSiteAutoPilotDbContext db, T
         };
     }
 
-    public async Task<GuidedModuleReviewSummary> RequestChangesAsync(Guid id, int revision, string reason,
-        AccessSubject subject, SecurityActorContext actor, CancellationToken cancellationToken = default)
+    public Task<GuidedModuleReviewSummary> RequestChangesAsync(Guid id, int revision, string reason,
+        AccessSubject subject, SecurityActorContext actor, CancellationToken cancellationToken = default) =>
+        DecidePendingAsync(id, revision, WellSitePermissions.GuidedDraftReview, ownerOnly: false,
+            GuidedModuleReview.ChangesRequestedDecision, GuidedModuleReviewStatus.ChangesRequested, reason,
+            "guided-submission.changes-requested", subject, actor, cancellationToken);
+
+    public Task<GuidedModuleReviewSummary> WithdrawOwnedAsync(Guid id, int revision, AccessSubject subject,
+        SecurityActorContext actor, CancellationToken cancellationToken = default) =>
+        DecidePendingAsync(id, revision, WellSitePermissions.GuidedDraftManage, ownerOnly: true,
+            GuidedModuleReview.WithdrawnDecision, GuidedModuleReviewStatus.Withdrawn, reason: null,
+            "guided-submission.withdrawn", subject, actor, cancellationToken);
+
+    /// <summary>
+    /// Closes a pending submission without approving it. The serializable transaction locks the submission and reads
+    /// the package's catalog state, while approval locks the catalog row and reads the submission decision, so
+    /// PostgreSQL lets only one of two concurrent decisions commit. An owner-only decision also locks the owner's
+    /// draft row, the row that edit and submit write.
+    /// </summary>
+    private async Task<GuidedModuleReviewSummary> DecidePendingAsync(Guid id, int revision, string permission,
+        bool ownerOnly, string decision, GuidedModuleReviewStatus status, string? reason, string auditAction,
+        AccessSubject subject, SecurityActorContext actor, CancellationToken cancellationToken)
     {
         RequireBoundActor(subject, actor);
         try
         {
             await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
-            await GrantWriteGuard.RequireDeploymentAsync(db, subject, WellSitePermissions.GuidedDraftReview, clock, cancellationToken);
+            await GrantWriteGuard.RequireDeploymentAsync(db, subject, permission, clock, cancellationToken);
+            // Another author's draft reads as missing, so a withdrawal cannot probe which drafts exist.
+            if (ownerOnly && await db.GuidedModuleDrafts.FromSqlInterpolated($"""
+                    SELECT * FROM logic.guided_module_drafts
+                     WHERE "Id" = {id} AND "OwnerUserId" = {subject.UserId}
+                     FOR UPDATE
+                    """).AsNoTracking().SingleOrDefaultAsync(cancellationToken) is null)
+                throw SubmissionNotFound();
             var submission = await db.GuidedModuleSubmissions.FromSqlInterpolated($"""
                 SELECT * FROM logic.guided_module_submissions
                  WHERE "DraftId" = {id} AND "Revision" = {revision}
                  FOR UPDATE
                 """).AsNoTracking().SingleOrDefaultAsync(cancellationToken);
-            if (submission is null)
-                throw new WellSiteAutoPilotException("GUIDED_SUBMISSION_NOT_FOUND", FailureKind.NotFound,
-                    "The guided submission was not found.");
-            await GrantWriteGuard.RequireDeploymentAsync(db, subject, WellSitePermissions.GuidedDraftReview, clock, cancellationToken);
+            if (submission is null) throw SubmissionNotFound();
+            // The row locks can wait on another writer; recheck current authority.
+            await GrantWriteGuard.RequireDeploymentAsync(db, subject, permission, clock, cancellationToken);
             if (submission.ReviewDecision != GuidedModuleReview.PendingDecision ||
                 await db.LogicModules.AsNoTracking().AnyAsync(module => module.PackageSha256 == submission.PackageSha256 &&
                     module.TrustStatus != nameof(LogicModuleTrustStatus.Untrusted), cancellationToken))
@@ -209,27 +237,27 @@ public sealed class GuidedModuleDraftRepository(WellSiteAutoPilotDbContext db, T
                     "This submitted revision is no longer waiting for review.");
 
             var now = clock.GetUtcNow();
+            var identity = actor.IdentityName.Trim();
             var changed = await db.GuidedModuleSubmissions
                 .Where(item => item.DraftId == id && item.Revision == revision &&
                     item.ReviewDecision == GuidedModuleReview.PendingDecision)
                 .ExecuteUpdateAsync(set => set
-                    .SetProperty(item => item.ReviewDecision, GuidedModuleReview.ChangesRequestedDecision)
+                    .SetProperty(item => item.ReviewDecision, decision)
                     .SetProperty(item => item.DecisionAtUtc, now)
                     .SetProperty(item => item.DecisionByUserId, subject.UserId)
-                    .SetProperty(item => item.DecisionByIdentity, actor.IdentityName.Trim())
+                    .SetProperty(item => item.DecisionByIdentity, identity)
                     .SetProperty(item => item.DecisionReason, reason), cancellationToken);
             if (changed != 1) throw Conflict();
             db.AuditEvents.Add(new AuditEventEntity
             {
                 Id = Guid.NewGuid(), OccurredAtUtc = now, ActorUserId = subject.UserId,
-                ActorIdentity = actor.IdentityName.Trim(), CorrelationId = actor.CorrelationId,
-                Action = "guided-submission.changes-requested", TargetType = "guided-submission",
+                ActorIdentity = identity, CorrelationId = actor.CorrelationId,
+                Action = auditAction, TargetType = "guided-submission",
                 TargetId = $"{id:D}/{revision}", DetailsJson = JsonSerializer.Serialize(new { id, revision, Reason = reason })
             });
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
-            return new(revision, GuidedModuleReviewStatus.ChangesRequested, submission.SubmittedAtUtc, now,
-                actor.IdentityName.Trim(), reason);
+            return new(revision, status, submission.SubmittedAtUtc, now, identity, reason);
         }
         catch (Exception error) when (error.GetBaseException() is PostgresException postgres &&
             postgres.SqlState is PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected or
@@ -239,6 +267,9 @@ public sealed class GuidedModuleDraftRepository(WellSiteAutoPilotDbContext db, T
                 "The review decision changed. Reload it before retrying.", innerException: error);
         }
     }
+
+    private static WellSiteAutoPilotException SubmissionNotFound() =>
+        new("GUIDED_SUBMISSION_NOT_FOUND", FailureKind.NotFound, "The guided submission was not found.");
 
     public async Task<GuidedModuleSubmissionReceipt> SubmitOwnedAsync(GuidedModuleDraft draft, GuidedModuleSubmission submission,
         AccessSubject subject, SecurityActorContext actor, CancellationToken cancellationToken = default)
@@ -294,7 +325,7 @@ public sealed class GuidedModuleDraftRepository(WellSiteAutoPilotDbContext db, T
             (actor.CorrelationId is { } correlation && (string.IsNullOrWhiteSpace(correlation) || correlation.Length > 128 ||
                 correlation.Any(char.IsControl))))
             throw new WellSiteAutoPilotException("SECURITY_REQUEST_SUBJECT_INVALID", FailureKind.Authorization,
-                "A bound authenticated reviewer is required.");
+                "A bound authenticated user is required.");
     }
 
     private async Task WriteAsync(GuidedModuleDraft draft, AccessSubject subject, SecurityActorContext actor,

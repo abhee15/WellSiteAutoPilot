@@ -1447,6 +1447,20 @@ v1.MapPost("/guided-module-drafts/{id:guid}/submissions/{revision:int}/request-c
     .Produces<WellSiteProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")
     .Produces<WellSiteProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
 
+// The owner takes a pending revision back from review. Another author's draft reads as not found.
+v1.MapPost("/guided-module-drafts/{id:guid}/submissions/{revision:int}/withdraw",
+    async (Guid id, int revision, GuidedModuleDraftService drafts, RequestAccessContext access, HttpContext context,
+        CancellationToken cancellationToken) =>
+    {
+        var review = await drafts.WithdrawAsync(id, revision, access.Subject, access.CreateActor(context), cancellationToken);
+        return ToGuidedReviewSummary(review);
+    })
+    .WithName("WithdrawGuidedModuleSubmission").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
+    .NotifiesChange(ChangeArea.Modules)
+    .Produces<GuidedModuleReviewSummaryResponse>()
+    .Produces<WellSiteProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")
+    .Produces<WellSiteProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
+
 v1.MapPost("/guided-module-drafts/{id:guid}/rules-submit",
     async (Guid id, SubmitGuidedRulesRequest request, GuidedModuleDraftService drafts, RequestAccessContext access,
         HttpContext context, CancellationToken cancellationToken) =>
