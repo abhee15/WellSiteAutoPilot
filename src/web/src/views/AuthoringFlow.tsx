@@ -769,7 +769,7 @@ export function AuthoringFlow({
                   />
                 )}
                 {selected === 'audits' && <AuditsEditor rules={rules} inputNames={inputNames} onChange={editRules} />}
-                {selected === 'state' && <RunStateEditor rules={rules} onChange={editRules} />}
+                {selected === 'state' && <RunStateEditor rules={rules} inputNames={inputNames} onChange={editRules} />}
                 {selected === 'rules' && (
                   <RulesEditor rules={rules} inputNames={inputNames} commands={commands} onChange={editRules} />
                 )}

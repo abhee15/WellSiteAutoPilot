@@ -85,7 +85,7 @@ describe('audit and state editors', () => {
 
   it('adds state and says alarm writes are not enabled', () => {
     const onChange = vi.fn();
-    render(<RunStateEditor rules={emptyRules} onChange={onChange} />);
+    render(<RunStateEditor rules={emptyRules} inputNames={[]} onChange={onChange} />);
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Last' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add state' }));
     expect((onChange.mock.calls[0]?.[0] as RulesModel).state).toEqual([{ name: 'Last', kind: 'number' }]);
