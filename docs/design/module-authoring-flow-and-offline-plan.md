@@ -143,7 +143,10 @@ Nothing here is new; it names the rules this work must not drift from.
 
 ## CI guards added along the way
 
-- Download then import of every sample draft yields an equal definition.
+- Download then import of every sample draft yields an equal definition, downloads again to the same bytes, and leaves the
+  original untouched (`ModuleProjectTransferChecks`).
+- Every route is reviewed for its permission, including routes kept in endpoint files beside `Program.cs`: such a file must be
+  one extension on the v1 group registered once in `Program.cs` (`tools/ci/check_api_authorization.py`).
 - Generated .NET and Python code gives the same result as the rules engine on shared fixtures.
 - The C# rules model, the schema, the language catalogue and the web model stay in step (extends today's checks to v2).
 - The test adapter runs authoring, preview, package build, download and worker execution with no product code naming it.

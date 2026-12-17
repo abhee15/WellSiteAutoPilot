@@ -21,6 +21,7 @@ using WellSiteAutoPilot.Application.Connections.Discovery;
 using WellSiteAutoPilot.Application.Connections.Importing;
 using WellSiteAutoPilot.Application.Executions;
 using WellSiteAutoPilot.Application.Logic;
+using WellSiteAutoPilot.Application.Logic.Projects;
 using WellSiteAutoPilot.Application.ConfiguredLogic;
 using WellSiteAutoPilot.Application.System;
 using WellSiteAutoPilot.Application.Scheduling;
@@ -42,6 +43,7 @@ using WellSiteAutoPilot.Messaging.Nats;
 using WellSiteAutoPilot.Persistence;
 using WellSiteAutoPilot.Server;
 using WellSiteAutoPilot.Server.Changes;
+using WellSiteAutoPilot.Server.Logic;
 using WellSiteAutoPilot.Server.Scheduling;
 using WellSiteAutoPilot.Server.Security;
 using WellSiteAutoPilot.Server.Contracts;
@@ -213,6 +215,7 @@ builder.Services.AddScoped<LogicModuleCatalogService>();
 builder.Services.AddScoped<LogicModulePackageService>();
 builder.Services.AddScoped<GuidedProviderCatalogue>();
 builder.Services.AddScoped<GuidedModuleDraftService>();
+builder.Services.AddScoped<ModuleProjectTransferService>();
 builder.Services.AddScoped<GuidedLivePreviewService>();
 builder.Services.AddScoped<IGuidedHistoryGateway>(services =>
     (GatewayAdapterClient)services.GetRequiredService<IGatewayAdapters>());
@@ -1402,6 +1405,8 @@ v1.MapDelete("/guided-module-drafts/{id:guid}",
     })
     .WithName("DeleteGuidedModuleDraft").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
     .Produces(StatusCodes.Status204NoContent);
+
+v1.MapModuleProjectTransfer();
 
 v1.MapGet("/guided-module-submissions",
     async (int? offset, int? limit, GuidedModuleDraftService drafts, RequestAccessContext access,
