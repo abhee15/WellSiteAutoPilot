@@ -15,6 +15,7 @@ import {
   setParameterKind,
   updateParameter,
 } from './rulesModel';
+import { ruleLimits } from './rulesContract.generated';
 import type { ParameterKind, ParameterProblem, RulesModel } from './rulesModel';
 
 const problemCopy: Record<
@@ -79,7 +80,7 @@ export function ParametersEditor({
                   <TextField
                     label={t('flow.parameterName')}
                     value={item.id}
-                    maxLength={64}
+                    maxLength={ruleLimits.maximumIdentifierLength}
                     error={problem === 'name' || problem === 'duplicate' ? t(problemCopy[problem]) : undefined}
                     onChange={(event) => onChange(updateParameter(rules, index, { id: event.target.value.trim() }))}
                   />

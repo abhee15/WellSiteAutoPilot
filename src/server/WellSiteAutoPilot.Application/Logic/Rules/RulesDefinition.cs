@@ -170,6 +170,9 @@ public sealed partial record RulesDefinition(
         WriteIndented = false
     };
 
+    /// <summary>How a definition is read and written; the published schema is exported from these.</summary>
+    internal static JsonSerializerOptions SerializerOptions => Options;
+
     public static RulesDefinition Empty { get; } = new([], [], []);
 
     public static RulesDefinition Parse(string json)

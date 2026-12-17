@@ -33,7 +33,7 @@ public static class RuleEvaluator
         new("ceil", ["value", "decimals"], 1, 2, "Rounds a number up to 0 to 10 decimals (default 0)."),
         new("floor", ["value", "decimals"], 1, 2, "Rounds a number down to 0 to 10 decimals (default 0)."),
         new("clamp", ["value", "lowest", "highest"], 3, 3, "Holds a number between a lowest and a highest value."),
-        new("if", ["condition", "then", "otherwise"], 3, 3, "The second value when the condition is true, otherwise the third.         Both must be the same kind."),
+        new("if", ["condition", "then", "otherwise"], 3, 3, "The second value when the condition is true, otherwise the third. Both must be the same kind."),
         new("hasValue", ["input"], 1, 1, "True when an optional input or setting has a value in this run. Only optional ones can be tested."),
         new("previous", ["state"], 1, 1, "The value a state item had at the end of the last completed run of this logic on this asset. Fails the run when there is none; test hasPrevious first."),
         new("hasPrevious", ["state"], 1, 1, "True when the last completed run of this logic on this asset left a value for the state item.")
