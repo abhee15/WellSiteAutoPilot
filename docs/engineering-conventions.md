@@ -57,6 +57,28 @@ Prefer the smallest complete implementation that satisfies the agreed design.
 - Make UI strings localization-ready; render times and units using explicit locale/timezone context.
 - Preserve responsive layouts and keyboard-accessible controls for industrial panels and desktop use.
 
+### File names (web app)
+
+Name a file by what kind of file it is. The CI conventions job enforces these rules
+(`tools/ci/check_file_names.py`, tested in `tests/ci/test_check_file_names.py`).
+
+| Where | Kind | Style | Example |
+| --- | --- | --- | --- |
+| `src/web/src` | `.tsx`: React components, named after the main component | PascalCase | `AuthoringFlow.tsx` |
+| `src/web/src` | `.ts`: helpers, models, hooks (hooks start with `use`) | camelCase | `navigationGuard.ts`, `useRuleDiagnostics.ts` |
+| `src/web/src` | `.css`: named after the component or area it styles | camelCase | `dataTable.css` |
+| `src/web/tests`, `src/web/scripts` | every file, named after the behaviour it checks or the job it does | kebab-case | `authoring-unsaved-guard.test.tsx` |
+| `src/web/src`, `src/web/tests`, `src/web/scripts` | folders | kebab-case | `interaction` |
+
+- A one-word name is all lowercase in every style (`localization.ts`, `setup.ts`).
+- Name a test after the behaviour it checks, not after the camelCase module it imports:
+  `authoring-saved-copy.test.tsx`, not `authoringSavedCopy.test.tsx`. A test usually covers more than one module.
+- The generated API client (`src/web/src/api/generated`) keeps its generator's names.
+- Exceptions are listed, with their reason, in `EXCEPTIONS` in the guard: `main.tsx` (the Vite entry point) and
+  `components/common.tsx` (several small shared components). Add one only with a reason.
+- Across the whole repository, no two tracked paths may differ only by letter case. Windows and macOS treat them as
+  one file, which once broke the Windows CI runner.
+
 ## Rollout
 
 1. Establish common whitespace/style conventions and document the expectations.
@@ -83,6 +105,8 @@ pushes to `develop`/`main`. It has no third-party dependencies and:
   also fail.
 - Rejects direct changes to generated TypeScript API clients in PR diffs. The generator
   must remain the source of truth; `src/web/src/api/generated/README.md` is exempt.
+- Checks web app file and folder names against [File names (web app)](#file-names-web-app),
+  and rejects tracked paths anywhere that differ only by letter case.
 - Executes self-tests for the guard, including negative regression cases.
 
 **Not blocking:** duplicate-line percentages, speculative generic abstractions,
