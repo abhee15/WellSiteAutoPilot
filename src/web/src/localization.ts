@@ -1873,6 +1873,7 @@ export const englishMessages = {
   'flow.sendCommandNone': 'This provider publishes no commands, so a rule can only give advice.',
   'flow.sendCommandMissing': '{command} (not published by this provider)',
   'review.rules': 'Rules',
+  'review.ruleEffects': 'Alarms and state each rule sets',
   'review.rulesHint': 'Checked from the top. The first rule whose condition is true decides the outcome.',
   'review.calculations': 'Calculations',
   'review.name': 'Name',
