@@ -26,6 +26,8 @@ internal static class ModuleProjectTransferChecks
         ModuleProjectFormat.RulesFileName, ModuleProjectFormat.ScenariosFileName
     ];
 
+    private static readonly byte[] ResourceFork = [0, 5, 22, 7];
+
     public static async Task RunAsync()
     {
         var providers = new GuidedProviderCatalogue(new AdapterCatalogueChecks.Gateway(new AdapterCatalog(new CygNetApiClient()).List()));
@@ -83,7 +85,7 @@ internal static class ModuleProjectTransferChecks
         var entries = Entries((await transfers.DownloadAsync(draft.Id, author)).Content);
         var wrapped = entries.Select(entry => entry with { Path = "my-module/" + entry.Path })
             .Append(new ModuleProjectEntry("my-module/README.md", "# Notes\n"u8.ToArray()))
-            .Append(new ModuleProjectEntry("__MACOSX/my-module/._wsa-project.json", new byte[] { 0, 5, 22, 7 }))
+            .Append(new ModuleProjectEntry("__MACOSX/my-module/._wsa-project.json", ResourceFork))
             .ToArray();
         var imported = await transfers.ImportAsync(new MemoryStream(Zip(wrapped)), author, actor);
         Expect(imported.Ignored.SequenceEqual(["README.md"]),
@@ -100,7 +102,7 @@ internal static class ModuleProjectTransferChecks
         AccessSubject author, SecurityActorContext actor)
     {
         var draft = await drafts.StartSampleAsync("vsd-target-fillage", author, actor);
-        var inputId = draft.Content.Manifest.DataRequirements[0].Id;
+        var inputId = draft.Content.Manifest.DataRequirements.First().Id;
         var entries = Edit(Entries((await transfers.DownloadAsync(draft.Id, author)).Content), ModuleProjectFormat.ManifestFileName,
             manifest => manifest["dataRequirements"]![0]!["quantity"] = "NotAReadingForeSiteServes");
         var imported = await transfers.ImportAsync(new MemoryStream(Zip(entries)), author, actor);
