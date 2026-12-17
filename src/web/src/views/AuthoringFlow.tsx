@@ -35,8 +35,8 @@ import { CalculationsEditor, RulesEditor } from './AuthoringLogic';
 import { AuditsEditor, RunStateEditor } from './AuthoringRunState';
 import { InputCard, aggregationLabels, sourceLabels, text } from './AuthoringInputCard';
 import { AuthoringOutline, outline, type AuthoringSection } from './AuthoringOutline';
-import { GuidedLivePreview } from './GuidedLivePreview';
-import { TestsEditor, parseScenarios, type Scenario } from './AuthoringTests';
+import { AuthoringTestPanel } from './AuthoringTestPanel';
+import { parseScenarios, type Scenario } from './AuthoringTests';
 import { ParametersEditor, hasParameterProblems } from './AuthoringParameters';
 import { emptyRules, logicProblems, parseRules } from './rulesModel';
 import type { RulesModel } from './rulesModel';
@@ -354,7 +354,6 @@ export function AuthoringFlow({
     calculations: rules.calculations.length,
     rules: rules.rules.length,
     state: (rules.state?.length ?? 0) + (rules.clearAlarms?.length ?? 0),
-    tests: 0,
   };
   const logicIssues = logicProblems(rules, inputNames);
   const inReview = submitted !== null;
@@ -763,28 +762,6 @@ export function AuthoringFlow({
                 {selected === 'calculations' && (
                   <CalculationsEditor rules={rules} inputNames={inputNames} onChange={editRules} />
                 )}
-                {selected === 'tests' && (
-                  <TestsEditor
-                    draftId={draft?.id ?? null}
-                    revision={draft?.revision ?? null}
-                    saved={!dirty}
-                    inputs={inputs.map(rulesInputOf)}
-                    rules={rules}
-                    scenarios={scenarios}
-                    onAddScenario={(scenario) => editScenarios((previous) => [...previous, scenario])}
-                    onRemoveScenario={(index) => editScenarios((previous) => previous.filter((_, at) => at !== index))}
-                    onChangeExpected={(index, expectedOutcome) =>
-                      editScenarios((previous) =>
-                        previous.map((item, at) => (at === index ? { ...item, expectedOutcome } : item)),
-                      )
-                    }
-                    onChangeExpectedState={(index, expectedState) =>
-                      editScenarios((previous) =>
-                        previous.map((item, at) => (at === index ? { ...item, expectedState } : item)),
-                      )
-                    }
-                  />
-                )}
                 {selected === 'audits' && <AuditsEditor rules={rules} inputNames={inputNames} onChange={editRules} />}
                 {selected === 'state' && <RunStateEditor rules={rules} inputNames={inputNames} onChange={editRules} />}
                 {selected === 'rules' && (
@@ -801,41 +778,24 @@ export function AuthoringFlow({
                   />
                 )}
               </fieldset>
-              {selected === 'tests' && draft && !dirty && rules.rules.length > 0 && (
-                <Section title={t('flow.liveTitle')} hint={t('flow.liveReadOnly')}>
-                  {scenariosChanged ? (
-                    <Notice tone="info" announce={false}>
-                      {t('flow.liveNeedsSaved')}
-                    </Notice>
-                  ) : (
-                    <GuidedLivePreview
-                      draftId={draft.id ?? ''}
-                      revision={draft.revision ?? 0}
-                      inputs={inputs.map((input) => ({
-                        id: text(input.id),
-                        quantity: text(input.quantity),
-                        name: inputName(input),
-                      }))}
-                      onSaveScenario={(scenario) =>
-                        editScenarios((previous) => [
-                          ...previous,
-                          {
-                            ...scenario,
-                            name:
-                              scenario.name +
-                              (previous.some((item) => item.name === scenario.name)
-                                ? ' (' + (previous.length + 1) + ')'
-                                : ''),
-                          },
-                        ])
-                      }
-                    />
-                  )}
-                </Section>
-              )}
             </div>
           </>
         )}
+        <AuthoringTestPanel
+          draft={draft ? { id: draft.id ?? '', revision: draft.revision ?? 0 } : null}
+          saved={!dirty}
+          scenariosSaved={!scenariosChanged}
+          locked={locked}
+          inputs={inputs.map(rulesInputOf)}
+          liveInputs={inputs.map((input) => ({
+            id: text(input.id),
+            quantity: text(input.quantity),
+            name: inputName(input),
+          }))}
+          rules={rules}
+          scenarios={scenarios}
+          onChangeScenarios={editScenarios}
+        />
       </div>
     </div>
   );
