@@ -127,7 +127,7 @@ public static class ModuleProjectFormat
             ? Normalize(scenariosFile, ScenariosFileName) : null;
         var content = new GuidedModuleDraftContent(manifest, file.SourceHints, rules, scenarios);
 
-        IReadOnlyList<ModuleProjectEntry> code = [];
+        ModuleProjectEntry[] code = [];
         if (file.Definition == ModuleProjectDefinitionKind.Rules)
         {
             // The same checks, in the same order, as saving a draft (GuidedModuleDraftService).
@@ -145,7 +145,7 @@ public static class ModuleProjectFormat
                 throw Invalid("External input sources apply to rules projects only.");
             code = files.Where(item => IsCodePath(item.Key)).OrderBy(item => item.Key, StringComparer.Ordinal)
                 .Select(item => new ModuleProjectEntry(item.Key, item.Value)).ToArray();
-            if (code.Count == 0) throw Invalid($"A code project needs its source files under {CodeFolder}.");
+            if (code.Length == 0) throw Invalid($"A code project needs its source files under {CodeFolder}.");
         }
 
         var used = new HashSet<string>(StringComparer.Ordinal) { ProjectFileName, ManifestFileName, RulesFileName, ScenariosFileName };
