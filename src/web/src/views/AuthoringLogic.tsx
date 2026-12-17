@@ -257,6 +257,59 @@ function AddRule({ rules, onChange }: { rules: RulesModel; onChange: (next: Rule
 }
 
 /** Values worked out from inputs, settings and the calculations before them. */
+/**
+ * One calculation: its card head, unit and formula. Shared by the Workflow section list and any view that edits a
+ * single step. The caller supplies the card's container.
+ */
+export function CalculationCard({
+  rules,
+  index,
+  inputNames,
+  onChange,
+}: {
+  rules: RulesModel;
+  index: number;
+  inputNames: string[];
+  onChange: (next: RulesModel) => void;
+}) {
+  const item = rules.calculations[index];
+  if (!item) return null;
+  return (
+    <>
+      <CardHead
+        tag={t('flow.tagDerived')}
+        name={item.id}
+        meta={[item.expression && '= ' + item.expression]}
+        actions={
+          <ActionButton
+            label={t('flow.removeCalculation')}
+            icon={Trash2}
+            iconOnly
+            variant="quiet"
+            onClick={() => onChange(removeCalculation(rules, index))}
+          />
+        }
+      />
+      <div className="authoring-card-body">
+        <TextField
+          label={t('flow.parameterUnit')}
+          value={item.unit ?? ''}
+          maxLength={32}
+          onChange={(event) => onChange(updateCalculation(rules, index, { unit: event.target.value || null }))}
+        />
+      </div>
+      <ExpressionField
+        label={t('flow.expression')}
+        value={item.expression}
+        names={namesBefore(rules, inputNames, index)}
+        state={stateKindsOf(rules)}
+        expect="number"
+        onChange={(next) => onChange(updateCalculation(rules, index, { expression: next }))}
+      />
+    </>
+  );
+}
+
 export function CalculationsEditor({
   rules,
   inputNames,
@@ -270,38 +323,9 @@ export function CalculationsEditor({
     <Section title={t('flow.calculationsTitle')}>
       {rules.calculations.length > 0 && (
         <ul className="authoring-flow-inputs">
-          {rules.calculations.map((item, index) => (
+          {rules.calculations.map((_, index) => (
             <li key={index} className="authoring-flow-input">
-              <CardHead
-                tag={t('flow.tagDerived')}
-                name={item.id}
-                meta={[item.expression && '= ' + item.expression]}
-                actions={
-                  <ActionButton
-                    label={t('flow.removeCalculation')}
-                    icon={Trash2}
-                    iconOnly
-                    variant="quiet"
-                    onClick={() => onChange(removeCalculation(rules, index))}
-                  />
-                }
-              />
-              <div className="authoring-card-body">
-                <TextField
-                  label={t('flow.parameterUnit')}
-                  value={item.unit ?? ''}
-                  maxLength={32}
-                  onChange={(event) => onChange(updateCalculation(rules, index, { unit: event.target.value || null }))}
-                />
-              </div>
-              <ExpressionField
-                label={t('flow.expression')}
-                value={item.expression}
-                names={namesBefore(rules, inputNames, index)}
-                state={stateKindsOf(rules)}
-                expect="number"
-                onChange={(next) => onChange(updateCalculation(rules, index, { expression: next }))}
-              />
+              <CalculationCard rules={rules} index={index} inputNames={inputNames} onChange={onChange} />
             </li>
           ))}
         </ul>
@@ -656,6 +680,248 @@ function rulePositionHint(index: number, total: number, item: RuleItem): string 
 }
 
 /** Ordered rules: the first whose condition is true decides, with its reason and an optional setpoint proposal. */
+/**
+ * One rule: its card head, condition, action and wording. Shared by the Workflow section list and any view that edits a
+ * single step. The caller supplies the card's container and keeps the report-or-hold choice (see RulesEditor), because
+ * that choice is not in the model and must follow the rule when the list is reordered.
+ */
+export function RuleCard({
+  rules,
+  index,
+  inputNames,
+  commands = [],
+  intent,
+  onIntent,
+  onChange,
+}: {
+  rules: RulesModel;
+  index: number;
+  inputNames: string[];
+  commands?: AdapterCommandResponse[];
+  intent: 'report' | 'hold' | undefined;
+  onIntent: (intent: 'report' | 'hold') => void;
+  onChange: (next: RulesModel) => void;
+}) {
+  const item = rules.rules[index];
+  if (!item) return null;
+  const names = namesBefore(rules, inputNames, null);
+  const state = stateKindsOf(rules);
+  const outcome: 'report' | 'hold' | 'single' | 'group' =
+    item.group !== undefined ? 'group' : item.recommend !== null ? 'single' : (intent ?? 'report');
+  return (
+    <>
+      <CardHead
+        tag={t('flow.tagRule') + ' ' + (index + 1)}
+        name={item.id}
+        meta={[
+          ruleKindText(item),
+          rulePositionHint(index, rules.rules.length, item),
+          item.outcomeCode,
+          logicIncomplete({ ...rules, rules: [item] }, inputNames) && t('flow.ruleNeedsWork'),
+        ]}
+        actions={
+          <>
+            <ActionButton
+              label={t('flow.moveUp')}
+              icon={ArrowUp}
+              iconOnly
+              variant="quiet"
+              disabled={index === 0}
+              onClick={() => onChange(moveRule(rules, index, -1))}
+            />
+            <ActionButton
+              label={t('flow.moveDown')}
+              icon={ArrowDown}
+              iconOnly
+              variant="quiet"
+              disabled={index === rules.rules.length - 1}
+              onClick={() => onChange(moveRule(rules, index, 1))}
+            />
+            <ActionButton
+              label={t('flow.removeRule')}
+              icon={Trash2}
+              iconOnly
+              variant="quiet"
+              onClick={() => onChange(removeRule(rules, index))}
+            />
+          </>
+        }
+      />
+      <dl className="detail-facts authoring-rule-facts">
+        {item.when ? (
+          <>
+            <div>
+              <dt>{t('flow.when')}</dt>
+              <dd>{item.when}</dd>
+            </div>
+            {item.reason && (
+              <div>
+                <dt>{t('flow.reason')}</dt>
+                <dd>
+                  <PlaceholderText text={item.reason} />
+                </dd>
+              </div>
+            )}
+          </>
+        ) : (
+          <div>
+            <dd>{t('flow.ruleIncomplete')}</dd>
+          </div>
+        )}
+      </dl>
+      <CollapsibleSection
+        title={t('flow.ruleEdit')}
+        open={item.when === '' || ruleNameProblem(rules, index) !== undefined}
+      >
+        <TextField
+          label={t('flow.parameterName')}
+          value={item.id}
+          maxLength={ruleLimits.maximumIdentifierLength}
+          error={nameError(ruleNameProblem(rules, index))}
+          onChange={(event) => onChange(updateRule(rules, index, { id: event.target.value.trim() }))}
+        />
+        <ExpressionField
+          label={t('flow.when')}
+          value={item.when}
+          names={names}
+          state={state}
+          expect="boolean"
+          // A rule saves only with a condition, so an empty one is marked like the other required fields.
+          required={item.when.trim() === ''}
+          error={item.when.trim() === '' ? t('flow.whenRequired') : undefined}
+          onChange={(next) => onChange(updateRule(rules, index, { when: next }))}
+        />
+        <Section title={t('flow.ruleAction')} hint={t('flow.ruleActionHint')}>
+          <SelectField
+            label={t('flow.ruleOutcome')}
+            helper={
+              outcome === 'report'
+                ? t('flow.outcomeReportHelp')
+                : outcome === 'hold'
+                  ? t('flow.outcomeHoldHelp')
+                  : undefined
+            }
+            value={outcome}
+            onChange={(event) => {
+              const value = event.target.value as 'report' | 'hold' | 'single' | 'group';
+              if (value === 'report' || value === 'hold') {
+                onIntent(value);
+                onChange(updateRule(rules, index, { recommend: null, group: undefined }));
+                return;
+              }
+              onChange(
+                updateRule(rules, index, {
+                  recommend: value === 'single' ? blankRecommendation : null,
+                  group: value === 'group' ? blankGroup() : undefined,
+                }),
+              );
+            }}
+          >
+            <optgroup label={t('flow.outcomeGroupReport')}>
+              <option value="report">{t('flow.outcomeReport')}</option>
+              <option value="hold">{t('flow.outcomeHold')}</option>
+            </optgroup>
+            <optgroup label={t('flow.outcomeGroupSetpoint')}>
+              <option value="single">{t('flow.recommendSetpoint')}</option>
+              <option value="group">{t('flow.recommendGroup')}</option>
+            </optgroup>
+          </SelectField>
+          {item.group && (
+            <GroupFields
+              group={item.group}
+              names={names}
+              state={state}
+              commands={commands}
+              onChange={(next) => onChange(updateRule(rules, index, { group: next }))}
+            />
+          )}
+          {item.recommend && (
+            <RecommendationFields
+              recommend={item.recommend}
+              names={names}
+              state={state}
+              commands={commands}
+              onChange={(next) => onChange(updateRule(rules, index, { recommend: next }))}
+            />
+          )}
+          <AlarmFields alarm={item.alarm} onChange={(alarm) => onChange(updateRule(rules, index, { alarm }))} />
+          {(rules.state ?? []).map((declared) => (
+            <ExpressionField
+              key={declared.name}
+              label={t('flow.setState', { name: declared.name })}
+              value={item.set?.[declared.name] ?? ''}
+              names={names}
+              state={state}
+              expect={declared.kind === 'bool' ? 'boolean' : 'number'}
+              onChange={(next) => onChange(setRuleState(rules, index, declared.name, next))}
+            />
+          ))}
+          <CheckboxField
+            label={t('flow.oncePerDay')}
+            checked={item.oncePer === 'day'}
+            onChange={(event) =>
+              onChange(updateRule(rules, index, { oncePer: event.target.checked ? 'day' : undefined }))
+            }
+          />
+        </Section>
+        <CollapsibleSection
+          title={t('flow.ruleWording')}
+          open={item.reason.trim() === '' || !outcomeCodeValid(item.outcomeCode)}
+        >
+          <div className="authoring-card-body">
+            <TextField
+              label={t('flow.reason')}
+              helper={t('flow.reasonHelp')}
+              required
+              value={item.reason}
+              maxLength={ruleLimits.maximumReasonLength}
+              onChange={(event) => onChange(updateRule(rules, index, { reason: event.target.value }))}
+            />
+            <TextField
+              label={t('flow.reasonCode')}
+              helper={t('flow.reasonCodeHelp')}
+              value={item.reasonCode ?? ''}
+              maxLength={ruleLimits.maximumCodeLength}
+              onChange={(event) =>
+                onChange(
+                  updateRule(rules, index, {
+                    reasonCode: event.target.value.toUpperCase().replace(/ /g, '_') || undefined,
+                  }),
+                )
+              }
+            />
+            <TextField
+              label={t('flow.outcomeCode')}
+              helper={t('flow.outcomeCodeHelp')}
+              required
+              error={
+                item.outcomeCode !== '' && !outcomeCodeValid(item.outcomeCode)
+                  ? t('flow.outcomeCodeInvalid')
+                  : undefined
+              }
+              value={item.outcomeCode}
+              maxLength={ruleLimits.maximumCodeLength}
+              onChange={(event) =>
+                onChange(
+                  updateRule(rules, index, {
+                    outcomeCode: event.target.value.toUpperCase().replace(/ /g, '_'),
+                  }),
+                )
+              }
+            />
+            <TextField
+              label={t('flow.ruleTitle')}
+              value={item.title ?? ''}
+              maxLength={ruleLimits.maximumTitleLength}
+              onChange={(event) => onChange(updateRule(rules, index, { title: event.target.value || null }))}
+            />
+          </div>
+        </CollapsibleSection>
+      </CollapsibleSection>
+    </>
+  );
+}
+
 export function RulesEditor({
   rules,
   inputNames,
@@ -667,16 +933,9 @@ export function RulesEditor({
   commands?: AdapterCommandResponse[];
   onChange: (next: RulesModel) => void;
 }) {
-  const names = namesBefore(rules, inputNames, null);
-  const state = stateKindsOf(rules);
   // Report and hold both leave recommend/group empty; nothing in the model says which the author meant, so this
   // remembers the choice for the current editing session only, keyed by rule id (not sent to the server).
   const [outcomeIntent, setOutcomeIntent] = useState<Record<string, 'report' | 'hold'>>({});
-  const outcomeOf = (item: RuleItem): 'report' | 'hold' | 'single' | 'group' => {
-    if (item.group !== undefined) return 'group';
-    if (item.recommend !== null) return 'single';
-    return outcomeIntent[item.id] ?? 'report';
-  };
   return (
     <Section title={t('flow.rulesTitle')}>
       {rules.rules.length === 0 && (
@@ -688,214 +947,15 @@ export function RulesEditor({
         <ul className="authoring-flow-inputs">
           {rules.rules.map((item, index) => (
             <li key={index} className="authoring-flow-input">
-              <CardHead
-                tag={t('flow.tagRule') + ' ' + (index + 1)}
-                name={item.id}
-                meta={[
-                  ruleKindText(item),
-                  rulePositionHint(index, rules.rules.length, item),
-                  item.outcomeCode,
-                  logicIncomplete({ ...rules, rules: [item] }, inputNames) && t('flow.ruleNeedsWork'),
-                ]}
-                actions={
-                  <>
-                    <ActionButton
-                      label={t('flow.moveUp')}
-                      icon={ArrowUp}
-                      iconOnly
-                      variant="quiet"
-                      disabled={index === 0}
-                      onClick={() => onChange(moveRule(rules, index, -1))}
-                    />
-                    <ActionButton
-                      label={t('flow.moveDown')}
-                      icon={ArrowDown}
-                      iconOnly
-                      variant="quiet"
-                      disabled={index === rules.rules.length - 1}
-                      onClick={() => onChange(moveRule(rules, index, 1))}
-                    />
-                    <ActionButton
-                      label={t('flow.removeRule')}
-                      icon={Trash2}
-                      iconOnly
-                      variant="quiet"
-                      onClick={() => onChange(removeRule(rules, index))}
-                    />
-                  </>
-                }
+              <RuleCard
+                rules={rules}
+                index={index}
+                inputNames={inputNames}
+                commands={commands}
+                intent={outcomeIntent[item.id]}
+                onIntent={(intent) => setOutcomeIntent((prev) => ({ ...prev, [item.id]: intent }))}
+                onChange={onChange}
               />
-              <dl className="detail-facts authoring-rule-facts">
-                {item.when ? (
-                  <>
-                    <div>
-                      <dt>{t('flow.when')}</dt>
-                      <dd>{item.when}</dd>
-                    </div>
-                    {item.reason && (
-                      <div>
-                        <dt>{t('flow.reason')}</dt>
-                        <dd>
-                          <PlaceholderText text={item.reason} />
-                        </dd>
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <div>
-                    <dd>{t('flow.ruleIncomplete')}</dd>
-                  </div>
-                )}
-              </dl>
-              <CollapsibleSection
-                title={t('flow.ruleEdit')}
-                open={item.when === '' || ruleNameProblem(rules, index) !== undefined}
-              >
-                <TextField
-                  label={t('flow.parameterName')}
-                  value={item.id}
-                  maxLength={ruleLimits.maximumIdentifierLength}
-                  error={nameError(ruleNameProblem(rules, index))}
-                  onChange={(event) => onChange(updateRule(rules, index, { id: event.target.value.trim() }))}
-                />
-                <ExpressionField
-                  label={t('flow.when')}
-                  value={item.when}
-                  names={names}
-                  state={state}
-                  expect="boolean"
-                  // A rule saves only with a condition, so an empty one is marked like the other required fields.
-                  required={item.when.trim() === ''}
-                  error={item.when.trim() === '' ? t('flow.whenRequired') : undefined}
-                  onChange={(next) => onChange(updateRule(rules, index, { when: next }))}
-                />
-                <Section title={t('flow.ruleAction')} hint={t('flow.ruleActionHint')}>
-                  <SelectField
-                    label={t('flow.ruleOutcome')}
-                    helper={
-                      outcomeOf(item) === 'report'
-                        ? t('flow.outcomeReportHelp')
-                        : outcomeOf(item) === 'hold'
-                          ? t('flow.outcomeHoldHelp')
-                          : undefined
-                    }
-                    value={outcomeOf(item)}
-                    onChange={(event) => {
-                      const value = event.target.value as 'report' | 'hold' | 'single' | 'group';
-                      if (value === 'report' || value === 'hold') {
-                        setOutcomeIntent((prev) => ({ ...prev, [item.id]: value }));
-                        onChange(updateRule(rules, index, { recommend: null, group: undefined }));
-                        return;
-                      }
-                      onChange(
-                        updateRule(rules, index, {
-                          recommend: value === 'single' ? blankRecommendation : null,
-                          group: value === 'group' ? blankGroup() : undefined,
-                        }),
-                      );
-                    }}
-                  >
-                    <optgroup label={t('flow.outcomeGroupReport')}>
-                      <option value="report">{t('flow.outcomeReport')}</option>
-                      <option value="hold">{t('flow.outcomeHold')}</option>
-                    </optgroup>
-                    <optgroup label={t('flow.outcomeGroupSetpoint')}>
-                      <option value="single">{t('flow.recommendSetpoint')}</option>
-                      <option value="group">{t('flow.recommendGroup')}</option>
-                    </optgroup>
-                  </SelectField>
-                  {item.group && (
-                    <GroupFields
-                      group={item.group}
-                      names={names}
-                      state={state}
-                      commands={commands}
-                      onChange={(next) => onChange(updateRule(rules, index, { group: next }))}
-                    />
-                  )}
-                  {item.recommend && (
-                    <RecommendationFields
-                      recommend={item.recommend}
-                      names={names}
-                      state={state}
-                      commands={commands}
-                      onChange={(next) => onChange(updateRule(rules, index, { recommend: next }))}
-                    />
-                  )}
-                  <AlarmFields alarm={item.alarm} onChange={(alarm) => onChange(updateRule(rules, index, { alarm }))} />
-                  {(rules.state ?? []).map((declared) => (
-                    <ExpressionField
-                      key={declared.name}
-                      label={t('flow.setState', { name: declared.name })}
-                      value={item.set?.[declared.name] ?? ''}
-                      names={names}
-                      state={state}
-                      expect={declared.kind === 'bool' ? 'boolean' : 'number'}
-                      onChange={(next) => onChange(setRuleState(rules, index, declared.name, next))}
-                    />
-                  ))}
-                  <CheckboxField
-                    label={t('flow.oncePerDay')}
-                    checked={item.oncePer === 'day'}
-                    onChange={(event) =>
-                      onChange(updateRule(rules, index, { oncePer: event.target.checked ? 'day' : undefined }))
-                    }
-                  />
-                </Section>
-                <CollapsibleSection
-                  title={t('flow.ruleWording')}
-                  open={item.reason.trim() === '' || !outcomeCodeValid(item.outcomeCode)}
-                >
-                  <div className="authoring-card-body">
-                    <TextField
-                      label={t('flow.reason')}
-                      helper={t('flow.reasonHelp')}
-                      required
-                      value={item.reason}
-                      maxLength={ruleLimits.maximumReasonLength}
-                      onChange={(event) => onChange(updateRule(rules, index, { reason: event.target.value }))}
-                    />
-                    <TextField
-                      label={t('flow.reasonCode')}
-                      helper={t('flow.reasonCodeHelp')}
-                      value={item.reasonCode ?? ''}
-                      maxLength={ruleLimits.maximumCodeLength}
-                      onChange={(event) =>
-                        onChange(
-                          updateRule(rules, index, {
-                            reasonCode: event.target.value.toUpperCase().replace(/ /g, '_') || undefined,
-                          }),
-                        )
-                      }
-                    />
-                    <TextField
-                      label={t('flow.outcomeCode')}
-                      helper={t('flow.outcomeCodeHelp')}
-                      required
-                      error={
-                        item.outcomeCode !== '' && !outcomeCodeValid(item.outcomeCode)
-                          ? t('flow.outcomeCodeInvalid')
-                          : undefined
-                      }
-                      value={item.outcomeCode}
-                      maxLength={ruleLimits.maximumCodeLength}
-                      onChange={(event) =>
-                        onChange(
-                          updateRule(rules, index, {
-                            outcomeCode: event.target.value.toUpperCase().replace(/ /g, '_'),
-                          }),
-                        )
-                      }
-                    />
-                    <TextField
-                      label={t('flow.ruleTitle')}
-                      value={item.title ?? ''}
-                      maxLength={ruleLimits.maximumTitleLength}
-                      onChange={(event) => onChange(updateRule(rules, index, { title: event.target.value || null }))}
-                    />
-                  </div>
-                </CollapsibleSection>
-              </CollapsibleSection>
             </li>
           ))}
         </ul>

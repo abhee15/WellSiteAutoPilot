@@ -1,5 +1,4 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
-import { CircleAlert, Trash2 } from 'lucide-react';
 import {
   createGuidedModuleDraft,
   createGuidedModuleDraftVersion,
@@ -21,7 +20,7 @@ import type {
   GuidedSourceHintRequest,
 } from '../api/generated/v1/types.gen';
 import { ActionButton, ActionLink } from '../components/ActionButton';
-import { ConfirmPanel, FormActions, NumberField, RadioGroup, SelectField, TextField } from '../components/FormFields';
+import { ConfirmPanel, FormActions, NumberField, SelectField, TextField } from '../components/FormFields';
 import { PanelLoading } from '../components/LoadingIndicator';
 import { HelpText } from '../components/HelpText';
 import { Notice } from '../components/Notice';
@@ -30,12 +29,12 @@ import { useUnsavedChangesGuard } from '../navigationGuard';
 import { PanelHeader } from '../components/common';
 import { SectionTabs } from '../components/SectionTabs';
 import { t } from '../localization';
-import type { MessageKey } from '../localization';
 import { hashFor } from '../routing';
 import { loadAdapterOperations } from './adapterOperations';
 import { CalculationsEditor, RulesEditor } from './AuthoringLogic';
 import { AuditsEditor, RunStateEditor } from './AuthoringRunState';
-import { CardHead } from './AuthoringCard';
+import { InputCard, aggregationLabels, sourceLabels, text } from './AuthoringInputCard';
+import { AuthoringOutline, outline, type Section } from './AuthoringOutline';
 import { GuidedLivePreview } from './GuidedLivePreview';
 import { TestsEditor, parseScenarios, type Scenario } from './AuthoringTests';
 import { ParametersEditor, hasParameterProblems } from './AuthoringParameters';
@@ -47,10 +46,8 @@ import {
   addHistoryInput,
   addReportedInput,
   inputName,
-  inputIsOptional,
   dailyCapability,
   historyAggregations,
-  historyCapability,
   rulesInputOf,
   setpointCapability,
   setpointQuantity,
@@ -64,9 +61,6 @@ import {
   inputsOf,
   parseManifest,
   peekNextInputId,
-  removeInput,
-  setInputMaximumAge,
-  setInputOptional,
   sourceOptionsFrom,
 } from './contractManifest';
 import type { HistoryAggregation, SourceOption } from './contractManifest';
@@ -181,39 +175,7 @@ function SetpointFields({
     </>
   );
 }
-export const sourceLabels = {
-  current: 'flow.sourceCurrent',
-  daily: 'flow.sourceDaily',
-  wellTest: 'flow.sourceWellTest',
-  wellTestValid: 'flow.sourceWellTestValid',
-  setpoint: 'flow.sourceSetpoint',
-  alarm: 'flow.sourceAlarm',
-  history: 'flow.sourceHistory',
-  external: 'flow.sourceExternal',
-} as const;
 const defaultWindowMinutes = 60;
-export const sourceOf = (capability: unknown): keyof typeof sourceLabels =>
-  capability === dailyCapability
-    ? 'daily'
-    : capability === wellTestCapability
-      ? 'wellTest'
-      : capability === wellTestValidCapability
-        ? 'wellTestValid'
-        : capability === setpointCapability
-          ? 'setpoint'
-          : capability === alarmCapability
-            ? 'alarm'
-            : 'current';
-export const aggregationLabels: Record<HistoryAggregation, MessageKey> = {
-  last: 'flow.aggregationLast',
-  min: 'flow.aggregationMin',
-  max: 'flow.aggregationMax',
-  average: 'flow.aggregationAverage',
-  sum: 'flow.aggregationSum',
-  count: 'flow.aggregationCount',
-};
-
-export const text = (value: unknown) => (typeof value === 'string' ? value : '');
 
 // The server explains why it refused a save (an unknown name in an expression, say); show that, not a generic line.
 const detailOf = (error: unknown) =>
@@ -221,26 +183,6 @@ const detailOf = (error: unknown) =>
     ? (error as { detail: string }).detail
     : '';
 
-type Section = 'inputs' | 'parameters' | 'audits' | 'calculations' | 'rules' | 'state' | 'tests';
-const outline: {
-  id: Section;
-  label:
-    | 'flow.outlineInputs'
-    | 'flow.outlineParameters'
-    | 'flow.outlineAudits'
-    | 'flow.outlineCalculations'
-    | 'flow.outlineRules'
-    | 'flow.outlineState'
-    | 'flow.outlineTests';
-}[] = [
-  { id: 'inputs', label: 'flow.outlineInputs' },
-  { id: 'parameters', label: 'flow.outlineParameters' },
-  { id: 'audits', label: 'flow.outlineAudits' },
-  { id: 'calculations', label: 'flow.outlineCalculations' },
-  { id: 'rules', label: 'flow.outlineRules' },
-  { id: 'state', label: 'flow.outlineState' },
-  { id: 'tests', label: 'flow.outlineTests' },
-];
 
 /**
  * Module authoring workbench. A module is created with a name and a provider, then edited here: an outline of the
@@ -813,28 +755,12 @@ export function AuthoringFlow({
           </div>
         ) : (
           <>
-            <nav className="authoring-outline" aria-label={t('flow.outline')}>
-              {outline.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="authoring-outline-item"
-                  aria-pressed={selected === item.id}
-                  onClick={() => setSelected(item.id)}
-                >
-                  <span>{t(item.label)}</span>
-                  <span className="authoring-outline-meta">
-                    {problemSections[item.id] && (
-                      <>
-                        <CircleAlert className="authoring-problem" size={16} aria-hidden="true" />
-                        <span className="visually-hidden">{t('flow.outlineNeedsAttention')}</span>
-                      </>
-                    )}
-                    {item.id !== 'tests' && <span className="authoring-count">{counts[item.id]}</span>}
-                  </span>
-                </button>
-              ))}
-            </nav>
+            <AuthoringOutline
+              selected={selected}
+              counts={counts}
+              problems={problemSections}
+              onSelect={setSelected}
+            />
             <div className="authoring-workbench-main">
               <fieldset className="authoring-workbench-editor" disabled={locked}>
                 {selected === 'parameters' && (
@@ -1056,83 +982,16 @@ export function InputsEditor({
         <ul className="authoring-flow-inputs">
           {inputs.map((input) => {
             const id = text(input.id);
-            // Inputs come from the module's own provider unless added from an external source; only those say so.
-            const externalSource = hints.find((hint) => hint.inputId === id)?.externalSource ?? '';
             return (
               <li key={id} className="authoring-flow-input">
-                <CardHead
-                  tag={externalSource ? t('flow.tagExternal') : t('flow.tagWellData')}
-                  name={inputName(input)}
-                  meta={[
-                    input.requiredCapability === historyCapability
-                      ? input.windowMinutes == null
-                        ? t(aggregationLabels[text(input.aggregation) as HistoryAggregation])
-                        : t('flow.historySummary', {
-                            aggregation: t(aggregationLabels[text(input.aggregation) as HistoryAggregation]),
-                            minutes: String(input.windowMinutes),
-                          })
-                      : t(sourceLabels[sourceOf(input.requiredCapability)]),
-                    text(input.alias) && text(input.quantity),
-                    Array.isArray(input.values) &&
-                      t('flow.inputChoices', { values: (input.values as string[]).join(', ') }),
-                    text(input.windowMinutesFrom) && t('flow.inputWindowFrom', { name: text(input.windowMinutesFrom) }),
-                    text(input.where) && t('flow.inputFilter', { filter: text(input.where) }),
-                    text(input.canonicalUnit),
-                  ]}
-                  actions={
-                    <ActionButton
-                      label={t('flow.removeInput')}
-                      icon={Trash2}
-                      iconOnly
-                      variant="quiet"
-                      onClick={() => {
-                        onEdit(removeInput(manifest, id));
-                        onHint(id, null);
-                      }}
-                    />
-                  }
+                <InputCard
+                  input={input}
+                  manifest={manifest}
+                  externalSources={externalSources}
+                  hints={hints}
+                  onEdit={onEdit}
+                  onHint={onHint}
                 />
-                <div className="authoring-card-body">
-                  <NumberField
-                    label={t('flow.maximumAge')}
-                    helper={t('flow.maximumAgeHelp')}
-                    min={1}
-                    step={1}
-                    value={typeof input.maximumAgeSeconds === 'number' ? input.maximumAgeSeconds : ''}
-                    onChange={(event) =>
-                      onEdit(
-                        setInputMaximumAge(manifest, id, event.target.value === '' ? null : Number(event.target.value)),
-                      )
-                    }
-                  />
-                  <RadioGroup
-                    label={t('flow.inputRequirement')}
-                    name={`requirement-${id}`}
-                    value={inputIsOptional(input) ? 'optional' : 'required'}
-                    options={[
-                      { value: 'required', label: t('flow.inputRequired') },
-                      { value: 'optional', label: t('flow.inputOptional') },
-                    ]}
-                    onChange={(value) => onEdit(setInputOptional(manifest, id, value === 'optional'))}
-                  />
-                  {externalSource && (
-                    <SelectField
-                      label={t('flow.inputReadFrom')}
-                      value={externalSource}
-                      onChange={(event) => {
-                        const value = event.target.value;
-                        onHint(id, value ? { inputId: id, externalSource: value } : null);
-                      }}
-                    >
-                      <option value="">{t('flow.inputReadFromProvider')}</option>
-                      {externalSources.map((source) => (
-                        <option key={source.key} value={source.key ?? ''}>
-                          {source.displayName ?? source.key}
-                        </option>
-                      ))}
-                    </SelectField>
-                  )}
-                </div>
               </li>
             );
           })}
