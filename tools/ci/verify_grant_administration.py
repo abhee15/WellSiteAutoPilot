@@ -126,9 +126,16 @@ author_role = role("Guided author", ["logic.authoring.manage"])
 author_grant = grant(operator["userId"], author_role, "DeploymentWide")
 other_author_grant = grant(other["userId"], author_role, "DeploymentWide")
 guided_manifest = json.loads((Path(__file__).resolve().parents[2] / "modules/authoring/dotnet/manifest.json").read_text())
-guided_manifest.update(moduleId="ci.guided-" + uuid.uuid4().hex, commandRequirements=[], dataRequirements=[
-    {"id":"fillage","assetRole":guided_manifest["assetRequirements"][0]["role"],"quantity":"PumpFillage",
-     "access":"Current","canonicalUnit":"%","maximumAgeSeconds":60,"allowUncertainQuality":False}])
+# A guided draft is a V2 contract with typed inputs; its rules are what make it runnable.
+def number_input(input_id, quantity, unit):
+    return {"id":input_id,"assetRole":guided_manifest["assetRequirements"][0]["role"],"quantity":quantity,
+        "access":"Current","canonicalUnit":unit,"maximumAgeSeconds":60,"allowUncertainQuality":False,
+        "valueSchema":{"schemaId":"authoring." + input_id + ".number/v1","schema":{"type":"number"}},
+        "requiredCapability":"engineering.current"}
+
+guided_manifest.update(manifestVersion=2, minimumSdkVersion="1.2.0", entryPoint="contract.unset",
+    moduleId="ci.guided-" + uuid.uuid4().hex, commandRequirements=[], outputRequirements=[],
+    dataRequirements=[number_input("fillage", "PumpFillage", "%")])
 guided_manifest["requiredAdapterKey"] = "foresite"
 guided_manifest["assetRequirements"] = [guided_manifest["assetRequirements"][0]]
 guided_manifest["assetRequirements"][0].update(minimumCount=1, maximumCount=1)
@@ -786,7 +793,7 @@ assert unsupported["status"] == "Unsupported" and unsupported["reasonCode"] == "
 # genuine run-time Missing: CurrentSPM is RRL-only (alpha is RRL) and the simulator's well 101 fixture omits it.
 spm_manifest = dict(guided_manifest, moduleId="ci.live-spm-" + uuid.uuid4().hex,
     assetRequirements=[dict(guided_manifest["assetRequirements"][0], requiredAssetTypeKey=None)],
-    dataRequirements=[dict(guided_manifest["dataRequirements"][0], id="spm", quantity="CurrentSPM", canonicalUnit="SPM")])
+    dataRequirements=[number_input("spm", "CurrentSPM", "SPM")])
 # A contract with no rules yet: compatibility is checked before any rules are written.
 spm_draft = request("POST", "/guided-module-drafts", OTHER, {"manifestJson": json.dumps(spm_manifest)})
 spm_compatibility_url = "/guided-module-drafts/" + spm_draft["id"] + "/asset-compatibility"
