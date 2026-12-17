@@ -210,11 +210,17 @@ public sealed class ScheduledShadowSchedulerService(
         IReadOnlyList<ConfiguredShadowExecutionCommand> commands;
         try
         {
+            // A View-bound role follows the View's current membership rather than the Asset IDs frozen into
+            // the revision at its last save, so a well added or removed is picked up without re-saving.
+            IReadOnlyList<Guid>? liveViewMemberAssetIds = revision.View is { } source
+                ? await configuredLogicRepository.GetViewMemberAssetIdsAsync(source.ViewId, cancellationToken)
+                : null;
             commands = ConfiguredExecutionSnapshot.Create(
                 configuredLogic,
                 revision,
                 ExecutionTriggerKind.Scheduled,
-                scheduledForUtc.Value);
+                scheduledForUtc.Value,
+                liveViewMemberAssetIds);
         }
         catch (WellSiteAutoPilotException)
         {

@@ -29,28 +29,57 @@ public sealed partial class ConfiguredLogicRepository
         return definition;
     }
 
-    internal async Task<ConfiguredShadowExecutionCommand> PrepareLockedManualRequestAsync(ConfiguredLogicDefinition definition,
-        Guid revisionId, AccessSubject subject, CancellationToken cancellationToken)
+    /// <summary>
+    /// One command per well the manual "Run now" click covers: the revision's single resolved asset for a
+    /// direct (non-View) assignment, or every View member that currently has resolved inputs for a View
+    /// assignment. A member the View gained since the configuration was last saved is reported, not silently
+    /// skipped; the caller decides how to surface it (see <see cref="ConfiguredExecutionSnapshot.GetPendingViewMembers"/>).
+    /// This is deliberately a read-only, in-memory projection: it does not hold the module/connection/asset-type
+    /// dependencies, so a caller can use it to find which wells already have a persisted (replayable) execution
+    /// before paying for that hold. A well whose execution already exists must stay replayable after its module
+    /// is later disabled or its manifest is retired; only a well that still needs a *new* execution should be
+    /// blocked by a stale dependency. Call <see cref="ValidateManualRequestDependenciesAsync"/> before creating
+    /// any execution this method's commands describe.
+    /// </summary>
+    internal static ConfiguredLogicRevision ResolveManualRequestRevision(ConfiguredLogicDefinition definition, Guid revisionId)
     {
-        if (dbContext.Database.CurrentTransaction?.GetDbTransaction().IsolationLevel != IsolationLevel.Serializable)
-            throw new InvalidOperationException("Manual request preparation requires a serializable transaction.");
         var revision = definition.Revisions.SingleOrDefault(item => item.Id == revisionId);
         if (revision is null || definition.ActiveRevisionId != revisionId ||
             revision.Status != ConfiguredLogicRevisionStatus.Active || !ExecutionModePolicy.AllowsManualRun(revision.Mode)) throw Conflict();
+        return revision;
+    }
+
+    internal async Task<IReadOnlyList<ConfiguredShadowExecutionCommand>> ResolveManualRequestCandidatesAsync(
+        ConfiguredLogicDefinition definition, ConfiguredLogicRevision revision, CancellationToken cancellationToken)
+    {
+        // A View-bound role follows the View's current membership rather than the Asset IDs frozen into the
+        // revision at its last save, so a well added or removed is picked up without re-saving the configuration.
+        IReadOnlyList<Guid>? liveViewMemberAssetIds = revision.View is { } source
+            ? await GetViewMemberAssetIdsAsync(source.ViewId, cancellationToken)
+            : null;
+        return ConfiguredExecutionSnapshot.Create(definition, revision, ExecutionTriggerKind.Manual, null, liveViewMemberAssetIds);
+    }
+
+    /// <summary>
+    /// Holds the module/connection/asset-type dependencies a *new* execution needs. Call this only once at
+    /// least one well in the manual request's batch has no persisted execution yet; a well that is only being
+    /// replayed from an existing execution never needs this (see <see cref="ResolveManualRequestCandidatesAsync"/>).
+    /// </summary>
+    internal async Task ValidateManualRequestDependenciesAsync(ConfiguredLogicDefinition definition, ConfiguredLogicRevision revision,
+        AccessSubject subject, IReadOnlyList<Guid> freshTargets, CancellationToken cancellationToken)
+    {
+        if (dbContext.Database.CurrentTransaction?.GetDbTransaction().IsolationLevel != IsolationLevel.Serializable)
+            throw new InvalidOperationException("Manual request preparation requires a serializable transaction.");
         var time = clock ?? TimeProvider.System;
         await GrantWriteGuard.RequireAssetsAsync(dbContext, subject, WellSitePermissions.ExecutionsRequest,
-            DraftAssets(revision), time, cancellationToken);
+            freshTargets, time, cancellationToken);
         await HoldRevisionDependenciesAsync(revision, cancellationToken);
         await GrantWriteGuard.RequireAssetsAsync(dbContext, subject, WellSitePermissions.ConfiguredLogicRead,
             definition.Revisions.SelectMany(DraftAssets).Distinct().Order().ToArray(), time, cancellationToken);
         await GrantWriteGuard.RequireAssetsAsync(dbContext, subject, WellSitePermissions.ExecutionsRequest,
-            DraftAssets(revision), time, cancellationToken);
-        var commands = ConfiguredExecutionSnapshot.Create(definition, revision, ExecutionTriggerKind.Manual, null);
-        if (commands.Count > 1)
-            throw new WellSiteAutoPilotException("CONFIGURED_LOGIC_MANUAL_RUN_BATCH_UNSUPPORTED", FailureKind.Validation,
-                "Manual run-now is not yet supported for a revision configured as a batch across multiple assets. Use the schedule instead.");
-        return commands[0];
+            freshTargets, time, cancellationToken);
     }
+
     public Task SetRevisionValidatedAuthorizedAsync(ConfiguredLogicRevision reviewedRevision, AccessSubject subject,
         SecurityActorContext actor, CancellationToken cancellationToken = default) =>
         ChangeRevisionAuthorizedAsync(reviewedRevision, null, false, subject, actor, cancellationToken);
