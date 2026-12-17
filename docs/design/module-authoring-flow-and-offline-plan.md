@@ -88,8 +88,10 @@ One branch per feature, each a pull request to `develop`. Lanes run side by side
 2. Two lanes:
    - Page: `chore/authoring-step-editors` (extract shared step editors and outline), `chore/authoring-test-panel` (shared test
      panel, right of the work area on wide screens).
-   - Offline: `feature/module-project-format` (manifest with adapter key and description version), `feature/offline-starter-kit-adapters`
-     (generated adapter stubs).
+   - Offline: `feature/module-project-format` (project file `wsa-project.json` with adapter key and description version, reader
+     and writer shared by download, import and the CLI, `module project validate`), `feature/offline-starter-kit-adapters`
+     (generated adapter stubs). Every adapter starts at description version 1; `feature/adapter-asset-types` adds the check that
+     fails CI when a descriptor's authoring surface changes without raising it.
 3. Provider: `feature/adapter-asset-types` (descriptor declares asset types, readings per type and applicability; several resource
    kinds per adapter), then `chore/retire-adapter-read-table` (replace `AdapterReadRules.Find` and key comparisons), then
    `feature/adapter-test-provider` (made-up adapter run end to end in CI).

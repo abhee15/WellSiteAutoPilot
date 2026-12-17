@@ -4,9 +4,12 @@ using WellSiteAutoPilot.Integration.Contracts.Providers;
 
 namespace WellSiteAutoPilot.Application.Logic;
 
-/// <summary>A provider an author can write a module for: an installed adapter that declares current reads in its descriptor.</summary>
+/// <summary>
+/// A provider an author can write a module for: an installed adapter that declares current reads in its descriptor.
+/// <paramref name="DescriptionVersion"/> is the installed descriptor's <see cref="AdapterDescriptor.DescriptionVersion"/>.
+/// </summary>
 public sealed record GuidedProviderOption(string AdapterKey, string DisplayName, IReadOnlyList<AdapterExternalSource> ExternalSources,
-    AdapterReadRule Rule)
+    AdapterReadRule Rule, int DescriptionVersion)
 {
     public bool CurrentValuesOnly => Rule.CurrentValuesOnly;
 
@@ -24,7 +27,8 @@ public sealed class GuidedProviderCatalogue(IGatewayAdapters adapters)
     public async Task<IReadOnlyList<GuidedProviderOption>> ListAsync(CancellationToken cancellationToken = default) =>
         (await adapters.ListAsync(cancellationToken))
             .Select(adapter => AdapterReadRule.FromDescriptor(adapter) is { } rule
-                ? new GuidedProviderOption(adapter.Key, adapter.DisplayName, adapter.ExternalSources ?? [], rule) : null)
+                ? new GuidedProviderOption(adapter.Key, adapter.DisplayName, adapter.ExternalSources ?? [], rule,
+                    adapter.DescriptionVersion) : null)
             .OfType<GuidedProviderOption>().OrderBy(option => option.DisplayName, StringComparer.OrdinalIgnoreCase).ToArray();
 
     public async Task<GuidedProviderOption?> FindAsync(string? adapterKey, CancellationToken cancellationToken = default) =>

@@ -1,0 +1,290 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+using NJsonSchema;
+using WellSiteAutoPilot.Application.Logic;
+using WellSiteAutoPilot.Application.Logic.Projects;
+using WellSiteAutoPilot.Domain.Logic;
+using WellSiteAutoPilot.Failures;
+using WellSiteAutoPilot.Integration.Contracts.Providers;
+
+namespace WellSiteAutoPilot.ExecutionContractV2Tests;
+
+/// <summary>
+/// The module project format (ADR-013): what the app downloads, the CLI checks and an import reads. Every shipped sample must
+/// survive download and import unchanged and byte for byte; a project is checked as strictly as a saved draft; the adapter
+/// it was written against decides whether an installation can take it back; and the published schema describes exactly what
+/// the writer writes.
+/// </summary>
+internal static class ModuleProjectChecks
+{
+    private static readonly JsonSerializerOptions ManifestJson = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() }
+    };
+
+    private static readonly ModuleProjectAdapter ForeSite =
+        new("foresite", 1, "ForeSite", [new AdapterExternalSource("well-tests", "Well tests")]);
+
+    public static async Task RunAsync()
+    {
+        await SamplesRoundTripAsync();
+        await NormalizesWhatAnEditorChangesAsync();
+        await SourceHintsAsync();
+        await CodeProjectsAsync();
+        await RejectionsAsync();
+        Compatibility();
+        await SchemaDescribesTheWriterAsync();
+        Console.WriteLine("Module project checks passed.");
+    }
+
+    private static async Task SamplesRoundTripAsync()
+    {
+        foreach (var sample in GuidedModuleSamples.List())
+        {
+            var content = await SampleContentAsync(sample);
+            var adapter = ForeSite with { Key = content.Manifest.RequiredAdapterKey! };
+            var written = ModuleProjectFormat.Write(new ModuleProject(adapter, ModuleProjectDefinitionKind.Rules, content, [], []));
+            Expect(written.Select(entry => entry.Path).SequenceEqual(
+                    [ModuleProjectFormat.ProjectFileName, ModuleProjectFormat.ManifestFileName, ModuleProjectFormat.RulesFileName,
+                        ModuleProjectFormat.ScenariosFileName]),
+                $"{sample.Info.Id}: a rules project is the project file, the manifest, the rules and the scenarios, in that order.");
+            Expect(written.All(entry => Encoding.UTF8.GetString(entry.Content.Span) is var text && !text.Contains('\r') && text.EndsWith('\n')),
+                $"{sample.Info.Id}: project files use \"\\n\" and end with one.");
+
+            var read = await ModuleProjectFormat.ReadAsync(written);
+            Expect(read.Definition == ModuleProjectDefinitionKind.Rules && read.Adapter.Key == adapter.Key &&
+                   read.Adapter.DescriptionVersion == adapter.DescriptionVersion && read.Adapter.DisplayName == adapter.DisplayName &&
+                   read.Adapter.ExternalSources.SequenceEqual(adapter.ExternalSources) && read.Ignored.Count == 0 && read.CodeFiles.Count == 0,
+                $"{sample.Info.Id}: the project reads back as the rules project it was written as.");
+            Expect(JsonNode.DeepEquals(Manifest(read.Content.Manifest), Manifest(content.Manifest)),
+                $"{sample.Info.Id}: the manifest reads back unchanged.");
+            Expect(JsonNode.DeepEquals(JsonNode.Parse(read.Content.RulesJson!), JsonNode.Parse(sample.RulesJson)) &&
+                   JsonNode.DeepEquals(JsonNode.Parse(read.Content.ScenariosJson!), JsonNode.Parse(sample.ScenariosJson)),
+                $"{sample.Info.Id}: the rules and scenarios read back unchanged.");
+            Expect(Same(written, ModuleProjectFormat.Write(read)), $"{sample.Info.Id}: writing what was read gives the same bytes.");
+        }
+
+        // A draft that has a manifest and nothing else yet is still a project.
+        var bare = await SampleContentAsync(GuidedModuleSamples.Find("vsd-target-fillage")) with { RulesJson = null, ScenariosJson = null };
+        var files = ModuleProjectFormat.Write(new ModuleProject(ForeSite, ModuleProjectDefinitionKind.Rules, bare, [], []));
+        Expect(files.Count == 2, "A draft without rules writes only the project file and the manifest.");
+        var back = await ModuleProjectFormat.ReadAsync(files);
+        Expect(back.Content.RulesJson is null && back.Content.ScenariosJson is null, "A project without rules reads back without rules.");
+    }
+
+    // Offline authors edit in their own tools: a byte order mark, Windows line endings, indentation and extra files are normal.
+    private static async Task NormalizesWhatAnEditorChangesAsync()
+    {
+        var written = await RulesProjectAsync();
+        var edited = written.Select(entry => entry.Path switch
+            {
+                ModuleProjectFormat.ManifestFileName => entry with { Content = Encoding.UTF8.GetBytes("\uFEFF" + Encoding.UTF8.GetString(entry.Content.Span)) },
+                ModuleProjectFormat.RulesFileName => entry with { Content = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(entry.Content.Span).Replace("\n", "\r\n", StringComparison.Ordinal)) },
+                ModuleProjectFormat.ScenariosFileName => entry with { Content = Encoding.UTF8.GetBytes(JsonNode.Parse(entry.Content.Span)!.ToJsonString()) },
+                _ => entry
+            })
+            .Append(new ModuleProjectEntry("README.md", "# Notes\n"u8.ToArray()))
+            .Append(new ModuleProjectEntry("adapter/foresite_stub.py", "# generated\n"u8.ToArray()))
+            .Append(new ModuleProjectEntry("code/ignored.cs", "// not a code project\n"u8.ToArray()))
+            .ToArray();
+        var read = await ModuleProjectFormat.ReadAsync(edited);
+        Expect(read.Ignored.SequenceEqual(["README.md", "adapter/foresite_stub.py", "code/ignored.cs"]),
+            "Files a project does not use are listed back, sorted, and a rules project does not read code/.");
+        Expect(Same(written, ModuleProjectFormat.Write(read)), "A project edited in another editor writes back in the canonical form.");
+    }
+
+    private static async Task SourceHintsAsync()
+    {
+        var content = await SampleContentAsync(GuidedModuleSamples.Find("vsd-target-fillage"));
+        var input = content.Manifest.DataRequirements.First().Id;
+        var hinted = content with { SourceHints = [new GuidedSourceHint(input, "well-tests")] };
+        var written = ModuleProjectFormat.Write(new ModuleProject(ForeSite, ModuleProjectDefinitionKind.Rules, hinted, [], []));
+        var read = await ModuleProjectFormat.ReadAsync(written);
+        Expect(read.Content.SourceHints is [var hint] && hint == new GuidedSourceHint(input, "well-tests"),
+            "An input read from an external source keeps that source through download and import.");
+
+        var unknown = Edit(written, ModuleProjectFormat.ProjectFileName, project => project["sourceHints"]![0]!["externalSource"] = "scada");
+        await RejectAsync(unknown, "GUIDED_SOURCE_HINT_INVALID", ModuleProjectFormat.ProjectFileName + ": ");
+    }
+
+    private static async Task CodeProjectsAsync()
+    {
+        LogicModuleManifest manifest;
+        await using (var source = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "module-project", "dotnet.manifest.json")))
+            manifest = await LogicModuleManifestReader.ReadAsync(source);
+        ModuleProjectEntry[] code =
+        [
+            new("code/WellInputCheck/EntryPoint.cs", "// entry point\n"u8.ToArray()),
+            new("code/WellInputCheck/WellInputCheck.csproj", "<Project />\n"u8.ToArray())
+        ];
+        var project = new ModuleProject(ForeSite, ModuleProjectDefinitionKind.Code, new GuidedModuleDraftContent(manifest), code, []);
+        var written = ModuleProjectFormat.Write(project);
+        var read = await ModuleProjectFormat.ReadAsync(written.Append(new ModuleProjectEntry("README.md", "# Notes\n"u8.ToArray())).ToArray());
+        Expect(read.Definition == ModuleProjectDefinitionKind.Code && read.CodeFiles.Select(file => file.Path).SequenceEqual(code.Select(file => file.Path)) &&
+               read.Ignored.SequenceEqual(["README.md"]) && read.Content.RulesJson is null,
+            "A code project reads back with its source files under code/.");
+        Expect(Same(written, ModuleProjectFormat.Write(read)), "A code project writes back the same bytes.");
+
+        await RejectAsync(written.Where(entry => !entry.Path.StartsWith(ModuleProjectFormat.CodeFolder, StringComparison.Ordinal)).ToArray(),
+            "MODULE_PROJECT_INVALID");
+        var rulesSample = GuidedModuleSamples.Find("vsd-target-fillage");
+        await RejectAsync(written.Append(new ModuleProjectEntry(ModuleProjectFormat.RulesFileName, Encoding.UTF8.GetBytes(rulesSample.RulesJson))).ToArray(),
+            "MODULE_PROJECT_INVALID");
+        // A contract-only draft manifest has no runnable entry point, so it is not a code module, whichever check says so first.
+        var draft = (await SampleContentAsync(rulesSample)).Manifest;
+        await RejectAsync(Replace(written, ModuleProjectFormat.ManifestFileName, JsonSerializer.SerializeToUtf8Bytes(draft, ManifestJson)),
+            "MODULE_PROJECT_INVALID", ModuleProjectFormat.ManifestFileName, anyCode: true);
+    }
+
+    private static async Task RejectionsAsync()
+    {
+        var project = await RulesProjectAsync();
+        var without = (string path) => project.Where(entry => entry.Path != path).ToArray();
+
+        await RejectAsync(without(ModuleProjectFormat.ProjectFileName), "MODULE_PROJECT_INVALID");
+        await RejectAsync(without(ModuleProjectFormat.ManifestFileName), "MODULE_PROJECT_INVALID");
+        await RejectAsync(project.Append(new ModuleProjectEntry("../outside.json", "{}"u8.ToArray())).ToArray(), "MODULE_PROJECT_INVALID");
+        await RejectAsync(project.Append(new ModuleProjectEntry("adapter\\stub.py", "#"u8.ToArray())).ToArray(), "MODULE_PROJECT_INVALID");
+        await RejectAsync(project.Append(new ModuleProjectEntry("adapter/CON.py", "#"u8.ToArray())).ToArray(), "MODULE_PROJECT_INVALID");
+        await RejectAsync(project.Append(new ModuleProjectEntry("MODULE.RULES.JSON", "{}"u8.ToArray())).ToArray(), "MODULE_PROJECT_INVALID");
+
+        // A newer format is named as such even when it carries fields this version has never heard of.
+        await RejectAsync(Edit(project, ModuleProjectFormat.ProjectFileName, file =>
+        {
+            file["projectFormat"] = 2;
+            file["layout"] = "v2";
+        }), "MODULE_PROJECT_FORMAT_UNSUPPORTED");
+        await RejectAsync(Edit(project, ModuleProjectFormat.ProjectFileName, file => file["notes"] = "x"), "MODULE_PROJECT_INVALID");
+        await RejectAsync(Edit(project, ModuleProjectFormat.ProjectFileName, file => file.Remove("adapter")), "MODULE_PROJECT_INVALID");
+        await RejectAsync(Edit(project, ModuleProjectFormat.ProjectFileName, file => file["adapter"]!["descriptionVersion"] = 0), "MODULE_PROJECT_INVALID");
+        await RejectAsync(Edit(project, ModuleProjectFormat.ProjectFileName, file => file["adapter"]!["key"] = " "), "MODULE_PROJECT_INVALID");
+        await RejectAsync(Edit(project, ModuleProjectFormat.ProjectFileName, file => file["definition"] = "Spreadsheet"), "MODULE_PROJECT_INVALID");
+        await RejectAsync(Edit(project, ModuleProjectFormat.ProjectFileName, file => file["adapter"]!["externalSources"] = new JsonArray(
+            new JsonObject { ["key"] = "a", ["displayName"] = "A" }, new JsonObject { ["key"] = "a", ["displayName"] = "A again" })), "MODULE_PROJECT_INVALID");
+        await RejectAsync(Replace(project, ModuleProjectFormat.ProjectFileName,
+            """{"projectFormat":1,"adapter":{"key":"foresite","descriptionVersion":1,"displayName":"ForeSite","externalSources":[]},"definition":"Rules","definition":"Code"}"""u8.ToArray()),
+            "MODULE_PROJECT_INVALID");
+        await RejectAsync(Replace(project, ModuleProjectFormat.ProjectFileName, "[]"u8.ToArray()), "MODULE_PROJECT_INVALID");
+
+        // The manifest must be written for the project's adapter, and a rules project's manifest must stay a draft contract.
+        await RejectAsync(Edit(project, ModuleProjectFormat.ManifestFileName, manifest => manifest["requiredAdapterKey"] = "cygnet"), "MODULE_PROJECT_INVALID");
+        await RejectAsync(Edit(project, ModuleProjectFormat.ManifestFileName, manifest => manifest["entryPoint"] = "Sample.Entry"),
+            "GUIDED_CONTRACT_INVALID", ModuleProjectFormat.ManifestFileName + ": ");
+        await RejectAsync(Edit(project, ModuleProjectFormat.ManifestFileName, manifest => manifest.Remove("moduleId")),
+            "MODULE_PROJECT_INVALID", ModuleProjectFormat.ManifestFileName);
+
+        await RejectAsync(Replace(project, ModuleProjectFormat.RulesFileName, "{ not json"u8.ToArray()), "MODULE_PROJECT_INVALID", ModuleProjectFormat.RulesFileName);
+        await RejectAsync(Replace(project, ModuleProjectFormat.RulesFileName, new byte[ModuleProjectFormat.MaximumRulesFileBytes + 1]), "MODULE_PROJECT_INVALID");
+        await RejectAsync(Replace(project, ModuleProjectFormat.ScenariosFileName, "{}"u8.ToArray()),
+            "GUIDED_SCENARIOS_INVALID", ModuleProjectFormat.ScenariosFileName + ": ");
+        await RejectAsync(without(ModuleProjectFormat.RulesFileName), "GUIDED_SCENARIOS_INVALID", ModuleProjectFormat.ScenariosFileName + ": ");
+        await RejectAsync(Enumerable.Range(0, ModuleProjectFormat.MaximumEntries).Select(index => new ModuleProjectEntry($"notes/{index}.md", "#"u8.ToArray()))
+            .Concat(project).ToArray(), "MODULE_PROJECT_INVALID");
+    }
+
+    private static void Compatibility()
+    {
+        var rule = new AdapterReadRule("foresite", "Well", new HashSet<string>(StringComparer.Ordinal));
+        GuidedProviderOption[] installed = [new("foresite", "ForeSite", [], rule, DescriptionVersion: 2)];
+
+        Expect(ModuleProjectFormat.RequireInstalled(ForeSite, installed) == installed[0], "An older description imports against a newer adapter.");
+        Expect(ModuleProjectFormat.RequireInstalled(ForeSite with { Key = "ForeSite", DescriptionVersion = 2 }, installed) == installed[0],
+            "The same description imports, and adapter keys compare without letter case as the catalogue does.");
+        Reject(() => ModuleProjectFormat.RequireInstalled(ForeSite with { DescriptionVersion = 3 }, installed), "MODULE_PROJECT_ADAPTER_NEWER");
+        Reject(() => ModuleProjectFormat.RequireInstalled(ForeSite with { Key = "cygnet", DisplayName = "CygNet" }, installed),
+            "MODULE_PROJECT_ADAPTER_NOT_INSTALLED");
+        Expect(new AdapterDescriptor("x", "X", "X", 1, [], []).DescriptionVersion == 1,
+            "An adapter that never set its description version is at version 1.");
+        // The descriptor travels Gateway -> Server as JSON: an older Gateway that sends no version reads as version 1, and a
+        // raised version survives the trip.
+        var wire = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        var older = JsonSerializer.Deserialize<AdapterDescriptor>(
+            """{"key":"old","displayName":"Old","description":"d","settingsVersion":1,"fields":[],"capabilities":[]}""", wire)!;
+        var raised = new AdapterDescriptor("x", "X", "X", 1, [], [], DescriptionVersion: 3);
+        Expect(older.DescriptionVersion == 1 &&
+               JsonSerializer.Deserialize<AdapterDescriptor>(JsonSerializer.Serialize(raised, wire), wire)!.DescriptionVersion == 3,
+            "The description version must survive the Gateway's JSON, and default to 1 when an older Gateway leaves it out.");
+    }
+
+    // The schema is built beside the reader from the same limits; validating a project file that uses every field proves it
+    // lists every field the writer writes, and an unknown field must fail it as it fails the reader.
+    private static async Task SchemaDescribesTheWriterAsync()
+    {
+        var schema = await JsonSchema.FromJsonAsync(ModuleProjectFormat.Schema().ToJsonString());
+        var content = await SampleContentAsync(GuidedModuleSamples.Find("vsd-target-fillage"));
+        content = content with { SourceHints = [new GuidedSourceHint(content.Manifest.DataRequirements.First().Id, "well-tests")] };
+        var file = ModuleProjectFormat.Write(new ModuleProject(ForeSite, ModuleProjectDefinitionKind.Rules, content, [], []))[0];
+        var text = Encoding.UTF8.GetString(file.Content.Span);
+        var errors = schema.Validate(text);
+        Expect(errors.Count == 0, "The written project file must match the published schema: " + string.Join("; ", errors.Select(error => error.Path + " " + error.Kind)));
+
+        var extra = JsonNode.Parse(text)!.AsObject();
+        extra["notes"] = "x";
+        Expect(schema.Validate(extra.ToJsonString()).Count > 0, "The schema must refuse a field the reader refuses.");
+        Expect(ModuleProjectFormat.Schema()["$id"]!.GetValue<string>() == ModuleProjectFormat.SchemaId, "The schema carries its own id.");
+    }
+
+    private static async Task<IReadOnlyList<ModuleProjectEntry>> RulesProjectAsync() =>
+        ModuleProjectFormat.Write(new ModuleProject(ForeSite, ModuleProjectDefinitionKind.Rules,
+            await SampleContentAsync(GuidedModuleSamples.Find("vsd-target-fillage")), [], []));
+
+    private static async Task<GuidedModuleDraftContent> SampleContentAsync(GuidedModuleSample sample)
+    {
+        await using var source = new MemoryStream(Encoding.UTF8.GetBytes(sample.ManifestJson));
+        return new GuidedModuleDraftContent(await LogicModuleManifestReader.ReadDraftAsync(source), RulesJson: sample.RulesJson,
+            ScenariosJson: sample.ScenariosJson);
+    }
+
+    private static JsonNode Manifest(LogicModuleManifest manifest) => JsonSerializer.SerializeToNode(manifest, ManifestJson)!;
+
+    private static bool Same(IReadOnlyList<ModuleProjectEntry> first, IReadOnlyList<ModuleProjectEntry> second) =>
+        first.Count == second.Count && first.Zip(second).All(pair =>
+            pair.First.Path == pair.Second.Path && pair.First.Content.Span.SequenceEqual(pair.Second.Content.Span));
+
+    private static ModuleProjectEntry[] Replace(IReadOnlyList<ModuleProjectEntry> project, string path, byte[] content) =>
+        project.Select(entry => entry.Path == path ? entry with { Content = content } : entry).ToArray();
+
+    private static ModuleProjectEntry[] Edit(IReadOnlyList<ModuleProjectEntry> project, string path, Action<JsonObject> edit)
+    {
+        var node = JsonNode.Parse(project.Single(entry => entry.Path == path).Content.Span)!.AsObject();
+        edit(node);
+        return Replace(project, path, Encoding.UTF8.GetBytes(node.ToJsonString()));
+    }
+
+    private static async Task RejectAsync(IReadOnlyList<ModuleProjectEntry> project, string code, string? detailStart = null, bool anyCode = false)
+    {
+        try
+        {
+            await ModuleProjectFormat.ReadAsync(project);
+        }
+        catch (WellSiteAutoPilotException ex)
+        {
+            Expect(anyCode || ex.Code == code, $"Expected {code}, got {ex.Code}: {ex.SafeDetail}");
+            Expect(detailStart is null || ex.SafeDetail.StartsWith(detailStart, StringComparison.Ordinal),
+                $"Expected the problem to name {detailStart}: {ex.SafeDetail}");
+            return;
+        }
+        throw new InvalidOperationException($"A project that should fail with {code} was read.");
+    }
+
+    private static void Reject(Action action, string code)
+    {
+        try
+        {
+            action();
+        }
+        catch (WellSiteAutoPilotException ex)
+        {
+            Expect(ex.Code == code, $"Expected {code}, got {ex.Code}: {ex.SafeDetail}");
+            return;
+        }
+        throw new InvalidOperationException($"Expected {code}.");
+    }
+
+    private static void Expect(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+}

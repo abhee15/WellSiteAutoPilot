@@ -126,7 +126,8 @@ public static class LogicModulePackageReader
         }
     }
 
-    private static bool IsSafeName(string name)
+    /// <summary>A relative, forward-slash path with no part that Windows or a later extractor could misread. Module projects use it too.</summary>
+    internal static bool IsSafeName(string name)
     {
         if (string.IsNullOrWhiteSpace(name) || name.Contains('\\') || name.EndsWith("//", StringComparison.Ordinal)) return false;
         var segments = name.TrimEnd('/').Split('/');

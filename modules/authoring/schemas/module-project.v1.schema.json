@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:wellsiteautopilot:module-project:v1",
+  "$comment": "Generated from ModuleProjectFormat by RulesContract. Do not edit; run: dotnet run --project tools/WellSiteAutoPilot.Cli -- rules contract write, then npm run generate-rules-contract in src/web.",
+  "title": "Module project",
+  "description": "wsa-project.json, the file that makes a folder a module project. Beside it: module.manifest.json (required), module.rules.json and scenarios.json for a rules project, and source files under code/ for a code project. Other files are not read.",
+  "type": "object",
+  "properties": {
+    "projectFormat": {
+      "type": "integer",
+      "enum": [
+        1
+      ]
+    },
+    "adapter": {
+      "description": "The adapter the module was written against, as its descriptor described it then.",
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "descriptionVersion": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "externalSources": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "displayName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "key",
+              "displayName"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "key",
+        "descriptionVersion",
+        "displayName",
+        "externalSources"
+      ],
+      "additionalProperties": false
+    },
+    "definition": {
+      "enum": [
+        "Rules",
+        "Code"
+      ]
+    },
+    "sourceHints": {
+      "description": "Inputs a rules project reads from one of the adapter's external sources instead of the adapter itself.",
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "properties": {
+          "inputId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "externalSource": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "inputId",
+          "externalSource"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "projectFormat",
+    "adapter",
+    "definition"
+  ],
+  "additionalProperties": false
+}
