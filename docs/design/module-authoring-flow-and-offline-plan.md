@@ -46,8 +46,9 @@ On narrower screens the test panel moves below the step editor.
 - **Tab order:** Workflow, Flow, Editor. **Workflow** keeps its section-by-section editing. **Flow** draws the draft's references
   and opens the selected step's editor below the chart. **Editor** keeps the text view.
 - **Test panel** is shared by all three tabs: test cases and the live well test against an imported asset of the draft's adapter,
-  read-only. On wide screens it is a panel to the right of the work area and stays in view while scrolling; on narrower screens it
-  moves below. The switch is a container query on the work area, like the existing authoring styles.
+  read-only. On wide screens it is a panel to the right of the work area and stays in view while the page body scrolls (sticky,
+  not a scroll area of its own, because the UI conventions forbid a scroller inside a scroller); on narrower screens it moves below.
+  The switch is a container query in `em` on the work area, kept in the authoring stylesheet like the existing authoring styles.
 - **Decisions** appear as lanes. Each lane shows its rules in order and its catch-all; test results show one outcome per decision.
 - **Adding** happens from the outline or a node's menu (Add input, setting, check, calculation, rule, decision), never by drawing
   edges. Edges come only from references.
@@ -112,6 +113,31 @@ One branch per feature, each a pull request to `develop`. Lanes run side by side
 | Rules model (`Logic/Rules`) and generated contract files | Rules v2 branches | Others regenerate, never hand-edit |
 | `AdapterDescriptor`, `AdapterReadRules` | Provider branches | Others read through the descriptor |
 | `modules/authoring` | Offline branches | Page branches do not touch it |
+
+## Repo standards every branch follows
+
+Each branch is checked against the repository's own rules before its pull request leaves draft, and the pull request says how.
+Nothing here is new; it names the rules this work must not drift from.
+
+- **UI conventions** ([ui-conventions.md](ui-conventions.md)): shared components only (`ActionButton`, `FormFields`, `Section`,
+  `Notice`, `HelpText`, `PanelHeader`, `ConfirmPanel`); the three tabs stay `SectionTabs`, with manual activation and Left, Right,
+  Home and End; no page-specific tab or button CSS; tokens and `rem` from `tokens.css`; breakpoints and container widths in `em`;
+  every word through `t()`; one scroll region; selection marked with `aria-pressed`, `aria-current` or `data-selected` so it
+  survives forced colours, and any mark drawn only with colour on the Flow chart gets its own `forced-colors` rule.
+- **Definition of done for a screen** ([control-ui-audit.md](control-ui-audit.md) section 5): specified first, shared parts only,
+  every class has a rule, works at every size and by keyboard, the whole page rendered before and after with screenshots in the
+  pull request, and a structural test. The Flow tab and the moved test panel are new screens and answer every point.
+- **Tab navigation contract** ([tab-navigation-design-system-phase1.md](tab-navigation-design-system-phase1.md)): adding Flow
+  extends the existing `SectionTabs` set and stored mode; it adds no second tab component.
+- **Provider-neutral authoring** ([provider-neutral-authoring-alignment.md](provider-neutral-authoring-alignment.md)) and the
+  quality gates there: no provider name, field or well-only identifier in a reusable module, and another provider must satisfy
+  the same steps through its own adapter without changes to the page.
+- **Engineering conventions** ([engineering-conventions.md](../engineering-conventions.md)) and `CONTRIBUTING.md`: remove code once
+  its replacement is complete, with no parallel legacy path or speculative feature flag; extract components only where the change
+  needs them; generated clients and contract files are regenerated, never hand-edited; provider code stays behind integration
+  contracts; draft pull requests to `develop`, merged only on the owner's word with every check green.
+- **Guards** in `src/web/tests` (consistency, CSS coverage, tokens, help text, field rows) run on every branch; a new rule
+  introduced by this work arrives with its own guard and a negative test.
 
 ## CI guards added along the way
 
