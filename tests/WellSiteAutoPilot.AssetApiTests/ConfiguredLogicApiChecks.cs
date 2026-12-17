@@ -111,7 +111,7 @@ internal static class ConfiguredLogicApiChecks
         {
             using var response = await engineer.PostAsJsonAsync(runPath, new { requestId = requestKey });
             if (response.StatusCode == HttpStatusCode.Conflict) return (Guid?)null;
-            var receipt = await Read(response, HttpStatusCode.OK);
+            var receipt = SingleReceipt(await Read(response, HttpStatusCode.OK));
             return receipt.GetProperty("executionId").GetGuid();
         }));
         var receipts = requests.Where(id => id is not null).Select(id => id!.Value).ToArray();
@@ -130,7 +130,7 @@ internal static class ConfiguredLogicApiChecks
         if (configurationHistory.GetProperty("items").EnumerateArray().Any(run => run.GetProperty("logicInstanceId").GetGuid() != id))
             throw new InvalidOperationException("Configuration-only HTTP history crossed configuration scope.");
 
-        var explicitReplay = await Read(await engineer.PostAsJsonAsync(runPath, new { requestId = requestKey }), HttpStatusCode.OK);
+        var explicitReplay = SingleReceipt(await Read(await engineer.PostAsJsonAsync(runPath, new { requestId = requestKey }), HttpStatusCode.OK));
         if (explicitReplay.GetProperty("executionId").GetGuid() != executionId)
             throw new InvalidOperationException("Fresh explicit replay did not recover the committed request.");
         await Expect(await engineer.PostAsJsonAsync(runPath, new { requestId = Guid.NewGuid() }), HttpStatusCode.Conflict);
@@ -180,6 +180,14 @@ internal static class ConfiguredLogicApiChecks
         Console.WriteLine("Live Configured Logic create/revise/validate/activate/conflict/revocation/audit checks passed.");
     }
 
+    /// <summary>A single-well configuration's run starts exactly one execution; returns its receipt.</summary>
+    private static JsonElement SingleReceipt(JsonElement run)
+    {
+        var receipts = run.GetProperty("receipts");
+        if (receipts.GetArrayLength() != 1)
+            throw new InvalidOperationException("A single-well Shadow run did not return exactly one receipt.");
+        return receipts[0];
+    }
     private static async Task<JsonElement> Read(HttpResponseMessage response, HttpStatusCode status)
     {
         using (response)

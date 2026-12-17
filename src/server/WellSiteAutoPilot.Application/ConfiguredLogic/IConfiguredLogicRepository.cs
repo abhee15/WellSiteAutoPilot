@@ -78,6 +78,22 @@ public interface IConfiguredLogicRepository
         ConfiguredLogicPageCursor? after = null,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The active configurations whose live revision is bound to this View -- shown on the View's edit page so a
+    /// membership change can say which configurations it affects. Visibility follows the same per-user Asset scope
+    /// as <see cref="ListAuthorizedAsync"/>; a configuration whose bound assets the caller cannot see is omitted.
+    /// </summary>
+    Task<IReadOnlyCollection<ConfiguredLogicDefinition>> ListReferencingViewAuthorizedAsync(AccessSubject subject,
+        Guid viewId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The View's current member Asset IDs, read directly (no per-user visibility filtering): a run-time
+    /// caller needs the deployment's true membership, not what one person can see. Used to make a run "follow
+    /// the View" instead of the Asset IDs frozen into the revision at its last save. Throws if the View no
+    /// longer exists.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> GetViewMemberAssetIdsAsync(Guid viewId, CancellationToken cancellationToken = default);
+
     Task SetRevisionValidatedAsync(
         Guid configuredLogicId,
         Guid revisionId,
