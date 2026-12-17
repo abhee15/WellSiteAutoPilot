@@ -2,7 +2,7 @@ import { CircleAlert } from 'lucide-react';
 import { t } from '../localization';
 
 /** The parts of a module an author works through, in the order the outline lists them. */
-export type AuthoringSection = 'inputs' | 'parameters' | 'audits' | 'calculations' | 'rules' | 'state' | 'tests';
+export type AuthoringSection = 'inputs' | 'parameters' | 'audits' | 'calculations' | 'rules' | 'state';
 export const outline: {
   id: AuthoringSection;
   label:
@@ -11,8 +11,7 @@ export const outline: {
     | 'flow.outlineAudits'
     | 'flow.outlineCalculations'
     | 'flow.outlineRules'
-    | 'flow.outlineState'
-    | 'flow.outlineTests';
+    | 'flow.outlineState';
 }[] = [
   { id: 'inputs', label: 'flow.outlineInputs' },
   { id: 'parameters', label: 'flow.outlineParameters' },
@@ -20,7 +19,6 @@ export const outline: {
   { id: 'calculations', label: 'flow.outlineCalculations' },
   { id: 'rules', label: 'flow.outlineRules' },
   { id: 'state', label: 'flow.outlineState' },
-  { id: 'tests', label: 'flow.outlineTests' },
 ];
 
 /**
@@ -57,7 +55,7 @@ export function AuthoringOutline({
                 <span className="visually-hidden">{t('flow.outlineNeedsAttention')}</span>
               </>
             )}
-            {item.id !== 'tests' && <span className="authoring-count">{counts[item.id]}</span>}
+            <span className="authoring-count">{counts[item.id]}</span>
           </span>
         </button>
       ))}

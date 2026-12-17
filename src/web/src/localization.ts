@@ -1833,7 +1833,6 @@ export const englishMessages = {
     'How far one run may move the setpoint from its current value. Pick the number above to use that figure.',
   'flow.cannotOpen': 'This module could not be opened.',
   'flow.opening': 'Opening the module.',
-  'flow.outlineTests': 'Tests',
   'flow.outlineAudits': 'Audits',
   'flow.outlineState': 'Run state and alarms',
   'flow.auditsTitle': 'Audits, checked before the rules',

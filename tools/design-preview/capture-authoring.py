@@ -1,9 +1,10 @@
 """Capture before/after real-browser evidence for module authoring.
 
 Opens the drafts list and the mock's sample draft (tools/design-preview/mock-server.mjs) and screenshots the
-Workflow tab at its inputs, rules and tests parts, at wide, laptop, tablet and phone widths. No provider, server,
-database or authentication secret is used. The base revision may not serve the draft yet, so only the head
-revision is held to the checks: the Workflow outline must show, and the page must never scroll sideways.
+Workflow tab at its inputs and rules parts and the Editor tab, at wide, laptop, tablet and phone widths. No provider,
+server, database or authentication secret is used. The base revision may not serve the draft yet, so only the head
+revision is held to the checks: the Workflow outline must show, the page must never scroll sideways, and the test
+panel must sit to the right of the work area once the workbench is wider than 64em (sticky there) and below it otherwise.
 """
 import json
 import os
@@ -21,13 +22,15 @@ for base in (BEFORE, AFTER):
     assert urlparse(base).hostname in ("127.0.0.1", "localhost"), "Use local mocks only"
 
 DRAFT = "#authoring/draft%3A00000000-0000-4000-8000-000000001200"
-# (state, address, outline part to open or None for the page as it opens)
+# (state, address, what to open: None for the page as it opens, ("outline", part) or ("tab", name))
 STATES = [
     ("drafts", "#authoring", None),
     ("workflow-inputs", DRAFT, None),
-    ("workflow-rules", DRAFT, "Rules"),
-    ("workflow-tests", DRAFT, "Tests"),
+    ("workflow-rules", DRAFT, ("outline", "Rules")),
+    ("editor", DRAFT, ("tab", "Editor")),
 ]
+# Mirrors the container query in src/web/src/views/authoringFlow.css that moves the test panel to the right.
+PANEL_BESIDE_EM = 64
 WIDTHS = [(1920, 1080), (1440, 900), (900, 820), (420, 850)]
 AUDIT = """() => ({
   documentWidth: document.documentElement.scrollWidth,
@@ -35,6 +38,24 @@ AUDIT = """() => ({
   outline: Boolean(document.querySelector('.authoring-outline')),
   selected: document.querySelector('.authoring-outline [aria-pressed="true"]')?.textContent?.trim() ?? null,
   tabs: Array.from(document.querySelectorAll('[role="tab"]')).map(tab => tab.textContent?.trim()),
+  // Where the shared test panel sits against the work area, and how wide the workbench's content box is in its em.
+  panel: (() => {
+    const panel = document.querySelector('.authoring-test-panel');
+    const work = document.querySelector('.authoring-workbench-main, .authoring-code-pane');
+    const bench = document.querySelector('.authoring-workbench');
+    if (!panel || !work || !bench) return null;
+    const p = panel.getBoundingClientRect();
+    const w = work.getBoundingClientRect();
+    const style = getComputedStyle(bench);
+    const inner = bench.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    return {
+      placement: p.left >= w.right - 1 ? 'right' : p.top >= w.bottom - 1 ? 'below' : 'overlapping',
+      position: getComputedStyle(panel).position,
+      width: Math.round(p.width),
+      workWidth: Math.round(w.width),
+      workbenchEm: Math.round(inner / parseFloat(style.fontSize) * 10) / 10,
+    };
+  })(),
   // The outermost elements that reach past the right edge, so a sideways scroll names its cause.
   overflowing: Array.from(document.querySelectorAll('body *'))
     .filter(el => el.getBoundingClientRect().right > innerWidth + 1
@@ -67,9 +88,12 @@ with sync_playwright() as p:
                     if fragment == DRAFT:
                         outline = page.locator(".authoring-outline")
                         outline.wait_for(timeout=15000)
-                        if part:
-                            outline.locator("button", has_text=part).first.click()
-                            page.wait_for_load_state("networkidle")
+                        if part and part[0] == "outline":
+                            outline.locator("button", has_text=part[1]).first.click()
+                        elif part:
+                            page.get_by_role("tab", name=part[1]).click()
+                            page.locator(".authoring-code-pane").wait_for(timeout=15000)
+                        page.wait_for_load_state("networkidle")
                     page.mouse.move(0, 0)
                     page.evaluate("document.fonts.ready")
                     page.wait_for_timeout(400)
@@ -81,8 +105,19 @@ with sync_playwright() as p:
                     if revision == "after" and audit["documentWidth"] > audit["viewportWidth"]:
                         raise AssertionError(f"page scrolls sideways ({audit['documentWidth']} > {audit['viewportWidth']}): "
                                              f"{json.dumps(audit['overflowing'])}")
-                    if revision == "after" and part and not (audit["selected"] or "").startswith(part):
-                        raise AssertionError(f"outline shows {audit['selected']!r}, expected {part!r}")
+                    if revision == "after" and part and part[0] == "outline" and not (audit["selected"] or "").startswith(part[1]):
+                        raise AssertionError(f"outline shows {audit['selected']!r}, expected {part[1]!r}")
+                    if revision == "after" and fragment == DRAFT:
+                        panel = audit["panel"]
+                        if not panel:
+                            raise AssertionError("the test panel or the work area is missing")
+                        beside = panel["workbenchEm"] > PANEL_BESIDE_EM
+                        expected = ("right", "sticky") if beside else ("below", "static")
+                        if (panel["placement"], panel["position"]) != expected:
+                            raise AssertionError(f"test panel is {panel['placement']}/{panel['position']}, expected "
+                                                 f"{expected[0]}/{expected[1]} at {panel['workbenchEm']}em")
+                        print(f"after {width} {state}: test panel {panel['placement']} ({panel['width']}px beside "
+                              f"{panel['workWidth']}px of work, workbench {panel['workbenchEm']}em)")
                 except Exception as exc:
                     message = f"{revision} {width} {state}: {type(exc).__name__}: {exc}"
                     # The base may predate the mock draft; its gaps are evidence, not failures.

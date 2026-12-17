@@ -214,7 +214,6 @@ const edits: [string, () => Promise<void>][] = [
     'a removed test scenario',
     async () => {
       await openAt('#authoring/draft:dg');
-      tab(/^Tests/);
       fireEvent.click(screen.getByRole('button', { name: 'Remove scenario' }));
     },
   ],
@@ -301,7 +300,6 @@ describe('Revert to saved', () => {
 
   it('shows the saved values again on every part of the module', async () => {
     await openAt('#authoring/draft:dg');
-    tab(/^Tests/);
     fireEvent.click(screen.getByRole('button', { name: 'Remove scenario' }));
     tab(/^Inputs/);
     fireEvent.click(screen.getByRole('radio', { name: 'Optional' }));
@@ -310,7 +308,6 @@ describe('Revert to saved', () => {
     await revert();
     expect((screen.getByLabelText('Module name') as HTMLInputElement).value).toBe('Guarded');
     expect((screen.getByRole('radio', { name: 'Required' }) as HTMLInputElement).checked).toBe(true);
-    tab(/^Tests/);
     expect(screen.getByRole('button', { name: 'Remove scenario' })).toBeTruthy();
   });
 
