@@ -286,6 +286,67 @@ assert race_statuses == [200, 409], race_statuses
 race_decision = request("GET", race_review_url, OTHER)
 assert race_decision["status"] in ("Approved", "ChangesRequested"), race_decision
 assert request("GET", queue_url, OTHER) == []
+
+# The author can take a pending revision back before any decision. Withdrawal is owner-only, closes that revision
+# as history, unlocks editing, and needs a newly saved revision to submit again.
+withdraw_manifest = dict(guided_manifest, moduleId="ci.guided-withdraw-" + uuid.uuid4().hex,
+    displayName="Withdrawn guided review")
+withdraw_content = dict(guided_content, manifestJson=json.dumps(withdraw_manifest))
+withdraw_draft = request("POST", "/guided-module-drafts", OPERATOR, withdraw_content)
+withdraw_url = "/guided-module-drafts/" + withdraw_draft["id"]
+withdraw_readings = {"expectedRevision":1,"readings":[62,70,None]}
+withdraw_receipt = request("POST", withdraw_url + "/submit", OPERATOR, withdraw_readings)
+withdraw_review_url = withdraw_url + "/submissions/1"
+assert [(item["draftId"], item["revision"]) for item in request("GET", queue_url, OTHER)] == [(withdraw_draft["id"], 1)]
+request("POST", withdraw_review_url + "/withdraw", GROUP_ONLY, expected=403)
+request("POST", withdraw_review_url + "/withdraw", OTHER, expected=404)
+request("POST", withdraw_url + "/submissions/2/withdraw", OPERATOR, expected=404)
+withdrawn = request("POST", withdraw_review_url + "/withdraw", OPERATOR)
+assert withdrawn["revision"] == 1 and withdrawn["status"] == "Withdrawn", withdrawn
+assert withdrawn["reason"] is None and withdrawn["decidedAtUtc"], withdrawn
+assert request("GET", queue_url, OTHER) == []
+withdrawn_review = request("GET", withdraw_review_url, OTHER)
+assert withdrawn_review["status"] == "Withdrawn" and withdrawn_review["packageSha256"] == withdraw_receipt["packageSha256"]
+assert request("GET", withdraw_url, OPERATOR)["latestReview"]["status"] == "Withdrawn"
+# A closed revision takes no further decision from either side, and cannot be submitted again as it is.
+assert "GUIDED_SUBMISSION_NOT_PENDING" in json.dumps(
+    request("POST", withdraw_review_url + "/withdraw", OPERATOR, expected=409))
+request("POST", withdraw_review_url + "/request-changes", OTHER, {"reason":"Too late"}, expected=409)
+request("POST", withdraw_review_url + "/approve", body={
+    "packageSha256":withdraw_receipt["packageSha256"],"reason":"Withdrawn review must not approve"}, expected=409)
+assert "GUIDED_DRAFT_ALREADY_SUBMITTED" in json.dumps(
+    request("POST", withdraw_url + "/submit", OPERATOR, withdraw_readings, expected=409))
+# Saving unchanged content makes revision 2, which can be submitted and approved; the withdrawn revision stays history.
+assert request("PUT", withdraw_url, OPERATOR, dict(withdraw_content, expectedRevision=1))["revision"] == 2
+withdraw_resubmit = request("POST", withdraw_url + "/submit", OPERATOR, dict(withdraw_readings, expectedRevision=2))
+assert withdraw_resubmit["revision"] == 2, withdraw_resubmit
+withdraw_second_url = withdraw_url + "/submissions/2"
+assert request("GET", withdraw_second_url, OTHER)["status"] == "InReview"
+assert request("POST", withdraw_second_url + "/approve", body={"packageSha256":withdraw_resubmit["packageSha256"],
+    "reason":"Verified resubmission after withdrawal"})["isEnabled"]
+request("POST", withdraw_second_url + "/withdraw", OPERATOR, expected=409)
+assert request("GET", withdraw_review_url, OTHER)["status"] == "Withdrawn"
+assert request("GET", queue_url, OTHER) == []
+
+# Withdrawal and approval compete like the reviewer decisions: exactly one wins.
+withdraw_race_manifest = dict(guided_manifest, moduleId="ci.guided-withdraw-race-" + uuid.uuid4().hex,
+    displayName="Concurrent guided withdrawal")
+withdraw_race_draft = request("POST", "/guided-module-drafts", OPERATOR,
+    dict(guided_content, manifestJson=json.dumps(withdraw_race_manifest)))
+withdraw_race_url = "/guided-module-drafts/" + withdraw_race_draft["id"]
+withdraw_race_receipt = request("POST", withdraw_race_url + "/submit", OPERATOR, withdraw_readings)
+withdraw_race_review_url = withdraw_race_url + "/submissions/1"
+review_barrier = threading.Barrier(2)
+with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+    futures = [
+        pool.submit(competing_review, lambda: request("POST", withdraw_race_review_url + "/approve", body={
+            "packageSha256":withdraw_race_receipt["packageSha256"],"reason":"Concurrent approval"})),
+        pool.submit(competing_review, lambda: request("POST", withdraw_race_review_url + "/withdraw", OPERATOR)),
+    ]
+    withdraw_race_statuses = sorted(future.result() for future in futures)
+assert withdraw_race_statuses == [200, 409], withdraw_race_statuses
+assert request("GET", withdraw_race_review_url, OTHER)["status"] in ("Approved", "Withdrawn")
+assert request("GET", queue_url, OTHER) == []
 retire(other["userId"], review_grant)
 request("GET", queue_url, OTHER, expected=403)
 request("GET", review_url, OTHER, expected=403)

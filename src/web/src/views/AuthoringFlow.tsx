@@ -5,6 +5,7 @@ import {
   createGuidedModuleDraftVersion,
   editGuidedModuleDraft,
   submitGuidedModuleRules,
+  withdrawGuidedModuleSubmission,
   getGuidedModuleDraft,
   getGuidedModuleAuthoringGuidance,
   listGuidedModuleDrafts,
@@ -286,6 +287,7 @@ export function AuthoringFlow({
   // The code editor reads its text once, when it opens; a new key opens it again on what Revert put back.
   const [editorKey, setEditorKey] = useState(0);
   const [confirmingRevert, setConfirmingRevert] = useState(false);
+  const [confirmingWithdraw, setConfirmingWithdraw] = useState(false);
   const keys = useMemo(
     () => contentKeys({ name, manifest, hints, rules, scenarios }),
     [name, manifest, hints, rules, scenarios],
@@ -416,8 +418,13 @@ export function AuthoringFlow({
   const logicIssues = logicProblems(rules, inputNames);
   const inReview = submitted !== null;
   const locked = approved || inReview;
-  const needsRevisionAfterFeedback =
-    draft?.latestReview?.status === 'ChangesRequested' && (draft.revision ?? 0) <= (draft.latestReview.revision ?? 0);
+  // A returned or withdrawn review closes the revision it was for; submitting again always takes a newer revision.
+  const closedReview =
+    draft?.latestReview && (draft.revision ?? 0) <= (draft.latestReview.revision ?? 0) ? draft.latestReview : null;
+  // The reviewer asked for changes, so the author makes one before submitting again.
+  const needsRevisionAfterFeedback = closedReview?.status === 'ChangesRequested';
+  // The author took the revision back themselves, so it may go back unchanged: Submit saves it as a new revision first.
+  const resubmitAfterWithdrawal = closedReview?.status === 'Withdrawn';
   const problemSections: Partial<Record<Section, true>> = {
     ...(!contractIsComplete(manifest) && { inputs: true }),
     ...(hasParameterProblems(rules, inputNames) && { parameters: true }),
@@ -476,6 +483,30 @@ export function AuthoringFlow({
     setDraft(data);
     setSaved(sent);
     setSubmitted(null);
+    return data;
+  }
+
+  // A review decision taken elsewhere (the reviewer approved or returned it) wins over this page's stale view.
+  async function refreshReviewState(id: string) {
+    const { data } = await getGuidedModuleDraft({ path: { id } });
+    if (!data) return;
+    setDraft(data);
+    setSubmitted(data.latestReview?.status === 'InReview' ? (data.latestReview.revision ?? null) : null);
+    if (data.latestReview?.status === 'Approved') setApproved(true);
+  }
+
+  async function withdraw() {
+    setConfirmingWithdraw(false);
+    await run(async () => {
+      if (!draft?.id || submitted === null) return;
+      const { data, error } = await withdrawGuidedModuleSubmission({ path: { id: draft.id, revision: submitted } });
+      if (!data) {
+        await refreshReviewState(draft.id);
+        throw new Error(detailOf(error));
+      }
+      setDraft({ ...draft, latestReview: data });
+      setSubmitted(null);
+    });
   }
 
   async function run(action: () => Promise<void>) {
@@ -653,6 +684,11 @@ export function AuthoringFlow({
             {!approved && submitted !== null && (
               <>
                 <Notice tone="success">{t('flow.submitted', { revision: submitted })}</Notice>
+                <ActionButton
+                  label={t('flow.withdraw')}
+                  disabled={busy || confirmingWithdraw}
+                  onClick={() => setConfirmingWithdraw(true)}
+                />
                 {canReview && draft?.id && (
                   <ActionLink
                     href={hashFor('authoring', `${draft.id}/${submitted}`)}
@@ -674,6 +710,9 @@ export function AuthoringFlow({
                   })}
                 </Notice>
               )}
+            {!approved && !inReview && resubmitAfterWithdrawal && (
+              <Notice tone="info">{t('flow.withdrawn', { revision: closedReview?.revision ?? 0 })}</Notice>
+            )}
             {!approved && !inReview && (
               <>
                 <ActionButton
@@ -683,9 +722,13 @@ export function AuthoringFlow({
                   onClick={() =>
                     void run(async () => {
                       if (!draft?.id || !draft.revision) return;
+                      // A withdrawn revision cannot be submitted twice, so unchanged content goes back as a new one.
+                      const revision = resubmitAfterWithdrawal
+                        ? (await persist({ name, manifest, hints, rules, scenarios })).revision
+                        : draft.revision;
                       const { data, error } = await submitGuidedModuleRules({
                         path: { id: draft.id },
-                        body: { expectedRevision: draft.revision, cases: scenarios },
+                        body: { expectedRevision: revision, cases: scenarios },
                       });
                       if (!data) throw new Error(detailOf(error));
                       setSubmitted(data.revision ?? draft.revision);
@@ -721,6 +764,15 @@ export function AuthoringFlow({
               <FormActions>
                 <ActionButton label={t('flow.revertNo')} onClick={() => setConfirmingRevert(false)} />
                 <ActionButton variant="primary" label={t('flow.revertYes')} onClick={revertToSaved} />
+              </FormActions>
+            </ConfirmPanel>
+          )}
+          {inReview && confirmingWithdraw && (
+            <ConfirmPanel title={t('flow.withdrawTitle', { revision: submitted ?? 0 })} level={3} focusOnOpen>
+              <p className="ui-section-hint">{t('flow.withdrawBody')}</p>
+              <FormActions>
+                <ActionButton label={t('flow.withdrawNo')} onClick={() => setConfirmingWithdraw(false)} />
+                <ActionButton variant="primary" label={t('flow.withdrawYes')} onClick={() => void withdraw()} />
               </FormActions>
             </ConfirmPanel>
           )}
