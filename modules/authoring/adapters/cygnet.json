@@ -1,0 +1,45 @@
+{
+  "adapter": {
+    "key": "cygnet",
+    "descriptionVersion": 1,
+    "displayName": "CygNet",
+    "externalSources": []
+  },
+  "reads": {
+    "resourceKind": "cygnet.facility",
+    "currentQuantities": [
+      "AveragePumpFillage",
+      "CasingPressure",
+      "CurrentSPM",
+      "DailyMaximumLoad",
+      "DailyMinimumLoad",
+      "FlowLinePressure",
+      "MotorAmps",
+      "MotorVolts",
+      "PumpFillage",
+      "RodLoad",
+      "TubingHeadTemperature",
+      "TubingPressure"
+    ],
+    "structuredCurrentReads": [],
+    "historyQuantities": [
+      "AveragePumpFillage",
+      "CasingPressure",
+      "CurrentSPM",
+      "DailyMaximumLoad",
+      "DailyMinimumLoad",
+      "FlowLinePressure",
+      "MotorAmps",
+      "MotorVolts",
+      "PumpFillage",
+      "RodLoad",
+      "TubingHeadTemperature",
+      "TubingPressure"
+    ],
+    "wellTestQuantities": [],
+    "servesDailyQuantities": false,
+    "servesSetpoints": true,
+    "servesAlarmCounts": false,
+    "servesNamedPoints": false
+  }
+}
