@@ -1,0 +1,77 @@
+{
+  "about": "A rules definition that uses every property the published schema (modules/authoring/schemas/rules-definition.v1.schema.json) lists, in the form the server writes it. The server checks it is valid, covers the schema and reads back unchanged (RulesContractChecks); the web app checks its editor model reads and writes it without losing anything (rulesContract.test.ts). Add the new property here when the schema grows.",
+  "inputs": [
+    { "name": "Fill", "unit": "%" },
+    { "name": "Target", "unit": "spm" },
+    { "name": "MinSpm", "unit": "spm" },
+    { "name": "MaxSpm", "unit": "spm" },
+    { "name": "CommOk", "unit": null }
+  ],
+  "definition": {
+    "parameters": [
+      { "id": "Gain", "unit": "spm", "default": 1.5, "minimum": 0, "maximum": 5, "assignable": true },
+      { "id": "Window", "unit": "spm", "default": 2, "minimum": 0, "maximum": 10, "assignable": false },
+      { "id": "Ceiling", "unit": "spm", "default": null, "minimum": null, "maximum": null, "assignable": true, "optional": true },
+      { "id": "Strategy", "unit": null, "default": null, "minimum": null, "maximum": null, "assignable": true, "kind": "enum", "values": ["Hold", "Push"], "defaultValue": "Hold" },
+      { "id": "Enabled", "unit": null, "default": 1, "minimum": null, "maximum": null, "assignable": false, "kind": "bool" }
+    ],
+    "calculations": [
+      { "id": "Gap", "expression": "Target - MinSpm", "unit": "spm" }
+    ],
+    "rules": [
+      {
+        "id": "Retune",
+        "when": "Enabled and Gap > Window",
+        "reason": "Retune speeds around {Target}.",
+        "outcomeCode": "RETUNE",
+        "title": "Retune speeds",
+        "recommend": null,
+        "reasonCode": "RETUNED",
+        "group": {
+          "members": [
+            { "setpoint": "VFDMinSPM", "valueExpression": "Target - 1", "unit": "spm", "currentValue": "MinSpm", "minimum": 2, "maximum": 12, "maximumChange": null, "minimumFrom": null, "maximumFrom": null, "maximumChangeFrom": null, "command": null, "deadband": null, "increment": null },
+            { "setpoint": "VFDMaxSPM", "valueExpression": "Target + Gain", "unit": "spm", "currentValue": "MaxSpm", "minimum": 2, "maximum": 12, "maximumChange": null, "minimumFrom": null, "maximumFrom": null, "maximumChangeFrom": null, "command": null, "deadband": null, "increment": null }
+          ],
+          "invariants": [
+            { "id": "MinWindow", "expression": "VFDMaxSPM - VFDMinSPM >= Window", "reason": "Max {VFDMaxSPM} minus min {VFDMinSPM} must be at least {Window}.", "outcomeCode": "HOLD_SPEED_WINDOW", "reasonCode": "WINDOW_TOO_NARROW" }
+          ]
+        }
+      },
+      {
+        "id": "Raise",
+        "when": "Fill > 90 and Strategy == \"Push\"",
+        "reason": "Fill is {Fill}, so raise the speed.",
+        "outcomeCode": "CHANGE_SETPOINT",
+        "title": null,
+        "recommend": { "setpoint": "VFDMaxSPM", "valueExpression": "MaxSpm + 1", "unit": "spm", "currentValue": "MaxSpm", "minimum": 1, "maximum": 12, "maximumChange": 2, "minimumFrom": "Window", "maximumFrom": "Ceiling", "maximumChangeFrom": "Gain", "command": "SetMaxSpeed", "deadband": 0.1, "increment": 0.5 },
+        "alarm": { "id": "high-fill", "action": "set" },
+        "set": { "LastFill": "Fill", "Raised": "true" },
+        "oncePer": "day"
+      },
+      {
+        "id": "Otherwise",
+        "when": "true",
+        "reason": "No earlier rule matched; nothing changes.",
+        "outcomeCode": "NO_CHANGE",
+        "title": null,
+        "recommend": null
+      }
+    ],
+    "constraints": ["Window <= 10"],
+    "audits": [
+      {
+        "id": "Comms",
+        "elements": ["CommOk"],
+        "expected": "1",
+        "onFail": { "outcomeCode": "HOLD_COMMS", "reasonCode": "COMMS_DOWN", "reason": "Communication is down.", "alarm": { "id": "comms", "action": "set" } },
+        "mode": "all"
+      }
+    ],
+    "auditMode": "all",
+    "state": [
+      { "name": "LastFill", "kind": "number" },
+      { "name": "Raised", "kind": "bool" }
+    ],
+    "clearAlarms": ["stale-data"]
+  }
+}

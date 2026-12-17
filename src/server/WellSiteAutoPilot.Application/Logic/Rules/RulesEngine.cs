@@ -193,7 +193,7 @@ public static class RulesEngine
                 issues.Add(new("RULES_REASON_CODE_INVALID", path + ".reasonCode", "The reason code is upper case letters, digits and underscores."));
             if (!IsOutcomeCode(rule.OutcomeCode))
                 issues.Add(new("RULES_OUTCOME_INVALID", path + ".outcomeCode", "The outcome code is upper case letters, digits and underscores."));
-            if (rule.Title is { Length: > 160 })
+            if (rule.Title is { Length: > RulesSyntax.MaximumTitleLength })
                 issues.Add(new("RULES_TITLE_TOO_LONG", path + ".title", "The title is too long."));
             if (rule.Recommend is { } recommend) ValidateRecommendation(recommend, scope, path + ".recommend", issues);
             if (rule.Group is { } group)
@@ -375,8 +375,8 @@ public static class RulesEngine
 
     private static void ValidateEnumSetting(RulesParameter p, string path, List<RulesIssue> issues)
     {
-        if (p.Values is not { Count: > 0 and <= 32 } values ||
-            values.Any(value => string.IsNullOrWhiteSpace(value) || value.Length > 64) ||
+        if (p.Values is not { Count: > 0 and <= RulesSyntax.MaximumEnumValues } values ||
+            values.Any(value => string.IsNullOrWhiteSpace(value) || value.Length > RulesSyntax.MaximumEnumValueLength) ||
             values.Distinct(StringComparer.Ordinal).Count() != values.Count)
         {
             issues.Add(new("RULES_ENUM_VALUES_INVALID", path + ".values", "An enum setting lists 1 to 32 different values of up to 64 characters."));
@@ -514,11 +514,11 @@ public static class RulesEngine
         string path, List<RulesIssue> issues)
     {
         var kinds = scope.Kinds;
-        if (string.IsNullOrWhiteSpace(recommend.Setpoint) || recommend.Setpoint.Length > 128)
+        if (string.IsNullOrWhiteSpace(recommend.Setpoint) || recommend.Setpoint.Length > RulesSyntax.MaximumSetpointLength)
             issues.Add(new("RULES_SETPOINT_REQUIRED", path + ".setpoint", "Name the setpoint to change."));
         if (!string.IsNullOrWhiteSpace(recommend.Command))
         {
-            if (!IsIdentifier(recommend.Command.Trim()) || recommend.Command.Trim().Length > 64)
+            if (!IsIdentifier(recommend.Command.Trim()) || recommend.Command.Trim().Length > RulesSyntax.MaximumIdentifierLength)
                 issues.Add(new("RULES_COMMAND_INVALID", path + ".command", "A command is letters, digits and underscores, up to 64 characters."));
         }
 
@@ -954,7 +954,7 @@ public static class RulesEngine
     {
         if (!IsIdentifier(id) || kinds.ContainsKey(id) ||
             RuleEvaluator.FunctionNames.Contains(id, StringComparer.OrdinalIgnoreCase) ||
-            id.ToLowerInvariant() is "true" or "false" or "and" or "or" or "not")
+            RulesSyntax.IsKeyword(id))
         {
             issues.Add(new("RULES_ID_INVALID", path,
                 "A name is letters, digits and underscores, starts with a letter, and is used once."));
@@ -965,15 +965,9 @@ public static class RulesEngine
         return true;
     }
 
-    private static bool IsIdentifier(string? value) =>
-        value is { Length: > 0 and <= 64 } && char.IsAsciiLetter(value[0]) &&
-        value.All(c => char.IsAsciiLetterOrDigit(c) || c == '_');
+    private static bool IsIdentifier(string? value) => RulesSyntax.IsIdentifier(value);
 
-    private static bool IsAlarmId(string? value) =>
-        value is { Length: > 0 and <= 64 } && value.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-');
+    private static bool IsAlarmId(string? value) => RulesSyntax.IsAlarmId(value);
 
-    private static bool IsOutcomeCode(string? value) =>
-        value is { Length: > 0 and <= 128 } && value != RulesDefinition.NoMatchOutcome &&
-        char.IsAsciiLetterUpper(value[0]) &&
-        value.All(c => char.IsAsciiLetterUpper(c) || char.IsAsciiDigit(c) || c == '_');
+    private static bool IsOutcomeCode(string? value) => RulesSyntax.IsOutcomeCode(value);
 }
