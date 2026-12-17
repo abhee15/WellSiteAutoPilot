@@ -135,6 +135,9 @@ export const englishMessages = {
   'assignment.optionalNotReported': '{asset} doesn’t report {input}, so runs there will go ahead without it.',
   'assignment.optionalNotReportedMore':
     '{count} more optional {count|input isn’t|inputs aren’t} reported on the selected wells and will be left out there.',
+  'assignment.mappingErrorSource':
+    'A selected well has no enabled source connection, or its connection does not match this module’s adapter.',
+  'assignment.emptyViewError': 'The selected view has no wells. Add wells to the view, or choose a different view.',
   'assignment.resolving': 'Checking data sources…',
   'assignment.dataSources': 'Data sources (read-only)',
   'assignment.derived': 'Input mappings are derived from the selected wells and checked again when you save.',
@@ -233,6 +236,9 @@ export const englishMessages = {
   'assetDetail.id': 'Asset ID',
   'assetDetail.logicAndRuns': 'Logic and recent runs',
   'assetDetail.viewSchedule': 'View configuration · schedule shared across its members',
+  'logicDetail.fanOutSummary': '{count} {count|well|wells}: {healthy} healthy, {failed} failed, {pending} pending',
+  'logicDetail.fanOutAdded': '{count} {count|well|wells} added to the view since the last run',
+  'logicDetail.fanOutRemoved': '{count} {count|well|wells} removed from the view since the last run',
   'assetDetail.runAt': '{time} · {status} · Run {id}',
   'assetDetail.latestRuns': 'Latest 2 runs',
   'assetDetail.history': 'View history',
@@ -391,6 +397,8 @@ export const englishMessages = {
   'shadow.uncertain':
     'The request outcome could not be verified. Keep this key and recover the same request; do not start a second run.',
   'shadow.newRun': 'Prepare another shadow run',
+  'shadow.fanOutStarted':
+    'Started {count} {count|run|runs}, one for each well in the view. Run history shows every well’s result.',
   'shadow.observations': 'Inputs this run read',
   'shadow.source': 'Source',
   'setup.heading': 'Configure logic',
@@ -892,10 +900,13 @@ export const englishMessages = {
   'assetTree.below': 'below',
   'setup.targetView': 'Target view',
   'setup.viewCompatibility':
-    'Views must match the module adapter and target count. A single-well module requires a one-well view.',
+    'Views must match the module adapter. A single-well module runs once for each well in the view you choose.',
+  'setup.assetRoleFanOutHint': 'Assigning a view to this role runs the module once for each well in the view.',
   'setup.individualAssets': 'Choose individual assets',
   'setup.viewSnapshot':
-    'View revision {revision} · {count} selected wells. Later view edits do not change these targets.',
+    'View revision {revision} · {count} selected wells. Runs follow the view. Save again to include new wells.',
+  'setup.viewFanOutCapWarning':
+    'This view has {count} {count|well|wells}, above the {cap}-well review limit. Check the scope before saving.',
   'setup.refreshView': 'Review latest view selection',
   'setup.viewUnavailable': 'The complete view selection could not be loaded. Review it again before saving.',
   'setup.viewTargets': 'Targets come from the complete saved view. Choose individual assets to change them manually.',
@@ -908,6 +919,8 @@ export const englishMessages = {
   'assetViews.editTitle': 'Edit view',
   'assetViews.intro':
     'Select wells from one connection and save the selection for logic assignment. Everyone who can view that connection can see this view.',
+  'assetViews.affectedConfigurations':
+    'Used by {count} active {count|configuration|configurations}. Adding or removing wells changes what they run against:',
   'assetViews.name': 'View name',
   'assetViews.unavailableWell': 'Inactive or ineligible: remove before saving',
   'assetViews.errReferenced': 'This view is used by a logic configuration and cannot be deleted.',

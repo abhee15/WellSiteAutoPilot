@@ -16,7 +16,8 @@ public sealed record ConfiguredLogicDataBindingRequest(
 
 public sealed record ResolveConfiguredLogicInputsRequest(
     string ModuleManifestJson,
-    IReadOnlyCollection<ConfiguredLogicAssetBindingRequest> AssetBindings);
+    IReadOnlyCollection<ConfiguredLogicAssetBindingRequest> AssetBindings,
+    ConfiguredLogicViewRequest? View = null);
 
 public sealed record ConfiguredLogicScheduleRequest(
     bool Enabled,
@@ -129,12 +130,30 @@ public sealed record ConfiguredLogicResponse(
     public bool BelowMinimum { get; init; }
 }
 
+/// <summary>One active configuration a View membership change would affect, for the View's edit page.</summary>
+public sealed record AffectedConfiguredLogicResponse(Guid Id, string Name, string Role);
+
 public sealed record ConfiguredLogicViewRequest(Guid ViewId, int ExpectedRevision, string Role);
 public sealed record ConfiguredLogicViewResponse(Guid ViewId, int Revision, Guid ConnectionId, string Role);
 
 /// <summary>Live operational observations, separate from the immutable revision being reviewed.</summary>
 public sealed record ConfiguredLogicActivityResponse(Guid? ActiveRevisionId, DateTimeOffset ObservedAtUtc,
-    DateTimeOffset? NextScheduledAtUtc, ExecutionResponse[] RecentRuns);
+    DateTimeOffset? NextScheduledAtUtc, ExecutionResponse[] RecentRuns, ConfiguredLogicFanOutSummaryResponse? FanOut = null);
+
+/// <summary>
+/// A configuration's current coverage, shown as "N wells: X healthy, Y failed": the active revision's live
+/// targets (the View's current members when View-bound, otherwise its fixed asset bindings) and each target's
+/// most recent run outcome. Only present once the configuration covers more than one well -- a single-asset
+/// configuration's status is already visible from its one run. PendingCount also covers a well the caller
+/// cannot see: its latest outcome is never revealed, only that it has not yet shown a healthy or failed run.
+/// AddedSinceLastRunAssetIds/RemovedSinceLastRunAssetIds compare the View's current membership against the
+/// wells actually covered by the most recent run batch (only set when the active revision is View-bound and
+/// at least one run has happened); both are empty when nothing has changed or there is no prior run to diff.
+/// Both lists only name wells the caller may read; a well the caller cannot see is counted, never named.
+/// </summary>
+public sealed record ConfiguredLogicFanOutSummaryResponse(
+    int MemberCount, int HealthyCount, int FailedCount, int PendingCount,
+    IReadOnlyList<Guid>? AddedSinceLastRunAssetIds = null, IReadOnlyList<Guid>? RemovedSinceLastRunAssetIds = null);
 
 /// <summary>Pause or resume the live schedule. The reviewed version is sent in If-Match.</summary>
 public sealed record ChangeConfiguredLogicScheduleStateRequest(string? Reason);

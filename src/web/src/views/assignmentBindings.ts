@@ -5,6 +5,8 @@ export type AssignmentBinding = {
   providerAssetExternalId: string; providerMappingJson: string;
 };
 
+export type AssignmentViewReference = { viewId: string; expectedRevision: number; role: string };
+
 /**
  * How one declared input stands on one selected well. NotReported: the provider never reports it there, and the run
  * will go ahead without it because the input is optional. Unsupported: the run could not read it, so the assignment
@@ -41,10 +43,12 @@ function isInputCheck(item: unknown): item is AssignmentInputCheck {
 /**
  * The server resolves imported identities and checks every declared input against each selected well in the caller's
  * asset scope. It reports each input's readiness rather than failing on the first problem, so the form can name the
- * input and well concerned; any shape it does not recognise is refused rather than guessed at.
+ * input and well concerned; any shape it does not recognise is refused rather than guessed at. When the targets come
+ * from a View, the View is sent too, so a one-well module is checked per well rather than against the member count.
  */
 export async function resolveAssignmentBindings(
   moduleManifestJson: string, targets: Record<string, string[]>, signal: AbortSignal,
+  view?: AssignmentViewReference | null,
 ): Promise<AssignmentResolution> {
   const assetBindings = Object.entries(targets).flatMap(([role, ids]) =>
     ids.map(assetId => ({ role, assetId, parameterOverridesJson: '{}' })));
@@ -52,7 +56,7 @@ export async function resolveAssignmentBindings(
   const response = await fetch('/api/v1/configured-logic/resolve-inputs', {
     method: 'POST', credentials: 'same-origin', cache: 'no-store', signal,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ moduleManifestJson, assetBindings }),
+    body: JSON.stringify(view ? { moduleManifestJson, assetBindings, view } : { moduleManifestJson, assetBindings }),
   });
   const payload = await setupResponse(response, 200, false) as Record<string, unknown> | null;
   const dataBindings = payload?.dataBindings;

@@ -136,4 +136,7 @@ it('starts from a view and resolves every input as one batch without editable bi
   expect(body.assetBindings.map((binding: { assetId: string }) => binding.assetId)).toEqual([wellId, secondId]);
   expect(body.dataBindings).toHaveLength(2);
   expect(body.dataBindings.map((binding: { providerAssetExternalId: string }) => binding.providerAssetExternalId)).toEqual(['101', '102']);
+  // The input check carries the View too, so the server checks a one-well module per well, not per View.
+  const resolve = requests.find(item => item.url === '/api/v1/configured-logic/resolve-inputs');
+  expect(JSON.parse(String(resolve?.init?.body)).view).toEqual({ viewId, expectedRevision: 2, role: 'well' });
 });

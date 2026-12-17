@@ -160,11 +160,16 @@ internal static class AssetViewChecks
                 await modules.RegisterAsync(new RegisterLogicModuleCommand(wrongAdapter, new string('b', 64), LogicModuleTrustStatus.TrustedPublisher));
                 await RejectAsync(() => service.CreateAuthorizedAsync(command with { Name = "Wrong adapter", ModuleManifestJson = wrongAdapter,
                     View = command.View! with { ExpectedRevision = 3 } }, subject, actor), "CONFIGURED_LOGIC_VIEW_INCOMPATIBLE");
+                // A module that needs exactly one well still fans out over a View: the per-well cardinality check
+                // does not apply to the View's member count, since each member becomes its own independent run.
                 var single = manifest.Replace(moduleId, moduleId + "-single", StringComparison.Ordinal)
                     .Replace("\"maximumCount\":10000", "\"maximumCount\":1", StringComparison.Ordinal);
                 await modules.RegisterAsync(new RegisterLogicModuleCommand(single, new string('c', 64), LogicModuleTrustStatus.TrustedPublisher));
-                await RejectAsync(() => service.CreateAuthorizedAsync(command with { Name = "Single-well mismatch", ModuleManifestJson = single,
-                    View = command.View! with { ExpectedRevision = 3 } }, subject, actor), "CONFIGURED_LOGIC_ASSET_CARDINALITY_INVALID");
+                var singleWellFanout = await service.CreateAuthorizedAsync(command with { Name = "Single-well fanout", ModuleManifestJson = single,
+                    View = command.View! with { ExpectedRevision = 3 } }, subject, actor);
+                extraConfigurations.Add(singleWellFanout.Id);
+                if (singleWellFanout.Revisions.Single().AssetBindings.Count != 10_000)
+                    throw new InvalidOperationException("A one-well module bound to a View must follow every current member, not a single asset.");
                 // Adapter routing and stored source identity are authoritative for View data inputs.
                 var sourceView = await UseAsync(repo => repo.CreateAsync(subject, actor, connectionId, "Source identity fixture", [originalIds[0]]));
                 db.SourceBindings.Add(new SourceBindingEntity { Id = Guid.NewGuid(), ConnectionId = connectionId, AssetId = originalIds[0],
@@ -241,6 +246,28 @@ internal static class AssetViewChecks
                 var run = await service.PrepareManualShadowAsync(configured.Id, active.Id);
                 if (run.Assets.Count != 9_999 || active.View?.Revision != 2)
                     throw new InvalidOperationException("Lifecycle or execution preparation silently refreshed View membership.");
+                // Manual runs of a one-well module over a two-well View fan out to one execution per well. The input
+                // check accepts the View's members only when it is told about the View.
+                var pairIds = originalIds.Take(2).ToArray();
+                var pairView = await UseAsync(repo => repo.CreateAsync(subject, actor, connectionId, "Fan-out pair", pairIds));
+                var pairTargets = pairIds.Select(id => new ConfiguredLogicAssetBindingCommand("well", id, "{}")).ToArray();
+                var pairBinding = new ConfiguredLogicViewBindingCommand(pairView.Id, pairView.Revision, "well");
+                await RejectAsync(() => service.ResolveInputsAuthorizedAsync(single, pairTargets, subject), "CONFIGURED_LOGIC_ASSET_CARDINALITY_INVALID");
+                var pairResolution = await service.ResolveInputsAuthorizedAsync(single, pairTargets, subject, pairBinding);
+                if (pairResolution.DataBindings.Count != 0 || pairResolution.Inputs.Count != 0)
+                    throw new InvalidOperationException("A module without data requirements resolved inputs.");
+                // Each fanned-out run carries one well, so the module's other roles can't hold wells alongside the View.
+                await RejectAsync(() => service.CreateAuthorizedAsync(new CreateConfiguredLogicCommand("Shared reference", single, "{}",
+                    [new ConfiguredLogicAssetBindingCommand("reference", originalIds[2], "{}")], [], null, pairBinding), subject, actor),
+                    "CONFIGURED_LOGIC_VIEW_FANOUT_ROLE_CONFLICT");
+                var fanOut = await service.CreateAuthorizedAsync(new CreateConfiguredLogicCommand("Manual fan-out", single, "{}", [], [], null,
+                    pairBinding), subject, actor);
+                extraConfigurations.Add(fanOut.Id);
+                var fanOutRevision = fanOut.Revisions.Single().Id;
+                await service.ValidateRevisionAuthorizedAsync(fanOut.Id, fanOutRevision, subject, actor);
+                await service.ActivateRevisionAuthorizedAsync(fanOut.Id, fanOutRevision, "none", subject, actor);
+                await ViewFanOutManualRequestChecks.RunAsync(options, service, roleId, fanOut.Id, fanOutRevision, pairIds, subject, actor,
+                    moduleId + "-single");
                 return changed.Revision;
             }
             finally
