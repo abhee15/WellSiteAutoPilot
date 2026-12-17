@@ -2,6 +2,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import {
   deleteGuidedModuleDraft,
+  downloadGuidedModuleProject,
+  importGuidedModuleProject,
   listGuidedModuleDrafts,
   listGuidedModuleProviders,
   listGuidedModuleSamples,
@@ -10,10 +12,13 @@ import {
 } from '../../src/api/generated/v1/sdk.gen';
 import { AuthoringModules } from '../../src/views/AuthoringModules';
 import { AuthoringStarterKits } from '../../src/views/AuthoringSamples';
+import { projectFileName } from '../../src/views/moduleProjectTransfer';
 import { moduleStage } from '../../src/views/moduleStage';
 
 vi.mock('../../src/api/generated/v1/sdk.gen', () => ({
   deleteGuidedModuleDraft: vi.fn(),
+  downloadGuidedModuleProject: vi.fn(),
+  importGuidedModuleProject: vi.fn(),
   listGuidedModuleDrafts: vi.fn(),
   listGuidedModuleProviders: vi.fn(),
   listGuidedModuleSamples: vi.fn(),
@@ -219,4 +224,136 @@ test('reads every page so the counts cover all modules, and retries a failed loa
   fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
   expect(await screen.findByRole('tab', { name: 'All (26)' })).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Module 25' })).toBeTruthy();
+});
+
+const inReview = draft('d2', 'Choke step-down', 'simulator', {
+  submitted: true,
+  latestReview: { revision: 1, status: 'InReview', submittedAtUtc: '2026-11-26T12:00:00Z' },
+});
+const approved = draft('d3', 'Max-rate cap', 'foresite', {
+  submitted: true,
+  latestReview: { revision: 1, status: 'Approved', submittedAtUtc: '2026-11-26T12:00:00Z' },
+});
+
+test('a draft in progress or in review downloads as a project file, and an approved module does not', async () => {
+  vi.mocked(listGuidedModuleDrafts).mockResolvedValue({
+    data: [draft('d1', 'SPM optimizer', 'foresite'), inReview, approved],
+  } as never);
+  const created = vi.fn(() => 'blob:project');
+  const revoked = vi.fn();
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: created, revokeObjectURL: revoked }));
+  const clicked = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+  const archive = new Blob(['PK'], { type: 'application/zip' });
+  vi.mocked(downloadGuidedModuleProject)
+    .mockResolvedValueOnce({
+      data: archive,
+      response: new Response(null, {
+        status: 200,
+        headers: {
+          'content-disposition': "attachment; filename=authoring.d1-1.0.0.zip; filename*=UTF-8''authoring.d1-1.0.0.zip",
+        },
+      }),
+    } as never)
+    .mockResolvedValueOnce({ error: { status: 404 }, response: new Response(null, { status: 404 }) } as never);
+  render(<AuthoringModules />);
+  await screen.findByRole('link', { name: 'SPM optimizer' });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Download SPM optimizer as a project' }));
+  await waitFor(() => expect(clicked).toHaveBeenCalledTimes(1));
+  expect(downloadGuidedModuleProject).toHaveBeenCalledWith(
+    expect.objectContaining({ path: { id: 'd1' }, credentials: 'same-origin', parseAs: 'blob' }),
+  );
+  expect(created).toHaveBeenCalledWith(archive);
+  expect((clicked.mock.contexts[0] as HTMLAnchorElement).download).toBe('authoring.d1-1.0.0.zip');
+  expect(screen.queryByRole('alert')).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Download Choke step-down as a project' }));
+  expect(
+    await screen.findByText('Choke step-down could not be downloaded. Reload the list and try again.'),
+  ).toBeTruthy();
+  expect(clicked).toHaveBeenCalledTimes(1);
+
+  fireEvent.click(screen.getByRole('tab', { name: 'Approved (1)' }));
+  expect(screen.getByRole('link', { name: 'Max-rate cap' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Download Max-rate cap as a project' })).toBeNull();
+  clicked.mockRestore();
+  vi.unstubAllGlobals();
+});
+
+test('an imported project becomes a new draft, with what the provider cannot read and the files left out', async () => {
+  vi.mocked(listGuidedModuleDrafts).mockResolvedValue({ data: [draft('d1', 'SPM optimizer', 'foresite')] } as never);
+  vi.mocked(importGuidedModuleProject).mockResolvedValue({
+    data: {
+      draftId: '00000000-0000-4000-8000-000000000009',
+      revision: 1,
+      displayName: 'Offline fillage',
+      ignoredFiles: ['README.md'],
+      unservedInputs: [
+        {
+          inputId: 'in-gas',
+          quantity: 'GasRate',
+          reason: 'GUIDED_LIVE_QUANTITY_UNREGISTERED',
+          explanation: 'ForeSite has no reading for it.',
+        },
+      ],
+    },
+    response: new Response(null, { status: 201 }),
+  } as never);
+  render(<AuthoringModules />);
+  await screen.findByRole('link', { name: 'SPM optimizer' });
+  const loads = vi.mocked(listGuidedModuleDrafts).mock.calls.length;
+
+  fireEvent.click(screen.getByRole('button', { name: 'Import project' }));
+  const file = new File(['PK'], 'offline.zip', { type: 'application/zip' });
+  fireEvent.change(screen.getByLabelText('Module project (.zip)'), { target: { files: [file] } });
+  fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+
+  expect(await screen.findByText('Imported Offline fillage as a new draft.')).toBeTruthy();
+  expect(importGuidedModuleProject).toHaveBeenCalledWith(
+    expect.objectContaining({ body: file, credentials: 'same-origin' }),
+  );
+  expect(screen.getByRole('link', { name: 'Open Offline fillage' }).getAttribute('href')).toBe(
+    '#authoring/draft%3A00000000-0000-4000-8000-000000000009',
+  );
+  expect(screen.getByText('in-gas: ForeSite has no reading for it.')).toBeTruthy();
+  expect(screen.getByText('These files were not read: README.md.')).toBeTruthy();
+  expect(screen.queryByLabelText('Module project (.zip)')).toBeNull();
+  // The list is read again so the new draft shows at its stage with the others.
+  await waitFor(() => expect(vi.mocked(listGuidedModuleDrafts).mock.calls.length).toBeGreaterThan(loads));
+});
+
+test('a refused import says why in the server words, and an oversized project is never sent', async () => {
+  vi.mocked(listGuidedModuleDrafts).mockResolvedValue({ data: [draft('d1', 'SPM optimizer', 'foresite')] } as never);
+  vi.mocked(importGuidedModuleProject).mockResolvedValue({
+    error: { code: 'MODULE_PROJECT_CODE_NOT_IMPORTABLE', detail: 'This is a code project.' },
+    response: new Response(null, { status: 400 }),
+  } as never);
+  render(<AuthoringModules />);
+  await screen.findByRole('link', { name: 'SPM optimizer' });
+  fireEvent.click(screen.getByRole('button', { name: 'Import project' }));
+
+  const large = new File(['PK'], 'large.zip');
+  Object.defineProperty(large, 'size', { value: 16 * 1024 * 1024 + 1 });
+  fireEvent.change(screen.getByLabelText('Module project (.zip)'), { target: { files: [large] } });
+  expect(screen.getByRole('alert').textContent).toContain('16 MiB');
+  expect((screen.getByRole('button', { name: 'Import' }) as HTMLButtonElement).disabled).toBe(true);
+
+  fireEvent.change(screen.getByLabelText('Module project (.zip)'), {
+    target: { files: [new File(['PK'], 'code.zip')] },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+  expect(await screen.findByText('This is a code project.')).toBeTruthy();
+  expect(importGuidedModuleProject).toHaveBeenCalledTimes(1);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(screen.queryByLabelText('Module project (.zip)')).toBeNull();
+});
+
+test('a download keeps the server name only when it is a plain .zip name', () => {
+  expect(projectFileName("attachment; filename=lm.check-1.0.0.zip; filename*=UTF-8''lm.check-1.0.0.zip", 'x.zip')).toBe(
+    'lm.check-1.0.0.zip',
+  );
+  expect(projectFileName('attachment; filename="../../evil.zip"', 'x.zip')).toBe('evil.zip');
+  expect(projectFileName(null, 'module-project.zip')).toBe('module-project.zip');
+  expect(projectFileName('attachment; filename=notes.txt', 'module-project.zip')).toBe('module-project.zip');
 });

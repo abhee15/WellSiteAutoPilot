@@ -24,6 +24,8 @@ EXPECTED_ENDPOINTS: dict[tuple[str, str], tuple[str, str | None]] = {
     ("GET", "/guided-module-drafts/{id:guid}"): ("GetGuidedModuleDraft", "GuidedDraftManage"),
     ("PUT", "/guided-module-drafts/{id:guid}"): ("EditGuidedModuleDraft", "GuidedDraftManage"),
     ("DELETE", "/guided-module-drafts/{id:guid}"): ("DeleteGuidedModuleDraft", "GuidedDraftManage"),
+    ("GET", "/guided-module-drafts/{id:guid}/project"): ("DownloadGuidedModuleProject", "GuidedDraftManage"),
+    ("POST", "/guided-module-drafts/import"): ("ImportGuidedModuleProject", "GuidedDraftManage"),
     ("GET", "/guided-module-submissions"): ("ListPendingGuidedModuleSubmissions", "GuidedDraftReview"),
     ("GET", "/guided-module-drafts/{id:guid}/submissions/{revision:int}"): ("GetGuidedModuleSubmission", "GuidedDraftReview"),
     ("POST", "/guided-module-drafts/{id:guid}/submissions/{revision:int}/approve"): ("ApproveGuidedModuleSubmission", "LogicManage"),
@@ -151,11 +153,53 @@ _ROUTE = re.compile(
     r'\(\s*"(?P<route>/[^"]+)"',
     re.MULTILINE,
 )
+# Endpoints kept beside Program.cs are extensions on the v1 group, registered in
+# Program.cs with one call each; nothing else in the server may map a route.
+_V1_EXTENSION = re.compile(
+    r'\bstatic\s+RouteGroupBuilder\s+(Map\w+)\(\s*this\s+RouteGroupBuilder\s+v1\s*\)'
+)
+SERVER = "src/server/WellSiteAutoPilot.Server"
+PROGRAM = SERVER + "/Program.cs"
 _NAME = re.compile(r'\.WithName\(\s*"([^"]+)"\s*\)')
 _NAMED_POLICY = re.compile(
     r'\.RequireAuthorization\(\s*WellSitePolicies\.(\w+)\s*\)'
 )
 _ANY_POLICY = re.compile(r'\.RequireAuthorization\(')
+
+
+def api_source(root: Path) -> tuple[str, list[str]]:
+    """Program.cs with each endpoint file spliced in where Program.cs registers it.
+
+    A file under the server that maps a route must be one extension method on
+    the v1 group, called exactly once from Program.cs, so every route it maps
+    is checked by validate_routes as if it were written at the call. A route
+    mapped anywhere else is an error, never silently left out of the review.
+    """
+    server = root / SERVER
+    program_path = root / PROGRAM
+    source = program_path.read_text(encoding="utf-8")
+    errors: list[str] = []
+    for path in sorted(server.rglob("*.cs")):
+        relative = path.relative_to(server).parts
+        if path == program_path or relative[0] in ("bin", "obj"):
+            continue
+        text = path.read_text(encoding="utf-8")
+        if not _ROUTE.search(text):
+            continue
+        name = path.relative_to(root).as_posix()
+        extensions = _V1_EXTENSION.findall(text)
+        if len(extensions) != 1:
+            errors.append(
+                f"{name} maps routes outside Program.cs; it must be one "
+                "'this RouteGroupBuilder v1' extension registered in Program.cs."
+            )
+            continue
+        call = f"v1.{extensions[0]}();"
+        if source.count(call) != 1:
+            errors.append(f"{name}: Program.cs must register it exactly once with {call}")
+            continue
+        source = source.replace(call, text, 1)
+    return source, errors
 
 
 def validate_routes(source: str) -> list[str]:
@@ -233,9 +277,9 @@ def validate_routes(source: str) -> list[str]:
 
 def main() -> int:
     root = Path(__file__).resolve().parents[2]
-    program = root / "src/server/WellSiteAutoPilot.Server/Program.cs"
     try:
-        errors = validate_routes(program.read_text(encoding="utf-8"))
+        source, errors = api_source(root)
+        errors += validate_routes(source)
     except OSError as error:
         print(f"Cannot verify API policy inventory: {error}", file=sys.stderr)
         return 2

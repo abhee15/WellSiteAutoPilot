@@ -208,10 +208,8 @@ def main() -> int:
         # Fail the existing CI conventions job when a protected API changes its
         # reviewed route name or legacy authorization metadata. This remains a
         # static tripwire, not scoped-grant enforcement or cutover approval.
-        program = root / "src/server/WellSiteAutoPilot.Server/Program.cs"
-        errors += check_api_authorization.validate_routes(
-            program.read_text(encoding="utf-8")
-        )
+        api, splice_errors = check_api_authorization.api_source(root)
+        errors += splice_errors + check_api_authorization.validate_routes(api)
         errors += check_file_names.validate_file_names(tracked_paths(root))
         if args.base_sha:
             errors += validate_changed_paths(changed_paths(root, args.base_sha))

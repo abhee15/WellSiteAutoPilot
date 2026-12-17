@@ -1,21 +1,22 @@
 """Positive and negative regressions for reviewed HTTP authorization metadata."""
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "ci"))
 import check_api_authorization as api_authorization
 
 ROOT = Path(__file__).resolve().parents[2]
-PROGRAM = (ROOT / "src/server/WellSiteAutoPilot.Server/Program.cs").read_text(
-    encoding="utf-8"
-)
+# Program.cs with the endpoint files it registers spliced in, as CI checks it.
+PROGRAM, SPLICE_ERRORS = api_authorization.api_source(ROOT)
 
 
 class ApiAuthorizationInventoryTests(unittest.TestCase):
     def test_current_api_matches_reviewed_inventory(self):
+        self.assertEqual(SPLICE_ERRORS, [])
         self.assertEqual(api_authorization.validate_routes(PROGRAM), [])
-        self.assertEqual(len(api_authorization.EXPECTED_ENDPOINTS), 129)
+        self.assertEqual(len(api_authorization.EXPECTED_ENDPOINTS), 131)
 
     def test_raw_execution_dispatch_cannot_be_reintroduced(self):
         original = 'app.MapHealthChecks("/health/live"'
@@ -103,6 +104,51 @@ class ApiAuthorizationInventoryTests(unittest.TestCase):
         altered = PROGRAM.replace(original, '.WithName("ListAllAssets")', 1)
         self.assertIn("expected endpoint name ListAssets",
                       "\n".join(api_authorization.validate_routes(altered)))
+
+
+class EndpointFileTests(unittest.TestCase):
+    """Routes kept beside Program.cs are reviewed exactly like those in it."""
+
+    def _root(self, files: dict[str, str]) -> Path:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        root = Path(directory.name)
+        for name, text in files.items():
+            path = root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        return root
+
+    def _transfer(self) -> str:
+        return (ROOT / api_authorization.SERVER / "Logic/ModuleProjectTransferEndpoints.cs").read_text(encoding="utf-8")
+
+    def _program(self) -> str:
+        return (ROOT / api_authorization.PROGRAM).read_text(encoding="utf-8")
+
+    def test_registered_file_is_spliced_and_checked(self):
+        source, errors = api_authorization.api_source(self._root({
+            api_authorization.PROGRAM: self._program(),
+            api_authorization.SERVER + "/Logic/ModuleProjectTransferEndpoints.cs":
+                self._transfer().replace("WellSitePolicies.GuidedDraftManage", "WellSitePolicies.AssetsRead", 1),
+        }))
+        self.assertEqual(errors, [])
+        self.assertIn("expected exactly one WellSitePolicies.GuidedDraftManage",
+                      "\n".join(api_authorization.validate_routes(source)))
+
+    def test_unregistered_file_is_rejected(self):
+        _, errors = api_authorization.api_source(self._root({
+            api_authorization.PROGRAM: self._program().replace("v1.MapModuleProjectTransfer();", "", 1),
+            api_authorization.SERVER + "/Logic/ModuleProjectTransferEndpoints.cs": self._transfer(),
+        }))
+        self.assertIn("must register it exactly once with v1.MapModuleProjectTransfer();", "\n".join(errors))
+
+    def test_routes_outside_a_v1_extension_are_rejected(self):
+        _, errors = api_authorization.api_source(self._root({
+            api_authorization.PROGRAM: self._program(),
+            api_authorization.SERVER + "/Hidden.cs":
+                'static class Hidden { static void Map(WebApplication app) => app.MapGet("/hidden", () => 1); }',
+        }))
+        self.assertIn("Hidden.cs maps routes outside Program.cs", "\n".join(errors))
 
 
 if __name__ == "__main__":

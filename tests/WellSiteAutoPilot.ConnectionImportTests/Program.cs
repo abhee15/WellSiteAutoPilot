@@ -10,6 +10,7 @@ await AdapterCatalogueChecks.RunAsync();
 await AdapterStubChecks.RunAsync();
 await GuidedModuleSampleChecks.RunAsync();
 await GuidedRulesPreviewStateChecks.RunAsync();
+await ModuleProjectTransferChecks.RunAsync();
 SourceChangeChecks.Verify();
 ConnectionMonitorChecks.Verify();
 ConnectionCommandCatalogServiceChecks.Verify();

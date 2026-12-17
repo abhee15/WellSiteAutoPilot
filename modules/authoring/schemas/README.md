@@ -80,6 +80,27 @@ adapter installed at the same or a newer description version
 `MODULE_PROJECT_ADAPTER_NOT_INSTALLED` or `MODULE_PROJECT_ADAPTER_NEWER`. A newer
 project format is refused with `MODULE_PROJECT_FORMAT_UNSUPPORTED`.
 
+### Download and import
+
+A draft that is not yet approved downloads from the modules list (`GET
+/api/v1/guided-module-drafts/{id}/project`) as one `.zip`: `wsa-project.json`,
+the adapter stub for the draft's pinned adapter, the manifest, the rules and the
+scenarios. Only the draft's author can download it, and the same draft always
+downloads to the same bytes.
+
+**Import project** on the same list (`POST /api/v1/guided-module-drafts/import`,
+the `.zip` sent as `application/octet-stream`) always makes a new draft owned by
+whoever imports it; no existing draft is changed. The archive may hold the project
+inside one folder, as most tools zip a folder, and macOS resource forks are
+skipped. The import is saved through the same checks as a draft saved in the app,
+so a project the app accepts imports and downloads again unchanged. Inputs the
+installed adapter cannot read do not stop an import: they come back with the new
+draft, with the live test's reason, as do files nothing reads. A code project is
+refused with `MODULE_PROJECT_CODE_NOT_IMPORTABLE` (pack it with the module SDK
+and upload the package under Logic modules); a file that is not a readable zip,
+or holds no `wsa-project.json`, with `MODULE_PROJECT_INVALID`; an archive over
+16 MiB with `MODULE_PROJECT_TOO_LARGE`.
+
 ## Building on this
 
 A breaking change to the definition gets a new `v2` file and `$id`; the `v1`
