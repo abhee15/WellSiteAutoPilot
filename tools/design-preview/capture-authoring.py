@@ -35,6 +35,17 @@ AUDIT = """() => ({
   outline: Boolean(document.querySelector('.authoring-outline')),
   selected: document.querySelector('.authoring-outline [aria-pressed="true"]')?.textContent?.trim() ?? null,
   tabs: Array.from(document.querySelectorAll('[role="tab"]')).map(tab => tab.textContent?.trim()),
+  // The outermost elements that reach past the right edge, so a sideways scroll names its cause.
+  overflowing: Array.from(document.querySelectorAll('body *'))
+    .filter(el => el.getBoundingClientRect().right > innerWidth + 1
+      && !(el.parentElement && el.parentElement.getBoundingClientRect().right > innerWidth + 1))
+    .slice(0, 8)
+    .map(el => ({
+      element: (el.tagName.toLowerCase() + '.' + String(el.className).split(' ').filter(Boolean).slice(0, 3).join('.')).slice(0, 80),
+      right: Math.round(el.getBoundingClientRect().right),
+      width: Math.round(el.getBoundingClientRect().width),
+      text: (el.textContent || '').trim().slice(0, 40),
+    })),
 })"""
 report = []
 failures = []
@@ -68,7 +79,8 @@ with sync_playwright() as p:
                     report.append({"revision": revision, "viewport": f"{width}x{height}", "state": state,
                                    "screenshot": filename.name, **audit})
                     if revision == "after" and audit["documentWidth"] > audit["viewportWidth"]:
-                        raise AssertionError(f"page scrolls sideways ({audit['documentWidth']} > {audit['viewportWidth']})")
+                        raise AssertionError(f"page scrolls sideways ({audit['documentWidth']} > {audit['viewportWidth']}): "
+                                             f"{json.dumps(audit['overflowing'])}")
                     if revision == "after" and part and not (audit["selected"] or "").startswith(part):
                         raise AssertionError(f"outline shows {audit['selected']!r}, expected {part!r}")
                 except Exception as exc:
