@@ -249,7 +249,7 @@ internal static class ConfiguredShadowE2e
             output.RootElement.GetProperty("controlIntents").GetArrayLength() != 0)
             throw new InvalidOperationException("The guided run lost input provenance or emitted a control intent.");
         if (pressure && output.RootElement.GetProperty("engineeringResults").EnumerateArray()
-                .Single(item => item.GetProperty("name").GetString() == "Differential").GetProperty("value").GetDecimal() != 280)
+                .Single(item => item.GetProperty("id").GetString() == "Differential").GetProperty("value").GetDecimal() != 280)
             throw new InvalidOperationException("Pressure differential diverged from preview: " + output.RootElement);
         if (pressure)
         {
