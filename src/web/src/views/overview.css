@@ -19,12 +19,6 @@
     align-items: start;
   }
 }
-.overview-updated {
-  margin: 0;
-  justify-self: end;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-body-small);
-}
 .overview-panels {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

@@ -257,16 +257,6 @@ export function OverviewPage({
 
   const [controlActions, setControlActions] = useState<ControlAction[] | null>(null);
   const [controlUnavailable, setControlUnavailable] = useState(false);
-  // When anything on the page last refreshed, shown as a small note; the clock ticks so "2 minutes ago" stays true.
-  const [updatedAt, setUpdatedAt] = useState(() => Date.now());
-  const [, setClock] = useState(0);
-  useEffect(() => {
-    const timer = window.setInterval(() => setClock((value) => value + 1), 30_000);
-    return () => window.clearInterval(timer);
-  }, []);
-  useEffect(() => {
-    setUpdatedAt(Date.now());
-  }, [executions, recommendations, controlActions, connections, owners, configuredLogic, assets]);
   const reloadControl = useRef<() => void>(() => undefined);
   useEffect(() => {
     if (!canReadRecommendations) return;
@@ -689,16 +679,6 @@ export function OverviewPage({
           </section>
         )}
       </div>
-      {ready && (
-        <p className="overview-updated">
-          <time
-            dateTime={new Date(updatedAt).toISOString()}
-            title={formatDetailTimestamp(new Date(updatedAt).toISOString())}
-          >
-            {t('overview.updated', { time: relativeTime(new Date(updatedAt).toISOString(), now) })}
-          </time>
-        </p>
-      )}
     </div>
   );
 }
