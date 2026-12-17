@@ -778,6 +778,11 @@ export function AuthoringFlow({
                         previous.map((item, at) => (at === index ? { ...item, expectedOutcome } : item)),
                       )
                     }
+                    onChangeExpectedState={(index, expectedState) =>
+                      editScenarios((previous) =>
+                        previous.map((item, at) => (at === index ? { ...item, expectedState } : item)),
+                      )
+                    }
                   />
                 )}
                 {selected === 'audits' && <AuditsEditor rules={rules} inputNames={inputNames} onChange={editRules} />}

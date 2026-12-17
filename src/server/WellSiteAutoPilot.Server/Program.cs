@@ -1491,7 +1491,7 @@ v1.MapPost("/guided-module-drafts/{id:guid}/rules-preview",
     async (Guid id, PreviewGuidedRulesRequest request, GuidedModuleDraftService drafts, RequestAccessContext access,
         CancellationToken cancellationToken) =>
     {
-        if (request.Values is null || request.Values.Count > 64 || request.Settings?.Count > 64 ||
+        if (request.Values is null || request.Values.Count > 64 || request.Settings?.Count > 64 || request.PreviousState?.Count > 64 ||
             request.Values.Select(item => item.Name).Distinct(StringComparer.Ordinal).Count() != request.Values.Count ||
             request.Settings?.Select(item => item.Name).Distinct(StringComparer.Ordinal).Count() != request.Settings?.Count)
             throw new WellSiteAutoPilotException("GUIDED_RULES_VALUES_INVALID", FailureKind.Validation,
@@ -1499,7 +1499,8 @@ v1.MapPost("/guided-module-drafts/{id:guid}/rules-preview",
         var result = await drafts.PreviewRulesAsync(id, request.ExpectedRevision,
             request.Values.ToDictionary(item => item.Name, item => item.Value, StringComparer.Ordinal),
             (request.Settings ?? []).ToDictionary(item => item.Name, item => item.Value, StringComparer.Ordinal),
-            access.Subject, TextMap(request.TextValues), TextMap(request.TextSettings), cancellationToken: cancellationToken);
+            access.Subject, TextMap(request.TextValues), TextMap(request.TextSettings), previousState: request.PreviousState,
+            cancellationToken: cancellationToken);
         return ToRulesPreview(request.ExpectedRevision, result);
     })
     .WithName("PreviewGuidedModuleRules").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
@@ -2307,7 +2308,7 @@ static GuidedRulesPreviewResponse ToRulesPreview(int revision, WellSiteAutoPilot
             : null,
         result.Calculations.Select(item => new GuidedRuleValue(item.Key, item.Value)).ToArray(),
         result.Trace.Select(step => new GuidedRulesTraceResponse(step.Kind, step.Id, step.Detail)).ToArray(),
-        result.Reason, result.ReasonCode);
+        result.Reason, result.ReasonCode, result.State);
 
 static GuidedRulesDiagnosticsResponse ToRulesDiagnostics(WellSiteAutoPilot.Application.Logic.Rules.RulesDiagnosticsResult result) =>
     new(result.Diagnostics.Select(item => new GuidedRulesDiagnosticResponse(item.Code, item.Severity, item.Message, item.Path, item.Start, item.End)).ToArray(),
