@@ -71,7 +71,7 @@ internal static class GuidedModuleSampleChecks
 
             // Starting twice gives two independent drafts; the saved content is the bundle's and runs through the rules preview.
             var repository = new MemoryDrafts();
-            var service = new GuidedModuleDraftService(repository, TimeProvider.System, null!, null!, null!, providers);
+            var service = new GuidedModuleDraftService(repository, null!, null!, null!, providers);
             var subject = new AccessSubject(Guid.NewGuid());
             var actor = new SecurityActorContext(subject.UserId, "sample-check", null);
             var first = await service.StartSampleAsync(id, subject, actor);

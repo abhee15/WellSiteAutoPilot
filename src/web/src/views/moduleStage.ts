@@ -18,5 +18,5 @@ export function moduleStage(
   if (draft.latestReview?.status === 'Approved') return 'approved';
   if (module.moduleId && installedVersions?.has(moduleVersionKey(module.moduleId, module.version))) return 'approved';
   if (draft.latestReview?.status === 'InReview') return 'review';
-  return draft.rulesJson || draft.definition ? 'inProgress' : 'notStarted';
+  return draft.rulesJson ? 'inProgress' : 'notStarted';
 }

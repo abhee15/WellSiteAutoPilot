@@ -6,7 +6,7 @@ using WellSiteAutoPilot.ModuleSdk;
 
 namespace WellSiteAutoPilot.Application.Logic;
 
-public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts, TimeProvider clock,
+public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts,
     LogicModulePackageService packages, LogicModuleApprovalService approvals, ILogicModuleCatalogRepository catalog,
     GuidedProviderCatalogue providers)
 {
@@ -73,17 +73,6 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
         return candidate;
     }
 
-    public async Task<DeclarativeThresholdEvidence> PreviewAsync(Guid id, int expectedRevision, decimal? value,
-        string parametersJson, AccessSubject subject, GuidedPressureReading? pressure = null,
-        CancellationToken cancellationToken = default)
-    {
-        var draft = await GetAsync(id, subject, cancellationToken);
-        draft.RequireThresholdLogic();
-        var submission = await draft.PrepareSubmissionAsync(expectedRevision,
-            [CreateSample(draft, value, parametersJson, pressure)], cancellationToken);
-        return submission.Evidence.Single();
-    }
-
     public Task<IReadOnlyList<GuidedModuleReviewItem>> ListPendingSubmissionsAsync(AccessSubject subject, int offset, int limit,
         CancellationToken cancellationToken = default)
     {
@@ -143,65 +132,13 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
         return await drafts.SubmitOwnedAsync(draft, submission, subject, actor, cancellationToken);
     }
 
-    public async Task<GuidedModuleSubmissionReceipt> SubmitAsync(Guid id, int expectedRevision,
-        IReadOnlyList<decimal?>? readings, AccessSubject subject, SecurityActorContext actor,
-        IReadOnlyList<GuidedPressureReading?>? pressureReadings = null, CancellationToken cancellationToken = default)
-    {
-        var draft = await GetAsync(id, subject, cancellationToken);
-        await RequireNotInstalledAsync(draft, cancellationToken);
-        draft.RequireThresholdLogic();
-        // Authored cases are the evidence of record. Posted readings remain for drafts saved before cases existed.
-        var stored = draft.Content.SampleCases is { Count: > 0 } authored ? authored : null;
-        if (stored is not null && (readings is not null || pressureReadings is not null))
-            throw new WellSiteAutoPilotException("GUIDED_DRAFT_SCENARIOS_INVALID", FailureKind.Validation,
-                "This draft has saved sample cases; submit without posting readings.");
-        if (stored is null && ((readings is null) == (pressureReadings is null) ||
-            (readings?.Count ?? pressureReadings?.Count) is < 1 or > 50 || pressureReadings?.Any(sample => sample is null) == true))
-            throw new WellSiteAutoPilotException("GUIDED_DRAFT_SCENARIOS_INVALID", FailureKind.Validation,
-                "Provide between one and fifty sample readings.");
-        var samples = stored is not null
-            ? stored.Select(item => draft.Content.Manifest.EntryPoint == DeclarativeThresholdModule.DifferenceEntryPoint
-                ? CreateSample(draft, null, "{}", new GuidedPressureReading(item.CasingPsi, item.TubingPsi))
-                : CreateSample(draft, item.Value, "{}", null)).ToArray()
-            : readings is not null
-                ? readings.Select(value => CreateSample(draft, value, "{}", null)).ToArray()
-                : pressureReadings!.Select(pressure => CreateSample(draft, null, "{}", pressure)).ToArray();
-        var submission = await draft.PrepareSubmissionAsync(expectedRevision, samples, cancellationToken);
-        if (stored is not null) GuidedSampleCases.RequireExpectations(stored, submission.Evidence);
-        return await drafts.SubmitOwnedAsync(draft, submission, subject, actor, cancellationToken);
-    }
-
-    private DeclarativeThresholdSample CreateSample(GuidedModuleDraft draft, decimal? value, string parametersJson,
-        GuidedPressureReading? pressure)
-    {
-        var difference = draft.Content.Manifest.EntryPoint == DeclarativeThresholdModule.DifferenceEntryPoint;
-        if (difference != (pressure is not null) || difference && value is not null)
-            throw new WellSiteAutoPilotException("GUIDED_DRAFT_SCENARIOS_INVALID", FailureKind.Validation,
-                "Provide sample readings for the draft calculation.");
-        var asset = Guid.NewGuid();
-        var run = Guid.NewGuid();
-        var now = clock.GetUtcNow();
-        var requirements = draft.Content.Manifest.DataRequirements;
-        LogicInputValue? Observation(LogicDataRequirement requirement, decimal? reading) => reading is { } number
-            ? new(requirement.Id, asset, requirement.Quantity, number, requirement.CanonicalUnit!, now, "Good", "guided-preview")
-            : null;
-        return difference
-            ? new(run, run.ToString("D"), asset, now, parametersJson, "{}",
-                Observation(requirements.Single(input => input.Id == "casing-pressure"), pressure!.CasingPsi),
-                Observation(requirements.Single(input => input.Id == "tubing-pressure"), pressure.TubingPsi))
-            : new(run, run.ToString("D"), asset, now, parametersJson, "{}", Observation(requirements.Single(), value));
-    }
-
     private static Task ValidateContentAsync(GuidedModuleDraftContent content, GuidedProviderOption provider,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(content);
-        GuidedSampleCases.Validate(content);
         GuidedSourceHints.Validate(content, provider.ExternalSources);
         Rules.GuidedRulesDraft.Validate(content);
-        return content.Definition is { } definition
-            ? DeclarativeThresholdPackageBuilder.BuildAsync(content.Manifest, definition, cancellationToken)
-            : GuidedContractDraft.ValidateAsync(content.Manifest, cancellationToken);
+        return GuidedContractDraft.ValidateAsync(content.Manifest, cancellationToken);
     }
 
     /// <summary>Checks rules text the author is still typing and says where each problem is. Nothing is saved.</summary>
@@ -299,5 +236,3 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
                 "This version is approved and cannot be changed. Create a new version to make changes.");
     }
 }
-
-public sealed record GuidedPressureReading(decimal? CasingPsi, decimal? TubingPsi);

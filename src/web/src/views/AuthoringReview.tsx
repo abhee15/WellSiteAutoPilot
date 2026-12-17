@@ -239,7 +239,7 @@ export function RulesReview({
               </p>
             )}
             {rules.rules.some((rule) => rule.alarm || rule.set) && (
-              <DataTable label={t('review.rules')} variant="embedded">
+              <DataTable label={t('review.ruleEffects')} variant="embedded">
                 <thead>
                   <tr>
                     <th scope="col">{t('review.name')}</th>

@@ -35,14 +35,11 @@ internal static class DeclarativePackageChecks
             [new("well", 1, 1, null, [])], [new(binding.RequirementId, "well", binding.Quantity, binding.Access,
                 binding.CanonicalUnit, binding.MaximumAgeSeconds, binding.AllowUncertainQuality)], [],
             ParameterSchema: JsonSerializer.Deserialize<JsonElement>(Schema));
-        var definition = new ThresholdDefinition("threshold", 70, "LOW_FILLAGE", "Low pump fillage", "Review pump fillage.");
-        var artifact = await DeclarativeThresholdPackageBuilder.BuildAsync(manifest, definition);
-        var rebuilt = await DeclarativeThresholdPackageBuilder.BuildAsync(manifest, definition);
-        var changed = await DeclarativeThresholdPackageBuilder.BuildAsync(manifest, definition with { Default = 71 });
-        if (!artifact.Bytes.Span.SequenceEqual(rebuilt.Bytes.Span) || artifact.Package.Sha256 == changed.Package.Sha256)
-            throw new InvalidOperationException("The artifact is unstable or a reviewed definition edit did not change its hash.");
-        var bytes = artifact.Bytes.ToArray();
-        var inspected = artifact.Package;
+        // Guided authoring no longer builds threshold packages; uploaded and already approved ones still run here.
+        var bytes = Pack(manifest, Definition);
+        InspectedLogicModulePackage inspected;
+        using (var source = new MemoryStream(bytes)) inspected = await LogicModulePackageReader.ReadAsync(source);
+        var evaluator = inspected.DeclarativeModule ?? throw new InvalidOperationException("The threshold evaluator was not selected.");
         var request = template with { ModuleId = manifest.ModuleId, ModuleVersion = manifest.Version,
             ParametersJson = "{}", Assets = [asset], Inputs = [binding] };
         var hosted = new ExecutionRequestedV3(request, new(inspected.Sha256, inspected.ManifestJson));
@@ -57,12 +54,9 @@ internal static class DeclarativePackageChecks
             (62m, """{"threshold":60}""", """{"threshold":65}""", "LOW_FILLAGE")
         })
         {
-            var sample = new DeclarativeThresholdSample(request.ExecutionId, "guided", asset.AssetId, now, settings, overrides,
-                new(binding.RequirementId, asset.AssetId, binding.Quantity, value, "%", now, "Good", "fixture"));
-            var evidence = await DeclarativeThresholdPreview.EvaluateAsync(artifact, sample);
-            var expectedResult = evidence.Result ?? throw new InvalidOperationException(evidence.FailureCode);
-            if (evidence.PackageSha256 != inspected.Sha256 || evidence.Sample != sample)
-                throw new InvalidOperationException("Preview evidence did not preserve its artifact and effective sample.");
+            var expectedResult = await evaluator.ExecuteAsync(new LogicModuleExecutionContext(request.ExecutionId, evaluator.Identity, "guided",
+                now, settings, [new LogicAssetContext("well", asset.AssetId, overrides)],
+                [new(binding.RequirementId, asset.AssetId, binding.Quantity, value, "%", now, "Good", "fixture")]));
             using var client = new HttpClient(new Measurement(now, value)) { BaseAddress = new("http://fixture.invalid") };
             var engine = new ModuleExecutionEngine(new GatewayDataClient(client), new BuiltInLogicModuleResolver(),
                 packageHost: packageHost);
@@ -73,7 +67,7 @@ internal static class DeclarativePackageChecks
             if (expectedResult.OutcomeCode != expected || observed.Result.OutcomeCode != expected ||
                 !observed.Result.Recommendations.SequenceEqual(expectedResult.Recommendations) ||
                 observed.Result.ControlIntents.Count != 0 || observed.InputObservations.Single().Value != value)
-                throw new InvalidOperationException("Guided preview and hosted execution did not agree.");
+                throw new InvalidOperationException("The threshold evaluator and hosted execution did not agree.");
 
             await RejectAsync(() => engine.ExecuteObservedAsync(hosted with
             {
@@ -81,11 +75,13 @@ internal static class DeclarativePackageChecks
             }, "guided", now), "EXECUTION_INPUT_CONTRACT_MISMATCH");
         }
 
-        var unavailable = await DeclarativeThresholdPreview.EvaluateAsync(artifact,
-            new(request.ExecutionId, "guided", asset.AssetId, now, "{}", "{}", null));
-        if (unavailable.Result is not null || unavailable.FailureCode != "MODULE_DECLARATIVE_INPUT_UNAVAILABLE" ||
-            unavailable.PackageSha256 != inspected.Sha256)
-            throw new InvalidOperationException("Unavailable input was not retained as failed preview evidence.");
+        try
+        {
+            await evaluator.ExecuteAsync(new LogicModuleExecutionContext(request.ExecutionId, evaluator.Identity, "guided", now, "{}",
+                [new LogicAssetContext("well", asset.AssetId, "{}")], []));
+            throw new InvalidOperationException("A missing input was evaluated.");
+        }
+        catch (WellSiteAutoPilotException error) when (error.Code == "MODULE_DECLARATIVE_INPUT_UNAVAILABLE") { }
 
         using (var missing = new HttpClient(new Measurement(now, null)) { BaseAddress = new("http://fixture.invalid") })
         {
@@ -111,39 +107,8 @@ internal static class DeclarativePackageChecks
         await RejectAsync(() => InspectAsync(manifest, Definition.Replace("70", "101", StringComparison.Ordinal)),
             "CONFIGURED_LOGIC_PARAMETERS_INVALID");
         await RejectAsync(() => InspectAsync(manifest, Definition, extraPayload: true), "MODULE_PACKAGE_INVALID");
-        var draft = new GuidedModuleDraft(Guid.NewGuid(), Guid.NewGuid(), 1, new(manifest, definition));
-        var edited = draft.Edit(1, draft.Content with { Definition = definition with { Default = 71 } });
-        var reviewSample = new DeclarativeThresholdSample(request.ExecutionId, "guided", asset.AssetId, now, "{}", "{}", null);
-        await RejectAsync(() => edited.PrepareSubmissionAsync(1, [reviewSample]), "GUIDED_DRAFT_REVISION_CONFLICT");
-        var submission = await edited.PrepareSubmissionAsync(2, [reviewSample]);
-        if (submission.DraftId != draft.Id || submission.DraftRevision != 2 ||
-            submission.Artifact.Package.Sha256 != changed.Package.Sha256 ||
-            submission.Evidence.Single().PackageSha256 != submission.Artifact.Package.Sha256)
-            throw new InvalidOperationException("Submission evidence was not pinned to the selected draft revision.");
-
-        // Authored sample cases: named, validated against the rule, and asserted separately from what the module observed.
-        GuidedSampleCase[] cases = [new("Low fillage", 62, null, null, "LOW_FILLAGE"), new("At boundary", 70, null, null, "NONE"), new("Unchecked", 80, null, null, null)];
-        GuidedSampleCases.Validate(draft.Content with { SampleCases = cases });
-        Task Invalid(params GuidedSampleCase[] bad) { GuidedSampleCases.Validate(draft.Content with { SampleCases = bad }); return Task.CompletedTask; }
-        await RejectAsync(() => Invalid(new GuidedSampleCase("", 1, null, null, null)), "GUIDED_SAMPLE_CASES_INVALID");
-        await RejectAsync(() => Invalid(new GuidedSampleCase("A", 1, null, null, null), new GuidedSampleCase("a", 2, null, null, null)), "GUIDED_SAMPLE_CASES_INVALID");
-        await RejectAsync(() => Invalid(new GuidedSampleCase("Pair", null, 100, 50, null)), "GUIDED_SAMPLE_CASES_INVALID");
-        await RejectAsync(() => Invalid(new GuidedSampleCase("Wrong code", 1, null, null, "OTHER")), "GUIDED_SAMPLE_CASES_INVALID");
-        await RejectAsync(() => Invalid(new GuidedSampleCase("Impossible percentage", 250, null, null, null)), "GUIDED_SAMPLE_CASES_INVALID");
-        await RejectAsync(() => Invalid(new GuidedSampleCase("Negative", -1, null, null, null)), "GUIDED_SAMPLE_CASES_INVALID");
-        await RejectAsync(() => Task.Run(() => GuidedSampleCases.Validate(new GuidedModuleDraftContent(manifest) with { SampleCases = cases })), "GUIDED_SAMPLE_CASES_INVALID");
-        var observedCases = new List<DeclarativeThresholdEvidence>();
-        foreach (var item in cases)
-            observedCases.Add(await DeclarativeThresholdPreview.EvaluateAsync(artifact, new DeclarativeThresholdSample(request.ExecutionId, "guided", asset.AssetId, now, "{}", "{}",
-                new(binding.RequirementId, asset.AssetId, binding.Quantity, item.Value!.Value, "%", now, "Good", "fixture"))));
-        if (GuidedSampleCases.Observed(observedCases[0]) != "LOW_FILLAGE" || GuidedSampleCases.Observed(observedCases[1]) != "NONE")
-            throw new InvalidOperationException("Observed sample outcomes were not derived from the executed result.");
-        GuidedSampleCases.RequireExpectations(cases, observedCases);
-        await RejectAsync(() => Task.Run(() => GuidedSampleCases.RequireExpectations([cases[0] with { ExpectedOutcome = "NONE" }], observedCases.Take(1).ToArray())),
-            "GUIDED_SAMPLE_EXPECTATION_FAILED");
-
         if (Directory.Exists(directory)) throw new InvalidOperationException("Declarative execution extracted package files.");
-        Console.WriteLine("Guided package and worker parity passed for defaults, overrides, equality, missing inputs, and invalid artifacts.");
+        Console.WriteLine("Threshold package and worker parity passed for defaults, overrides, equality, missing inputs, and invalid artifacts.");
     }
 
     private static async Task InspectAsync(LogicModuleManifest manifest, string definition, bool extraPayload = false)

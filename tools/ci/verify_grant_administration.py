@@ -126,16 +126,35 @@ author_role = role("Guided author", ["logic.authoring.manage"])
 author_grant = grant(operator["userId"], author_role, "DeploymentWide")
 other_author_grant = grant(other["userId"], author_role, "DeploymentWide")
 guided_manifest = json.loads((Path(__file__).resolve().parents[2] / "modules/authoring/dotnet/manifest.json").read_text())
-guided_manifest.update(moduleId="ci.guided-" + uuid.uuid4().hex, commandRequirements=[], dataRequirements=[
-    {"id":"fillage","assetRole":guided_manifest["assetRequirements"][0]["role"],"quantity":"PumpFillage",
-     "access":"Current","canonicalUnit":"%","maximumAgeSeconds":60,"allowUncertainQuality":False}])
+# A guided draft is a V2 contract with typed inputs; its rules are what make it runnable.
+def number_input(input_id, quantity, unit):
+    return {"id":input_id,"assetRole":guided_manifest["assetRequirements"][0]["role"],"quantity":quantity,
+        "access":"Current","canonicalUnit":unit,"maximumAgeSeconds":60,"allowUncertainQuality":False,
+        "valueSchema":{"schemaId":"authoring." + input_id + ".number/v1","schema":{"type":"number"}},
+        "requiredCapability":"engineering.current"}
+
+guided_manifest.update(manifestVersion=2, minimumSdkVersion="1.2.0", entryPoint="contract.unset",
+    moduleId="ci.guided-" + uuid.uuid4().hex, commandRequirements=[], outputRequirements=[],
+    dataRequirements=[number_input("fillage", "PumpFillage", "%")])
 guided_manifest["requiredAdapterKey"] = "foresite"
 guided_manifest["assetRequirements"] = [guided_manifest["assetRequirements"][0]]
 guided_manifest["assetRequirements"][0].update(minimumCount=1, maximumCount=1)
-guided_manifest["parameterSchema"] = {"type":"object","properties":{"threshold":{"type":"number","minimum":0,"maximum":100}},
-    "additionalProperties":False}
-guided_content = {"manifestJson":json.dumps(guided_manifest), "definition":{"parameter":"threshold","default":70,
-    "outcomeCode":"LOW_FILLAGE","title":"Low fillage","detail":"Review pump fillage."}}
+# Guided authoring builds rules modules: the draft's rules read the declared input by its quantity name.
+def guided_rules(low_fillage):
+    return json.dumps({
+        "parameters": [{"id": "LowFillage", "unit": "%", "default": low_fillage, "minimum": 0, "maximum": 100, "assignable": True}],
+        "constraints": [], "calculations": [],
+        "rules": [
+            {"id": "Low", "when": "PumpFillage < LowFillage", "reason": "Pump fillage is below the limit.",
+             "outcomeCode": "LOW_FILLAGE", "title": "Low fillage", "recommend": None},
+            {"id": "Normal", "when": "true", "reason": "Pump fillage is within the limit.",
+             "outcomeCode": "FILLAGE_NORMAL", "title": "Fillage normal", "recommend": None}]})
+
+def fillage_case(name, value):
+    return {"name": name, "values": [{"name": "PumpFillage", "value": value}]}
+
+guided_cases = [fillage_case("Low", 62), fillage_case("At the limit", 70)]
+guided_content = {"manifestJson": json.dumps(guided_manifest), "rulesJson": guided_rules(70)}
 request("POST", "/guided-module-drafts", GROUP_ONLY, guided_content, expected=403)
 providers = request("GET", "/guided-module-drafts/providers", OPERATOR)
 assert [item["adapterKey"] for item in providers] == ["cygnet", "foresite", "simulator"] and not providers[0]["currentValuesOnly"] and providers[2]["currentValuesOnly"], providers
@@ -159,25 +178,25 @@ request("GET", "/guided-module-drafts?adapterKey=nonesuch", OPERATOR, expected=4
 request("DELETE", "/guided-module-drafts/" + cygnet_draft["id"] + "?expectedRevision=1", OPERATOR, expected=204)
 listed = request("GET", "/guided-module-drafts?limit=1", OPERATOR)
 assert [(item["id"], item["revision"]) for item in listed] == [(guided["id"], guided["revision"])], listed
-assert listed[0]["definition"] == guided["definition"]
+assert listed[0]["rulesJson"] == guided["rulesJson"]
 assert json.loads(listed[0]["manifestJson"]) == json.loads(guided["manifestJson"])
 assert request("GET", "/guided-module-drafts?limit=1", OTHER) == []
-preview = {"expectedRevision":1,"value":62,"parametersJson":"{}"}
-assert request("POST", guided_url + "/preview", OPERATOR, preview)["outcomeCode"] == "LOW_FILLAGE"
-assert request("POST", guided_url + "/preview", OPERATOR, dict(preview, value=70))["outcomeCode"] == "THRESHOLD_NOT_MET"
-assert request("POST", guided_url + "/preview", OPERATOR, dict(preview, value=None))["failureCode"] == "MODULE_DECLARATIVE_INPUT_UNAVAILABLE"
+preview = {"expectedRevision":1,"values":[{"name":"PumpFillage","value":62}]}
+assert request("POST", guided_url + "/rules-preview", OPERATOR, preview)["outcomeCode"] == "LOW_FILLAGE"
+assert request("POST", guided_url + "/rules-preview", OPERATOR,
+    dict(preview, values=[{"name":"PumpFillage","value":70}]))["outcomeCode"] == "FILLAGE_NORMAL"
+request("POST", guided_url + "/rules-preview", OTHER, preview, expected=404)
 request("PUT", guided_url, OPERATOR, dict(guided_content, expectedRevision=1,
     manifestJson=json.dumps(dict(guided_manifest, requiredAdapterKey="cygnet"))), expected=400)
 assert request("PUT", guided_url, OPERATOR, dict(guided_content, expectedRevision=1))["revision"] == 2
 request("PUT", guided_url, OPERATOR, dict(guided_content, expectedRevision=1), expected=409)
-request("POST", guided_url + "/preview", OPERATOR, preview, expected=409)
-submit = {"expectedRevision":2,"readings":[62,70,None]}
-request("POST", guided_url + "/submit", OTHER, submit, expected=404)
-request("POST", guided_url + "/submit", OPERATOR, dict(submit, expectedRevision=1), expected=409)
-receipt = request("POST", guided_url + "/submit", OPERATOR, submit)
+request("POST", guided_url + "/rules-preview", OPERATOR, preview, expected=409)
+submit = {"expectedRevision":2,"cases":guided_cases}
+request("POST", guided_url + "/rules-submit", OTHER, submit, expected=404)
+request("POST", guided_url + "/rules-submit", OPERATOR, dict(submit, expectedRevision=1), expected=409)
+receipt = request("POST", guided_url + "/rules-submit", OPERATOR, submit)
 assert receipt["draftId"] == guided["id"] and receipt["revision"] == 2 and len(receipt["packageSha256"]) == 64
-assert request("POST", guided_url + "/preview", OPERATOR, dict(preview, expectedRevision=2))["packageSha256"] == receipt["packageSha256"]
-request("POST", guided_url + "/submit", OPERATOR, submit, expected=409)
+request("POST", guided_url + "/rules-submit", OPERATOR, submit, expected=409)
 # A submitted draft is review evidence and cannot be deleted; an unsubmitted one can, by its owner at its current revision.
 request("DELETE", guided_url + "?expectedRevision=2", OPERATOR, expected=409)
 doomed = request("POST", "/guided-module-drafts", OPERATOR, guided_content)
@@ -204,11 +223,11 @@ assert request("GET", queue_url + "?offset=1&limit=1", OTHER) == []
 request("GET", queue_url + "?limit=101", OTHER, expected=400)
 reviewed = request("GET", review_url, OTHER)
 assert reviewed["packageSha256"] == receipt["packageSha256"]
-assert [item["outcomeCode"] for item in reviewed["cases"]] == ["LOW_FILLAGE", "THRESHOLD_NOT_MET", None]
-assert reviewed["cases"][2]["failureCode"] == "MODULE_DECLARATIVE_INPUT_UNAVAILABLE"
+assert json.loads(reviewed["rulesJson"])["parameters"][0]["default"] == 70, reviewed
+assert [item["outcomeCode"] for item in json.loads(reviewed["rulesEvidenceJson"])] == ["LOW_FILLAGE", "FILLAGE_NORMAL"]
 changed_guided_content = dict(guided_content, expectedRevision=2,
     manifestJson=json.dumps(dict(guided_manifest, displayName="Edited after change request")),
-    definition=dict(guided_content["definition"], default=71))
+    rulesJson=guided_rules(71))
 # Authors cannot bypass review by editing a pending revision, and only a reviewer can return it for changes.
 request("PUT", guided_url, OPERATOR, changed_guided_content, expected=409)
 request("POST", review_url + "/request-changes", OPERATOR, {"reason":"Author cannot decide review"}, expected=403)
@@ -220,7 +239,7 @@ assert change_request["reason"] == change_reason and change_request["decidedAtUt
 assert request("GET", queue_url, OTHER) == []
 decided_review = request("GET", review_url, OTHER)
 assert decided_review["status"] == "ChangesRequested" and decided_review["reason"] == change_reason
-assert decided_review["packageSha256"] == reviewed["packageSha256"] and decided_review["cases"] == reviewed["cases"]
+assert decided_review["packageSha256"] == reviewed["packageSha256"] and decided_review["rulesEvidenceJson"] == reviewed["rulesEvidenceJson"]
 owner_after_request = request("GET", guided_url, OPERATOR)
 assert owner_after_request["latestReview"]["revision"] == 2
 assert owner_after_request["latestReview"]["status"] == "ChangesRequested"
@@ -232,8 +251,8 @@ assert request("GET", review_url, OTHER) == decided_review
 request("POST", review_url + "/approve", body={
     "packageSha256":receipt["packageSha256"],"reason":"Stale review must not approve"}, expected=409)
 
-resubmit = {"expectedRevision":3,"readings":[62,70,None]}
-second_receipt = request("POST", guided_url + "/submit", OPERATOR, resubmit)
+resubmit = {"expectedRevision":3,"cases":guided_cases}
+second_receipt = request("POST", guided_url + "/rules-submit", OPERATOR, resubmit)
 assert second_receipt["revision"] == 3 and second_receipt["packageSha256"] != receipt["packageSha256"]
 second_review_url = guided_url + "/submissions/3"
 second_queue = request("GET", queue_url + "?limit=1", OTHER)
@@ -258,8 +277,8 @@ race_manifest = dict(guided_manifest, moduleId="ci.guided-race-" + uuid.uuid4().
 race_content = dict(guided_content, manifestJson=json.dumps(race_manifest))
 race_draft = request("POST", "/guided-module-drafts", OPERATOR, race_content)
 race_url = "/guided-module-drafts/" + race_draft["id"]
-race_receipt = request("POST", race_url + "/submit", OPERATOR,
-    {"expectedRevision":1,"readings":[62,70,None]})
+race_receipt = request("POST", race_url + "/rules-submit", OPERATOR,
+    {"expectedRevision":1,"cases":guided_cases})
 race_review_url = race_url + "/submissions/1"
 race_approve = {"packageSha256":race_receipt["packageSha256"],"reason":"Concurrent approval"}
 race_change = {"reason":"Concurrent change request"}
@@ -294,8 +313,8 @@ withdraw_manifest = dict(guided_manifest, moduleId="ci.guided-withdraw-" + uuid.
 withdraw_content = dict(guided_content, manifestJson=json.dumps(withdraw_manifest))
 withdraw_draft = request("POST", "/guided-module-drafts", OPERATOR, withdraw_content)
 withdraw_url = "/guided-module-drafts/" + withdraw_draft["id"]
-withdraw_readings = {"expectedRevision":1,"readings":[62,70,None]}
-withdraw_receipt = request("POST", withdraw_url + "/submit", OPERATOR, withdraw_readings)
+withdraw_submit = {"expectedRevision":1,"cases":guided_cases}
+withdraw_receipt = request("POST", withdraw_url + "/rules-submit", OPERATOR, withdraw_submit)
 withdraw_review_url = withdraw_url + "/submissions/1"
 assert [(item["draftId"], item["revision"]) for item in request("GET", queue_url, OTHER)] == [(withdraw_draft["id"], 1)]
 request("POST", withdraw_review_url + "/withdraw", GROUP_ONLY, expected=403)
@@ -315,10 +334,10 @@ request("POST", withdraw_review_url + "/request-changes", OTHER, {"reason":"Too 
 request("POST", withdraw_review_url + "/approve", body={
     "packageSha256":withdraw_receipt["packageSha256"],"reason":"Withdrawn review must not approve"}, expected=409)
 assert "GUIDED_DRAFT_ALREADY_SUBMITTED" in json.dumps(
-    request("POST", withdraw_url + "/submit", OPERATOR, withdraw_readings, expected=409))
+    request("POST", withdraw_url + "/rules-submit", OPERATOR, withdraw_submit, expected=409))
 # Saving unchanged content makes revision 2, which can be submitted and approved; the withdrawn revision stays history.
 assert request("PUT", withdraw_url, OPERATOR, dict(withdraw_content, expectedRevision=1))["revision"] == 2
-withdraw_resubmit = request("POST", withdraw_url + "/submit", OPERATOR, dict(withdraw_readings, expectedRevision=2))
+withdraw_resubmit = request("POST", withdraw_url + "/rules-submit", OPERATOR, dict(withdraw_submit, expectedRevision=2))
 assert withdraw_resubmit["revision"] == 2, withdraw_resubmit
 withdraw_second_url = withdraw_url + "/submissions/2"
 assert request("GET", withdraw_second_url, OTHER)["status"] == "InReview"
@@ -334,7 +353,7 @@ withdraw_race_manifest = dict(guided_manifest, moduleId="ci.guided-withdraw-race
 withdraw_race_draft = request("POST", "/guided-module-drafts", OPERATOR,
     dict(guided_content, manifestJson=json.dumps(withdraw_race_manifest)))
 withdraw_race_url = "/guided-module-drafts/" + withdraw_race_draft["id"]
-withdraw_race_receipt = request("POST", withdraw_race_url + "/submit", OPERATOR, withdraw_readings)
+withdraw_race_receipt = request("POST", withdraw_race_url + "/rules-submit", OPERATOR, withdraw_submit)
 withdraw_race_review_url = withdraw_race_url + "/submissions/1"
 review_barrier = threading.Barrier(2)
 with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
@@ -805,13 +824,13 @@ live_author = grant(other["userId"], author_role, "DeploymentWide")
 live_draft = request("POST", "/guided-module-drafts", OTHER, dict(guided_content,
     manifestJson=json.dumps(dict(guided_manifest, moduleId="ci.live-" + uuid.uuid4().hex,
         assetRequirements=[dict(guided_manifest["assetRequirements"][0], requiredAssetTypeKey=None)]))))
-live_url = "/guided-module-drafts/" + live_draft["id"] + "/live-preview"
+live_url = "/guided-module-drafts/" + live_draft["id"] + "/rules-live-preview"
 live_body = {"expectedRevision": 1, "assetId": alpha["id"]}
 request("POST", live_url, ADMIN, live_body, expected=404)
 request("POST", live_url, OTHER, dict(live_body, assetId=other_alpha["id"]), expected=404)
 request("POST", live_url, OTHER, dict(live_body, expectedRevision=2), expected=409)
 live = request("POST", live_url, OTHER, live_body)
-assert live["outcomeCode"] == "THRESHOLD_NOT_MET" and live["revision"] == 1, live
+assert live["failureCode"] is None and live["result"]["outcomeCode"] == "FILLAGE_NORMAL" and live["revision"] == 1, live
 reading, = live["readings"]
 assert reading["quantity"] == "PumpFillage" and reading["value"] == 82 and reading["unit"] == "%", live
 assert reading["quality"] == "Good" and reading["timestampUtc"], live
@@ -835,8 +854,9 @@ assert unsupported["status"] == "Unsupported" and unsupported["reasonCode"] == "
 # genuine run-time Missing: CurrentSPM is RRL-only (alpha is RRL) and the simulator's well 101 fixture omits it.
 spm_manifest = dict(guided_manifest, moduleId="ci.live-spm-" + uuid.uuid4().hex,
     assetRequirements=[dict(guided_manifest["assetRequirements"][0], requiredAssetTypeKey=None)],
-    dataRequirements=[dict(guided_manifest["dataRequirements"][0], id="spm", quantity="CurrentSPM", canonicalUnit="SPM")])
-spm_draft = request("POST", "/guided-module-drafts", OTHER, dict(guided_content, manifestJson=json.dumps(spm_manifest)))
+    dataRequirements=[number_input("spm", "CurrentSPM", "SPM")])
+# A contract with no rules yet: compatibility is checked before any rules are written.
+spm_draft = request("POST", "/guided-module-drafts", OTHER, {"manifestJson": json.dumps(spm_manifest)})
 spm_compatibility_url = "/guided-module-drafts/" + spm_draft["id"] + "/asset-compatibility"
 missing, = request("POST", spm_compatibility_url, OTHER, live_body)["inputs"]
 assert missing["status"] == "Missing" and missing["reasonCode"] == "FORESITE_MEASUREMENT_MISSING", missing

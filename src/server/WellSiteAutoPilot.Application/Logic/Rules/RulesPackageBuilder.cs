@@ -25,7 +25,7 @@ public static class RulesPackageBuilder
         Converters = { new JsonStringEnumConverter() }
     };
 
-    public static async Task<DeclarativeThresholdArtifact> BuildAsync(
+    public static async Task<GuidedModuleArtifact> BuildAsync(
         LogicModuleManifest manifest, RulesDefinition definition, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(manifest);
@@ -101,7 +101,7 @@ public static class RulesPackageBuilder
 
         buffer.Position = 0;
         var inspected = await LogicModulePackageReader.ReadAsync(buffer, cancellationToken);
-        return new DeclarativeThresholdArtifact(buffer.ToArray(), inspected);
+        return new GuidedModuleArtifact(buffer.ToArray(), inspected);
     }
 
     /// <summary>One declared command per distinct command a rule names, so the gate and a policy can see what the module may ask for.</summary>

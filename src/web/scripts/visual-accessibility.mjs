@@ -209,7 +209,7 @@ try {
         const visible = selector => Boolean(document.querySelector(selector)?.getClientRects().length);
         return {
           review: visible('.guided-authoring-review'),
-          evidence: visible('[title="LOW_FILLAGE"]'),
+          evidence: [...document.querySelectorAll('td')].some(cell => cell.textContent === 'LOW_FILLAGE' && cell.getClientRects().length),
           approval: visible('.guided-authoring-approval'),
           overflow: document.documentElement.scrollWidth > innerWidth,
           navLabels: [...document.querySelectorAll('.navigation .nav-label')].every(label => {
