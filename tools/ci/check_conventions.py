@@ -11,6 +11,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 import check_api_authorization
+import check_file_names
 
 GENERATED_PREFIX = "src/web/src/api/generated/"
 GENERATED_ALLOWED = {"src/web/src/api/generated/README.md"}
@@ -177,6 +178,11 @@ def validate_changed_paths(changed: list[str]) -> list[str]:
     ]
 
 
+def tracked_paths(root: Path) -> list[str]:
+    result = subprocess.run(["git", "ls-files", "-z"], cwd=root, check=True, capture_output=True)
+    return [entry.decode("utf-8") for entry in result.stdout.split(b"\0") if entry]
+
+
 def changed_paths(root: Path, base_sha: str) -> list[str]:
     result = subprocess.run(
         ["git", "diff", "--name-only", "--diff-filter=ACMRT", "-z", f"{base_sha}...HEAD"],
@@ -206,6 +212,7 @@ def main() -> int:
         errors += check_api_authorization.validate_routes(
             program.read_text(encoding="utf-8")
         )
+        errors += check_file_names.validate_file_names(tracked_paths(root))
         if args.base_sha:
             errors += validate_changed_paths(changed_paths(root, args.base_sha))
     except (OSError, ET.ParseError, subprocess.CalledProcessError) as error:

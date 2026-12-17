@@ -1,5 +1,5 @@
 {
-  "about": "A rules definition that uses every property the published schema (modules/authoring/schemas/rules-definition.v1.schema.json) lists, in the form the server writes it. The server checks it is valid, covers the schema and reads back unchanged (RulesContractChecks); the web app checks its editor model reads and writes it without losing anything (rulesContract.test.ts). Add the new property here when the schema grows.",
+  "about": "A rules definition that uses every property the published schema (modules/authoring/schemas/rules-definition.v1.schema.json) lists, in the form the server writes it. The server checks it is valid, covers the schema and reads back unchanged (RulesContractChecks); the web app checks its editor model reads and writes it without losing anything (src/web/tests/interaction/rules-contract.test.tsx). Add the new property here when the schema grows.",
   "inputs": [
     { "name": "Fill", "unit": "%" },
     { "name": "Target", "unit": "spm" },
