@@ -811,7 +811,7 @@ describe('Unsaved-changes guard', () => {
     await userEvent.type(screen.getByRole('textbox', { name: 'Configuration name' }), 'Observer');
     await goTo('#assets');
     expect(leaveQuestion()).toBeTruthy();
-    expect(window.location.hash).toBe('#logic');
+    await waitFor(() => expect(window.location.hash).toBe('#logic'));
   });
 });
 describe('Setup guidance', () => {
