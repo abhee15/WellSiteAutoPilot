@@ -579,10 +579,10 @@ export function AuthoringFlow({
     <div className="authoring-workbench">
       <header className="authoring-workbench-header">
         <div className="authoring-identity">
-          <div className="ui-field authoring-provider">
-            <span className="ui-field-label">{t('flow.provider')}</span>
-            <span className="authoring-provider-value">{provider?.displayName ?? providerKey}</span>
-          </div>
+          <span className="authoring-provider-tag">
+            <span className="visually-hidden">{t('flow.provider')}: </span>
+            {provider?.displayName ?? providerKey}
+          </span>
           <TextField
             label={t('flow.moduleName')}
             maxLength={128}
