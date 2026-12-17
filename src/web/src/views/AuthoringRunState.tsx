@@ -10,6 +10,7 @@ import { t } from '../localization';
 import type { MessageKey } from '../localization';
 import {
   addAudit,
+  newNameProblem,
   addState,
   removeAudit,
   removeState,
@@ -164,6 +165,7 @@ export function AuditsEditor({
       <AddByName
         label={t('flow.parameterName')}
         action={t('flow.addAudit')}
+        problem={(name) => newNameProblem(rules, 'audit', inputNames, name)}
         onAdd={(name) => onChange(addAudit(rules, name))}
       />
     </Section>
@@ -171,7 +173,15 @@ export function AuditsEditor({
 }
 
 /** Values kept between runs of one logic on one asset, and the alarms every run clears. */
-export function RunStateEditor({ rules, onChange }: { rules: RulesModel; onChange: (next: RulesModel) => void }) {
+export function RunStateEditor({
+  rules,
+  inputNames,
+  onChange,
+}: {
+  rules: RulesModel;
+  inputNames: string[];
+  onChange: (next: RulesModel) => void;
+}) {
   const state = rules.state ?? [];
   return (
     <Section title={t('flow.stateTitle')}>
@@ -215,6 +225,7 @@ export function RunStateEditor({ rules, onChange }: { rules: RulesModel; onChang
       <AddByName
         label={t('flow.parameterName')}
         action={t('flow.addState')}
+        problem={(name) => newNameProblem(rules, 'state', inputNames, name)}
         onAdd={(name) => onChange(addState(rules, name))}
       />
       <ListField

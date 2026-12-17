@@ -1,0 +1,6 @@
+{
+  "about": "Names an author can and cannot give to items in a logic definition. The server (RulesEngine.IsIdentifier and Declare) and the web app (rulesModel nameProblem) both run these cases in CI, so the check at entry and the check at save can't drift apart. Add a case here when the naming rule changes.",
+  "valid": ["A", "LowFillage", "low_fillage_2", "X1", "Speed_", "A23456789012345678901234567890123456789012345678901234567890123A"],
+  "invalid": ["", "Low Fillage", "low-fillage", "2LowFillage", "_LowFillage", "Low.Fillage", "Fillagé", " LowFillage", "A234567890123456789012345678901234567890123456789012345678901234A"],
+  "reservedForExpressions": ["true", "false", "and", "or", "not", "TRUE", "Not", "min", "max", "avg", "abs", "round", "ceil", "floor", "clamp", "if", "hasValue", "hasvalue", "previous", "hasPrevious", "Previous"]
+}
