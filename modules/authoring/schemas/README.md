@@ -72,7 +72,8 @@ stub, the CLI also checks every input against what the adapter can read from any
 of its asset types, with the rule the app's live test uses, and names each input it cannot serve with the same
 reason code (`GUIDED_LIVE_QUANTITY_UNREGISTERED` and the like). Inputs read from
 one of the adapter's external sources are skipped, as in the app. An import never
-trusts the stub; it checks against the adapter installed there.
+reads the stub; it checks against the adapter installed there, so a project
+downloaded by an older version of the app still imports.
 
 An import also needs the project's
 adapter installed at the same or a newer description version

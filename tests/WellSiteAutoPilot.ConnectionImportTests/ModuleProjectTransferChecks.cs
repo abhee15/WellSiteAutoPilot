@@ -111,6 +111,16 @@ internal static class ModuleProjectTransferChecks
                imported.UnservedInputs[0].Reason == GuidedInputSupport.QuantityUnregistered &&
                imported.UnservedInputs[0].Explanation.Length > 0,
             "An import names each input the installed adapter cannot serve, with the live preview's reason.");
+
+        // An import checks against the installed adapter and never reads the stub, so a stub an older version of the app wrote
+        // (or any other) does not stop it, and is not reported as ignored.
+        var oldStub = Entries((await transfers.DownloadAsync(draft.Id, author)).Content)
+            .Select(entry => entry.Path == ModuleProjectFormat.AdapterFileName
+                ? entry with { Content = """{"adapter":{"key":"foresite","descriptionVersion":1},"reads":{"resourceKind":"Well"}}"""u8.ToArray() }
+                : entry).ToArray();
+        var fromOldStub = await transfers.ImportAsync(new MemoryStream(Zip(oldStub)), author, actor);
+        Expect(fromOldStub.Ignored.Count == 0 && fromOldStub.UnservedInputs.Count == 0,
+            "A project carrying a stub in an older shape must import against the installed adapter.");
     }
 
     private static async Task RefusalsAsync(ModuleProjectTransferService transfers, GuidedModuleDraftService drafts,

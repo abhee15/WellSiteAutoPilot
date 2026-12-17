@@ -101,6 +101,14 @@ public static class ModuleProjectFormat
     /// for the same problem in a draft, with the file named in the message.
     /// </summary>
     public static async Task<ModuleProject> ReadAsync(IReadOnlyList<ModuleProjectEntry> entries,
+        CancellationToken cancellationToken = default) => await ReadAsync(entries, readAdapterStub: true, cancellationToken);
+
+    /// <summary>
+    /// Reads a project as <see cref="ReadAsync(IReadOnlyList{ModuleProjectEntry}, CancellationToken)"/> does. With
+    /// <paramref name="readAdapterStub"/> false the adapter stub is left unread (and not listed as ignored): an import checks
+    /// against the adapter installed here, so a stub written by an older version of the app must not stop it.
+    /// </summary>
+    public static async Task<ModuleProject> ReadAsync(IReadOnlyList<ModuleProjectEntry> entries, bool readAdapterStub,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(entries);
@@ -120,7 +128,7 @@ public static class ModuleProjectFormat
         }
 
         var file = ReadProjectFile(Require(files, ProjectFileName, MaximumProjectFileBytes));
-        var adapterAssetTypes = Optional(files, AdapterFileName, MaximumAdapterFileBytes) is { } stubFile
+        var adapterAssetTypes = readAdapterStub && Optional(files, AdapterFileName, MaximumAdapterFileBytes) is { } stubFile
             ? ReadAdapterStub(stubFile, file.Adapter) : null;
         var manifest = await ReadManifestAsync(Require(files, ManifestFileName, MaximumManifestBytes), file.Definition,
             cancellationToken);
