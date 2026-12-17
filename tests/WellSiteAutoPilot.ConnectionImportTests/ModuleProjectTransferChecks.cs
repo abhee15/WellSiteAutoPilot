@@ -8,7 +8,7 @@ using WellSiteAutoPilot.Application.Security;
 using WellSiteAutoPilot.Domain.Logic;
 using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.IntegrationGateway.Adapters;
-using WellSiteAutoPilot.IntegrationGateway.CygNet;
+using WellSiteAutoPilot.Integration.CygNet;
 using WellSiteAutoPilot.ModuleSdk;
 
 /// <summary>
