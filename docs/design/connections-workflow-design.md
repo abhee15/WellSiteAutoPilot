@@ -237,7 +237,9 @@ fields into the core and into web code. Instead:
   provider field. It refuses to save settings the adapter rejects; if the Gateway cannot be reached the save fails
   with a clear message rather than storing unvalidated settings.
 - The web page renders whatever descriptor the Server relays. Adding an adapter touches the adapter project and the
-  Gateway registration only. Labels and help from an adapter are data supplied in English; they are not part of the
+  Gateway registration only: one `AdapterRegistration` carries its description, its reads, how it tests a connection,
+  how it lists what it holds and any setting values it suggests. A host can add one between `GatewayHost.CreateBuilder`
+  and `GatewayHost.Build`; commands stay with the adapters whose behaviour the Gateway carries. Labels and help from an adapter are data supplied in English; they are not part of the
   UI localization catalogue until a second language is a requirement.
 - `SettingsVersion` is a cheap hook: when an adapter changes its fields, a connection stored at an older version is
   shown as "needs review" and must be re-saved. A migration framework is deliberately not built.

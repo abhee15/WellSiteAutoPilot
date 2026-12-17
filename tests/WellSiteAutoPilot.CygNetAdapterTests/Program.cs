@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
 using WellSiteAutoPilot.Integration.CygNet;
@@ -20,6 +21,7 @@ HostDomainChecks.Run();
 await HistoryChecks.RunAsync();
 await PointCatalogChecks.RunAsync();
 await GenericReadRouteChecks.RunAsync();
+await HostedAdapterChecks.RunAsync();
 await SimulatedHistoryChecks.RunAsync();
 UnitChecks.Run();
 await ReadBudgetChecks.RunAsync();
@@ -130,7 +132,9 @@ Expect(CygNetInstallLocator.Locate(_ => null, () => null, path => path == Path.C
     [@"C:\CygNet\Support64", @"C:\CygNet\Support"]) == @"C:\CygNet\Support64", "the default CygNet install folder is used as a last resort");
 Expect(CygNetInstallLocator.Locate(_ => @"D:\Cyg", () => @"C:\Registered", _ => true, null, @"E:\Custom") == @"E:\Custom", "the Gateway's configured path wins over everything");
 Expect(Locate(@"D:\Wrong", @"C:\Registered") is null && Locate(null, null) is null, "no CygNet API found means not installed");
-var tester = new AdapterConnectionTester(null!, null!, sim);
+// The Gateway reaches CygNet through the client registered in its services; here that is the stub.
+using var gatewayServices = new ServiceCollection().AddSingleton<ICygNetClient>(sim).BuildServiceProvider();
+var tester = new AdapterConnectionTester(new AdapterCatalog(sim), gatewayServices);
 Expect((await tester.TestAsync(descriptor, settings, CancellationToken.None)).Outcome == AdapterTestOutcomes.Healthy, "gateway tester routes cygnet");
 
 // Discovery
@@ -142,7 +146,7 @@ Expect(well.ExternalId == "CYG_DEMO.UIS::WELL_002" && well.ProviderType == "cygn
     "facility mapped with tag, type and grouping facts");
 var filtered = await CygNetAdapter.DiscoverAsync(sim, connection with { FacilityFilter = "WELL_*" }, Account);
 Expect(filtered.Items.Count == 6 && filtered.Items.All(i => i.DisplayName.StartsWith("WELL_", StringComparison.Ordinal)), "filter narrows discovery");
-var viaGateway = await new AdapterDiscoverer(null!, null!, sim).DiscoverAsync(descriptor, settings, CancellationToken.None);
+var viaGateway = await new AdapterDiscoverer(new AdapterCatalog(sim), gatewayServices).DiscoverAsync(descriptor, settings, CancellationToken.None);
 Expect(viaGateway.Items.Count == 8, "gateway discoverer routes cygnet");
 
 var truncated = CygNetAdapter.MapFacilities(connection, new CygNetFacilityList([Fac("A1"), Fac("A2")], Truncated: true), Account);

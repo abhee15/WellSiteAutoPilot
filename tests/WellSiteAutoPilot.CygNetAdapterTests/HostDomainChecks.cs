@@ -26,9 +26,13 @@ internal static class HostDomainChecks
         var domain = CygNetAdapter.Descriptor.Fields.Single(field => field.Key == CygNetAdapter.DomainSetting);
         Expect(domain.HasSuggestions && CygNetAdapter.Descriptor.Fields.Count(field => field.HasSuggestions) == 1,
             "only the CygNet domain setting offers suggestions");
-        Expect(AdapterSettingSuggester.Suggest(CygNetAdapter.Descriptor, CygNetAdapter.SiteServiceSetting) is null &&
-            AdapterSettingSuggester.Suggest(new AdapterCatalog().Find("foresite")!, "domain") is null,
+        var catalog = new AdapterCatalog();
+        Expect(AdapterSettingSuggester.Suggest(catalog, CygNetAdapter.Key, CygNetAdapter.SiteServiceSetting) is null &&
+            AdapterSettingSuggester.Suggest(catalog, "foresite", "domain") is null &&
+            AdapterSettingSuggester.Suggest(catalog, "nonexistent", "domain") is null,
             "settings that do not offer suggestions answer none");
+        Expect(AdapterSettingSuggester.CygNetDomains(CygNetAdapter.SiteServiceSetting) is null,
+            "CygNet offers domains only for its domain setting");
     }
 
     private static void Expect(bool condition, string message)
