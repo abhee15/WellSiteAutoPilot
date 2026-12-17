@@ -10,7 +10,7 @@ import { modeLabel, modeSentence, outcomeLabel, triggerLabel } from '../words';
 import { Status } from '../components/Status';
 import { useChangeRefresh, useLiveUpdates } from '../live/LiveUpdates';
 import { CopyButton } from './CopyButton';
-import { describeRunContext, assetIdentityLabel } from './runContext';
+import { describeRunContext, describeRunModule, assetIdentityLabel } from './runContext';
 import type { OwnerGroup } from './assetHierarchy';
 import { t } from '../localization';
 import { Notice } from '../components/Notice';
@@ -160,6 +160,8 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
   connectionNames?: ReadonlyMap<string, string>;
 }) {
   const context = describeRunContext(detail, configuredLogic, assets, assetOwners);
+  const names = describeRunModule(detail, configuredLogic);
+  const moduleLabel = names.moduleName ?? detail.moduleId;
   const outcome = outcomeLabel(detail.resultCode ?? detail.failureCode);
   const provenance = executionProvenance(detail);
   const duration = runDuration(detail);
@@ -171,9 +173,9 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
     : new Intl.NumberFormat(undefined, { maximumSignificantDigits: 17 }).format(value) + (unit ? ` ${unit}` : '');
   const linkedLogic = Boolean(detail.logicInstanceId && context.logicName);
   const moduleText = linkedLogic
-    ? detail.moduleId && (detail.moduleVersion
-      ? t('execution.moduleLine', { id: detail.moduleId, version: detail.moduleVersion })
-      : t('execution.moduleOnly', { id: detail.moduleId }))
+    ? moduleLabel && (detail.moduleVersion
+      ? t('execution.moduleLine', { module: moduleLabel, version: detail.moduleVersion })
+      : t('execution.moduleOnly', { module: moduleLabel }))
     : detail.moduleVersion ? t('execution.moduleVersion', { version: detail.moduleVersion }) : null;
   const structuredValues = structuredExecutionValues(detail.outputJson);
   const raw = previewExecutionOutput(prettyExecutionOutput(detail.outputJson));
@@ -201,7 +203,7 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
           <div><dt>{t('execution.summaryLogic')}</dt><dd>
             {detail.logicInstanceId && context.logicName
               ? <ContextLink appearance="record" href={hashFor('logic', detail.logicInstanceId)} label={context.logicName} />
-              : (detail.moduleId ?? '—')}
+              : (moduleLabel ?? '—')}
             {context.revisionNumber && <small>{t('setup.revision', { number: context.revisionNumber })}</small>}
             {moduleText && <small>{moduleText}</small>}
           </dd></div>
@@ -236,7 +238,7 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
           const age = ageWhenRead(o.timestampUtc, o.retrievedAtUtc);
           return <li key={index} className="run-input">
             <div className="run-input-head">
-              <strong>{humanizeName(o.requirementId)}</strong>
+              <strong title={o.requirementId}>{humanizeName(names.inputNames.get(o.requirementId) ?? o.quantity)}</strong>
               <span>{assetIdentityLabel(o.assetId, assets, assetOwners)}</span>
             </div>
             <p className="run-input-value">
@@ -268,11 +270,16 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
       {(result.engineering.length > 0 || resultRows.length > 0) && <section className="run-section" aria-label={t('execution.result.heading')}>
         <h4>{t('execution.result.heading')}</h4>
         <dl className="detail-facts">
-          {result.engineering.map((item, index) => <div key={`${item.id}:${item.assetId}:${index}`}>
-            <dt>{item.assetId ? assetIdentityLabel(item.assetId, assets, assetOwners) : humanizeName(item.id)}</dt>
-            <dd>{quantity(item.value, item.unit)}
-              <small>{[humanizeName(item.id), item.quantity ? humanizeName(item.quantity) : null].filter(Boolean).join(' · ')}</small></dd>
-          </div>)}
+          {result.engineering.map((item, index) => {
+            const label = item.assetId ? assetIdentityLabel(item.assetId, assets, assetOwners) : humanizeName(item.id);
+            // A result id and its quantity often read the same ("Run hours"); say each name once, and not again under itself.
+            const names = [...new Set([humanizeName(item.id), item.quantity ? humanizeName(item.quantity) : ''])]
+              .filter(name => name && name !== label);
+            return <div key={`${item.id}:${item.assetId}:${index}`}>
+              <dt>{label}</dt>
+              <dd>{quantity(item.value, item.unit)}{names.length > 0 && <small>{names.join(' · ')}</small>}</dd>
+            </div>;
+          })}
           {resultRows.map(row => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
         </dl>
         {!hasOtherOutputs && <p className="run-result-note">{t('execution.noOtherOutputs')}</p>}
