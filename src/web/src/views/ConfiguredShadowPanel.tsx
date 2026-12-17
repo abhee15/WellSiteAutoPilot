@@ -30,6 +30,15 @@ function requestReceipt(value: unknown, configurationId: string, revisionId: str
   return isSecurityId(r.executionId) && r.logicInstanceId === configurationId &&
     r.configurationRevisionId === revisionId && (r.requestContractVersion === 2 || r.requestContractVersion === 3) && r.mode === 'Shadow' && r.trigger === 'Manual';
 }
+/** The run response holds one receipt per well; every receipt must belong to this revision. */
+function requestReceipts(value: unknown, configurationId: string, revisionId: string):
+  (ConfiguredShadowReceiptResponse & { executionId: string })[] | null {
+  if (!value || typeof value !== 'object') return null;
+  const receipts = (value as { receipts?: unknown }).receipts;
+  if (!Array.isArray(receipts) || receipts.length === 0) return null;
+  return receipts.every(item => requestReceipt(item, configurationId, revisionId))
+    ? receipts as (ConfiguredShadowReceiptResponse & { executionId: string })[] : null;
+}
 function receipt(value: unknown, configurationId: string, revisionId: string): value is ExecutionResponse & { executionId: string } {
   if (!value || typeof value !== 'object') return false;
   const r = value as ExecutionResponse;
@@ -53,6 +62,7 @@ export function ConfiguredShadowPanel({ userId, configurationId, revision, canRe
   const [execution, setExecution] = useState<(ExecutionResponse & { executionId: string }) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [denied, setDenied] = useState(false);
+  const [runCount, setRunCount] = useState(0);
   const pending = useRef(false);
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
@@ -82,11 +92,14 @@ export function ConfiguredShadowPanel({ userId, configurationId, revision, canRe
         '/revisions/' + revisionId + '/shadow', { method: 'POST', signal: c.signal,
         credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ requestId: key }) }), 200, true);
-      if (!requestReceipt(result, configurationId, revisionId)) throw new SetupApiError('uncertain');
-      const verified = await fetchExecutionDetail(result.executionId, c.signal);
-      if (!receipt(verified, configurationId, revisionId) || verified.executionId !== result.executionId)
+      const receipts = requestReceipts(result, configurationId, revisionId);
+      if (!receipts) throw new SetupApiError('uncertain');
+      // A View-bound revision starts one run per well. Show the first here; history lists every well's run.
+      const first = receipts[0];
+      const verified = await fetchExecutionDetail(first.executionId, c.signal);
+      if (!receipt(verified, configurationId, revisionId) || verified.executionId !== first.executionId)
         throw new SetupApiError('uncertain');
-      if (!c.signal.aborted) { setExecution(verified); setReview(false); }
+      if (!c.signal.aborted) { setExecution(verified); setRunCount(receipts.length); setReview(false); }
     } catch (reason) {
       if (c.signal.aborted) return;
       const e = reason instanceof SetupApiError ? reason
@@ -116,12 +129,13 @@ export function ConfiguredShadowPanel({ userId, configurationId, revision, canRe
     {busy && <Notice>{t('shadow.submitting')}</Notice>}
     {error && <Notice tone="error">{error}</Notice>}
     {execution && <>
+      {runCount > 1 && <Notice>{t('shadow.fanOutStarted', { count: runCount })}</Notice>}
       <ExecutionDetailPanel key={execution.executionId} executionId={execution.executionId} poll
         configuredLogic={configuration ? [configuration] : undefined} assets={assets} assetOwners={owners}
         onObserved={value => { if (receipt(value, configurationId, revisionId)) setExecution(value); }}
         onAccessLost={() => { setExecution(null); setDenied(true); setError(t('shadow.denied')); }}
         onClose={() => setExecution(null)} />
-      {terminal.has(execution.status ?? '') && <ActionButton label={t('shadow.newRun')} disabled={disabled || busy || !canRequest} onClick={() => { try { sessionStorage.removeItem(storageKey); } catch { setError(t('shadow.storageUnavailable')); return; } setRequestId(null); setExecution(null); setReview(false); setError(null); }} />}
+      {terminal.has(execution.status ?? '') && <ActionButton label={t('shadow.newRun')} disabled={disabled || busy || !canRequest} onClick={() => { try { sessionStorage.removeItem(storageKey); } catch { setError(t('shadow.storageUnavailable')); return; } setRequestId(null); setExecution(null); setRunCount(0); setReview(false); setError(null); }} />}
     </>}
   </section>;
 }

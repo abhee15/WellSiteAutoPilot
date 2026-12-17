@@ -38,6 +38,27 @@ public sealed partial class ConfiguredLogicRepository
         return result;
     }
 
+    public async Task<IReadOnlyCollection<ConfiguredLogicDefinition>> ListReferencingViewAuthorizedAsync(
+        AccessSubject subject, Guid viewId, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(subject);
+        await using var transaction = await BeginAuthorizedReadAsync(cancellationToken);
+        var entities = await ScopedAccessQueries.ConfiguredLogic(dbContext, subject.UserId, WellSitePermissions.ConfiguredLogicRead,
+            subject.Groups, (clock ?? TimeProvider.System).GetUtcNow())
+            .Where(definition => definition.ActiveRevisionId != null && dbContext.ConfiguredLogicRevisions
+                .Any(revision => revision.Id == definition.ActiveRevisionId && revision.ViewId == viewId))
+            .OrderBy(definition => definition.Name).ThenBy(definition => definition.Id).ToArrayAsync(cancellationToken);
+        if (entities.Length == 0)
+        {
+            if (transaction is not null) await transaction.CommitAsync(cancellationToken);
+            return [];
+        }
+        var revisions = await LoadRevisionsAsync(entities.Select(entity => entity.Id).ToArray(), cancellationToken);
+        var result = entities.Select(entity => ToDomain(entity, revisions[entity.Id].ToArray())).ToArray();
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
+        return result;
+    }
+
     private async Task<IDbContextTransaction?> BeginAuthorizedReadAsync(CancellationToken cancellationToken)
     {
         // Scope filtering and later revision/binding hydration must observe
