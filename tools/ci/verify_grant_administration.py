@@ -3,6 +3,7 @@ import concurrent.futures
 import json
 import hashlib
 import io
+import os
 from pathlib import Path
 import zipfile
 import sys
@@ -16,6 +17,9 @@ ADMIN = r"CI\wsa-admin"
 OPERATOR = r"CI\operator-one"
 OTHER = r"CI\grant-other"
 GROUP_ONLY = r"CI\group-only"
+# Adapters the CI Gateway adds beside the shipped ones (the made-up test bench). They are listed and described like any
+# adapter, so the shared checks below hold for them too; what they declare is checked by the AssetApiTests --test-adapter-e2e.
+TEST_ADAPTERS = [key for key in os.environ.get("WSA_CI_TEST_ADAPTER", "").split(",") if key]
 
 
 def request(method, path, identity=ADMIN, body=None, expected=200, extra_headers=None):
@@ -157,7 +161,7 @@ guided_cases = [fillage_case("Low", 62), fillage_case("At the limit", 70)]
 guided_content = {"manifestJson": json.dumps(guided_manifest), "rulesJson": guided_rules(70)}
 request("POST", "/guided-module-drafts", GROUP_ONLY, guided_content, expected=403)
 providers = request("GET", "/guided-module-drafts/providers", OPERATOR)
-assert [item["adapterKey"] for item in providers] == ["cygnet", "foresite", "simulator"] and not providers[0]["currentValuesOnly"] and providers[2]["currentValuesOnly"], providers
+assert [item["adapterKey"] for item in providers] == ["cygnet", "foresite", "simulator", *TEST_ADAPTERS] and not providers[0]["currentValuesOnly"] and providers[2]["currentValuesOnly"], providers
 assert [source["key"] for source in providers[1]["externalSources"]] == ["wami"] and providers[0]["externalSources"] == [], providers
 request("GET", "/guided-module-drafts/providers", GROUP_ONLY, expected=403)
 for bad_key in (None, "nonesuch"):
@@ -464,7 +468,7 @@ request("POST", "/connections", OPERATOR, {"name": "Denied", "adapterKey": "simu
 request("GET", "/connections/adapter-operations", OPERATOR, expected=403)
 request("GET", "/connections/adapter-operations", None, expected=401)
 profiles = request("GET", "/connections/adapter-operations")
-assert {item["adapterKey"] for item in profiles} == {"simulator", "foresite", "petrovisor", "cygnet"}, profiles
+assert {item["adapterKey"] for item in profiles} == {"simulator", "foresite", "petrovisor", "cygnet", *TEST_ADAPTERS}, profiles
 for profile in profiles:
     operation_keys = {operation["key"] for operation in profile["operations"]}
     for capability in profile["capabilities"]:
@@ -493,13 +497,13 @@ for profile in profiles:
         well = next(item for item in profile["assetTypes"] if item["resourceKind"] == "foresite.well")
         assert well["classification"]["attributeKey"] == "wellType" and well["classification"]["label"] == "Well type", well
         assert any(operation.get("appliesTo") for operation in profile["operations"]), profile
-    else:
+    elif profile["adapterKey"] not in TEST_ADAPTERS:
         assert not declared and all(operation.get("appliesTo") is None for operation in profile["operations"]), profile
 request("GET", "/connections/" + str(uuid.uuid4()) + "/operations", expected=404)
 adapters = request("GET", "/connections/adapters")
-assert [item["key"] for item in adapters] == ["simulator", "foresite", "petrovisor", "cygnet"], adapters
+assert [item["key"] for item in adapters] == ["simulator", "foresite", "petrovisor", "cygnet", *TEST_ADAPTERS], adapters
 # CygNet is addressed by domain and site.service, not by a URL; every other adapter is reached at a base URL.
-assert all(item["fields"][0]["key"] == "baseUrl" and item["fields"][0]["kind"] == "Url" for item in adapters if item["key"] != "cygnet"), adapters
+assert all(item["fields"][0]["key"] == "baseUrl" and item["fields"][0]["kind"] == "Url" for item in adapters if item["key"] not in ("cygnet", *TEST_ADAPTERS)), adapters
 assert [field["key"] for field in next(item for item in adapters if item["key"] == "cygnet")["fields"]] == ["domain", "siteService", "facilityFilter", "pointMap"], adapters
 conn_name = "CI simulator " + uuid.uuid4().hex[:8]
 request("POST", "/connections", body={"name": conn_name, "adapterKey": "simulator", "settings": {"baseUrl": "ftp://x"}}, expected=400)

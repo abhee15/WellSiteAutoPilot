@@ -170,7 +170,15 @@ Nothing here is new; it names the rules this work must not drift from.
   suggestions without a way to give them; an adapter a host registers is tested, listed and offered values through the
   Gateway's own routes and gets no commands (`HostedAdapterChecks`). The Gateway route checks read `GatewayHost.cs` and fail
   when they find no routes, so moving the routes can never make them pass without checking anything.
-- New test projects are registered in `tools/ci/test-inventory.json`.
+- New test projects are listed in `WellSiteAutoPilot.slnx` and run by their own step in `.github/workflows/ci.yml`.
+- A made-up adapter goes the whole way in CI. The Shadow end-to-end job runs the Gateway as
+  `tests/WellSiteAutoPilot.TestAdapterGateway`: the shipped composition plus a test bench of compressors and a tank, with its own
+  key, setting, asset types, a classification (how a compressor is driven) with a reading for one class only, a family of
+  readings named by tag, and a history read. `AssetApiTests --test-adapter-e2e` connects to it (an unreachable bench says so),
+  imports from it, writes a module pinned to it, previews with typed and live values, checks that a gas compressor cannot read a
+  motor temperature and a tank serves none of the readings, reads history, downloads the project and imports it again, then
+  reviews, approves, configures and runs it in Shadow mode. Nothing in that check names a shipped adapter, so code that still
+  assumes ForeSite, CygNet or the simulator fails there.
 - Read rules derived from every shipped adapter description cover ForeSite, CygNet and the simulator, give one rule per asset
   type, drop an adapter key claimed twice, and fail closed when the Gateway cannot be read (`AdapterReadRuleSetChecks`).
 - Every shipped adapter's operations response names asset types, and no read names a class its adapter does not declare

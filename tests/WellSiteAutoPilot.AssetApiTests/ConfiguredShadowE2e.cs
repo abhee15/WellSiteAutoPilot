@@ -119,25 +119,34 @@ internal static class ConfiguredShadowE2e
         {
             name = $"Guided E2E {adapterKey} " + Guid.NewGuid().ToString("N")[..8], adapterKey, settings
         }), HttpStatusCode.Created);
-        var connectionId = connection.GetProperty("id").GetGuid();
+        return (await ImportAsync(client, connection.GetProperty("id").GetGuid(), [externalId]))[0];
+    }
+
+    /// <summary>Discovers what the connection holds and imports the named objects; returns their assets in the same order.</summary>
+    internal static async Task<Guid[]> ImportAsync(HttpClient client, Guid connectionId, string[] externalIds)
+    {
         var found = await Read(await client.PostAsync($"/api/v1/connections/{connectionId}/discover", null), HttpStatusCode.OK);
         if (!found.GetProperty("complete").GetBoolean()) throw new InvalidOperationException("Discovery was incomplete: " + found);
-        var well = found.GetProperty("items").EnumerateArray().Single(item => item.GetProperty("externalId").GetString() == externalId);
+        var chosen = externalIds.Select(externalId => found.GetProperty("items").EnumerateArray()
+            .Single(item => item.GetProperty("externalId").GetString() == externalId)).ToArray();
         var request = new
         {
             levels = Array.Empty<string>(), snapshotId = found.GetProperty("snapshotId").GetGuid(),
-            objects = new[] { new { kind = well.GetProperty("kind").GetString(), externalId } }
+            objects = chosen.Select(item => new
+            {
+                kind = item.GetProperty("kind").GetString(), externalId = item.GetProperty("externalId").GetString()
+            }).ToArray()
         };
         var plan = await Read(await client.PostAsJsonAsync($"/api/v1/connections/{connectionId}/import/preview", request), HttpStatusCode.OK);
         await Read(await client.PostAsJsonAsync($"/api/v1/connections/{connectionId}/import", new
         {
             request.levels, expectedFingerprint = plan.GetProperty("fingerprint").GetString(), request.snapshotId, request.objects
         }), HttpStatusCode.OK);
-        var name = well.GetProperty("displayName").GetString();
         var assets = await Read(await client.GetAsync("/api/v1/assets?limit=500"), HttpStatusCode.OK);
-        return assets.EnumerateArray().Single(asset => asset.GetProperty("name").GetString() == name &&
+        return chosen.Select(item => assets.EnumerateArray().Single(asset =>
+            asset.GetProperty("name").GetString() == item.GetProperty("displayName").GetString() &&
             asset.TryGetProperty("ownerConnectionId", out var owner) && owner.ValueKind == JsonValueKind.String &&
-            owner.GetGuid() == connectionId).GetProperty("id").GetGuid();
+            owner.GetGuid() == connectionId).GetProperty("id").GetGuid()).ToArray();
     }
 
     private static async Task VerifyGuidedAsync(HttpClient client, Guid assetId, bool pressure)
@@ -266,7 +275,7 @@ internal static class ConfiguredShadowE2e
         Console.WriteLine($"Guided rules draft, live preview, review, approval and configured Shadow execution passed for {(pressure ? "pressure differential" : "pump fillage")}.");
     }
 
-    private static object Case(string name, params (string Name, decimal Value)[] values) =>
+    internal static object Case(string name, params (string Name, decimal Value)[] values) =>
         new { name, values = values.Select(item => new { name = item.Name, value = item.Value }) };
 
     private static decimal? CalculationValue(JsonElement preview, string name) =>
@@ -302,7 +311,7 @@ internal static class ConfiguredShadowE2e
         }
         """;
 
-    private static async Task AwaitPackagePublication(HttpClient client, string path)
+    internal static async Task AwaitPackagePublication(HttpClient client, string path)
     {
         JsonElement state = default;
         for (var attempt = 0; attempt < 60; attempt++)
@@ -314,21 +323,21 @@ internal static class ConfiguredShadowE2e
         throw new InvalidOperationException("The approved package did not reach the object store: " + state);
     }
 
-    private static async Task Activate(HttpClient client, string path, string reviewedActiveRevision)
+    internal static async Task Activate(HttpClient client, string path, string reviewedActiveRevision)
     {
         using var message = new HttpRequestMessage(HttpMethod.Post, path);
         message.Headers.TryAddWithoutValidation("If-Match", "\"" + reviewedActiveRevision + "\"");
         await Read(await client.SendAsync(message), HttpStatusCode.OK);
     }
     /// <summary>A single-well configuration's run starts exactly one execution; returns its receipt.</summary>
-    private static JsonElement SingleReceipt(JsonElement run)
+    internal static JsonElement SingleReceipt(JsonElement run)
     {
         var receipts = run.GetProperty("receipts");
         if (receipts.GetArrayLength() != 1)
             throw new InvalidOperationException("A single-well Shadow run did not return exactly one receipt.");
         return receipts[0];
     }
-    private static async Task<JsonElement> Send(HttpClient client, string path, Guid requestId)
+    internal static async Task<JsonElement> Send(HttpClient client, string path, Guid requestId)
     {
         // Requests are Serializable, so a replay can lose to the worker updating the same execution's status and
         // come back as a transient conflict. The documented client behaviour is to reload and retry; a conflict that
@@ -341,7 +350,7 @@ internal static class ConfiguredShadowE2e
             await Task.Delay(250);
         }
     }
-    private static async Task<JsonElement> AwaitTerminal(HttpClient client, Guid executionId)
+    internal static async Task<JsonElement> AwaitTerminal(HttpClient client, Guid executionId)
     {
         for (var attempt = 0; attempt < 60; attempt++)
         {
@@ -351,7 +360,7 @@ internal static class ConfiguredShadowE2e
         }
         throw new InvalidOperationException("Configured Shadow execution did not complete.");
     }
-    private static async Task<JsonElement> Read(HttpResponseMessage response, HttpStatusCode expected)
+    internal static async Task<JsonElement> Read(HttpResponseMessage response, HttpStatusCode expected)
     {
         using (response)
         {
