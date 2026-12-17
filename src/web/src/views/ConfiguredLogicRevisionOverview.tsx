@@ -1,5 +1,9 @@
 import { ContextLink } from '../components/ContextLink';
-import type { AssetResponse, ConfiguredLogicActivityResponse, ConfiguredLogicResponse } from '../api/generated/v1/types.gen';
+import type {
+  AssetResponse,
+  ConfiguredLogicActivityResponse,
+  ConfiguredLogicResponse,
+} from '../api/generated/v1/types.gen';
 import { t } from '../localization';
 import { Notice } from '../components/Notice';
 import { formatTimestamp } from '../format';
@@ -16,47 +20,146 @@ import './logicSummary.css';
 import { useModuleName } from '../components/moduleNames';
 
 /** Operational observations do not replace the immutable revision snapshot being reviewed. */
-export function ConfiguredLogicRevisionOverview({ logic, assets = [], activity, loading = false, failed = false,
-  canReadRuns = false, onHistory, onRetry, owners = [], moduleCatalogId }: {
-  logic: ConfiguredLogicResponse; assets?: readonly AssetResponse[]; owners?: readonly OwnerGroup[]; activity?: ConfiguredLogicActivityResponse;
-  moduleCatalogId?: string | null; loading?: boolean; failed?: boolean; canReadRuns?: boolean; onHistory?: () => void; onRetry?: () => void;
+export function ConfiguredLogicRevisionOverview({
+  logic,
+  assets = [],
+  activity,
+  loading = false,
+  failed = false,
+  canReadRuns = false,
+  onHistory,
+  onRetry,
+  owners = [],
+  moduleCatalogId,
+}: {
+  logic: ConfiguredLogicResponse;
+  assets?: readonly AssetResponse[];
+  owners?: readonly OwnerGroup[];
+  activity?: ConfiguredLogicActivityResponse;
+  moduleCatalogId?: string | null;
+  loading?: boolean;
+  failed?: boolean;
+  canReadRuns?: boolean;
+  onHistory?: () => void;
+  onRetry?: () => void;
 }) {
   const moduleName = useModuleName();
   const revisions = orderedRevisions(logic);
-  const active = revisions.find(revision => revision.id === logic.activeRevisionId);
+  const active = revisions.find((revision) => revision.id === logic.activeRevisionId);
   const shown = active ?? revisions[0];
   if (!shown) return <p>{t('configured.noRevisions')}</p>;
-  const targets = [...new Set((shown.assetBindings ?? []).flatMap(binding => binding.assetId ? [binding.assetId] : []))];
-  const providers = [...new Set(shown.dataBindings?.map(binding => binding.providerId) ?? [])];
+  const targets = [
+    ...new Set((shown.assetBindings ?? []).flatMap((binding) => (binding.assetId ? [binding.assetId] : []))),
+  ];
+  const providers = [...new Set(shown.dataBindings?.map((binding) => binding.providerId) ?? [])];
   let purpose: string | null = null;
   try {
-    const description: unknown = (JSON.parse(shown.moduleManifestJson ?? '{}') as { description?: unknown }).description;
+    const description: unknown = (JSON.parse(shown.moduleManifestJson ?? '{}') as { description?: unknown })
+      .description;
     if (typeof description === 'string' && description.trim()) purpose = description;
-  } catch { /* A missing description does not imply a purpose or a readiness verdict. */ }
+  } catch {
+    /* A missing description does not imply a purpose or a readiness verdict. */
+  }
   const matching = activity && activity.activeRevisionId === logic.activeRevisionId;
-  return <section className="logic-detail-overview" role="region" aria-label={t('logicDetail.overview')}>
-    {purpose && <><h4>{t('logicDetail.purpose')}</h4><p>{purpose}</p></>}
-    <dl className="detail-facts">
-      <div><dt>{t(activity && !matching ? 'logicDetail.reviewedRevision' : 'configured.liveRevision')}</dt><dd>{active ? t('setup.revision', { number: active.revisionNumber ?? '—' }) : t('configured.noLive')}</dd></div>
-      <div><dt>{t('configured.module')}</dt><dd>{moduleCatalogId
-        ? <ContextLink appearance="record" href={hashFor('logic', 'modules:' + moduleCatalogId)}
-            label={`${moduleName(shown.moduleId)} v${shown.moduleVersion}`} />
-        : <>{moduleName(shown.moduleId)} v{shown.moduleVersion}</>}</dd></div>
-      <div><dt>{t('logicDetail.mode')}</dt><dd>{shown.mode}</dd></div>
-      <div><dt>{t('logicDetail.targetLabel')}</dt><dd>{targets.slice(0, 2).map(id => assetIdentityLabel(id, assets, owners)).join(', ') || '—'}
-        {targets.length > 2 && <> · {t('logicDetail.moreTargets', { count: targets.length - 2 })}</>}</dd></div>
-      <div><dt>{t('logicDetail.providerLabel')}</dt><dd>{providers.join(', ') || t('logicDetail.noProviders')}</dd></div>
-      <div><dt>{t('logicDetail.savedSchedule')}</dt><dd>{scheduleText(shown.schedule)}</dd></div>
-    </dl>
-    {shown.view && <p className="logic-detail-note">{t('assetDetail.viewSchedule')}</p>}
-    {loading && <LoadingIndicator size="small" label={t('assetPage.loading')} />}
-    {failed && <Notice tone="warning">{t('logicDetail.activityUnavailable')} <ActionButton variant="quiet" label={t('assetDetail.retry')} onClick={onRetry} /></Notice>}
-    {canReadRuns && <section className="logic-detail-section">
-      <div className="logic-detail-row"><h4>{t('assetDetail.latestRuns')}</h4><ActionButton variant="quiet" label={t('assetDetail.history')} onClick={onHistory} /></div>
-      {activity?.recentRuns?.length === 0 && <p>{t('logicSummary.noRuns')}</p>}
-      <ul className="asset-page-list">{activity?.recentRuns?.map(run => <li key={run.executionId}>
-        <Status value={run.status} /><ContextLink appearance="record" href={hashFor('operations', run.executionId)} label={formatTimestamp(run.requestedAtUtc)} />
-      </li>)}</ul>
-    </section>}
-  </section>;
+  return (
+    <section className="logic-detail-overview" role="region" aria-label={t('logicDetail.overview')}>
+      {purpose && (
+        <>
+          <h4>{t('logicDetail.purpose')}</h4>
+          <p>{purpose}</p>
+        </>
+      )}
+      <dl className="detail-facts">
+        <div>
+          <dt>{t(activity && !matching ? 'logicDetail.reviewedRevision' : 'configured.liveRevision')}</dt>
+          <dd>{active ? t('setup.revision', { number: active.revisionNumber ?? '—' }) : t('configured.noLive')}</dd>
+        </div>
+        <div>
+          <dt>{t('configured.module')}</dt>
+          <dd>
+            {moduleCatalogId ? (
+              <ContextLink
+                appearance="record"
+                href={hashFor('logic', 'modules:' + moduleCatalogId)}
+                label={`${moduleName(shown.moduleId)} v${shown.moduleVersion}`}
+              />
+            ) : (
+              <>
+                {moduleName(shown.moduleId)} v{shown.moduleVersion}
+              </>
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt>{t('logicDetail.mode')}</dt>
+          <dd>{shown.mode}</dd>
+        </div>
+        <div>
+          <dt>{t('logicDetail.targetLabel')}</dt>
+          <dd>
+            {targets
+              .slice(0, 2)
+              .map((id) => assetIdentityLabel(id, assets, owners))
+              .join(', ') || '—'}
+            {targets.length > 2 && <> · {t('logicDetail.moreTargets', { count: targets.length - 2 })}</>}
+          </dd>
+        </div>
+        <div>
+          <dt>{t('logicDetail.providerLabel')}</dt>
+          <dd>{providers.join(', ') || t('logicDetail.noProviders')}</dd>
+        </div>
+        <div>
+          <dt>{t('logicDetail.savedSchedule')}</dt>
+          <dd>{scheduleText(shown.schedule)}</dd>
+        </div>
+      </dl>
+      {shown.view && <p className="logic-detail-note">{t('assetDetail.viewSchedule')}</p>}
+      {matching && activity?.fanOut && (
+        <section className="logic-detail-section" aria-label={t('logicDetail.fanOutSummary')}>
+          <p>
+            {t('logicDetail.fanOutSummary', {
+              count: activity.fanOut.memberCount ?? 0,
+              healthy: activity.fanOut.healthyCount ?? 0,
+              failed: activity.fanOut.failedCount ?? 0,
+              pending: activity.fanOut.pendingCount ?? 0,
+            })}
+          </p>
+          {!!activity.fanOut.addedSinceLastRunAssetIds?.length && (
+            <p>{t('logicDetail.fanOutAdded', { count: activity.fanOut.addedSinceLastRunAssetIds.length })}</p>
+          )}
+          {!!activity.fanOut.removedSinceLastRunAssetIds?.length && (
+            <p>{t('logicDetail.fanOutRemoved', { count: activity.fanOut.removedSinceLastRunAssetIds.length })}</p>
+          )}
+        </section>
+      )}
+      {loading && <LoadingIndicator size="small" label={t('assetPage.loading')} />}
+      {failed && (
+        <Notice tone="warning">
+          {t('logicDetail.activityUnavailable')}{' '}
+          <ActionButton variant="quiet" label={t('assetDetail.retry')} onClick={onRetry} />
+        </Notice>
+      )}
+      {canReadRuns && (
+        <section className="logic-detail-section">
+          <div className="logic-detail-row">
+            <h4>{t('assetDetail.latestRuns')}</h4>
+            <ActionButton variant="quiet" label={t('assetDetail.history')} onClick={onHistory} />
+          </div>
+          {activity?.recentRuns?.length === 0 && <p>{t('logicSummary.noRuns')}</p>}
+          <ul className="asset-page-list">
+            {activity?.recentRuns?.map((run) => (
+              <li key={run.executionId}>
+                <Status value={run.status} />
+                <ContextLink
+                  appearance="record"
+                  href={hashFor('operations', run.executionId)}
+                  label={formatTimestamp(run.requestedAtUtc)}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </section>
+  );
 }

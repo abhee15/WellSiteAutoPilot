@@ -33,4 +33,42 @@ public sealed class ExecutionHistoryReader(WellSiteAutoPilotDbContext db, TimePr
         await transaction.CommitAsync(cancellationToken);
         return result;
     }
+
+    public async Task<ConfiguredLogicCoverage> GetCoverageAuthorizedAsync(AccessSubject subject, Guid configuredLogicId,
+        IReadOnlyCollection<Guid> memberAssetIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(subject);
+        ArgumentNullException.ThrowIfNull(memberAssetIds);
+        var members = memberAssetIds.Where(id => id != Guid.Empty).Distinct().ToArray();
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+        var now = clock.GetUtcNow();
+        var visibleMembers = members.Length == 0
+            ? []
+            : await ScopedAccessQueries.Assets(db, subject.UserId, WellSitePermissions.AssetsRead, subject.Groups, now)
+                .Where(asset => members.Contains(asset.Id)).Select(asset => asset.Id).ToArrayAsync(cancellationToken);
+        // The same paired execution scope as history: a well's outcome is only counted from runs the caller may read.
+        var executions = ScopedAccessQueries.Executions(db, subject.UserId, WellSitePermissions.ExecutionsRead, subject.Groups, now)
+            .Where(item => item.LogicInstanceId == configuredLogicId);
+        var latest = await db.ExecutionAssetScopes.AsNoTracking()
+            .Where(scope => scope.LogicInstanceId == configuredLogicId)
+            .Join(executions, scope => scope.ExecutionId, execution => execution.Id,
+                (scope, execution) => new { scope.AssetId, execution.Id, execution.RequestedAtUtc })
+            .GroupBy(row => row.AssetId)
+            .Select(group => new
+            {
+                AssetId = group.Key,
+                ExecutionId = group.OrderByDescending(row => row.RequestedAtUtc).ThenBy(row => row.Id)
+                    .Select(row => row.Id).First()
+            })
+            .ToArrayAsync(cancellationToken);
+        var ids = latest.Select(row => row.ExecutionId).Distinct().ToArray();
+        var records = ids.Length == 0
+            ? new Dictionary<Guid, ExecutionRecord>()
+            : (await executions.Where(item => ids.Contains(item.Id)).ToArrayAsync(cancellationToken))
+                .ToDictionary(item => item.Id, ExecutionRepository.ToDomain);
+        await transaction.CommitAsync(cancellationToken);
+        return new ConfiguredLogicCoverage(visibleMembers.ToHashSet(),
+            latest.Where(row => records.ContainsKey(row.ExecutionId))
+                .ToDictionary(row => row.AssetId, row => records[row.ExecutionId]));
+    }
 }

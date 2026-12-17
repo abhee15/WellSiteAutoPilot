@@ -14,11 +14,19 @@ public static class ConfiguredExecutionSnapshot
     /// configuration, e.g. all AEBEAM wells), or one combined command when the manifest declares multiple distinct
     /// asset roles (a composition module, where each role is a different kind of input, not a batch fan-out).
     /// </summary>
+    /// <param name="liveViewMemberAssetIds">
+    /// When the revision's single-asset role is bound through a View, the caller resolves the View's *current*
+    /// membership (not the asset IDs frozen in <see cref="ConfiguredLogicRevision.AssetBindings"/> at save time)
+    /// and passes it here, so every run follows live membership. A per-asset parameter override saved in
+    /// <c>AssetBindings</c> is still honoured for a well that remains a member; a well added since the revision
+    /// was last saved gets the default ("{}") override. Ignored for any role that is not View-bound.
+    /// </param>
     public static IReadOnlyList<ConfiguredShadowExecutionCommand> Create(
         ConfiguredLogicDefinition configuredLogic,
         ConfiguredLogicRevision revision,
         ExecutionTriggerKind trigger,
-        DateTimeOffset? scheduledForUtc)
+        DateTimeOffset? scheduledForUtc,
+        IReadOnlyList<Guid>? liveViewMemberAssetIds = null)
     {
         var manifest = ConfiguredLogicService.DeserializeAndValidateManifest(
             revision.ModuleManifestJson);
@@ -46,6 +54,18 @@ public static class ConfiguredExecutionSnapshot
             item => item.Id,
             StringComparer.OrdinalIgnoreCase);
 
+        // A View-bound one-well role runs once per current member, whatever other roles the manifest declares.
+        // Configuration validation (ConfiguredLogicService) applies this same rule and keeps every other role
+        // unbound in that case, so each run carries exactly the one well it is for.
+        if (ViewFanOutRole(manifest, revision.View) is { } fanOutRole)
+        {
+            if (revision.AssetBindings.Any(binding => !string.Equals(binding.Role, fanOutRole.Role, StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException(
+                    $"Configured Logic revision binds roles other than the View's fanned-out role '{fanOutRole.Role}'.");
+            return BuildPerAssetCommands(configuredLogic, revision, manifest, requirements, fanOutRole.Role,
+                LiveBoundIds(revision, fanOutRole.Role, liveViewMemberAssetIds), trigger, scheduledForUtc);
+        }
+
         if (manifest.AssetRequirements.Count != 1)
         {
             // Multi-role composition: every role's binding participates in one combined execution.
@@ -57,12 +77,51 @@ public static class ConfiguredExecutionSnapshot
         }
 
         var role = manifest.AssetRequirements.Single().Role;
-        var assetIds = revision.AssetBindings
-            .Where(binding => string.Equals(binding.Role, role, StringComparison.OrdinalIgnoreCase))
-            .Select(binding => binding.AssetId)
-            .Distinct()
-            .ToArray();
+        return BuildPerAssetCommands(configuredLogic, revision, manifest, requirements, role,
+            LiveBoundIds(revision, role, liveViewMemberAssetIds), trigger, scheduledForUtc);
+    }
 
+    /// <summary>
+    /// The single rule for View fan-out, shared by configuration validation and execution: when a revision binds
+    /// a View to a role that takes exactly one well (MaximumCount 1), that role fans out to one run per View
+    /// member instead of being checked against its one-well cardinality. Any other View binding (a multi-well
+    /// role) is an ordinary binding with the exact cardinality check.
+    /// </summary>
+    public static LogicAssetRequirement? ViewFanOutRole(LogicModuleManifest manifest, ConfiguredLogicViewBinding? view) =>
+        view is null
+            ? null
+            : manifest.AssetRequirements.SingleOrDefault(item =>
+                item.MaximumCount == 1 && string.Equals(item.Role, view.Role, StringComparison.OrdinalIgnoreCase));
+
+    // A View-bound role runs against the intersection of the View's *current* membership and the assets that
+    // actually have resolved data bindings in this revision (set when the configuration was last reviewed/saved).
+    // A well removed from the View simply stops running here. A well added to the View has no resolved provider
+    // mapping yet and is excluded too; GetPendingViewMembers lets a caller report it rather than silently drop it.
+    private static Guid[] LiveBoundIds(ConfiguredLogicRevision revision, string role, IReadOnlyList<Guid>? liveViewMemberAssetIds)
+    {
+        var boundIds = BoundIds(revision, role);
+        var viewBound = revision.View is not null && string.Equals(revision.View.Role, role, StringComparison.OrdinalIgnoreCase);
+        return viewBound && liveViewMemberAssetIds is not null
+            ? boundIds.Where(liveViewMemberAssetIds.Contains).ToArray()
+            : boundIds;
+    }
+
+    private static Guid[] BoundIds(ConfiguredLogicRevision revision, string role) => revision.AssetBindings
+        .Where(binding => string.Equals(binding.Role, role, StringComparison.OrdinalIgnoreCase))
+        .Select(binding => binding.AssetId)
+        .Distinct()
+        .ToArray();
+
+    private static List<ConfiguredShadowExecutionCommand> BuildPerAssetCommands(
+        ConfiguredLogicDefinition configuredLogic,
+        ConfiguredLogicRevision revision,
+        LogicModuleManifest manifest,
+        Dictionary<string, LogicDataRequirement> requirements,
+        string role,
+        Guid[] assetIds,
+        ExecutionTriggerKind trigger,
+        DateTimeOffset? scheduledForUtc)
+    {
         if (assetIds.Length == 0)
             throw new InvalidOperationException(
                 $"Configured Logic revision has no asset bound to role '{role}'.");
@@ -82,6 +141,19 @@ public static class ConfiguredExecutionSnapshot
         }
 
         return commands;
+    }
+
+    /// <summary>
+    /// Live View members with no resolved data binding in this revision yet (joined the View since the
+    /// configuration was last reviewed/saved). <see cref="Create"/> silently excludes them from this run;
+    /// a caller surfaces them to the user as skipped, e.g. "well lacks the required data".
+    /// </summary>
+    public static IReadOnlyList<Guid> GetPendingViewMembers(
+        ConfiguredLogicRevision revision, IReadOnlyList<Guid> liveViewMemberAssetIds)
+    {
+        if (revision.View is null) return Array.Empty<Guid>();
+        var boundIds = BoundIds(revision, revision.View.Role).ToHashSet();
+        return liveViewMemberAssetIds.Where(id => !boundIds.Contains(id)).ToArray();
     }
 
     private static ConfiguredShadowExecutionCommand BuildCommand(

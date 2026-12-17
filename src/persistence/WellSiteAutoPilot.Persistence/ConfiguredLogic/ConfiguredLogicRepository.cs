@@ -182,6 +182,18 @@ public sealed partial class ConfiguredLogicRepository(
         return results;
     }
 
+    public async Task<IReadOnlyList<Guid>> GetViewMemberAssetIdsAsync(Guid viewId, CancellationToken cancellationToken = default)
+    {
+        if (viewId == Guid.Empty)
+            throw new WellSiteAutoPilot.Failures.WellSiteAutoPilotException("ASSET_VIEW_NOT_FOUND",
+                WellSiteAutoPilot.Failures.FailureKind.NotFound, "The View was not found.");
+        if (!await dbContext.AssetViews.AsNoTracking().AnyAsync(view => view.Id == viewId, cancellationToken))
+            throw new WellSiteAutoPilot.Failures.WellSiteAutoPilotException("ASSET_VIEW_NOT_FOUND",
+                WellSiteAutoPilot.Failures.FailureKind.NotFound, "The View was not found.");
+        return await dbContext.AssetViewMembers.AsNoTracking().Where(member => member.ViewId == viewId)
+            .OrderBy(member => member.AssetId).Select(member => member.AssetId).ToArrayAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyCollection<ConfiguredLogicDefinition>> ListActiveScheduledAsync(
         int limit,
         ConfiguredLogicPageCursor? after = null,

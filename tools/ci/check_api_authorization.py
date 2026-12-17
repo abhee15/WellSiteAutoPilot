@@ -103,6 +103,7 @@ EXPECTED_ENDPOINTS: dict[tuple[str, str], tuple[str, str | None]] = {
     ("DELETE", "/asset-views/{viewId:guid}"): ("DeleteAssetView", "AssetViewsDelete"),
     ("GET", "/asset-views/{viewId:guid}/members"): ("ListAssetViewMembers", "ConnectionsRead"),
     ("GET", "/asset-views/{viewId:guid}/selection"): ("GetAssetViewSelection", "ConnectionsRead"),
+    ("GET", "/asset-views/{viewId:guid}/affected-configured-logic"): ("ListAffectedConfiguredLogic", "ConnectionsRead"),
     ("GET", "/assets/{assetId:guid}"): ("GetAsset", "AssetsRead"),
     ("GET", "/assets/{assetId:guid}/source"): ("GetAssetSource", "AssetsRead"),
     ("POST", "/configured-logic"): ("CreateConfiguredLogic", "ConfiguredLogicManage"),
