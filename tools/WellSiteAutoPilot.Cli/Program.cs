@@ -14,6 +14,14 @@ internal static class Cli
 
     public static async Task<int> RunAsync(string[] args)
     {
+        if (args.Length == 4 &&
+            string.Equals(args[0], "module", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(args[1], "project", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(args[2], "validate", StringComparison.OrdinalIgnoreCase))
+        {
+            return await ModuleProjectCommand.ValidateAsync(args[3]);
+        }
+
         if (args.Length == 3 &&
             string.Equals(args[0], "module", StringComparison.OrdinalIgnoreCase) &&
             string.Equals(args[1], "validate", StringComparison.OrdinalIgnoreCase))
@@ -303,6 +311,7 @@ internal static class Cli
         Console.WriteLine("WellSite AutoPilot CLI");
         Console.WriteLine("  foresite probe <well-id> <new-report.json> [samples:2-12] [interval-seconds:1-30]");
         Console.WriteLine("  module validate <manifest.json>");
+        Console.WriteLine("  module project validate <project-folder>");
         Console.WriteLine("  module pack <manifest.json> <payload-directory> <output.wsamodule>");
         Console.WriteLine("  module verify <package.wsamodule>");
         Console.WriteLine("  module preflight <package.wsamodule> <module-id> <module-version> <sha256> <DotNet|Python> <host-sdk-version>");

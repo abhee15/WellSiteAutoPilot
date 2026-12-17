@@ -38,6 +38,9 @@ public sealed record AdapterSettingSuggestion(string Value, string Label);
 /// <paramref name="AssetNoun"/> is how people name what discovery finds; null means well.
 /// <paramref name="Commands"/> are the commands this adapter can carry out (their shape, never a limit); null or empty
 /// means none, and the Command capability is advertised exactly when there are some.
+/// <paramref name="DescriptionVersion"/> numbers what module authoring learns from this descriptor: its reads, read groups,
+/// external sources and asset noun. Raise it when any of those change. A module project records the version it was written
+/// against, and the app refuses to import a project written against a newer description than the one installed.
 /// </summary>
 public sealed record AdapterDescriptor(
     string Key,
@@ -52,7 +55,8 @@ public sealed record AdapterDescriptor(
     IReadOnlyList<AdapterOperationDescriptor>? Operations = null,
     IReadOnlyList<AdapterCapabilityGroup>? OperationGroups = null,
     IReadOnlyList<AdapterExternalSource>? ExternalSources = null,
-    AdapterAssetNoun? AssetNoun = null)
+    AdapterAssetNoun? AssetNoun = null,
+    int DescriptionVersion = 1)
 {
     /// <summary>Explicit read declarations only. Import and control capabilities are never Operations rows.</summary>
     public IReadOnlyList<AdapterOperationDescriptor> ReadOperations() => (Operations ?? [])

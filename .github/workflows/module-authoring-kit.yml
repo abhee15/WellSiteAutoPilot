@@ -18,6 +18,7 @@ on:
       - 'tests/WellSiteAutoPilot.ModuleSdkTests/**'
       - 'tests/WellSiteAutoPilot.LogicManifestTests/**'
       - 'tests/WellSiteAutoPilot.ExecutionContractV2Tests/**'
+      - 'tests/fixtures/module-project/**'
       - 'Directory.Build.props'
       - 'Directory.Packages.props'
       - 'global.json'
@@ -53,6 +54,8 @@ jobs:
         run: |
           dotnet run --project tools/WellSiteAutoPilot.Cli --configuration Release -- module validate modules/authoring/dotnet/manifest.json
           dotnet run --project tools/WellSiteAutoPilot.Cli --configuration Release --no-build -- module validate modules/authoring/python/manifest.json
+      - name: Check a module project with product CLI
+        run: dotnet run --project tools/WellSiteAutoPilot.Cli --configuration Release --no-build -- module project validate tests/fixtures/module-project
       - name: Publish .NET starter for package checks
         run: dotnet publish modules/authoring/dotnet/WellInputCheck --configuration Release --output modules/authoring/artifacts/dotnet-payload
       - name: Check both runtimes against identical cases

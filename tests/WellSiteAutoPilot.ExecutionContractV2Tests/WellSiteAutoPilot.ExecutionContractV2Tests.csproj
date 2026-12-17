@@ -13,5 +13,7 @@
     <!-- The checked-in rules contract and a definition that uses all of it, held to the code that produces and reads them. -->
     <None Include="../fixtures/rules-definition-complete.json" Link="rules-definition-complete.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../modules/authoring/schemas/*.json" Link="rules-contract/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The offline kit's own manifest, as a code project's manifest. -->
+    <None Include="../../modules/authoring/dotnet/manifest.json" Link="module-project/dotnet.manifest.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
