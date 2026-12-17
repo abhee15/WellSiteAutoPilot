@@ -1,0 +1,104 @@
+using WellSiteAutoPilot.Application.Logic.Rules;
+using WellSiteAutoPilot.Domain.Logic;
+using WellSiteAutoPilot.Failures;
+using WellSiteAutoPilot.Integration.Contracts.Providers;
+using WellSiteAutoPilot.Messaging.Contracts.Execution;
+using WellSiteAutoPilot.Worker.DotNet.Execution;
+
+namespace WellSiteAutoPilot.ExecutionContractV2Tests;
+
+/// <summary>
+/// P241: the hosted run reader leaves out an optional input the provider has no value for, so a rule's hasValue()
+/// decides; a required input, or an optional input whose read was refused for any other reason, still fails the run.
+/// </summary>
+internal static class RulesOptionalReadChecks
+{
+    private const string Rules = """
+        {
+          "parameters": [ { "id": "LowFillage", "unit": "%", "default": 70, "minimum": 0, "maximum": 100, "assignable": false } ],
+          "calculations": [],
+          "rules": [
+            { "id": "WithAmps", "when": "PumpFillage < LowFillage and hasValue(MotorAmps)", "reason": "Low fillage at {MotorAmps} A.",
+              "outcomeCode": "LOW_WITH_AMPS", "title": null, "recommend": null },
+            { "id": "WithoutAmps", "when": "PumpFillage < LowFillage and not hasValue(MotorAmps)", "reason": "Low fillage, no amps reading.",
+              "outcomeCode": "LOW_WITHOUT_AMPS", "title": null, "recommend": null }
+          ]
+        }
+        """;
+
+    public static async Task RunAsync(ExecutionRequestedV2 template, DateTimeOffset now)
+    {
+        var assetId = Guid.NewGuid();
+        var manifest = new LogicModuleManifest(1, "guided.optional-read", "1.0.0", "Optional read", "Test",
+            LogicRuntimeKind.DotNet, ExecutionProfile.ScheduledOneShot, "contract.unset", "1.1.0",
+            [new("well", 1, 1, null, [])],
+            [new("fillage", "well", "PumpFillage", "Current", "%", 3600, false),
+             new("amps", "well", "MotorAmps", "Current", "A", 3600, false, Required: false)], []);
+        var artifact = await RulesPackageBuilder.BuildAsync(manifest, RulesDefinition.Parse(Rules));
+        var bytes = artifact.Bytes.ToArray();
+        var reviewed = artifact.Package.ManifestJson;
+        var inputs = manifest.DataRequirements.Select(input => new ExecutionInputBindingV2(input.Id, assetId, "simulator", "WELL-OPT",
+            input.Quantity, input.Access, input.CanonicalUnit, input.MaximumAgeSeconds, input.AllowUncertainQuality, "{}")).ToArray();
+        var request = template with
+        {
+            ModuleId = manifest.ModuleId, ModuleVersion = manifest.Version, ParametersJson = "{}",
+            Assets = [new ExecutionAssetBindingV2("well", assetId, "{}")], Inputs = inputs
+        };
+        var hosted = new ExecutionRequestedV3(request, new(artifact.Package.Sha256, reviewed));
+        var directory = Path.Combine(Path.GetTempPath(), "wsa-optional-read-" + Guid.NewGuid().ToString("N"));
+        var host = new DotNetModulePackageHost(new CopySource(bytes), directory);
+
+        async Task<ObservedExecutionResult> Run(string? ampsFailure, string? fillageFailure = null) =>
+            await new ModuleExecutionEngine(new Reader(now, ampsFailure, fillageFailure), new BuiltInLogicModuleResolver(), packageHost: host)
+                .ExecuteObservedAsync(hosted, "optional-read", now);
+
+        var present = await Run(null);
+        if (present.Result.OutcomeCode != "LOW_WITH_AMPS" || present.InputObservations.Count != 2)
+            throw new InvalidOperationException("A present optional input did not reach the rules.");
+
+        var skipped = await Run("FORESITE_MEASUREMENT_MISSING");
+        if (skipped.Result.OutcomeCode != "LOW_WITHOUT_AMPS" || skipped.InputObservations.Single().RequirementId != "fillage")
+            throw new InvalidOperationException("A missing optional input failed the run instead of being left out for hasValue().");
+
+        foreach (var code in new[] { "CYGNET_POINT_NO_VALUE", "EXECUTION_INPUT_SETPOINT_MISSING" })
+            if ((await Run(code)).Result.OutcomeCode != "LOW_WITHOUT_AMPS")
+                throw new InvalidOperationException($"{code} on an optional input was not treated as a missing value.");
+
+        // A refused read is not a missing value: it still stops the run, with evidence naming the input.
+        await RejectAsync(() => Run("FORESITE_UNAVAILABLE"), "FORESITE_UNAVAILABLE");
+        // A required input is never left out, whatever the read said.
+        await RejectAsync(() => Run(null, "FORESITE_MEASUREMENT_MISSING"), "FORESITE_MEASUREMENT_MISSING");
+
+        if (Directory.Exists(directory)) throw new InvalidOperationException("Rules execution extracted package files.");
+        Console.WriteLine("Hosted rules runs leave out a missing optional input and still fail a required or refused one.");
+    }
+
+    private static async Task RejectAsync(Func<Task> operation, string code)
+    {
+        try { await operation(); }
+        catch (WellSiteAutoPilotException error) when (error.Code == code) { return; }
+        throw new InvalidOperationException("Expected the run to fail with " + code);
+    }
+
+    private sealed class CopySource(byte[] bytes) : IModulePackageSource
+    {
+        public Task CopyToAsync(string sha256, Stream destination, CancellationToken cancellationToken) =>
+            destination.WriteAsync(bytes, cancellationToken).AsTask();
+    }
+
+    private sealed class Reader(DateTimeOffset now, string? ampsFailure, string? fillageFailure) : IExecutionInputReader
+    {
+        public Task<EngineeringValue> GetCurrentAsync(Guid executionId, ExecutionInputBindingV2 input, CancellationToken cancellationToken = default)
+        {
+            var failure = input.Quantity == "MotorAmps" ? ampsFailure : fillageFailure;
+            if (failure is not null)
+                throw new WellSiteAutoPilotException(failure, FailureKind.DependencyUnavailable, "The fixture refused this read.");
+            return Task.FromResult(input.Quantity == "MotorAmps"
+                ? new EngineeringValue("MotorAmps", 41.5m, "A", now, "Good", "fixture")
+                : new EngineeringValue("PumpFillage", 55m, "%", now, "Good", "fixture"));
+        }
+
+        public Task<EngineeringValue> GetCurrentAsync(string assetExternalId, string quantity, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("A hosted run must not use the legacy read.");
+    }
+}

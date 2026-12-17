@@ -28,10 +28,14 @@ function host(requests: Request[], selectionRevision = 2, receiptRevision = 2) {
     if (url.includes('/members?')) return response([first, second]);
     if (url === '/api/v1/configured-logic/resolve-inputs') {
       const body = JSON.parse(String(init?.body));
-      return response(body.assetBindings.map((binding: { assetId: string }) => ({
-        requirementId: 'fillage', assetId: binding.assetId, providerId: 'foresite',
-        providerAssetExternalId: binding.assetId === wellId ? '101' : '102', providerMappingJson: '{}',
-      })));
+      const assets: string[] = body.assetBindings.map((binding: { assetId: string }) => binding.assetId);
+      return response({
+        dataBindings: assets.map(assetId => ({
+          requirementId: 'fillage', assetId, providerId: 'foresite',
+          providerAssetExternalId: assetId === wellId ? '101' : '102', providerMappingJson: '{}',
+        })),
+        inputs: assets.map(assetId => ({ requirementId: 'fillage', assetId, readiness: 'Ready', reasonCode: null })),
+      });
     }
     if (url === '/api/v1/configured-logic' && init?.method === 'POST') {
       const body = JSON.parse(String(init.body));

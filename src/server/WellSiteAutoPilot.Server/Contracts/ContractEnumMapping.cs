@@ -40,6 +40,10 @@ public static class ContractEnumMapping
         this WellSiteAutoPilot.Application.Connections.AssetOperationEligibilityState value) =>
         Map<WellSiteAutoPilot.Api.Contracts.Connections.AssetOperationEligibilityState>(value);
 
+    public static WellSiteAutoPilot.Api.Contracts.ConfiguredLogic.ConfiguredLogicInputReadiness ToContract(
+        this WellSiteAutoPilot.Application.ConfiguredLogic.ConfiguredLogicInputReadiness value) =>
+        Map<WellSiteAutoPilot.Api.Contracts.ConfiguredLogic.ConfiguredLogicInputReadiness>(value);
+
     public static ContractGrantSubjectKind ToContract(this DomainGrantSubjectKind value) => Map<ContractGrantSubjectKind>(value);
     public static ContractGrantScopeKind ToContract(this DomainGrantScopeKind value) => Map<ContractGrantScopeKind>(value);
     public static ContractExecutionMode ToContract(this DomainExecutionMode value) => Map<ContractExecutionMode>(value);
