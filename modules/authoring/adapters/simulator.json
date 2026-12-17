@@ -24,10 +24,12 @@
         "structuredCurrentReads": [],
         "historyQuantities": [],
         "wellTestQuantities": [],
+        "dailyQuantities": [],
+        "alarmQuantities": [],
+        "quantityNames": [],
         "servesDailyQuantities": false,
         "servesSetpoints": false,
         "servesAlarmCounts": false,
-        "servesNamedPoints": false,
         "applicability": []
       }
     }
