@@ -116,6 +116,9 @@ it.each(['', '/configured-logic'])('asks before a left navigation page (refused 
   expect(sessionReads.length).toBeGreaterThan(1);
   expect((screen.getByLabelText('Module name') as HTMLInputElement).value).toBe('Renamed');
 
+  // The poll has run. Real intervals again from here: waitFor polls with setInterval, and with a faked one it only
+  // re-checks on a DOM change, so it could miss the address coming back (that changes no DOM) and time out.
+  vi.useRealTimers();
   fireEvent.click(screen.getAllByRole('link', { name: 'Overview' })[0]!);
   await settle();
   expect(screen.queryByRole('heading', { name: 'Leave without saving?' })).toBeTruthy();
