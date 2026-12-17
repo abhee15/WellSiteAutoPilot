@@ -544,6 +544,11 @@ it('marks an empty When as required with a message, and clears both once a condi
   });
 });
 
+const lowFillageRules = {
+  ...emptyRules,
+  rules: [{ id: 'Low', when: 'PumpFillage < 65', reason: 'Pump fillage is low.', outcomeCode: 'LOW_FILLAGE' }],
+};
+
 it('approves the immutable package shown to the reviewer', async () => {
   const packageSha256 = 'a'.repeat(64);
   vi.mocked(getGuidedModuleSubmission).mockResolvedValue({
@@ -551,16 +556,18 @@ it('approves the immutable package shown to the reviewer', async () => {
       draftId: 'draft-2',
       revision: 3,
       packageSha256,
-      rulesJson: serializeRules(emptyRules),
+      rulesJson: serializeRules(lowFillageRules),
       rulesEvidenceJson: JSON.stringify([
-        { name: 'Low', values: { PumpFillage: 60 }, outcomeCode: 'LOW_FILLAGE', ruleId: 'Low', proposal: null },
+        { name: 'Low sample', values: { PumpFillage: 60 }, outcomeCode: 'LOW_FILLAGE', ruleId: 'Low', proposal: null },
       ]),
     },
   } as never);
   vi.mocked(approveGuidedModuleSubmission).mockResolvedValue({ data: { isEnabled: true } } as never);
   const refresh = vi.fn(async () => {});
   render(<ModuleReview canApprove initialReviewReference="draft-2/3" onRefresh={refresh} />);
-  expect(await screen.findByRole('cell', { name: 'LOW_FILLAGE' })).toBeTruthy();
+  // The reviewer sees the submitted rule and the outcome its sample produced.
+  expect(await screen.findByRole('cell', { name: 'PumpFillage < 65' })).toBeTruthy();
+  expect(screen.getByRole('row', { name: /^Low sample 60 LOW_FILLAGE/ })).toBeTruthy();
   fireEvent.change(screen.getByLabelText('Approval reason'), { target: { value: 'Reviewed sample evidence' } });
   fireEvent.click(screen.getByRole('button', { name: 'Approve module' }));
   await screen.findByText('Module approved. Publication continues in the module catalog.');
@@ -618,7 +625,7 @@ it('lists the exact submitted revision for reviewers and opens its evidence', as
       draftId: id,
       revision: 3,
       reviewedManifestJson: '{"displayName":"Submitted name"}',
-      rulesJson: serializeRules(emptyRules),
+      rulesJson: serializeRules(lowFillageRules),
       rulesEvidenceJson: '[]',
     },
   } as never);
