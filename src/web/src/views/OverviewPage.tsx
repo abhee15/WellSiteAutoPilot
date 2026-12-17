@@ -23,11 +23,13 @@ import {
   attentionItems,
   cappedCount,
   connectionHealth,
+  failedRunsTrend,
   groupByConnection,
   groupFailures,
   groupProposals,
   latestRunPerConfiguration,
   logicCoverage,
+  oldestWaitingUtc,
 } from './overview';
 import { loadConnections } from './connections';
 import type { Connection } from './connections';
@@ -255,6 +257,16 @@ export function OverviewPage({
 
   const [controlActions, setControlActions] = useState<ControlAction[] | null>(null);
   const [controlUnavailable, setControlUnavailable] = useState(false);
+  // When anything on the page last refreshed, shown as a small note; the clock ticks so "2 minutes ago" stays true.
+  const [updatedAt, setUpdatedAt] = useState(() => Date.now());
+  const [, setClock] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock((value) => value + 1), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  useEffect(() => {
+    setUpdatedAt(Date.now());
+  }, [executions, recommendations, controlActions, connections, owners, configuredLogic, assets]);
   const reloadControl = useRef<() => void>(() => undefined);
   useEffect(() => {
     if (!canReadRecommendations) return;
@@ -378,6 +390,8 @@ export function OverviewPage({
       ? String(awaitingTotal)
       : atLeast(pending.length, recommendations.length >= RECOMMENDATION_INBOX_LIMIT);
   const failedLabel = atLeast(failed.length, executions.length >= SNAPSHOT_EXECUTION_LIMIT);
+  const failedTrend = failedRunsTrend(executions, now, executions.length >= SNAPSHOT_EXECUTION_LIMIT);
+  const oldestWaiting = oldestWaitingUtc(recommendations, now);
   const assetTotal = assetTotalLabel(owners, assets.length, SNAPSHOT_ASSET_LIMIT);
 
   return (
@@ -388,7 +402,13 @@ export function OverviewPage({
             label={t('overview.decisions')}
             value={attentionReady ? decisionsLabel : t('overview.unknown')}
             tone={attentionReady && pending.length > 0 ? 'info' : undefined}
-            detail={pending.length > 0 ? t('overview.decisionsDetail') : t('overview.decisionsNone')}
+            detail={
+              oldestWaiting
+                ? t('overview.decisionsOldest', { time: relativeTime(oldestWaiting, now) })
+                : pending.length > 0
+                  ? t('overview.decisionsDetail')
+                  : t('overview.decisionsNone')
+            }
             href={hashFor('recommendations')}
           />
         )}
@@ -397,7 +417,15 @@ export function OverviewPage({
             label={t('overview.failedRunsTile')}
             value={ready ? failedLabel : t('overview.unknown')}
             tone={ready && failed.length > 0 ? 'error' : undefined}
-            detail={t('overview.failedRunsDetail')}
+            detail={
+              failedTrend === null
+                ? t('overview.failedRunsDetail')
+                : failedTrend.difference === 0
+                  ? t('overview.failedRunsSame')
+                  : t(failedTrend.difference > 0 ? 'overview.failedRunsUp' : 'overview.failedRunsDown', {
+                      count: Math.abs(failedTrend.difference),
+                    })
+            }
             href={hashFor('operations')}
           />
         )}
@@ -661,6 +689,16 @@ export function OverviewPage({
           </section>
         )}
       </div>
+      {ready && (
+        <p className="overview-updated">
+          <time
+            dateTime={new Date(updatedAt).toISOString()}
+            title={formatDetailTimestamp(new Date(updatedAt).toISOString())}
+          >
+            {t('overview.updated', { time: relativeTime(new Date(updatedAt).toISOString(), now) })}
+          </time>
+        </p>
+      )}
     </div>
   );
 }
