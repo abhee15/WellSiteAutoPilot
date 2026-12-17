@@ -344,10 +344,11 @@ public static class ModuleProjectFormat
                           $"but {ProjectFileName} names {adapter.Key} (description version {adapter.DescriptionVersion}). " +
                           "Use the stub generated for the project's adapter.");
         var reads = stub.Reads;
-        string[] names = [.. reads.CurrentQuantities, .. reads.HistoryQuantities, .. reads.WellTestQuantities,
-            .. reads.StructuredCurrentReads.SelectMany(read => read is null ? new[] { "" } : new[] { read.Quantity, read.Capability, read.SchemaId })];
-        if (!IsName(reads.ResourceKind, MaximumDisplayNameLength) || names.Any(name => !IsName(name, MaximumDisplayNameLength)))
-            throw Invalid(AdapterFileName + " lists a read without a name.");
+        static bool Named(string? name) => IsName(name, MaximumDisplayNameLength);
+        var named = Named(reads.ResourceKind) &&
+                    reads.CurrentQuantities.All(Named) && reads.HistoryQuantities.All(Named) && reads.WellTestQuantities.All(Named) &&
+                    reads.StructuredCurrentReads.All(read => read is not null && Named(read.Quantity) && Named(read.Capability) && Named(read.SchemaId));
+        if (!named) throw Invalid(AdapterFileName + " lists a read without a name.");
         return reads;
     }
 
