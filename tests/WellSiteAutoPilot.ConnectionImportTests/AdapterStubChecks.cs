@@ -66,10 +66,10 @@ internal static class AdapterStubChecks
         Check((await File.ReadAllTextAsync(Path.Combine(fixture, ModuleProjectFormat.AdapterFileName))).ReplaceLineEndings("\n") ==
               expected[foresite.AdapterKey + ".json"],
             $"{FixtureStub} must be a copy of {Folder}/{foresite.AdapterKey}.json. " + Regenerate);
-        var unserved = ModuleProjectFormat.UnservedInputs(project, foresite.Rule);
+        var unserved = ModuleProjectFormat.UnservedInputs(project, foresite.Rules);
         Check(unserved.Count == 0, "The ForeSite sample asks for inputs ForeSite cannot serve: " +
                                    string.Join(", ", unserved.Select(input => $"{input.InputId} {input.Reason}")));
-        Check(ModuleProjectFormat.UnservedInputs(project, project.AdapterReads!.ToRule(project.Adapter.Key)).Count == 0,
+        Check(ModuleProjectFormat.UnservedInputs(project, new ModuleProjectAdapterStub(project.Adapter, project.AdapterAssetTypes!).Rules()).Count == 0,
             "Offline, the stub's reads must judge the sample as the installed adapter does.");
         Console.WriteLine($"Adapter stubs are current for {string.Join(", ", expected.Keys.Order(StringComparer.Ordinal))}.");
     }

@@ -69,7 +69,7 @@ export function profileLabel(value?: string | null): string {
 const OUTCOME_LABELS: Record<string, string> = {
   RecommendationProduced: 'Produced a recommendation',
   GUIDED_LIVE_QUANTITY_UNREGISTERED: 'No configured connection registers this quantity',
-  GUIDED_LIVE_WELL_TYPE_UNSUPPORTED: 'This asset’s well type never reports this reading',
+  GUIDED_LIVE_WELL_TYPE_UNSUPPORTED: 'The provider never reports this reading for this kind of asset',
   GUIDED_LIVE_NO_APPLICABLE_QUANTITIES: 'ForeSite reports no surveillance readings available for this well',
   GUIDED_LIVE_ACCESS_UNSUPPORTED: 'Only current readings can be checked here',
   GUIDED_LIVE_CAPABILITY_UNSUPPORTED: 'The input’s capability is not one this connection serves',

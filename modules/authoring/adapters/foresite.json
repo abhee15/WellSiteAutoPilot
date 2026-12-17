@@ -1,7 +1,7 @@
 {
   "adapter": {
     "key": "foresite",
-    "descriptionVersion": 1,
+    "descriptionVersion": 2,
     "displayName": "ForeSite",
     "externalSources": [
       {
@@ -10,213 +10,973 @@
       }
     ]
   },
-  "reads": {
-    "resourceKind": "foresite.well",
-    "currentQuantities": [
-      "AveragePumpFillage",
-      "AverageSPM",
-      "CardArea",
-      "CasingGasRate",
-      "CasingPressure",
-      "ChokeDiameter",
-      "CurrentSPM",
-      "CyclesToday",
-      "CyclesYesterday",
-      "DHGaugePressure",
-      "DHGaugeTemperature",
-      "DailyMaximumLoad",
-      "DailyMinimumLoad",
-      "DifferentialPressure",
-      "EffectiveRunTimePercentage",
-      "FlowLinePressure",
-      "FlowLineTemperature",
-      "GasInjectionRate",
-      "GasInjectionVolumeToday",
-      "IdleTimeToday",
-      "IdleTimeYesterday",
-      "InferredProductionToday",
-      "InferredProductionYesterday",
-      "InjectionTime",
-      "LoadFactor",
-      "MotorAmps",
-      "MotorFrequency",
-      "MotorTemperature",
-      "MotorVolts",
-      "PumpDischargePressure",
-      "PumpFillage",
-      "PumpIntakePressure",
-      "PumpSpeed",
-      "PumpTorque",
-      "RunTimeToday",
-      "RunTimeYesterday",
-      "SteamInjectionRate",
-      "SteamInjectionVolumeToday",
-      "StrokesToday",
-      "StrokesYesterday",
-      "TubingHeadTemperature",
-      "TubingPressure",
-      "Vibration"
-    ],
-    "structuredCurrentReads": [
-      {
-        "quantity": "SurfaceCards",
-        "capability": "structured.current",
-        "schemaId": "foresite.surface-cards/v1"
+  "assetTypes": [
+    {
+      "resourceKind": "foresite.well",
+      "noun": {
+        "singular": "well",
+        "plural": "wells"
+      },
+      "classification": {
+        "attributeKey": "wellType",
+        "label": "Well type",
+        "classes": [
+          {
+            "key": "RRL",
+            "displayName": "RRL"
+          },
+          {
+            "key": "ESP",
+            "displayName": "ESP"
+          },
+          {
+            "key": "GInj",
+            "displayName": "GInj"
+          },
+          {
+            "key": "GLift",
+            "displayName": "GLift"
+          },
+          {
+            "key": "NF",
+            "displayName": "NF"
+          },
+          {
+            "key": "WInj",
+            "displayName": "WInj"
+          },
+          {
+            "key": "WGInj",
+            "displayName": "WGInj"
+          },
+          {
+            "key": "PLift",
+            "displayName": "PLift"
+          },
+          {
+            "key": "OT",
+            "displayName": "OT"
+          },
+          {
+            "key": "PCP",
+            "displayName": "PCP"
+          },
+          {
+            "key": "SInj",
+            "displayName": "SInj"
+          },
+          {
+            "key": "CInj",
+            "displayName": "CInj"
+          }
+        ]
+      },
+      "reads": {
+        "currentQuantities": [
+          "AveragePumpFillage",
+          "AverageSPM",
+          "CardArea",
+          "CasingGasRate",
+          "CasingPressure",
+          "ChokeDiameter",
+          "CurrentSPM",
+          "CyclesToday",
+          "CyclesYesterday",
+          "DHGaugePressure",
+          "DHGaugeTemperature",
+          "DailyMaximumLoad",
+          "DailyMinimumLoad",
+          "DifferentialPressure",
+          "EffectiveRunTimePercentage",
+          "FlowLinePressure",
+          "FlowLineTemperature",
+          "GasInjectionRate",
+          "GasInjectionVolumeToday",
+          "IdleTimeToday",
+          "IdleTimeYesterday",
+          "InferredProductionToday",
+          "InferredProductionYesterday",
+          "InjectionTime",
+          "LoadFactor",
+          "MotorAmps",
+          "MotorFrequency",
+          "MotorTemperature",
+          "MotorVolts",
+          "PumpDischargePressure",
+          "PumpFillage",
+          "PumpIntakePressure",
+          "PumpSpeed",
+          "PumpTorque",
+          "RunTimeToday",
+          "RunTimeYesterday",
+          "SteamInjectionRate",
+          "SteamInjectionVolumeToday",
+          "StrokesToday",
+          "StrokesYesterday",
+          "TubingHeadTemperature",
+          "TubingPressure",
+          "Vibration"
+        ],
+        "structuredCurrentReads": [
+          {
+            "quantity": "SurfaceCards",
+            "capability": "structured.current",
+            "schemaId": "foresite.surface-cards/v1"
+          }
+        ],
+        "historyQuantities": [
+          "AveragePumpFillage",
+          "AverageSPM",
+          "CardArea",
+          "CasingGasRate",
+          "CasingPressure",
+          "ChokeDiameter",
+          "CurrentSPM",
+          "CyclesToday",
+          "CyclesYesterday",
+          "DHGaugePressure",
+          "DHGaugeTemperature",
+          "DailyMaximumLoad",
+          "DailyMinimumLoad",
+          "DifferentialPressure",
+          "EffectiveRunTimePercentage",
+          "FlowLinePressure",
+          "FlowLineTemperature",
+          "GasInjectionRate",
+          "GasInjectionVolumeToday",
+          "IdleTimeToday",
+          "IdleTimeYesterday",
+          "InferredProductionToday",
+          "InferredProductionYesterday",
+          "InjectionTime",
+          "LoadFactor",
+          "MotorAmps",
+          "MotorFrequency",
+          "MotorTemperature",
+          "MotorVolts",
+          "PumpDischargePressure",
+          "PumpFillage",
+          "PumpIntakePressure",
+          "PumpSpeed",
+          "PumpTorque",
+          "RunTimeToday",
+          "RunTimeYesterday",
+          "SteamInjectionRate",
+          "SteamInjectionVolumeToday",
+          "StrokesToday",
+          "StrokesYesterday",
+          "TubingHeadTemperature",
+          "TubingPressure",
+          "Vibration"
+        ],
+        "wellTestQuantities": [
+          "AfterFlowTime",
+          "AverageCasingPressure",
+          "AverageFluidAbovePump",
+          "AverageOilDensity",
+          "AverageTubingPressure",
+          "AverageTubingTemperature",
+          "BottomholeAssemblyPressure",
+          "BuildTime",
+          "CGR",
+          "CalcPumpDischargePressure",
+          "CalcPumpIntakePressure",
+          "ChokeDFactor",
+          "ChokeSize",
+          "CycleGasVolume",
+          "CycleOilVolume",
+          "CycleSlugVolume",
+          "CycleTime",
+          "CycleWaterVolume",
+          "DarcyFlowCoefficient",
+          "FallTime",
+          "FallTuningFactor",
+          "FlowLinePressure",
+          "FlowLineTemperature",
+          "FlowingBottomholePressure",
+          "FluidLevel",
+          "FormationGLR",
+          "Frequency",
+          "FrictionFactor",
+          "GLR",
+          "GOR",
+          "Gas",
+          "GasFreeLiquid",
+          "GasGravity",
+          "GasInjectionRate",
+          "GasTechnicalLimit",
+          "GaugePressure",
+          "GaugeTemperature",
+          "HydrostaticLossFraction",
+          "InjectedFluidAPI",
+          "InjectedFluidBSW",
+          "InjectionGLR",
+          "InjectionGasGravity",
+          "InjectivityIndex",
+          "IntakeTemperature",
+          "LFactor",
+          "LabResultSalinity",
+          "LabResultWaterGravity",
+          "LiquidLoadingCriticalGasRate",
+          "LiquidLoadingCriticalInjectionGasRate",
+          "LiquidLoadingMaxDepth",
+          "LiquidLoadingMinDepth",
+          "MaximumCasingPressure",
+          "MaximumTubingPressure",
+          "MinimumCasingPressure",
+          "MinimumLoadFactor",
+          "MinimumTubingPressure",
+          "MotorCurrent",
+          "MotorTemperature",
+          "MotorVolts",
+          "Oil",
+          "OilGravity",
+          "OilTechnicalLimit",
+          "OrificeSize",
+          "PolishedRodTorque",
+          "ProductivityIndex",
+          "PumpDischargePressure",
+          "PumpEfficiency",
+          "PumpIntakePressure",
+          "PumpSpeed",
+          "PumpTorque",
+          "PumpVerticalDepth",
+          "PumpWearFactor",
+          "PumpingHours",
+          "RateFactor",
+          "ReservoirPressure",
+          "ReturnFluidAPI",
+          "ReturnFluidBSW",
+          "RiseTime",
+          "RunTime",
+          "Salinity",
+          "SeparatorPressure",
+          "SeparatorTemperature",
+          "Steam",
+          "SteamTechnicalLimit",
+          "StrokePerMinute",
+          "TechnicalLimit",
+          "TestDuration",
+          "TorqueFactor",
+          "TotalDynamicHead",
+          "TotalFluid",
+          "TotalGasRate",
+          "TotalInjectedFluid",
+          "TotalReturnedFluid",
+          "TubingGradient",
+          "UpstrokeTuningFactor",
+          "UserDefinedSalinity",
+          "UserDefinedWaterGravity",
+          "Water",
+          "WaterCut",
+          "WaterGasRatio",
+          "WaterGravity",
+          "WaterTechnicalLimit",
+          "producedGOR"
+        ],
+        "servesDailyQuantities": true,
+        "servesSetpoints": true,
+        "servesAlarmCounts": true,
+        "servesNamedPoints": false,
+        "applicability": [
+          {
+            "capability": "engineering.current",
+            "quantity": "AveragePumpFillage",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "AveragePumpFillage",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "AverageSPM",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "AverageSPM",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "CardArea",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "CardArea",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "CasingGasRate",
+            "classes": [
+              "ESP",
+              "PCP"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "CasingGasRate",
+            "classes": [
+              "ESP",
+              "PCP"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "CasingPressure",
+            "classes": [
+              "ESP",
+              "GLift",
+              "PCP",
+              "PLift",
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "CasingPressure",
+            "classes": [
+              "ESP",
+              "GLift",
+              "PCP",
+              "PLift",
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "ChokeDiameter",
+            "classes": [
+              "ESP",
+              "GLift",
+              "NF"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "ChokeDiameter",
+            "classes": [
+              "ESP",
+              "GLift",
+              "NF"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "CurrentSPM",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "CurrentSPM",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "CyclesToday",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "CyclesToday",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "CyclesYesterday",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "CyclesYesterday",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "DHGaugePressure",
+            "classes": [
+              "CInj",
+              "GInj",
+              "GLift",
+              "NF",
+              "RRL",
+              "SInj",
+              "WInj"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "DHGaugePressure",
+            "classes": [
+              "CInj",
+              "GInj",
+              "GLift",
+              "NF",
+              "RRL",
+              "SInj",
+              "WInj"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "DHGaugeTemperature",
+            "classes": [
+              "CInj"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "DHGaugeTemperature",
+            "classes": [
+              "CInj"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "DailyMaximumLoad",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "DailyMaximumLoad",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "DailyMinimumLoad",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "DailyMinimumLoad",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "DifferentialPressure",
+            "classes": [
+              "PCP",
+              "PLift"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "DifferentialPressure",
+            "classes": [
+              "PCP",
+              "PLift"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "EffectiveRunTimePercentage",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "EffectiveRunTimePercentage",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "FlowLinePressure",
+            "classes": [
+              "CInj",
+              "ESP",
+              "GLift",
+              "NF",
+              "PCP",
+              "PLift",
+              "WInj"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "FlowLinePressure",
+            "classes": [
+              "CInj",
+              "ESP",
+              "GLift",
+              "NF",
+              "PCP",
+              "PLift",
+              "WInj"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "FlowLineTemperature",
+            "classes": [
+              "CInj"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "FlowLineTemperature",
+            "classes": [
+              "CInj"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "GasInjectionRate",
+            "classes": [
+              "CInj",
+              "GInj",
+              "GLift",
+              "PLift"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "GasInjectionRate",
+            "classes": [
+              "CInj",
+              "GInj",
+              "GLift",
+              "PLift"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "GasInjectionVolumeToday",
+            "classes": [
+              "CInj"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "GasInjectionVolumeToday",
+            "classes": [
+              "CInj"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "IdleTimeToday",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "IdleTimeToday",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "IdleTimeYesterday",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "IdleTimeYesterday",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "InferredProductionToday",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "InferredProductionToday",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "InferredProductionYesterday",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "InferredProductionYesterday",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "InjectionTime",
+            "classes": [
+              "CInj"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "InjectionTime",
+            "classes": [
+              "CInj"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "LoadFactor",
+            "classes": [
+              "PLift"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "LoadFactor",
+            "classes": [
+              "PLift"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "MotorAmps",
+            "classes": [
+              "ESP",
+              "PCP"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "MotorAmps",
+            "classes": [
+              "ESP",
+              "PCP"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "MotorFrequency",
+            "classes": [
+              "ESP"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "MotorFrequency",
+            "classes": [
+              "ESP"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "MotorTemperature",
+            "classes": [
+              "ESP",
+              "PCP"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "MotorTemperature",
+            "classes": [
+              "ESP",
+              "PCP"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "MotorVolts",
+            "classes": [
+              "ESP",
+              "PCP"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "MotorVolts",
+            "classes": [
+              "ESP",
+              "PCP"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "PumpDischargePressure",
+            "classes": [
+              "ESP",
+              "PCP"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "PumpDischargePressure",
+            "classes": [
+              "ESP",
+              "PCP"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "PumpFillage",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "PumpFillage",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "PumpIntakePressure",
+            "classes": [
+              "ESP",
+              "PCP"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "PumpIntakePressure",
+            "classes": [
+              "ESP",
+              "PCP"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "PumpSpeed",
+            "classes": [
+              "PCP"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "PumpSpeed",
+            "classes": [
+              "PCP"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "PumpTorque",
+            "classes": [
+              "PCP"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "PumpTorque",
+            "classes": [
+              "PCP"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "RunTimeToday",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "RunTimeToday",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "RunTimeYesterday",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "RunTimeYesterday",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "SteamInjectionRate",
+            "classes": [
+              "RRL",
+              "SInj"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "SteamInjectionRate",
+            "classes": [
+              "RRL",
+              "SInj"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "SteamInjectionVolumeToday",
+            "classes": [
+              "RRL",
+              "SInj"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "SteamInjectionVolumeToday",
+            "classes": [
+              "RRL",
+              "SInj"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "StrokesToday",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "StrokesToday",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "StrokesYesterday",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "StrokesYesterday",
+            "classes": [
+              "RRL"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "TubingHeadTemperature",
+            "classes": [
+              "CInj",
+              "ESP",
+              "GInj",
+              "GLift",
+              "NF",
+              "PCP",
+              "RRL",
+              "SInj",
+              "WInj"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "TubingHeadTemperature",
+            "classes": [
+              "CInj",
+              "ESP",
+              "GInj",
+              "GLift",
+              "NF",
+              "PCP",
+              "RRL",
+              "SInj",
+              "WInj"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "TubingPressure",
+            "classes": [
+              "CInj",
+              "ESP",
+              "GInj",
+              "GLift",
+              "NF",
+              "PCP",
+              "PLift",
+              "RRL",
+              "SInj",
+              "WInj"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "TubingPressure",
+            "classes": [
+              "CInj",
+              "ESP",
+              "GInj",
+              "GLift",
+              "NF",
+              "PCP",
+              "PLift",
+              "RRL",
+              "SInj",
+              "WInj"
+            ]
+          },
+          {
+            "capability": "engineering.current",
+            "quantity": "Vibration",
+            "classes": [
+              "ESP"
+            ]
+          },
+          {
+            "capability": "engineering.history",
+            "quantity": "Vibration",
+            "classes": [
+              "ESP"
+            ]
+          }
+        ]
       }
-    ],
-    "historyQuantities": [
-      "AveragePumpFillage",
-      "AverageSPM",
-      "CardArea",
-      "CasingGasRate",
-      "CasingPressure",
-      "ChokeDiameter",
-      "CurrentSPM",
-      "CyclesToday",
-      "CyclesYesterday",
-      "DHGaugePressure",
-      "DHGaugeTemperature",
-      "DailyMaximumLoad",
-      "DailyMinimumLoad",
-      "DifferentialPressure",
-      "EffectiveRunTimePercentage",
-      "FlowLinePressure",
-      "FlowLineTemperature",
-      "GasInjectionRate",
-      "GasInjectionVolumeToday",
-      "IdleTimeToday",
-      "IdleTimeYesterday",
-      "InferredProductionToday",
-      "InferredProductionYesterday",
-      "InjectionTime",
-      "LoadFactor",
-      "MotorAmps",
-      "MotorFrequency",
-      "MotorTemperature",
-      "MotorVolts",
-      "PumpDischargePressure",
-      "PumpFillage",
-      "PumpIntakePressure",
-      "PumpSpeed",
-      "PumpTorque",
-      "RunTimeToday",
-      "RunTimeYesterday",
-      "SteamInjectionRate",
-      "SteamInjectionVolumeToday",
-      "StrokesToday",
-      "StrokesYesterday",
-      "TubingHeadTemperature",
-      "TubingPressure",
-      "Vibration"
-    ],
-    "wellTestQuantities": [
-      "AfterFlowTime",
-      "AverageCasingPressure",
-      "AverageFluidAbovePump",
-      "AverageOilDensity",
-      "AverageTubingPressure",
-      "AverageTubingTemperature",
-      "BottomholeAssemblyPressure",
-      "BuildTime",
-      "CGR",
-      "CalcPumpDischargePressure",
-      "CalcPumpIntakePressure",
-      "ChokeDFactor",
-      "ChokeSize",
-      "CycleGasVolume",
-      "CycleOilVolume",
-      "CycleSlugVolume",
-      "CycleTime",
-      "CycleWaterVolume",
-      "DarcyFlowCoefficient",
-      "FallTime",
-      "FallTuningFactor",
-      "FlowLinePressure",
-      "FlowLineTemperature",
-      "FlowingBottomholePressure",
-      "FluidLevel",
-      "FormationGLR",
-      "Frequency",
-      "FrictionFactor",
-      "GLR",
-      "GOR",
-      "Gas",
-      "GasFreeLiquid",
-      "GasGravity",
-      "GasInjectionRate",
-      "GasTechnicalLimit",
-      "GaugePressure",
-      "GaugeTemperature",
-      "HydrostaticLossFraction",
-      "InjectedFluidAPI",
-      "InjectedFluidBSW",
-      "InjectionGLR",
-      "InjectionGasGravity",
-      "InjectivityIndex",
-      "IntakeTemperature",
-      "LFactor",
-      "LabResultSalinity",
-      "LabResultWaterGravity",
-      "LiquidLoadingCriticalGasRate",
-      "LiquidLoadingCriticalInjectionGasRate",
-      "LiquidLoadingMaxDepth",
-      "LiquidLoadingMinDepth",
-      "MaximumCasingPressure",
-      "MaximumTubingPressure",
-      "MinimumCasingPressure",
-      "MinimumLoadFactor",
-      "MinimumTubingPressure",
-      "MotorCurrent",
-      "MotorTemperature",
-      "MotorVolts",
-      "Oil",
-      "OilGravity",
-      "OilTechnicalLimit",
-      "OrificeSize",
-      "PolishedRodTorque",
-      "ProductivityIndex",
-      "PumpDischargePressure",
-      "PumpEfficiency",
-      "PumpIntakePressure",
-      "PumpSpeed",
-      "PumpTorque",
-      "PumpVerticalDepth",
-      "PumpWearFactor",
-      "PumpingHours",
-      "RateFactor",
-      "ReservoirPressure",
-      "ReturnFluidAPI",
-      "ReturnFluidBSW",
-      "RiseTime",
-      "RunTime",
-      "Salinity",
-      "SeparatorPressure",
-      "SeparatorTemperature",
-      "Steam",
-      "SteamTechnicalLimit",
-      "StrokePerMinute",
-      "TechnicalLimit",
-      "TestDuration",
-      "TorqueFactor",
-      "TotalDynamicHead",
-      "TotalFluid",
-      "TotalGasRate",
-      "TotalInjectedFluid",
-      "TotalReturnedFluid",
-      "TubingGradient",
-      "UpstrokeTuningFactor",
-      "UserDefinedSalinity",
-      "UserDefinedWaterGravity",
-      "Water",
-      "WaterCut",
-      "WaterGasRatio",
-      "WaterGravity",
-      "WaterTechnicalLimit",
-      "producedGOR"
-    ],
-    "servesDailyQuantities": true,
-    "servesSetpoints": true,
-    "servesAlarmCounts": true,
-    "servesNamedPoints": false
-  }
+    }
+  ]
 }

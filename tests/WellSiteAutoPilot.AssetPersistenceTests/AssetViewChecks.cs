@@ -305,7 +305,7 @@ internal static class AssetViewChecks
             var required = await service.ResolveInputsAuthorizedAsync(dataManifest, targets, subject);
             var blocked = required.Inputs.Single(input => input.AssetId == espWell);
             if (required.IsComplete || blocked.Readiness != ConfiguredLogicInputReadiness.Unsupported ||
-                blocked.RequirementId != "value" || blocked.ReasonCode != GuidedInputSupport.WellTypeUnsupported ||
+                blocked.RequirementId != "value" || blocked.ReasonCode != GuidedInputSupport.AssetClassUnsupported ||
                 required.DataBindings.Any(binding => binding.AssetId == espWell) || required.DataBindings.Count != 1 ||
                 required.Inputs.Single(input => input.AssetId != espWell).Readiness != ConfiguredLogicInputReadiness.Ready)
                 throw new InvalidOperationException("A required input the well type never reports was not reported Unsupported by name.");
@@ -333,7 +333,7 @@ internal static class AssetViewChecks
             var waived = await service.ResolveInputsAuthorizedAsync(optionalRules, targets, subject);
             var note = waived.Inputs.Single(input => input.AssetId == espWell);
             if (!waived.IsComplete || note.Readiness != ConfiguredLogicInputReadiness.NotReported ||
-                note.ReasonCode != GuidedInputSupport.WellTypeUnsupported || waived.DataBindings.Count != 2 ||
+                note.ReasonCode != GuidedInputSupport.AssetClassUnsupported || waived.DataBindings.Count != 2 ||
                 !waived.DataBindings.Any(binding => binding.AssetId == espWell && binding.RequirementId == "value"))
                 throw new InvalidOperationException("An optional rules input the well type never reports did not stay bound as NotReported.");
         }
@@ -347,10 +347,14 @@ internal static class AssetViewChecks
 
     private sealed class FakeAdapters : IGatewayAdapters
     {
+        // Like the real ForeSite descriptor, the well type is the classification of a ForeSite well and pump fillage applies to the
+        // well types ForeSite lists for it, so an ESP well is judged from the description rather than from the adapter's key.
         private static readonly AdapterDescriptor ForeSite = new("foresite", "ForeSite", "Test adapter.", 1, [],
             [new ProviderCapability(ProviderCapabilityKind.CurrentData, "Current")],
+            GroupingFields: [new DiscoveryField(ForeSiteWellTypes.AttributeKey, ForeSiteWellTypes.Classification.Label, "Unknown type")],
             Operations: [EngineeringOperationSchemas.Current("current.pumpfillage", "Pump fillage", "Test read.", "PumpFillage",
-                "foresite.well", "%", "UTC", "Source", 6)]);
+                "foresite.well", "%", "UTC", "Source", 6) with { AppliesTo = ForeSiteSurveillanceCatalogue.Find("PumpFillage")!.WellTypes }],
+            AssetTypes: [new AdapterAssetType("foresite.well", AdapterAssetNoun.Well, ForeSiteWellTypes.Classification)]);
 
         public Task<IReadOnlyList<AdapterDescriptor>> ListAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<AdapterDescriptor>>([ForeSite]);

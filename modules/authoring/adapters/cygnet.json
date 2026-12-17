@@ -5,41 +5,51 @@
     "displayName": "CygNet",
     "externalSources": []
   },
-  "reads": {
-    "resourceKind": "cygnet.facility",
-    "currentQuantities": [
-      "AveragePumpFillage",
-      "CasingPressure",
-      "CurrentSPM",
-      "DailyMaximumLoad",
-      "DailyMinimumLoad",
-      "FlowLinePressure",
-      "MotorAmps",
-      "MotorVolts",
-      "PumpFillage",
-      "RodLoad",
-      "TubingHeadTemperature",
-      "TubingPressure"
-    ],
-    "structuredCurrentReads": [],
-    "historyQuantities": [
-      "AveragePumpFillage",
-      "CasingPressure",
-      "CurrentSPM",
-      "DailyMaximumLoad",
-      "DailyMinimumLoad",
-      "FlowLinePressure",
-      "MotorAmps",
-      "MotorVolts",
-      "PumpFillage",
-      "RodLoad",
-      "TubingHeadTemperature",
-      "TubingPressure"
-    ],
-    "wellTestQuantities": [],
-    "servesDailyQuantities": false,
-    "servesSetpoints": true,
-    "servesAlarmCounts": false,
-    "servesNamedPoints": false
-  }
+  "assetTypes": [
+    {
+      "resourceKind": "cygnet.facility",
+      "noun": {
+        "singular": "facility",
+        "plural": "facilities"
+      },
+      "classification": null,
+      "reads": {
+        "currentQuantities": [
+          "AveragePumpFillage",
+          "CasingPressure",
+          "CurrentSPM",
+          "DailyMaximumLoad",
+          "DailyMinimumLoad",
+          "FlowLinePressure",
+          "MotorAmps",
+          "MotorVolts",
+          "PumpFillage",
+          "RodLoad",
+          "TubingHeadTemperature",
+          "TubingPressure"
+        ],
+        "structuredCurrentReads": [],
+        "historyQuantities": [
+          "AveragePumpFillage",
+          "CasingPressure",
+          "CurrentSPM",
+          "DailyMaximumLoad",
+          "DailyMinimumLoad",
+          "FlowLinePressure",
+          "MotorAmps",
+          "MotorVolts",
+          "PumpFillage",
+          "RodLoad",
+          "TubingHeadTemperature",
+          "TubingPressure"
+        ],
+        "wellTestQuantities": [],
+        "servesDailyQuantities": false,
+        "servesSetpoints": true,
+        "servesAlarmCounts": false,
+        "servesNamedPoints": false,
+        "applicability": []
+      }
+    }
+  ]
 }

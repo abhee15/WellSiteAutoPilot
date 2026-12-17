@@ -42,8 +42,9 @@ public sealed record ModuleProjectEntry(string Path, ReadOnlyMemory<byte> Conten
 /// <summary>
 /// A module project: a draft's content and the adapter it was written for, plus code files for a code project. Reading a
 /// project also lists the files it did not use (a README, editor files, anything unknown), so an offline author sees a
-/// misnamed file instead of losing it silently. <paramref name="AdapterReads"/> comes from the generated adapter stub
-/// (adapter.json) when the project has one; it lets the CLI check inputs offline and is never trusted by an import.
+/// misnamed file instead of losing it silently. <paramref name="AdapterAssetTypes"/> comes from the generated adapter stub
+/// (adapter.json) when the project has one: the adapter's asset types and what can be read from each. It lets the CLI check
+/// inputs offline and is never trusted by an import.
 /// </summary>
 public sealed record ModuleProject(
     ModuleProjectAdapter Adapter,
@@ -51,7 +52,7 @@ public sealed record ModuleProject(
     GuidedModuleDraftContent Content,
     IReadOnlyList<ModuleProjectEntry> CodeFiles,
     IReadOnlyList<string> Ignored,
-    ModuleProjectAdapterReads? AdapterReads = null)
+    IReadOnlyList<ModuleProjectAssetType>? AdapterAssetTypes = null)
 {
     /// <summary>
     /// The project for a saved guided draft: a rules project, written against the draft's pinned provider, with the
@@ -62,6 +63,6 @@ public sealed record ModuleProject(
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(provider);
         return new(ModuleProjectAdapter.From(provider), ModuleProjectDefinitionKind.Rules, content, [], [],
-            ModuleProjectAdapterReads.From(provider.Rule));
+            ModuleProjectAdapterStub.From(provider).AssetTypes);
     }
 }

@@ -18,10 +18,11 @@ public static class GuidedInputSupport
     public const string QuantityUnregistered = "GUIDED_LIVE_QUANTITY_UNREGISTERED";
 
     /// <summary>
-    /// The quantity is registered on this adapter, but ForeSite never reports it for the asset's well type: the module
-    /// would otherwise fail at run time with FORESITE_MEASUREMENT_MISSING on every read.
+    /// The adapter serves the reading, but declares that it exists only for other classes of the asset's type than the class the
+    /// asset was imported with (a ForeSite well type): the module would otherwise fail at run time on every read. The code value
+    /// predates provider-neutral classifications and is kept so saved checks and the web keep their meaning.
     /// </summary>
-    public const string WellTypeUnsupported = "GUIDED_LIVE_WELL_TYPE_UNSUPPORTED";
+    public const string AssetClassUnsupported = "GUIDED_LIVE_WELL_TYPE_UNSUPPORTED";
 
     /// <summary>
     /// ForeSite's live per-well applicability check (Surveillance/AvailableQuantities) reported no applicable
@@ -39,9 +40,13 @@ public static class GuidedInputSupport
     public static bool NoApplicableQuantitiesReported(IReadOnlyCollection<int>? applicableQuantityIds) =>
         applicableQuantityIds is { Count: 0 };
 
-    /// <summary>Null when the input can be checked on this connection; otherwise the reason code.</summary>
+    /// <summary>
+    /// Null when the input can be checked on this connection; otherwise the reason code. <paramref name="rule"/> is the adapter's
+    /// rule for the asset type of <paramref name="resourceKind"/>, and <paramref name="assetClass"/> the asset's class in that
+    /// rule's classification (see <see cref="AssetClass"/>), when known.
+    /// </summary>
     public static string? UnsupportedReason(string? requiredAdapterKey, string adapterKey, AdapterReadRule? rule, string resourceKind,
-        LogicDataRequirement input, string? wellType = null)
+        LogicDataRequirement input, string? assetClass = null)
     {
         ArgumentNullException.ThrowIfNull(input);
         if (input.Access is not ("Current" or "History")) return AccessUnsupported;
@@ -55,34 +60,30 @@ public static class GuidedInputSupport
             if (!rule.AllowsHistoryRead(input.Quantity) || !HistoryAggregation.IsValidDeclaration(input.WindowMinutes,
                 input.Aggregation, input.MinimumSamples, input.MinimumCoveragePercent, input.WindowMinutesFrom, input.Where))
                 return QuantityUnregistered;
-            return UnsupportedForWellType(adapterKey, wellType, input.Quantity);
+            return Applies(rule, AdapterReadRules.EngineeringHistoryCapability, input, assetClass);
         }
         if (input.ValueSchema is null)
             return rule.AllowsCurrentRead(input.Quantity, input.RequiredCapability, null)
-                ? UnsupportedForWellType(adapterKey, wellType, input.Quantity) : QuantityUnregistered;
+                ? Applies(rule, input.RequiredCapability, input, assetClass) : QuantityUnregistered;
         if (rule.AllowsScalarCurrentDeclaration(input.Quantity, input.RequiredCapability, RootType(input.ValueSchema)))
-            return UnsupportedForWellType(adapterKey, wellType, input.Quantity);
+            return Applies(rule, input.RequiredCapability, input, assetClass);
         // A structured declaration is supported when the provider registers that quantity with this exact capability and schema id.
         if (input.RequiredCapability == AdapterReadRules.StructuredCurrentCapability)
             return rule.AllowsCurrentRead(input.Quantity, input.RequiredCapability, input.ValueSchema.SchemaId)
-                ? UnsupportedForWellType(adapterKey, wellType, input.Quantity) : QuantityUnregistered;
+                ? Applies(rule, input.RequiredCapability, input, assetClass) : QuantityUnregistered;
         if (!AdapterReadRules.IsScalarCapability(input.RequiredCapability)) return CapabilityUnsupported;
         if (RootType(input.ValueSchema) != "number") return ValueTypeUnsupported;
         return QuantityUnregistered;
     }
 
     /// <summary>
-    /// ForeSite publishes, per quantity, the well types that ever report it (see <see cref="ForeSiteSurveillanceCatalogue"/>).
-    /// When the asset's own well type is known and is not in that list, the quantity is flagged before run time rather
-    /// than failing on every read with FORESITE_MEASUREMENT_MISSING. Other adapters and an unknown well type are not judged here.
+    /// The adapter's own applicability for the reading (a ForeSite surveillance value exists only for the well types ForeSite
+    /// lists), judged against the asset's class when it is known. A current read with no capability is the adapter's
+    /// <c>engineering.current</c> reading.
     /// </summary>
-    private static string? UnsupportedForWellType(string adapterKey, string? wellType, string? quantity)
-    {
-        if (!string.Equals(adapterKey, AdapterReadRules.ForeSiteKey, StringComparison.OrdinalIgnoreCase)) return null;
-        if (string.IsNullOrWhiteSpace(wellType)) return null;
-        var catalogued = ForeSiteSurveillanceCatalogue.Find(quantity);
-        return catalogued is not null && !catalogued.WellTypes.Contains(wellType) ? WellTypeUnsupported : null;
-    }
+    private static string? Applies(AdapterReadRule rule, string? capability, LogicDataRequirement input, string? assetClass) =>
+        rule.AppliesToClass(capability ?? AdapterReadRules.EngineeringCurrentCapability, input.Quantity, assetClass)
+            ? null : AssetClassUnsupported;
 
     /// <summary>True unless the input is a V2 scalar current reading whose schema is not a plain number.</summary>
     public static bool ScalarDeclarationIsNumeric(LogicDataRequirement input)
@@ -108,18 +109,25 @@ public static class GuidedInputSupport
             ? type.GetString() : null;
 
     /// <summary>
-    /// The "wellType" attribute ForeSite import records on an asset (its own well-type abbreviation, e.g. "RRL" or
-    /// "ESP"), or null when the asset has no such attribute, it is blank, or the attributes are not well-formed JSON.
-    /// Shared by live preview and configured-logic input resolution so both judge well-type support the same way.
+    /// The asset's class in the rule's classification: the text of the attribute discovery recorded for it (for ForeSite, the
+    /// "wellType" abbreviation such as "RRL"), or null when the asset type has no classification or the asset has no such
+    /// attribute. Shared by live preview and configured-logic input resolution so both judge applicability the same way.
     /// </summary>
-    public static string? WellTypeAttribute(string? attributeValuesJson)
+    public static string? AssetClass(AdapterReadRule? rule, string? attributeValuesJson) =>
+        rule?.Classification is { } classification ? AttributeText(attributeValuesJson, classification.AttributeKey) : null;
+
+    /// <summary>
+    /// A text attribute of an asset, or null when the asset has no such attribute, it is blank or not text, or the attributes are
+    /// not well-formed JSON.
+    /// </summary>
+    public static string? AttributeText(string? attributeValuesJson, string key)
     {
         if (string.IsNullOrWhiteSpace(attributeValuesJson)) return null;
         try
         {
             using var document = JsonDocument.Parse(attributeValuesJson);
             return document.RootElement.ValueKind == JsonValueKind.Object &&
-                document.RootElement.TryGetProperty("wellType", out var value) && value.ValueKind == JsonValueKind.String
+                document.RootElement.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String
                 ? value.GetString() is { Length: > 0 } text ? text : null
                 : null;
         }

@@ -38,14 +38,15 @@ public sealed class ModuleProjectTransferService(GuidedModuleDraftService drafts
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(source);
+        // The stub is never trusted on import, so it is not read: a project downloaded by an older version of the app imports.
         var project = await ModuleProjectFormat.ReadAsync(await ModuleProjectArchive.ReadAsync(source, cancellationToken),
-            cancellationToken);
+            readAdapterStub: false, cancellationToken);
         if (project.Definition == ModuleProjectDefinitionKind.Code)
             throw new WellSiteAutoPilotException("MODULE_PROJECT_CODE_NOT_IMPORTABLE", FailureKind.Validation,
                 "This is a code project. Drafts hold rules projects; pack a code project with the module SDK and upload the " +
                 "package under Logic modules.");
         var provider = ModuleProjectFormat.RequireInstalled(project.Adapter, await providers.ListAsync(cancellationToken));
-        var unserved = ModuleProjectFormat.UnservedInputs(project, provider.Rule);
+        var unserved = ModuleProjectFormat.UnservedInputs(project, provider.Rules);
         var draft = await drafts.CreateAsync(project.Content, subject, actor, cancellationToken);
         return new(draft, project.Ignored, unserved);
     }

@@ -33,11 +33,11 @@ public static class OptionalInputs
     }
 
     /// <summary>
-    /// True when a support reason says the provider never reports the input for this well, rather than that the module
+    /// True when a support reason says the provider never reports the input for this asset, rather than that the module
     /// and the connection disagree about how to read it.
     /// </summary>
     public static bool IsNotReported(string reason) =>
-        reason is GuidedInputSupport.WellTypeUnsupported or GuidedInputSupport.NoApplicableQuantities;
+        reason is GuidedInputSupport.AssetClassUnsupported or GuidedInputSupport.NoApplicableQuantities;
 
     /// <summary>
     /// Whether a support reason stops the input: always, except when the provider never reports an input that the

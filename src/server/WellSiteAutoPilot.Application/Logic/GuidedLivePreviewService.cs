@@ -207,9 +207,10 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         }
     }
 
+    /// <summary>The adapter's read rule for the asset type of the source's resource kind.</summary>
     private async Task<AdapterReadRule?> ReadRuleAsync(PreviewSource source, CancellationToken cancellationToken) =>
         AdapterReadRule.FromDescriptor((await adapters.ListAsync(cancellationToken))
-            .SingleOrDefault(item => item.Key == source.Connection.AdapterKey));
+            .SingleOrDefault(item => item.Key == source.Connection.AdapterKey), source.Binding.ResourceKind);
 
     // A window chosen by a rules setting is previewed with that setting's default.
     private static LogicDataRequirement WithWindow(GuidedModuleDraft draft, LogicDataRequirement input) =>
@@ -220,7 +221,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
 
     private static string? UnsupportedReason(LogicModuleManifest manifest, PreviewSource source, AdapterReadRule? rule, LogicDataRequirement input) =>
         GuidedInputSupport.UnsupportedReason(manifest.RequiredAdapterKey, source.Connection.AdapterKey, rule, source.Binding.ResourceKind, input,
-            source.WellType);
+            GuidedInputSupport.AssetClass(rule, source.AttributeValuesJson));
 
     private Task<EngineeringValue> ReadCurrentAsync(PreviewSource source, string quantity, CancellationToken cancellationToken,
         string? capability = null, string? unit = null) =>
@@ -417,7 +418,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         bool Windowed(AdapterOperationDescriptor item) => item.Limits.MaximumWindowDays is not null && item.Limits.MaximumSamples is > 0;
 
         var sources = new List<string>();
-        if (AdapterReadRule.FromDescriptor(adapter) is { } rule && rule.ResourceKind == initial.Binding.ResourceKind &&
+        if (AdapterReadRule.FromDescriptor(adapter, initial.Binding.ResourceKind) is { } rule &&
             rule.CurrentQuantities.SetEquals(ForeSiteSurveillanceCatalogue.Quantities))
             sources.Add("Surveillance");
         if (operations.Any(item => item.Key == ForeSiteDailyAverageContract.OperationKey &&
@@ -512,7 +513,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
     private async Task<GuidedQuantityDiscovery> DiscoverSurveillanceAsync(Guid draftId, int expectedRevision,
         Guid assetId, AccessSubject subject, PreviewSource initial, AdapterDescriptor? adapter, CancellationToken cancellationToken)
     {
-        if (AdapterReadRule.FromDescriptor(adapter) is not { } rule || rule.ResourceKind != initial.Binding.ResourceKind ||
+        if (AdapterReadRule.FromDescriptor(adapter, initial.Binding.ResourceKind) is not { } rule ||
             !rule.CurrentQuantities.SetEquals(ForeSiteSurveillanceCatalogue.Quantities))
             return new(false, []);
 
@@ -701,16 +702,20 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         if (source is not { IsActive: true } || source.Bindings.Count != 1) throw SourceUnavailable();
         var connection = await connections.FindAsync(connectionId, cancellationToken);
         if (connection is not { IsEnabled: true }) throw SourceUnavailable();
-        return new(connection, source.Bindings[0], asset.AssetTypeId, GuidedInputSupport.WellTypeAttribute(asset.AttributeValuesJson));
+        return new(connection, source.Bindings[0], asset.AssetTypeId, asset.AttributeValuesJson);
     }
 
     private static bool SameSource(PreviewSource initial, PreviewSource current) =>
         current.Connection.Id == initial.Connection.Id && current.Connection.Revision == initial.Connection.Revision &&
         current.Connection.AdapterKey == initial.Connection.AdapterKey && current.Binding == initial.Binding &&
-        current.AssetTypeId == initial.AssetTypeId && current.WellType == initial.WellType;
+        current.AssetTypeId == initial.AssetTypeId &&
+        string.Equals(current.AttributeValuesJson, initial.AttributeValuesJson, StringComparison.Ordinal);
 
-    /// <summary><paramref name="WellType"/> is the ForeSite well-type abbreviation (RRL, ESP, ...) an import recorded as an attribute, or null when unknown or not a ForeSite asset.</summary>
-    private sealed record PreviewSource(ConnectionRecord Connection, AssetConnectionBinding Binding, Guid AssetTypeId, string? WellType = null);
+    /// <summary>
+    /// <paramref name="AttributeValuesJson"/> are the asset's attributes as imported; the asset's class (a ForeSite well type) is
+    /// read from them with the classification of the adapter's rule. A change between the reads of one preview is a change of source.
+    /// </summary>
+    private sealed record PreviewSource(ConnectionRecord Connection, AssetConnectionBinding Binding, Guid AssetTypeId, string? AttributeValuesJson = null);
 
     private static WellSiteAutoPilotException SourceUnavailable() => new("GUIDED_LIVE_SOURCE_UNAVAILABLE",
         FailureKind.NotFound, "An active, authorized imported asset with one source is required.");
