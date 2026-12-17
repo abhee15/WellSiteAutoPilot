@@ -5,6 +5,7 @@
     "lineRate": 0.907
   },
   "unmeasured": {
-    "WellSiteAutoPilot.ProviderSimulator": "Test double for provider APIs; the coverage settings exclude it."
+    "WellSiteAutoPilot.ProviderSimulator": "Test double for provider APIs; the coverage settings exclude it.",
+    "WellSiteAutoPilot.NatsHost": "Windows service that only starts the bundled NATS server; the installer smoke test runs it as an installed service, which coverage cannot instrument."
   }
 }
