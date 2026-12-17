@@ -7,4 +7,8 @@
     <ProjectReference Include="../../src/integration/WellSiteAutoPilot.Integration.ForeSite/WellSiteAutoPilot.Integration.ForeSite.csproj" />
     <ProjectReference Include="../../src/integration/WellSiteAutoPilot.IntegrationGateway/WellSiteAutoPilot.IntegrationGateway.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="../../modules/authoring/adapters/*.json" Link="adapter-stubs/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../fixtures/module-project/*" Link="module-project/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
