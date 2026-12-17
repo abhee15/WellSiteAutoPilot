@@ -578,7 +578,11 @@ export function AuthoringFlow({
   return (
     <div className="authoring-workbench">
       <header className="authoring-workbench-header">
-        <div>
+        <div className="authoring-identity">
+          <div className="ui-field authoring-provider">
+            <span className="ui-field-label">{t('flow.provider')}</span>
+            <span className="authoring-provider-value">{provider?.displayName ?? providerKey}</span>
+          </div>
           <TextField
             label={t('flow.moduleName')}
             maxLength={128}
@@ -594,7 +598,6 @@ export function AuthoringFlow({
               setJustSaved(false);
             }}
           />
-          <span>{provider?.displayName ?? providerKey}</span>
         </div>
         <div className="authoring-flow-toolbar">
           <div className="authoring-flow-actions">

@@ -90,12 +90,29 @@
   gap: var(--space-12);
 }
 
-.authoring-workbench-header > div:first-child {
-  min-width: var(--layout-column-min);
+/* The provider a module reads from and its name identify it together, so they share one line: the provider first,
+   fixed, then the name to edit. They stack when the header is narrow. */
+.authoring-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: var(--space-12) var(--space-16);
 }
 
-.authoring-workbench-header > div:first-child > span {
+.authoring-identity > .authoring-provider {
+  width: auto;
+}
+
+.authoring-provider-value {
+  display: flex;
+  align-items: center;
+  min-height: var(--size-control);
   color: var(--color-text-muted);
+}
+
+.authoring-identity > .ui-field:not(.authoring-provider) {
+  width: calc(var(--layout-field-min) * 1.5);
+  max-width: 100%;
 }
 
 /* The outline sits beside the selected part once the workbench is wider than a phone; on a phone it stacks above,
