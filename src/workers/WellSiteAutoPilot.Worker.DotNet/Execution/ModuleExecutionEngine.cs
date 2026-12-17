@@ -8,7 +8,7 @@ using WellSiteAutoPilot.ModuleSdk;
 namespace WellSiteAutoPilot.Worker.DotNet.Execution;
 
 public sealed class ModuleExecutionEngine(
-    GatewayDataClient gatewayDataClient,
+    IExecutionInputReader inputReader,
     ILogicModuleResolver moduleResolver,
     int maximumConcurrentInputReads = 8,
     DotNetModulePackageHost? packageHost = null)
@@ -31,7 +31,7 @@ public sealed class ModuleExecutionEngine(
             request.ModuleId,
             request.ModuleVersion);
 
-        var engineeringValue = await gatewayDataClient.GetCurrentAsync(
+        var engineeringValue = await inputReader.GetCurrentAsync(
             request.AssetExternalId,
             request.Quantity,
             cancellationToken);
@@ -143,7 +143,7 @@ public sealed class ModuleExecutionEngine(
                         : binding.Source is not null && binding.ProviderId == "foresite" && binding.Quantity == "SurfaceCards" &&
                           binding.RequiredCapability == "structured.current" && binding.SchemaId == "foresite.surface-cards/v1";
                     if (!supported) throw InputFailure("EXECUTION_INPUT_CAPABILITY_UNSUPPORTED");
-                    measurement = await gatewayDataClient.GetCurrentAsync(request.ExecutionId, binding, cancellationToken);
+                    measurement = await inputReader.GetCurrentAsync(request.ExecutionId, binding, cancellationToken);
                     if (!WellSiteAutoPilot.Integration.Contracts.Providers.MeasurementPayloadLimits.IsValid(measurement))
                         throw InputFailure("EXECUTION_INPUT_SHAPE_UNSUPPORTED");
                     if (scalar)
@@ -210,10 +210,11 @@ public sealed class ModuleExecutionEngine(
         }
 
         var diagnostics = new ExecutionFailureDiagnostics();
-        // A missing value of an optional input leaves it out of the run; any other failure still stops it.
+        // A missing value of an optional input leaves it out of the run; any other failure still stops it. Only a rules
+        // module honours optional inputs, by the same rule assignment and live preview apply (OptionalInputs).
         var rules = logicModule as WellSiteAutoPilot.Application.Logic.Rules.DeclarativeRulesModule;
-        var optional = rules?.Inputs.Where(input => !input.IsRequired).Select(input => input.Id)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
+        var optional = rules?.Inputs.Where(input => WellSiteAutoPilot.Application.Logic.OptionalInputs.MayBeAbsent(input, optionalHonoured: true))
+            .Select(input => input.Id).ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
         using var readLimiter = new SemaphoreSlim(_maximumConcurrentInputReads);
         var inputTasks = request.Inputs
             .Select(async binding =>
@@ -229,7 +230,7 @@ public sealed class ModuleExecutionEngine(
                         ? new InputHistoryObservation(binding.RequirementId, binding.AssetId, window) : null);
                 }
                 catch (WellSiteAutoPilotException error) when (optional.Contains(binding.RequirementId) &&
-                    MissingValueCodes.Contains(error.Code))
+                    WellSiteAutoPilot.Application.Logic.OptionalInputs.MissingValueCodes.Contains(error.Code))
                 {
                     diagnostics.Record(binding, measurement, error.Code);
                     return (Input: null, History: null);
@@ -285,12 +286,6 @@ public sealed class ModuleExecutionEngine(
         }
     }
 
-    private static readonly HashSet<string> MissingValueCodes = new(StringComparer.Ordinal)
-    {
-        "EXECUTION_INPUT_SETPOINT_MISSING", "EXECUTION_INPUT_HISTORY_EMPTY", "FORESITE_MEASUREMENT_MISSING",
-        "EXECUTION_INPUT_WELL_TEST_MISSING", "CYGNET_POINT_NO_VALUE", "CYGNET_POINT_NOT_FOUND"
-    };
-
     private async Task<LogicInputValue> ReadInputAsync(
         Guid executionId,
         ExecutionInputBindingV2 binding,
@@ -304,7 +299,7 @@ public sealed class ModuleExecutionEngine(
             throw InputFailure("EXECUTION_INPUT_ACCESS_UNSUPPORTED");
         }
 
-        var value = await gatewayDataClient.GetCurrentAsync(executionId, binding, cancellationToken);
+        var value = await inputReader.GetCurrentAsync(executionId, binding, cancellationToken);
         observe(value);
         if (value.TimestampKind == "UnverifiedScan") throw InputFailure("EXECUTION_INPUT_TIMESTAMP_UNVERIFIED");
         // Only declarative rules read enum text; every other module still needs a number.

@@ -216,11 +216,16 @@ internal static class ConfiguredShadowE2e
             throw new InvalidOperationException("The new version did not continue the approved module: " + next);
         var approvedManifest = approved.GetProperty("manifestJson").GetString();
         // A keyed module takes its bindings from the imported asset's own connection, exactly as the web does.
-        var dataBindings = await Read(await client.PostAsJsonAsync("/api/v1/configured-logic/resolve-inputs", new
+        var resolution = await Read(await client.PostAsJsonAsync("/api/v1/configured-logic/resolve-inputs", new
         {
             moduleManifestJson = approvedManifest,
             assetBindings = new[] { new { role = "well", assetId, parameterOverridesJson = "{}" } }
         }), HttpStatusCode.OK);
+        // Each input's readiness travels as a closed value beside the bindings; this module's inputs are all readable.
+        var inputChecks = resolution.GetProperty("inputs");
+        if (inputChecks.GetArrayLength() == 0 || inputChecks.EnumerateArray().Any(input => input.GetProperty("readiness").GetString() != "Ready"))
+            throw new InvalidOperationException("Input resolution did not report every input Ready: " + resolution);
+        var dataBindings = resolution.GetProperty("dataBindings");
         var configuration = await Read(await client.PostAsJsonAsync("/api/v1/configured-logic", new
         {
             name = "Guided Shadow E2E", moduleManifestJson = approvedManifest, parametersJson = "{}",

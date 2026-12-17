@@ -8,7 +8,7 @@ using WellSiteAutoPilot.Integration.Contracts.Providers;
 
 namespace WellSiteAutoPilot.Worker.DotNet.Execution;
 
-public sealed class GatewayDataClient(HttpClient httpClient, INatsConnection? connection = null)
+public sealed class GatewayDataClient(HttpClient httpClient, INatsConnection? connection = null) : IExecutionInputReader
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using WellSiteAutoPilot.Application.Assets.Views;
 using WellSiteAutoPilot.Application.ConfiguredLogic;
@@ -181,10 +182,14 @@ internal static class AssetViewChecks
                     ResourceKind = "foresite.well", ExternalId = "FS-VIEW-0002", CreatedAtUtc = DateTimeOffset.UtcNow, SnapshotJson = "{}" });
                 await db.SaveChangesAsync();
                 var batchTargets = originalIds.Take(2).Select(id => new ConfiguredLogicAssetBindingCommand("well", id, "{}")).ToArray();
-                var resolved = await service.ResolveInputsAuthorizedAsync(dataManifest, batchTargets, subject);
-                if (resolved.Count != 2 || resolved.Any(binding => binding.ProviderId != "foresite" || binding.RequirementId != "value" || binding.ProviderMappingJson != "{}") ||
+                var resolution = await service.ResolveInputsAuthorizedAsync(dataManifest, batchTargets, subject);
+                var resolved = resolution.DataBindings;
+                if (!resolution.IsComplete || resolution.Inputs.Count != 2 ||
+                    resolution.Inputs.Any(input => input.Readiness != ConfiguredLogicInputReadiness.Ready || input.ReasonCode is not null) ||
+                    resolved.Count != 2 || resolved.Any(binding => binding.ProviderId != "foresite" || binding.RequirementId != "value" || binding.ProviderMappingJson != "{}") ||
                     !resolved.Select(binding => binding.ProviderAssetExternalId).ToHashSet().SetEquals(["FS-VIEW-0001", "FS-VIEW-0002"]))
                     throw new InvalidOperationException("Batch input resolution did not derive each imported source identity.");
+                await VerifyOptionalInputWaiverAsync(db, modules, service, dataManifest, batchTargets, originalIds[1], subject);
                 await RejectAsync(() => service.ResolveInputsAuthorizedAsync(dataManifest, batchTargets, new AccessSubject(Guid.NewGuid())), "CONFIGURED_LOGIC_ASSET_NOT_FOUND");
                 await RejectAsync(() => service.ResolveInputsAuthorizedAsync(dataManifest,
                     [new ConfiguredLogicAssetBindingCommand("well", originalIds[2], "{}")], subject), "CONFIGURED_LOGIC_SOURCE_UNAVAILABLE");
@@ -202,7 +207,7 @@ internal static class AssetViewChecks
                     DataBindings = [new ConfiguredLogicDataBindingCommand("value", originalIds[0], "foresite", "FS-VIEW-0001", "{}")] };
                 // Direct selection does not require Connection/View browsing permission.
                 await db.RolePermissions.Where(permission => permission.RoleId == roleId && permission.Permission == WellSitePermissions.ConnectionsRead).ExecuteDeleteAsync();
-                if ((await service.ResolveInputsAuthorizedAsync(dataManifest, batchTargets, subject)).Count != 2)
+                if ((await service.ResolveInputsAuthorizedAsync(dataManifest, batchTargets, subject)).DataBindings.Count != 2)
                     throw new InvalidOperationException("Input resolution incorrectly required Connection browsing permission.");
                 var direct = await service.CreateAuthorizedAsync(directCommand, subject, actor);
                 extraConfigurations.Add(direct.Id);
@@ -248,7 +253,8 @@ internal static class AssetViewChecks
                 var pairTargets = pairIds.Select(id => new ConfiguredLogicAssetBindingCommand("well", id, "{}")).ToArray();
                 var pairBinding = new ConfiguredLogicViewBindingCommand(pairView.Id, pairView.Revision, "well");
                 await RejectAsync(() => service.ResolveInputsAuthorizedAsync(single, pairTargets, subject), "CONFIGURED_LOGIC_ASSET_CARDINALITY_INVALID");
-                if ((await service.ResolveInputsAuthorizedAsync(single, pairTargets, subject, pairBinding)).Count != 0)
+                var pairResolution = await service.ResolveInputsAuthorizedAsync(single, pairTargets, subject, pairBinding);
+                if (pairResolution.DataBindings.Count != 0 || pairResolution.Inputs.Count != 0)
                     throw new InvalidOperationException("A module without data requirements resolved inputs.");
                 // Each fanned-out run carries one well, so the module's other roles can't hold wells alongside the View.
                 await RejectAsync(() => service.CreateAuthorizedAsync(new CreateConfiguredLogicCommand("Shared reference", single, "{}",
@@ -279,6 +285,63 @@ internal static class AssetViewChecks
         {
             await using var db = new WellSiteAutoPilotDbContext(options);
             return await action(new AssetViewRepository(db));
+        }
+    }
+
+    /// <summary>
+    /// P241: a well type that never reports an input waives only an optional input of a runtime that skips missing
+    /// optional inputs (a rules module). The waived input stays bound so the saved configuration still reads it where
+    /// it exists; a required input, or an optional input of any other runtime, is reported Unsupported with no binding.
+    /// </summary>
+    private static async Task VerifyOptionalInputWaiverAsync(WellSiteAutoPilotDbContext db, LogicModuleCatalogService modules, ConfiguredLogicService service,
+        string dataManifest, ConfiguredLogicAssetBindingCommand[] targets, Guid espWell, AccessSubject subject)
+    {
+        var original = await db.Assets.AsNoTracking().Where(asset => asset.Id == espWell).Select(asset => asset.AttributeValuesJson).SingleAsync();
+        await db.Assets.Where(asset => asset.Id == espWell)
+            .ExecuteUpdateAsync(set => set.SetProperty(asset => asset.AttributeValuesJson, "{\"wellType\":\"ESP\"}"));
+        db.ChangeTracker.Clear();
+        try
+        {
+            var required = await service.ResolveInputsAuthorizedAsync(dataManifest, targets, subject);
+            var blocked = required.Inputs.Single(input => input.AssetId == espWell);
+            if (required.IsComplete || blocked.Readiness != ConfiguredLogicInputReadiness.Unsupported ||
+                blocked.RequirementId != "value" || blocked.ReasonCode != GuidedInputSupport.WellTypeUnsupported ||
+                required.DataBindings.Any(binding => binding.AssetId == espWell) || required.DataBindings.Count != 1 ||
+                required.Inputs.Single(input => input.AssetId != espWell).Readiness != ConfiguredLogicInputReadiness.Ready)
+                throw new InvalidOperationException("A required input the well type never reports was not reported Unsupported by name.");
+
+            var optionalInput = "\"access\":\"Current\",\"allowUncertainQuality\":false}";
+            var optionalThreshold = dataManifest.Replace(optionalInput, "\"access\":\"Current\",\"allowUncertainQuality\":false,\"required\":false}", StringComparison.Ordinal);
+            var moduleId = JsonDocument.Parse(dataManifest).RootElement.GetProperty("moduleId").GetString()!;
+            optionalThreshold = optionalThreshold.Replace(moduleId, moduleId + "-optional", StringComparison.Ordinal);
+            if (optionalThreshold == dataManifest) throw new InvalidOperationException("The optional fixture manifest was not derived.");
+            var optionalModule = await modules.RegisterAsync(
+                new RegisterLogicModuleCommand(optionalThreshold, new string('e', 64), LogicModuleTrustStatus.TrustedPublisher));
+            var notHonoured = await service.ResolveInputsAuthorizedAsync(optionalThreshold, targets, subject);
+            if (notHonoured.IsComplete || notHonoured.Inputs.Single(input => input.AssetId == espWell).Readiness != ConfiguredLogicInputReadiness.Unsupported)
+                throw new InvalidOperationException("An optional input was waived for a runtime that needs every input.");
+
+            var optionalRules = optionalThreshold.Replace(moduleId + "-optional", moduleId + "-rules", StringComparison.Ordinal)
+                .Replace("\"entryPoint\":\"ViewFixture.EntryPoint\"", "\"entryPoint\":\"wsa.declarative.rules.v1\"", StringComparison.Ordinal);
+            // Rules modules only install through their reviewed definition package, which this check is not about: it seeds
+            // the catalog row that upload leaves behind, so resolve-inputs sees a real installed rules module.
+            await new LogicModuleCatalogRepository(db).AddAsync(optionalModule with
+            {
+                Id = Guid.NewGuid(), ModuleId = moduleId + "-rules", ManifestJson = optionalRules, PackageSha256 = new string('f', 64),
+            });
+            db.ChangeTracker.Clear();
+            var waived = await service.ResolveInputsAuthorizedAsync(optionalRules, targets, subject);
+            var note = waived.Inputs.Single(input => input.AssetId == espWell);
+            if (!waived.IsComplete || note.Readiness != ConfiguredLogicInputReadiness.NotReported ||
+                note.ReasonCode != GuidedInputSupport.WellTypeUnsupported || waived.DataBindings.Count != 2 ||
+                !waived.DataBindings.Any(binding => binding.AssetId == espWell && binding.RequirementId == "value"))
+                throw new InvalidOperationException("An optional rules input the well type never reports did not stay bound as NotReported.");
+        }
+        finally
+        {
+            await db.Assets.Where(asset => asset.Id == espWell)
+                .ExecuteUpdateAsync(set => set.SetProperty(asset => asset.AttributeValuesJson, original));
+            db.ChangeTracker.Clear();
         }
     }
 
