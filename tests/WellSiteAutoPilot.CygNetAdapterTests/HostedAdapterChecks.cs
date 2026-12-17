@@ -49,9 +49,10 @@ internal static class HostedAdapterChecks
             .Features.Get<IServerAddressesFeature>()!.Addresses.Single()) };
 
         var listed = await Send<AdapterDescriptor[]>(HttpMethod.Get, "adapters", null, HttpStatusCode.OK);
+        string[] expectedKeys = ["cygnet", Key, "petrovisor", "foresite", "simulator"];
         Check(listed!.Select(item => item.Key).Order(StringComparer.Ordinal)
-                .SequenceEqual(["cygnet", Key, "petrovisor", "foresite", "simulator"]
-                    .Order(StringComparer.Ordinal)), "The Gateway did not list the hosted adapter beside the shipped ones.");
+                .SequenceEqual(expectedKeys.Order(StringComparer.Ordinal)),
+            "The Gateway did not list the hosted adapter beside the shipped ones.");
 
         var settings = new AdapterSettingsRequest(new Dictionary<string, string?> { ["site"] = "north" });
         var tested = await Send<AdapterTestResult>(HttpMethod.Post, $"adapters/{Key}/test", settings, HttpStatusCode.OK);
