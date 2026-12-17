@@ -275,8 +275,9 @@ export function AuthoringFlow({
   // The revision last submitted for review, or null while nothing has been submitted since the last edit.
   const [submitted, setSubmitted] = useState<number | null>(null);
   const [commands, setCommands] = useState<AdapterCommandResponse[]>([]);
-  // Names the author already uses, excluding the draft now open, read page by page so the field can flag a collision.
-  const [takenNames, setTakenNames] = useState<ReadonlySet<string>>(new Set());
+  // Every draft's name and module, read page by page so the name field can flag a collision. Which of them count is
+  // worked out below, because a new version shares its module's name on purpose.
+  const [knownNames, setKnownNames] = useState<readonly { id: string; moduleId: string; key: string }[]>([]);
   const [namesOffset, setNamesOffset] = useState(0);
   // This exact version is installed, so it can no longer change; further work belongs to a new version.
   const [approved, setApproved] = useState(false);
@@ -314,20 +315,29 @@ export function AuthoringFlow({
     void listGuidedModuleDrafts({ query: { offset: namesOffset, limit: namePageSize }, signal: controller.signal })
       .then(({ data }) => {
         if (controller.signal.aborted || !data) return;
-        setTakenNames(
-          (current) =>
-            new Set([
-              ...current,
-              ...data
-                .filter((item) => item.id !== draftId)
-                .map((item) => nameKey(text(parseManifest(item.manifestJson)?.displayName))),
-            ]),
-        );
+        setKnownNames((current) => {
+          const read = data.map((item) => {
+            const parsed = parseManifest(item.manifestJson);
+            return { id: item.id ?? '', moduleId: text(parsed?.moduleId), key: nameKey(text(parsed?.displayName)) };
+          });
+          return [...current.filter((known) => !read.some((item) => item.id === known.id)), ...read];
+        });
         if (data.length === namePageSize) setNamesOffset(namesOffset + namePageSize);
       })
       .catch(() => undefined);
     return () => controller.abort();
   }, [draftId, namesOffset]);
+  // The names of other modules. A draft of this same module (an earlier version, or this one) keeps the name by design.
+  const ownModuleId = text(parseManifest(draft?.manifestJson ?? '')?.moduleId);
+  const takenNames = useMemo(
+    () =>
+      new Set(
+        knownNames
+          .filter((item) => item.id !== draftId && !(ownModuleId !== '' && item.moduleId === ownModuleId))
+          .map((item) => item.key),
+      ),
+    [knownNames, draftId, ownModuleId],
+  );
 
   useEffect(() => {
     if (!draftId) return;
