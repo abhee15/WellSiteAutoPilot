@@ -128,9 +128,9 @@ export const englishMessages = {
   'assignment.mappingError':
     'Some inputs could not be resolved. Check that the selected wells have an enabled source connection and that the module supports their data.',
   'assignment.inputNeverReported':
-    '{asset} never reports {input}, and this logic can’t run without it. Choose a different well or a module that doesn’t need {input}.',
+    '{asset} never reports {input}, which this logic needs. Choose another well or a module without {input}.',
   'assignment.inputUnsupported':
-    '{input} can’t be read from {asset} through its connection. Choose a different well or a module that matches its data.',
+    '{input} can’t be read from {asset} through its connection. Choose another well or a matching module.',
   'assignment.inputProblemsMore': '{count} more {count|input|inputs} can’t be read on the selected wells.',
   'assignment.optionalNotReported': '{asset} doesn’t report {input}, so runs there will go ahead without it.',
   'assignment.optionalNotReportedMore':
