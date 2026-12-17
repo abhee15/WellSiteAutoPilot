@@ -290,7 +290,7 @@ public sealed class WellSiteAutoPilotDbContext(DbContextOptions<WellSiteAutoPilo
 
         var guidedSubmission = modelBuilder.Entity<GuidedModuleSubmissionEntity>();
         guidedSubmission.ToTable("guided_module_submissions", "logic", table => table.HasCheckConstraint(
-            "CK_guided_module_submissions_review_decision", $"\"ReviewDecision\" IN ('{GuidedModuleReview.PendingDecision}', '{GuidedModuleReview.ChangesRequestedDecision}')"));
+            "CK_guided_module_submissions_review_decision", $"\"ReviewDecision\" IN ('{GuidedModuleReview.PendingDecision}', '{GuidedModuleReview.ChangesRequestedDecision}', '{GuidedModuleReview.WithdrawnDecision}')"));
         guidedSubmission.HasKey(x => new { x.DraftId, x.Revision });
         guidedSubmission.HasOne<GuidedModuleDraftEntity>().WithMany().HasForeignKey(x => x.DraftId).OnDelete(DeleteBehavior.Restrict);
         guidedSubmission.Property(x => x.PackageSha256).HasMaxLength(64).IsRequired();
