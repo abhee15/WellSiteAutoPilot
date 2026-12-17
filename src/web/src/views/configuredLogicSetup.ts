@@ -13,7 +13,7 @@ export type AssetRequirement = {
   role: string; minimumCount: number; maximumCount: number;
   requiredAssetTypeKey?: string | null;
 };
-export type DataRequirement = { id: string; assetRole: string; quantity: string };
+export type DataRequirement = { id: string; assetRole: string; quantity: string; alias?: string | null };
 export type SetupManifest = {
   description?: string; parameterSchema?: unknown; requiredAdapterKey?: string | null;
   moduleId: string; version: string; executionProfile: string;
@@ -31,7 +31,8 @@ export function setupManifest(module: LogicModuleResponse): SetupManifest | null
         Number.isInteger(r.minimumCount) && r.minimumCount >= 0 &&
         Number.isInteger(r.maximumCount) && r.maximumCount >= r.minimumCount) ||
       !value.dataRequirements.every(r => typeof r.id === 'string' &&
-        typeof r.assetRole === 'string' && typeof r.quantity === 'string')) return null;
+        typeof r.assetRole === 'string' && typeof r.quantity === 'string' &&
+        (r.alias == null || typeof r.alias === 'string'))) return null;
     return value;
   } catch { return null; }
 }
