@@ -5,21 +5,31 @@
     "displayName": "Provider Simulator",
     "externalSources": []
   },
-  "reads": {
-    "resourceKind": "simulator.well",
-    "currentQuantities": [
-      "CasingPressure",
-      "CurrentSPM",
-      "PumpFillage",
-      "TargetPumpFillage",
-      "TubingPressure"
-    ],
-    "structuredCurrentReads": [],
-    "historyQuantities": [],
-    "wellTestQuantities": [],
-    "servesDailyQuantities": false,
-    "servesSetpoints": false,
-    "servesAlarmCounts": false,
-    "servesNamedPoints": false
-  }
+  "assetTypes": [
+    {
+      "resourceKind": "simulator.well",
+      "noun": {
+        "singular": "well",
+        "plural": "wells"
+      },
+      "classification": null,
+      "reads": {
+        "currentQuantities": [
+          "CasingPressure",
+          "CurrentSPM",
+          "PumpFillage",
+          "TargetPumpFillage",
+          "TubingPressure"
+        ],
+        "structuredCurrentReads": [],
+        "historyQuantities": [],
+        "wellTestQuantities": [],
+        "servesDailyQuantities": false,
+        "servesSetpoints": false,
+        "servesAlarmCounts": false,
+        "servesNamedPoints": false,
+        "applicability": []
+      }
+    }
+  ]
 }
