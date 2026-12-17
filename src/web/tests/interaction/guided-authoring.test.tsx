@@ -265,7 +265,7 @@ it('says why Save is unavailable while a rule is incomplete', async () => {
   await atHash('#authoring/draft:d5', async () => {
     render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
     fireEvent.click(await screen.findByText('Rules'));
-    fireEvent.change(await screen.findByLabelText('When'), { target: { value: 'true' } });
+    fireEvent.change(await screen.findByLabelText(/^When/), { target: { value: 'true' } });
     expect(await screen.findByText('To save, fix what is marked in rules.')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByRole('button', { name: /^Rules/ }).textContent).toContain('Needs attention');
@@ -293,7 +293,7 @@ it('asks before leaving with unsaved edits and not once they are saved', async (
     render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
     fireEvent.click(await screen.findByText('Rules'));
     expect(reloadPrompted()).toBe(false);
-    fireEvent.change(await screen.findByLabelText('When'), { target: { value: 'true' } });
+    fireEvent.change(await screen.findByLabelText(/^When/), { target: { value: 'true' } });
     expect(reloadPrompted()).toBe(true);
   });
   cleanup();
@@ -368,7 +368,7 @@ it('lays out an unfinished rule as condition, what it does, then wording', async
   await atHash('#authoring/draft:d8', async () => {
     render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
     fireEvent.click(await screen.findByText('Rules'));
-    const when = await screen.findByLabelText('When');
+    const when = await screen.findByLabelText(/^When/);
     const action = screen.getByText('What it does');
     const wording = screen.getByText('Wording and codes');
     const follows = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -482,6 +482,65 @@ it('lets the author rename an open draft, flags a collision with another of thei
     expect(await screen.findByText(/already have a module called Taken name/)).toBeTruthy();
     fireEvent.change(name, { target: { value: 'Rename me' } });
     expect(screen.queryByText(/already have a module called/)).toBeNull();
+  });
+});
+
+it('does not call the inherited name of a new version taken, but still flags another module\'s name', async () => {
+  vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listLogicModules).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listGuidedModuleDrafts).mockResolvedValue({
+    data: [
+      { id: 'd20', revision: 1, manifestJson: JSON.stringify({ moduleId: 'authoring.d20', version: '1.0.0', displayName: 'Pump check' }) },
+      { id: 'd21', revision: 1, manifestJson: JSON.stringify({ moduleId: 'authoring.d20', version: '1.0.1', displayName: 'Pump check' }) },
+      { id: 'd22', revision: 1, manifestJson: JSON.stringify({ moduleId: 'authoring.d22', version: '1.0.0', displayName: 'Other module' }) },
+    ],
+  } as never);
+  vi.mocked(getGuidedModuleDraft).mockResolvedValue({
+    data: {
+      id: 'd21',
+      revision: 1,
+      manifestJson: JSON.stringify({ moduleId: 'authoring.d20', version: '1.0.1', displayName: 'Pump check' }),
+      rulesJson: serializeRules(emptyRules),
+    },
+  } as never);
+  await atHash('#authoring/draft:d21', async () => {
+    render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
+    const name = await screen.findByLabelText('Module name');
+    expect((name as HTMLInputElement).value).toBe('Pump check');
+    expect(screen.queryByText(/already have a module called/)).toBeNull();
+    fireEvent.change(name, { target: { value: 'Other module' } });
+    expect(await screen.findByText(/already have a module called Other module/)).toBeTruthy();
+  });
+});
+
+it('marks an empty When as required with a message, and clears both once a condition is typed', async () => {
+  vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listLogicModules).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listGuidedModuleDrafts).mockResolvedValue({ data: [] } as never);
+  vi.mocked(getGuidedModuleDraft).mockResolvedValue({
+    data: {
+      id: 'd30',
+      revision: 1,
+      manifestJson: JSON.stringify({ moduleId: 'authoring.d30', version: '1.0.0', displayName: 'When check' }),
+      rulesJson: serializeRules({
+        ...emptyRules,
+        rules: [
+          { id: 'r1', when: '', reason: 'x', outcomeCode: 'A' },
+          { id: 'r2', when: 'true', reason: 'x', outcomeCode: 'B' },
+        ],
+      }),
+    },
+  } as never);
+  await atHash('#authoring/draft:d30', async () => {
+    render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
+    fireEvent.click(await screen.findByText('Rules'));
+    const [empty, filled] = await screen.findAllByLabelText(/^When/);
+    expect(filled.closest('.ui-field')?.querySelector('.ui-field-mark-required')).toBeNull();
+    expect(empty.closest('.ui-field')?.querySelector('.ui-field-mark-required')).not.toBeNull();
+    expect(screen.getAllByText('Enter a condition.')).toHaveLength(1);
+    fireEvent.change(empty, { target: { value: 'true' } });
+    expect(screen.queryByText('Enter a condition.')).toBeNull();
+    expect(document.querySelector('.authoring-expression .ui-field-mark-required')).toBeNull();
   });
 });
 

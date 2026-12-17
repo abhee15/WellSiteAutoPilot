@@ -104,6 +104,7 @@ function ExpressionField({
   state = noState,
   expect,
   error,
+  required,
   onChange,
 }: {
   label: string;
@@ -112,6 +113,7 @@ function ExpressionField({
   state?: StateKinds;
   expect: ExpressionKind;
   error?: string;
+  required?: boolean;
   onChange: (next: string) => void;
 }) {
   const insert = (word: string) => onChange(value + (value === '' || value.endsWith(' ') ? '' : ' ') + word);
@@ -129,6 +131,7 @@ function ExpressionField({
         label={label}
         value={value}
         maxLength={512}
+        required={required}
         error={problem ?? error}
         helper={checked && 'kind' in checked && !problem ? t(kindKey[checked.kind]) : undefined}
         onChange={(event) => onChange(event.target.value)}
@@ -731,6 +734,9 @@ export function RulesEditor({
                   names={names}
                   state={state}
                   expect="boolean"
+                  // A rule saves only with a condition, so an empty one is marked like the other required fields.
+                  required={item.when.trim() === ''}
+                  error={item.when.trim() === '' ? t('flow.whenRequired') : undefined}
                   onChange={(next) => onChange(updateRule(rules, index, { when: next }))}
                 />
                 <Section title={t('flow.ruleAction')} hint={t('flow.ruleActionHint')}>
