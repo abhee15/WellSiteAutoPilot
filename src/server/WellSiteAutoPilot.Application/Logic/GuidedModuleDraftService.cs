@@ -212,12 +212,17 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
         return Rules.RulesDiagnostics.Analyze(rulesJson, inputs);
     }
 
-    /// <summary>Runs the draft's rules against values the author types. Nothing is read from a well and nothing is saved.</summary>
+    /// <summary>
+    /// Runs the draft's rules against values the author types. Nothing is read from a well and nothing is saved.
+    /// <paramref name="previousState"/> is what the last completed run left, by state name, as a saved scenario gives it;
+    /// without it the run is the first of its day. The result carries the state this run leaves.
+    /// </summary>
     public async Task<Rules.RulesRunResult> PreviewRulesAsync(Guid id, int expectedRevision,
         IReadOnlyDictionary<string, decimal> values, IReadOnlyDictionary<string, decimal> settings,
         AccessSubject subject, IReadOnlyDictionary<string, string>? textValues = null,
         IReadOnlyDictionary<string, string>? textSettings = null, IReadOnlyCollection<string>? emptyHistory = null,
-                DateTimeOffset? evaluationTimeUtc = null, CancellationToken cancellationToken = default)
+        DateTimeOffset? evaluationTimeUtc = null, IReadOnlyDictionary<string, string>? previousState = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(values);
         ArgumentNullException.ThrowIfNull(settings);
@@ -228,11 +233,12 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
                 "This draft has no rules to try.");
         try
         {
-            return Rules.RulesEngine.Run(Rules.RulesDefinition.Parse(json),
+            var definition = Rules.RulesDefinition.Parse(json);
+            return Rules.RulesEngine.Run(definition,
                 Rules.GuidedRulesCases.InputValues(draft.Content.Manifest.DataRequirements.Where(input => emptyHistory?.Contains(input.Name) != true)
                     .Select(Rules.RulesInput.From).ToArray(), values, textValues),
                 Rules.GuidedRulesCases.SettingValues(settings, textSettings),
-                Rules.GuidedRulesCases.ScenarioContext with
+                Rules.GuidedRulesCases.ContextOf(definition, previousState) with
                 {
                     EvaluationTimeUtc = evaluationTimeUtc ?? Rules.GuidedRulesCases.ScenarioContext.EvaluationTimeUtc,
                     EmptyHistoryInputs = emptyHistory is { Count: > 0 } ? emptyHistory : null

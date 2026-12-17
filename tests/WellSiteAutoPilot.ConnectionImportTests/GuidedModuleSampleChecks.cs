@@ -88,7 +88,7 @@ internal static class GuidedModuleSampleChecks
                 throw new InvalidOperationException(id + ": a started draft must hold the sample content.");
             foreach (var (item, scenario) in saved.Zip(cases))
             {
-                // The rules preview starts every run fresh, so a scenario that needs a previous run is proven above.
+                // A scenario that needs a previous run is proven above and through the preview in GuidedRulesPreviewStateChecks.
                 if (scenario.PreviousState is not null) continue;
                 var preview = await service.PreviewRulesAsync(stored.Id, stored.Revision, scenario.Values, scenario.Settings, subject,
                     textSettings: scenario.TextSettings);
@@ -288,7 +288,7 @@ internal static class GuidedModuleSampleChecks
         manifest = LogicModuleManifestReader.ReadDraftAsync(source).GetAwaiter().GetResult();
     }
 
-    private sealed class MemoryDrafts : IGuidedModuleDraftRepository
+    internal sealed class MemoryDrafts : IGuidedModuleDraftRepository
     {
         private readonly Dictionary<Guid, GuidedModuleDraft> items = [];
 

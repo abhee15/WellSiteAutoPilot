@@ -8,6 +8,7 @@ ConnectionOperationAvailabilityChecks.Run();
 await AssetOperationChecks.RunAsync();
 await AdapterCatalogueChecks.RunAsync();
 await GuidedModuleSampleChecks.RunAsync();
+await GuidedRulesPreviewStateChecks.RunAsync();
 SourceChangeChecks.Verify();
 ConnectionMonitorChecks.Verify();
 ConnectionCommandCatalogServiceChecks.Verify();

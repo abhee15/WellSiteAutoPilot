@@ -137,9 +137,14 @@ public sealed record GuidedRuleValue(string Name, decimal Value);
 /// <summary>A named choice: the value of an enum input or an enum setting typed in to try a module's rules.</summary>
 public sealed record GuidedRuleText(string Name, string Value);
 
+/// <summary>
+/// Values typed in to try a module's rules. <paramref name="PreviousState"/> is what the last completed run left, by state
+/// name, in the same form a saved scenario keeps it (<see cref="GuidedRulesCaseRequest.PreviousState"/>), so previous() and
+/// hasPrevious() can be tried; left out, the run is the first of its day.
+/// </summary>
 public sealed record PreviewGuidedRulesRequest(int ExpectedRevision, IReadOnlyList<GuidedRuleValue> Values,
     IReadOnlyList<GuidedRuleValue>? Settings = null, IReadOnlyList<GuidedRuleText>? TextValues = null,
-    IReadOnlyList<GuidedRuleText>? TextSettings = null);
+    IReadOnlyList<GuidedRuleText>? TextSettings = null, IReadOnlyDictionary<string, string>? PreviousState = null);
 
 public sealed record GuidedRulesProposalResponse(string Setpoint, decimal RequestedValue, decimal SuggestedValue,
     string? Unit, bool Limited, string Reason,
@@ -151,11 +156,14 @@ public sealed record GuidedRulesTraceResponse(string Kind, string Id, string Det
 /// <paramref name="Reason"/> and <paramref name="ReasonCode"/> are the engine's rendered reason for this outcome,
 /// whether or not it carries a setpoint <paramref name="Proposal"/>: a report-only rule, a held group and an
 /// audit failure all have one, same as a rule that proposes a setpoint (whose own copy on Proposal is identical).
+/// <paramref name="State"/> is the state this run leaves for the next one, by state name, in the form a saved scenario's
+/// ExpectedState asserts it; it includes the day each once-per rule last decided.
 /// </summary>
 public sealed record GuidedRulesPreviewResponse(int Revision, string OutcomeCode, string? RuleId, string? Title,
     GuidedRulesProposalResponse? Proposal, IReadOnlyList<GuidedRuleValue> Calculations,
     IReadOnlyList<GuidedRulesTraceResponse> Trace, string? Reason = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReasonCode = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReasonCode = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? State = null);
 
 /// <summary>
 /// A saved scenario. PreviousState is what the last run left, by state name; ExpectedGroupStatus (proposed, held or NONE),
