@@ -79,6 +79,7 @@
   display: grid;
   gap: var(--space-16);
   padding: var(--space-16);
+  container-type: inline-size;
 }
 
 .authoring-workbench-header {
@@ -97,11 +98,19 @@
   color: var(--color-text-muted);
 }
 
+/* The outline sits beside the selected part once the workbench is wider than a phone; on a phone it stacks above,
+   so the editor keeps the full width and the page never scrolls sideways. */
 .authoring-workbench-body {
   display: grid;
-  grid-template-columns: var(--layout-column-min) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-16);
   align-items: start;
+}
+
+@container (width > 40em) {
+  .authoring-workbench-body {
+    grid-template-columns: var(--layout-column-min) minmax(0, 1fr);
+  }
 }
 
 .authoring-code-pane {
