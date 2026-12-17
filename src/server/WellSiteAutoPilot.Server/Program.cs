@@ -214,6 +214,7 @@ builder.Services.AddScoped<ManualShadowRequestService>();
 builder.Services.AddScoped<LogicModuleCatalogService>();
 builder.Services.AddScoped<LogicModulePackageService>();
 builder.Services.AddScoped<GuidedProviderCatalogue>();
+builder.Services.AddSingleton<AdapterReadRuleCache>().AddScoped<IAdapterReadRuleSource, GatewayAdapterReadRuleSource>();
 builder.Services.AddScoped<GuidedModuleDraftService>();
 builder.Services.AddScoped<ModuleProjectTransferService>();
 builder.Services.AddScoped<GuidedLivePreviewService>();

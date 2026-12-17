@@ -165,7 +165,12 @@ public sealed record StructuredCurrentRead(string Quantity, string RequiredCapab
 /// <summary>The classes of an asset type for which a reading, named by its capability and quantity, exists.</summary>
 public sealed record AdapterReadApplicability(string CapabilityId, string Quantity, IReadOnlySet<string> Classes);
 
-/// <summary>The adapters that can serve direct current reads for saved connections.</summary>
+/// <summary>
+/// The reading vocabulary every adapter shares: the registry capabilities, the shipped adapters' keys and resource kinds, and the
+/// quantity names they publish. Which reads an adapter serves is not listed here: each adapter's own descriptor implies its rules
+/// (<see cref="AdapterReadRule.ForAssetTypes"/>), and the Server reads them from the Gateway (<see cref="AdapterReadRuleSet"/>), so
+/// an installed adapter is read from without a change to the Server or the worker.
+/// </summary>
 public static class AdapterReadRules
 {
     public const string StructuredCurrentCapability = "structured.current";
@@ -237,26 +242,4 @@ public static class AdapterReadRules
         "CasingPressure", "TubingPressure", "TubingHeadTemperature", "FlowLinePressure", "PumpFillage", "AveragePumpFillage",
         "CurrentSPM", "MotorAmps", "MotorVolts", "RodLoad", "DailyMaximumLoad", "DailyMinimumLoad"
     };
-
-    private static readonly AdapterReadRule[] Rules =
-    [
-        new(ForeSiteKey, "foresite.well", ForeSiteSurveillanceCatalogue.Quantities,
-            [new StructuredCurrentRead(ForeSiteSurfaceCard.Quantity, StructuredCurrentCapability, ForeSiteSurfaceCard.SchemaId)],
-            ServesDailyQuantities: true, HistoryQuantities: ForeSiteSurveillanceCatalogue.Quantities,
-            WellTestQuantities: new HashSet<string>(ForeSiteLatestWellTestContract.QuantityFields, StringComparer.Ordinal),
-            ServesSetpoints: true,
-            ServesAlarmCounts: true,
-            AlarmQuantities: new HashSet<string>([ForeSiteAlarmContract.CountQuantity], StringComparer.Ordinal),
-            Classification: ForeSiteWellTypes.Classification,
-            Applicability: ForeSiteWellTypes.SurveillanceApplicability,
-            QuantityNames: [new(EngineeringDailyCapability, ForeSiteDailyAverageContract.QuantityPattern),
-                new(EngineeringAlarmCapability, ForeSiteAlarmContract.TypeCountPattern)]),
-        new(CygNetKey, CygNetResourceKind, CygNetQuantities, HistoryQuantities: CygNetQuantities,
-            ServesSetpoints: true,
-            QuantityNames: [new(EngineeringCurrentCapability, PointNamePattern), new(EngineeringHistoryCapability, PointNamePattern)]),
-        new(SimulatorKey, SimulatorResourceKind, SimulatorQuantities)
-    ];
-
-    public static AdapterReadRule? Find(string? adapterKey) =>
-        Rules.FirstOrDefault(rule => string.Equals(rule.AdapterKey, adapterKey, StringComparison.OrdinalIgnoreCase));
 }

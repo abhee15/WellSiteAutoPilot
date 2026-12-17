@@ -6,6 +6,7 @@ using Npgsql;
 using WellSiteAutoPilot.Application.Executions;
 using WellSiteAutoPilot.Persistence;
 using WellSiteAutoPilot.Persistence.Executions;
+using WellSiteAutoPilot.Tests.Shared;
 
 // Test executable only: preserve the V1 outbox -> worker -> gateway journey
 // without publishing an HTTP route that trusts client-authored mappings.
@@ -58,7 +59,7 @@ internal static class LegacyShadowFixture
         // result reads after grant cutover. Only test code supplies the mapping.
         var assetId = await db.Assets.AsNoTracking().Where(asset => asset.IsActive)
             .OrderBy(asset => asset.Id).Select(asset => asset.Id).FirstAsync();
-        var execution = await new ExecutionService(new ExecutionRepository(db), TimeProvider.System)
+        var execution = await new ExecutionService(new ExecutionRepository(db, readRules: FixedReadRuleSource.Shipped), TimeProvider.System)
             .RequestShadowAsync(new ShadowExecutionCommand(Guid.NewGuid(), "weatherford.sample-shadow-read", "1.0.0",
                 Guid.NewGuid(), assetId, "WELL-101", "PumpFillage"), "ci-shadow-e2e");
         Console.WriteLine(JsonSerializer.Serialize(new { executionId = execution.Id }));

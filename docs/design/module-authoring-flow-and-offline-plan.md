@@ -21,7 +21,7 @@ their adapters, so a new provider needs no change outside its adapter.
 | --- | --- | --- |
 | Draft privacy | Owner-only drafts, revision checks, reviewers see submissions only (`GuidedModuleDraftRepository`, `GuidedModuleReviewLifecycleChecks`) | None |
 | Provider choice | Adapters listed from descriptors; a draft pins `RequiredAdapterKey` (`GuidedProviderCatalogue`) | None |
-| Provider facts | Read operations come from the descriptor (`AdapterReadRule.FromDescriptor`) | ForeSite catalogue and well types in shared authoring code; static `AdapterReadRules` table used by persistence, connection mapping and the worker; ForeSite alarm-count parsing in shared contracts; one resource kind per adapter |
+| Provider facts | Read operations come from the descriptor (`AdapterReadRule.FromDescriptor`) | ForeSite catalogue and well types in shared authoring code; static `AdapterReadRules` table used by persistence, connection mapping and the worker (retired by `chore/retire-adapter-read-table`); ForeSite alarm-count parsing in shared contracts; one resource kind per adapter |
 | Results per run | Code modules return lists (`LogicModuleExecutionResult`); the materializer makes one recommendation per control intent | Rules v1 makes one decision per run |
 | Rules contract | C# model is the source; schema, language catalogue and web model are generated (`modules/authoring/schemas`) | No v2 yet |
 | Offline kit | Python and .NET starters, fixtures and tests (`modules/authoring`) | No adapter in the contract, no download/import, no rules support |
@@ -67,7 +67,14 @@ These run on the first branches of each lane and their results are written back 
    and a second entry point.
 4. Build the offline kit samples against generated adapter stubs for ForeSite, CygNet and the test adapter.
 5. List every call of `AdapterReadRules.Find` and every place that compares an adapter key, with the descriptor field that
-   replaces it.
+   replaces it. Result (`chore/retire-adapter-read-table`): persistence pinning, configure-time source checks and the test
+   projects called `Find`; the .NET worker compared the `foresite` key for structured cards and re-checked scalar quantities
+   against the table. The Server now reads each adapter's rules from the Gateway's descriptions (`IAdapterReadRuleSource`,
+   cached 60 seconds, a failed read retried after 5 seconds) and picks a rule by the binding's resource kind, so an adapter with
+   several asset types pins per type. The worker trusts the Server's pin and the Gateway checks the quantity again at read time.
+   `AdapterReadRules` keeps only shared vocabulary. When the Gateway cannot be read, a dispatch that reads an imported asset or a
+   direct-source revision fails with the Gateway's reason; other inputs stay unpinned, which the worker already refuses. Left for the guidance branch: `GuidedLivePreviewService` still compares
+   the ForeSite key for its applicability read.
 6. Spike the Flow drawing: React Flow with dagre against our own SVG, measured on a 12-step, 3-decision draft at 1440, 1024 and
    768 CSS px, with keyboard navigation.
 
@@ -153,6 +160,8 @@ Nothing here is new; it names the rules this work must not drift from.
 - The C# rules model, the schema, the language catalogue and the web model stay in step (extends today's checks to v2).
 - The test adapter runs authoring, preview, package build, download and worker execution with no product code naming it.
 - New test projects are registered in `tools/ci/test-inventory.json`.
+- Read rules derived from every shipped adapter description cover ForeSite, CygNet and the simulator, give one rule per asset
+  type, drop an adapter key claimed twice, and fail closed when the Gateway cannot be read (`AdapterReadRuleSetChecks`).
 
 ## Out of scope
 

@@ -22,6 +22,7 @@ using WellSiteAutoPilot.Persistence.Control;
 using WellSiteAutoPilot.Persistence.Executions;
 using WellSiteAutoPilot.Persistence.Logic;
 using WellSiteAutoPilot.Persistence.Recommendations;
+using WellSiteAutoPilot.Tests.Shared;
 
 // Execution modes: a Configured Logic revision carries one immutable mode that is copied onto every Execution it
 // produces. The platform accepts the modes it can govern (Shadow, Recommendation, Autonomous) and every layer must agree
@@ -43,8 +44,8 @@ await using var db = new WellSiteAutoPilotDbContext(dbOptions);
 var clock = new FixedTimeProvider(new DateTimeOffset(2026, 10, 8, 6, 0, 0, TimeSpan.Zero));
 
 var assetRepository = new AssetRepository(db);
-var configuredLogicRepository = new ConfiguredLogicRepository(db);
-var executionRepository = new ExecutionRepository(db);
+var configuredLogicRepository = new ConfiguredLogicRepository(db, readRules: FixedReadRuleSource.Shipped);
+var executionRepository = new ExecutionRepository(db, readRules: FixedReadRuleSource.Shipped);
 var moduleRepository = new LogicModuleCatalogRepository(db);
 var recommendationRepository = new RecommendationRepository(db);
 

@@ -26,6 +26,7 @@ using WellSiteAutoPilot.Persistence.Executions;
 using WellSiteAutoPilot.Persistence.Logic;
 using WellSiteAutoPilot.Persistence.Scheduling;
 using WellSiteAutoPilot.Persistence.Security;
+using WellSiteAutoPilot.Tests.Shared;
 
 var connectionString = Environment.GetEnvironmentVariable("WSA_DATABASE_CONNECTION_STRING");
 if (string.IsNullOrWhiteSpace(connectionString))
@@ -44,10 +45,10 @@ var clock = TimeProvider.System;
 var assetService = new AssetService(new AssetRepository(dbContext), clock);
 var moduleRepository = new LogicModuleCatalogRepository(dbContext);
 var moduleCatalog = new LogicModuleCatalogService(moduleRepository, clock);
-var configuredLogicRepository = new ConfiguredLogicRepository(dbContext);
+var configuredLogicRepository = new ConfiguredLogicRepository(dbContext, readRules: FixedReadRuleSource.Shipped);
 var configuredLogicService = new ConfiguredLogicService(
     configuredLogicRepository, new AssetRepository(dbContext), moduleRepository, clock);
-var executionRepository = new ExecutionRepository(dbContext);
+var executionRepository = new ExecutionRepository(dbContext, readRules: FixedReadRuleSource.Shipped);
 var executionService = new ExecutionService(executionRepository, clock);
 // Mirrors real DI wiring (Program.cs): ScheduledReadAuthorityOptions.Mode defaults to Gateway, and no setting
 // override exists for this logic, so this is exactly "nothing configured" for read authority.

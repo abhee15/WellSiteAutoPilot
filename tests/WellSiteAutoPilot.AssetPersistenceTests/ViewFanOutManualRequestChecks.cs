@@ -9,6 +9,7 @@ using WellSiteAutoPilot.Persistence.ConfiguredLogic;
 using WellSiteAutoPilot.Persistence.Executions;
 using WellSiteAutoPilot.Persistence.Logic;
 using WellSiteAutoPilot.Persistence.Security;
+using WellSiteAutoPilot.Tests.Shared;
 
 // A manual "Run now" on a one-well module bound to a View starts one execution per current member, against real
 // PostgreSQL: per-well receipts with stable ids, one outbox message and audit event per well, idempotent replay,
@@ -48,7 +49,7 @@ internal static class ViewFanOutManualRequestChecks
 
             // Activating a newer revision refuses new runs of the old one, but a click already persisted keeps
             // returning its original receipts.
-            var current = (await new ConfiguredLogicRepository(db).GetAuthorizedAsync(subject, configurationId))!.Revisions.Single(item => item.Id == revisionId);
+            var current = (await new ConfiguredLogicRepository(db, readRules: FixedReadRuleSource.Shipped).GetAuthorizedAsync(subject, configurationId))!.Revisions.Single(item => item.Id == revisionId);
             var next = await service.CreateRevisionAuthorizedAsync(configurationId, new CreateConfiguredLogicRevisionCommand(
                 current.ModuleManifestJson, "{\"next\":true}", [], current.DataBindings.Select(binding => new ConfiguredLogicDataBindingCommand(
                     binding.RequirementId, binding.AssetId, binding.ProviderId, binding.ProviderAssetExternalId, binding.ProviderMappingJson)).ToArray(),
@@ -70,9 +71,9 @@ internal static class ViewFanOutManualRequestChecks
         async Task<IReadOnlyList<ManualShadowRequestReceipt>> RequestAsync(Guid targetRevision, Guid requestId)
         {
             await using var requestDb = new WellSiteAutoPilotDbContext(options);
-            var configurations = new ConfiguredLogicService(new ConfiguredLogicRepository(requestDb), new AssetRepository(requestDb),
+            var configurations = new ConfiguredLogicService(new ConfiguredLogicRepository(requestDb, readRules: FixedReadRuleSource.Shipped), new AssetRepository(requestDb),
                 new LogicModuleCatalogRepository(requestDb), TimeProvider.System);
-            return await new ManualShadowRequestService(new ExecutionRepository(requestDb), configurations, TimeProvider.System)
+            return await new ManualShadowRequestService(new ExecutionRepository(requestDb, readRules: FixedReadRuleSource.Shipped), configurations, TimeProvider.System)
                 .RequestAuthorizedAsync(configurationId, targetRevision, requestId, subject, actor);
         }
     }

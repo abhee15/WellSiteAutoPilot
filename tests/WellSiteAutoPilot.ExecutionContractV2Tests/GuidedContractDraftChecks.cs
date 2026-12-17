@@ -4,6 +4,7 @@ using WellSiteAutoPilot.Application.Logic;
 using WellSiteAutoPilot.Domain.Logic;
 using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
+using WellSiteAutoPilot.Tests.Shared;
 
 namespace WellSiteAutoPilot.ExecutionContractV2Tests;
 
@@ -118,8 +119,8 @@ internal static class GuidedContractDraftChecks
         await RejectAsync(() => draft.PrepareRulesSubmissionAsync(1, []), "GUIDED_RULES_MISSING");
 
         // A V2 scalar declaration is recognised for authoring-time checks only; assignment rules stay strict until the worker runs it.
-        var foresite = AdapterReadRules.Find("foresite")!;
-        var cygnet = AdapterReadRules.Find("cygnet")!;
+        var foresite = ShippedReadRules.Find("foresite")!;
+        var cygnet = ShippedReadRules.Find("cygnet")!;
         Assert(foresite.AllowsScalarCurrentDeclaration("PumpFillage", "engineering.current", "number") &&
             cygnet.AllowsScalarCurrentDeclaration("CasingPressure", "engineering.current", "number"),
             "A registered scalar current quantity was not recognised for authoring.");
@@ -139,7 +140,7 @@ internal static class GuidedContractDraftChecks
             new("input-1", "well", quantity, access, null, null, false,
                 new("authoring.input-1.test/v1", Json("{\"type\":\"" + type + "\"}")), capability);
         string? Reason(LogicDataRequirement input, string adapter = "foresite") =>
-            GuidedInputSupport.UnsupportedReason(null, adapter, AdapterReadRules.Find(adapter), AdapterReadRules.Find(adapter)!.ResourceKind, input);
+            GuidedInputSupport.UnsupportedReason(null, adapter, ShippedReadRules.Find(adapter), ShippedReadRules.Find(adapter)!.ResourceKind, input);
         Assert(Reason(Input("PumpFillage")) is null, "A registered scalar input was reported unsupported.");
         Assert(Reason(Input("Quantity1")) == GuidedInputSupport.QuantityUnregistered, "An unregistered quantity was not named.");
         Assert(Reason(Input("PumpFillage", "Daily")) == GuidedInputSupport.AccessUnsupported, "A non-current access mode was not named.");
@@ -156,7 +157,7 @@ internal static class GuidedContractDraftChecks
         Assert(Reason(cards with { ValueSchema = new("authoring.cards/v1", cards.ValueSchema!.Schema) }) == GuidedInputSupport.QuantityUnregistered,
             "A structured input with a schema id the provider does not register was accepted.");
         Assert(Reason(cards, "cygnet") == GuidedInputSupport.QuantityUnregistered, "Cards were accepted on a connection that does not serve them.");
-        Assert(GuidedInputSupport.UnsupportedReason("cygnet", "foresite", AdapterReadRules.Find("foresite"), AdapterReadRules.Find("foresite")!.ResourceKind, Input("PumpFillage")) == GuidedInputSupport.AdapterMismatch,
+        Assert(GuidedInputSupport.UnsupportedReason("cygnet", "foresite", ShippedReadRules.Find("foresite"), ShippedReadRules.Find("foresite")!.ResourceKind, Input("PumpFillage")) == GuidedInputSupport.AdapterMismatch,
             "A module pinned to another adapter was not named.");
 
         // ForeSite only ever reports PumpFillage for a rod-lift (RRL) well; an ESP asset must be flagged before run time

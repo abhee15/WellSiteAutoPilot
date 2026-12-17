@@ -8,6 +8,7 @@ using WellSiteAutoPilot.Persistence;
 using WellSiteAutoPilot.Persistence.Assets;
 using WellSiteAutoPilot.Persistence.ConfiguredLogic;
 using WellSiteAutoPilot.Persistence.Logic;
+using WellSiteAutoPilot.Tests.Shared;
 
 internal static class EditableDraftChecks
 {
@@ -24,7 +25,7 @@ internal static class EditableDraftChecks
         await service.ActivateRevisionAuthorizedAsync(definition.Id, active.Id, "none", subject, actor);
         var createdDraft = await service.CreateRevisionAuthorizedAsync(definition.Id, command, subject, actor);
         // PostgreSQL persists timestamps at microsecond precision; compare the saved identity.
-        var draft = (await new ConfiguredLogicRepository(setup).GetAsync(definition.Id))!.Revisions.Single(item => item.Id == createdDraft.Id);
+        var draft = (await new ConfiguredLogicRepository(setup, readRules: FixedReadRuleSource.Shipped).GetAsync(definition.Id))!.Revisions.Single(item => item.Id == createdDraft.Id);
         var schedule = new ConfiguredLogicScheduleCommand(true, 300, DateTimeOffset.UtcNow, "UTC");
         var edit = command with { ParametersJson = "{\"nested\":{\"values\":[1,2,3]}}", Schedule = schedule,
             AssetBindings = [new("target", asset, "{\"override\":true}")] };
@@ -36,14 +37,14 @@ internal static class EditableDraftChecks
         await Refused(() => service.UpdateDraftAuthorizedAsync(definition.Id, draft.Id,
             edit with { AssetBindings = [new("target", outsideAsset, "{}")] }, 1, subject, actor), FailureKind.Authorization);
         // A validator which read version 0 must not lock a subsequently edited version.
-        await Refused(() => new ConfiguredLogicRepository(setup).SetRevisionValidatedAuthorizedAsync(draft, subject, actor), FailureKind.Conflict);
+        await Refused(() => new ConfiguredLogicRepository(setup, readRules: FixedReadRuleSource.Shipped).SetRevisionValidatedAuthorizedAsync(draft, subject, actor), FailureKind.Conflict);
         var failingOptions = new DbContextOptionsBuilder<WellSiteAutoPilotDbContext>(options).AddInterceptors(new FailSave()).Options;
         await using (var failing = new WellSiteAutoPilotDbContext(failingOptions))
         {
             try { await Service(failing).UpdateDraftAuthorizedAsync(definition.Id, draft.Id, command, 1, subject, actor); }
             catch (InvalidOperationException e) when (e.Message == "edit-rollback-probe") { }
         }
-        var persisted = (await new ConfiguredLogicRepository(setup).GetAsync(definition.Id))!;
+        var persisted = (await new ConfiguredLogicRepository(setup, readRules: FixedReadRuleSource.Shipped).GetAsync(definition.Id))!;
         var saved = persisted.Revisions.Single(item => item.Id == draft.Id);
         if (persisted.ActiveRevisionId != active.Id || saved.DraftVersion != 1 || saved.Schedule?.CadenceSeconds != 300 ||
             saved.AssetBindings.Single().ParameterOverridesJson != updated.AssetBindings.Single().ParameterOverridesJson ||
@@ -52,9 +53,9 @@ internal static class EditableDraftChecks
         // Removing an unauthorized old target cannot turn a foreign draft into an owned one.
         var foreignRevision = draft with { Id = Guid.NewGuid(), ConfiguredLogicId = Guid.NewGuid(), RevisionNumber = 1,
             AssetBindings = [new("target", outsideAsset, "{}")] };
-        await new ConfiguredLogicRepository(setup).AddAsync(new(foreignRevision.ConfiguredLogicId, "Foreign draft",
+        await new ConfiguredLogicRepository(setup, readRules: FixedReadRuleSource.Shipped).AddAsync(new(foreignRevision.ConfiguredLogicId, "Foreign draft",
             null, foreignRevision.CreatedAtUtc, [foreignRevision]), actor);
-        await Refused(() => new ConfiguredLogicRepository(setup).UpdateDraftAuthorizedAsync(foreignRevision with
+        await Refused(() => new ConfiguredLogicRepository(setup, readRules: FixedReadRuleSource.Shipped).UpdateDraftAuthorizedAsync(foreignRevision with
         {
             DraftVersion = 1, AssetBindings = [new("target", asset, "{}")]
         }, 0, subject, actor), FailureKind.Authorization);
@@ -87,7 +88,7 @@ internal static class EditableDraftChecks
         await setup.ConfiguredLogicDefinitions.Where(item => item.Id == definition.Id).ExecuteDeleteAsync();
         Console.WriteLine("Editable drafts preserve identity and active state; stale editors/validators, scope loss and locked revisions are refused atomically.");
 
-        ConfiguredLogicService Service(WellSiteAutoPilotDbContext db) => new(new ConfiguredLogicRepository(db),
+        ConfiguredLogicService Service(WellSiteAutoPilotDbContext db) => new(new ConfiguredLogicRepository(db, readRules: FixedReadRuleSource.Shipped),
             new AssetRepository(db), new LogicModuleCatalogRepository(db), TimeProvider.System);
     }
 

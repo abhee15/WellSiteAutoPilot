@@ -1,5 +1,6 @@
 using WellSiteAutoPilot.Application.Logic;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
+using WellSiteAutoPilot.Tests.Shared;
 
 internal static class GuidedAuthoringGuidanceChecks
 {
@@ -16,7 +17,7 @@ internal static class GuidedAuthoringGuidanceChecks
         AssertEqual("RRL", GuidedInputSupport.AttributeText("""{"wellType":"RRL"}""", "wellType"));
 
         // AssetClass: an asset's class is the attribute its adapter's asset type is classified by, and nothing without one.
-        var foresite = AdapterReadRules.Find("foresite")!;
+        var foresite = ShippedReadRules.Find("foresite")!;
         AssertEqual("ESP", GuidedInputSupport.AssetClass(foresite, """{"wellType":"ESP","field":"North"}"""));
         AssertEqual(null, GuidedInputSupport.AssetClass(foresite with { Classification = null }, """{"wellType":"ESP"}"""));
         AssertEqual(null, GuidedInputSupport.AssetClass(null, """{"wellType":"ESP"}"""));

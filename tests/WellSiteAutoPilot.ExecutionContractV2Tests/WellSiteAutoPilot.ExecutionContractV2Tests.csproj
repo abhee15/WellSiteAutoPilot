@@ -16,4 +16,8 @@
     <!-- The offline kit's own manifest, as a code project's manifest. -->
     <None Include="../../modules/authoring/dotnet/manifest.json" Link="module-project/dotnet.manifest.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/integration/WellSiteAutoPilot.IntegrationGateway/WellSiteAutoPilot.IntegrationGateway.csproj" />
+    <Compile Include="../Shared/ShippedReadRules.cs" Link="Shared/ShippedReadRules.cs" />
+  </ItemGroup>
 </Project>

@@ -7,6 +7,7 @@ using WellSiteAutoPilot.Messaging.Contracts;
 using WellSiteAutoPilot.Messaging.Contracts.Execution;
 using WellSiteAutoPilot.Persistence;
 using WellSiteAutoPilot.Persistence.Executions;
+using WellSiteAutoPilot.Tests.Shared;
 
 // Freeze the persisted request-key mapping across versions and platforms.
 if (ManualShadowRequestService.DeriveExecutionId(
@@ -27,7 +28,7 @@ var options = new DbContextOptionsBuilder<WellSiteAutoPilotDbContext>()
     .Options;
 
 await using var dbContext = new WellSiteAutoPilotDbContext(options);
-var repository = new ExecutionRepository(dbContext);
+var repository = new ExecutionRepository(dbContext, readRules: FixedReadRuleSource.Shipped);
 var service = new ExecutionService(repository, TimeProvider.System);
 
 var command = new ShadowExecutionCommand(
@@ -240,7 +241,7 @@ if (v2Envelope is null ||
 await using (var duplicateContext = new WellSiteAutoPilotDbContext(options))
 {
     var duplicateService = new ExecutionService(
-        new ExecutionRepository(duplicateContext),
+        new ExecutionRepository(duplicateContext, readRules: FixedReadRuleSource.Shipped),
         TimeProvider.System);
 
     try
@@ -331,8 +332,8 @@ var racedExecution = await service.RequestShadowAsync(
 await using (var writerA = new WellSiteAutoPilotDbContext(options))
 await using (var writerB = new WellSiteAutoPilotDbContext(options))
 {
-    var repositoryA = new ExecutionRepository(writerA);
-    var repositoryB = new ExecutionRepository(writerB);
+    var repositoryA = new ExecutionRepository(writerA, readRules: FixedReadRuleSource.Shipped);
+    var repositoryB = new ExecutionRepository(writerB, readRules: FixedReadRuleSource.Shipped);
     var finish = repositoryA.ApplyCompletedAsync(
         Guid.NewGuid(), "ci-dual-worker-a", racedExecution.Id,
         startedAt, completedAt, "OUTCOME_SUCCESS", """{"result":"yes"}""");

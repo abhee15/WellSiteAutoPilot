@@ -11,6 +11,7 @@ using WellSiteAutoPilot.Domain.Executions;
 using WellSiteAutoPilot.Domain.Logic;
 using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.Persistence.Security;
+using WellSiteAutoPilot.Integration.Contracts.Providers;
 
 namespace WellSiteAutoPilot.Persistence.ConfiguredLogic;
 
@@ -66,14 +67,14 @@ public sealed partial class ConfiguredLogicRepository
     /// replayed from an existing execution never needs this (see <see cref="ResolveManualRequestCandidatesAsync"/>).
     /// </summary>
     internal async Task ValidateManualRequestDependenciesAsync(ConfiguredLogicDefinition definition, ConfiguredLogicRevision revision,
-        AccessSubject subject, IReadOnlyList<Guid> freshTargets, CancellationToken cancellationToken)
+        AccessSubject subject, IReadOnlyList<Guid> freshTargets, AdapterReadRuleSet rules, CancellationToken cancellationToken)
     {
         if (dbContext.Database.CurrentTransaction?.GetDbTransaction().IsolationLevel != IsolationLevel.Serializable)
             throw new InvalidOperationException("Manual request preparation requires a serializable transaction.");
         var time = clock ?? TimeProvider.System;
         await GrantWriteGuard.RequireAssetsAsync(dbContext, subject, WellSitePermissions.ExecutionsRequest,
             freshTargets, time, cancellationToken);
-        await HoldRevisionDependenciesAsync(revision, cancellationToken);
+        await HoldRevisionDependenciesAsync(revision, rules, cancellationToken);
         await GrantWriteGuard.RequireAssetsAsync(dbContext, subject, WellSitePermissions.ConfiguredLogicRead,
             definition.Revisions.SelectMany(DraftAssets).Distinct().Order().ToArray(), time, cancellationToken);
         await GrantWriteGuard.RequireAssetsAsync(dbContext, subject, WellSitePermissions.ExecutionsRequest,
@@ -95,7 +96,7 @@ public sealed partial class ConfiguredLogicRepository
         var expectedStatus = activate ? ConfiguredLogicRevisionStatus.Validated : ConfiguredLogicRevisionStatus.Draft;
         if (reviewed.Id == Guid.Empty || reviewed.ConfiguredLogicId == Guid.Empty ||
             !ExecutionModePolicy.IsSupported(reviewed.Mode) || reviewed.Status != expectedStatus) throw Conflict();
-        return WriteConfigurationAuthorizedAsync(subject, actor, async () =>
+        return WriteConfigurationAuthorizedAsync(subject, actor, reviewed, async rules =>
         {
             var definition = await LockConfigurationAsync(reviewed.ConfiguredLogicId, cancellationToken);
             var targets = definition.Revisions.SelectMany(DraftAssets).Distinct().Order().ToArray();
@@ -104,7 +105,7 @@ public sealed partial class ConfiguredLogicRepository
             if (current is null || RevisionSnapshot(current) != RevisionSnapshot(reviewed) ||
                 (activate && definition.ActiveRevisionId != expectedActiveRevisionId)) throw Conflict();
 
-            await HoldRevisionDependenciesAsync(current, cancellationToken);
+            await HoldRevisionDependenciesAsync(current, rules, cancellationToken);
             // Dependency locks can wait. Check proof freshness again after all
             // mutable prerequisites have been retained through the commit.
             await RequireConfigurationAssetsAsync(subject, targets, cancellationToken);
@@ -138,7 +139,7 @@ public sealed partial class ConfiguredLogicRepository
         }, cancellationToken);
     }
 
-    private async Task HoldRevisionDependenciesAsync(ConfiguredLogicRevision revision, CancellationToken cancellationToken)
+    private async Task HoldRevisionDependenciesAsync(ConfiguredLogicRevision revision, AdapterReadRuleSet rules, CancellationToken cancellationToken)
     {
         var modules = await dbContext.LogicModules.FromSqlInterpolated($"""
             SELECT m.* FROM logic.logic_modules AS m
@@ -157,7 +158,7 @@ public sealed partial class ConfiguredLogicRepository
                 !string.Equals(adapter, connections[0].AdapterKey, StringComparison.OrdinalIgnoreCase))) throw DependencyConflict();
         }
         else if (manifest.RequiredAdapterKey is not null)
-            await RequireDirectSourceSnapshotAsync(revision, cancellationToken);
+            await RequireDirectSourceSnapshotAsync(revision, rules, cancellationToken);
 
         if (manifest.ModuleId != revision.ModuleId || manifest.Version != revision.ModuleVersion) throw DependencyConflict();
 
