@@ -11,6 +11,7 @@ import {
   createGuidedModuleDraft,
   createGuidedModuleDraftVersion,
   discoverGuidedModuleQuantities,
+  editGuidedModuleDraft,
   getGuidedModuleDraft,
   getGuidedModuleSubmission,
   listGuidedModuleDrafts,
@@ -25,6 +26,7 @@ import {
   previewGuidedModuleSurfaceCards,
   requestGuidedModuleSubmissionChanges,
   submitGuidedModuleRules,
+  withdrawGuidedModuleSubmission,
 } from '../../src/api/generated/v1/sdk.gen';
 
 afterEach(cleanup);
@@ -35,6 +37,7 @@ vi.mock('../../src/api/generated/v1/sdk.gen', () => ({
   createGuidedModuleDraft: vi.fn(),
   createGuidedModuleDraftVersion: vi.fn(),
   discoverGuidedModuleQuantities: vi.fn(),
+  editGuidedModuleDraft: vi.fn(),
   getGuidedModuleAuthoringGuidance: vi.fn().mockResolvedValue({ data: { readings: [] } }),
   getGuidedModuleDraft: vi.fn(),
   getGuidedModuleSubmission: vi.fn(),
@@ -53,6 +56,7 @@ vi.mock('../../src/api/generated/v1/sdk.gen', () => ({
   previewGuidedModuleSurfaceCards: vi.fn(),
   requestGuidedModuleSubmissionChanges: vi.fn(),
   submitGuidedModuleRules: vi.fn(),
+  withdrawGuidedModuleSubmission: vi.fn(),
 }));
 
 async function atHash(hash: string, check: () => Promise<void> | void) {
@@ -152,8 +156,8 @@ it('gives starter kits their own addressable tab without loading the modules lis
     expect(screen.getByRole('link', { name: 'Starter kits' }).getAttribute('aria-current')).toBe('page');
     expect(screen.getByRole('link', { name: 'Reviews' }).getAttribute('href')).toBe('#authoring/reviews');
     expect(
-      [...screen.getByRole('navigation', { name: 'Module authoring sections' }).querySelectorAll('a')].map(
-        (link) => link.textContent?.trim(),
+      [...screen.getByRole('navigation', { name: 'Module authoring sections' }).querySelectorAll('a')].map((link) =>
+        link.textContent?.trim(),
       ),
     ).toEqual(['Modules', 'Reviews', 'Starter kits']);
     expect(listGuidedModuleDrafts).not.toHaveBeenCalled();
@@ -223,6 +227,99 @@ it('restores editing and shows the reviewer feedback after changes are requested
     expect((name as HTMLInputElement).disabled).toBe(false);
     expect(screen.getByText(/Changes were requested for revision 3: Add the missing boundary case/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
+  });
+});
+
+function reviewDraft(id: string, latestReview: Record<string, unknown>) {
+  return {
+    id,
+    revision: 3,
+    manifestJson: JSON.stringify({ moduleId: id, version: '1.0.0', displayName: 'Withdrawable review' }),
+    rulesJson: serializeRules({
+      ...emptyRules,
+      rules: [{ id: 'r1', when: 'true', reason: 'Low', outcomeCode: 'LOW' }],
+    }),
+    scenariosJson: JSON.stringify([{ name: 'Case 1', values: [], settings: [], expectedOutcome: 'LOW' }]),
+    latestReview: { revision: 3, submittedAtUtc: '2026-12-15T18:00:00Z', ...latestReview },
+  };
+}
+
+function authorPage() {
+  vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listGuidedModuleDrafts).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listLogicModules).mockResolvedValue({ data: [] } as never);
+  render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
+}
+
+it('lets the author withdraw a pending revision after confirming, which restores editing', async () => {
+  vi.mocked(getGuidedModuleDraft).mockResolvedValue({
+    data: reviewDraft('withdraw-draft', { status: 'InReview' }),
+  } as never);
+  vi.mocked(withdrawGuidedModuleSubmission).mockResolvedValue({
+    data: {
+      revision: 3,
+      status: 'Withdrawn',
+      submittedAtUtc: '2026-12-15T18:00:00Z',
+      decidedAtUtc: '2026-12-15T18:09:00Z',
+    },
+  } as never);
+  await atHash('#authoring/draft:withdraw-draft', async () => {
+    authorPage();
+    const name = (await screen.findByLabelText('Module name')) as HTMLInputElement;
+    expect(name.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Withdraw from review' }));
+    expect(screen.getByRole('heading', { name: 'Withdraw revision 3 from review?' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep in review' }));
+    expect(screen.queryByRole('heading', { name: 'Withdraw revision 3 from review?' })).toBeNull();
+    expect(withdrawGuidedModuleSubmission).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Withdraw from review' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Withdraw' }));
+    expect(await screen.findByText(/You withdrew revision 3 from review/)).toBeTruthy();
+    expect(withdrawGuidedModuleSubmission).toHaveBeenCalledWith({ path: { id: 'withdraw-draft', revision: 3 } });
+    expect(name.disabled).toBe(false);
+    expect(screen.queryByText(/Submitted as revision 3/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Withdraw from review' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
+  });
+});
+
+it('submits a withdrawn revision again unchanged by saving it as a new revision first', async () => {
+  const withdrawn = reviewDraft('resubmit-draft', { status: 'Withdrawn', decidedAtUtc: '2026-12-15T18:09:00Z' });
+  vi.mocked(getGuidedModuleDraft).mockResolvedValue({ data: withdrawn } as never);
+  vi.mocked(editGuidedModuleDraft).mockResolvedValue({ data: { ...withdrawn, revision: 4 } } as never);
+  vi.mocked(submitGuidedModuleRules).mockResolvedValue({ data: { revision: 4 } } as never);
+  await atHash('#authoring/draft:resubmit-draft', async () => {
+    authorPage();
+    expect(await screen.findByText(/You withdrew revision 3 from review/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Submit for review' }));
+    expect(await screen.findByText(/Submitted as revision 4/)).toBeTruthy();
+    expect(vi.mocked(editGuidedModuleDraft).mock.calls[0]?.[0]).toMatchObject({
+      path: { id: 'resubmit-draft' },
+      body: { expectedRevision: 3 },
+    });
+    expect(vi.mocked(submitGuidedModuleRules).mock.calls[0]?.[0]).toMatchObject({
+      path: { id: 'resubmit-draft' },
+      body: { expectedRevision: 4 },
+    });
+  });
+});
+
+it('shows where a review stands when the withdrawal is refused because the reviewer already decided', async () => {
+  vi.mocked(getGuidedModuleDraft)
+    .mockResolvedValueOnce({ data: reviewDraft('raced-draft', { status: 'InReview' }) } as never)
+    .mockResolvedValue({ data: reviewDraft('raced-draft', { status: 'Approved' }) } as never);
+  vi.mocked(withdrawGuidedModuleSubmission).mockResolvedValue({
+    error: { detail: 'This submitted revision is no longer waiting for review.' },
+  } as never);
+  await atHash('#authoring/draft:raced-draft', async () => {
+    authorPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Withdraw from review' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Withdraw' }));
+    expect(await screen.findByText('This submitted revision is no longer waiting for review.')).toBeTruthy();
+    expect(await screen.findByText(/Approved and in use/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Withdraw from review' })).toBeNull();
+    expect(((await screen.findByLabelText('Module name')) as HTMLInputElement).disabled).toBe(true);
   });
 });
 
@@ -485,14 +582,26 @@ it('lets the author rename an open draft, flags a collision with another of thei
   });
 });
 
-it('does not call the inherited name of a new version taken, but still flags another module\'s name', async () => {
+it("does not call the inherited name of a new version taken, but still flags another module's name", async () => {
   vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
   vi.mocked(listLogicModules).mockResolvedValue({ data: [] } as never);
   vi.mocked(listGuidedModuleDrafts).mockResolvedValue({
     data: [
-      { id: 'd20', revision: 1, manifestJson: JSON.stringify({ moduleId: 'authoring.d20', version: '1.0.0', displayName: 'Pump check' }) },
-      { id: 'd21', revision: 1, manifestJson: JSON.stringify({ moduleId: 'authoring.d20', version: '1.0.1', displayName: 'Pump check' }) },
-      { id: 'd22', revision: 1, manifestJson: JSON.stringify({ moduleId: 'authoring.d22', version: '1.0.0', displayName: 'Other module' }) },
+      {
+        id: 'd20',
+        revision: 1,
+        manifestJson: JSON.stringify({ moduleId: 'authoring.d20', version: '1.0.0', displayName: 'Pump check' }),
+      },
+      {
+        id: 'd21',
+        revision: 1,
+        manifestJson: JSON.stringify({ moduleId: 'authoring.d20', version: '1.0.1', displayName: 'Pump check' }),
+      },
+      {
+        id: 'd22',
+        revision: 1,
+        manifestJson: JSON.stringify({ moduleId: 'authoring.d22', version: '1.0.0', displayName: 'Other module' }),
+      },
     ],
   } as never);
   vi.mocked(getGuidedModuleDraft).mockResolvedValue({
@@ -605,6 +714,48 @@ it('returns an immutable submitted revision to the author with required feedback
   });
   expect(screen.queryByRole('button', { name: 'Request changes' })).toBeNull();
   expect(refresh).toHaveBeenCalledOnce();
+});
+
+it('tells the reviewer the author withdrew a revision and offers no decision on it', async () => {
+  vi.mocked(getGuidedModuleSubmission).mockResolvedValue({
+    data: {
+      draftId: 'withdrawn-review',
+      revision: 2,
+      status: 'Withdrawn',
+      reviewedManifestJson: '{"displayName":"Taken back"}',
+      rulesJson: serializeRules(emptyRules),
+      rulesEvidenceJson: '[]',
+      cases: [],
+    },
+  } as never);
+  render(<ModuleReview canApprove initialReviewReference="withdrawn-review/2" onRefresh={async () => {}} />);
+  expect(await screen.findByText('The author withdrew this revision from review before a decision.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Request changes' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Approve module' })).toBeNull();
+});
+
+it('reloads a review whose decision is refused, so a withdrawal by the author shows instead of stale actions', async () => {
+  const pending = {
+    draftId: 'raced-review',
+    revision: 5,
+    status: 'InReview',
+    reviewedManifestJson: '{"displayName":"Raced"}',
+    rulesJson: serializeRules(emptyRules),
+    rulesEvidenceJson: '[]',
+    cases: [],
+  };
+  vi.mocked(getGuidedModuleSubmission)
+    .mockResolvedValueOnce({ data: pending } as never)
+    .mockResolvedValue({ data: { ...pending, status: 'Withdrawn' } } as never);
+  vi.mocked(requestGuidedModuleSubmissionChanges).mockResolvedValue({ error: { status: 409 } } as never);
+  const refresh = vi.fn(async () => {});
+  render(<ModuleReview canApprove={false} initialReviewReference="raced-review/5" onRefresh={refresh} />);
+  fireEvent.change(await screen.findByLabelText(/^Changes needed/), { target: { value: 'Tighten the limit.' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Request changes' }));
+  expect(await screen.findByText('The author withdrew this revision from review before a decision.')).toBeTruthy();
+  expect(screen.getByText(/The operation could not be completed/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Request changes' })).toBeNull();
+  expect(refresh).not.toHaveBeenCalled();
 });
 
 it('shows the reviewed differential for a pressure submission', async () => {
