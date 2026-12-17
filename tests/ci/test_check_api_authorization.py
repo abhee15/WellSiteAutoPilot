@@ -16,7 +16,7 @@ class ApiAuthorizationInventoryTests(unittest.TestCase):
     def test_current_api_matches_reviewed_inventory(self):
         self.assertEqual(SPLICE_ERRORS, [])
         self.assertEqual(api_authorization.validate_routes(PROGRAM), [])
-        self.assertEqual(len(api_authorization.EXPECTED_ENDPOINTS), 131)
+        self.assertEqual(len(api_authorization.EXPECTED_ENDPOINTS), 130)
 
     def test_raw_execution_dispatch_cannot_be_reintroduced(self):
         original = 'app.MapHealthChecks("/health/live"'

@@ -1611,11 +1611,10 @@ export const englishMessages = {
   'flow.pointUnitHelp':
     'Empty for a point with no unit. A unit converts the reading within the same category; otherwise the run stops.',
   'flow.chooseInput': 'Choose a reading',
-  'flow.expectedWellType': 'Expected well type',
-  'flow.expectedWellTypeHelp':
-    "No asset is attached yet, so this checks only ForeSite's published well types (advisory). The asset is checked for real when you configure the module.",
-  'flow.anyWellType': 'Any well type',
-  'flow.readingWellTypeImplausibleShort': '⚠ not typical for {wellType}',
+  'flow.expectedClassHelp':
+    'No asset is attached yet, so this checks only what the adapter publishes about each reading (advisory). The asset is checked for real when you configure the module.',
+  'flow.anyClass': 'Any',
+  'flow.readingClassImplausibleShort': '⚠ not typical for {className}',
   'flow.maximumAge': 'Maximum age (seconds)',
   'flow.ruleWording': 'Wording and codes',
   'flow.ruleAction': 'What it does',

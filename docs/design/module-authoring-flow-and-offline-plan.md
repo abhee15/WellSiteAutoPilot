@@ -73,8 +73,12 @@ These run on the first branches of each lane and their results are written back 
    cached 60 seconds, a failed read retried after 5 seconds) and picks a rule by the binding's resource kind, so an adapter with
    several asset types pins per type. The worker trusts the Server's pin and the Gateway checks the quantity again at read time.
    `AdapterReadRules` keeps only shared vocabulary. When the Gateway cannot be read, a dispatch that reads an imported asset or a
-   direct-source revision fails with the Gateway's reason; other inputs stay unpinned, which the worker already refuses. Left for the guidance branch: `GuidedLivePreviewService` still compares
-   the ForeSite key for its applicability read.
+   direct-source revision fails with the Gateway's reason; other inputs stay unpinned, which the worker already refuses. `feature/authoring-guidance-from-adapter` then
+   retired the ForeSite-only authoring guidance endpoint: the adapter operations response carries each adapter's asset types,
+   their classification and each read's classes (`appliesTo`), and the inputs editor offers the draft adapter's own classes
+   (with its own label) and checks a named point against the adapter's own whole-name pattern. The live preview gates a
+   classified reading on the asset type's description, not the ForeSite key. Still ForeSite-specific: the preview's
+   surveillance snapshot, which reads ForeSite's own Gateway route; it moves when that snapshot becomes a described operation.
 6. Spike the Flow drawing: React Flow with dagre against our own SVG, measured on a 12-step, 3-decision draft at 1440, 1024 and
    768 CSS px, with keyboard navigation.
 
@@ -103,6 +107,7 @@ One branch per feature, each a pull request to `develop`. Lanes run side by side
    kinds per adapter; the Gateway refuses an ambiguous description; ForeSite's well types become its declared classification and
    move to description version 2; the manifest is unchanged, because the asset type a role reads from is settled per asset at
    configure time through its binding's resource kind), then `chore/retire-adapter-read-table` (replace `AdapterReadRules.Find` and key comparisons), then
+   `feature/authoring-guidance-from-adapter` (authoring guidance and live preview gating from the draft adapter's description), then
    `feature/adapter-test-provider` (made-up adapter run end to end in CI).
 4. Workflow gaps: `feature/scenario-assertions`, `feature/rules-preview-unsaved`, `feature/rules-reference-graph`, alongside
    `feature/authoring-download-import` (own service and endpoint file).
@@ -162,6 +167,9 @@ Nothing here is new; it names the rules this work must not drift from.
 - New test projects are registered in `tools/ci/test-inventory.json`.
 - Read rules derived from every shipped adapter description cover ForeSite, CygNet and the simulator, give one rule per asset
   type, drop an adapter key claimed twice, and fail closed when the Gateway cannot be read (`AdapterReadRuleSetChecks`).
+- Every shipped adapter's operations response names asset types, and no read names a class its adapter does not declare
+  (`tools/ci/verify_grant_administration.py`); the inputs editor offers a made-up adapter's own classes and patterns
+  (`inputs-reading-help.test.tsx`, `adapter-guidance.test.tsx`).
 
 ## Out of scope
 

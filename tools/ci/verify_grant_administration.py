@@ -481,6 +481,20 @@ for profile in profiles:
         assert isinstance(json.loads(operation["documentation"]["responseExampleJson"]), dict), operation
         assert operation["effect"] == "ReadOnly" and operation["capability"] in ("CurrentData", "HistoricalData", "Alarms", "Calculation", "ConfigurationData", "ExtensionRead"), operation
         assert operation["request"]["id"] and operation["response"]["id"] and operation["limits"]["maximumQuantities"] == 1, operation
+    # Authoring guidance comes from each adapter's own description: its asset types, how each is classified, and which
+    # classes each read applies to. An operation never names a class its adapter does not declare.
+    # An adapter with no reads (PetroVisor today, discovery only) has no asset types to author against.
+    assert (bool(profile["assetTypes"]) or not profile["operations"]) and all(
+        item["resourceKind"] and item["singular"] and item["plural"] for item in profile["assetTypes"]), profile
+    declared = {entry["key"] for item in profile["assetTypes"] if item["classification"] for entry in item["classification"]["classes"]}
+    for operation in profile["operations"]:
+        assert operation.get("appliesTo") is None or (operation["appliesTo"] and set(operation["appliesTo"]) <= declared), operation
+    if profile["adapterKey"] == "foresite":
+        well = next(item for item in profile["assetTypes"] if item["resourceKind"] == "foresite.well")
+        assert well["classification"]["attributeKey"] == "wellType" and well["classification"]["label"] == "Well type", well
+        assert any(operation.get("appliesTo") for operation in profile["operations"]), profile
+    else:
+        assert not declared and all(operation.get("appliesTo") is None for operation in profile["operations"]), profile
 request("GET", "/connections/" + str(uuid.uuid4()) + "/operations", expected=404)
 adapters = request("GET", "/connections/adapters")
 assert [item["key"] for item in adapters] == ["simulator", "foresite", "petrovisor", "cygnet"], adapters

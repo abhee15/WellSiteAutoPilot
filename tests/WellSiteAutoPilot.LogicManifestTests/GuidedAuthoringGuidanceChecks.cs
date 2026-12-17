@@ -26,16 +26,7 @@ internal static class GuidedAuthoringGuidanceChecks
             Classification = new AdapterAssetClassification("field", "Field", [new AdapterAssetClass("North", "North")])
         }, """{"wellType":"ESP","field":"North"}"""));
 
-        // Authoring guidance mirrors the provider-owned catalogues exactly: it must never invent or drop entries.
-        var readings = GuidedAuthoringGuidance.Readings;
-        if (readings.Count == 0) throw new InvalidOperationException("Expected at least one reading guidance entry.");
-        var rrl = readings.SingleOrDefault(reading => reading.Quantity == "CurrentSPM")
-            ?? throw new InvalidOperationException("Expected CurrentSPM reading guidance.");
-        if (!rrl.WellTypes.Contains("RRL")) throw new InvalidOperationException("Expected CurrentSPM to be reported for RRL wells.");
-        if (readings.Select(reading => reading.Quantity).Distinct().Count() != readings.Count)
-            throw new InvalidOperationException("Expected unique reading quantities in authoring guidance.");
-
-        Console.WriteLine("Pre-authoring guidance (asset attributes, asset class and static reading catalogue) checks passed.");
+        Console.WriteLine("Pre-authoring guidance (asset attributes and asset class) checks passed.");
     }
 
     private static void AssertEqual(string? expected, string? actual)

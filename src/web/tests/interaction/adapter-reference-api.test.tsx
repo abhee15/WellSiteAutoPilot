@@ -46,6 +46,22 @@ describe('Adapter reference API conformance', () => {
     fetch.mockResolvedValueOnce(new Response(JSON.stringify(make(65))));
     await expect(loadAdapterOperations(new AbortController().signal)).rejects.toMatchObject({ kind: 'invalidResponse' });
   });
+  it('accepts asset types, classifications and per-read classes, and refuses a malformed one', async () => {
+    const make = (classes: unknown, appliesTo: unknown) => {
+      const body = fixture() as unknown as Record<string, unknown>[];
+      body[0]!.assetTypes = [{ resourceKind: 'example.thing', singular: 'thing', plural: 'things',
+        classification: { attributeKey: 'kind', label: 'Kind', classes } }];
+      (body[0]!.operations as Record<string, unknown>[])[0]!.appliesTo = appliesTo;
+      return body;
+    };
+    const fetch = vi.spyOn(globalThis, 'fetch');
+    fetch.mockResolvedValueOnce(new Response(JSON.stringify(make([{ key: 'a', displayName: 'A' }], ['a']))));
+    expect((await loadAdapterOperations(new AbortController().signal))[0]?.assetTypes?.[0]?.classification?.label).toBe('Kind');
+    fetch.mockResolvedValueOnce(new Response(JSON.stringify(make([{ key: 'a' }], ['a']))));
+    await expect(loadAdapterOperations(new AbortController().signal)).rejects.toMatchObject({ kind: 'invalidResponse' });
+    fetch.mockResolvedValueOnce(new Response(JSON.stringify(make([{ key: 'a', displayName: 'A' }], [5]))));
+    await expect(loadAdapterOperations(new AbortController().signal)).rejects.toMatchObject({ kind: 'invalidResponse' });
+  });
   it.each(['unknown-ref', 'duplicate-group', 'duplicate-operation', 'future-version', 'malformed-example', 'workflow-unknown-operation', 'workflow-duplicate-step', 'workflow-future-version', 'workflow-executable'])('refuses %s metadata', async kind => {
     const body = fixture();
     if (kind === 'unknown-ref') body[0]!.capabilities[0]!.operationKeys = ['missing'];

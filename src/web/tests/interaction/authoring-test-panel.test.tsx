@@ -4,7 +4,6 @@ import { ModuleAuthoringWorkspace } from '../../src/views/GuidedAuthoringPage';
 import { addCurrentInput, blankContractManifest } from '../../src/views/contractManifest';
 import { emptyRules, serializeRules } from '../../src/views/rulesModel';
 import {
-  getGuidedModuleAuthoringGuidance,
   getGuidedModuleDraft,
   listAdapterOperations,
   listConnectionAdapters,
@@ -18,7 +17,6 @@ import {
 
 vi.mock('../../src/api/generated/v1/sdk.gen', () => ({
   editGuidedModuleDraft: vi.fn(),
-  getGuidedModuleAuthoringGuidance: vi.fn(),
   getGuidedModuleDraft: vi.fn(),
   listAdapterOperations: vi.fn(),
   listConnectionAdapters: vi.fn(),
@@ -77,7 +75,6 @@ beforeEach(() => {
     data: [{ adapterKey: 'foresite', displayName: 'ForeSite', externalSources: [] }],
   } as never);
   vi.mocked(getGuidedModuleDraft).mockResolvedValue({ data: draft } as never);
-  vi.mocked(getGuidedModuleAuthoringGuidance).mockResolvedValue({ data: { readings: [] } } as never);
   vi.mocked(listGuidedModuleQuantitySources).mockResolvedValue({ data: [] } as never);
   for (const empty of [
     listAdapterOperations,

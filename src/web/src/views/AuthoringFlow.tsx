@@ -6,7 +6,6 @@ import {
   submitGuidedModuleRules,
   withdrawGuidedModuleSubmission,
   getGuidedModuleDraft,
-  getGuidedModuleAuthoringGuidance,
   listGuidedModuleDrafts,
   listGuidedModuleProviders,
   listConnectionAdapters,
@@ -14,7 +13,6 @@ import {
 } from '../api/generated/v1/sdk.gen';
 import type {
   AdapterCommandResponse,
-  GuidedAuthoringGuidanceResponse,
   GuidedModuleDraftResponse,
   GuidedProviderResponse,
   GuidedSourceHintRequest,
@@ -64,6 +62,8 @@ import {
   sourceOptionsFrom,
 } from './contractManifest';
 import type { HistoryAggregation, SourceOption } from './contractManifest';
+import { classGuidanceFrom, implausibleForClass, namedReadingMatcher } from './adapterGuidance';
+import type { AssetClassGuidance } from './adapterGuidance';
 import { contentKeys, draftBody } from './authoringSavedCopy';
 import type { AuthoringContent } from './authoringSavedCopy';
 import { useAuthoringMode } from './useAuthoringMode';
@@ -76,8 +76,9 @@ const RulesCodeEditor = lazy(() => import('./RulesCodeEditor'));
 // Where a reading can come from. Each kind is added here once its readings can be listed and run.
 const inputSources = ['current', 'daily', 'wellTest', 'wellTestValid', 'setpoint', 'history'] as const;
 const otherField = '__other';
-// A provider's own point name, as the server accepts it (see AdapterReadRules.IsPointName).
-const pointNamePattern = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
+// A point on an external source, as the server accepts it (see AdapterReadRules.IsPointName). A point read from the draft's own
+// adapter is checked against that adapter's own whole-name pattern instead (see namedReadingMatcher).
+const externalPointPattern = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
 
 /** The provider's own point name and an optional unit, with the registered readings offered as suggestions only. */
 function PointFields({
@@ -821,8 +822,10 @@ export function InputsEditor({
 }) {
   const [options, setOptions] = useState<SourceOption[] | null>(null);
   const [namedPoints, setNamedPoints] = useState(false);
-  const [guidance, setGuidance] = useState<GuidedAuthoringGuidanceResponse | null>(null);
-  const [expectedWellType, setExpectedWellType] = useState('');
+  const [classGuidance, setClassGuidance] = useState<AssetClassGuidance[]>([]);
+  // The class the author expects, per classified asset type of the draft's adapter (resource kind to class key).
+  const [expectedClass, setExpectedClass] = useState<Record<string, string>>({});
+  const [isNamedReading, setIsNamedReading] = useState<(name: string) => boolean>(() => () => false);
   const [setpoints, setSetpoints] = useState(false);
   const [alarmCounts, setAlarmCounts] = useState(false);
   const [externalSourceKey, setExternalSourceKey] = useState('');
@@ -849,24 +852,16 @@ export function InputsEditor({
     const withAlarm = alarmCounts ? [...kinds, 'alarm' as const] : kinds;
     return externalSources.length > 0 ? [...withAlarm, 'external' as const] : withAlarm;
   }, [externalSources, alarmCounts]);
-  // Advisory only (P222/P226): no asset exists yet, so this is ForeSite's published list, never a live check.
-  const wellTypesByQuantity = useMemo(() => {
-    const map = new Map<string, readonly string[]>();
-    for (const reading of guidance?.readings ?? [])
-      if (reading.quantity) map.set(reading.quantity, reading.wellTypes ?? []);
-    return map;
-  }, [guidance]);
-  const knownWellTypes = useMemo(
-    () => Array.from(new Set(Array.from(wellTypesByQuantity.values()).flat())).sort(),
-    [wellTypesByQuantity],
-  );
-  // Only readings ForeSite publishes at all are flagged as implausible for the chosen well type; an option with no
-  // catalogue entry (a custom or provider-specific point) is never second-guessed by this static advisory list.
-  const implausibleFor = (quantity: string) => {
-    if (!expectedWellType) return false;
-    const wellTypes = wellTypesByQuantity.get(quantity);
-    return wellTypes !== undefined && !wellTypes.includes(expectedWellType);
-  };
+  // Advisory only (P222/P226): no asset exists yet, so this is what the draft's adapter publishes, never a live check.
+  const chosenClasses = classGuidance.flatMap((type) => {
+    const key = expectedClass[type.resourceKind];
+    const chosen = key ? type.classes.find((item) => item.key === key) : undefined;
+    return chosen ? [{ type, chosen }] : [];
+  });
+  const implausibleFor = (option: SourceOption) =>
+    chosenClasses.find(({ type, chosen }) =>
+      implausibleForClass(type, chosen.key, option.capabilityId, option.quantity),
+    )?.chosen;
   // A window can be read from any reading the provider serves as a current value, so no list of its own is kept.
   const offeredHistory = (options ?? []).filter((option) => option.capabilityId === 'engineering.current');
   const offeredFor = (capabilityId: string) =>
@@ -900,21 +895,13 @@ export function InputsEditor({
   );
   const enteredSetpointQuantity = setpointQuantity(setpointGroup, setpointOrdinal, setpointElement);
   const enteredAlarmQuantity = alarmQuantity(alarmTypeId.trim());
-  const optionLabel = (option: SourceOption) =>
-    (option.unit ? option.quantity + ' (' + option.unit + ')' : option.quantity) +
-    (implausibleFor(option.quantity)
-      ? ' ' + t('flow.readingWellTypeImplausibleShort', { wellType: expectedWellType })
-      : '');
-
-  useEffect(() => {
-    const controller = new AbortController();
-    void getGuidedModuleAuthoringGuidance({ signal: controller.signal })
-      .then(({ data }) => {
-        if (!controller.signal.aborted && data) setGuidance(data);
-      })
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, []);
+  const optionLabel = (option: SourceOption) => {
+    const implausible = implausibleFor(option);
+    return (
+      (option.unit ? option.quantity + ' (' + option.unit + ')' : option.quantity) +
+      (implausible ? ' ' + t('flow.readingClassImplausibleShort', { className: implausible.displayName }) : '')
+    );
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -926,9 +913,14 @@ export function InputsEditor({
         setSetpoints(own.some((adapter) => adapter.servesSetpoints));
         setAlarmCounts(own.some((adapter) => adapter.servesAlarmCounts));
         setOptions(sourceOptionsFrom(own));
+        setClassGuidance(classGuidanceFrom(own));
+        const matcher = namedReadingMatcher(own, 'engineering.current');
+        setIsNamedReading(() => matcher ?? (() => false));
       })
       .catch(() => {
-        if (!controller.signal.aborted) setOptions([]);
+        if (controller.signal.aborted) return;
+        setOptions([]);
+        setClassGuidance([]);
       });
     return () => controller.abort();
   }, [providerKey]);
@@ -988,29 +980,30 @@ export function InputsEditor({
               </option>
             ))}
           </SelectField>
-          {knownWellTypes.length > 0 &&
-            (sourceKind === 'current' || sourceKind === 'daily' || sourceKind === 'history') && (
+          {(sourceKind === 'current' || sourceKind === 'daily' || sourceKind === 'history') &&
+            classGuidance.map((type) => (
               <SelectField
-                label={t('flow.expectedWellType')}
+                key={type.resourceKind}
+                label={type.label}
                 optional
-                helper={t('flow.expectedWellTypeHelp')}
-                value={expectedWellType}
-                onChange={(event) => setExpectedWellType(event.target.value)}
+                helper={t('flow.expectedClassHelp')}
+                value={expectedClass[type.resourceKind] ?? ''}
+                onChange={(event) => setExpectedClass({ ...expectedClass, [type.resourceKind]: event.target.value })}
               >
-                <option value="">{t('flow.anyWellType')}</option>
-                {knownWellTypes.map((wellType) => (
-                  <option key={wellType} value={wellType}>
-                    {wellType}
+                <option value="">{t('flow.anyClass')}</option>
+                {type.classes.map((item) => (
+                  <option key={item.key} value={item.key}>
+                    {item.displayName}
                   </option>
                 ))}
               </SelectField>
-            )}
+            ))}
           {sourceKind === 'current' && namedPoints && (
             <form
               className="authoring-flow-search authoring-flow-point"
               onSubmit={(event) => {
                 event.preventDefault();
-                if (!pointNamePattern.test(pointName)) return;
+                if (!isNamedReading(pointName)) return;
                 onEdit(
                   addCurrentInput(manifest, {
                     quantity: pointName,
@@ -1031,7 +1024,7 @@ export function InputsEditor({
                 onName={changePointName}
                 onUnit={setPointUnit}
               />
-              <ActionButton type="submit" label={t('flow.add')} disabled={!pointNamePattern.test(pointName)} />
+              <ActionButton type="submit" label={t('flow.add')} disabled={!isNamedReading(pointName)} />
             </form>
           )}
           {sourceKind === 'current' && !namedPoints && (
@@ -1167,7 +1160,7 @@ export function InputsEditor({
               onSubmit={(event) => {
                 event.preventDefault();
                 const option = namedPoints
-                  ? pointNamePattern.test(pointName)
+                  ? isNamedReading(pointName)
                     ? {
                         quantity: pointName,
                         capabilityId: 'engineering.current',
@@ -1229,7 +1222,7 @@ export function InputsEditor({
               <ActionButton
                 type="submit"
                 label={t('flow.add')}
-                disabled={namedPoints ? !pointNamePattern.test(pointName) : !historyQuantity}
+                disabled={namedPoints ? !isNamedReading(pointName) : !historyQuantity}
               />
             </form>
           )}
@@ -1267,7 +1260,7 @@ export function InputsEditor({
               className="authoring-flow-search authoring-flow-point"
               onSubmit={(event) => {
                 event.preventDefault();
-                if (!pointNamePattern.test(pointName) || !externalSourceKey) return;
+                if (!externalPointPattern.test(pointName) || !externalSourceKey) return;
                 const id = peekNextInputId(manifest);
                 onEdit(
                   addCurrentInput(manifest, {
@@ -1306,7 +1299,7 @@ export function InputsEditor({
               <ActionButton
                 type="submit"
                 label={t('flow.add')}
-                disabled={!pointNamePattern.test(pointName) || !externalSourceKey}
+                disabled={!externalPointPattern.test(pointName) || !externalSourceKey}
               />
             </form>
           )}

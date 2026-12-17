@@ -7,10 +7,17 @@ namespace WellSiteAutoPilot.Api.Contracts.Connections;
 /// author may declare one directly by group, ordinal and element id; see SetpointQuantity.
 /// <paramref name="ServesAlarmCounts"/> is true when the adapter can read the count of active alarms, for the
 /// whole well or one alarm type, so the module author may declare that input directly; see ForeSiteAlarmContract.
+/// <paramref name="AssetTypes"/> are the kinds of source object the adapter serves, each with its own noun and, when the adapter
+/// sorts them into classes (ForeSite's well types), that classification; an operation's AppliesTo names classes from it.
 /// </summary>
 public sealed record AdapterOperationsResponse(string AdapterKey, string DisplayName, string Description,
     IReadOnlyList<AdapterOperationResponse> Operations, IReadOnlyList<AdapterCapabilityGroupResponse> Capabilities,
-    bool ServesNamedPoints = false, bool ServesSetpoints = false, bool ServesAlarmCounts = false);
+    bool ServesNamedPoints = false, bool ServesSetpoints = false, bool ServesAlarmCounts = false,
+    IReadOnlyList<AdapterAssetTypeResponse>? AssetTypes = null);
+public sealed record AdapterAssetTypeResponse(string ResourceKind, string Singular, string Plural,
+    AdapterAssetClassificationResponse? Classification);
+public sealed record AdapterAssetClassificationResponse(string AttributeKey, string Label, IReadOnlyList<AdapterAssetClassResponse> Classes);
+public sealed record AdapterAssetClassResponse(string Key, string DisplayName);
 public sealed record AdapterOperationFieldResponse(string Name, string DataType, bool Required, string Description);
 public sealed record AdapterOperationSchemaResponse(string Id, IReadOnlyList<AdapterOperationFieldResponse> Fields, string DataType);
 public sealed record AdapterOperationLimitsResponse(int MaximumQuantities, int MaximumValueBytes, int MaximumReplyBytes,
@@ -18,12 +25,14 @@ public sealed record AdapterOperationLimitsResponse(int MaximumQuantities, int M
 /// <summary>
 /// One read the adapter declares. <paramref name="QuantityPattern"/>, when set, makes it a family of readings: any quantity whose
 /// whole name matches it is read this way, and <paramref name="Quantity"/> is an example, not a reading to offer by itself.
+/// <paramref name="AppliesTo"/>, when set, names the classes of its asset type the reading exists for; an asset of another class
+/// never reports it.
 /// </summary>
 public sealed record AdapterOperationResponse(string Key, string DisplayName, string Description, string Capability,
     string CapabilityId, string ContractVersion, string Effect, AdapterOperationSchemaResponse Request,
     AdapterOperationSchemaResponse Response, string TimestampSemantics, string QualitySemantics,
     AdapterOperationLimitsResponse Limits, string? Quantity, string? ResourceKind, string? Unit, string? StructuredSchemaId, AdapterOperationSchemaResponse? StructuredResponse, AdapterOperationDocumentationResponse? Documentation,
-    string? StructuredJsonSchema = null, string? QuantityPattern = null);
+    string? StructuredJsonSchema = null, string? QuantityPattern = null, IReadOnlyList<string>? AppliesTo = null);
 
 /// <summary>Connection readiness only. It does not authorize asset reads or assert that an individual point exists.</summary>
 public sealed record ConnectionOperationsResponse(Guid ConnectionId, int ConnectionRevision, string AdapterKey,

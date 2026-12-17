@@ -131,7 +131,6 @@ Object.assign(responses, {
   '/api/v1/guided-module-drafts': [authoringDraft],
   ['/api/v1/guided-module-drafts/' + authoringDraft.id]: authoringDraft,
   '/api/v1/guided-module-drafts/providers': [{ adapterKey: sampleInfo.adapterKey, displayName: 'ForeSite', currentValuesOnly: false, externalSources: [] }],
-  '/api/v1/guided-module-drafts/authoring-guidance': { readings: [] },
   '/api/v1/guided-module-samples': [{ id: sampleInfo.id, title: sampleInfo.title, summary: sampleInfo.summary, adapterKey: sampleInfo.adapterKey,
     category: sampleInfo.category, tags: sampleInfo.tags, showcases: sampleInfo.showcases, limitations: sampleInfo.limitations }],
 });
