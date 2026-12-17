@@ -200,11 +200,15 @@ export function ModuleReview({
         {review && (
           <>
             {review.reviewedManifestJson && <h3>{displayName(review.reviewedManifestJson)}</h3>}
-            <RulesReview
-              rulesJson={review.rulesJson}
-              evidenceJson={review.rulesEvidenceJson}
-              manifestJson={review.reviewedManifestJson}
-            />
+            {review.rulesJson ? (
+              <RulesReview
+                rulesJson={review.rulesJson}
+                evidenceJson={review.rulesEvidenceJson}
+                manifestJson={review.reviewedManifestJson}
+              />
+            ) : (
+              <p>{t('guided.unavailable')}</p>
+            )}
             {(review.status ?? 'InReview') === 'InReview' && (
               <div className="guided-authoring-approval">
                 <TextAreaField
