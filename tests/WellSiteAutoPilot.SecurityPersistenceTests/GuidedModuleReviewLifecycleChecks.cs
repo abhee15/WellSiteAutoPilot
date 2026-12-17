@@ -138,7 +138,9 @@ internal static class GuidedModuleReviewLifecycleChecks
         }
 
         await ConcurrentDecisionAsync(options, principals, clock, content, now);
-        Console.WriteLine("Guided review return-to-author, immutable resubmission history, owner visibility, audit, and decision concurrency passed.");
+        await WithdrawLifecycleAsync(options, principals, clock, content, now);
+        await ConcurrentWithdrawAsync(options, principals, clock, content, now);
+        Console.WriteLine("Guided review return-to-author, author withdrawal, immutable resubmission history, owner visibility, audit, and decision concurrency passed.");
     }
 
     private static async Task ConcurrentDecisionAsync(DbContextOptions<WellSiteAutoPilotDbContext> options,
@@ -208,6 +210,215 @@ internal static class GuidedModuleReviewLifecycleChecks
             {
                 await new LogicModuleCatalogRepository(writer, clock).ChangeApprovalAuthorizedAsync(moduleId, version,
                     LogicModuleApprovalAction.Approve, "Reviewed", subject, actor);
+                return true;
+            }
+            catch (WellSiteAutoPilotException exception) when (exception.Kind == FailureKind.Conflict) { return false; }
+        }
+    }
+
+    /// <summary>
+    /// Withdrawal is the author's own way back from review: only the owner may take it, only while the revision is
+    /// pending, it closes that revision as history, and an identical later submission is still reviewable.
+    /// </summary>
+    private static async Task WithdrawLifecycleAsync(DbContextOptions<WellSiteAutoPilotDbContext> options,
+        List<Guid> principals, TimeProvider clock, GuidedModuleDraftContent content, DateTimeOffset now)
+    {
+        var (authorId, authorIdentity) = await CreatePrincipalAsync(options, principals, now, "guided-withdraw-author",
+            WellSitePermissions.GuidedDraftManage);
+        var (otherId, otherIdentity) = await CreatePrincipalAsync(options, principals, now, "guided-withdraw-other",
+            WellSitePermissions.GuidedDraftManage);
+        var (reviewerId, reviewerIdentity) = await CreatePrincipalAsync(options, principals, now, "guided-withdraw-reviewer",
+            WellSitePermissions.GuidedDraftReview, WellSitePermissions.LogicManage);
+        var draftId = Guid.NewGuid();
+        var hash = UniqueHash();
+        var moduleId = "guided-withdraw-" + Guid.NewGuid().ToString("N");
+        const string version = "1.0.0";
+        // These rows carry placeholder package bytes, so the reviewer queue, which inspects packages, is covered by
+        // the HTTP flow in tools/ci/verify_grant_administration.py with real submitted packages.
+        var submittedAt = now;
+        await using (var setup = new WellSiteAutoPilotDbContext(options))
+        {
+            setup.GuidedModuleDrafts.Add(new GuidedModuleDraftEntity
+            {
+                Id = draftId, OwnerUserId = authorId, Revision = 1,
+                ContentJson = JsonSerializer.Serialize(content, Json), UpdatedAtUtc = now
+            });
+            setup.GuidedModuleSubmissions.Add(new GuidedModuleSubmissionEntity
+            {
+                DraftId = draftId, Revision = 1, PackageSha256 = hash,
+                PackageBytes = [4], EvidenceJson = "{}", SubmittedAtUtc = submittedAt
+            });
+            setup.LogicModules.Add(new LogicModuleCatalogEntity
+            {
+                Id = Guid.NewGuid(), ModuleId = moduleId, Version = version, DisplayName = "Guided withdrawal",
+                Publisher = "Test", Runtime = content.Manifest.Runtime.ToString(),
+                ExecutionProfile = content.Manifest.ExecutionProfile.ToString(), ManifestJson = "{}",
+                PackageSha256 = hash, TrustStatus = LogicModuleTrustStatus.Untrusted.ToString(),
+                IsEnabled = false, InstalledAtUtc = now
+            });
+            await setup.SaveChangesAsync();
+        }
+
+        var author = new AccessSubject(authorId);
+        var authorActor = new SecurityActorContext(authorId, authorIdentity, "guided-withdraw-author");
+        var other = new AccessSubject(otherId);
+        var otherActor = new SecurityActorContext(otherId, otherIdentity, "guided-withdraw-other");
+        var reviewer = new AccessSubject(reviewerId);
+        var reviewerActor = new SecurityActorContext(reviewerId, reviewerIdentity, "guided-withdraw-reviewer");
+
+        await using (var refused = new WellSiteAutoPilotDbContext(options))
+        {
+            var repository = new GuidedModuleDraftRepository(refused, clock);
+            if ((await repository.FindOwnedAsync(draftId, author))?.LatestReview is not { Status: GuidedModuleReviewStatus.InReview })
+                throw new InvalidOperationException("The submission was not pending before the withdrawal.");
+            // Another author's draft reads as missing, and review authority alone cannot withdraw.
+            await ExpectAsync(() => repository.WithdrawOwnedAsync(draftId, 1, other, otherActor),
+                "GUIDED_SUBMISSION_NOT_FOUND");
+            await ExpectAuthorizationAsync(() => repository.WithdrawOwnedAsync(draftId, 1, reviewer, reviewerActor));
+            await ExpectAsync(() => repository.WithdrawOwnedAsync(draftId, 2, author, authorActor),
+                "GUIDED_SUBMISSION_NOT_FOUND");
+        }
+
+        await using (var withdraw = new WellSiteAutoPilotDbContext(options))
+        {
+            var withdrawn = await new GuidedModuleDraftRepository(withdraw, clock)
+                .WithdrawOwnedAsync(draftId, 1, author, authorActor);
+            if (withdrawn is not { Status: GuidedModuleReviewStatus.Withdrawn, Revision: 1, Reason: null } ||
+                withdrawn.DecisionBy != authorIdentity)
+                throw new InvalidOperationException("The withdrawal did not return its durable decision.");
+        }
+
+        await using (var closed = new WellSiteAutoPilotDbContext(options))
+        {
+            var repository = new GuidedModuleDraftRepository(closed, clock);
+            var owned = await repository.FindOwnedAsync(draftId, author) ??
+                throw new InvalidOperationException("The withdrawn draft was not visible to its author.");
+            if (owned.LatestReview is not { Status: GuidedModuleReviewStatus.Withdrawn, Revision: 1 })
+                throw new InvalidOperationException("The author did not see the withdrawn state.");
+            // A closed revision accepts no further decision from either side.
+            await ExpectAsync(() => repository.WithdrawOwnedAsync(draftId, 1, author, authorActor),
+                "GUIDED_SUBMISSION_NOT_PENDING");
+            await ExpectAsync(() => repository.RequestChangesAsync(draftId, 1, "Too late", reviewer, reviewerActor),
+                "GUIDED_SUBMISSION_NOT_PENDING");
+            if (await closed.AuditEvents.CountAsync(item => item.Action == "guided-submission.withdrawn" &&
+                    item.TargetId == $"{draftId:D}/1" && item.ActorUserId == authorId) != 1)
+                throw new InvalidOperationException("The withdrawal did not have exactly one audit record.");
+        }
+
+        // With every submission of these bytes closed, the package cannot be approved through the catalog.
+        await using (var approveClosed = new WellSiteAutoPilotDbContext(options))
+        {
+            await ExpectAsync(() => new LogicModuleCatalogRepository(approveClosed, clock).ChangeApprovalAuthorizedAsync(
+                moduleId, version, LogicModuleApprovalAction.Approve, "Reviewed", reviewer, reviewerActor),
+                "GUIDED_SUBMISSION_NOT_PENDING");
+        }
+
+        // Withdrawal restores editing. Saving the same content creates revision 2, and submitting identical bytes
+        // again opens a new pending review that the approval guard accepts despite the closed revision 1.
+        await using (var edit = new WellSiteAutoPilotDbContext(options))
+        {
+            var repository = new GuidedModuleDraftRepository(edit, clock);
+            var owned = await repository.FindOwnedAsync(draftId, author) ??
+                throw new InvalidOperationException("The withdrawn draft was not visible to its author.");
+            await repository.UpdateOwnedAsync(owned.Edit(1, content), 1, author, authorActor);
+            edit.GuidedModuleSubmissions.Add(new GuidedModuleSubmissionEntity
+            {
+                DraftId = draftId, Revision = 2, PackageSha256 = hash,
+                PackageBytes = [4], EvidenceJson = "{}", SubmittedAtUtc = submittedAt.AddMinutes(1)
+            });
+            await edit.SaveChangesAsync();
+        }
+
+        await using (var approve = new WellSiteAutoPilotDbContext(options))
+        {
+            await new LogicModuleCatalogRepository(approve, clock).ChangeApprovalAuthorizedAsync(moduleId, version,
+                LogicModuleApprovalAction.Approve, "Reviewed", reviewer, reviewerActor);
+            var repository = new GuidedModuleDraftRepository(approve, clock);
+            var owned = await repository.FindOwnedAsync(draftId, author) ??
+                throw new InvalidOperationException("The approved draft was not visible to its author.");
+            if (owned.LatestReview is not { Status: GuidedModuleReviewStatus.Approved, Revision: 2 })
+                throw new InvalidOperationException("The identical resubmission was not approved.");
+            // An approved revision can no longer be taken back, and the withdrawn revision stays withdrawn history.
+            await ExpectAsync(() => repository.WithdrawOwnedAsync(draftId, 2, author, authorActor),
+                "GUIDED_SUBMISSION_NOT_PENDING");
+            var history = await approve.GuidedModuleSubmissions.AsNoTracking()
+                .Where(item => item.DraftId == draftId).OrderBy(item => item.Revision).ToArrayAsync();
+            if (history.Length != 2 || history[0].ReviewDecision != GuidedModuleReview.WithdrawnDecision ||
+                history[0].DecisionByUserId != authorId || history[1].ReviewDecision != GuidedModuleReview.PendingDecision)
+                throw new InvalidOperationException("The withdrawal history was rewritten.");
+        }
+    }
+
+    /// <summary>A withdrawal racing an approval leaves exactly one outcome, never an approved withdrawn revision.</summary>
+    private static async Task ConcurrentWithdrawAsync(DbContextOptions<WellSiteAutoPilotDbContext> options,
+        List<Guid> principals, TimeProvider clock, GuidedModuleDraftContent content, DateTimeOffset now)
+    {
+        var (authorId, authorIdentity) = await CreatePrincipalAsync(options, principals, now, "guided-withdraw-race-author",
+            WellSitePermissions.GuidedDraftManage);
+        var (approverId, approverIdentity) = await CreatePrincipalAsync(options, principals, now,
+            "guided-withdraw-race-approver", WellSitePermissions.GuidedDraftReview, WellSitePermissions.LogicManage);
+        var draftId = Guid.NewGuid();
+        var hash = UniqueHash();
+        var moduleId = "guided-withdraw-race-" + Guid.NewGuid().ToString("N");
+        const string version = "1.0.0";
+        await using (var setup = new WellSiteAutoPilotDbContext(options))
+        {
+            setup.GuidedModuleDrafts.Add(new GuidedModuleDraftEntity
+            {
+                Id = draftId, OwnerUserId = authorId, Revision = 1,
+                ContentJson = JsonSerializer.Serialize(content, Json), UpdatedAtUtc = now
+            });
+            setup.GuidedModuleSubmissions.Add(new GuidedModuleSubmissionEntity
+            {
+                DraftId = draftId, Revision = 1, PackageSha256 = hash,
+                PackageBytes = [5], EvidenceJson = "{}", SubmittedAtUtc = now
+            });
+            setup.LogicModules.Add(new LogicModuleCatalogEntity
+            {
+                Id = Guid.NewGuid(), ModuleId = moduleId, Version = version, DisplayName = "Guided withdrawal race",
+                Publisher = "Test", Runtime = content.Manifest.Runtime.ToString(),
+                ExecutionProfile = content.Manifest.ExecutionProfile.ToString(), ManifestJson = "{}",
+                PackageSha256 = hash, TrustStatus = LogicModuleTrustStatus.Untrusted.ToString(),
+                IsEnabled = false, InstalledAtUtc = now
+            });
+            await setup.SaveChangesAsync();
+        }
+
+        var author = new AccessSubject(authorId);
+        var authorActor = new SecurityActorContext(authorId, authorIdentity, "guided-withdraw-race-author");
+        var approver = new AccessSubject(approverId);
+        var approverActor = new SecurityActorContext(approverId, approverIdentity, "guided-withdraw-race-approver");
+        var outcomes = await Task.WhenAll(WithdrawAsync(), ApproveAsync());
+        if (outcomes.Count(result => result) != 1)
+            throw new InvalidOperationException("Withdraw and approve did not produce exactly one winner.");
+
+        await using var verify = new WellSiteAutoPilotDbContext(options);
+        var submission = await verify.GuidedModuleSubmissions.AsNoTracking()
+            .SingleAsync(item => item.DraftId == draftId && item.Revision == 1);
+        var module = await verify.LogicModules.AsNoTracking().SingleAsync(item => item.ModuleId == moduleId);
+        var withdrawalWon = submission.ReviewDecision == GuidedModuleReview.WithdrawnDecision;
+        var approvalWon = module.TrustStatus == LogicModuleTrustStatus.CustomerApproved.ToString() && module.IsEnabled;
+        if (withdrawalWon == approvalWon)
+            throw new InvalidOperationException("The concurrent withdrawal and approval left an inconsistent final state.");
+
+        async Task<bool> WithdrawAsync()
+        {
+            await using var writer = new WellSiteAutoPilotDbContext(options);
+            try
+            {
+                await new GuidedModuleDraftRepository(writer, clock).WithdrawOwnedAsync(draftId, 1, author, authorActor);
+                return true;
+            }
+            catch (WellSiteAutoPilotException exception) when (exception.Kind == FailureKind.Conflict) { return false; }
+        }
+
+        async Task<bool> ApproveAsync()
+        {
+            await using var writer = new WellSiteAutoPilotDbContext(options);
+            try
+            {
+                await new LogicModuleCatalogRepository(writer, clock).ChangeApprovalAuthorizedAsync(moduleId, version,
+                    LogicModuleApprovalAction.Approve, "Reviewed", approver, approverActor);
                 return true;
             }
             catch (WellSiteAutoPilotException exception) when (exception.Kind == FailureKind.Conflict) { return false; }

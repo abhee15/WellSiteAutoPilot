@@ -272,7 +272,7 @@ describe('unsaved-changes guard and the history list', () => {
     await user.click(screen.getByRole('button', { name: 'Leave without saving' }));
     await settle();
     await waitFor(() => expect(window.location.hash).toBe('#status'));
-    expect(screen.queryByText('Section: status')).toBeNull();
+    await waitFor(() => expect(screen.queryByText('Section: status')).toBeNull());
     vi.mocked(window.history.back).mockRestore();
     await act(async () => {
       held!();
