@@ -2,21 +2,15 @@ using System.Text.Json.Serialization;
 
 namespace WellSiteAutoPilot.Api.Contracts.Logic;
 
-public sealed record GuidedThresholdDefinitionRequest(string Parameter, decimal Default, string OutcomeCode, string Title, string Detail);
-
-/// <summary>A null Definition saves a contract-only draft: a typed manifest with no logic to preview or submit.</summary>
-public sealed record SaveGuidedModuleDraftRequest(string ManifestJson, GuidedThresholdDefinitionRequest? Definition, int? ExpectedRevision,
-    IReadOnlyList<GuidedSampleCaseRequest>? SampleCases = null, IReadOnlyList<GuidedSourceHintRequest>? SourceHints = null,
-    string? RulesJson = null, string? ScenariosJson = null);
+/// <summary>A draft's typed contract and, once written, its rules and saved scenarios. Only a draft with rules can be tried or submitted.</summary>
+public sealed record SaveGuidedModuleDraftRequest(string ManifestJson, int? ExpectedRevision,
+    IReadOnlyList<GuidedSourceHintRequest>? SourceHints = null, string? RulesJson = null, string? ScenariosJson = null);
 
 /// <summary>Where an author wants an input read from: a preference unless Required. Parameters is a JSON object as text.</summary>
 public sealed record GuidedSourceHintRequest(string InputId, string ExternalSource);
 
-/// <summary>An authored sample. ExpectedOutcome is the author's assertion: null for none, NONE for not triggered, else the rule outcome code.</summary>
-public sealed record GuidedSampleCaseRequest(string Name, decimal? Value, decimal? CasingPsi, decimal? TubingPsi, string? ExpectedOutcome);
-
-public sealed record GuidedModuleDraftResponse(Guid Id, int Revision, string ManifestJson, GuidedThresholdDefinitionRequest? Definition,
-    IReadOnlyList<GuidedSampleCaseRequest>? SampleCases = null, IReadOnlyList<GuidedSourceHintRequest>? SourceHints = null,
+public sealed record GuidedModuleDraftResponse(Guid Id, int Revision, string ManifestJson,
+    IReadOnlyList<GuidedSourceHintRequest>? SourceHints = null,
     string? RulesJson = null, string? ScenariosJson = null, DateTimeOffset? UpdatedAtUtc = null, bool Submitted = false,
     GuidedModuleReviewSummaryResponse? LatestReview = null);
 
@@ -44,30 +38,16 @@ public sealed record GuidedReadingGuidanceResponse(string Quantity, IReadOnlyLis
 public sealed record GuidedModuleSampleResponse(string Id, string Title, string Summary, string AdapterKey, string Category,
     IReadOnlyList<string> Tags, IReadOnlyList<string> Showcases, IReadOnlyList<string> Limitations);
 
-public sealed record GuidedPressureReadingRequest(decimal? CasingPsi, decimal? TubingPsi);
-
-public sealed record PreviewGuidedModuleDraftRequest(int ExpectedRevision, decimal? Value, string ParametersJson, GuidedPressureReadingRequest? Pressure = null);
-
-public sealed record GuidedModulePreviewResponse(int Revision, string PackageSha256, string? OutcomeCode,
-    string? FailureCode, string? RecommendationTitle, string? RecommendationDetail, decimal? DifferentialPsi = null,
-    string? ObservedOutcome = null);
-
 public sealed record GuidedModuleReviewItemResponse(Guid DraftId, int Revision, string DisplayName, DateTimeOffset SubmittedAtUtc);
 
+/// <summary>A submitted revision for review: the reviewed manifest and rules, and the author's scenario results as stored.</summary>
 public sealed record GuidedModuleReviewResponse(Guid DraftId, int Revision, string PackageSha256, DateTimeOffset SubmittedAtUtc,
-    string ReviewedManifestJson, GuidedThresholdDefinitionRequest? Definition, IReadOnlyList<GuidedModuleReviewCaseResponse> Cases,
-    string? RulesJson = null, string? RulesEvidenceJson = null, string Status = "InReview",
+    string ReviewedManifestJson, string RulesJson, string RulesEvidenceJson, string Status = "InReview",
     DateTimeOffset? DecidedAtUtc = null, string? DecisionBy = null, string? Reason = null);
-
-public sealed record GuidedModuleReviewCaseResponse(decimal? Value, string? OutcomeCode, string? FailureCode,
-    GuidedPressureReadingRequest? Pressure = null, decimal? DifferentialPsi = null);
 
 public sealed record ApproveGuidedModuleSubmissionRequest(string PackageSha256, string Reason);
 
 public sealed record RequestGuidedModuleChangesRequest(string Reason);
-
-public sealed record SubmitGuidedModuleDraftRequest(int ExpectedRevision, IReadOnlyList<decimal?>? Readings,
-    IReadOnlyList<GuidedPressureReadingRequest>? PressureReadings = null);
 
 public sealed record GuidedModuleSubmissionResponse(Guid DraftId, int Revision, string PackageSha256, DateTimeOffset SubmittedAtUtc);
 
@@ -80,9 +60,6 @@ public sealed record GuidedInputCompatibilityResponse(string InputId, string Qua
 
 public sealed record GuidedRulesLivePreviewResponse(int Revision, string? FailureCode, GuidedRulesPreviewResponse? Result,
     IReadOnlyList<GuidedLiveReadingResponse> Readings);
-
-public sealed record GuidedLivePreviewResponse(int Revision, string PackageSha256, string? OutcomeCode, string? FailureCode,
-    decimal? DifferentialPsi, IReadOnlyList<GuidedLiveReadingResponse> Readings);
 
 public sealed record GuidedLiveReadingResponse(string InputId, string Quantity, decimal? Value, string Unit,
     DateTimeOffset TimestampUtc, string Quality, string? TimestampKind, GuidedLiveHistoryResponse? History = null,

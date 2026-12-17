@@ -653,6 +653,11 @@ it('marks an empty When as required with a message, and clears both once a condi
   });
 });
 
+const lowFillageRules = {
+  ...emptyRules,
+  rules: [{ id: 'Low', when: 'PumpFillage < 65', reason: 'Pump fillage is low.', outcomeCode: 'LOW_FILLAGE' }],
+};
+
 it('approves the immutable package shown to the reviewer', async () => {
   const packageSha256 = 'a'.repeat(64);
   vi.mocked(getGuidedModuleSubmission).mockResolvedValue({
@@ -660,14 +665,18 @@ it('approves the immutable package shown to the reviewer', async () => {
       draftId: 'draft-2',
       revision: 3,
       packageSha256,
-      definition: { default: 65, title: 'Low pump fillage' },
-      cases: [{ value: 60, outcomeCode: 'LOW_FILLAGE' }],
+      rulesJson: serializeRules(lowFillageRules),
+      rulesEvidenceJson: JSON.stringify([
+        { name: 'Low sample', values: { PumpFillage: 60 }, outcomeCode: 'LOW_FILLAGE', ruleId: 'Low', proposal: null },
+      ]),
     },
   } as never);
   vi.mocked(approveGuidedModuleSubmission).mockResolvedValue({ data: { isEnabled: true } } as never);
   const refresh = vi.fn(async () => {});
   render(<ModuleReview canApprove initialReviewReference="draft-2/3" onRefresh={refresh} />);
-  expect((await screen.findByTitle('LOW_FILLAGE')).textContent).toBe('Low pump fillage');
+  // The reviewer sees the submitted rule and the outcome its sample produced.
+  expect(await screen.findByRole('cell', { name: 'PumpFillage < 65' })).toBeTruthy();
+  expect(screen.getByRole('row', { name: /^Low sample 60 LOW_FILLAGE/ })).toBeTruthy();
   fireEvent.change(screen.getByLabelText('Approval reason'), { target: { value: 'Reviewed sample evidence' } });
   fireEvent.click(screen.getByRole('button', { name: 'Approve module' }));
   await screen.findByText('Module approved. Publication continues in the module catalog.');
@@ -688,7 +697,6 @@ it('returns an immutable submitted revision to the author with required feedback
       reviewedManifestJson: '{"displayName":"Needs limits"}',
       rulesJson: serializeRules(emptyRules),
       rulesEvidenceJson: '[]',
-      cases: [],
     },
   } as never);
   vi.mocked(requestGuidedModuleSubmissionChanges).mockResolvedValue({
@@ -723,9 +731,8 @@ it('tells the reviewer the author withdrew a revision and offers no decision on 
       revision: 2,
       status: 'Withdrawn',
       reviewedManifestJson: '{"displayName":"Taken back"}',
-      rulesJson: serializeRules(emptyRules),
+      rulesJson: serializeRules(lowFillageRules),
       rulesEvidenceJson: '[]',
-      cases: [],
     },
   } as never);
   render(<ModuleReview canApprove initialReviewReference="withdrawn-review/2" onRefresh={async () => {}} />);
@@ -740,9 +747,8 @@ it('reloads a review whose decision is refused, so a withdrawal by the author sh
     revision: 5,
     status: 'InReview',
     reviewedManifestJson: '{"displayName":"Raced"}',
-    rulesJson: serializeRules(emptyRules),
+    rulesJson: serializeRules(lowFillageRules),
     rulesEvidenceJson: '[]',
-    cases: [],
   };
   vi.mocked(getGuidedModuleSubmission)
     .mockResolvedValueOnce({ data: pending } as never)
@@ -758,29 +764,6 @@ it('reloads a review whose decision is refused, so a withdrawal by the author sh
   expect(refresh).not.toHaveBeenCalled();
 });
 
-it('shows the reviewed differential for a pressure submission', async () => {
-  const manifestJson = '{"displayName":"Pressure check","entryPoint":"wsa.declarative.difference.v1"}';
-  vi.mocked(getGuidedModuleSubmission).mockResolvedValue({
-    data: {
-      reviewedManifestJson: manifestJson,
-      definition: { default: 150 },
-      cases: [
-        {
-          pressure: { casingPsi: 400, tubingPsi: 120 },
-          differentialPsi: 280,
-          outcomeCode: 'PRESSURE_DIFFERENTIAL_HIGH',
-        },
-      ],
-    },
-  } as never);
-  render(<ModuleReview canApprove={false} initialReviewReference="pressure/1" onRefresh={async () => {}} />);
-  expect(
-    await screen.findByText(/Casing pressure 400 psi · Tubing pressure 120 psi · Differential 280 psi/),
-  ).toBeTruthy();
-  expect(screen.getByText(/Maximum differential \(psi\) 150 psi/)).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Approve module' })).toBeNull();
-});
-
 it('lists the exact submitted revision for reviewers and opens its evidence', async () => {
   const id = '8f52644a-daa0-4d1b-8949-cb20942b4dc8';
   vi.mocked(listPendingGuidedModuleSubmissions).mockResolvedValue({
@@ -791,8 +774,8 @@ it('lists the exact submitted revision for reviewers and opens its evidence', as
       draftId: id,
       revision: 3,
       reviewedManifestJson: '{"displayName":"Submitted name"}',
-      definition: { default: 70 },
-      cases: [{ value: 62, outcomeCode: 'LOW_FILLAGE' }],
+      rulesJson: serializeRules(lowFillageRules),
+      rulesEvidenceJson: '[]',
     },
   } as never);
   await atHash('#authoring', async () => {

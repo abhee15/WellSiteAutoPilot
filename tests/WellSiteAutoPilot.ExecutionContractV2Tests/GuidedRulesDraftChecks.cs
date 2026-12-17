@@ -42,16 +42,6 @@ internal static class GuidedRulesDraftChecks
             {
             }
         }
-
-        var threshold = new ThresholdDefinition("threshold", 70, "LOW_FILLAGE", "Low", "Review.");
-        try
-        {
-            GuidedRulesDraft.Validate(new GuidedModuleDraftContent(manifest, threshold, RulesJson: Rules));
-            throw new InvalidOperationException("A draft cannot hold a threshold rule and rules.");
-        }
-        catch (WellSiteAutoPilotException ex) when (ex.Code == "GUIDED_RULES_INVALID")
-        {
-        }
     }
 
     private static void Reject(LogicModuleManifest manifest, string json, string code)

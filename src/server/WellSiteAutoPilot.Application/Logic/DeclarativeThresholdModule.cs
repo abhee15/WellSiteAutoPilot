@@ -7,7 +7,10 @@ using WellSiteAutoPilot.ModuleSdk;
 
 namespace WellSiteAutoPilot.Application.Logic;
 
-/// <summary>The first declarative artifact. Both preview and the worker use the same evaluator.</summary>
+/// <summary>
+/// Runs a reviewed threshold or pressure difference package (see docs/architecture/module-package-format.md). Guided
+/// authoring now builds rules packages only, so these packages arrive by package upload or were approved earlier.
+/// </summary>
 public sealed class DeclarativeThresholdModule : ILogicModuleV1
 {
     public const string EntryPoint = "wsa.declarative.threshold.v1";

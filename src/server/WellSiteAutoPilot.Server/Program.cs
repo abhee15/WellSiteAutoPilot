@@ -1416,17 +1416,9 @@ v1.MapGet("/guided-module-drafts/{id:guid}/submissions/{revision:int}",
     async (Guid id, int revision, GuidedModuleDraftService drafts, RequestAccessContext access, CancellationToken cancellationToken) =>
     {
         var reviewed = await drafts.GetSubmissionAsync(id, revision, access.Subject, cancellationToken);
-        var definition = reviewed.Definition;
         return new GuidedModuleReviewResponse(id, revision, reviewed.PackageSha256, reviewed.SubmittedAtUtc,
-            reviewed.ReviewedManifestJson,
-            definition is null ? null : new(definition.Parameter, definition.Default, definition.OutcomeCode, definition.Title, definition.Detail),
-            reviewed.Evidence.Select(item => new GuidedModuleReviewCaseResponse(
-                item.Sample.Input?.Value, item.Result?.OutcomeCode, item.FailureCode,
-                reviewed.IsPressureDifference
-                    ? new(item.Sample.Input?.Value, item.Sample.SecondInput?.Value) : null,
-                item.Result?.EngineeringResults.SingleOrDefault()?.Value)).ToArray(),
-            reviewed.RulesJson, reviewed.RulesEvidenceJson, reviewed.Status.ToString(), reviewed.DecidedAtUtc,
-            reviewed.DecisionBy, reviewed.Reason);
+            reviewed.ReviewedManifestJson, reviewed.RulesJson, reviewed.RulesEvidenceJson, reviewed.Status.ToString(),
+            reviewed.DecidedAtUtc, reviewed.DecisionBy, reviewed.Reason);
     })
     .WithName("GetGuidedModuleSubmission").RequireAuthorization(WellSitePolicies.GuidedDraftReview)
     .Produces<GuidedModuleReviewResponse>();
@@ -1493,19 +1485,6 @@ v1.MapPost("/guided-module-drafts/{id:guid}/rules-submit",
         return new GuidedModuleSubmissionResponse(receipt.DraftId, receipt.Revision, receipt.PackageSha256, receipt.SubmittedAtUtc);
     })
     .WithName("SubmitGuidedModuleRules").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
-    .Produces<GuidedModuleSubmissionResponse>();
-
-v1.MapPost("/guided-module-drafts/{id:guid}/submit",
-    async (Guid id, SubmitGuidedModuleDraftRequest request, GuidedModuleDraftService drafts, RequestAccessContext access,
-        HttpContext context, CancellationToken cancellationToken) =>
-    {
-        var receipt = await drafts.SubmitAsync(id, request.ExpectedRevision, request.Readings,
-            access.Subject, access.CreateActor(context),
-            request.PressureReadings?.Select(reading => reading is null ? null : new GuidedPressureReading(reading.CasingPsi, reading.TubingPsi)).ToArray(),
-            cancellationToken);
-        return new GuidedModuleSubmissionResponse(receipt.DraftId, receipt.Revision, receipt.PackageSha256, receipt.SubmittedAtUtc);
-    })
-    .WithName("SubmitGuidedModuleDraft").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
     .Produces<GuidedModuleSubmissionResponse>();
 
 v1.MapPost("/guided-module-drafts/{id:guid}/rules-preview",
@@ -1631,36 +1610,6 @@ v1.MapPost("/guided-module-drafts/{id:guid}/asset-compatibility",
     })
     .WithName("CheckGuidedModuleAssetCompatibility").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
     .Produces<GuidedAssetCompatibilityResponse>();
-
-v1.MapPost("/guided-module-drafts/{id:guid}/live-preview",
-    async (Guid id, GuidedLivePreviewRequest request, GuidedLivePreviewService preview, RequestAccessContext access,
-        HttpContext context, CancellationToken cancellationToken) =>
-    {
-        var result = await preview.PreviewAsync(id, request.ExpectedRevision, request.AssetId,
-            access.CreateActor(context).CorrelationId, access.Subject, cancellationToken);
-        var evidence = result.Evidence;
-        return new GuidedLivePreviewResponse(request.ExpectedRevision, evidence.PackageSha256,
-            evidence.Result?.OutcomeCode, evidence.FailureCode, evidence.Result?.EngineeringResults.SingleOrDefault()?.Value,
-            result.Readings.Select(item => new GuidedLiveReadingResponse(item.InputId, item.Quantity, item.Value,
-                item.Unit, item.TimestampUtc, item.Quality, item.TimestampKind, ToLiveHistory(item.History))).ToArray());
-    })
-    .WithName("PreviewGuidedModuleWithLiveInputs").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
-    .Produces<GuidedLivePreviewResponse>();
-
-v1.MapPost("/guided-module-drafts/{id:guid}/preview",
-    async (Guid id, PreviewGuidedModuleDraftRequest request, GuidedModuleDraftService drafts, RequestAccessContext access,
-        CancellationToken cancellationToken) =>
-    {
-        var evidence = await drafts.PreviewAsync(id, request.ExpectedRevision, request.Value, request.ParametersJson,
-            access.Subject, request.Pressure is { } pressure ? new GuidedPressureReading(pressure.CasingPsi, pressure.TubingPsi) : null,
-            cancellationToken);
-        var recommendation = evidence.Result?.Recommendations.SingleOrDefault();
-        return new GuidedModulePreviewResponse(request.ExpectedRevision, evidence.PackageSha256,
-            evidence.Result?.OutcomeCode, evidence.FailureCode, recommendation?.Title, recommendation?.Detail, evidence.Result?.EngineeringResults.SingleOrDefault()?.Value,
-            GuidedSampleCases.Observed(evidence));
-    })
-    .WithName("PreviewGuidedModuleDraft").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
-    .Produces<GuidedModulePreviewResponse>();
 
 v1.MapPost(
     "/logic-modules",
@@ -2327,26 +2276,15 @@ static async Task<GuidedModuleDraftContent> ReadGuidedDraftAsync(SaveGuidedModul
     WellSiteAutoPilot.Domain.Logic.LogicModuleManifest manifest;
     try
     {
-        manifest = request.Definition is null
-            ? await LogicModuleManifestReader.ReadDraftAsync(source, cancellationToken)
-            : await LogicModuleManifestReader.ReadAsync(source, cancellationToken);
+        manifest = await LogicModuleManifestReader.ReadDraftAsync(source, cancellationToken);
     }
     catch (System.Text.Json.JsonException error)
     {
         throw new WellSiteAutoPilotException("GUIDED_DRAFT_MANIFEST_INVALID", FailureKind.Validation, "The module manifest is malformed.", innerException: error);
     }
-    if (request.Definition is not { } definition)
-        // Contract-only: the server owns the placeholder entry point so no client can claim runnable code.
-        return new(manifest with { EntryPoint = GuidedContractDraft.UnsetEntryPoint }, SourceHints: ToSourceHints(request.SourceHints),
-            RulesJson: request.RulesJson, ScenariosJson: request.ScenariosJson);
-    return new(manifest with
-    {
-        EntryPoint = manifest.EntryPoint == DeclarativeThresholdModule.DifferenceEntryPoint
-            ? DeclarativeThresholdModule.DifferenceEntryPoint : DeclarativeThresholdModule.EntryPoint
-    },
-        new(definition.Parameter, definition.Default, definition.OutcomeCode, definition.Title, definition.Detail),
-        request.SampleCases?.Select(item => new GuidedSampleCase(item.Name, item.Value, item.CasingPsi, item.TubingPsi, item.ExpectedOutcome)).ToArray(),
-        ToSourceHints(request.SourceHints));
+    // The server owns the placeholder entry point so no client can claim runnable code; rules packages set their own.
+    return new(manifest with { EntryPoint = GuidedContractDraft.UnsetEntryPoint }, ToSourceHints(request.SourceHints),
+        request.RulesJson, request.ScenariosJson);
 }
 
 static GuidedLiveHistoryResponse? ToLiveHistory(WellSiteAutoPilot.Integration.Contracts.Providers.HistoryProvenance? history) =>
@@ -2384,16 +2322,11 @@ static GuidedRulesDiagnosticsResponse ToRulesDiagnostics(WellSiteAutoPilot.Appli
 static GuidedSourceHint[]? ToSourceHints(IReadOnlyList<GuidedSourceHintRequest>? hints) =>
     hints?.Select(item => new GuidedSourceHint(item.InputId, item.ExternalSource)).ToArray();
 
-static GuidedModuleDraftResponse ToGuidedDraft(GuidedModuleDraft draft)
-{
-    var definition = draft.Content.Definition;
-    return new(draft.Id, draft.Revision, GuidedDraftManifestJson.Serialize(draft.Content.Manifest),
-        definition is null ? null : new(definition.Parameter, definition.Default, definition.OutcomeCode, definition.Title, definition.Detail),
-        draft.Content.SampleCases?.Select(item => new GuidedSampleCaseRequest(item.Name, item.Value, item.CasingPsi, item.TubingPsi, item.ExpectedOutcome)).ToArray(),
+static GuidedModuleDraftResponse ToGuidedDraft(GuidedModuleDraft draft) =>
+    new(draft.Id, draft.Revision, GuidedDraftManifestJson.Serialize(draft.Content.Manifest),
         draft.Content.SourceHints?.Select(item => new GuidedSourceHintRequest(item.InputId, item.ExternalSource)).ToArray(),
         draft.Content.RulesJson, draft.Content.ScenariosJson, draft.UpdatedAtUtc, draft.LatestReview is not null,
         draft.LatestReview is null ? null : ToGuidedReviewSummary(draft.LatestReview));
-        }
 static GuidedModuleReviewSummaryResponse ToGuidedReviewSummary(GuidedModuleReviewSummary review) =>
     new(review.Revision, review.Status.ToString(), review.SubmittedAtUtc, review.DecidedAtUtc, review.DecisionBy, review.Reason);
 static AssetTypeResponse ToAssetTypeResponse(WellSiteAutoPilot.Domain.Assets.AssetTypeDefinition assetType) => new(
