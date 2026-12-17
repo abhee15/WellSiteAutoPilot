@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,11 +26,13 @@ internal static class HostedAdapterChecks
 
         const string serverKey = "hosted-adapter-server";
         var tests = 0;
-        var builder = GatewayHost.CreateBuilder([]);
+        // The host reads its caller keys while it registers services, so they arrive as arguments, as a host's would.
+        var builder = GatewayHost.CreateBuilder([
+            "--urls=http://127.0.0.1:0",
+            "--Security:Callers:server:Verifier=" + ServiceCallerKeys.VerifierFor(serverKey),
+            "--Security:Callers:worker:Verifier=" + ServiceCallerKeys.VerifierFor("hosted-adapter-worker")
+        ]);
         builder.Logging.ClearProviders();
-        builder.WebHost.UseUrls("http://127.0.0.1:0");
-        builder.Configuration["Security:Callers:server:Verifier"] = ServiceCallerKeys.VerifierFor(serverKey);
-        builder.Configuration["Security:Callers:worker:Verifier"] = ServiceCallerKeys.VerifierFor("hosted-adapter-worker");
         builder.Services.AddSingleton(new AdapterRegistration(Descriptor(), [])
         {
             Test = (settings, _, _) =>
