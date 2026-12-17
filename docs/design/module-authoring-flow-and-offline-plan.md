@@ -72,8 +72,8 @@ These run on the first branches of each lane and their results are written back 
    against the table. The Server now reads each adapter's rules from the Gateway's descriptions (`IAdapterReadRuleSource`,
    cached 60 seconds, a failed read retried after 5 seconds) and picks a rule by the binding's resource kind, so an adapter with
    several asset types pins per type. The worker trusts the Server's pin and the Gateway checks the quantity again at read time.
-   `AdapterReadRules` keeps only shared vocabulary. When the Gateway cannot be read, a dispatch or a direct-source revision fails
-   with the Gateway's reason and nothing else changes. Left for the guidance branch: `GuidedLivePreviewService` still compares
+   `AdapterReadRules` keeps only shared vocabulary. When the Gateway cannot be read, a dispatch that reads an imported asset or a
+   direct-source revision fails with the Gateway's reason; other inputs stay unpinned, which the worker already refuses. Left for the guidance branch: `GuidedLivePreviewService` still compares
    the ForeSite key for its applicability read.
 6. Spike the Flow drawing: React Flow with dagre against our own SVG, measured on a 12-step, 3-decision draft at 1440, 1024 and
    768 CSS px, with keyboard navigation.

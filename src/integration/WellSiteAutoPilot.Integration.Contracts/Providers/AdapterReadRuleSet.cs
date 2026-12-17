@@ -52,6 +52,14 @@ public sealed class AdapterReadRuleSet
         return new(byAdapter);
     }
 
+    /// <summary>
+    /// True when the adapter is known to have something readable. Unlike <see cref="For(string?)"/> it answers false instead of
+    /// throwing when the rules could not be read, so use it only where not knowing leaves an input unpinned: the worker refuses
+    /// an unpinned provider read before it reaches any provider, so the answer can only hold a read back, never let one through.
+    /// </summary>
+    public bool KnownToRead(string? adapterKey) =>
+        unavailable is null && adapterKey is not null && byAdapter.ContainsKey(adapterKey);
+
     /// <summary>The adapter's rules, one for each asset type something can be read from; null when nothing can be read from it.</summary>
     public IReadOnlyList<AdapterReadRule>? For(string? adapterKey)
     {

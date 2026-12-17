@@ -13,7 +13,7 @@ namespace WellSiteAutoPilot.Persistence.Executions;
 public sealed partial class ExecutionRepository
 {
     // Read before a dispatch opens its transaction, so the Gateway is never asked while source rows are locked. A run of the legacy
-    // simulator never looks a rule up, so it goes on when the rules cannot be read. With no source (a host or test that has no
+    // simulator, or an input with no owning connection, needs no rule, so it goes on when the rules cannot be read. With no source (a host or test that has no
     // Gateway) no adapter has a rule: an input of a provider asset is then pinned only through its owning connection and refused
     // there, and any other input stays unpinned, which the worker refuses (EXECUTION_READ_PLAN_REQUIRED) before any read.
     private Task<AdapterReadRuleSet> ReadRulesAsync(CancellationToken ct) =>
@@ -33,7 +33,10 @@ public sealed partial class ExecutionRepository
             // A simulator asset without a source binding is the legacy path; a bound one is read like any provider.
             var legacySimulator = input.ProviderId == "simulator" && (asset is null || asset.OwnerConnectionId is null || simulatorOwned &&
                 !await dbContext.SourceBindings.AsNoTracking().AnyAsync(b => b.AssetId == input.AssetId, ct));
-            if (!legacySimulator && (rules.For(input.ProviderId) is not null ||
+            // An asset a connection owns is always pinned through that connection, whose adapter's rule is then required (a
+            // Gateway that cannot be read fails here with its reason). Any other input is pinned only for a provider known to
+            // read; when the rules cannot be read it stays unpinned, which the worker refuses before any read.
+            if (!legacySimulator && (rules.KnownToRead(input.ProviderId) ||
                 asset?.OwnerConnectionId is not null && !simulatorOwned))
             {
                 // Gateway mode (requireGrant == false) runs the read under the Integration Gateway's own account:

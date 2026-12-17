@@ -47,6 +47,11 @@ internal static class AdapterReadRuleSetChecks
         Check(!unavailable.IsAvailable && Fails(() => unavailable.For("multiflow"), "GATEWAY_DOWN") &&
             Fails(() => unavailable.For("multiflow", MeterKind), "GATEWAY_DOWN"),
             "Rules that could not be read answered a lookup instead of failing with the reason.");
+        // Whether an adapter is known to read never throws: rules that could not be read know no adapter, so an input that
+        // needs no rule stays unpinned (the worker refuses it) instead of failing a dispatch that never reads.
+        Check(rules.KnownToRead("MultiFlow") && !rules.KnownToRead("other") && !rules.KnownToRead(null) &&
+            !unavailable.KnownToRead("multiflow") && !AdapterReadRuleSet.Empty.KnownToRead("multiflow"),
+            "Whether an adapter is known to read was answered wrongly, or threw for rules that could not be read.");
     }
 
     private static async Task CacheChecksAsync()
