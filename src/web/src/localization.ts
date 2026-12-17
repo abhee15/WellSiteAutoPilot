@@ -1899,8 +1899,7 @@ export const englishMessages = {
   'flow.save': 'Save',
   'flow.revert': 'Revert to saved',
   'flow.revertTitle': 'Revert to the saved draft?',
-  'flow.revertBody':
-    'Every change since the last save is thrown away, on every part of the module. This cannot be undone.',
+  'flow.revertBody': 'Throws away every unsaved change, in all parts of the module. You can’t undo this.',
   'flow.revertNo': 'Keep editing',
   'flow.revertYes': 'Revert',
   'flow.saveNeedAttention': 'To save, fix what is marked in {parts}.',
