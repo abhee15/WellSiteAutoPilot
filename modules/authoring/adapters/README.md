@@ -24,7 +24,7 @@ The files are generated from the installed adapter descriptors
 (`AdapterReadRule.ForAssetTypes`), never edited by hand. CygNet is described as
 on a Gateway with the CygNet API installed. CI fails when a descriptor's reads
 change and these files were not regenerated. To regenerate them, the copy and
-the adapter named in `tests/fixtures/module-project`, and the description version
+the adapter version named in `tests/fixtures/module-project`, and the description version
 record, from the repository root:
 
 ```sh

@@ -38,12 +38,15 @@ internal static class AdapterStubChecks
                 File.Delete(stale);
             foreach (var (name, text) in expected) await File.WriteAllTextAsync(Path.Combine(Folder, name), text);
             await File.WriteAllTextAsync(FixtureStub, expected["foresite.json"]);
-            // The fixture project names the adapter it was written against, so it moves with the stub it carries.
+            // The fixture project names the adapter version it was written against, so it moves with the stub it carries. Only the
+            // key and version tie the two together (the reader's rule); the external sources the project uses stay its own.
             var projectFile = JsonNode.Parse(await File.ReadAllTextAsync(FixtureProject))!.AsObject();
-            projectFile["adapter"] = StubAdapter(expected["foresite.json"]);
+            var stubAdapter = StubAdapter(expected["foresite.json"]);
+            projectFile["adapter"]!["key"] = stubAdapter["key"]!.DeepClone();
+            projectFile["adapter"]!["descriptionVersion"] = stubAdapter["descriptionVersion"]!.DeepClone();
             await File.WriteAllTextAsync(FixtureProject,
                 projectFile.ToJsonString(Indented).ReplaceLineEndings("\n") + "\n");
-            Console.WriteLine($"Wrote {expected.Count} adapter stubs to {Folder}, and the ForeSite stub and adapter to {FixtureStub} and {FixtureProject}. " +
+            Console.WriteLine($"Wrote {expected.Count} adapter stubs to {Folder}, the ForeSite stub to {FixtureStub} and its version to {FixtureProject}. " +
                               "Build and run again to check them.");
             return;
         }
@@ -71,7 +74,9 @@ internal static class AdapterStubChecks
         // The fixture project carries the ForeSite stub, and every input of the shipped sample is one ForeSite serves.
         var fixture = Path.Combine(AppContext.BaseDirectory, "module-project");
         var fixtureAdapter = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(fixture, ModuleProjectFormat.ProjectFileName)))?["adapter"];
-        Check(JsonNode.DeepEquals(fixtureAdapter, StubAdapter(expected["foresite.json"])),
+        var expectedAdapter = StubAdapter(expected["foresite.json"]);
+        Check(JsonNode.DeepEquals(fixtureAdapter?["key"], expectedAdapter["key"]) &&
+              JsonNode.DeepEquals(fixtureAdapter?["descriptionVersion"], expectedAdapter["descriptionVersion"]),
             $"{FixtureProject} must name the adapter its stub describes, at the same description version. " + Regenerate);
         var project = await ModuleProjectFormat.ReadAsync(await Task.WhenAll(Directory.GetFiles(fixture)
             .Select(async path => new ModuleProjectEntry(Path.GetFileName(path), await File.ReadAllBytesAsync(path)))));
@@ -87,7 +92,7 @@ internal static class AdapterStubChecks
         Console.WriteLine($"Adapter stubs are current for {string.Join(", ", expected.Keys.Order(StringComparer.Ordinal))}.");
     }
 
-    private static JsonNode StubAdapter(string stub) => JsonNode.Parse(stub)!["adapter"]!.DeepClone();
+    private static JsonNode StubAdapter(string stub) => JsonNode.Parse(stub)!["adapter"]!;
 
     private static void Check(bool valid, string message) { if (!valid) throw new InvalidOperationException(message); }
 }
