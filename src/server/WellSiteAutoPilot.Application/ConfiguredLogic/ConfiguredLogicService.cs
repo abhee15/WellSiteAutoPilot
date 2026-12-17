@@ -546,6 +546,11 @@ public sealed class ConfiguredLogicService(
         adapters is null ? null : AdapterReadRule.FromDescriptor((await adapters.ListAsync(cancellationToken))
             .SingleOrDefault(adapter => string.Equals(adapter.Key, adapterKey, StringComparison.OrdinalIgnoreCase)), resourceKind);
 
+    /// <summary>True when the adapter is installed and at least one of its asset types can be read from directly.</summary>
+    private async Task<bool> ServesDirectReadsAsync(string adapterKey, CancellationToken cancellationToken) =>
+        adapters is not null && AdapterReadRule.ForAssetTypes((await adapters.ListAsync(cancellationToken))
+            .SingleOrDefault(adapter => string.Equals(adapter.Key, adapterKey, StringComparison.OrdinalIgnoreCase))).Count > 0;
+
     private async Task<(IReadOnlyCollection<ConfiguredLogicAssetBindingCommand> Bindings, ConfiguredLogicViewBinding? View)> ResolveViewAsync(
         ConfiguredLogicViewBindingCommand? requested, IReadOnlyCollection<ConfiguredLogicAssetBindingCommand> bindings,
         LogicModuleManifest manifest, AccessSubject? subject, CancellationToken cancellationToken, ConfiguredLogicRevision? draft = null)
@@ -556,7 +561,7 @@ public sealed class ConfiguredLogicService(
         if (requested is null)
         {
             if (manifest.RequiredAdapterKey is not null &&
-                (subject is null || await FindReadRuleAsync(manifest.RequiredAdapterKey, cancellationToken) is null ||
+                (subject is null || !await ServesDirectReadsAsync(manifest.RequiredAdapterKey, cancellationToken) ||
                  bindings.Select(binding => binding.AssetId).Distinct().Count() != 1))
                 throw new WellSiteAutoPilotException(FailureCodes.ValidationFailed, FailureKind.Validation,
                     "Select one authorized imported source object directly, or use a compatible Connection View.");
