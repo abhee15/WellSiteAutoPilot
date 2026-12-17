@@ -6,7 +6,6 @@ import {
   listGuidedModuleProviders,
   listGuidedModuleSamples,
   listLogicModules,
-  listPendingGuidedModuleSubmissions,
   startGuidedModuleSample,
 } from '../../src/api/generated/v1/sdk.gen';
 import { AuthoringModules } from '../../src/views/AuthoringModules';
@@ -19,7 +18,6 @@ vi.mock('../../src/api/generated/v1/sdk.gen', () => ({
   listGuidedModuleProviders: vi.fn(),
   listGuidedModuleSamples: vi.fn(),
   listLogicModules: vi.fn(),
-  listPendingGuidedModuleSubmissions: vi.fn(),
   startGuidedModuleSample: vi.fn(),
 }));
 
@@ -52,15 +50,20 @@ beforeEach(() => {
   vi.mocked(listLogicModules).mockResolvedValue({
     data: [{ moduleId: 'authoring.d3', version: '1.0.0' }],
   } as never);
-  vi.mocked(listPendingGuidedModuleSubmissions).mockResolvedValue({ data: [{ draftId: 'd2' }] } as never);
 });
 
 test('shows each module at its stage and keeps empty modules out of the default view', async () => {
   vi.mocked(listGuidedModuleDrafts).mockResolvedValue({
     data: [
       draft('d1', 'SPM optimizer', 'foresite'),
-      draft('d2', 'Choke step-down', 'simulator', { submitted: true }),
-      draft('d3', 'Max-rate cap', 'foresite', { submitted: true }),
+      draft('d2', 'Choke step-down', 'simulator', {
+        submitted: true,
+        latestReview: { revision: 1, status: 'InReview', submittedAtUtc: '2026-11-26T12:00:00Z' },
+      }),
+      draft('d3', 'Max-rate cap', 'foresite', {
+        submitted: true,
+        latestReview: { revision: 1, status: 'Approved', submittedAtUtc: '2026-11-26T12:00:00Z' },
+      }),
       draft('d4', 'Empty shell', 'simulator', { rulesJson: null }),
     ],
   } as never);
@@ -79,13 +82,14 @@ test('shows each module at its stage and keeps empty modules out of the default 
   expect(screen.getByRole('link', { name: 'Empty shell' })).toBeTruthy();
 });
 
-test('asks for pending reviews in pages the server accepts, so a module in review is never missed', async () => {
-  vi.mocked(listPendingGuidedModuleSubmissions).mockImplementation((async ({ query }: { query: { limit: number } }) => {
-    if (query.limit > 100) throw new Error('GUIDED_REVIEW_PAGE_INVALID');
-    return { data: [{ draftId: 'd2' }] };
-  }) as never);
+test('uses the owner-visible review state without requiring reviewer queue access', async () => {
   vi.mocked(listGuidedModuleDrafts).mockResolvedValue({
-    data: [draft('d2', 'Choke step-down', 'simulator', { submitted: true })],
+    data: [
+      draft('d2', 'Choke step-down', 'simulator', {
+        submitted: true,
+        latestReview: { revision: 1, status: 'InReview', submittedAtUtc: '2026-11-26T12:00:00Z' },
+      }),
+    ],
   } as never);
   render(<AuthoringModules />);
   expect(await screen.findByRole('tab', { name: 'In review (1)' })).toBeTruthy();
@@ -93,7 +97,13 @@ test('asks for pending reviews in pages the server accepts, so a module in revie
 
 test('an unfinished draft can be discarded after confirming, and a module in review cannot', async () => {
   vi.mocked(listGuidedModuleDrafts).mockResolvedValue({
-    data: [draft('d1', 'SPM optimizer', 'foresite'), draft('d2', 'Choke step-down', 'simulator', { submitted: true })],
+    data: [
+      draft('d1', 'SPM optimizer', 'foresite'),
+      draft('d2', 'Choke step-down', 'simulator', {
+        submitted: true,
+        latestReview: { revision: 1, status: 'InReview', submittedAtUtc: '2026-11-26T12:00:00Z' },
+      }),
+    ],
   } as never);
   vi.mocked(deleteGuidedModuleDraft)
     .mockResolvedValueOnce({ error: { status: 409 } } as never)
@@ -183,25 +193,24 @@ test('says so and stays on the list when a sample cannot be started', async () =
 });
 
 test('a stage is never guessed when the other lists could not be read', () => {
-  expect(moduleStage(draft('d3', 'x', 'foresite'), { moduleId: 'authoring.d3', version: '1.0.0' }, null, null)).toBe(
+  expect(moduleStage(draft('d3', 'x', 'foresite'), { moduleId: 'authoring.d3', version: '1.0.0' }, null)).toBe(
     'inProgress',
   );
-  expect(moduleStage(draft('d6', 'x', 'foresite', { rulesJson: null }), {}, null, null)).toBe('notStarted');
+  expect(moduleStage(draft('d6', 'x', 'foresite', { rulesJson: null }), {}, null)).toBe('notStarted');
   const installed = new Set(['authoring.d3@1.0.0']);
-  expect(
-    moduleStage(draft('d3', 'x', 'foresite'), { moduleId: 'authoring.d3', version: '1.0.0' }, installed, null),
-  ).toBe('approved');
+  expect(moduleStage(draft('d3', 'x', 'foresite'), { moduleId: 'authoring.d3', version: '1.0.0' }, installed)).toBe(
+    'approved',
+  );
   // A newer version of an approved module is its own piece of work.
-  expect(
-    moduleStage(draft('d3', 'x', 'foresite'), { moduleId: 'authoring.d3', version: '1.0.1' }, installed, null),
-  ).toBe('inProgress');
+  expect(moduleStage(draft('d3', 'x', 'foresite'), { moduleId: 'authoring.d3', version: '1.0.1' }, installed)).toBe(
+    'inProgress',
+  );
 });
 
 const page = (index: number) => draft('p' + index, 'Module ' + index, 'foresite');
 
 test('reads every page so the counts cover all modules, and retries a failed load in place', async () => {
   vi.mocked(listLogicModules).mockResolvedValue({ data: [] } as never);
-  vi.mocked(listPendingGuidedModuleSubmissions).mockResolvedValue({ data: [] } as never);
   vi.mocked(listGuidedModuleDrafts)
     .mockResolvedValueOnce({ data: Array.from({ length: 25 }, (_, i) => page(i)) } as never)
     .mockResolvedValueOnce({ data: undefined } as never)

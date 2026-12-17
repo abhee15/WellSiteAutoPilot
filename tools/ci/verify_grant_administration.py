@@ -1,10 +1,12 @@
 """Verify the live paired-grant HTTP boundary against the CI Server/PostgreSQL."""
+import concurrent.futures
 import json
 import hashlib
 import io
 from pathlib import Path
 import zipfile
 import sys
+import threading
 import urllib.error
 import urllib.request
 import uuid
@@ -205,19 +207,85 @@ assert reviewed["packageSha256"] == receipt["packageSha256"]
 assert [item["outcomeCode"] for item in reviewed["cases"]] == ["LOW_FILLAGE", "THRESHOLD_NOT_MET", None]
 assert reviewed["cases"][2]["failureCode"] == "MODULE_DECLARATIVE_INPUT_UNAVAILABLE"
 changed_guided_content = dict(guided_content, expectedRevision=2,
-    manifestJson=json.dumps(dict(guided_manifest, displayName="Edited after submission")),
+    manifestJson=json.dumps(dict(guided_manifest, displayName="Edited after change request")),
     definition=dict(guided_content["definition"], default=71))
-assert request("PUT", guided_url, OPERATOR, changed_guided_content)["revision"] == 3
-assert request("GET", review_url, OTHER) == reviewed
-assert request("GET", queue_url, OTHER) == queue
-approve_guided = {"packageSha256":receipt["packageSha256"],"reason":"Verified immutable guided evidence"}
-request("POST", review_url + "/approve", OTHER, approve_guided, expected=403)
-request("POST", review_url + "/approve", body=dict(approve_guided, packageSha256="0" * 64), expected=409)
-approved_guided = request("POST", review_url + "/approve", body=approve_guided)
-assert approved_guided["packageSha256"] == receipt["packageSha256"] and approved_guided["isEnabled"]
-assert request("POST", review_url + "/approve", body=approve_guided)["packageSha256"] == receipt["packageSha256"]
+# Authors cannot bypass review by editing a pending revision, and only a reviewer can return it for changes.
+request("PUT", guided_url, OPERATOR, changed_guided_content, expected=409)
+request("POST", review_url + "/request-changes", OPERATOR, {"reason":"Author cannot decide review"}, expected=403)
+request("POST", review_url + "/request-changes", OTHER, {"reason":" "}, expected=400)
+change_reason = "Add the boundary evidence before approval."
+change_request = request("POST", review_url + "/request-changes", OTHER, {"reason":change_reason})
+assert change_request["revision"] == 2 and change_request["status"] == "ChangesRequested"
+assert change_request["reason"] == change_reason and change_request["decidedAtUtc"], change_request
 assert request("GET", queue_url, OTHER) == []
-assert request("GET", review_url, OTHER) == reviewed
+decided_review = request("GET", review_url, OTHER)
+assert decided_review["status"] == "ChangesRequested" and decided_review["reason"] == change_reason
+assert decided_review["packageSha256"] == reviewed["packageSha256"] and decided_review["cases"] == reviewed["cases"]
+owner_after_request = request("GET", guided_url, OPERATOR)
+assert owner_after_request["latestReview"]["revision"] == 2
+assert owner_after_request["latestReview"]["status"] == "ChangesRequested"
+assert owner_after_request["latestReview"]["reason"] == change_reason
+
+# The author now creates a new revision; the reviewed revision remains immutable and cannot later be approved.
+assert request("PUT", guided_url, OPERATOR, changed_guided_content)["revision"] == 3
+assert request("GET", review_url, OTHER) == decided_review
+request("POST", review_url + "/approve", body={
+    "packageSha256":receipt["packageSha256"],"reason":"Stale review must not approve"}, expected=409)
+
+resubmit = {"expectedRevision":3,"readings":[62,70,None]}
+second_receipt = request("POST", guided_url + "/submit", OPERATOR, resubmit)
+assert second_receipt["revision"] == 3 and second_receipt["packageSha256"] != receipt["packageSha256"]
+second_review_url = guided_url + "/submissions/3"
+second_queue = request("GET", queue_url + "?limit=1", OTHER)
+assert len(second_queue) == 1 and second_queue[0]["draftId"] == guided["id"] and second_queue[0]["revision"] == 3
+second_reviewed = request("GET", second_review_url, OTHER)
+assert second_reviewed["status"] == "InReview" and second_reviewed["packageSha256"] == second_receipt["packageSha256"]
+assert json.loads(second_reviewed["reviewedManifestJson"])["displayName"] == "Edited after change request"
+
+approve_guided = {"packageSha256":second_receipt["packageSha256"],"reason":"Verified revised immutable guided evidence"}
+request("POST", second_review_url + "/approve", OTHER, approve_guided, expected=403)
+request("POST", second_review_url + "/approve", body=dict(approve_guided, packageSha256="0" * 64), expected=409)
+approved_guided = request("POST", second_review_url + "/approve", body=approve_guided)
+assert approved_guided["packageSha256"] == second_receipt["packageSha256"] and approved_guided["isEnabled"]
+assert request("POST", second_review_url + "/approve", body=approve_guided)["packageSha256"] == second_receipt["packageSha256"]
+assert request("GET", queue_url, OTHER) == []
+assert request("GET", second_review_url, OTHER)["status"] == "Approved"
+
+# Approval and request-changes are competing review decisions. Start both against a fresh PostgreSQL-backed
+# submission; the serializable boundary must allow exactly one winner and return a conflict for the other.
+race_manifest = dict(guided_manifest, moduleId="ci.guided-race-" + uuid.uuid4().hex,
+    displayName="Concurrent guided review")
+race_content = dict(guided_content, manifestJson=json.dumps(race_manifest))
+race_draft = request("POST", "/guided-module-drafts", OPERATOR, race_content)
+race_url = "/guided-module-drafts/" + race_draft["id"]
+race_receipt = request("POST", race_url + "/submit", OPERATOR,
+    {"expectedRevision":1,"readings":[62,70,None]})
+race_review_url = race_url + "/submissions/1"
+race_approve = {"packageSha256":race_receipt["packageSha256"],"reason":"Concurrent approval"}
+race_change = {"reason":"Concurrent change request"}
+
+review_barrier = threading.Barrier(2)
+
+def competing_review(action):
+    review_barrier.wait(timeout=10)
+    try:
+        action()
+        return 200
+    except AssertionError as error:
+        if "got 409" not in str(error):
+            raise
+        return 409
+
+with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+    futures = [
+        pool.submit(competing_review, lambda: request("POST", race_review_url + "/approve", body=race_approve)),
+        pool.submit(competing_review, lambda: request("POST", race_review_url + "/request-changes", OTHER, race_change)),
+    ]
+    race_statuses = sorted(future.result() for future in futures)
+assert race_statuses == [200, 409], race_statuses
+race_decision = request("GET", race_review_url, OTHER)
+assert race_decision["status"] in ("Approved", "ChangesRequested"), race_decision
+assert request("GET", queue_url, OTHER) == []
 retire(other["userId"], review_grant)
 request("GET", queue_url, OTHER, expected=403)
 request("GET", review_url, OTHER, expected=403)

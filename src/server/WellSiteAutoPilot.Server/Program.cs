@@ -1425,7 +1425,8 @@ v1.MapGet("/guided-module-drafts/{id:guid}/submissions/{revision:int}",
                 reviewed.IsPressureDifference
                     ? new(item.Sample.Input?.Value, item.Sample.SecondInput?.Value) : null,
                 item.Result?.EngineeringResults.SingleOrDefault()?.Value)).ToArray(),
-            reviewed.RulesJson, reviewed.RulesEvidenceJson);
+            reviewed.RulesJson, reviewed.RulesEvidenceJson, reviewed.Status.ToString(), reviewed.DecidedAtUtc,
+            reviewed.DecisionBy, reviewed.Reason);
     })
     .WithName("GetGuidedModuleSubmission").RequireAuthorization(WellSitePolicies.GuidedDraftReview)
     .Produces<GuidedModuleReviewResponse>();
@@ -1438,6 +1439,21 @@ v1.MapPost("/guided-module-drafts/{id:guid}/submissions/{revision:int}/approve",
     .WithName("ApproveGuidedModuleSubmission").RequireAuthorization(WellSitePolicies.LogicManage)
     .NotifiesChange(ChangeArea.Modules)
     .Produces<LogicModuleResponse>();
+
+v1.MapPost("/guided-module-drafts/{id:guid}/submissions/{revision:int}/request-changes",
+    async (Guid id, int revision, RequestGuidedModuleChangesRequest request, GuidedModuleDraftService drafts,
+        RequestAccessContext access, HttpContext context, CancellationToken cancellationToken) =>
+    {
+        var review = await drafts.RequestChangesAsync(id, revision, request.Reason, access.Subject,
+            access.CreateActor(context), cancellationToken);
+        return ToGuidedReviewSummary(review);
+    })
+    .WithName("RequestGuidedModuleSubmissionChanges").RequireAuthorization(WellSitePolicies.GuidedDraftReview)
+    .NotifiesChange(ChangeArea.Modules)
+    .Produces<GuidedModuleReviewSummaryResponse>()
+    .Produces<WellSiteProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+    .Produces<WellSiteProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")
+    .Produces<WellSiteProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
 
 v1.MapPost("/guided-module-drafts/{id:guid}/rules-submit",
     async (Guid id, SubmitGuidedRulesRequest request, GuidedModuleDraftService drafts, RequestAccessContext access,
@@ -2360,8 +2376,11 @@ static GuidedModuleDraftResponse ToGuidedDraft(GuidedModuleDraft draft)
         definition is null ? null : new(definition.Parameter, definition.Default, definition.OutcomeCode, definition.Title, definition.Detail),
         draft.Content.SampleCases?.Select(item => new GuidedSampleCaseRequest(item.Name, item.Value, item.CasingPsi, item.TubingPsi, item.ExpectedOutcome)).ToArray(),
         draft.Content.SourceHints?.Select(item => new GuidedSourceHintRequest(item.InputId, item.ExternalSource)).ToArray(),
-        draft.Content.RulesJson, draft.Content.ScenariosJson, draft.UpdatedAtUtc, draft.Submitted);
+        draft.Content.RulesJson, draft.Content.ScenariosJson, draft.UpdatedAtUtc, draft.LatestReview is not null,
+        draft.LatestReview is null ? null : ToGuidedReviewSummary(draft.LatestReview));
         }
+static GuidedModuleReviewSummaryResponse ToGuidedReviewSummary(GuidedModuleReviewSummary review) =>
+    new(review.Revision, review.Status.ToString(), review.SubmittedAtUtc, review.DecidedAtUtc, review.DecisionBy, review.Reason);
 static AssetTypeResponse ToAssetTypeResponse(WellSiteAutoPilot.Domain.Assets.AssetTypeDefinition assetType) => new(
     assetType.Id,
     assetType.Key,

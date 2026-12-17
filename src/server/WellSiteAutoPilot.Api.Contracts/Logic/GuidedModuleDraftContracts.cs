@@ -17,7 +17,11 @@ public sealed record GuidedSampleCaseRequest(string Name, decimal? Value, decima
 
 public sealed record GuidedModuleDraftResponse(Guid Id, int Revision, string ManifestJson, GuidedThresholdDefinitionRequest? Definition,
     IReadOnlyList<GuidedSampleCaseRequest>? SampleCases = null, IReadOnlyList<GuidedSourceHintRequest>? SourceHints = null,
-    string? RulesJson = null, string? ScenariosJson = null, DateTimeOffset? UpdatedAtUtc = null, bool Submitted = false);
+    string? RulesJson = null, string? ScenariosJson = null, DateTimeOffset? UpdatedAtUtc = null, bool Submitted = false,
+    GuidedModuleReviewSummaryResponse? LatestReview = null);
+
+public sealed record GuidedModuleReviewSummaryResponse(int Revision, string Status, DateTimeOffset SubmittedAtUtc,
+    DateTimeOffset? DecidedAtUtc = null, string? DecisionBy = null, string? Reason = null);
 
 public sealed record GuidedProviderResponse(string AdapterKey, string DisplayName, bool CurrentValuesOnly,
     IReadOnlyList<GuidedExternalSourceResponse> ExternalSources);
@@ -52,12 +56,15 @@ public sealed record GuidedModuleReviewItemResponse(Guid DraftId, int Revision, 
 
 public sealed record GuidedModuleReviewResponse(Guid DraftId, int Revision, string PackageSha256, DateTimeOffset SubmittedAtUtc,
     string ReviewedManifestJson, GuidedThresholdDefinitionRequest? Definition, IReadOnlyList<GuidedModuleReviewCaseResponse> Cases,
-    string? RulesJson = null, string? RulesEvidenceJson = null);
+    string? RulesJson = null, string? RulesEvidenceJson = null, string Status = "InReview",
+    DateTimeOffset? DecidedAtUtc = null, string? DecisionBy = null, string? Reason = null);
 
 public sealed record GuidedModuleReviewCaseResponse(decimal? Value, string? OutcomeCode, string? FailureCode,
     GuidedPressureReadingRequest? Pressure = null, decimal? DifferentialPsi = null);
 
 public sealed record ApproveGuidedModuleSubmissionRequest(string PackageSha256, string Reason);
+
+public sealed record RequestGuidedModuleChangesRequest(string Reason);
 
 public sealed record SubmitGuidedModuleDraftRequest(int ExpectedRevision, IReadOnlyList<decimal?>? Readings,
     IReadOnlyList<GuidedPressureReadingRequest>? PressureReadings = null);

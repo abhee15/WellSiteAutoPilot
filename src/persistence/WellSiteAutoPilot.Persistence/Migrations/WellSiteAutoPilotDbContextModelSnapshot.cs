@@ -1292,6 +1292,20 @@ namespace WellSiteAutoPilot.Persistence.Migrations
                     b.Property<int>("Revision")
                         .HasColumnType("integer");
 
+                    b.Property<DateTimeOffset?>("DecisionAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DecisionByIdentity")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<Guid?>("DecisionByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DecisionReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
                     b.Property<string>("EvidenceJson")
                         .IsRequired()
                         .HasColumnType("jsonb");
@@ -1305,12 +1319,22 @@ namespace WellSiteAutoPilot.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<string>("ReviewDecision")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("Pending");
+
                     b.Property<DateTimeOffset>("SubmittedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("DraftId", "Revision");
 
-                    b.ToTable("guided_module_submissions", "logic");
+                    b.ToTable("guided_module_submissions", "logic", t =>
+                        {
+                            t.HasCheckConstraint("CK_guided_module_submissions_review_decision", "\"ReviewDecision\" IN ('Pending', 'ChangesRequested')");
+                        });
                 });
 
             modelBuilder.Entity("WellSiteAutoPilot.Persistence.Logic.LogicModuleCatalogEntity", b =>

@@ -5,7 +5,6 @@ import {
   listGuidedModuleDrafts,
   listGuidedModuleProviders,
   listLogicModules,
-  listPendingGuidedModuleSubmissions,
 } from '../api/generated/v1';
 import type { GuidedModuleDraftResponse, GuidedProviderResponse } from '../api/generated/v1';
 import { ActionButton, ActionLink } from '../components/ActionButton';
@@ -53,7 +52,6 @@ const stageLabel: Record<ModuleStage, () => string> = {
 };
 
 const pageSize = 25;
-const pendingPageSize = 100;
 const panelId = 'authoring-modules-panel';
 
 /**
@@ -65,7 +63,6 @@ export function AuthoringModules() {
   const [drafts, setDrafts] = useState<GuidedModuleDraftResponse[] | null>(null);
   const [providers, setProviders] = useState<GuidedProviderResponse[]>([]);
   const [installed, setInstalled] = useState<ReadonlySet<string> | null>(null);
-  const [pending, setPending] = useState<ReadonlySet<string> | null>(null);
   const [failed, setFailed] = useState(false);
   const [offset, setOffset] = useState(0);
   const [attempt, setAttempt] = useState(0);
@@ -106,20 +103,6 @@ export function AuthoringModules() {
           );
       })
       .catch(() => undefined);
-    const loadPending = async (offset: number, found: string[]): Promise<string[]> => {
-      const { data } = await listPendingGuidedModuleSubmissions({
-        query: { offset, limit: pendingPageSize },
-        signal: controller.signal,
-      });
-      if (!data) throw new Error();
-      const all = [...found, ...data.flatMap((item) => item.draftId ?? [])];
-      return data.length === pendingPageSize ? loadPending(offset + pendingPageSize, all) : all;
-    };
-    void loadPending(0, [])
-      .then((draftIds) => {
-        if (!controller.signal.aborted) setPending(new Set(draftIds));
-      })
-      .catch(() => undefined);
     void listGuidedModuleProviders({ signal: controller.signal })
       .then(({ data }) => {
         if (data && !controller.signal.aborted) setProviders(data);
@@ -132,9 +115,9 @@ export function AuthoringModules() {
     () =>
       (drafts ?? []).map((draft) => {
         const manifest = manifestOf(draft);
-        return { draft, manifest, stage: moduleStage(draft, manifest, installed, pending) };
+        return { draft, manifest, stage: moduleStage(draft, manifest, installed) };
       }),
-    [drafts, installed, pending],
+    [drafts, installed],
   );
 
   const needle = search.trim().toLowerCase();
