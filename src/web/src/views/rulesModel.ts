@@ -105,12 +105,7 @@ export interface RulesModel {
 
 export const emptyRules: RulesModel = { parameters: [], calculations: [], rules: [] };
 
-const reservedNames = new Set([
-  'true',
-  'false',
-  'and',
-  'or',
-  'not',
+export const functionNames = [
   'min',
   'max',
   'avg',
@@ -118,13 +113,78 @@ const reservedNames = new Set([
   'round',
   'ceil',
   'floor',
-  'hasvalue',
+  'hasValue',
   'previous',
-  'hasprevious',
+  'hasPrevious',
   'clamp',
   'if',
+];
+
+/** Words an expression reads as itself rather than as a name: its keywords and every function. */
+const reservedNames: ReadonlySet<string> = new Set([
+  'true',
+  'false',
+  'and',
+  'or',
+  'not',
+  ...functionNames.map((name) => name.toLowerCase()),
 ]);
 const identifier = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+
+/** What is wrong with a name an author typed: it is not an identifier, or it is already used. */
+export type NameProblem = 'name' | 'duplicate';
+
+/** The items an author names in the logic. */
+export type NamedKind = 'setting' | 'calculation' | 'state' | 'rule' | 'audit';
+
+/** Settings, calculations and run state are read by expressions, so a function name or keyword can't be one of them.
+ * Rules, audits and invariants are labels that only need to be unique among their own kind. */
+const readByExpressions: ReadonlySet<NamedKind> = new Set(['setting', 'calculation', 'state']);
+
+/**
+ * The one name check: letters, digits and underscores, starting with a letter, at most 64 characters, and not already in
+ * `taken`. It mirrors the server's `RulesEngine.IsIdentifier`; the shared cases in `tests/fixtures/logic-names.json` keep
+ * the two in step. Every add box and every edit check goes through here, so a name is judged the same way when it is
+ * typed and when the logic is saved.
+ */
+export function nameProblem(
+  name: string,
+  taken: ReadonlySet<string>,
+  readByExpression: boolean,
+): NameProblem | undefined {
+  if (!identifier.test(name) || (readByExpression && reservedNames.has(name.toLowerCase()))) return 'name';
+  return taken.has(name) ? 'duplicate' : undefined;
+}
+
+/** Names a new value read by expressions may not reuse: the inputs, settings and calculations share one namespace. */
+const valueNames = (model: RulesModel, inputNames: string[]) =>
+  new Set([...inputNames, ...model.parameters.map((item) => item.id), ...model.calculations.map((item) => item.id)]);
+
+/** Names a new item of this kind may not reuse, as the save-time checks below judge them. */
+function namesInUse(model: RulesModel, kind: NamedKind, inputNames: string[]): Set<string> {
+  switch (kind) {
+    case 'rule':
+      return new Set(model.rules.map((item) => item.id));
+    case 'audit':
+      return new Set((model.audits ?? []).map((item) => item.id));
+    case 'state':
+      return new Set([...valueNames(model, inputNames), ...(model.state ?? []).map((item) => item.name)]);
+    default:
+      return valueNames(model, inputNames);
+  }
+}
+
+/** Why a new item of this kind can't take `name`, checked before it is added rather than after. */
+export const newNameProblem = (
+  model: RulesModel,
+  kind: NamedKind,
+  inputNames: string[],
+  name: string,
+): NameProblem | undefined => nameProblem(name, namesInUse(model, kind, inputNames), readByExpressions.has(kind));
+
+/** Why a new invariant in this group can't take `name`: invariant names are unique within their group. */
+export const newInvariantNameProblem = (group: RuleGroup, name: string): NameProblem | undefined =>
+  nameProblem(name, new Set((group.invariants ?? []).map((item) => item.id)), false);
 
 const numberOrNull = (value: unknown) => (typeof value === 'number' ? value : null);
 const textOrNull = (value: unknown) => (typeof value === 'string' && value !== '' ? value : null);
@@ -301,15 +361,15 @@ export function removeParameter(model: RulesModel, index: number): RulesModel {
   return { ...model, parameters: model.parameters.filter((_, at) => at !== index) };
 }
 
-export type ParameterProblem = 'name' | 'duplicate' | 'default' | 'range' | 'outside' | 'values';
+export type ParameterProblem = NameProblem | 'default' | 'range' | 'outside' | 'values';
 
 /** What stops a setting from being saved, by position. Settings that are fine are absent. */
 export function parameterProblems(model: RulesModel, takenNames: string[]): Map<number, ParameterProblem> {
   const problems = new Map<number, ParameterProblem>();
   const seen = new Set(takenNames);
   model.parameters.forEach((item, index) => {
-    if (!identifier.test(item.id) || reservedNames.has(item.id.toLowerCase())) problems.set(index, 'name');
-    else if (seen.has(item.id)) problems.set(index, 'duplicate');
+    const name = nameProblem(item.id, seen, true);
+    if (name) problems.set(index, name);
     else if (item.kind === 'bool') {
       if (item.default !== 0 && item.default !== 1) problems.set(index, 'default');
     } else if (item.kind === 'enum') {
@@ -341,21 +401,6 @@ export function setParameterKind(model: RulesModel, index: number, kind: Paramet
   const next: RuleParameter = kind === 'number' ? base : { ...base, kind, ...(kind === 'enum' ? { values: [] } : {}) };
   return { ...model, parameters: model.parameters.map((item, at) => (at === index ? next : item)) };
 }
-
-export const functionNames = [
-  'min',
-  'max',
-  'avg',
-  'abs',
-  'round',
-  'ceil',
-  'floor',
-  'hasValue',
-  'previous',
-  'hasPrevious',
-  'clamp',
-  'if',
-];
 
 export function addCalculation(model: RulesModel, id: string): RulesModel {
   return { ...model, calculations: [...model.calculations, { id, expression: '', unit: null }] };
@@ -394,10 +439,9 @@ export function updateRule(model: RulesModel, index: number, patch: Partial<Rule
   return { ...model, rules: model.rules.map((item, at) => (at === index ? { ...item, ...patch } : item)) };
 }
 
-export function ruleNameProblem(model: RulesModel, index: number): 'name' | 'duplicate' | undefined {
-  const id = model.rules[index].id;
-  if (!identifier.test(id)) return 'name';
-  return model.rules.some((rule, at) => at !== index && rule.id === id) ? 'duplicate' : undefined;
+export function ruleNameProblem(model: RulesModel, index: number): NameProblem | undefined {
+  const others = new Set(model.rules.filter((_, at) => at !== index).map((rule) => rule.id));
+  return nameProblem(model.rules[index].id, others, false);
 }
 
 export function removeRule(model: RulesModel, index: number): RulesModel {
@@ -605,13 +649,13 @@ function groupIncomplete(group: RuleGroup, names: Set<string>): boolean {
   const setpoints = new Set<string>();
   for (const member of group.members) {
     const setpoint = member.setpoint;
-    if (!identifier.test(setpoint) || reservedNames.has(setpoint.toLowerCase()) || names.has(setpoint)) return true;
+    if (nameProblem(setpoint, names, true)) return true;
     if (setpoints.has(setpoint) || !member.currentValue || recommendationIncomplete(member)) return true;
     setpoints.add(setpoint);
   }
   const ids = new Set<string>();
   for (const item of group.invariants ?? []) {
-    if (!identifier.test(item.id) || ids.has(item.id)) return true;
+    if (nameProblem(item.id, ids, false)) return true;
     ids.add(item.id);
     if (item.expression.trim() === '' || item.reason.trim() === '' || !outcomePattern.test(item.outcomeCode))
       return true;
@@ -627,18 +671,12 @@ export function logicProblems(
   const names = new Set([...takenNames, ...model.parameters.map((item) => item.id)]);
   const problems = { calculations: false, rules: false, state: false, audits: false };
   for (const item of model.calculations) {
-    if (
-      !identifier.test(item.id) ||
-      reservedNames.has(item.id.toLowerCase()) ||
-      names.has(item.id) ||
-      item.expression.trim() === ''
-    )
-      problems.calculations = true;
+    if (nameProblem(item.id, names, true) || item.expression.trim() === '') problems.calculations = true;
     names.add(item.id);
   }
   const ruleIds = new Set<string>();
   for (const rule of model.rules) {
-    if (!identifier.test(rule.id) || ruleIds.has(rule.id)) problems.rules = true;
+    if (nameProblem(rule.id, ruleIds, false)) problems.rules = true;
     ruleIds.add(rule.id);
     if (rule.when.trim() === '' || rule.reason.trim() === '' || !outcomePattern.test(rule.outcomeCode))
       problems.rules = true;
@@ -648,18 +686,12 @@ export function logicProblems(
   }
   const stateNames = new Set<string>();
   for (const item of model.state ?? []) {
-    if (
-      !identifier.test(item.name) ||
-      reservedNames.has(item.name.toLowerCase()) ||
-      names.has(item.name) ||
-      stateNames.has(item.name)
-    )
-      problems.state = true;
+    if (nameProblem(item.name, names, true) || stateNames.has(item.name)) problems.state = true;
     stateNames.add(item.name);
   }
   const auditIds = new Set<string>();
   for (const audit of model.audits ?? []) {
-    if (!identifier.test(audit.id) || auditIds.has(audit.id)) problems.audits = true;
+    if (nameProblem(audit.id, auditIds, false)) problems.audits = true;
     auditIds.add(audit.id);
     if (audit.elements.length === 0 || audit.expected.trim() === '' || !outcomePattern.test(audit.onFail.outcomeCode))
       problems.audits = true;

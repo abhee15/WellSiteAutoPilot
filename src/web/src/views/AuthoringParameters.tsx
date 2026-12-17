@@ -1,6 +1,6 @@
-import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { ActionButton } from '../components/ActionButton';
+import { AddByName, nameProblemCopy } from './AuthoringLogic';
 import { CardHead } from './AuthoringCard';
 import { CheckboxField, NumberField, SelectField, TextField } from '../components/FormFields';
 import { Section } from '../components/Section';
@@ -8,6 +8,7 @@ import { t } from '../localization';
 import type { MessageKey } from '../localization';
 import {
   addParameter,
+  newNameProblem,
   parameterKinds,
   parameterProblems,
   removeParameter,
@@ -25,8 +26,7 @@ const problemCopy: Record<
   | 'flow.problemOutside'
   | 'flow.problemValues'
 > = {
-  name: 'flow.problemName',
-  duplicate: 'flow.problemDuplicate',
+  ...nameProblemCopy,
   default: 'flow.problemDefault',
   range: 'flow.problemRange',
   outside: 'flow.problemOutside',
@@ -51,7 +51,6 @@ export function ParametersEditor({
   takenNames: string[];
   onChange: (next: RulesModel) => void;
 }) {
-  const [name, setName] = useState('');
   const problems = parameterProblems(rules, takenNames);
 
   return (
@@ -209,26 +208,12 @@ export function ParametersEditor({
           })}
         </ul>
       )}
-      <div className="authoring-add">
-        <form
-          className="authoring-flow-search"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const next = name.trim();
-            if (!next) return;
-            onChange(addParameter(rules, next));
-            setName('');
-          }}
-        >
-          <TextField
-            label={t('flow.parameterName')}
-            value={name}
-            maxLength={64}
-            onChange={(event) => setName(event.target.value)}
-          />
-          <ActionButton type="submit" label={t('flow.addParameter')} disabled={!name.trim()} />
-        </form>
-      </div>
+      <AddByName
+        label={t('flow.parameterName')}
+        action={t('flow.addParameter')}
+        problem={(name) => newNameProblem(rules, 'setting', takenNames, name)}
+        onAdd={(name) => onChange(addParameter(rules, name))}
+      />
     </Section>
   );
 }
