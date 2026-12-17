@@ -1,7 +1,7 @@
 import { Trash2 } from 'lucide-react';
 import type { GuidedProviderResponse, GuidedSourceHintRequest } from '../api/generated/v1/types.gen';
 import { ActionButton } from '../components/ActionButton';
-import { NumberField, RadioGroup, SelectField } from '../components/FormFields';
+import { NumberField, SelectField, ToggleField } from '../components/FormFields';
 import { t } from '../localization';
 import type { MessageKey } from '../localization';
 import { CardHead } from './AuthoringCard';
@@ -99,16 +99,23 @@ export function InputCard({
           text(input.canonicalUnit),
         ]}
         actions={
-          <ActionButton
-            label={t('flow.removeInput')}
-            icon={Trash2}
-            iconOnly
-            variant="quiet"
-            onClick={() => {
-              onEdit(removeInput(manifest, id));
-              onHint(id, null);
-            }}
-          />
+          <>
+            <ToggleField
+              label={t('flow.inputRequired')}
+              checked={!inputIsOptional(input)}
+              onChange={(event) => onEdit(setInputOptional(manifest, id, !event.target.checked))}
+            />
+            <ActionButton
+              label={t('flow.removeInput')}
+              icon={Trash2}
+              iconOnly
+              variant="quiet"
+              onClick={() => {
+                onEdit(removeInput(manifest, id));
+                onHint(id, null);
+              }}
+            />
+          </>
         }
       />
       <div className="authoring-card-body">
@@ -121,16 +128,6 @@ export function InputCard({
           onChange={(event) =>
             onEdit(setInputMaximumAge(manifest, id, event.target.value === '' ? null : Number(event.target.value)))
           }
-        />
-        <RadioGroup
-          label={t('flow.inputRequirement')}
-          name={`requirement-${id}`}
-          value={inputIsOptional(input) ? 'optional' : 'required'}
-          options={[
-            { value: 'required', label: t('flow.inputRequired') },
-            { value: 'optional', label: t('flow.inputOptional') },
-          ]}
-          onChange={(value) => onEdit(setInputOptional(manifest, id, value === 'optional'))}
         />
         {externalSource && (
           <SelectField

@@ -192,7 +192,7 @@ const edits: [string, () => Promise<void>][] = [
     'an input made optional',
     async () => {
       await openAt('#authoring/draft:dg');
-      fireEvent.click(screen.getByRole('radio', { name: 'Optional' }));
+      fireEvent.click(screen.getByRole('switch', { name: 'Required' }));
     },
   ],
   [
@@ -302,12 +302,12 @@ describe('Revert to saved', () => {
     await openAt('#authoring/draft:dg');
     fireEvent.click(screen.getByRole('button', { name: 'Remove scenario' }));
     tab(/^Inputs/);
-    fireEvent.click(screen.getByRole('radio', { name: 'Optional' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Required' }));
     fireEvent.change(screen.getByLabelText('Module name'), { target: { value: 'Renamed' } });
     await settle();
     await revert();
     expect((screen.getByLabelText('Module name') as HTMLInputElement).value).toBe('Guarded');
-    expect((screen.getByRole('radio', { name: 'Required' }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole('switch', { name: 'Required' }) as HTMLInputElement).checked).toBe(true);
     expect(screen.getByRole('button', { name: 'Remove scenario' })).toBeTruthy();
   });
 

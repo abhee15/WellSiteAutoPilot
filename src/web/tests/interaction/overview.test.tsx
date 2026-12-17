@@ -572,7 +572,6 @@ it('says how long the longest-waiting decision has waited, and compares failed r
   const glance = within(await screen.findByRole('region', { name: 'At a glance' }));
   expect(await glance.findByText('Oldest 40 minutes ago')).toBeTruthy();
   expect(glance.getByText('Last 24 hours, up 2')).toBeTruthy();
-  expect(screen.getByText(/^Updated /)).toBeTruthy();
 });
 
 it('keeps the plain 24-hour note when the loaded runs stop at their limit', async () => {

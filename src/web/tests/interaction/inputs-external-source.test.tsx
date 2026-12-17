@@ -134,7 +134,7 @@ describe('external source as a Source choice (gap-external-source-as-source)', (
 });
 
 describe('input requirement', () => {
-  it('is required by default and switches to optional with a radio choice', async () => {
+  it('is required by default and switches to optional with the Required switch', async () => {
     mockProvider();
     const onEdit = vi.fn();
     const manifest = JSON.stringify({
@@ -153,9 +153,9 @@ describe('input requirement', () => {
         onHint={vi.fn()}
       />,
     );
-    const required = (await screen.findByRole('radio', { name: 'Required' })) as HTMLInputElement;
+    const required = (await screen.findByRole('switch', { name: 'Required' })) as HTMLInputElement;
     expect(required.checked).toBe(true);
-    fireEvent.click(screen.getByRole('radio', { name: 'Optional' }));
+    fireEvent.click(required);
     expect(JSON.parse(onEdit.mock.calls[0][0]).dataRequirements[0].required).toBe(false);
   });
 });
