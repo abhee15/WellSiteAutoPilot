@@ -958,17 +958,23 @@ v1.MapPost(
     "/configured-logic/resolve-inputs",
     async (ResolveConfiguredLogicInputsRequest request, ConfiguredLogicService logic,
         RequestAccessContext access, CancellationToken cancellationToken) =>
-        (await logic.ResolveInputsAuthorizedAsync(request.ModuleManifestJson,
+    {
+        var resolution = await logic.ResolveInputsAuthorizedAsync(request.ModuleManifestJson,
             request.AssetBindings.Select(binding => new ConfiguredLogicAssetBindingCommand(
                 binding.Role, binding.AssetId, binding.ParameterOverridesJson)).ToArray(),
             access.Subject,
             request.View is { } view ? new ConfiguredLogicViewBindingCommand(view.ViewId, view.ExpectedRevision, view.Role) : null,
-            cancellationToken)).Select(binding => new ConfiguredLogicDataBindingResponse(
+            cancellationToken);
+        return new ResolveConfiguredLogicInputsResponse(
+            resolution.DataBindings.Select(binding => new ConfiguredLogicDataBindingResponse(
                 binding.RequirementId, binding.AssetId, binding.ProviderId,
-                binding.ProviderAssetExternalId, binding.ProviderMappingJson)).ToArray())
+                binding.ProviderAssetExternalId, binding.ProviderMappingJson)).ToArray(),
+            resolution.Inputs.Select(input => new ConfiguredLogicInputCheckResponse(
+                input.RequirementId, input.AssetId, input.Readiness.ToContract(), input.ReasonCode)).ToArray());
+    })
     .WithName("ResolveConfiguredLogicInputs")
     .RequireAuthorization(WellSitePolicies.ConfiguredLogicManage)
-    .Produces<ConfiguredLogicDataBindingResponse[]>(StatusCodes.Status200OK);
+    .Produces<ResolveConfiguredLogicInputsResponse>(StatusCodes.Status200OK);
 
 v1.MapPost(
     "/configured-logic",

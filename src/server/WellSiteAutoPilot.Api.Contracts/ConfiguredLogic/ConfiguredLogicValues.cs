@@ -22,3 +22,12 @@ public enum ConfiguredLogicScheduleChangeKind
     FrequencyChanged = 3,
     Reset = 4
 }
+
+/// <summary>How one declared input stands on one selected asset when a module is assigned.</summary>
+[JsonConverter(typeof(ClosedStringEnumConverter<ConfiguredLogicInputReadiness>))]
+public enum ConfiguredLogicInputReadiness
+{
+    Ready = 1,
+    NotReported = 2,
+    Unsupported = 3
+}

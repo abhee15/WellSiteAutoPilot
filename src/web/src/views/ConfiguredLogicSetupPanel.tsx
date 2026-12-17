@@ -30,7 +30,7 @@ import {
   verifiedConfiguration,
   matchesSetupRevision,
 } from './configuredLogicSetup';
-import type { SetupRequest, VerifiedConfiguration } from './configuredLogicSetup';
+import type { DataRequirement, SetupRequest, VerifiedConfiguration } from './configuredLogicSetup';
 import { parameterFields, parameterValues, buildParameters } from './moduleParameterForm';
 import type { AttributeFieldError, AttributeValues } from './assetAttributeForm';
 import { ParameterOverridesEditor } from './ParameterOverridesEditor';
@@ -44,6 +44,12 @@ import { useUnsavedChangesGuard } from '../navigationGuard';
 
 /** The module picker is excluded from the unsaved-changes signal: picking one fills in defaults rather than entering work. */
 const MODULE_FIELD_ID = 'setup-module';
+/** Optional inputs a selected well never reports are listed by name up to this many, then counted. */
+const NOTE_LIMIT = 5;
+/** Server reasons that mean the provider never reports the input for that well, as opposed to a module mismatch. */
+const neverReportedCodes = new Set(['GUIDED_LIVE_WELL_TYPE_UNSUPPORTED', 'GUIDED_LIVE_NO_APPLICABLE_QUANTITIES']);
+/** The name the module's author gave the input, as rules refer to it, or its quantity. */
+const inputLabel = (input: DataRequirement) => input.alias?.trim() || input.quantity;
 /**
  * Soft warning threshold for a single-role module fanned out across a View's current members. Not a server
  * limit: existing Views today are 9-60 members, well under this, so the warning should be rare in practice.
@@ -219,7 +225,12 @@ export function ConfiguredLogicSetupPanel({
     }
     return [...names].sort();
   }, [mode, module, bindings, existingConfigurations, configuration?.id]);
-  const [bindingResolution, setBindingResolution] = useState<{ key: string; error: string | null } | null>(null);
+  const [bindingResolution, setBindingResolution] = useState<{
+    key: string;
+    error: string | null;
+    notes: string[];
+    moreNotes: number;
+  } | null>(null);
   const originalBindingKey = useRef(bindingKey);
   const hasPreservedBindings = Boolean(revision && bindingKey === originalBindingKey.current);
   const initialViewApplied = useRef(false);
@@ -234,27 +245,47 @@ export function ConfiguredLogicSetupPanel({
     const request = new AbortController();
     const capturedKey = bindingKey;
     const capturedTargets = JSON.parse(capturedKey)[1] as Record<string, string[]>;
+    const declared = manifest.dataRequirements;
     const capturedView = viewRef;
     void resolveAssignmentBindings(module?.manifestJson ?? '', capturedTargets, request.signal, capturedView)
-      .then((rows) => {
+      .then(({ dataBindings, inputs }) => {
         if (request.signal.aborted) return;
-        setData(Object.fromEntries(rows.map((row) => [JSON.stringify([row.requirementId, row.assetId]), row])));
-        setBindingResolution({ key: capturedKey, error: null });
+        setData(Object.fromEntries(dataBindings.map((row) => [JSON.stringify([row.requirementId, row.assetId]), row])));
+        // No asset exists for the module to be checked against until this point (P222/P226): this is the single
+        // up-front check of the full declared need (readings and setpoints) against the chosen asset's real data.
+        // Every message names the input and the well from this form's own manifest and asset list (P241).
+        const describe = (requirementId: string, assetId: string) => {
+          const input = declared.find((item) => item.id === requirementId);
+          return { input: input ? inputLabel(input) : requirementId, asset: labelAsset(assetId) };
+        };
+        const unsupported = inputs.filter((item) => item.readiness === 'Unsupported');
+        const notReported = inputs.filter((item) => item.readiness === 'NotReported');
+        const first = unsupported[0];
+        const error = first
+          ? t(
+              neverReportedCodes.has(first.reasonCode ?? '')
+                ? 'assignment.inputNeverReported'
+                : 'assignment.inputUnsupported',
+              describe(first.requirementId, first.assetId),
+            ) +
+            (unsupported.length > 1 ? ' ' + t('assignment.inputProblemsMore', { count: unsupported.length - 1 }) : '')
+          : null;
+        setBindingResolution({
+          key: capturedKey,
+          error,
+          notes: notReported
+            .slice(0, NOTE_LIMIT)
+            .map((item) => t('assignment.optionalNotReported', describe(item.requirementId, item.assetId))),
+          moreNotes: Math.max(0, notReported.length - NOTE_LIMIT),
+        });
       })
       .catch((reason: unknown) => {
         if (request.signal.aborted) return;
-        // No asset exists for the module to be checked against until this point (P222/P226): this is the single
-        // up-front check of the full declared need (readings and setpoints) against the chosen asset's real data.
+        // Input problems arrive as readiness above; a failure here is about a well's source as a whole.
         const code = reason instanceof SetupApiError ? reason.code : undefined;
         const key =
-          code === 'CONFIGURED_LOGIC_INPUT_WELL_TYPE_UNSUPPORTED'
-            ? 'assignment.mappingWellTypeError'
-            : code === 'CONFIGURED_LOGIC_INPUT_UNSUPPORTED'
-              ? 'assignment.mappingErrorUnsupported'
-              : code === 'CONFIGURED_LOGIC_SOURCE_UNAVAILABLE'
-                ? 'assignment.mappingErrorSource'
-                : 'assignment.mappingError';
-        setBindingResolution({ key: capturedKey, error: t(key) });
+          code === 'CONFIGURED_LOGIC_SOURCE_UNAVAILABLE' ? 'assignment.mappingErrorSource' : 'assignment.mappingError';
+        setBindingResolution({ key: capturedKey, error: t(key), notes: [], moreNotes: 0 });
       });
     return () => request.abort();
     // The key contains the module version and all selected asset-role bindings.
@@ -263,7 +294,8 @@ export function ConfiguredLogicSetupPanel({
   const mappingPending = Boolean(
     manifest?.dataRequirements.length && !hasPreservedBindings && bindingResolution?.key !== bindingKey,
   );
-  const mappingError = !hasPreservedBindings && bindingResolution?.key === bindingKey ? bindingResolution.error : null;
+  const currentResolution = !hasPreservedBindings && bindingResolution?.key === bindingKey ? bindingResolution : null;
+  const mappingError = currentResolution?.error ?? null;
   const [scheduleDraft, setScheduleDraft] = useState(() => initialScheduleDraft(revision?.schedule));
   const scheduleResult = buildAssignmentSchedule(scheduleDraft);
   // This form's state is also changed by the form itself (choosing a module fills the name and bindings, choosing a
@@ -807,6 +839,16 @@ export function ConfiguredLogicSetupPanel({
           </CollapsibleSection>
           {mappingPending && <LoadingIndicator size="small" label={t('assignment.resolving')} />}
           {mappingError && <Notice tone="error">{mappingError}</Notice>}
+          {currentResolution && currentResolution.notes.length > 0 && (
+            <Notice tone="info">
+              {currentResolution.notes.map((note) => (
+                <p key={note}>{note}</p>
+              ))}
+              {currentResolution.moreNotes > 0 && (
+                <p>{t('assignment.optionalNotReportedMore', { count: currentResolution.moreNotes })}</p>
+              )}
+            </Notice>
+          )}
           <CollapsibleSection title={t('assignment.dataSources')}>
             <p>{t('assignment.derived')}</p>
             {manifest?.dataRequirements.map((input) => (
