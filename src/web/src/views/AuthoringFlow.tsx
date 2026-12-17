@@ -34,7 +34,7 @@ import { loadAdapterOperations } from './adapterOperations';
 import { CalculationsEditor, RulesEditor } from './AuthoringLogic';
 import { AuditsEditor, RunStateEditor } from './AuthoringRunState';
 import { InputCard, aggregationLabels, sourceLabels, text } from './AuthoringInputCard';
-import { AuthoringOutline, outline, type Section } from './AuthoringOutline';
+import { AuthoringOutline, outline, type AuthoringSection } from './AuthoringOutline';
 import { GuidedLivePreview } from './GuidedLivePreview';
 import { TestsEditor, parseScenarios, type Scenario } from './AuthoringTests';
 import { ParametersEditor, hasParameterProblems } from './AuthoringParameters';
@@ -210,7 +210,7 @@ export function AuthoringFlow({
   const [draft, setDraft] = useState<GuidedModuleDraftResponse | null>(null);
   // The draft as last loaded or saved; null until a draft exists on the server.
   const [saved, setSaved] = useState<AuthoringContent | null>(null);
-  const [selected, setSelected] = useState<Section>('inputs');
+  const [selected, setSelected] = useState<AuthoringSection>('inputs');
   const [justSaved, setJustSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -348,7 +348,7 @@ export function AuthoringFlow({
   const provider = providers.find((item) => item.adapterKey === providerKey);
   const inputs = useMemo(() => (manifest ? inputsOf(manifest) : []), [manifest]);
   const inputNames = useMemo(() => inputs.map(inputName), [inputs]);
-  const counts: Record<Section, number> = {
+  const counts: Record<AuthoringSection, number> = {
     inputs: inputs.length,
     parameters: rules.parameters.length,
     audits: rules.audits?.length ?? 0,
@@ -367,7 +367,7 @@ export function AuthoringFlow({
   const needsRevisionAfterFeedback = closedReview?.status === 'ChangesRequested';
   // The author took the revision back themselves, so it may go back unchanged: Submit saves it as a new revision first.
   const resubmitAfterWithdrawal = closedReview?.status === 'Withdrawn';
-  const problemSections: Partial<Record<Section, true>> = {
+  const problemSections: Partial<Record<AuthoringSection, true>> = {
     ...(!contractIsComplete(manifest) && { inputs: true }),
     ...(hasParameterProblems(rules, inputNames) && { parameters: true }),
     ...(logicIssues.audits && { audits: true }),

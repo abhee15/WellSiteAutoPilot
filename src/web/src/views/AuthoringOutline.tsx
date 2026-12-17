@@ -2,9 +2,9 @@ import { CircleAlert } from 'lucide-react';
 import { t } from '../localization';
 
 /** The parts of a module an author works through, in the order the outline lists them. */
-export type Section = 'inputs' | 'parameters' | 'audits' | 'calculations' | 'rules' | 'state' | 'tests';
+export type AuthoringSection = 'inputs' | 'parameters' | 'audits' | 'calculations' | 'rules' | 'state' | 'tests';
 export const outline: {
-  id: Section;
+  id: AuthoringSection;
   label:
     | 'flow.outlineInputs'
     | 'flow.outlineParameters'
@@ -34,10 +34,10 @@ export function AuthoringOutline({
   problems,
   onSelect,
 }: {
-  selected: Section;
-  counts: Record<Section, number>;
-  problems: Partial<Record<Section, true>>;
-  onSelect: (section: Section) => void;
+  selected: AuthoringSection;
+  counts: Record<AuthoringSection, number>;
+  problems: Partial<Record<AuthoringSection, true>>;
+  onSelect: (section: AuthoringSection) => void;
 }) {
   return (
     <nav className="authoring-outline" aria-label={t('flow.outline')}>

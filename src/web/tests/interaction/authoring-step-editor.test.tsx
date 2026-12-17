@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RulesEditor } from '../../src/views/AuthoringLogic';
 import { AuthoringOutline, outline } from '../../src/views/AuthoringOutline';
-import type { Section } from '../../src/views/AuthoringOutline';
+import type { AuthoringSection } from '../../src/views/AuthoringOutline';
 import { AuthoringStepEditor } from '../../src/views/AuthoringStepEditor';
 import type { AuthoringInputContext } from '../../src/views/AuthoringStepEditor';
 import { addCurrentInput, blankContractManifest, inputsOf } from '../../src/views/contractManifest';
@@ -31,7 +31,7 @@ const noInputs: AuthoringInputContext = {
 const lastModel = (onChange: ReturnType<typeof vi.fn>) => onChange.mock.calls.at(-1)?.[0] as RulesModel;
 
 describe('the module outline', () => {
-  const counts: Record<Section, number> = {
+  const counts: Record<AuthoringSection, number> = {
     inputs: 2,
     parameters: 1,
     audits: 0,
