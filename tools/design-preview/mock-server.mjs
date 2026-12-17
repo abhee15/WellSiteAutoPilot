@@ -23,6 +23,7 @@ const needs = [
   [/^\/api\/v1\/executions/, 'executions.read'], [/^\/api\/v1\/logic-modules/, 'logic.read'],
   [/^\/api\/v1\/configured-logic/, 'configured-logic.read'], [/^\/api\/v1\/recommendations/, 'recommendations.read'],
   [/^\/api\/v1\/(assets|asset-types)/, 'assets.read'], [/^\/api\/v1\/connections/, 'connections.read'],
+  [/^\/api\/v1\/guided-module-(drafts|samples)/, 'logic.authoring.manage'],
   [/^\/api\/v1\/security\/(users|roles|role-permissions|grants|groups|directory|directories|audit-events|assets)/, 'security.manage'],
 ];
 
@@ -117,6 +118,23 @@ const responses = {
       moduleId: 'esp-frequency-optimizer', moduleVersion: '1.2.0', reasonCode: 'intake_pressure_high', quantity: 'ChokePosition',
       createdAtUtc: iso(40), expiresAtUtc: new Date(now + 3_000_000).toISOString() }],
 };
+// One authoring draft, started from a shipped sample and read straight from the server source, so the Workflow tab
+// can be reviewed with real inputs, settings, audits, calculations, rules, state and tests. The adapter operation
+// catalogue stays empty (the unknown-path default), so source pickers show no suggestions; nothing here reaches a provider.
+const sampleDir = new URL('../../src/server/WellSiteAutoPilot.Application/Logic/Samples/unico-target-fillage/', import.meta.url);
+const sampleFile = name => readFileSync(new URL(name, sampleDir), 'utf8');
+const sampleInfo = JSON.parse(sampleFile('sample.json'));
+const authoringDraft = { id: id(1200), revision: 3, manifestJson: sampleFile('module.manifest.json'), sourceHints: [],
+  rulesJson: sampleFile('module.rules.json'), scenariosJson: sampleFile('scenarios.json'), updatedAtUtc: iso(45),
+  submitted: false, latestReview: null };
+Object.assign(responses, {
+  '/api/v1/guided-module-drafts': [authoringDraft],
+  ['/api/v1/guided-module-drafts/' + authoringDraft.id]: authoringDraft,
+  '/api/v1/guided-module-drafts/providers': [{ adapterKey: sampleInfo.adapterKey, displayName: 'ForeSite', currentValuesOnly: false, externalSources: [] }],
+  '/api/v1/guided-module-drafts/authoring-guidance': { readings: [] },
+  '/api/v1/guided-module-samples': [{ id: sampleInfo.id, title: sampleInfo.title, summary: sampleInfo.summary, adapterKey: sampleInfo.adapterKey,
+    category: sampleInfo.category, tags: sampleInfo.tags, showcases: sampleInfo.showcases, limitations: sampleInfo.limitations }],
+});
 // Exercise multiple saved deployments and catalog versions in the Logic visual review.
 if (process.env.LOGIC_CONFIGURATIONS_PREVIEW === '1') {
   const connectionA = responses['/api/v1/connections'][0];
