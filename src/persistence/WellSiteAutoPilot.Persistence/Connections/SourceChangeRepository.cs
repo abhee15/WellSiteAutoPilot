@@ -205,16 +205,19 @@ public sealed class SourceChangeRepository(WellSiteAutoPilotDbContext db, TimePr
         if (subject.UserId != actor.UserId || string.IsNullOrWhiteSpace(actor.IdentityName) || actor.IdentityName.Length > 256) throw Denied();
         try
         {
-            await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-            await AuthorityAsync(subject, ct);
-            var connection = (await db.Connections.FromSqlInterpolated($"""
-                SELECT c.* FROM integration.connections AS c WHERE c."Id" = {connectionId} FOR UPDATE OF c
-                """).AsNoTracking().ToArrayAsync(ct)).SingleOrDefault() ?? throw Missing();
-            var result = await action(connection);
-            await AuthorityAsync(subject, ct);
-            await db.SaveChangesAsync(ct);
-            await transaction.CommitAsync(ct);
-            return result;
+            return await ConnectionRowWrites.RetryAsync(db, async () =>
+            {
+                await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+                await AuthorityAsync(subject, ct);
+                var connection = (await db.Connections.FromSqlInterpolated($"""
+                    SELECT c.* FROM integration.connections AS c WHERE c."Id" = {connectionId} FOR UPDATE OF c
+                    """).AsNoTracking().ToArrayAsync(ct)).SingleOrDefault() ?? throw Missing();
+                var result = await action(connection);
+                await AuthorityAsync(subject, ct);
+                await db.SaveChangesAsync(ct);
+                await transaction.CommitAsync(ct);
+                return result;
+            });
         }
         catch (Exception error) when (error.GetBaseException() is PostgresException postgres &&
             postgres.SqlState is PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected or PostgresErrorCodes.UniqueViolation)

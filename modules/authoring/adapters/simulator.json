@@ -1,0 +1,25 @@
+{
+  "adapter": {
+    "key": "simulator",
+    "descriptionVersion": 1,
+    "displayName": "Provider Simulator",
+    "externalSources": []
+  },
+  "reads": {
+    "resourceKind": "simulator.well",
+    "currentQuantities": [
+      "CasingPressure",
+      "CurrentSPM",
+      "PumpFillage",
+      "TargetPumpFillage",
+      "TubingPressure"
+    ],
+    "structuredCurrentReads": [],
+    "historyQuantities": [],
+    "wellTestQuantities": [],
+    "servesDailyQuantities": false,
+    "servesSetpoints": false,
+    "servesAlarmCounts": false,
+    "servesNamedPoints": false
+  }
+}

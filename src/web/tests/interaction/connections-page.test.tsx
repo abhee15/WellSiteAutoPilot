@@ -48,6 +48,15 @@ describe('Connections page', () => {
     await waitFor(() => expect(screen.getByRole('tab', { name: 'Adapters' }).getAttribute('aria-selected')).toBe('true'));
   });
 
+  it('puts the list and the details in the shared panes, so each scrolls on its own and the page does not', async () => {
+    vi.mocked(api.loadConnections).mockResolvedValue([saved()]);
+    render(<ConnectionsPage canManage />);
+    await screen.findByText('Field simulator');
+    const panes = document.querySelector('.split-panes');
+    expect(panes?.querySelector(':scope > .split-browse')).toBeTruthy();
+    expect(panes?.querySelector(':scope > .split-selected')).toBeTruthy();
+  });
+
   it('lists connections with their state and opens one', async () => {
     vi.mocked(api.loadConnections).mockResolvedValue([saved()]);
     render(<ConnectionsPage canManage />);

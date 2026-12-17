@@ -45,11 +45,15 @@ public static class RulesContract
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 
-    /// <summary>Both files, by name, as they should be on disk.</summary>
+    /// <summary>
+    /// Every contract file, by name, as it should be on disk: the definition schema, the language, and the schema of a
+    /// module project's wsa-project.json (<see cref="Projects.ModuleProjectFormat"/>), which points offline tools at the same folder.
+    /// </summary>
     public static IReadOnlyDictionary<string, string> Files() => new SortedDictionary<string, string>(StringComparer.Ordinal)
     {
         [SchemaFile] = Write(DefinitionSchema()),
-        [LanguageFile] = Write(Language())
+        [LanguageFile] = Write(Language()),
+        [Projects.ModuleProjectFormat.SchemaFile] = Write(Projects.ModuleProjectFormat.Schema())
     };
 
     public static JsonObject DefinitionSchema()

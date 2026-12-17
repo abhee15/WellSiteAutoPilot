@@ -121,8 +121,8 @@ function ConnectionWorkspace({ canManage }: { canManage: boolean }) {
   });
 
   return (
-    <div className="connections-layout">
-      <section className="panel" aria-label={t('connections.listLabel')}>
+    <div className="split-panes connections-layout">
+      <section className="panel split-browse" aria-label={t('connections.listLabel')}>
         <PanelHeader title={t('connections.listLabel')}
           actions={canManage ? <ActionButton label={t('connections.new')} variant="primary"
             disabled={adapters.length === 0} onClick={() => setSelected('new')} /> : undefined} />
@@ -146,7 +146,7 @@ function ConnectionWorkspace({ canManage }: { canManage: boolean }) {
           })}
         </ul>
       </section>
-      <section className="panel" aria-label={t('connections.details')}>
+      <section className="panel split-selected" aria-label={t('connections.details')}>
         {selected === 'new' && canManage && adapters.length > 0 && (
           <ConnectionForm key="new" connection={null} adapters={adapters} canManage
             onSaved={saved => { replace(saved); setSelected(saved.id); }} onGone={() => undefined} />
