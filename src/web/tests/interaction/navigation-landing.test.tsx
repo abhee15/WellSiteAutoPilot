@@ -58,7 +58,7 @@ it('only offers the Access section when nothing else is readable', async () => {
   signIn(['security.manage']);
   render(<App />);
   await waitFor(() => expect(window.location.hash).toBe('#access'));
-  expect(screen.queryByRole('link', { name: 'Overview' })).toBeNull();
+  await waitFor(() => expect(screen.queryByRole('link', { name: 'Overview' })).toBeNull());
 });
 
 it('collapses the side panel to an icon rail, remembers it, and keeps every link named', async () => {

@@ -1,5 +1,27 @@
-// The settings, calculations and rules of a module, as the server stores them. Only settings are edited so far;
-// calculations and rules pass through untouched so nothing an author saved is lost.
+// The settings, calculations and rules of a module, as the editor holds them. The shape, kinds, function list, keywords,
+// patterns and limits come from rulesContract.generated.ts, which is generated from the C# rules code; the checks at the
+// end of the type declarations fail the build when this model and the server's definition stop having the same fields.
+import {
+  reservedOutcomeCodes,
+  ruleFunctions,
+  ruleKeywords,
+  ruleKinds,
+  ruleLimits,
+  rulePatterns,
+} from './rulesContract.generated';
+import type {
+  RulesActionGroup,
+  RulesAlarm,
+  RulesAudit,
+  RulesAuditFailure,
+  RulesCalculation,
+  RulesDefinition,
+  RulesInvariant,
+  RulesParameter,
+  RulesRecommendation,
+  RulesRule,
+  RulesStateItem,
+} from './rulesContract.generated';
 
 interface RuleParameter {
   id: string;
@@ -16,8 +38,8 @@ interface RuleParameter {
   optional?: boolean;
 }
 
-export type ParameterKind = 'number' | 'bool' | 'enum';
-export const parameterKinds: ParameterKind[] = ['number', 'bool', 'enum'];
+export type ParameterKind = (typeof ruleKinds.parameter)[number];
+export const parameterKinds: readonly ParameterKind[] = ruleKinds.parameter;
 
 interface RuleCalculation {
   id: string;
@@ -57,7 +79,7 @@ export interface RuleGroup {
 
 export interface RuleAlarm {
   id: string;
-  action: 'set' | 'clear';
+  action: (typeof ruleKinds.alarmAction)[number];
 }
 
 export interface RuleItem {
@@ -72,11 +94,11 @@ export interface RuleItem {
   alarm?: RuleAlarm;
   /** Run state to store when this rule decides, by state name. */
   set?: Record<string, string>;
-  oncePer?: 'day';
+  oncePer?: (typeof ruleKinds.oncePer)[number];
 }
 
-export type StateKind = 'number' | 'bool' | 'text';
-export const stateKinds: StateKind[] = ['number', 'bool', 'text'];
+export type StateKind = (typeof ruleKinds.state)[number];
+export const stateKinds: readonly StateKind[] = ruleKinds.state;
 
 export interface RuleStateItem {
   name: string;
@@ -87,10 +109,19 @@ export interface RuleAudit {
   id: string;
   elements: string[];
   expected: string;
-  onFail: { outcomeCode: string; reasonCode?: string; reason?: string; alarm?: RuleAlarm };
+  onFail: RuleAuditFailure;
+  /** How the elements are compared; "all", the only mode, when present. */
+  mode?: (typeof ruleKinds.auditElementMode)[number];
 }
 
-export type AuditMode = 'first' | 'all';
+export interface RuleAuditFailure {
+  outcomeCode: string;
+  reasonCode?: string;
+  reason?: string;
+  alarm?: RuleAlarm;
+}
+
+export type AuditMode = (typeof ruleKinds.auditMode)[number];
 
 export interface RulesModel {
   parameters: RuleParameter[];
@@ -103,33 +134,46 @@ export interface RulesModel {
   clearAlarms?: string[];
 }
 
-export const emptyRules: RulesModel = { parameters: [], calculations: [], rules: [] };
+/** True only when the editor's type has exactly the server type's fields and every value it holds is one the server reads. */
+type Mirrors<Editor, Server> = [Exclude<keyof Editor, keyof Server>, Exclude<keyof Server, keyof Editor>] extends [
+  never,
+  never,
+]
+  ? Editor extends Server
+    ? true
+    : false
+  : false;
+type Holds<Check extends true> = Check;
 
-export const functionNames = [
-  'min',
-  'max',
-  'avg',
-  'abs',
-  'round',
-  'ceil',
-  'floor',
-  'hasValue',
-  'previous',
-  'hasPrevious',
-  'clamp',
-  'if',
+/**
+ * Fails the build when a field is added to, renamed in or removed from the C# rules records and this model has not
+ * followed: regenerate rulesContract.generated.ts, then give the field its place here and in the readers below (the
+ * round-trip test of tests/fixtures/rules-definition-complete.json checks the readers keep it).
+ */
+export type RulesModelMirrorsServer = [
+  Holds<Mirrors<RulesModel, RulesDefinition>>,
+  Holds<Mirrors<RuleParameter, RulesParameter>>,
+  Holds<Mirrors<RuleCalculation, RulesCalculation>>,
+  Holds<Mirrors<RuleRecommendation, RulesRecommendation>>,
+  Holds<Mirrors<RuleItem, RulesRule>>,
+  Holds<Mirrors<RuleInvariant, RulesInvariant>>,
+  Holds<Mirrors<RuleGroup, RulesActionGroup>>,
+  Holds<Mirrors<RuleAlarm, RulesAlarm>>,
+  Holds<Mirrors<RuleStateItem, RulesStateItem>>,
+  Holds<Mirrors<RuleAudit, RulesAudit>>,
+  Holds<Mirrors<RuleAuditFailure, RulesAuditFailure>>,
 ];
 
+export const emptyRules: RulesModel = { parameters: [], calculations: [], rules: [] };
+
+/** Every function an expression may call, as the server lists them. */
+export const functionNames: readonly string[] = ruleFunctions.map((item) => item.name);
+
 /** Words an expression reads as itself rather than as a name: its keywords and every function. */
-const reservedNames: ReadonlySet<string> = new Set([
-  'true',
-  'false',
-  'and',
-  'or',
-  'not',
-  ...functionNames.map((name) => name.toLowerCase()),
-]);
-const identifier = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+const reservedNames: ReadonlySet<string> = new Set(
+  [...ruleKeywords, ...functionNames].map((name) => name.toLowerCase()),
+);
+const identifier = rulePatterns.identifier;
 
 /** What is wrong with a name an author typed: it is not an identifier, or it is already used. */
 export type NameProblem = 'name' | 'duplicate';
@@ -265,10 +309,12 @@ const stringsOf = (value: unknown) =>
 function auditOf(item: Record<string, unknown>): RuleAudit {
   const fail = (typeof item.onFail === 'object' && item.onFail !== null ? item.onFail : {}) as Record<string, unknown>;
   const alarm = alarmOf(fail.alarm);
+  const mode = ruleKinds.auditElementMode.find((known) => known === item.mode);
   return {
     id: textOf(item.id),
     elements: stringsOf(item.elements) ?? [],
     expected: textOf(item.expected),
+    ...(mode ? { mode } : {}),
     onFail: {
       outcomeCode: textOf(fail.outcomeCode),
       ...(typeof fail.reasonCode === 'string' ? { reasonCode: fail.reasonCode } : {}),
@@ -374,7 +420,12 @@ export function parameterProblems(model: RulesModel, takenNames: string[]): Map<
       if (item.default !== 0 && item.default !== 1) problems.set(index, 'default');
     } else if (item.kind === 'enum') {
       const values = item.values ?? [];
-      if (values.length === 0 || values.length > 32 || new Set(values).size !== values.length)
+      if (
+        values.length === 0 ||
+        values.length > ruleLimits.maximumEnumValues ||
+        values.some((value) => value.trim() === '' || value.length > ruleLimits.maximumEnumValueLength) ||
+        new Set(values).size !== values.length
+      )
         problems.set(index, 'values');
       else if (item.defaultValue !== undefined && !values.includes(item.defaultValue)) problems.set(index, 'default');
     } else if (item.default === null) {
@@ -527,14 +578,15 @@ export const ruleStarters: RuleStarter[] = [
   },
 ];
 
-export const maxGroupMembers = 8;
+export const maxGroupMembers = ruleLimits.maximumGroupMembers;
 
 /** Two blank setpoints, the smallest group the server accepts. */
 export const blankGroup = (): RuleGroup => ({ members: [blankRecommendation, blankRecommendation] });
 
-export const outcomePattern = /^[A-Z][A-Z0-9_]{0,127}$/;
-const alarmPattern = /^[A-Za-z0-9_-]{1,64}$/;
-export const alarmIdValid = (id: string) => alarmPattern.test(id);
+/** An outcome code: upper case letters, digits and underscores, and not one the engine keeps for itself. */
+export const outcomeCodeValid = (code: string) =>
+  rulePatterns.code.test(code) && !(reservedOutcomeCodes as readonly string[]).includes(code);
+export const alarmIdValid = (id: string) => rulePatterns.alarmId.test(id);
 
 export function addAudit(model: RulesModel, id: string): RulesModel {
   const audit: RuleAudit = { id, elements: [], expected: '', onFail: { outcomeCode: '' } };
@@ -645,7 +697,7 @@ function recommendationIncomplete(recommend: RuleRecommendation): boolean {
 
 /** Every member needs its current value, so the group can say what to restore. */
 function groupIncomplete(group: RuleGroup, names: Set<string>): boolean {
-  if (group.members.length < 2 || group.members.length > maxGroupMembers) return true;
+  if (group.members.length < ruleLimits.minimumGroupMembers || group.members.length > maxGroupMembers) return true;
   const setpoints = new Set<string>();
   for (const member of group.members) {
     const setpoint = member.setpoint;
@@ -657,8 +709,7 @@ function groupIncomplete(group: RuleGroup, names: Set<string>): boolean {
   for (const item of group.invariants ?? []) {
     if (nameProblem(item.id, ids, false)) return true;
     ids.add(item.id);
-    if (item.expression.trim() === '' || item.reason.trim() === '' || !outcomePattern.test(item.outcomeCode))
-      return true;
+    if (item.expression.trim() === '' || item.reason.trim() === '' || !outcomeCodeValid(item.outcomeCode)) return true;
   }
   return false;
 }
@@ -678,11 +729,11 @@ export function logicProblems(
   for (const rule of model.rules) {
     if (nameProblem(rule.id, ruleIds, false)) problems.rules = true;
     ruleIds.add(rule.id);
-    if (rule.when.trim() === '' || rule.reason.trim() === '' || !outcomePattern.test(rule.outcomeCode))
+    if (rule.when.trim() === '' || rule.reason.trim() === '' || !outcomeCodeValid(rule.outcomeCode))
       problems.rules = true;
     if (rule.recommend && recommendationIncomplete(rule.recommend)) problems.rules = true;
     if (rule.group && groupIncomplete(rule.group, names)) problems.rules = true;
-    if (rule.alarm && !alarmPattern.test(rule.alarm.id)) problems.rules = true;
+    if (rule.alarm && !alarmIdValid(rule.alarm.id)) problems.rules = true;
   }
   const stateNames = new Set<string>();
   for (const item of model.state ?? []) {
@@ -693,13 +744,13 @@ export function logicProblems(
   for (const audit of model.audits ?? []) {
     if (nameProblem(audit.id, auditIds, false)) problems.audits = true;
     auditIds.add(audit.id);
-    if (audit.elements.length === 0 || audit.expected.trim() === '' || !outcomePattern.test(audit.onFail.outcomeCode))
+    if (audit.elements.length === 0 || audit.expected.trim() === '' || !outcomeCodeValid(audit.onFail.outcomeCode))
       problems.audits = true;
-    if (audit.onFail.alarm && !alarmPattern.test(audit.onFail.alarm.id)) problems.audits = true;
+    if (audit.onFail.alarm && !alarmIdValid(audit.onFail.alarm.id)) problems.audits = true;
   }
   if (
     new Set(model.clearAlarms ?? []).size !== (model.clearAlarms ?? []).length ||
-    (model.clearAlarms ?? []).some((id) => !alarmPattern.test(id))
+    (model.clearAlarms ?? []).some((id) => !alarmIdValid(id))
   )
     problems.state = true;
   return problems;
