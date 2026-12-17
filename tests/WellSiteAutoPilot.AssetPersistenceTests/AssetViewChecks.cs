@@ -347,10 +347,14 @@ internal static class AssetViewChecks
 
     private sealed class FakeAdapters : IGatewayAdapters
     {
+        // Like the real ForeSite descriptor, the well type is the classification of a ForeSite well and pump fillage applies to the
+        // well types ForeSite lists for it, so an ESP well is judged from the description rather than from the adapter's key.
         private static readonly AdapterDescriptor ForeSite = new("foresite", "ForeSite", "Test adapter.", 1, [],
             [new ProviderCapability(ProviderCapabilityKind.CurrentData, "Current")],
+            GroupingFields: [new DiscoveryField(ForeSiteWellTypes.AttributeKey, ForeSiteWellTypes.Classification.Label, "Unknown type")],
             Operations: [EngineeringOperationSchemas.Current("current.pumpfillage", "Pump fillage", "Test read.", "PumpFillage",
-                "foresite.well", "%", "UTC", "Source", 6)]);
+                "foresite.well", "%", "UTC", "Source", 6) with { AppliesTo = ForeSiteSurveillanceCatalogue.Find("PumpFillage")!.WellTypes }],
+            AssetTypes: [new AdapterAssetType("foresite.well", AdapterAssetNoun.Well, ForeSiteWellTypes.Classification)]);
 
         public Task<IReadOnlyList<AdapterDescriptor>> ListAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<AdapterDescriptor>>([ForeSite]);
