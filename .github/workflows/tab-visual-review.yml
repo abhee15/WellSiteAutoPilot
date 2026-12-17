@@ -119,6 +119,8 @@ jobs:
           python ../../tools/design-preview/capture-shared-forms.py "$GITHUB_WORKSPACE/preview-forms" "$GITHUB_WORKSPACE/screenshots/shared-forms" http://127.0.0.1:5198 http://127.0.0.1:5199
       - name: Review recommendation task and scroll ownership
         run: python after/tools/design-preview/capture-recommendations.py "$GITHUB_WORKSPACE/screenshots/recommendations" http://127.0.0.1:5198 http://127.0.0.1:5199
+      - name: Review the module authoring Workflow tab
+        run: python after/tools/design-preview/capture-authoring.py "$GITHUB_WORKSPACE/screenshots/authoring" http://127.0.0.1:5198 http://127.0.0.1:5199
       - name: Review long command lists and expanded control forms
         run: python after/tools/design-preview/capture-command-scroll.py "$GITHUB_WORKSPACE/screenshots/command-scroll" http://127.0.0.1:5198 http://127.0.0.1:5199
       - name: Review typography roles and Overview hierarchy
