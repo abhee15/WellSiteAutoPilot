@@ -1616,6 +1616,7 @@ export const englishMessages = {
   'flow.outcomeHoldHelp': 'Record why this run must not act yet, such as missing data. No setpoint changes.',
   'flow.outcomeGroupSetpoint': 'Change a setpoint',
   'flow.ruleEdit': 'Edit rule',
+  'flow.whenRequired': 'Enter a condition.',
   'flow.ruleIncomplete': 'No condition yet',
   'flow.ruleKindGroup': 'Setpoint change (group)',
   'flow.ruleKindSingle': 'Setpoint change (single)',

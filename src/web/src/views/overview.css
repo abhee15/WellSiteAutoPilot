@@ -37,7 +37,16 @@
 @container (width >= 60em) {
   .overview-panels {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: stretch;
+    align-items: start;
+  }
+  /* Decisions are the longest list, so they take the left column on their own. The other three stack on the right and
+     start right under each other, instead of waiting for the row above to be as tall as the decisions. */
+  .overview-panels:has(> .overview-decisions) > .overview-decisions {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+  }
+  .overview-panels:has(> .overview-decisions) > :is(.overview-failures, .overview-logic-assets, .overview-latest) {
+    grid-column: 2;
   }
   .overview-panels > .overview-setup-panel {
     grid-column: 1 / -1;
