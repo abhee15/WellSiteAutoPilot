@@ -539,3 +539,54 @@ it('shows the approved modules total and says "at least" when the lists are full
   expect(glance.getByRole('link', { name: /^Approved modules/ }).getAttribute('href')).toBe('#logic/modules');
   expect((await glance.findByRole('link', { name: /^Decisions waiting/ })).textContent).toContain('50+');
 });
+
+it('says how long the longest-waiting decision has waited, and compares failed runs with the day before', async () => {
+  const proposal = (id: string, minutes: number) => ({
+    id,
+    assetId: 'a1',
+    executionId: 'e' + id,
+    command: 'Set frequency',
+    suggestedValue: 48,
+    unit: 'Hz',
+    canDecide: true,
+    status: 'Pending',
+    createdAtUtc: new Date(Date.now() - minutes * 60_000).toISOString(),
+    expiresAtUtc: new Date(Date.now() + 3600_000).toISOString(),
+  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => response([proposal('r1', 40), proposal('r2', 5)])),
+  );
+  const failedAgo = (id: string, hours: number) => ({
+    executionId: id,
+    logicInstanceId: 'c1',
+    status: 'Failed',
+    requestedAtUtc: new Date(Date.now() - hours * 3_600_000).toISOString(),
+  });
+  render(
+    <OverviewPage
+      {...(props as never)}
+      executions={[failedAgo('f1', 1), failedAgo('f2', 2), failedAgo('f3', 3), failedAgo('f4', 30)] as never}
+    />,
+  );
+  const glance = within(await screen.findByRole('region', { name: 'At a glance' }));
+  expect(await glance.findByText('Oldest 40 minutes ago')).toBeTruthy();
+  expect(glance.getByText('Last 24 hours, up 2')).toBeTruthy();
+  expect(screen.getByText(/^Updated /)).toBeTruthy();
+});
+
+it('keeps the plain 24-hour note when the loaded runs stop at their limit', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => response([])),
+  );
+  const many = Array.from({ length: 1000 }, (_, index) => ({
+    executionId: 'x' + index,
+    logicInstanceId: 'c1',
+    status: 'Completed',
+    requestedAtUtc: new Date(Date.now() - 3_600_000).toISOString(),
+  }));
+  render(<OverviewPage {...(props as never)} executions={many as never} />);
+  const glance = within(await screen.findByRole('region', { name: 'At a glance' }));
+  expect(glance.getByText('In the last 24 hours')).toBeTruthy();
+});
