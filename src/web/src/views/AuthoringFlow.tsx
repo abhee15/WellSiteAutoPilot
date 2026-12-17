@@ -346,7 +346,7 @@ export function AuthoringFlow({
     void getGuidedModuleDraft({ path: { id: draftId }, signal: controller.signal })
       .then(({ data }) => {
         if (controller.signal.aborted) return;
-        if (!data?.manifestJson || data.definition) {
+        if (!data?.manifestJson) {
           setFailed(t('flow.cannotOpen'));
           return;
         }

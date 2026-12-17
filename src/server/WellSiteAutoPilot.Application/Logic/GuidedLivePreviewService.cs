@@ -16,59 +16,6 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
     IAssetConnectionSourceReader sources, IConnectionRepository connections, IRequestAccessRepository access,
     IExecutionMeasurementGateway gateway, IGatewayAdapters adapters, IGuidedHistoryGateway history, TimeProvider clock)
 {
-    public async Task<GuidedLivePreview> PreviewAsync(Guid draftId, int expectedRevision, Guid assetId,
-        string? correlationId, AccessSubject subject, CancellationToken cancellationToken = default)
-    {
-        var draft = await drafts.GetAsync(draftId, subject, cancellationToken);
-        draft.RequireRevision(expectedRevision);
-        draft.RequireThresholdLogic();
-        var artifact = await DeclarativeThresholdPackageBuilder.BuildAsync(draft.Content.Manifest, draft.Content.Definition!, cancellationToken);
-        var module = artifact.Package.DeclarativeModule!;
-        var initial = await ReadContextAsync(subject, assetId, cancellationToken);
-        var manifest = artifact.Package.Manifest;
-        var rule = await ReadRuleAsync(initial, cancellationToken);
-        // A threshold module needs every declared input, so any unsupported input blocks it, optional or not.
-        if (manifest.DataRequirements.Any(input => UnsupportedReason(manifest, initial, rule, input) is { } reason &&
-                OptionalInputs.Blocks(input, reason, optionalHonoured: false)))
-            throw new WellSiteAutoPilotException("GUIDED_LIVE_INPUT_UNSUPPORTED", FailureKind.Validation,
-                "This connection does not support the draft inputs.");
-
-        await RequireMatchingAssetAsync(manifest, initial, subject, cancellationToken);
-
-        var readings = new List<GuidedLiveReading>(manifest.DataRequirements.Count);
-        var first = await ObserveAsync(module.Input.Id, module.Input.Quantity);
-        var second = module.Subtrahend is { } input ? await ObserveAsync(input.Id, input.Quantity) : null;
-        await RequireCurrentContextAsync();
-        var currentDraft = await drafts.GetAsync(draftId, subject, cancellationToken);
-        currentDraft.RequireRevision(expectedRevision);
-        var failure = readings.Any(item => item.TimestampKind == "UnverifiedScan") ? "EXECUTION_INPUT_TIMESTAMP_UNVERIFIED" : null;
-        var runId = Guid.NewGuid();
-        var sample = new DeclarativeThresholdSample(runId, correlationId ?? runId.ToString("D"), assetId, clock.GetUtcNow(), "{}", "{}", first, second);
-        var evidence = failure is null
-            ? await DeclarativeThresholdPreview.EvaluateAsync(artifact, sample, cancellationToken)
-            : new DeclarativeThresholdEvidence(artifact.Package.Sha256, sample, null, failure);
-        return new(evidence, readings);
-
-        async Task<LogicInputValue?> ObserveAsync(string id, string quantity)
-        {
-            await RequireCurrentContextAsync();
-            var value = await ReadCurrentAsync(initial, quantity, cancellationToken);
-            readings.Add(new(id, value.Quantity, value.Value, value.Unit, value.TimestampUtc, value.Quality, value.TimestampKind));
-            return value.Value is { } number && value.StructuredValue is null
-                ? new(id, assetId, value.Quantity, number, value.Unit, value.TimestampUtc, value.Quality, value.Source)
-                : null;
-        }
-
-        async Task RequireCurrentContextAsync()
-        {
-            var current = await ReadContextAsync(subject, assetId, cancellationToken);
-            if (!SameSource(initial, current))
-                throw new WellSiteAutoPilotException("GUIDED_LIVE_SOURCE_CHANGED", FailureKind.Conflict,
-                    "The sample asset or connection changed. Select it again.");
-        }
-
-    }
-
     /// <summary>
     /// Reads each input of a rules draft from one authorized asset and runs the saved rules on what came back.
     /// Read-only: nothing is saved and no setpoint is written. A missing or unusable reading is reported, not guessed.
@@ -158,7 +105,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         var source = await ReadContextAsync(subject, assetId, cancellationToken);
         var matchesAsset = await MatchesAssetAsync(manifest, source, subject, cancellationToken);
         var rule = await ReadRuleAsync(source, cancellationToken);
-        // Only a rules draft can run without an optional input; a threshold draft needs every input it declares.
+        // Only a draft with rules can run without an optional input; a draft with no rules yet treats every input as needed.
         var optionalHonoured = draft.Content.RulesJson is not null;
         Task<IReadOnlyCollection<int>?>? applicableQuantityIds = null;
         var results = new List<GuidedInputCompatibility>(manifest.DataRequirements.Count);
@@ -779,7 +726,6 @@ public sealed record GuidedInputCompatibility(string InputId, string Quantity, s
     long? AgeSeconds = null, int? MaximumAgeSeconds = null);
 
 public sealed record GuidedRulesLivePreview(Rules.RulesRunResult? Result, string? FailureCode, IReadOnlyList<GuidedLiveReading> Readings);
-public sealed record GuidedLivePreview(DeclarativeThresholdEvidence Evidence, IReadOnlyList<GuidedLiveReading> Readings);
 public sealed record GuidedLiveReading(string InputId, string Quantity, decimal? Value, string Unit,
     DateTimeOffset TimestampUtc, string Quality, string? TimestampKind)
 {
