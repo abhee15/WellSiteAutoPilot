@@ -5,9 +5,17 @@ and the provider simulator today). Each is the `adapter.json` a module project
 carries: the adapter's key, description version, name and external sources, and
 its asset types. Each asset type has its resource kind, the words for it, how the
 provider classifies such objects (ForeSite's well type, or `null`) and what can be
-read from it: current, history and well-test quantities, structured reads, whether
-it serves daily values, setpoints, alarm counts and named points, and the classes
-a reading exists for when it does not exist for every class.
+read from it: current, history, well-test, daily and alarm quantities, structured
+reads, its reading families, whether it serves daily values, setpoints and alarm
+counts at all, and the classes a reading exists for when it does not exist for
+every class.
+
+A reading family (`quantityNames`) is how an adapter serves readings by name
+instead of from a fixed list: any quantity whose whole name matches `pattern` is
+read with `capability`. CygNet reads any point a facility names (current and
+history), and ForeSite any field of its daily record and the count of one alarm
+type. A pattern is a regular expression in the subset .NET, JavaScript and Python
+share, matched against the whole name (Python's `re.fullmatch`).
 
 A module input is served when any asset type of the adapter serves it; which asset
 type a role reads from is settled per asset when the module is configured.

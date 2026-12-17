@@ -72,7 +72,9 @@ internal static class AdapterCatalogueChecks
                 Applicability(derived) == Applicability(fixedRule) &&
                 derived.ServesDailyQuantities == fixedRule.ServesDailyQuantities &&
                 Same(derived.HistoryQuantities, fixedRule.HistoryQuantities) && Same(derived.WellTestQuantities, fixedRule.WellTestQuantities) &&
-                derived.ServesSetpoints == fixedRule.ServesSetpoints &&
+                derived.ServesSetpoints == fixedRule.ServesSetpoints && derived.ServesAlarmCounts == fixedRule.ServesAlarmCounts &&
+                Families(derived) == Families(fixedRule) && Same(derived.AlarmQuantities, fixedRule.AlarmQuantities) &&
+                (derived.DailyQuantities ?? new HashSet<string>()).All(quantity => fixedRule.ServesDaily(quantity, AdapterReadRules.EngineeringDailyCapability)) &&
                 (derived.StructuredCurrentReads ?? []).Select(read => read.Quantity + read.SchemaId).Order(StringComparer.Ordinal)
                     .SequenceEqual((fixedRule.StructuredCurrentReads ?? []).Select(read => read.Quantity + read.SchemaId).Order(StringComparer.Ordinal)),
                 $"The descriptor of '{adapter.Key}' implies a different read rule than the registered one.");
@@ -92,6 +94,9 @@ internal static class AdapterCatalogueChecks
     private static string Applicability(AdapterReadRule rule) => string.Join(";", (rule.Applicability ?? [])
         .Select(item => item.CapabilityId + "|" + item.Quantity + "|" + string.Join(",", item.Classes.Order(StringComparer.Ordinal)))
         .Order(StringComparer.Ordinal));
+
+    private static string Families(AdapterReadRule rule) => string.Join(";", (rule.QuantityNames ?? [])
+        .Select(name => name.CapabilityId + "|" + name.Pattern).Order(StringComparer.Ordinal));
 
     private static bool Same(IReadOnlySet<string>? left, IReadOnlySet<string>? right) =>
         (left ?? new HashSet<string>()).SetEquals(right ?? new HashSet<string>());

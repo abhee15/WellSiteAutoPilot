@@ -8,6 +8,7 @@ ConnectionOperationAvailabilityChecks.Run();
 await AssetOperationChecks.RunAsync();
 await AdapterCatalogueChecks.RunAsync();
 await AdapterAssetTypeChecks.RunAsync();
+AdapterQuantityNameChecks.Run();
 await AdapterDescriptionVersionChecks.RunAsync();
 await AdapterStubChecks.RunAsync();
 await GuidedModuleSampleChecks.RunAsync();

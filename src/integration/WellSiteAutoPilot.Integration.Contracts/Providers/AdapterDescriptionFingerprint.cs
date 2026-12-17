@@ -39,7 +39,7 @@ public static class AdapterDescriptionFingerprint
                 }
             }).ToArray()),
             ["reads"] = new JsonArray(descriptor.ReadOperations().OrderBy(operation => operation.Key, StringComparer.Ordinal)
-                .Select(operation => (JsonNode?)new JsonObject
+                .Select(operation => (JsonNode?)WithPattern(new JsonObject
                 {
                     ["key"] = operation.Key,
                     ["capability"] = operation.Capability.ToString(),
@@ -50,7 +50,7 @@ public static class AdapterDescriptionFingerprint
                     ["unit"] = operation.Unit,
                     ["structuredSchemaId"] = operation.StructuredSchemaId,
                     ["appliesTo"] = operation.AppliesTo is null ? null : Sorted(operation.AppliesTo)
-                }).ToArray()),
+                }, operation.QuantityPattern)).ToArray()),
             ["readGroups"] = new JsonArray(descriptor.ReadCapabilityGroups().OrderBy(group => group.Key, StringComparer.Ordinal)
                 .Select(group => (JsonNode?)new JsonObject
                 {
@@ -60,6 +60,13 @@ public static class AdapterDescriptionFingerprint
                 }).ToArray())
         };
         return surface.ToJsonString();
+    }
+
+    // Added only when set, so the surface of an adapter that names no reading families is what it was before patterns existed.
+    private static JsonObject WithPattern(JsonObject read, string? pattern)
+    {
+        if (pattern is not null) read["quantityPattern"] = pattern;
+        return read;
     }
 
     /// <summary>The SHA-256 of <see cref="Surface"/>, as lower-case hex.</summary>

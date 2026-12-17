@@ -67,6 +67,8 @@ export function sourceOptionsFrom(adapters: readonly AdapterOperationsResponse[]
           operation.capabilityId !== wellTestValidCapability &&
           operation.capabilityId !== alarmCapability) ||
         operation.structuredSchemaId != null ||
+        // A family of readings (any point, any daily field) lists only an example; the author names the reading instead.
+        operation.quantityPattern != null ||
         !operation.quantity
       )
         continue;

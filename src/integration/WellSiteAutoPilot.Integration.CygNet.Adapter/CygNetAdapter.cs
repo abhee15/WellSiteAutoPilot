@@ -38,6 +38,35 @@ public static class CygNetAdapter
         Describe(client).ReadOperations().Where(operation => operation.Key == operationKey && operation.Limits.TimeoutSeconds is not null)
             .Select(operation => operation.Limits.TimeoutSeconds!.Value).DefaultIfEmpty(ReadTimeoutSeconds).Max());
 
+    // Declared before Descriptor: static initializers run in order.
+    /// <summary>An example point name for the point families; any UDC the facility names is read the same way.</summary>
+    private const string ExamplePoint = "PRCASXIN";
+
+    /// <summary>
+    /// The current value of any point the facility names, by its UDC: a family of readings, since each facility says which points
+    /// it has. A logical quantity the point map covers resolves through the map first.
+    /// </summary>
+    private static AdapterOperationDescriptor CurrentPoint { get; } = EngineeringOperationSchemas.Current("current.point", "Any point",
+        "Current value of any point the facility names, by its CygNet UDC.", ExamplePoint, AdapterReadRules.CygNetResourceKind, null,
+        "Point source timestamp in UTC; retrieval time is separate. Never substitute the current time for missing source time.",
+        "Preserves point reliability; missing values are refused. The unit is the point's own.", ReadTimeoutSeconds) with
+    {
+        QuantityPattern = AdapterReadRules.PointNamePattern,
+        Documentation = AdapterReferenceExamples.Current("SITE.UIS::EXAMPLE_WELL", ExamplePoint, "psi", "cygnet:example", "Uncertain", null) with
+            { ProviderReference = "ICygNetClient.ReadCurrentAsync; a name the point map does not cover is read as the facility's UDC of that name." }
+    };
+
+    /// <summary>The history of any point the facility names, by its UDC, for an installed backend with a historian.</summary>
+    private static AdapterOperationDescriptor HistoryPoint { get; } = HistoricalReadLimits.Operation("history.point", ExamplePoint,
+        AdapterReadRules.CygNetResourceKind, ReadTimeoutSeconds,
+        "Source historian timestamps in UTC; [start, end) instant interval.",
+        "Preserves source reliability. The unit is the point's own.") with
+    {
+        DisplayName = "Any point history", QuantityPattern = AdapterReadRules.PointNamePattern,
+        Documentation = AdapterReferenceExamples.History("SITE.UIS::EXAMPLE_WELL", ExamplePoint, "psi", "cygnet:example", "Uncertain") with
+            { ProviderReference = "Installed ICygNetHistoryClient backend; a name the point map does not cover is read as the facility's UDC of that name." }
+    };
+
     public static AdapterDescriptor Descriptor { get; } = new(
         Key, "CygNet",
         "Facilities held in the CygNet facility services of one domain. The Integration Gateway reads CygNet as the Windows account it runs as, " +
@@ -70,10 +99,13 @@ public static class CygNetAdapter
                 "Point source timestamp in UTC; retrieval time is separate. Never substitute the current time for missing source time.",
                 "Preserves point reliability; missing values are refused. Units follow the configured point mapping.", ReadTimeoutSeconds) with
             { Documentation = AdapterReferenceExamples.Current("SITE.UIS::EXAMPLE_WELL", quantity, "site-unit", "cygnet:example", "Uncertain", null) with
-                { ProviderReference = "ICygNetClient.ReadCurrentAsync; numeric logical quantities map to configured source UDCs and units. Source mappings are resolved at execution." } }).ToArray(),
+                { ProviderReference = "ICygNetClient.ReadCurrentAsync; numeric logical quantities map to configured source UDCs and units. Source mappings are resolved at execution." } })
+            .Append(CurrentPoint).ToArray(),
         OperationGroups: [new("surveillance", "Surveillance data", "Current measurements read through configured CygNet point mappings. Supported quantities and their units are described inside this capability.", "1.0",
-            AdapterReadRules.CygNetQuantities.Order(StringComparer.Ordinal).Select(quantity => "current." + quantity.ToLowerInvariant()).ToArray())],
-        AssetNoun: new AdapterAssetNoun("facility", "facilities"));
+            [.. AdapterReadRules.CygNetQuantities.Order(StringComparer.Ordinal).Select(quantity => "current." + quantity.ToLowerInvariant()), CurrentPoint.Key])],
+        AssetNoun: new AdapterAssetNoun("facility", "facilities"),
+        // Version 2: any point a facility names (its UDC) is declared as a family of readings, current and history.
+        DescriptionVersion: 2);
 
     /// <summary>Installed backend support, distinct from connection and individual point availability.</summary>
     public static AdapterDescriptor Describe(ICygNetClient? client)
@@ -86,10 +118,11 @@ public static class CygNetAdapter
                     "Source historian timestamps in UTC; [start, end) instant interval.",
                     "Preserves source reliability. Units come from the point mapping.") with
                     { Documentation = AdapterReferenceExamples.History("SITE.UIS::EXAMPLE_WELL", quantity, "site-unit", "cygnet:example", "Uncertain") with
-                        { ProviderReference = "Installed ICygNetHistoryClient backend. The native candidate is not activated by this declaration." } })).ToArray(),
+                        { ProviderReference = "Installed ICygNetHistoryClient backend. The native candidate is not activated by this declaration." } }))
+                .Append(HistoryPoint).ToArray(),
             OperationGroups = (Descriptor.OperationGroups ?? []).Append(new("well-trends", "Well trend data",
                 "Bounded raw historian reads supported by this installed backend. This declaration is not live native validation.", "1.0",
-                AdapterReadRules.CygNetQuantities.Order(StringComparer.Ordinal).Select(quantity => "history." + quantity.ToLowerInvariant()).ToArray())).ToArray()
+                [.. AdapterReadRules.CygNetQuantities.Order(StringComparer.Ordinal).Select(quantity => "history." + quantity.ToLowerInvariant()), HistoryPoint.Key])).ToArray()
         } : Descriptor;
         if (client is ICygNetPointCatalogClient) descriptor = CygNetPointCatalog.Describe(descriptor);
         if (client is ICygNetAlarmClient) descriptor = CygNetActiveAlarms.Describe(descriptor);
