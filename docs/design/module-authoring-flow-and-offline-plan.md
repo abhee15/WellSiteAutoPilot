@@ -93,7 +93,9 @@ One branch per feature, each a pull request to `develop`. Lanes run side by side
      (generated adapter stubs). Every adapter starts at description version 1; `feature/adapter-asset-types` adds the check that
      fails CI when a descriptor's authoring surface changes without raising it.
 3. Provider: `feature/adapter-asset-types` (descriptor declares asset types, readings per type and applicability; several resource
-   kinds per adapter), then `chore/retire-adapter-read-table` (replace `AdapterReadRules.Find` and key comparisons), then
+   kinds per adapter; the Gateway refuses an ambiguous description; ForeSite's well types become its declared classification and
+   move to description version 2; the manifest is unchanged, because the asset type a role reads from is settled per asset at
+   configure time through its binding's resource kind), then `chore/retire-adapter-read-table` (replace `AdapterReadRules.Find` and key comparisons), then
    `feature/adapter-test-provider` (made-up adapter run end to end in CI).
 4. Workflow gaps: `feature/scenario-assertions`, `feature/rules-preview-unsaved`, `feature/rules-reference-graph`, alongside
    `feature/authoring-download-import` (own service and endpoint file).

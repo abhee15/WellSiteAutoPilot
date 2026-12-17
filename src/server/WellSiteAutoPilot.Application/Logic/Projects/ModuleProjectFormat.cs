@@ -82,7 +82,7 @@ public static class ModuleProjectFormat
             content.SourceHints is { Count: > 0 } hints ? hints : null);
         // The adapter stub sits beside the project file it belongs to, ahead of the module's own files.
         var entries = new List<ModuleProjectEntry> { new(ProjectFileName, Text(JsonSerializer.SerializeToNode(file, FileOptions))) };
-        if (project.AdapterReads is { } reads) entries.Add(WriteAdapterStub(new(project.Adapter, reads)));
+        if (project.AdapterAssetTypes is { } types) entries.Add(WriteAdapterStub(new(project.Adapter, types)));
         entries.Add(new(ManifestFileName, Text(JsonSerializer.SerializeToNode(content.Manifest, LogicModuleManifestReader.SerializerOptions))));
         if (content.RulesJson is { } rules) entries.Add(new(RulesFileName, Text(JsonNode.Parse(rules))));
         if (content.ScenariosJson is { } scenarios) entries.Add(new(ScenariosFileName, Text(JsonNode.Parse(scenarios))));
@@ -120,7 +120,7 @@ public static class ModuleProjectFormat
         }
 
         var file = ReadProjectFile(Require(files, ProjectFileName, MaximumProjectFileBytes));
-        var adapterReads = Optional(files, AdapterFileName, MaximumAdapterFileBytes) is { } stubFile
+        var adapterAssetTypes = Optional(files, AdapterFileName, MaximumAdapterFileBytes) is { } stubFile
             ? ReadAdapterStub(stubFile, file.Adapter) : null;
         var manifest = await ReadManifestAsync(Require(files, ManifestFileName, MaximumManifestBytes), file.Definition,
             cancellationToken);
@@ -158,7 +158,7 @@ public static class ModuleProjectFormat
         var ignored = files.Keys
             .Where(path => !used.Contains(path) && !(file.Definition == ModuleProjectDefinitionKind.Code && IsCodePath(path)))
             .OrderBy(path => path, StringComparer.Ordinal).ToArray();
-        return new ModuleProject(file.Adapter, file.Definition, content, code, ignored, adapterReads);
+        return new ModuleProject(file.Adapter, file.Definition, content, code, ignored, adapterAssetTypes);
     }
 
     /// <summary>
@@ -172,20 +172,27 @@ public static class ModuleProjectFormat
     }
 
     /// <summary>
-    /// The project's inputs that an adapter with this read rule cannot serve, in manifest order, each with the reason code a
-    /// live test in the app gives the same input. Inputs read from one of the adapter's external sources are not the
-    /// adapter's to serve and are skipped, as in the app. Offline, the CLI passes the rule from the project's adapter stub; an
-    /// import passes the rule of the adapter installed there.
+    /// The project's inputs that an adapter with these read rules (one per asset type) cannot serve, in manifest order. An input
+    /// is served when any asset type serves it: which asset type a role reads from is settled per asset when the module is
+    /// configured. Each unserved input carries the reason code a live test in the app gives it on the first asset type. Inputs
+    /// read from one of the adapter's external sources are not the adapter's to serve and are skipped, as in the app. Offline, the
+    /// CLI passes the rules of the project's adapter stub; an import passes those of the adapter installed there.
     /// </summary>
-    public static IReadOnlyList<ModuleProjectUnservedInput> UnservedInputs(ModuleProject project, AdapterReadRule rule)
+    public static IReadOnlyList<ModuleProjectUnservedInput> UnservedInputs(ModuleProject project, IReadOnlyList<AdapterReadRule> rules)
     {
         ArgumentNullException.ThrowIfNull(project);
-        ArgumentNullException.ThrowIfNull(rule);
+        ArgumentNullException.ThrowIfNull(rules);
+        if (rules.Count == 0) throw new ArgumentException("An adapter that can be authored against has at least one asset type.", nameof(rules));
         var manifest = project.Content.Manifest;
         var external = (project.Content.SourceHints ?? []).Select(hint => hint.InputId).ToHashSet(StringComparer.Ordinal);
+        string? Reason(LogicDataRequirement input)
+        {
+            var reasons = rules.Select(rule => GuidedInputSupport.UnsupportedReason(manifest.RequiredAdapterKey, rule.AdapterKey, rule,
+                rule.ResourceKind, input)).ToArray();
+            return reasons.Any(reason => reason is null) ? null : reasons[0];
+        }
         return [.. manifest.DataRequirements.Where(input => !external.Contains(input.Id))
-            .Select(input => (input, reason: GuidedInputSupport.UnsupportedReason(manifest.RequiredAdapterKey, rule.AdapterKey, rule,
-                rule.ResourceKind, input)))
+            .Select(input => (input, reason: Reason(input)))
             .Where(item => item.reason is not null)
             .Select(item => new ModuleProjectUnservedInput(item.input.Id, item.input.Quantity, item.reason!))];
     }
@@ -319,7 +326,7 @@ public static class ModuleProjectFormat
         }
     }
 
-    private static ModuleProjectAdapterReads ReadAdapterStub(ReadOnlyMemory<byte> bytes, ModuleProjectAdapter adapter)
+    private static IReadOnlyList<ModuleProjectAssetType> ReadAdapterStub(ReadOnlyMemory<byte> bytes, ModuleProjectAdapter adapter)
     {
         ModuleProjectAdapterStub? stub;
         try
@@ -334,20 +341,43 @@ public static class ModuleProjectFormat
             throw Invalid(Describe(AdapterFileName, ex), ex);
         }
 
-        if (stub is null) throw Invalid(AdapterFileName + " is empty.");
+        if (stub?.Adapter is null) throw Invalid(AdapterFileName + " is empty.");
         // The stub is generated for one adapter description; a stub for another adapter or version would check the wrong reads.
         if (!string.Equals(stub.Adapter.Key, adapter.Key, StringComparison.OrdinalIgnoreCase) ||
             stub.Adapter.DescriptionVersion != adapter.DescriptionVersion)
             throw Invalid($"{AdapterFileName} describes {stub.Adapter.Key} (description version {stub.Adapter.DescriptionVersion}), " +
                           $"but {ProjectFileName} names {adapter.Key} (description version {adapter.DescriptionVersion}). " +
                           "Use the stub generated for the project's adapter.");
-        var reads = stub.Reads;
+        if (stub.AssetTypes is not { Count: > 0 and <= AdapterDescriptionCheck.MaximumAssetTypes } types || types.Any(type => type is null))
+            throw Invalid($"{AdapterFileName} must list between 1 and {AdapterDescriptionCheck.MaximumAssetTypes} asset types. " +
+                          "Use the stub generated for the project's adapter.");
         static bool Named(string? name) => IsName(name, MaximumDisplayNameLength);
-        var named = Named(reads.ResourceKind) &&
-                    reads.CurrentQuantities.All(Named) && reads.HistoryQuantities.All(Named) && reads.WellTestQuantities.All(Named) &&
-                    reads.StructuredCurrentReads.All(read => read is not null && Named(read.Quantity) && Named(read.Capability) && Named(read.SchemaId));
-        if (!named) throw Invalid(AdapterFileName + " lists a read without a name.");
-        return reads;
+        if (!types.All(StubAssetTypeIsWhole) ||
+            types.Select(type => type.ResourceKind).Distinct(StringComparer.Ordinal).Count() != types.Count)
+            throw Invalid(AdapterFileName + " lists an asset type, class or read without a name, or an asset type or class twice.");
+        return types;
+
+        static bool StubAssetTypeIsWhole(ModuleProjectAssetType type)
+        {
+            if (!Named(type.ResourceKind) || type.Noun is null || !Named(type.Noun.Singular) || !Named(type.Noun.Plural) ||
+                type.Reads is not { } reads) return false;
+            var classes = new HashSet<string>(StringComparer.Ordinal);
+            if (type.Classification is { } classification)
+            {
+                if (!Named(classification.AttributeKey) || !Named(classification.Label) || classification.Classes is not { Count: > 0 } known ||
+                    !known.All(item => item is not null && Named(item.Key) && Named(item.DisplayName)))
+                    return false;
+                classes.UnionWith(known.Select(item => item.Key));
+                if (classes.Count != known.Count) return false;
+            }
+            return reads.CurrentQuantities is not null && reads.HistoryQuantities is not null &&
+                   reads.WellTestQuantities is not null && reads.StructuredCurrentReads is not null &&
+                   reads.CurrentQuantities.All(Named) && reads.HistoryQuantities.All(Named) && reads.WellTestQuantities.All(Named) &&
+                   reads.StructuredCurrentReads.All(read => read is not null && Named(read.Quantity) && Named(read.Capability) && Named(read.SchemaId)) &&
+                   // Applicability names classes of the asset type's own classification, so a type without one lists none.
+                   (reads.Applicability ?? []).All(item => item is not null && Named(item.Capability) && Named(item.Quantity) &&
+                       item.Classes is { Count: > 0 } && item.Classes.All(classes.Contains));
+        }
     }
 
     private static async Task<LogicModuleManifest> ReadManifestAsync(ReadOnlyMemory<byte> bytes, ModuleProjectDefinitionKind kind,

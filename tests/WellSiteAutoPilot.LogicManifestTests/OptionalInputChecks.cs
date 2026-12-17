@@ -8,7 +8,7 @@ using WellSiteAutoPilot.Domain.Logic;
 /// </summary>
 internal static class OptionalInputChecks
 {
-    private static readonly string[] NotReported = [GuidedInputSupport.WellTypeUnsupported, GuidedInputSupport.NoApplicableQuantities];
+    private static readonly string[] NotReported = [GuidedInputSupport.AssetClassUnsupported, GuidedInputSupport.NoApplicableQuantities];
 
     private static readonly string[] Mismatches =
     [

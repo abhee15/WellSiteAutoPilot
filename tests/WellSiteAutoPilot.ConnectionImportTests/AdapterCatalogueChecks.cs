@@ -50,8 +50,8 @@ internal static class AdapterCatalogueChecks
             "GUIDED_DRAFT_PROVIDER_REQUIRED");
 
         var input = new LogicDataRequirement("flow", "well", "FlowRate", "Current", null, null, false, null, null);
-        Check(GuidedInputSupport.UnsupportedReason(FakeKey, FakeKey, fake.Rule, FakeResourceKind, input) is null &&
-            GuidedInputSupport.UnsupportedReason(FakeKey, FakeKey, fake.Rule, FakeResourceKind, input with { Quantity = "Other" }) ==
+        Check(GuidedInputSupport.UnsupportedReason(FakeKey, FakeKey, fake.Rules.Single(), FakeResourceKind, input) is null &&
+            GuidedInputSupport.UnsupportedReason(FakeKey, FakeKey, fake.Rules.Single(), FakeResourceKind, input with { Quantity = "Other" }) ==
                 GuidedInputSupport.QuantityUnregistered,
             "A descriptor-only adapter's declared quantity was not the only one accepted.");
 
@@ -66,8 +66,10 @@ internal static class AdapterCatalogueChecks
         foreach (var adapter in catalogue.List().Where(item => AdapterReadRules.Find(item.Key) is not null))
         {
             var fixedRule = AdapterReadRules.Find(adapter.Key)!;
-            var derived = AdapterReadRule.FromDescriptor(adapter)!;
+            var derived = AdapterReadRule.FromDescriptor(adapter, fixedRule.ResourceKind)!;
             Check(derived.ResourceKind == fixedRule.ResourceKind && derived.CurrentQuantities.SetEquals(fixedRule.CurrentQuantities) &&
+                Classes(derived.Classification) == Classes(fixedRule.Classification) &&
+                Applicability(derived) == Applicability(fixedRule) &&
                 derived.ServesDailyQuantities == fixedRule.ServesDailyQuantities &&
                 Same(derived.HistoryQuantities, fixedRule.HistoryQuantities) && Same(derived.WellTestQuantities, fixedRule.WellTestQuantities) &&
                 derived.ServesSetpoints == fixedRule.ServesSetpoints &&
@@ -83,6 +85,13 @@ internal static class AdapterCatalogueChecks
                 .Contains(ForeSiteApplicableQuantitiesContract.OperationKey),
             "The live applicable-quantities read was not registered on the ForeSite adapter and grouped with surveillance.");
     }
+
+    private static string Classes(AdapterAssetClassification? classification) => classification is null ? "" :
+        classification.AttributeKey + ":" + string.Join(",", classification.Classes.Select(item => item.Key + "=" + item.DisplayName));
+
+    private static string Applicability(AdapterReadRule rule) => string.Join(";", (rule.Applicability ?? [])
+        .Select(item => item.CapabilityId + "|" + item.Quantity + "|" + string.Join(",", item.Classes.Order(StringComparer.Ordinal)))
+        .Order(StringComparer.Ordinal));
 
     private static bool Same(IReadOnlySet<string>? left, IReadOnlySet<string>? right) =>
         (left ?? new HashSet<string>()).SetEquals(right ?? new HashSet<string>());

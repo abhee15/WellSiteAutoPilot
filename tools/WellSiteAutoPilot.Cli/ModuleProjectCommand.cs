@@ -26,14 +26,14 @@ internal static class ModuleProjectCommand
                               $"written for {project.Adapter.DisplayName} ({project.Adapter.Key}, description version {project.Adapter.DescriptionVersion}).");
             if (project.Ignored.Count > 0)
                 Console.WriteLine("Not read: " + string.Join(", ", project.Ignored));
-            if (project.AdapterReads is not { } reads)
+            if (project.AdapterAssetTypes is not { } assetTypes)
             {
                 Console.WriteLine($"Inputs not checked against the adapter: the project has no {ModuleProjectFormat.AdapterFileName}. " +
                                   "Copy the stub for this adapter from modules/authoring/adapters.");
                 return 0;
             }
 
-            var unserved = ModuleProjectFormat.UnservedInputs(project, reads.ToRule(project.Adapter.Key));
+            var unserved = ModuleProjectFormat.UnservedInputs(project, new ModuleProjectAdapterStub(project.Adapter, assetTypes).Rules());
             foreach (var input in unserved)
                 Console.Error.WriteLine($"{input.Reason}: input {input.InputId} ({input.Quantity}): {input.Explanation}.");
             if (unserved.Count > 0) return 2;

@@ -1,6 +1,10 @@
 namespace WellSiteAutoPilot.Integration.Contracts.Providers;
 
-/// <summary>Versioned metadata only. Execution remains on typed provider interfaces in the Gateway.</summary>
+/// <summary>
+/// Versioned metadata only. Execution remains on typed provider interfaces in the Gateway.
+/// <paramref name="AppliesTo"/> names the classes of its asset type the reading exists for (see <see cref="AdapterAssetClassification"/>);
+/// null means every object of that asset type may report it.
+/// </summary>
 public sealed record AdapterOperationDescriptor(
     string Key,
     string DisplayName,
@@ -19,7 +23,8 @@ public sealed record AdapterOperationDescriptor(
     string? StructuredSchemaId = null,
     AdapterOperationSchema? StructuredResponse = null,
     AdapterOperationDocumentation? Documentation = null,
-    string? StructuredJsonSchema = null);
+    string? StructuredJsonSchema = null,
+    IReadOnlyList<string>? AppliesTo = null);
 
 public sealed record AdapterOperationSchema(string Id, IReadOnlyList<AdapterOperationField> Fields, string DataType = "object");
 public sealed record AdapterOperationField(string Name, string DataType, bool Required, string Description);

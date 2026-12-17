@@ -305,7 +305,7 @@ internal static class AssetViewChecks
             var required = await service.ResolveInputsAuthorizedAsync(dataManifest, targets, subject);
             var blocked = required.Inputs.Single(input => input.AssetId == espWell);
             if (required.IsComplete || blocked.Readiness != ConfiguredLogicInputReadiness.Unsupported ||
-                blocked.RequirementId != "value" || blocked.ReasonCode != GuidedInputSupport.WellTypeUnsupported ||
+                blocked.RequirementId != "value" || blocked.ReasonCode != GuidedInputSupport.AssetClassUnsupported ||
                 required.DataBindings.Any(binding => binding.AssetId == espWell) || required.DataBindings.Count != 1 ||
                 required.Inputs.Single(input => input.AssetId != espWell).Readiness != ConfiguredLogicInputReadiness.Ready)
                 throw new InvalidOperationException("A required input the well type never reports was not reported Unsupported by name.");
@@ -333,7 +333,7 @@ internal static class AssetViewChecks
             var waived = await service.ResolveInputsAuthorizedAsync(optionalRules, targets, subject);
             var note = waived.Inputs.Single(input => input.AssetId == espWell);
             if (!waived.IsComplete || note.Readiness != ConfiguredLogicInputReadiness.NotReported ||
-                note.ReasonCode != GuidedInputSupport.WellTypeUnsupported || waived.DataBindings.Count != 2 ||
+                note.ReasonCode != GuidedInputSupport.AssetClassUnsupported || waived.DataBindings.Count != 2 ||
                 !waived.DataBindings.Any(binding => binding.AssetId == espWell && binding.RequirementId == "value"))
                 throw new InvalidOperationException("An optional rules input the well type never reports did not stay bound as NotReported.");
         }

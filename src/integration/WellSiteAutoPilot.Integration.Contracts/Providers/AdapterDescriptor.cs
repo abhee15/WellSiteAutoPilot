@@ -36,10 +36,13 @@ public sealed record AdapterSettingSuggestion(string Value, string Label);
 /// <paramref name="MinimumScheduleSeconds"/> is the shortest interval at which the provider should be read on a schedule;
 /// 0 means the adapter sets no floor beyond the Server's own. Set it only from the provider's stated limit.
 /// <paramref name="AssetNoun"/> is how people name what discovery finds; null means well.
+/// <paramref name="AssetTypes"/> are the kinds of object the adapter serves (see <see cref="AdapterAssetType"/>); null means one
+/// asset type per resource kind its reads are on, each named by <paramref name="AssetNoun"/> and with no classification.
 /// <paramref name="Commands"/> are the commands this adapter can carry out (their shape, never a limit); null or empty
 /// means none, and the Command capability is advertised exactly when there are some.
 /// <paramref name="DescriptionVersion"/> numbers what module authoring learns from this descriptor: its reads, read groups,
-/// external sources and asset noun. Raise it when any of those change. A module project records the version it was written
+/// external sources, asset noun and asset types, including which classes each reading applies to. Raise it when any of those
+/// change; CI compares a fingerprint of that surface with the one recorded for the version. A module project records the version it was written
 /// against, and the app refuses to import a project written against a newer description than the one installed.
 /// </summary>
 public sealed record AdapterDescriptor(
@@ -56,8 +59,17 @@ public sealed record AdapterDescriptor(
     IReadOnlyList<AdapterCapabilityGroup>? OperationGroups = null,
     IReadOnlyList<AdapterExternalSource>? ExternalSources = null,
     AdapterAssetNoun? AssetNoun = null,
-    int DescriptionVersion = 1)
+    int DescriptionVersion = 1,
+    IReadOnlyList<AdapterAssetType>? AssetTypes = null)
 {
+    /// <summary>
+    /// The asset types authoring offers: the declared ones, or else one per resource kind the reads are on, in the order the
+    /// reads first name them.
+    /// </summary>
+    public IReadOnlyList<AdapterAssetType> AuthoringAssetTypes() => AssetTypes ?? [.. ReadOperations()
+        .Select(operation => operation.ResourceKind).OfType<string>().Distinct(StringComparer.Ordinal)
+        .Select(kind => new AdapterAssetType(kind, AssetNoun ?? AdapterAssetNoun.Well))];
+
     /// <summary>Explicit read declarations only. Import and control capabilities are never Operations rows.</summary>
     public IReadOnlyList<AdapterOperationDescriptor> ReadOperations() => (Operations ?? [])
         .Where(operation => (operation.Capability is ProviderCapabilityKind.CurrentData or ProviderCapabilityKind.HistoricalData or

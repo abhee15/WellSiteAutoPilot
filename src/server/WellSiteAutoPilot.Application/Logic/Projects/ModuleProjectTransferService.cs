@@ -45,7 +45,7 @@ public sealed class ModuleProjectTransferService(GuidedModuleDraftService drafts
                 "This is a code project. Drafts hold rules projects; pack a code project with the module SDK and upload the " +
                 "package under Logic modules.");
         var provider = ModuleProjectFormat.RequireInstalled(project.Adapter, await providers.ListAsync(cancellationToken));
-        var unserved = ModuleProjectFormat.UnservedInputs(project, provider.Rule);
+        var unserved = ModuleProjectFormat.UnservedInputs(project, provider.Rules);
         var draft = await drafts.CreateAsync(project.Content, subject, actor, cancellationToken);
         return new(draft, project.Ignored, unserved);
     }

@@ -163,7 +163,7 @@ internal static class GuidedContractDraftChecks
         // instead of failing on every read with FORESITE_MEASUREMENT_MISSING (gap P222).
         Assert(GuidedInputSupport.UnsupportedReason(null, "foresite", foresite, foresite.ResourceKind, Input("PumpFillage"), "RRL") is null,
             "A reading valid for the asset's well type was rejected.");
-        Assert(GuidedInputSupport.UnsupportedReason(null, "foresite", foresite, foresite.ResourceKind, Input("PumpFillage"), "ESP") == GuidedInputSupport.WellTypeUnsupported,
+        Assert(GuidedInputSupport.UnsupportedReason(null, "foresite", foresite, foresite.ResourceKind, Input("PumpFillage"), "ESP") == GuidedInputSupport.AssetClassUnsupported,
             "A reading ForeSite never reports for the asset's well type was not flagged before run time.");
         // An asset with no known well type is never judged by this check.
         Assert(GuidedInputSupport.UnsupportedReason(null, "foresite", foresite, foresite.ResourceKind, Input("PumpFillage"), null) is null,

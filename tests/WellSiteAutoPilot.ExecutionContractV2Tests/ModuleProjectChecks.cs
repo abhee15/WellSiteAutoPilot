@@ -189,7 +189,7 @@ internal static class ModuleProjectChecks
     private static void Compatibility()
     {
         var rule = new AdapterReadRule("foresite", "Well", new HashSet<string>(StringComparer.Ordinal));
-        GuidedProviderOption[] installed = [new("foresite", "ForeSite", [], rule, DescriptionVersion: 2)];
+        GuidedProviderOption[] installed = [new("foresite", "ForeSite", [], [new AdapterAssetReads(new AdapterAssetType("Well", AdapterAssetNoun.Well), rule)], DescriptionVersion: 2)];
 
         Expect(ModuleProjectFormat.RequireInstalled(ForeSite, installed) == installed[0], "An older description imports against a newer adapter.");
         Expect(ModuleProjectFormat.RequireInstalled(ForeSite with { Key = "ForeSite", DescriptionVersion = 2 }, installed) == installed[0],
@@ -210,27 +210,46 @@ internal static class ModuleProjectChecks
             "The description version must survive the Gateway's JSON, and default to 1 when an older Gateway leaves it out.");
     }
 
+    private static readonly AdapterAssetClassification WellTypes = new("wellType", "Well type",
+        [new AdapterAssetClass("RRL", "RRL"), new AdapterAssetClass("ESP", "ESP")]);
+
     private static readonly AdapterReadRule ForeSiteReads = new("foresite", "Well",
         new HashSet<string>(["RunTimeYesterday", "CyclesYesterday"], StringComparer.Ordinal),
         [new StructuredCurrentRead("SurfaceCard", "engineering.structured", "foresite.surface-card/v1")],
         ServesDailyQuantities: true, HistoryQuantities: new HashSet<string>(["PumpFillage"], StringComparer.Ordinal),
-        ServesSetpoints: true);
+        ServesSetpoints: true, Classification: WellTypes,
+        Applicability: [new AdapterReadApplicability(AdapterReadRules.EngineeringHistoryCapability, "PumpFillage",
+            new HashSet<string>(["RRL"], StringComparer.Ordinal))]);
+
+    // A second asset type with no classification, so the stub's handling of several types is covered.
+    private static readonly AdapterReadRule PadReads = new("foresite", "Pad", new HashSet<string>(["PadPressure"], StringComparer.Ordinal));
+
+    private static readonly AdapterAssetReads[] ForeSiteTypes =
+    [
+        new(new AdapterAssetType("Well", AdapterAssetNoun.Well, WellTypes), ForeSiteReads),
+        new(new AdapterAssetType("Pad", new AdapterAssetNoun("pad", "pads")), PadReads)
+    ];
 
     // The generated stub travels with the project, reads back as it was written, and must belong to the project's adapter.
     private static async Task AdapterStubAsync()
     {
         var content = await SampleContentAsync(GuidedModuleSamples.Find("vsd-target-fillage"));
-        var reads = ModuleProjectAdapterReads.From(ForeSiteReads);
-        var round = reads.ToRule("foresite");
+        var type = ModuleProjectAssetType.From(ForeSiteTypes[0]);
+        var round = type.ToRule("foresite");
         Expect(round.ResourceKind == "Well" && round.CurrentQuantities.SetEquals(ForeSiteReads.CurrentQuantities) &&
                round.HistoryQuantities!.SetEquals(ForeSiteReads.HistoryQuantities!) && round.WellTestQuantities!.Count == 0 &&
                round.StructuredCurrentReads!.SequenceEqual(ForeSiteReads.StructuredCurrentReads!) && round.ServesDailyQuantities &&
-               round.ServesSetpoints && !round.ServesAlarmCounts && !round.ServesNamedPoints,
-            "The stub's reads must give back the read rule they were made from.");
-        Expect(reads.CurrentQuantities.SequenceEqual(["CyclesYesterday", "RunTimeYesterday"]),
+               round.ServesSetpoints && !round.ServesAlarmCounts && !round.ServesNamedPoints && round.Classification == WellTypes &&
+               round.AppliesToClass(AdapterReadRules.EngineeringHistoryCapability, "PumpFillage", "RRL") &&
+               !round.AppliesToClass(AdapterReadRules.EngineeringHistoryCapability, "PumpFillage", "ESP"),
+            "The stub's asset type must give back the read rule it was made from, with its classification and applicability.");
+        Expect(type.Reads.CurrentQuantities.SequenceEqual(["CyclesYesterday", "RunTimeYesterday"]),
             "The stub lists reads in a fixed order, so the same descriptor always gives the same file.");
+        var unclassified = ModuleProjectAssetType.From(ForeSiteTypes[1]).ToRule("foresite");
+        Expect(unclassified.Classification is null && unclassified.Applicability is null && unclassified.ResourceKind == "Pad",
+            "An asset type without a classification reads back without one.");
 
-        var provider = new GuidedProviderOption("foresite", "ForeSite", ForeSite.ExternalSources, ForeSiteReads, 1);
+        var provider = new GuidedProviderOption("foresite", "ForeSite", ForeSite.ExternalSources, ForeSiteTypes, 1);
         var written = ModuleProjectFormat.Write(ModuleProject.FromDraft(content, provider));
         Expect(written.Select(entry => entry.Path).SequenceEqual(
                 [ModuleProjectFormat.ProjectFileName, ModuleProjectFormat.AdapterFileName, ModuleProjectFormat.ManifestFileName,
@@ -239,22 +258,43 @@ internal static class ModuleProjectChecks
         Expect(Same([written[1]], [ModuleProjectFormat.WriteAdapterStub(ModuleProjectAdapterStub.From(provider))]),
             "A project's stub is the same file modules/authoring/adapters holds for that adapter.");
         var read = await ModuleProjectFormat.ReadAsync(written);
-        Expect(read.AdapterReads is not null && read.Ignored.Count == 0 && Same(written, ModuleProjectFormat.Write(read)),
-            "A project with a stub reads back with it and writes the same bytes.");
+        Expect(read.AdapterAssetTypes is { Count: 2 } types && types[0].Classification is { AttributeKey: "wellType", Label: "Well type" } classification &&
+               classification.Classes.SequenceEqual(WellTypes.Classes) && types[1].Classification is null &&
+               read.Ignored.Count == 0 && Same(written, ModuleProjectFormat.Write(read)),
+            "A project with a stub reads back with every asset type and writes the same bytes.");
 
         await RejectAsync(Edit(written, ModuleProjectFormat.AdapterFileName, stub => stub["adapter"]!["key"] = "cygnet"),
             "MODULE_PROJECT_INVALID", ModuleProjectFormat.AdapterFileName);
         await RejectAsync(Edit(written, ModuleProjectFormat.AdapterFileName, stub => stub["adapter"]!["descriptionVersion"] = 2),
             "MODULE_PROJECT_INVALID", ModuleProjectFormat.AdapterFileName);
-        await RejectAsync(Edit(written, ModuleProjectFormat.AdapterFileName, stub => stub["reads"]!["writes"] = true),
+        await RejectAsync(Edit(written, ModuleProjectFormat.AdapterFileName, stub => Type(stub, 0)["reads"]!["writes"] = true),
             "MODULE_PROJECT_INVALID", ModuleProjectFormat.AdapterFileName);
-        await RejectAsync(Edit(written, ModuleProjectFormat.AdapterFileName, stub => stub["reads"]!["currentQuantities"] = new JsonArray(" ")),
+        await RejectAsync(Edit(written, ModuleProjectFormat.AdapterFileName, stub => Type(stub, 0)["reads"]!["currentQuantities"] = new JsonArray(" ")),
             "MODULE_PROJECT_INVALID", ModuleProjectFormat.AdapterFileName);
-        await RejectAsync(Edit(written, ModuleProjectFormat.AdapterFileName, stub => stub.Remove("reads")),
+        await RejectAsync(Edit(written, ModuleProjectFormat.AdapterFileName, stub => stub.Remove("assetTypes")),
             "MODULE_PROJECT_INVALID", ModuleProjectFormat.AdapterFileName);
         await RejectAsync(Replace(written, ModuleProjectFormat.AdapterFileName, "[]"u8.ToArray()),
             "MODULE_PROJECT_INVALID", ModuleProjectFormat.AdapterFileName);
+        // Asset types: at least one, each once; classes named once; applicability only names classes of its own type's classification.
+        await RejectAsync(Edit(written, ModuleProjectFormat.AdapterFileName, stub => stub["assetTypes"] = new JsonArray()),
+            "MODULE_PROJECT_INVALID", ModuleProjectFormat.AdapterFileName);
+        await RejectAsync(Edit(written, ModuleProjectFormat.AdapterFileName, stub => stub["assetTypes"]!.AsArray().Add(Type(stub, 0).DeepClone())),
+            "MODULE_PROJECT_INVALID", ModuleProjectFormat.AdapterFileName);
+        await RejectAsync(Edit(written, ModuleProjectFormat.AdapterFileName, stub => Type(stub, 0).Remove("classification")),
+            "MODULE_PROJECT_INVALID", ModuleProjectFormat.AdapterFileName);
+        await RejectAsync(Edit(written, ModuleProjectFormat.AdapterFileName, stub => Type(stub, 0)["classification"] = null),
+            "MODULE_PROJECT_INVALID", ModuleProjectFormat.AdapterFileName);
+        await RejectAsync(Edit(written, ModuleProjectFormat.AdapterFileName,
+                stub => Type(stub, 0)["reads"]!["applicability"]![0]!["classes"] = new JsonArray("PCP")),
+            "MODULE_PROJECT_INVALID", ModuleProjectFormat.AdapterFileName);
+        await RejectAsync(Edit(written, ModuleProjectFormat.AdapterFileName,
+                stub => Type(stub, 0)["classification"]!["classes"]!.AsArray().Add(Type(stub, 0)["classification"]!["classes"]![0]!.DeepClone())),
+            "MODULE_PROJECT_INVALID", ModuleProjectFormat.AdapterFileName);
+        await RejectAsync(Edit(written, ModuleProjectFormat.AdapterFileName, stub => Type(stub, 1)["noun"]!["plural"] = " "),
+            "MODULE_PROJECT_INVALID", ModuleProjectFormat.AdapterFileName);
     }
+
+    private static JsonObject Type(JsonObject stub, int index) => stub["assetTypes"]![index]!.AsObject();
 
     // Offline, the stub's reads decide which inputs the adapter cannot serve, with the reason a live test gives.
     private static async Task UnservedInputsAsync()
@@ -264,18 +304,32 @@ internal static class ModuleProjectChecks
         var inputs = content.Manifest.DataRequirements.Select(input => input.Id).ToArray();
 
         var none = new AdapterReadRule("foresite", "Well", new HashSet<string>(StringComparer.Ordinal));
-        var unserved = ModuleProjectFormat.UnservedInputs(project, none);
+        var unserved = ModuleProjectFormat.UnservedInputs(project, [none]);
         Expect(unserved.Select(input => input.InputId).SequenceEqual(inputs) &&
                unserved.All(input => input.Reason == GuidedInputSupport.QuantityUnregistered && input.Explanation.Length > 0),
             "An adapter that reads nothing serves none of the inputs, listed in manifest order.");
 
         var hinted = project with { Content = content with { SourceHints = [new GuidedSourceHint(inputs[0], "well-tests")] } };
-        Expect(ModuleProjectFormat.UnservedInputs(hinted, none).Select(input => input.InputId).SequenceEqual(inputs.Skip(1)),
+        Expect(ModuleProjectFormat.UnservedInputs(hinted, [none]).Select(input => input.InputId).SequenceEqual(inputs.Skip(1)),
             "An input read from an external source is not the adapter's to serve.");
 
         var other = new AdapterReadRule("cygnet", "Facility", new HashSet<string>(StringComparer.Ordinal));
-        Expect(ModuleProjectFormat.UnservedInputs(project, other).All(input => input.Reason == GuidedInputSupport.AdapterMismatch),
+        Expect(ModuleProjectFormat.UnservedInputs(project, [other]).All(input => input.Reason == GuidedInputSupport.AdapterMismatch),
             "A rule for another adapter serves nothing a manifest written for ForeSite asks for.");
+
+        // An input is served when any asset type serves it; an unserved one carries the first asset type's reason.
+        var full = AdapterReadRules.Find("foresite")!;
+        var alone = ModuleProjectFormat.UnservedInputs(project, [full]);
+        Expect(alone.Count < inputs.Length &&
+               ModuleProjectFormat.UnservedInputs(project, [none with { ResourceKind = "Pad" }, full]).SequenceEqual(alone) &&
+               ModuleProjectFormat.UnservedInputs(project, [full, none with { ResourceKind = "Pad" }]).SequenceEqual(alone),
+            "Another asset type that serves nothing must not take away what one asset type serves.");
+        Expect(ModuleProjectFormat.UnservedInputs(project, [none, other]).All(input => input.Reason == GuidedInputSupport.QuantityUnregistered),
+            "An input no asset type serves carries the first asset type's reason.");
+        var refused = false;
+        try { ModuleProjectFormat.UnservedInputs(project, []); }
+        catch (ArgumentException) { refused = true; }
+        Expect(refused, "An adapter with no asset types cannot judge a project.");
     }
 
     // The schema is built beside the reader from the same limits; validating a project file that uses every field proves it

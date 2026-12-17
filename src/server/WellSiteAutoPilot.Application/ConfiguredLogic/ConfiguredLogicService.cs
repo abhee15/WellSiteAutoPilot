@@ -69,17 +69,17 @@ public sealed class ConfiguredLogicService(
                 !string.Equals(manifest.RequiredAdapterKey, connection.AdapterKey, StringComparison.OrdinalIgnoreCase))
                 throw new WellSiteAutoPilotException("CONFIGURED_LOGIC_SOURCE_UNAVAILABLE", FailureKind.Validation,
                     $"Source information for asset '{assetId}' is unavailable or incompatible. Review its connection.");
-            var rule = await FindReadRuleAsync(connection.AdapterKey, cancellationToken);
-            // The asset's own recorded well type, when known, gates a quantity ForeSite never reports for that well
-            // type: otherwise this configuration would activate and only fail at first run (P222/P226).
-            var wellType = GuidedInputSupport.WellTypeAttribute(asset.AttributeValuesJson);
+            var rule = await FindReadRuleAsync(connection.AdapterKey, source.ResourceKind, cancellationToken);
+            // The asset's own recorded class (a ForeSite well type), when known, gates a reading the adapter declares for other
+            // classes only: otherwise this configuration would activate and only fail at first run (P222/P226).
+            var assetClass = GuidedInputSupport.AssetClass(rule, asset.AttributeValuesJson);
             var roles = bindings.Where(binding => binding.AssetId == assetId).Select(binding => binding.Role).ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (var input in manifest.DataRequirements.Where(input => roles.Contains(input.AssetRole)))
             {
                 var reason = rule is null || rule.ResourceKind != source.ResourceKind
                     ? GuidedInputSupport.Generic
                     : GuidedInputSupport.UnsupportedReason(manifest.RequiredAdapterKey, connection.AdapterKey, rule,
-                        source.ResourceKind, input, wellType);
+                        source.ResourceKind, input, assetClass);
                 // The read rule sees only the schema identity, so a scalar declaration must prove its numeric type here.
                 if (reason is null && !GuidedInputSupport.ScalarDeclarationIsNumeric(input))
                     reason = GuidedInputSupport.ValueTypeUnsupported;
@@ -541,9 +541,10 @@ public sealed class ConfiguredLogicService(
             cancellationToken);
     }
 
-    private async Task<AdapterReadRule?> FindReadRuleAsync(string adapterKey, CancellationToken cancellationToken) =>
+    /// <summary>The adapter's read rule for the asset type of the imported source's resource kind.</summary>
+    private async Task<AdapterReadRule?> FindReadRuleAsync(string adapterKey, string resourceKind, CancellationToken cancellationToken) =>
         adapters is null ? null : AdapterReadRule.FromDescriptor((await adapters.ListAsync(cancellationToken))
-            .SingleOrDefault(adapter => string.Equals(adapter.Key, adapterKey, StringComparison.OrdinalIgnoreCase)));
+            .SingleOrDefault(adapter => string.Equals(adapter.Key, adapterKey, StringComparison.OrdinalIgnoreCase)), resourceKind);
 
     private async Task<(IReadOnlyCollection<ConfiguredLogicAssetBindingCommand> Bindings, ConfiguredLogicViewBinding? View)> ResolveViewAsync(
         ConfiguredLogicViewBindingCommand? requested, IReadOnlyCollection<ConfiguredLogicAssetBindingCommand> bindings,

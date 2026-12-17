@@ -62,6 +62,11 @@ public sealed class AdapterCatalog
         _adapters = registrations.ToDictionary(item => item.Descriptor.Key, StringComparer.Ordinal);
         foreach (var registration in registrations)
         {
+            // Authoring, the offline stubs and execution read asset types and applicability from here, so an ambiguous
+            // description never gets installed.
+            if (AdapterDescriptionCheck.Problems(registration.Descriptor) is { Count: > 0 } problems)
+                throw new InvalidOperationException($"Invalid description for adapter '{registration.Descriptor.Key}': " +
+                                                    string.Join(" ", problems));
             var operations = registration.Descriptor.ReadOperations();
             var registeredKeys = registration.Reads.ToDictionary(read => read.Operation.Key, StringComparer.Ordinal);
             if (registration.Reads.Any(read => operations.Count(operation => operation.Key == read.Operation.Key) != 1 ||

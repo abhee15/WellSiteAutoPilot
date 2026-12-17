@@ -60,7 +60,7 @@ internal static class HistoryInputChecks
         // be flagged before run time instead of failing on every read with FORESITE_MEASUREMENT_MISSING (gap P222).
         if (GuidedInputSupport.UnsupportedReason(null, "foresite", foreSite, foreSite.ResourceKind, input, "RRL") is not null)
             throw new InvalidOperationException("A history reading valid for the asset's well type was rejected.");
-        if (GuidedInputSupport.UnsupportedReason(null, "foresite", foreSite, foreSite.ResourceKind, input, "ESP") != GuidedInputSupport.WellTypeUnsupported)
+        if (GuidedInputSupport.UnsupportedReason(null, "foresite", foreSite, foreSite.ResourceKind, input, "ESP") != GuidedInputSupport.AssetClassUnsupported)
             throw new InvalidOperationException("A history reading ForeSite never reports for the asset's well type was not flagged before run time.");
 
         // Well type alone is not enough (gap P224): device type can also rule a well out. ForeSite's live per-well
