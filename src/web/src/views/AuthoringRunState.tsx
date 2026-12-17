@@ -61,6 +61,94 @@ function ListField({
   );
 }
 
+/**
+ * One check: its card head, the inputs it compares and what happens when it fails. Shared by the Workflow section list
+ * and any view that edits a single step. The caller supplies the card's container.
+ */
+export function AuditCard({
+  rules,
+  index,
+  inputNames,
+  onChange,
+}: {
+  rules: RulesModel;
+  index: number;
+  inputNames: string[];
+  onChange: (next: RulesModel) => void;
+}) {
+  const item = (rules.audits ?? [])[index];
+  if (!item) return null;
+  return (
+    <>
+      <CardHead
+        tag={t('flow.tagAudit')}
+        name={item.id}
+        meta={[item.expected && '= ' + item.expected]}
+        actions={
+          <ActionButton
+            label={t('flow.removeAudit')}
+            icon={Trash2}
+            iconOnly
+            variant="quiet"
+            onClick={() => onChange(removeAudit(rules, index))}
+          />
+        }
+      />
+      <div className="authoring-card-body">
+        <ListField
+          label={t('flow.auditElements')}
+          helper={inputNames.join(', ')}
+          value={item.elements}
+          onChange={(elements) => onChange(updateAudit(rules, index, { elements }))}
+        />
+        <TextField
+          label={t('flow.auditExpected')}
+          value={item.expected}
+          maxLength={128}
+          onChange={(event) => onChange(updateAudit(rules, index, { expected: event.target.value }))}
+        />
+        <TextField
+          label={t('flow.outcomeCode')}
+          value={item.onFail.outcomeCode}
+          maxLength={128}
+          onChange={(event) =>
+            onChange(updateAudit(rules, index, { onFail: { ...item.onFail, outcomeCode: code(event.target.value) } }))
+          }
+        />
+        <TextField
+          label={t('flow.reasonCode')}
+          value={item.onFail.reasonCode ?? ''}
+          maxLength={128}
+          onChange={(event) =>
+            onChange(
+              updateAudit(rules, index, {
+                onFail: { ...item.onFail, reasonCode: code(event.target.value) || undefined },
+              }),
+            )
+          }
+        />
+        <TextField
+          label={t('flow.reason')}
+          helper={t('flow.auditReasonHelp')}
+          value={item.onFail.reason ?? ''}
+          maxLength={500}
+          onChange={(event) =>
+            onChange(
+              updateAudit(rules, index, {
+                onFail: { ...item.onFail, reason: event.target.value || undefined },
+              }),
+            )
+          }
+        />
+      </div>
+      <AlarmFields
+        alarm={item.onFail.alarm}
+        onChange={(alarm) => onChange(updateAudit(rules, index, { onFail: { ...item.onFail, alarm } }))}
+      />
+    </>
+  );
+}
+
 /** Checks that run before the rules: every listed input must equal the expected value, or the run holds. */
 export function AuditsEditor({
   rules,
@@ -89,75 +177,9 @@ export function AuditsEditor({
       )}
       {audits.length > 0 && (
         <ul className="authoring-flow-inputs">
-          {audits.map((item, index) => (
+          {audits.map((_, index) => (
             <li key={index} className="authoring-flow-input">
-              <CardHead
-                tag={t('flow.tagAudit')}
-                name={item.id}
-                meta={[item.expected && '= ' + item.expected]}
-                actions={
-                  <ActionButton
-                    label={t('flow.removeAudit')}
-                    icon={Trash2}
-                    iconOnly
-                    variant="quiet"
-                    onClick={() => onChange(removeAudit(rules, index))}
-                  />
-                }
-              />
-              <div className="authoring-card-body">
-                <ListField
-                  label={t('flow.auditElements')}
-                  helper={inputNames.join(', ')}
-                  value={item.elements}
-                  onChange={(elements) => onChange(updateAudit(rules, index, { elements }))}
-                />
-                <TextField
-                  label={t('flow.auditExpected')}
-                  value={item.expected}
-                  maxLength={128}
-                  onChange={(event) => onChange(updateAudit(rules, index, { expected: event.target.value }))}
-                />
-                <TextField
-                  label={t('flow.outcomeCode')}
-                  value={item.onFail.outcomeCode}
-                  maxLength={128}
-                  onChange={(event) =>
-                    onChange(
-                      updateAudit(rules, index, { onFail: { ...item.onFail, outcomeCode: code(event.target.value) } }),
-                    )
-                  }
-                />
-                <TextField
-                  label={t('flow.reasonCode')}
-                  value={item.onFail.reasonCode ?? ''}
-                  maxLength={128}
-                  onChange={(event) =>
-                    onChange(
-                      updateAudit(rules, index, {
-                        onFail: { ...item.onFail, reasonCode: code(event.target.value) || undefined },
-                      }),
-                    )
-                  }
-                />
-                <TextField
-                  label={t('flow.reason')}
-                  helper={t('flow.auditReasonHelp')}
-                  value={item.onFail.reason ?? ''}
-                  maxLength={500}
-                  onChange={(event) =>
-                    onChange(
-                      updateAudit(rules, index, {
-                        onFail: { ...item.onFail, reason: event.target.value || undefined },
-                      }),
-                    )
-                  }
-                />
-              </div>
-              <AlarmFields
-                alarm={item.onFail.alarm}
-                onChange={(alarm) => onChange(updateAudit(rules, index, { onFail: { ...item.onFail, alarm } }))}
-              />
+              <AuditCard rules={rules} index={index} inputNames={inputNames} onChange={onChange} />
             </li>
           ))}
         </ul>
@@ -169,6 +191,53 @@ export function AuditsEditor({
         onAdd={(name) => onChange(addAudit(rules, name))}
       />
     </Section>
+  );
+}
+
+/**
+ * One value kept between runs: its card head and kind. Shared by the Workflow section list and any view that edits a
+ * single step. The caller supplies the card's container.
+ */
+export function StateCard({
+  rules,
+  index,
+  onChange,
+}: {
+  rules: RulesModel;
+  index: number;
+  onChange: (next: RulesModel) => void;
+}) {
+  const item = (rules.state ?? [])[index];
+  if (!item) return null;
+  return (
+    <>
+      <CardHead
+        tag={t('flow.tagState')}
+        name={item.name}
+        actions={
+          <ActionButton
+            label={t('flow.removeState')}
+            icon={Trash2}
+            iconOnly
+            variant="quiet"
+            onClick={() => onChange(removeState(rules, index))}
+          />
+        }
+      />
+      <div className="authoring-card-body">
+        <SelectField
+          label={t('flow.stateKind')}
+          value={item.kind}
+          onChange={(event) => onChange(updateState(rules, index, { kind: event.target.value as StateKind }))}
+        >
+          {stateKinds.map((kind) => (
+            <option key={kind} value={kind}>
+              {t(stateKindLabels[kind])}
+            </option>
+          ))}
+        </SelectField>
+      </div>
+    </>
   );
 }
 
@@ -190,34 +259,9 @@ export function RunStateEditor({
       </Notice>
       {state.length > 0 && (
         <ul className="authoring-flow-inputs">
-          {state.map((item, index) => (
+          {state.map((_, index) => (
             <li key={index} className="authoring-flow-input">
-              <CardHead
-                tag={t('flow.tagState')}
-                name={item.name}
-                actions={
-                  <ActionButton
-                    label={t('flow.removeState')}
-                    icon={Trash2}
-                    iconOnly
-                    variant="quiet"
-                    onClick={() => onChange(removeState(rules, index))}
-                  />
-                }
-              />
-              <div className="authoring-card-body">
-                <SelectField
-                  label={t('flow.stateKind')}
-                  value={item.kind}
-                  onChange={(event) => onChange(updateState(rules, index, { kind: event.target.value as StateKind }))}
-                >
-                  {stateKinds.map((kind) => (
-                    <option key={kind} value={kind}>
-                      {t(stateKindLabels[kind])}
-                    </option>
-                  ))}
-                </SelectField>
-              </div>
+              <StateCard rules={rules} index={index} onChange={onChange} />
             </li>
           ))}
         </ul>

@@ -1,7 +1,7 @@
 import { DataTable } from '../components/DataTable';
 import { Section } from '../components/Section';
 import { t } from '../localization';
-import { aggregationLabels, sourceLabels, sourceOf, text } from './AuthoringFlow';
+import { aggregationLabels, sourceLabels, sourceOf, text } from './AuthoringInputCard';
 import { historyCapability, inputIsOptional, inputName, inputsOf } from './contractManifest';
 import type { HistoryAggregation } from './contractManifest';
 import { emptyRules, parseRules } from './rulesModel';
