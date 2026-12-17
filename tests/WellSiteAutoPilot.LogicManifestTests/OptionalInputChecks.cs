@@ -70,8 +70,8 @@ internal static class OptionalInputChecks
         foreach (var code in new[] { "ACME_UNAVAILABLE", "acme_empty", "FORESITE_MEASUREMENT_MISSING", "", null })
             if (AdapterReadFailures.Meaning(adapter, code) is not null) throw new InvalidOperationException($"{code ?? "null"} must have no meaning for an adapter that never declared it.");
         if (AdapterReadFailures.Meaning(null, "ACME_EMPTY") is not null) throw new InvalidOperationException("A provider code must mean nothing without its adapter.");
-        var rules = AdapterReadRuleSet.From([adapter]);
-        if (rules.FailureMeaning("acme", "ACME_EMPTY") != AdapterReadFailureMeaning.NoValue || rules.FailureMeaning("other", "ACME_EMPTY") is not null)
+        var readRules = AdapterReadRuleSet.From([adapter]);
+        if (readRules.FailureMeaning("acme", "ACME_EMPTY") != AdapterReadFailureMeaning.NoValue || readRules.FailureMeaning("other", "ACME_EMPTY") is not null)
             throw new InvalidOperationException("The read rules must answer failure meanings per adapter.");
         if (AdapterReadRuleSet.Unavailable(() => new InvalidOperationException("down")).FailureMeaning("acme", "EXECUTION_INPUT_SETPOINT_MISSING") != AdapterReadFailureMeaning.NoValue)
             throw new InvalidOperationException("Platform codes must keep their meaning while adapter descriptions are unavailable.");
