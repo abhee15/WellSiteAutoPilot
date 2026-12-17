@@ -3,6 +3,7 @@ using WellSiteAutoPilot.Application.Logic;
 using WellSiteAutoPilot.Domain.Logic;
 using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
+using WellSiteAutoPilot.Tests.Shared;
 
 internal static class HistoryInputChecks
 {
@@ -45,15 +46,15 @@ internal static class HistoryInputChecks
             DataRequirements = [input with { Access = "Current", WindowMinutes = null, Aggregation = null, Quantity = "SetPoints:PumpFillage", RequiredCapability = "engineering.setpoint", MaximumAgeSeconds = null }]
         });
 
-        var foreSite = AdapterReadRules.Find("foresite")!;
+        var foreSite = ShippedReadRules.Find("foresite")!;
         if (!foreSite.AllowsHistoryRead("PumpFillage") || !foreSite.AllowsHistoryRead("CurrentSPM") || foreSite.AllowsHistoryRead("Nope") ||
-            AdapterReadRules.Find("simulator")!.AllowsHistoryRead("PumpFillage"))
+            ShippedReadRules.Find("simulator")!.AllowsHistoryRead("PumpFillage"))
             throw new InvalidOperationException("Adapter history quantities are not the provider's own list.");
         if (GuidedInputSupport.UnsupportedReason(null, "foresite", foreSite, foreSite.ResourceKind, input with { RequiredCapability = "engineering.history" }) is not null ||
-            GuidedInputSupport.UnsupportedReason(null, "simulator", AdapterReadRules.Find("simulator"), "simulator.well", input) is null)
+            GuidedInputSupport.UnsupportedReason(null, "simulator", ShippedReadRules.Find("simulator"), "simulator.well", input) is null)
             throw new InvalidOperationException("Guided support did not follow the adapter's history rule.");
-        if (!AdapterReadRules.Find("cygnet")!.AllowsHistoryRead("PumpFillage") || AdapterReadRules.Find("cygnet")!.AllowsHistoryRead("Nope-1") ||
-                    GuidedInputSupport.UnsupportedReason(null, "cygnet", AdapterReadRules.Find("cygnet"), AdapterReadRules.CygNetResourceKind, input) is not null)
+        if (!ShippedReadRules.Find("cygnet")!.AllowsHistoryRead("PumpFillage") || ShippedReadRules.Find("cygnet")!.AllowsHistoryRead("Nope-1") ||
+                    GuidedInputSupport.UnsupportedReason(null, "cygnet", ShippedReadRules.Find("cygnet"), AdapterReadRules.CygNetResourceKind, input) is not null)
             throw new InvalidOperationException("CygNet history, now served by its history reader, was not accepted for the shared vocabulary.");
 
         // PumpFillage is only ever reported for a rod-lift (RRL) well; a history read declared for an ESP asset must

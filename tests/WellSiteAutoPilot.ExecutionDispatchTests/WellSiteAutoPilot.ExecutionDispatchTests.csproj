@@ -16,4 +16,8 @@
     <ProjectReference Include="../../src/messaging/WellSiteAutoPilot.Messaging.Contracts/WellSiteAutoPilot.Messaging.Contracts.csproj" />
     <ProjectReference Include="../../src/messaging/WellSiteAutoPilot.Messaging.Nats/WellSiteAutoPilot.Messaging.Nats.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/ShippedReadRules.cs" Link="Shared/ShippedReadRules.cs" />
+    <Compile Include="../Shared/FixedReadRuleSource.cs" Link="Shared/FixedReadRuleSource.cs" />
+  </ItemGroup>
 </Project>

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
+using WellSiteAutoPilot.Tests.Shared;
 
 namespace WellSiteAutoPilot.ExecutionContractV2Tests;
 
@@ -34,7 +35,7 @@ internal static class ReadRuleGoldenChecks
 
     private static void Check(string adapterKey, string expected)
     {
-        var rule = AdapterReadRules.Find(adapterKey) ?? throw new InvalidOperationException(adapterKey + " has no read rule.");
+        var rule = ShippedReadRules.Find(adapterKey) ?? throw new InvalidOperationException(adapterKey + " has no read rule.");
         var actual = Fingerprint(rule);
         if (actual != expected)
             throw new InvalidOperationException($"The {adapterKey} read rule's decisions changed (fingerprint {actual}).");

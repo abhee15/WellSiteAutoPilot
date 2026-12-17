@@ -10,6 +10,7 @@ using WellSiteAutoPilot.Messaging.Contracts;
 using WellSiteAutoPilot.Messaging.Nats;
 using WellSiteAutoPilot.Persistence;
 using WellSiteAutoPilot.Persistence.Executions;
+using WellSiteAutoPilot.Tests.Shared;
 
 await AuthorizedReadTransportChecks.RunAsync();
 if (args.Contains("--read-transport-only", StringComparer.Ordinal)) return 0;
@@ -42,7 +43,7 @@ var consumer = await jetStream.CreateOrUpdateConsumerAsync(
         FilterSubject = Subjects.ExecutionRequestedV1
     });
 
-var repository = new ExecutionRepository(dbContext);
+var repository = new ExecutionRepository(dbContext, readRules: FixedReadRuleSource.Shipped);
 var service = new ExecutionService(repository, TimeProvider.System);
 
 // Deterministically reproduce the stale outbox ordering of the shared

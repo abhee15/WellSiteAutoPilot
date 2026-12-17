@@ -8,6 +8,7 @@ using WellSiteAutoPilot.Application.Logic.Projects;
 using WellSiteAutoPilot.Domain.Logic;
 using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
+using WellSiteAutoPilot.Tests.Shared;
 
 namespace WellSiteAutoPilot.ExecutionContractV2Tests;
 
@@ -336,7 +337,7 @@ internal static class ModuleProjectChecks
             "A rule for another adapter serves nothing a manifest written for ForeSite asks for.");
 
         // An input is served when any asset type serves it; an unserved one carries the first asset type's reason.
-        var full = AdapterReadRules.Find("foresite")!;
+        var full = ShippedReadRules.Find("foresite")!;
         var alone = ModuleProjectFormat.UnservedInputs(project, [full]);
         Expect(alone.Count < inputs.Length &&
                ModuleProjectFormat.UnservedInputs(project, [none with { ResourceKind = "Pad" }, full]).SequenceEqual(alone) &&

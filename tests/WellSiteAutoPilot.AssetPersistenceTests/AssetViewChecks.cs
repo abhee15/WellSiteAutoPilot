@@ -15,6 +15,7 @@ using WellSiteAutoPilot.Persistence.Assets;
 using WellSiteAutoPilot.Persistence.Assets.Views;
 using WellSiteAutoPilot.Persistence.Connections;
 using WellSiteAutoPilot.Persistence.Security;
+using WellSiteAutoPilot.Tests.Shared;
 
 internal static class AssetViewChecks
 {
@@ -135,7 +136,7 @@ internal static class AssetViewChecks
             {
                 var modules = new LogicModuleCatalogService(new LogicModuleCatalogRepository(db), TimeProvider.System);
                 await modules.RegisterAsync(new RegisterLogicModuleCommand(manifest, new string('a', 64), LogicModuleTrustStatus.TrustedPublisher));
-                var service = new ConfiguredLogicService(new ConfiguredLogicRepository(db), new AssetRepository(db),
+                var service = new ConfiguredLogicService(new ConfiguredLogicRepository(db, readRules: FixedReadRuleSource.Shipped), new AssetRepository(db),
                     new LogicModuleCatalogRepository(db), TimeProvider.System, new AssetViewRepository(db), new ConnectionRepository(db), new FakeAdapters());
                 var command = new CreateConfiguredLogicCommand("View fixture assignment", manifest, "{}", [], [], null,
                     new ConfiguredLogicViewBindingCommand(viewId, 2, "well"));
@@ -147,7 +148,7 @@ internal static class AssetViewChecks
                     revision.AssetBindings.Count != 9_999) throw new InvalidOperationException("The complete View snapshot was not bound to the configuration.");
                 db.ChangeTracker.Clear();
                 var changed = await UseAsync(repo => repo.UpdateAsync(subject, actor, viewId, 2, "After assignment", originalIds));
-                var persisted = await new ConfiguredLogicRepository(db).GetAsync(configured.Id) ?? throw new InvalidOperationException("Missing configuration.");
+                var persisted = await new ConfiguredLogicRepository(db, readRules: FixedReadRuleSource.Shipped).GetAsync(configured.Id) ?? throw new InvalidOperationException("Missing configuration.");
                 if (persisted.Revisions.Single().AssetBindings.Count != 9_999 || persisted.Revisions.Single().View?.Revision != 2)
                     throw new InvalidOperationException("Editing a View changed a saved configuration snapshot.");
                 await RejectAsync(() => service.CreateAuthorizedAsync(command, subject, actor), "ASSET_VIEW_REVISION_STALE");

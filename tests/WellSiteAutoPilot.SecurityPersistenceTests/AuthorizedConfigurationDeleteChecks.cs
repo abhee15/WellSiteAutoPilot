@@ -9,6 +9,7 @@ using WellSiteAutoPilot.Persistence.Assets;
 using WellSiteAutoPilot.Persistence.ConfiguredLogic;
 using WellSiteAutoPilot.Persistence.Logic;
 using WellSiteAutoPilot.Persistence.Security;
+using WellSiteAutoPilot.Tests.Shared;
 
 /// <summary>
 /// Exercises deleting Draft Configured Logic revisions: refusing non-Draft, stale and
@@ -82,7 +83,7 @@ internal static class AuthorizedConfigurationDeleteChecks
         await ServiceAsync(service => service.DeleteRevisionAuthorizedAsync(configId, last.Id, last.DraftVersion, subject, actor));
         await using (var verify = new WellSiteAutoPilotDbContext(options))
         {
-            if (await new ConfiguredLogicRepository(verify).GetAuthorizedAsync(subject, configId) is not null ||
+            if (await new ConfiguredLogicRepository(verify, readRules: FixedReadRuleSource.Shipped).GetAuthorizedAsync(subject, configId) is not null ||
                 await verify.ConfiguredLogicRevisions.AnyAsync(item => item.ConfiguredLogicId == configId))
                 throw new InvalidOperationException("Deleting the only Draft revision did not remove the whole definition.");
         }
@@ -106,12 +107,12 @@ internal static class AuthorizedConfigurationDeleteChecks
         async Task<ConfiguredLogicDefinition> ReadAsync(Guid id)
         {
             await using var db = new WellSiteAutoPilotDbContext(options);
-            return await new ConfiguredLogicRepository(db).GetAuthorizedAsync(subject, id) ?? throw new InvalidOperationException();
+            return await new ConfiguredLogicRepository(db, readRules: FixedReadRuleSource.Shipped).GetAuthorizedAsync(subject, id) ?? throw new InvalidOperationException();
         }
         async Task ServiceAsync(Func<ConfiguredLogicService, Task> operation)
         {
             await using var db = new WellSiteAutoPilotDbContext(options);
-            await operation(new ConfiguredLogicService(new ConfiguredLogicRepository(db), new AssetRepository(db), new LogicModuleCatalogRepository(db), TimeProvider.System));
+            await operation(new ConfiguredLogicService(new ConfiguredLogicRepository(db, readRules: FixedReadRuleSource.Shipped), new AssetRepository(db), new LogicModuleCatalogRepository(db), TimeProvider.System));
         }
     }
 

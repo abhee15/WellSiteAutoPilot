@@ -2,6 +2,7 @@ using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
 using WellSiteAutoPilot.Integration.CygNet;
 using WellSiteAutoPilot.Integration.CygNet.Adapter;
+using WellSiteAutoPilot.Tests.Shared;
 
 /// <summary>
 /// CygNet DDS data-group setpoint checks: the pure transaction/template XML parsing (<see cref="CygNetDataGroupSetpoint"/>),
@@ -43,7 +44,7 @@ internal static class CygNetSetpointChecks
             "a group, element or template the device does not have reports no unit, rather than guessing one");
 
         // Read rule: CygNet now declares the same generic setpoint capability ForeSite does.
-        var rule = AdapterReadRules.Find(AdapterReadRules.CygNetKey)!;
+        var rule = ShippedReadRules.Find(AdapterReadRules.CygNetKey)!;
         Expect(rule.ServesSetpoints && rule.ServesSetpoint("SetPoints:POLoadSP", AdapterReadRules.EngineeringSetpointCapability) &&
             !rule.ServesSetpoint("not valid", AdapterReadRules.EngineeringSetpointCapability) &&
             !rule.ServesSetpoint("SetPoints:POLoadSP", AdapterReadRules.EngineeringCurrentCapability),

@@ -14,6 +14,7 @@ using WellSiteAutoPilot.Persistence.ConfiguredLogic;
 using WellSiteAutoPilot.Persistence.Executions;
 using WellSiteAutoPilot.Persistence.Logic;
 using WellSiteAutoPilot.Persistence.Security;
+using WellSiteAutoPilot.Tests.Shared;
 
 internal static class AuthorizedManualShadowRequestChecks
 {
@@ -21,7 +22,7 @@ internal static class AuthorizedManualShadowRequestChecks
         AccessSubject subject, SecurityActorContext actor, Guid requestRole, Guid requestGrant, Guid readGrant, Guid outsideAsset, string moduleId)
     {
         await using var setup = new WellSiteAutoPilotDbContext(options);
-        var definition = await new ConfiguredLogicRepository(setup).GetAuthorizedAsync(subject, configurationId) ?? throw new InvalidOperationException();
+        var definition = await new ConfiguredLogicRepository(setup, readRules: FixedReadRuleSource.Shipped).GetAuthorizedAsync(subject, configurationId) ?? throw new InvalidOperationException();
         var revisionId = definition.ActiveRevisionId ?? throw new InvalidOperationException();
         await setup.LogicModules.Where(item => item.ModuleId == moduleId).ExecuteUpdateAsync(set => set.SetProperty(item => item.IsEnabled, true));
         await ExpectAsync(() => RequestAsync(Guid.NewGuid()), FailureKind.Authorization);
@@ -177,9 +178,9 @@ internal static class AuthorizedManualShadowRequestChecks
             AccessSubject? proof = null, DbContextOptions<WellSiteAutoPilotDbContext>? requestOptions = null)
         {
             await using var db = new WellSiteAutoPilotDbContext(requestOptions ?? options);
-            var configurations = new ConfiguredLogicService(new ConfiguredLogicRepository(db), new AssetRepository(db),
+            var configurations = new ConfiguredLogicService(new ConfiguredLogicRepository(db, readRules: FixedReadRuleSource.Shipped), new AssetRepository(db),
                 new LogicModuleCatalogRepository(db), TimeProvider.System);
-            var receipts = await new ManualShadowRequestService(new ExecutionRepository(db), configurations, TimeProvider.System)
+            var receipts = await new ManualShadowRequestService(new ExecutionRepository(db, readRules: FixedReadRuleSource.Shipped), configurations, TimeProvider.System)
                 .RequestAuthorizedAsync(configurationId, targetRevision ?? revisionId, requestId, proof ?? subject, actor);
             return receipts.Single();
         }

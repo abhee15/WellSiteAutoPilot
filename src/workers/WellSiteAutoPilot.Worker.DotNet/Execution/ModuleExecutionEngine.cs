@@ -136,12 +136,13 @@ public sealed class ModuleExecutionEngine(
                         binding.MaximumAgeSeconds != declared.Requirement.MaximumAgeSeconds ||
                         binding.AllowUncertainQuality != declared.Requirement.AllowUncertainQuality)
                         throw InputFailure("EXECUTION_INPUT_CONTRACT_MISMATCH");
-                    // A scalar current reading is the registry's own engineering.current capability and the adapter's read
-                    // rule decides which quantities it serves. Cards stay a separate, exact-match production capability.
+                    // The Server pinned a source only for a read the adapter's own rule serves (a scalar, or a structured read with
+                    // its exact schema); the reading is then checked against the module's declared schema below.
                     var scalar = ScalarStructuredInput.IsScalar(binding);
                     var supported = scalar ? ScalarStructuredInput.IsServed(binding)
-                        : binding.Source is not null && binding.ProviderId == "foresite" && binding.Quantity == "SurfaceCards" &&
-                          binding.RequiredCapability == "structured.current" && binding.SchemaId == "foresite.surface-cards/v1";
+                        : binding.Source is not null &&
+                          binding.RequiredCapability == WellSiteAutoPilot.Integration.Contracts.Providers.AdapterReadRules.StructuredCurrentCapability &&
+                          binding.SchemaId is { Length: > 0 };
                     if (!supported) throw InputFailure("EXECUTION_INPUT_CAPABILITY_UNSUPPORTED");
                     measurement = await inputReader.GetCurrentAsync(request.ExecutionId, binding, cancellationToken);
                     if (!WellSiteAutoPilot.Integration.Contracts.Providers.MeasurementPayloadLimits.IsValid(measurement))

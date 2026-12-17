@@ -7,6 +7,7 @@ HierarchyChecks.Verify();
 ConnectionOperationAvailabilityChecks.Run();
 await AssetOperationChecks.RunAsync();
 await AdapterCatalogueChecks.RunAsync();
+await AdapterReadRuleSetChecks.RunAsync();
 await AdapterAssetTypeChecks.RunAsync();
 AdapterQuantityNameChecks.Run();
 await AdapterDescriptionVersionChecks.RunAsync();

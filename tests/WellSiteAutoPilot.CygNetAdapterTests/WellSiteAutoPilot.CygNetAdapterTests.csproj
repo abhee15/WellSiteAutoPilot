@@ -10,4 +10,7 @@
     <Compile Include="../../modules/samples/cygnet/pressure-differential-check/EntryPoint.cs" Link="Modules/PressureDifferentialCheck.cs" />
     <Compile Include="../../modules/samples/cygnet/motor-load-check/EntryPoint.cs" Link="Modules/MotorLoadCheck.cs" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/ShippedReadRules.cs" Link="Shared/ShippedReadRules.cs" />
+  </ItemGroup>
 </Project>

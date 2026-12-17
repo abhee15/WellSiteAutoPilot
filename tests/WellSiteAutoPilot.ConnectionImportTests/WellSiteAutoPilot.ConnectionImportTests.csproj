@@ -13,4 +13,7 @@
     <None Include="../fixtures/module-project/*" Link="module-project/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../modules/authoring/dotnet/manifest.json" Link="module-project-code/dotnet.manifest.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/ShippedReadRules.cs" Link="Shared/ShippedReadRules.cs" />
+  </ItemGroup>
 </Project>

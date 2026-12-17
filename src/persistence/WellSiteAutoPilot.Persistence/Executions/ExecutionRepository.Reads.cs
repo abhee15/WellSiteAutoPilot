@@ -12,8 +12,15 @@ namespace WellSiteAutoPilot.Persistence.Executions;
 
 public sealed partial class ExecutionRepository
 {
+    // Read before a dispatch opens its transaction, so the Gateway is never asked while source rows are locked. A run of the legacy
+    // simulator never looks a rule up, so it goes on when the rules cannot be read. With no source (a host or test that has no
+    // Gateway) no adapter has a rule: an input of a provider asset is then pinned only through its owning connection and refused
+    // there, and any other input stays unpinned, which the worker refuses (EXECUTION_READ_PLAN_REQUIRED) before any read.
+    private Task<AdapterReadRuleSet> ReadRulesAsync(CancellationToken ct) =>
+        readRules?.GetAsync(ct) ?? Task.FromResult(AdapterReadRuleSet.Empty);
+
     private async Task<ExecutionInputBindingV2[]> PinReadSourcesAsync(ConfiguredShadowExecutionCommand command,
-        AccessSubject? subject, bool requireGrant, CancellationToken ct)
+        AccessSubject? subject, bool requireGrant, AdapterReadRuleSet rules, CancellationToken ct)
     {
         var result = new List<ExecutionInputBindingV2>();
         foreach (var input in command.Inputs)
@@ -26,7 +33,7 @@ public sealed partial class ExecutionRepository
             // A simulator asset without a source binding is the legacy path; a bound one is read like any provider.
             var legacySimulator = input.ProviderId == "simulator" && (asset is null || asset.OwnerConnectionId is null || simulatorOwned &&
                 !await dbContext.SourceBindings.AsNoTracking().AnyAsync(b => b.AssetId == input.AssetId, ct));
-            if (!legacySimulator && (AdapterReadRules.Find(input.ProviderId) is not null ||
+            if (!legacySimulator && (rules.For(input.ProviderId) is not null ||
                 asset?.OwnerConnectionId is not null && !simulatorOwned))
             {
                 // Gateway mode (requireGrant == false) runs the read under the Integration Gateway's own account:
@@ -40,14 +47,16 @@ public sealed partial class ExecutionRepository
                     SELECT c.* FROM integration.connections AS c WHERE c."Id" = {connectionId} FOR SHARE OF c
                     """).AsNoTracking().SingleOrDefaultAsync(ct);
                 if (connection is null || !connection.IsEnabled) throw ReadFailure("EXECUTION_CONNECTION_DISABLED");
-                if (AdapterReadRules.Find(connection.AdapterKey) is not { } rule || !string.Equals(input.ProviderId, connection.AdapterKey, StringComparison.OrdinalIgnoreCase))
+                if (rules.For(connection.AdapterKey) is null || !string.Equals(input.ProviderId, connection.AdapterKey, StringComparison.OrdinalIgnoreCase))
                     throw ReadFailure("EXECUTION_READ_PROVIDER_UNSUPPORTED");
                 var bindings = await dbContext.SourceBindings.FromSqlInterpolated($"""
                     SELECT b.* FROM integration.source_bindings AS b WHERE b."AssetId" = {input.AssetId}
                     ORDER BY b."Id" FOR SHARE OF b
                     """).AsNoTracking().ToArrayAsync(ct);
+                // The asset's source object is of one of the adapter's asset types; that type's rule judges the read.
                 if (bindings.Length != 1 || bindings[0].ConnectionId != connectionId ||
-                    bindings[0].ResourceKind != rule.ResourceKind || bindings[0].ExternalId != input.ProviderAssetExternalId)
+                    rules.For(connection.AdapterKey, bindings[0].ResourceKind) is not { } rule ||
+                    bindings[0].ExternalId != input.ProviderAssetExternalId)
                     throw ReadFailure("EXECUTION_READ_SOURCE_INVALID");
                 if (!(input.Access == "Current" && rule.AllowsCurrentRead(input.Quantity, input.RequiredCapability, input.SchemaId) ||
                     input.Access == "History" && input.RequiredCapability is null && input.SchemaId is null &&

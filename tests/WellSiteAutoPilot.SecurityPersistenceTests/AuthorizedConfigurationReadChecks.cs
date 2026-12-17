@@ -6,6 +6,7 @@ using WellSiteAutoPilot.Persistence;
 using WellSiteAutoPilot.Persistence.Assets;
 using WellSiteAutoPilot.Persistence.ConfiguredLogic;
 using WellSiteAutoPilot.Persistence.Security;
+using WellSiteAutoPilot.Tests.Shared;
 
 internal static class AuthorizedConfigurationReadChecks
 {
@@ -47,7 +48,7 @@ internal static class AuthorizedConfigurationReadChecks
             var pause = new PauseAfterScopeQuery();
             var readerOptions = new DbContextOptionsBuilder<WellSiteAutoPilotDbContext>(options).AddInterceptors(pause).Options;
             await using var reader = new WellSiteAutoPilotDbContext(readerOptions);
-            var repository = new ConfiguredLogicRepository(reader);
+            var repository = new ConfiguredLogicRepository(reader, readRules: FixedReadRuleSource.Shipped);
             var subject = new AccessSubject(userId);
             var read = list ? ReadPageAsync() : repository.GetAuthorizedAsync(subject, configId);
             try
@@ -63,14 +64,14 @@ internal static class AuthorizedConfigurationReadChecks
             if (result is null || result.Revisions.Count != 1 ||
                 result.Revisions.SelectMany(revision => revision.AssetBindings).Any(binding => binding.AssetId == assetB))
                 throw new InvalidOperationException("Concurrent configuration revision escaped the authorized read snapshot.");
-            if (await new ConfiguredLogicRepository(setup).GetAuthorizedAsync(subject, configId) is not null ||
-                (await new ConfiguredLogicRepository(setup).ListAuthorizedAsync(subject, 100)).Count != 0)
+            if (await new ConfiguredLogicRepository(setup, readRules: FixedReadRuleSource.Shipped).GetAuthorizedAsync(subject, configId) is not null ||
+                (await new ConfiguredLogicRepository(setup, readRules: FixedReadRuleSource.Shipped).ListAuthorizedAsync(subject, 100)).Count != 0)
                 throw new InvalidOperationException("A fresh read retained access to a cross-scope configuration.");
             await using (var weak = await setup.Database.BeginTransactionAsync())
             {
                 try
                 {
-                    await new ConfiguredLogicRepository(setup).GetAuthorizedAsync(subject, configId);
+                    await new ConfiguredLogicRepository(setup, readRules: FixedReadRuleSource.Shipped).GetAuthorizedAsync(subject, configId);
                     throw new InvalidOperationException("A weak caller transaction was accepted for configuration hydration.");
                 }
                 catch (InvalidOperationException exception) when (exception.Message == "Authorized configuration reads require a stable database snapshot.") { }

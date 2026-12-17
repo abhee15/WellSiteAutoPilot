@@ -11,6 +11,7 @@ using WellSiteAutoPilot.Persistence.Assets;
 using WellSiteAutoPilot.Persistence.ConfiguredLogic;
 using WellSiteAutoPilot.Persistence.Executions;
 using WellSiteAutoPilot.Persistence.Security;
+using WellSiteAutoPilot.Tests.Shared;
 
 ScopedResourceQueryChecks.VerifyTranslation();
 if (args.Contains("--query-translation", StringComparer.Ordinal)) return 0;
@@ -136,7 +137,7 @@ dbContext.ConfiguredLogicAssetBindings.AddRange(
 await dbContext.SaveChangesAsync();
 
 var configuredLogicRepository =
-    new ConfiguredLogicRepository(dbContext);
+    new ConfiguredLogicRepository(dbContext, readRules: FixedReadRuleSource.Shipped);
 var scopedConfiguredLogic =
     await configuredLogicRepository.ListInScopeAsync(
         100,
@@ -152,7 +153,7 @@ if (scopedConfiguredLogic.Count != 1 ||
         "Configured Logic query did not isolate the authorized Asset scope.");
 }
 
-var executionRepository = new ExecutionRepository(dbContext);
+var executionRepository = new ExecutionRepository(dbContext, readRules: FixedReadRuleSource.Shipped);
 var executionService = new ExecutionService(
     executionRepository,
     clock);

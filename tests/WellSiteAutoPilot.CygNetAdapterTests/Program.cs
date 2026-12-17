@@ -4,6 +4,7 @@ using WellSiteAutoPilot.Integration.CygNet;
 using WellSiteAutoPilot.Integration.CygNet.Adapter;
 using WellSiteAutoPilot.IntegrationGateway.Adapters;
 using WellSiteAutoPilot.ModuleSdk;
+using WellSiteAutoPilot.Tests.Shared;
 
 if (args.Length > 0)
 {
@@ -39,12 +40,12 @@ Expect(new AdapterCatalog().Find("cygnet") == descriptor, "the Gateway catalog l
 Expect(descriptor.AssetNoun is { Singular: "facility", Plural: "facilities" }, "CygNet names what it finds facilities");
 Expect(AdapterSettingsValidator.Validate(descriptor, settings).Count == 0, "valid settings pass");
 Expect(AdapterSettingsValidator.Validate(descriptor, new Dictionary<string, string?>()).Count == 1, "only the domain is required");
-Expect(AdapterReadRules.Find("cygnet")?.ResourceKind == "cygnet.facility" && AdapterReadRules.Find("nope") is null, "read rules");
-var cygNetRule = AdapterReadRules.Find("cygnet")!;
+Expect(ShippedReadRules.Find("cygnet")?.ResourceKind == "cygnet.facility" && ShippedReadRules.Find("nope") is null, "read rules");
+var cygNetRule = ShippedReadRules.Find("cygnet")!;
 Expect(cygNetRule.AllowsCurrentRead("MotorAmps", null, null) && !cygNetRule.AllowsCurrentRead("MotorAmps", "structured.current", null) &&
     !cygNetRule.AllowsCurrentRead("SurfaceCards", "structured.current", "foresite.surface-cards/v1") && !cygNetRule.AllowsCurrentRead(null, null, null),
     "CygNet serves only its scalar quantities, with no capability or schema");
-var foreSiteRule = AdapterReadRules.Find("foresite")!;
+var foreSiteRule = ShippedReadRules.Find("foresite")!;
 Expect(foreSiteRule.AllowsCurrentRead("PumpFillage", null, null) &&
     foreSiteRule.AllowsCurrentRead("SurfaceCards", "structured.current", "foresite.surface-cards/v1") &&
     !foreSiteRule.AllowsCurrentRead("SurfaceCards", null, null) && !foreSiteRule.AllowsCurrentRead("SurfaceCards", "structured.current", "other/v1") &&
@@ -58,7 +59,7 @@ Expect(cygNetRule.AllowsCurrentRead("SetPoints:POLoadSP", "engineering.setpoint"
     cygNetRule.AllowsScalarCurrentDeclaration("SetPoints#1:Sec4ScaSpd", "engineering.setpoint", "number") &&
     !cygNetRule.AllowsScalarCurrentDeclaration("SetPoints#1:Sec4ScaSpd", "engineering.setpoint", "string") &&
     !cygNetRule.AllowsCurrentRead("Not Valid", "engineering.setpoint", null) &&
-    !AdapterReadRules.Find("simulator")!.AllowsCurrentRead("SetPoints:POLoadSP", "engineering.setpoint", null),
+    !ShippedReadRules.Find("simulator")!.AllowsCurrentRead("SetPoints:POLoadSP", "engineering.setpoint", null),
     "CygNet serves the same generic Group:Element / Group#Ordinal:Element setpoint declaration ForeSite serves");
 Expect(cygNetRule.CurrentQuantities.SetEquals(AdapterReadRules.CygNetQuantities) && cygNetRule.CurrentQuantities.Count == 12,
     "CygNet serves its own vocabulary, which no longer grows when ForeSite's catalogue does");
@@ -66,7 +67,7 @@ Expect(cygNetRule.AllowsCurrentRead("RRLPFILAVG", null, null) && cygNetRule.Allo
     cygNetRule.AllowsScalarCurrentDeclaration("QTLIQT", "engineering.current", "number") && !cygNetRule.AllowsScalarCurrentDeclaration("QTLIQT", "engineering.current", "string") &&
     !cygNetRule.AllowsCurrentRead("RRLPFILAVG", "structured.current", null) && !cygNetRule.AllowsCurrentRead("1ABC", null, null) &&
     !cygNetRule.AllowsCurrentRead("A.B", null, null) && !cygNetRule.AllowsCurrentRead(new string('A', 33), null, null) &&
-    !AdapterReadRules.Find("foresite")!.AllowsCurrentRead("RRLPFILAVG", null, null) && !AdapterReadRules.Find("simulator")!.AllowsCurrentRead("RRLPFILAVG", null, null),
+    !ShippedReadRules.Find("foresite")!.AllowsCurrentRead("RRLPFILAVG", null, null) && !ShippedReadRules.Find("simulator")!.AllowsCurrentRead("RRLPFILAVG", null, null),
     "CygNet reads any point the facility has by its UDC; no other adapter gains that");
 Expect(CygNetUnits.Source("percent") == "%" && CygNetUnits.Source("bbl/D") == "bbl/d" && CygNetUnits.Source("% open") == "% open" && CygNetUnits.Source(null) == string.Empty && CygNetUnits.Source(" ") == string.Empty,
     "an unmapped point reports its own unit text, or none");

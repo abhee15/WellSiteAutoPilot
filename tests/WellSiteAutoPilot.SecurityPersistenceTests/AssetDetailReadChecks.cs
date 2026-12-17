@@ -5,6 +5,7 @@ using WellSiteAutoPilot.Persistence.Assets;
 using WellSiteAutoPilot.Persistence.ConfiguredLogic;
 using WellSiteAutoPilot.Persistence.Executions;
 using WellSiteAutoPilot.Persistence.Security;
+using WellSiteAutoPilot.Tests.Shared;
 
 internal static class AssetDetailReadChecks
 {
@@ -69,7 +70,7 @@ internal static class AssetDetailReadChecks
         await db.SaveChangesAsync();
         var subject = new AccessSubject(user);
         var history = new ExecutionHistoryReader(db, TimeProvider.System);
-        var reader = new AssetDetailReader(db, new ConfiguredLogicRepository(db), TimeProvider.System);
+        var reader = new AssetDetailReader(db, new ConfiguredLogicRepository(db, readRules: FixedReadRuleSource.Shipped), TimeProvider.System);
         if (await reader.IsGroupingNodeAuthorizedAsync(subject, groupId, default) != true ||
             await reader.IsGroupingNodeAuthorizedAsync(subject, assetA, default) != false ||
             await reader.IsGroupingNodeAuthorizedAsync(subject, hiddenAsset, default) is not null)
@@ -78,7 +79,7 @@ internal static class AssetDetailReadChecks
         var second = await reader.ListLogicAuthorizedAsync(subject, assetA, 5, 5, default);
         if (first.Count != 5 || second.Count != 2 || first.Concat(second).Any(item => !target.Any(t => t.Id == item.Id)))
             throw new InvalidOperationException("Asset/configuration filtering did not precede paging or crossed scope.");
-        var expected = (await new ExecutionRepository(db).ListAuthorizedAsync(subject, null, 50, target[0].Id, assetA)).Select(item => item.Id).ToArray();
+        var expected = (await new ExecutionRepository(db, readRules: FixedReadRuleSource.Shipped).ListAuthorizedAsync(subject, null, 50, target[0].Id, assetA)).Select(item => item.Id).ToArray();
         var page1 = await history.ListHistoryAuthorizedAsync(subject, assetA, target[0].Id, null, 2, default);
         if (page1.Count != 2) throw new InvalidOperationException("The authorized history preview did not contain two runs.");
         var page2 = await history.ListHistoryAuthorizedAsync(subject, assetA, target[0].Id, page1[^1].Id, 2, default);
@@ -88,7 +89,7 @@ internal static class AssetDetailReadChecks
             (await history.ListHistoryAuthorizedAsync(subject, assetA, target[0].Id, runs[4], 2, default)).Count != 0)
             throw new InvalidOperationException("History accepted an out-of-filter or inaccessible cursor.");
         var configurationRuns = await history.ListHistoryAuthorizedAsync(subject, null, target[0].Id, null, 25, default);
-        var unpaged = await new ExecutionRepository(db).ListAuthorizedAsync(subject, null, 50, target[0].Id);
+        var unpaged = await new ExecutionRepository(db, readRules: FixedReadRuleSource.Shipped).ListAuthorizedAsync(subject, null, 50, target[0].Id);
         if (configurationRuns.Count != 4 || !configurationRuns.Select(item => item.Id).SequenceEqual(unpaged.Select(item => item.Id)))
             throw new InvalidOperationException("Configuration history must include authorized pinned Assets and match the existing query.");
         var configurationPage1 = await history.ListHistoryAuthorizedAsync(subject, null, target[0].Id, null, 2, default);

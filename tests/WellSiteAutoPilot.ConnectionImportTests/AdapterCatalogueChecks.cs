@@ -63,22 +63,12 @@ internal static class AdapterCatalogueChecks
         Check(operations.Single().Key == "current.flow-rate" && operations.Single().State == AssetOperationEligibilityState.SourceCheckRequired,
             "A descriptor-only adapter's operation was not eligible.");
 
-        foreach (var adapter in catalogue.List().Where(item => AdapterReadRules.Find(item.Key) is not null))
-        {
-            var fixedRule = AdapterReadRules.Find(adapter.Key)!;
-            var derived = AdapterReadRule.FromDescriptor(adapter, fixedRule.ResourceKind)!;
-            Check(derived.ResourceKind == fixedRule.ResourceKind && derived.CurrentQuantities.SetEquals(fixedRule.CurrentQuantities) &&
-                Classes(derived.Classification) == Classes(fixedRule.Classification) &&
-                Applicability(derived) == Applicability(fixedRule) &&
-                derived.ServesDailyQuantities == fixedRule.ServesDailyQuantities &&
-                Same(derived.HistoryQuantities, fixedRule.HistoryQuantities) && Same(derived.WellTestQuantities, fixedRule.WellTestQuantities) &&
-                derived.ServesSetpoints == fixedRule.ServesSetpoints && derived.ServesAlarmCounts == fixedRule.ServesAlarmCounts &&
-                Families(derived) == Families(fixedRule) && Same(derived.AlarmQuantities, fixedRule.AlarmQuantities) &&
-                (derived.DailyQuantities ?? new HashSet<string>()).All(quantity => fixedRule.ServesDaily(quantity, AdapterReadRules.EngineeringDailyCapability)) &&
-                (derived.StructuredCurrentReads ?? []).Select(read => read.Quantity + read.SchemaId).Order(StringComparer.Ordinal)
-                    .SequenceEqual((fixedRule.StructuredCurrentReads ?? []).Select(read => read.Quantity + read.SchemaId).Order(StringComparer.Ordinal)),
-                $"The descriptor of '{adapter.Key}' implies a different read rule than the registered one.");
-        }
+        // The Server reads the rules from the descriptors it is given: the descriptor-only adapter is readable like a shipped one.
+        var rules = AdapterReadRuleSet.From(catalogue.List());
+        Check(rules.For(FakeKey, FakeResourceKind)?.AllowsCurrentRead("FlowRate", null, null) == true &&
+            rules.For("foresite", "foresite.well") is not null && rules.For("cygnet", AdapterReadRules.CygNetResourceKind) is not null &&
+            rules.For("simulator", AdapterReadRules.SimulatorResourceKind) is not null && rules.For("petrovisor") is null,
+            "The rules read from the adapter list are not exactly those of the adapters that describe reads.");
 
         var foresite = catalogue.Find("foresite")!;
         Check(foresite.ReadOperations().Any(item => item.Key == ForeSiteApplicableQuantitiesContract.OperationKey &&
@@ -87,19 +77,6 @@ internal static class AdapterCatalogueChecks
                 .Contains(ForeSiteApplicableQuantitiesContract.OperationKey),
             "The live applicable-quantities read was not registered on the ForeSite adapter and grouped with surveillance.");
     }
-
-    private static string Classes(AdapterAssetClassification? classification) => classification is null ? "" :
-        classification.AttributeKey + ":" + string.Join(",", classification.Classes.Select(item => item.Key + "=" + item.DisplayName));
-
-    private static string Applicability(AdapterReadRule rule) => string.Join(";", (rule.Applicability ?? [])
-        .Select(item => item.CapabilityId + "|" + item.Quantity + "|" + string.Join(",", item.Classes.Order(StringComparer.Ordinal)))
-        .Order(StringComparer.Ordinal));
-
-    private static string Families(AdapterReadRule rule) => string.Join(";", (rule.QuantityNames ?? [])
-        .Select(name => name.CapabilityId + "|" + name.Pattern).Order(StringComparer.Ordinal));
-
-    private static bool Same(IReadOnlySet<string>? left, IReadOnlySet<string>? right) =>
-        (left ?? new HashSet<string>()).SetEquals(right ?? new HashSet<string>());
 
     private static async Task RejectAsync(Func<Task> operation, string code)
     {
