@@ -21,7 +21,7 @@ import {
   moveRule,
   namesBefore,
   logicIncomplete,
-  outcomePattern,
+  outcomeCodeValid,
   removeCalculation,
   removeInvariant,
   removeRule,
@@ -48,6 +48,7 @@ import type {
   RulesModel,
 } from './rulesModel';
 import type { AdapterCommandResponse } from '../api/generated/v1/types.gen';
+import { ruleLimits } from './rulesContract.generated';
 import { checkExpression } from './expressionCheck';
 import type { ExpressionIssue, ExpressionKind } from './expressionCheck';
 import type { MessageKey } from '../localization';
@@ -141,7 +142,7 @@ function ExpressionField({
       <TextField
         label={label}
         value={value}
-        maxLength={512}
+        maxLength={ruleLimits.maximumExpressionLength}
         required={required}
         error={problem ?? error}
         helper={checked && 'kind' in checked && !problem ? t(kindKey[checked.kind]) : undefined}
@@ -207,7 +208,7 @@ export function AddByName({
         <TextField
           label={label}
           value={name}
-          maxLength={64}
+          maxLength={ruleLimits.maximumIdentifierLength}
           error={nameError(found)}
           onChange={(event) => setName(event.target.value)}
         />
@@ -368,7 +369,7 @@ function RecommendationFields({
         <TextField
           label={t('flow.setpoint')}
           value={recommend.setpoint}
-          maxLength={128}
+          maxLength={ruleLimits.maximumSetpointLength}
           disabled={sends}
           onChange={(event) => set({ setpoint: event.target.value })}
         />
@@ -501,7 +502,7 @@ export function AlarmFields({
           required
           error={alarmIdValid(alarm.id) ? undefined : t('flow.alarmIdInvalid')}
           value={alarm.id}
-          maxLength={64}
+          maxLength={ruleLimits.maximumAlarmIdLength}
           onChange={(event) => onChange({ ...alarm, id: event.target.value.trim() })}
         />
       )}
@@ -594,13 +595,13 @@ function GroupFields({
                   label={t('flow.reason')}
                   helper={t('flow.reasonHelp')}
                   value={item.reason}
-                  maxLength={500}
+                  maxLength={ruleLimits.maximumReasonLength}
                   onChange={(event) => onChange(updateInvariant(group, index, { reason: event.target.value }))}
                 />
                 <TextField
                   label={t('flow.reasonCode')}
                   value={item.reasonCode ?? ''}
-                  maxLength={128}
+                  maxLength={ruleLimits.maximumCodeLength}
                   onChange={(event) =>
                     onChange(updateInvariant(group, index, { reasonCode: code(event.target.value) || undefined }))
                   }
@@ -608,7 +609,7 @@ function GroupFields({
                 <TextField
                   label={t('flow.outcomeCode')}
                   value={item.outcomeCode}
-                  maxLength={128}
+                  maxLength={ruleLimits.maximumCodeLength}
                   onChange={(event) =>
                     onChange(updateInvariant(group, index, { outcomeCode: code(event.target.value) }))
                   }
@@ -753,7 +754,7 @@ export function RulesEditor({
                 <TextField
                   label={t('flow.parameterName')}
                   value={item.id}
-                  maxLength={64}
+                  maxLength={ruleLimits.maximumIdentifierLength}
                   error={nameError(ruleNameProblem(rules, index))}
                   onChange={(event) => onChange(updateRule(rules, index, { id: event.target.value.trim() }))}
                 />
@@ -843,7 +844,7 @@ export function RulesEditor({
                 </Section>
                 <CollapsibleSection
                   title={t('flow.ruleWording')}
-                  open={item.reason.trim() === '' || !outcomePattern.test(item.outcomeCode)}
+                  open={item.reason.trim() === '' || !outcomeCodeValid(item.outcomeCode)}
                 >
                   <div className="authoring-card-body">
                     <TextField
@@ -851,14 +852,14 @@ export function RulesEditor({
                       helper={t('flow.reasonHelp')}
                       required
                       value={item.reason}
-                      maxLength={500}
+                      maxLength={ruleLimits.maximumReasonLength}
                       onChange={(event) => onChange(updateRule(rules, index, { reason: event.target.value }))}
                     />
                     <TextField
                       label={t('flow.reasonCode')}
                       helper={t('flow.reasonCodeHelp')}
                       value={item.reasonCode ?? ''}
-                      maxLength={128}
+                      maxLength={ruleLimits.maximumCodeLength}
                       onChange={(event) =>
                         onChange(
                           updateRule(rules, index, {
@@ -872,12 +873,12 @@ export function RulesEditor({
                       helper={t('flow.outcomeCodeHelp')}
                       required
                       error={
-                        item.outcomeCode !== '' && !outcomePattern.test(item.outcomeCode)
+                        item.outcomeCode !== '' && !outcomeCodeValid(item.outcomeCode)
                           ? t('flow.outcomeCodeInvalid')
                           : undefined
                       }
                       value={item.outcomeCode}
-                      maxLength={128}
+                      maxLength={ruleLimits.maximumCodeLength}
                       onChange={(event) =>
                         onChange(
                           updateRule(rules, index, {
@@ -889,7 +890,7 @@ export function RulesEditor({
                     <TextField
                       label={t('flow.ruleTitle')}
                       value={item.title ?? ''}
-                      maxLength={160}
+                      maxLength={ruleLimits.maximumTitleLength}
                       onChange={(event) => onChange(updateRule(rules, index, { title: event.target.value || null }))}
                     />
                   </div>

@@ -49,6 +49,14 @@ internal static class Cli
                 args[3], args[4], args[5], runtime, args[7]));
         }
 
+        if (args.Length is 3 or 4 &&
+            string.Equals(args[0], "rules", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(args[1], "contract", StringComparison.OrdinalIgnoreCase) &&
+            (args[2].Equals("write", StringComparison.OrdinalIgnoreCase) || args[2].Equals("check", StringComparison.OrdinalIgnoreCase)))
+        {
+            return RulesContractCommand.Run(args[2].Equals("write", StringComparison.OrdinalIgnoreCase), args.Length == 4 ? args[3] : ".");
+        }
+
         if (args.Length >= 2 && args[0].Equals("foresite", StringComparison.OrdinalIgnoreCase) &&
             args[1].Equals("probe", StringComparison.OrdinalIgnoreCase))
             return await WellSiteAutoPilot.Cli.Diagnostics.ForeSiteProbeCommand.RunAsync(args);
@@ -298,5 +306,6 @@ internal static class Cli
         Console.WriteLine("  module pack <manifest.json> <payload-directory> <output.wsamodule>");
         Console.WriteLine("  module verify <package.wsamodule>");
         Console.WriteLine("  module preflight <package.wsamodule> <module-id> <module-version> <sha256> <DotNet|Python> <host-sdk-version>");
+        Console.WriteLine("  rules contract write|check [repository-root]");
     }
 }
