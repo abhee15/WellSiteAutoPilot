@@ -1,6 +1,7 @@
 import type { AssetResponse, ConfiguredLogicResponse, ExecutionResponse } from '../api/generated/v1/types.gen';
 import type { OwnerGroup } from './assetHierarchy';
 import { configurationRevision } from './configuredLogicViews';
+import { inputName, inputsOf, parseManifest } from './contractManifest';
 
 export type RunContext = {
   /** The customer's name for the logic, when the configuration is in the loaded list. */
@@ -25,8 +26,7 @@ export function describeRunContext(
   assets: readonly AssetResponse[],
   owners: readonly OwnerGroup[] = [],
 ): RunContext {
-  const configuration = configurations.find(item => item.id === execution.logicInstanceId);
-  const revision = configuration?.revisions?.find(item => item.id === execution.configurationRevisionId);
+  const { configuration, revision } = runRevision(execution, configurations);
   const assetIds = execution.assetId
     ? [execution.assetId]
     : [...new Set((revision?.assetBindings ?? []).flatMap(binding => (binding.assetId ? [binding.assetId] : [])))];
@@ -36,6 +36,41 @@ export function describeRunContext(
     assetLabels: assetIds.map(id => assetIdentityLabel(id, assets, owners)),
     assetIds,
   };
+}
+
+/** The run's configuration and the exact revision it ran, when both are in the loaded list. */
+function runRevision(
+  execution: Pick<ExecutionResponse, 'logicInstanceId' | 'configurationRevisionId'>,
+  configurations: readonly ConfiguredLogicResponse[],
+) {
+  const configuration = configurations.find(item => item.id === execution.logicInstanceId);
+  const revision = configuration?.revisions?.find(item => item.id === execution.configurationRevisionId);
+  return { configuration, revision };
+}
+
+export type RunModuleNames = {
+  /** The module's display name from the manifest pinned on the run's revision. */
+  moduleName: string | null;
+  /** Each input's name by requirement id, as authoring names it (its alias, else its quantity). */
+  inputNames: ReadonlyMap<string, string>;
+};
+
+/**
+ * Names that only the module's manifest knows. A run records requirement ids ("input-1") and the module id
+ * ("authoring.<guid>"); the revision the run executed pins the manifest that names them, so a run reads the same
+ * as its authoring. Parsed per run detail, not per list row.
+ */
+export function describeRunModule(
+  execution: Pick<ExecutionResponse, 'logicInstanceId' | 'configurationRevisionId'>,
+  configurations: readonly ConfiguredLogicResponse[],
+): RunModuleNames {
+  const manifestJson = runRevision(execution, configurations).revision?.moduleManifestJson ?? '';
+  const displayName = parseManifest(manifestJson)?.displayName;
+  const inputNames = new Map(inputsOf(manifestJson).flatMap(port => {
+    const name = inputName(port);
+    return typeof port.id === 'string' && name ? [[port.id, name] as const] : [];
+  }));
+  return { moduleName: typeof displayName === 'string' && displayName.trim() ? displayName.trim() : null, inputNames };
 }
 
 /** "North Well", "North Well, South Well" or "North Well +2 more". */
