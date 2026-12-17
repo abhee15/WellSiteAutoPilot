@@ -2,17 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { InputsEditor } from '../../src/views/AuthoringFlow';
 import { loadAdapterOperations } from '../../src/views/adapterOperations';
-import { getGuidedModuleAuthoringGuidance } from '../../src/api/generated/v1/sdk.gen';
 
 vi.mock('../../src/views/adapterOperations', () => ({ loadAdapterOperations: vi.fn() }));
-vi.mock('../../src/api/generated/v1/sdk.gen', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../src/api/generated/v1/sdk.gen')>()),
-  getGuidedModuleAuthoringGuidance: vi.fn(),
-}));
 afterEach(cleanup);
 
 function mockProvider(servesAlarmCounts: boolean) {
-  vi.mocked(getGuidedModuleAuthoringGuidance).mockResolvedValue({ data: { readings: [] } } as never);
   vi.mocked(loadAdapterOperations).mockResolvedValue([
     {
       adapterKey: 'foresite',

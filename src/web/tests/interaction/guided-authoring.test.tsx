@@ -38,7 +38,6 @@ vi.mock('../../src/api/generated/v1/sdk.gen', () => ({
   createGuidedModuleDraftVersion: vi.fn(),
   discoverGuidedModuleQuantities: vi.fn(),
   editGuidedModuleDraft: vi.fn(),
-  getGuidedModuleAuthoringGuidance: vi.fn().mockResolvedValue({ data: { readings: [] } }),
   getGuidedModuleDraft: vi.fn(),
   getGuidedModuleSubmission: vi.fn(),
   listConnectionAdapters: vi.fn().mockResolvedValue({ data: [] }),

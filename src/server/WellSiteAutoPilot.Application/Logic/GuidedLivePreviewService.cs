@@ -119,11 +119,11 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
                 results.Add(new(input.Id, input.Quantity, "External", external.ExternalSource));
             else if (UnsupportedReason(manifest, source, rule, input) is { } reason)
                 results.Add(new(input.Id, input.Quantity, SupportStatus(input, reason, optionalHonoured), reason));
-            // ForeSite's live per-well applicability read may rule a catalogued surveillance quantity out beyond
+            // An adapter's live per-asset applicability read (ForeSite's today) may rule a classified reading out beyond
             // well type alone (device type also matters). Only the name-independent "nothing applicable" case
             // gates here: the provider WellQuantity enum ID-to-name map is unverified, so no specific quantity's
             // ID may be checked yet. See docs/implementation/foresite-native-applicability.md.
-            else if (IsForeSiteSurveillanceInput(source, input) && GuidedInputSupport.NoApplicableQuantitiesReported(
+            else if (IsClassifiedReading(rule, input) && GuidedInputSupport.NoApplicableQuantitiesReported(
                 await (applicableQuantityIds ??= ReadApplicableQuantityIdsAsync(source, cancellationToken))))
                 results.Add(new(input.Id, input.Quantity,
                     SupportStatus(input, GuidedInputSupport.NoApplicableQuantities, optionalHonoured), GuidedInputSupport.NoApplicableQuantities));
@@ -142,9 +142,13 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
     private static string SupportStatus(LogicDataRequirement input, string reason, bool optionalHonoured) =>
         OptionalInputs.Blocks(input, reason, optionalHonoured) ? "Unsupported" : "NotReported";
 
-    private static bool IsForeSiteSurveillanceInput(PreviewSource source, LogicDataRequirement input) =>
-        string.Equals(source.Connection.AdapterKey, AdapterReadRules.ForeSiteKey, StringComparison.OrdinalIgnoreCase) &&
-        input.Access is "Current" or "History" && ForeSiteSurveillanceCatalogue.Find(input.Quantity) is not null;
+    /// <summary>
+    /// A reading whose classes the asset type's description declares, which an adapter's live applicability read can rule out
+    /// for one asset. Which adapter it is does not matter: the read happens only where the adapter describes it for this asset
+    /// type (<see cref="ReadApplicableQuantityIdsAsync"/> answers "unknown" otherwise).
+    /// </summary>
+    private static bool IsClassifiedReading(AdapterReadRule? rule, LogicDataRequirement input) =>
+        input.Access is "Current" or "History" && rule?.Applicability?.Any(item => item.Quantity == input.Quantity) == true;
 
     /// <summary>
     /// One live applicability read per asset, shared across every input checked for it this call. A failed or
