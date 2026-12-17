@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { before, after } from 'node:test';
 import { createServer } from 'vite';
 
-let vite, attentionItems, cappedCount, assetTotalLabel;
+let vite, attentionItems, cappedCount, assetTotalLabel, failedRunsTrend, oldestWaitingUtc;
 before(async () => {
     vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
-    ({ attentionItems, cappedCount, assetTotalLabel } = await vite.ssrLoadModule('/src/views/overview.ts'));
+    ({ attentionItems, cappedCount, assetTotalLabel, failedRunsTrend, oldestWaitingUtc } = await vite.ssrLoadModule('/src/views/overview.ts'));
 });
 after(async () => {
     await vite?.close();
@@ -286,4 +286,36 @@ test('groups work by connection and folds repeated failures', async () => {
             ['3', 1],
         ],
     );
+});
+
+const hoursAgo = (hours) => new Date(now - hours * 3_600_000).toISOString();
+const failedRun = (id, hours, status = 'Failed') => ({ executionId: id, status, requestedAtUtc: hoursAgo(hours) });
+
+test('failed runs are compared with the day before', () => {
+    const runs = [
+        failedRun('a', 1),
+        failedRun('b', 5, 'TimedOut'),
+        failedRun('c', 30),
+        { executionId: 'd', status: 'Completed', requestedAtUtc: hoursAgo(2) },
+        failedRun('e', 60),
+    ];
+    assert.deepEqual(failedRunsTrend(runs, now, false), { difference: 1 });
+    assert.deepEqual(failedRunsTrend([failedRun('a', 1)], now, false), { difference: 1 });
+    assert.deepEqual(failedRunsTrend([failedRun('c', 30)], now, false), { difference: -1 });
+    assert.deepEqual(failedRunsTrend([], now, false), { difference: 0 });
+});
+
+test('there is no comparison when the loaded runs stop at their limit', () => {
+    assert.equal(failedRunsTrend([failedRun('a', 1)], now, true), null);
+});
+
+test('the oldest waiting proposal is found, and expired or decided ones are ignored', () => {
+    const items = [
+        { id: 'r1', status: 'Pending', createdAtUtc: hoursAgo(1), expiresAtUtc: '2026-10-19T00:00:00Z' },
+        { id: 'r2', status: 'Pending', createdAtUtc: hoursAgo(3), expiresAtUtc: '2026-10-19T00:00:00Z' },
+        { id: 'r3', status: 'Approved', createdAtUtc: hoursAgo(9) },
+        { id: 'r4', status: 'Pending', createdAtUtc: hoursAgo(20), expiresAtUtc: hoursAgo(10) },
+    ];
+    assert.equal(oldestWaitingUtc(items, now), hoursAgo(3));
+    assert.equal(oldestWaitingUtc([], now), null);
 });
