@@ -51,6 +51,7 @@ public static class AdapterDescriptionCheck
         {
             if (operation.ResourceKind is not null && !byKind.ContainsKey(operation.ResourceKind))
                 problems.Add($"Read '{operation.Key}' is on resource kind '{operation.ResourceKind}', which is not one of the declared asset types.");
+            if (operation.QuantityPattern is { } pattern) problems.AddRange(PatternProblems(operation, pattern));
             if (operation.AppliesTo is not { } classes) continue;
             var classification = operation.ResourceKind is not null && byKind.TryGetValue(operation.ResourceKind, out var type) ? type.Classification : null;
             if (classification is null)
@@ -63,7 +64,9 @@ public static class AdapterDescriptionCheck
         }
 
         // Two reads of the same reading on one asset type must agree on where it applies, or the answer would depend on order.
-        foreach (var group in descriptor.ReadOperations().Where(operation => operation.ResourceKind is not null && operation.Quantity is not null)
+        // A family's quantity is only its example, so it is not one of the named readings compared here.
+        foreach (var group in descriptor.ReadOperations()
+                     .Where(operation => operation.ResourceKind is not null && operation.Quantity is not null && operation.QuantityPattern is null)
                      .GroupBy(operation => (operation.ResourceKind, operation.CapabilityId, operation.Quantity)))
         {
             var sets = group.Select(operation => operation.AppliesTo is null ? "*" : string.Join(',', operation.AppliesTo.Order(StringComparer.Ordinal)))
@@ -72,6 +75,23 @@ public static class AdapterDescriptionCheck
                 problems.Add($"Reads of '{group.Key.Quantity}' ({group.Key.CapabilityId}) on '{group.Key.ResourceKind}' disagree on which classes they apply to.");
         }
         return problems;
+    }
+
+    /// <summary>
+    /// A reading family names its own example, which must be one of its names. Setpoint names follow the platform's own group and
+    /// element form, and a structured read has an exact schema, so neither is a family; classes apply to one named reading only.
+    /// </summary>
+    private static IEnumerable<string> PatternProblems(AdapterOperationDescriptor operation, string pattern)
+    {
+        if (!AdapterQuantityNames.IsValidPattern(pattern))
+            yield return $"Read '{operation.Key}' has a quantity pattern that is empty, longer than {AdapterQuantityNames.MaximumPatternLength} characters or not a valid pattern.";
+        else if (!AdapterQuantityNames.Matches(pattern, operation.Quantity))
+            yield return $"Read '{operation.Key}' has a quantity pattern, so its quantity must be an example the pattern matches.";
+        if (operation.CapabilityId == AdapterReadRules.EngineeringSetpointCapability ||
+            !AdapterReadRules.IsScalarCapability(operation.CapabilityId) && operation.CapabilityId != AdapterReadRules.EngineeringHistoryCapability)
+            yield return $"Read '{operation.Key}' has a quantity pattern, which only a scalar current, daily, well test, alarm or history read may have.";
+        if (operation.AppliesTo is not null)
+            yield return $"Read '{operation.Key}' has a quantity pattern and names classes; classes apply to one named reading only.";
     }
 
     private static IEnumerable<string> ClassificationProblems(AdapterDescriptor descriptor, string kind, AdapterAssetClassification classification)

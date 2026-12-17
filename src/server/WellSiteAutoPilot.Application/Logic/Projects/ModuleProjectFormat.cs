@@ -380,7 +380,11 @@ public static class ModuleProjectFormat
             }
             return reads.CurrentQuantities is not null && reads.HistoryQuantities is not null &&
                    reads.WellTestQuantities is not null && reads.StructuredCurrentReads is not null &&
+                   reads.DailyQuantities is not null && reads.AlarmQuantities is not null && reads.QuantityNames is not null &&
                    reads.CurrentQuantities.All(Named) && reads.HistoryQuantities.All(Named) && reads.WellTestQuantities.All(Named) &&
+                   reads.DailyQuantities.All(Named) && reads.AlarmQuantities.All(Named) &&
+                   // A reading family must be a pattern the app itself can check, or the CLI would judge names differently.
+                   reads.QuantityNames.All(name => name is not null && Named(name.Capability) && AdapterQuantityNames.IsValidPattern(name.Pattern)) &&
                    reads.StructuredCurrentReads.All(read => read is not null && Named(read.Quantity) && Named(read.Capability) && Named(read.SchemaId)) &&
                    // Applicability names classes of the asset type's own classification, so a type without one lists none.
                    (reads.Applicability ?? []).All(item => item is not null && Named(item.Capability) && Named(item.Quantity) &&

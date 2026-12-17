@@ -6,6 +6,10 @@
         {
           "descriptionVersion": 1,
           "fingerprint": "76eacd2185433b57d3affc25dae0386eacb584d99ec309444402a15f6a2da5fa"
+        },
+        {
+          "descriptionVersion": 2,
+          "fingerprint": "81b80905075557ab9cc3e1f561bdc249f2c70d96404fd357553e1d64244da14b"
         }
       ]
     },
@@ -15,6 +19,10 @@
         {
           "descriptionVersion": 2,
           "fingerprint": "cca083a756f2b2cb25489003cdce6f9ac5c319d4cf9bc0a428282e19e76974bc"
+        },
+        {
+          "descriptionVersion": 3,
+          "fingerprint": "5e5f56d1a105e42be2cdcf235aa6d53df28426cdd8307d9342bbede799c9af59"
         }
       ]
     },

@@ -33,5 +33,14 @@ internal static class ForeSiteAlarmCountOperations
         "Read time: the alarm list is a current snapshot and an alarm's start time says nothing about the age of the read. Set a short maximum age.",
         "The count carries no verified quality; values are Uncertain. More alarms than the provider reply limit fail the read instead of under-counting.",
         new(1, MeasurementPayloadLimits.MaximumValueBytes, MeasurementPayloadLimits.MaximumReplyBytes, MeasurementReadBudgets.GatewayMaximumSeconds),
-        ForeSiteAlarmContract.CountQuantity, ForeSiteAdapter.WellResourceKind) with { Documentation = ForeSiteReference.AlarmCount() };
+        ForeSiteAlarmContract.CountQuantity, ForeSiteAdapter.WellResourceKind) with { Documentation = ForeSiteReference.AlarmCount(ForeSiteAlarmContract.CountQuantity) };
+
+    /// <summary>The count of one alarm type, ActiveAlarmCount:{typeId}: a family of readings, one per provider alarm type.</summary>
+    public static AdapterOperationDescriptor CountOfType { get; } = Count with
+    {
+        Key = "alarm.active-count-of-type", DisplayName = "Active alarm count of one type",
+        Description = "How many alarm records of one provider alarm type ForeSite reports active on the well, suppressed ones included. Name it ActiveAlarmCount:{typeId}.",
+        Quantity = ForeSiteAlarmContract.CountOfType(12), QuantityPattern = ForeSiteAlarmContract.TypeCountPattern,
+        Documentation = ForeSiteReference.AlarmCount(ForeSiteAlarmContract.CountOfType(12))
+    };
 }

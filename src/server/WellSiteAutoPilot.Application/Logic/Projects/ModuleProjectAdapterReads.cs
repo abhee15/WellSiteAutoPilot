@@ -6,6 +6,9 @@ namespace WellSiteAutoPilot.Application.Logic.Projects;
 /// <summary>A structured current read: a quantity the adapter serves as one value of a published schema.</summary>
 public sealed record ModuleProjectStructuredRead(string Quantity, string Capability, string SchemaId);
 
+/// <summary>A family of readings served by name: any quantity whose whole name matches the pattern, read with the capability.</summary>
+public sealed record ModuleProjectQuantityName(string Capability, string Pattern);
+
 /// <summary>The classes of the asset type a reading exists for, by the reading's capability and quantity.</summary>
 public sealed record ModuleProjectApplicability(string Capability, string Quantity, IReadOnlyList<string> Classes);
 
@@ -19,10 +22,12 @@ public sealed record ModuleProjectAdapterReads(
     IReadOnlyList<ModuleProjectStructuredRead> StructuredCurrentReads,
     IReadOnlyList<string> HistoryQuantities,
     IReadOnlyList<string> WellTestQuantities,
+    IReadOnlyList<string> DailyQuantities,
+    IReadOnlyList<string> AlarmQuantities,
+    IReadOnlyList<ModuleProjectQuantityName> QuantityNames,
     bool ServesDailyQuantities,
     bool ServesSetpoints,
     bool ServesAlarmCounts,
-    bool ServesNamedPoints,
     IReadOnlyList<ModuleProjectApplicability> Applicability)
 {
     public static ModuleProjectAdapterReads From(AdapterReadRule rule)
@@ -33,8 +38,10 @@ public sealed record ModuleProjectAdapterReads(
             [.. (rule.StructuredCurrentReads ?? []).Select(read => new ModuleProjectStructuredRead(read.Quantity, read.RequiredCapability, read.SchemaId))
                 .OrderBy(read => read.Quantity, StringComparer.Ordinal).ThenBy(read => read.Capability, StringComparer.Ordinal)
                 .ThenBy(read => read.SchemaId, StringComparer.Ordinal)],
-            Sorted(rule.HistoryQuantities), Sorted(rule.WellTestQuantities), rule.ServesDailyQuantities, rule.ServesSetpoints,
-            rule.ServesAlarmCounts, rule.ServesNamedPoints,
+            Sorted(rule.HistoryQuantities), Sorted(rule.WellTestQuantities), Sorted(rule.DailyQuantities), Sorted(rule.AlarmQuantities),
+            [.. (rule.QuantityNames ?? []).Select(name => new ModuleProjectQuantityName(name.CapabilityId, name.Pattern))
+                .OrderBy(name => name.Capability, StringComparer.Ordinal).ThenBy(name => name.Pattern, StringComparer.Ordinal)],
+            rule.ServesDailyQuantities, rule.ServesSetpoints, rule.ServesAlarmCounts,
             [.. (rule.Applicability ?? []).Select(item => new ModuleProjectApplicability(item.CapabilityId, item.Quantity, Sorted(item.Classes)))
                 .OrderBy(item => item.Quantity, StringComparer.Ordinal).ThenBy(item => item.Capability, StringComparer.Ordinal)]);
     }
@@ -62,9 +69,11 @@ public sealed record ModuleProjectAssetType(
         Reads.CurrentQuantities.ToHashSet(StringComparer.Ordinal),
         [.. Reads.StructuredCurrentReads.Select(read => new StructuredCurrentRead(read.Quantity, read.Capability, read.SchemaId))],
         Reads.ServesDailyQuantities, Reads.HistoryQuantities.ToHashSet(StringComparer.Ordinal), Reads.WellTestQuantities.ToHashSet(StringComparer.Ordinal),
-        Reads.ServesSetpoints, Reads.ServesAlarmCounts, Reads.ServesNamedPoints, Classification,
+        Reads.ServesSetpoints, Reads.ServesAlarmCounts, Classification,
         Classification is null ? null : [.. Reads.Applicability.Select(item =>
-            new AdapterReadApplicability(item.Capability, item.Quantity, item.Classes.ToHashSet(StringComparer.Ordinal)))]);
+            new AdapterReadApplicability(item.Capability, item.Quantity, item.Classes.ToHashSet(StringComparer.Ordinal)))],
+        [.. Reads.QuantityNames.Select(name => new AdapterQuantityName(name.Capability, name.Pattern))],
+        Reads.DailyQuantities.ToHashSet(StringComparer.Ordinal), Reads.AlarmQuantities.ToHashSet(StringComparer.Ordinal));
 }
 
 /// <summary>

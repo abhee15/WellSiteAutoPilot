@@ -219,7 +219,10 @@ internal static class ModuleProjectChecks
         ServesDailyQuantities: true, HistoryQuantities: new HashSet<string>(["PumpFillage"], StringComparer.Ordinal),
         ServesSetpoints: true, Classification: WellTypes,
         Applicability: [new AdapterReadApplicability(AdapterReadRules.EngineeringHistoryCapability, "PumpFillage",
-            new HashSet<string>(["RRL"], StringComparer.Ordinal))]);
+            new HashSet<string>(["RRL"], StringComparer.Ordinal))],
+        QuantityNames: [new(AdapterReadRules.EngineeringDailyCapability, "[A-Z][A-Za-z]{0,15}")],
+        DailyQuantities: new HashSet<string>(["CyclesToday"], StringComparer.Ordinal),
+        AlarmQuantities: new HashSet<string>(["ActiveAlarmCount"], StringComparer.Ordinal));
 
     // A second asset type with no classification, so the stub's handling of several types is covered.
     private static readonly AdapterReadRule PadReads = new("foresite", "Pad", new HashSet<string>(["PadPressure"], StringComparer.Ordinal));
@@ -240,6 +243,10 @@ internal static class ModuleProjectChecks
                round.HistoryQuantities!.SetEquals(ForeSiteReads.HistoryQuantities!) && round.WellTestQuantities!.Count == 0 &&
                round.StructuredCurrentReads!.SequenceEqual(ForeSiteReads.StructuredCurrentReads!) && round.ServesDailyQuantities &&
                round.ServesSetpoints && !round.ServesAlarmCounts && !round.ServesNamedPoints && round.Classification == WellTypes &&
+               round.QuantityNames!.SequenceEqual(ForeSiteReads.QuantityNames!) && round.DailyQuantities!.SetEquals(["CyclesToday"]) &&
+               round.AlarmQuantities!.SetEquals(["ActiveAlarmCount"]) &&
+               round.ServesDaily("OilVolume", AdapterReadRules.EngineeringDailyCapability) &&
+               !round.ServesDaily("oilVolume", AdapterReadRules.EngineeringDailyCapability) &&
                round.AppliesToClass(AdapterReadRules.EngineeringHistoryCapability, "PumpFillage", "RRL") &&
                !round.AppliesToClass(AdapterReadRules.EngineeringHistoryCapability, "PumpFillage", "ESP"),
             "The stub's asset type must give back the read rule it was made from, with its classification and applicability.");
@@ -291,6 +298,17 @@ internal static class ModuleProjectChecks
                 stub => Type(stub, 0)["classification"]!["classes"]!.AsArray().Add(Type(stub, 0)["classification"]!["classes"]![0]!.DeepClone())),
             "MODULE_PROJECT_INVALID", ModuleProjectFormat.AdapterFileName);
         await RejectAsync(Edit(written, ModuleProjectFormat.AdapterFileName, stub => Type(stub, 1)["noun"]!["plural"] = " "),
+            "MODULE_PROJECT_INVALID", ModuleProjectFormat.AdapterFileName);
+        // A reading family must be a pattern the app can check, and an older stub without the family lists is not trusted.
+        await RejectAsync(Edit(written, ModuleProjectFormat.AdapterFileName,
+                stub => Type(stub, 0)["reads"]!["quantityNames"]![0]!["pattern"] = "[A-Z"),
+            "MODULE_PROJECT_INVALID", ModuleProjectFormat.AdapterFileName);
+        await RejectAsync(Edit(written, ModuleProjectFormat.AdapterFileName,
+                stub => Type(stub, 0)["reads"]!["quantityNames"]![0]!["pattern"] = new string('a', AdapterQuantityNames.MaximumPatternLength + 1)),
+            "MODULE_PROJECT_INVALID", ModuleProjectFormat.AdapterFileName);
+        await RejectAsync(Edit(written, ModuleProjectFormat.AdapterFileName, stub => Type(stub, 0)["reads"]!.AsObject().Remove("quantityNames")),
+            "MODULE_PROJECT_INVALID", ModuleProjectFormat.AdapterFileName);
+        await RejectAsync(Edit(written, ModuleProjectFormat.AdapterFileName, stub => Type(stub, 0)["reads"]!.AsObject().Remove("dailyQuantities")),
             "MODULE_PROJECT_INVALID", ModuleProjectFormat.AdapterFileName);
     }
 

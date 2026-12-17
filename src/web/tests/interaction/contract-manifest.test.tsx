@@ -147,6 +147,20 @@ it('names a daily value apart from a current reading of the same field', () => {
   ).toBe('RunTime');
 });
 
+it('offers no reading family as an option, since its quantity is only an example', () => {
+  const options = sourceOptionsFrom([
+    {
+      adapterKey: 'cygnet',
+      displayName: 'CygNet',
+      operations: [
+        operation('engineering.current', 'CasingPressure', null),
+        { ...operation('engineering.current', 'PRCASXIN', null), quantityPattern: '[A-Za-z][A-Za-z0-9_]{0,31}' },
+      ],
+    },
+  ] as never);
+  expect(options.map((option) => option.quantity)).toEqual(['CasingPressure']);
+});
+
 it('keeps a name that is both a current reading and a daily value as two options', () => {
   const options = sourceOptionsFrom([
     {

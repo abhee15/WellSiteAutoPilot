@@ -89,6 +89,7 @@ public static class ForeSiteAdapter
             ForeSiteDailyAverageReader.Operation,
             ForeSiteActiveAlarmReader.Operation,
             ForeSiteAlarmCountOperations.Count,
+            ForeSiteAlarmCountOperations.CountOfType,
             ForeSiteReference.ConfigurationOperation,
             ForeSiteSavedSetpointReader.Operation,
             ForeSiteApplicableQuantitiesReader.Operation,
@@ -121,12 +122,12 @@ public static class ForeSiteAdapter
                 "either from the latest reported test or from the latest test satisfying ForeSite's base validity rule.", "1.0",
                 [ForeSiteWellTestReference.Latest.Key, .. ForeSiteWellTestOperations.Keys, .. ForeSiteWellTestOperations.ValidKeys]),
             new("setpoints", "Configured setpoints", "Read the value a controller setpoint is currently configured to in ForeSite, without a controller scan.", "1.0", [.. ForeSiteSetpointOperations.Keys]),
-            new("alarms", "Alarms", "Current well alarms as reported by ForeSite.", "1.0", [ForeSiteActiveAlarmReader.Operation.Key, ForeSiteAlarmCountOperations.Count.Key]),
+            new("alarms", "Alarms", "Current well alarms as reported by ForeSite.", "1.0", [ForeSiteActiveAlarmReader.Operation.Key, ForeSiteAlarmCountOperations.Count.Key, ForeSiteAlarmCountOperations.CountOfType.Key]),
             new("cards", "Card data", "Structured CURRENT and FULL surface cards, preserving paired position/load arrays, source units and capture timestamps. Downhole cards are not exposed.", "1.0", ["current.surface-cards"])
         ], ExternalSources: [new("wami", "WAMI")], Commands: ForeSiteSetpointWriter.Commands,
         // Version 2: the ForeSite well is declared as an asset type classified by well type, and surveillance readings name the
-        // well types they apply to.
-        DescriptionVersion: 2,
+        // well types they apply to. Version 3: any daily field and the count of one alarm type are declared as reading families.
+        DescriptionVersion: 3,
         AssetTypes: [new AdapterAssetType(WellResourceKind, AdapterAssetNoun.Well, ForeSiteWellTypes.Classification)]);
 
     private static readonly JsonSerializerOptions JsonOptions =

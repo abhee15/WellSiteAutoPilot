@@ -1,7 +1,7 @@
 {
   "adapter": {
     "key": "cygnet",
-    "descriptionVersion": 1,
+    "descriptionVersion": 2,
     "displayName": "CygNet",
     "externalSources": []
   },
@@ -44,10 +44,21 @@
           "TubingPressure"
         ],
         "wellTestQuantities": [],
+        "dailyQuantities": [],
+        "alarmQuantities": [],
+        "quantityNames": [
+          {
+            "capability": "engineering.current",
+            "pattern": "[A-Za-z][A-Za-z0-9_]{0,31}"
+          },
+          {
+            "capability": "engineering.history",
+            "pattern": "[A-Za-z][A-Za-z0-9_]{0,31}"
+          }
+        ],
         "servesDailyQuantities": false,
         "servesSetpoints": true,
         "servesAlarmCounts": false,
-        "servesNamedPoints": false,
         "applicability": []
       }
     }
