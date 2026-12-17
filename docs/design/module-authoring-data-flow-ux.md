@@ -1,11 +1,32 @@
 # Module Authoring workbench: data-flow clarity and provider abstraction
-Status: proposed implementation design · 2026-11-16 · target: `develop`
+Status: proposed implementation design · 2026-11-16, direction updated 2026-12-17 · target: `develop`
 
 ## Decision and the central user question
 
 **An author must be able to answer:** “Where did this value come from, how was it checked and transformed, what calculation or rule used it, and why did the module produce this output?” They should not have to understand ForeSite/CygNet endpoints, Gateway calls or point IDs to author portable logic. An advanced inspector can expose the exact path for debugging and audit.
 
 Retain the dedicated **Configure → Module authoring** route for existing links, plus the existing **Logic → New module** entry. Preserve the agreed *Workflow* and *IDE/Expressions* perspectives over one canonical draft, the same selected item, scenario and evidence. Do not introduce a second authoring model or a separate canvas-only editor.
+
+## Direction as of 2026-12-17
+
+The rest of this document is the November design. These points update it; where they differ, they win. The decisions are in
+[ADR-013](../adr/ADR-013-module-authoring-provider-neutral-decisions-and-flow.md) and the branch plan is in
+[module-authoring-flow-and-offline-plan.md](module-authoring-flow-and-offline-plan.md).
+
+- **One adapter per draft.** A draft is written for the adapter chosen at creation and keeps it. The outline, reading picker,
+  preview and offline download speak that adapter's words and offer only what its descriptor declares. "Preview source" below now
+  means an imported asset of the draft's adapter.
+- **Providers describe themselves.** Asset types, readings per asset type, units and applicability come from the adapter's
+  descriptor. ForeSite-specific guidance (surveillance catalogue, well-type applicability) moves into the ForeSite adapter, and
+  shared code never branches on an adapter key. A made-up test adapter proves this in CI.
+- **Three tabs: Workflow, Editor and Flow.** Flow is the derived dependency view this document asks for: drawn from references in
+  the saved draft, never stored, never freeform. Selecting a node opens the same step editor Workflow uses, below the chart.
+- **Shared test bar.** Sample cases and the live well test against an imported asset sit in one bar used by all three tabs.
+- **Several decisions per module.** Rules format v2 allows 1 to 8 decisions, each with its own ordered rules and catch-all, over
+  shared inputs, settings, checks and calculations. Flow shows each decision as a lane, and test results report each decision.
+- **Screen sizes.** Building needs a tablet or larger; phones review and test. Drags always have button alternatives.
+- **Offline parity.** Drafts download as a project folder and import back as a new draft. Offline has no testing; testing stays
+  in the app.
 
 ## Evidence reviewed (not inferred from a running browser)
 

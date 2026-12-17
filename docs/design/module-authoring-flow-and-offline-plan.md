@@ -1,0 +1,113 @@
+# Module authoring: Flow tab, offline parity and provider-neutral rollout plan
+Status: proposed plan · 2026-12-17 · target: `develop` · decisions: [ADR-013](../adr/ADR-013-module-authoring-provider-neutral-decisions-and-flow.md)
+
+This plan joins two efforts that change the same files: making offline authoring (Python and .NET) as capable as in-app
+authoring, and redesigning the in-app page around shared step editors and a Flow tab. It also covers describing providers through
+their adapters, so a new provider needs no change outside its adapter.
+
+## Goals
+
+- An author sees the whole module while building it: what each input is, where it is used, which decision it feeds and what the
+  module will do.
+- A module can make several independent decisions in one run.
+- A draft can be downloaded, worked on offline in Python or .NET, and imported back as a new draft with nothing lost.
+- A new provider, with its own asset types, readings and naming, can be authored against and run without changing authoring,
+  the offline kit or the worker.
+- Nothing already built is undone. Workflow and Editor stay; Flow is added beside them.
+
+## What the code shows today (develop, 2026-12-17)
+
+| Area | Today | Gap |
+| --- | --- | --- |
+| Draft privacy | Owner-only drafts, revision checks, reviewers see submissions only (`GuidedModuleDraftRepository`, `GuidedModuleReviewLifecycleChecks`) | None |
+| Provider choice | Adapters listed from descriptors; a draft pins `RequiredAdapterKey` (`GuidedProviderCatalogue`) | None |
+| Provider facts | Read operations come from the descriptor (`AdapterReadRule.FromDescriptor`) | ForeSite catalogue and well types in shared authoring code; static `AdapterReadRules` table used by persistence, connection mapping and the worker; ForeSite alarm-count parsing in shared contracts; one resource kind per adapter |
+| Results per run | Code modules return lists (`LogicModuleExecutionResult`); the materializer makes one recommendation per control intent | Rules v1 makes one decision per run |
+| Rules contract | C# model is the source; schema, language catalogue and web model are generated (`modules/authoring/schemas`) | No v2 yet |
+| Offline kit | Python and .NET starters, fixtures and tests (`modules/authoring`) | No adapter in the contract, no download/import, no rules support |
+| Sizes | Largest sample `unico-target-fillage` is 14,132 bytes with 17 rules; the limit is 32,768 bytes and 32 items per list | Several decisions need per-decision counting and a larger total |
+
+## Shape of the page
+
+```text
+Module title · Draft · revision                                   Save   Validate   Submit
+Workflow | Editor | Flow                         Test: [sample case ▾]  [Live well ▾]  Run
+──────────────────────────────────────────────────────────────────────────────────────────
+Flow tab:  Inputs ─▶ Checks ─▶ Calculations ─▶ Decision: Pump speed ─▶ Setpoint
+                                           └─▶ Decision: Gas interference ─▶ Alarm
+──────────────────────────────────────────────────────────────────────────────────────────
+Selected step editor (the same component Workflow mode uses)
+```
+
+- **Workflow** keeps its section-by-section editing. **Editor** keeps the text view. **Flow** draws the draft's references and
+  opens the selected step's editor below the chart.
+- **Test bar** is shared by all three tabs: sample cases and the live well test against an imported asset of the draft's adapter,
+  read-only.
+- **Decisions** appear as lanes. Each lane shows its rules in order and its catch-all; test results show one outcome per decision.
+- **Adding** happens from the outline or a node's menu (Add input, setting, check, calculation, rule, decision), never by drawing
+  edges. Edges come only from references.
+- **Screen sizes:** build on tablet and larger; review and test on phones. Every drag has Move up and Move down buttons.
+- **Provider words:** the page uses the adapter's own nouns and reading names (a well in ForeSite, a facility in CygNet) and offers
+  only readings the adapter declares for the chosen asset type.
+
+## Checks before code
+
+These run on the first branches of each lane and their results are written back here.
+
+1. Render the recommendations list, review screen and execution details with a two-decision fixture to find every place that
+   assumes one outcome per run.
+2. Time the .NET worker on a 64 KB rules module with 8 decisions before raising the size limit.
+3. Confirm the rules contract generator (`rules contract write` and `npm run generate-rules-contract`) handles a list of decisions
+   and a second entry point.
+4. Build the offline kit samples against generated adapter stubs for ForeSite, CygNet and the test adapter.
+5. List every call of `AdapterReadRules.Find` and every place that compares an adapter key, with the descriptor field that
+   replaces it.
+6. Spike the Flow drawing: React Flow with dagre against our own SVG, measured on a 12-step, 3-decision draft at 1440, 1024 and
+   768 CSS px, with keyboard navigation.
+
+## Branches
+
+One branch per feature, each a pull request to `develop`. Lanes run side by side; a step waits for the step above it.
+
+1. `chore/authoring-flow-design`: this plan and ADR-013.
+2. Two lanes:
+   - Page: `chore/authoring-step-editors` (extract shared step editors), `chore/authoring-test-bar` (shared test bar).
+   - Offline: `feature/module-project-format` (manifest with adapter key and description version), `feature/offline-starter-kit-adapters`
+     (generated adapter stubs).
+3. Provider: `feature/adapter-asset-types` (descriptor declares asset types, readings per type and applicability; several resource
+   kinds per adapter), then `chore/retire-adapter-read-table` (replace `AdapterReadRules.Find` and key comparisons), then
+   `feature/adapter-test-provider` (made-up adapter run end to end in CI).
+4. Workflow gaps: `feature/scenario-assertions`, `feature/rules-preview-unsaved`, `feature/rules-reference-graph`, alongside
+   `feature/authoring-download-import` (own service and endpoint file).
+5. Rules v2: `feature/rules-decision-blocks` first, then `feature/rules-conditions`, `feature/rules-formula-checks`,
+   `feature/rules-step-notes`, `feature/rules-unit-warnings`.
+6. Two lanes:
+   - Page: `spike/flow-rendering`, `feature/authoring-flow-tab`, `feature/authoring-flow-adding`, `feature/authoring-small-screens`.
+   - Offline: `feature/rules-to-dotnet-generator`, `feature/code-module-drafts`, `feature/rules-to-python-generator`.
+7. Which tab opens by default is decided after Flow has been used.
+
+## Keeping the lanes apart
+
+| File or area | Owner | Others |
+| --- | --- | --- |
+| `GuidedModuleDraftService`, `GuidedModuleDraftRepository` | Page and rules branches | Download/import uses its own transfer service |
+| `Program.cs` | Any branch | One registration line per branch |
+| `localization.ts` | Any branch | New keys only; no renames in feature branches |
+| `AuthoringFlow.tsx` | Step editor extraction, then Flow | Workflow-gap branches wait for the extraction |
+| Rules model (`Logic/Rules`) and generated contract files | Rules v2 branches | Others regenerate, never hand-edit |
+| `AdapterDescriptor`, `AdapterReadRules` | Provider branches | Others read through the descriptor |
+| `modules/authoring` | Offline branches | Page branches do not touch it |
+
+## CI guards added along the way
+
+- Download then import of every sample draft yields an equal definition.
+- Generated .NET and Python code gives the same result as the rules engine on shared fixtures.
+- The C# rules model, the schema, the language catalogue and the web model stay in step (extends today's checks to v2).
+- The test adapter runs authoring, preview, package build, download and worker execution with no product code naming it.
+- New test projects are registered in `tools/ci/test-inventory.json`.
+
+## Out of scope
+
+- Testing offline against a real asset. Testing stays in the app.
+- A freeform canvas or a stored graph.
+- Python production hosting of modules.
