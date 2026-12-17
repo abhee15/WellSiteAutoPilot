@@ -76,11 +76,15 @@ Drafts are private to their author until submitted (`GuidedModuleDraftRepository
 
 ### The Flow tab is a view, not a second model
 
-- Flow is a third tab beside Workflow and Editor. It draws the draft's references (inputs to checks, calculations, decisions and
+- The tabs are Workflow, Flow and Editor, in that order. Flow sits between the guided view and the text view. It draws the draft's references (inputs to checks, calculations, decisions and
   outputs) from the saved definition. No graph is stored, and no edge exists that is not a reference in the draft.
-- Selecting a node opens the same step editor used in Workflow mode below the chart. Step editors are extracted as shared components
-  first, so Workflow, Editor and Flow share one editing surface.
-- The live well test (an imported asset of the draft's adapter) sits in a test bar shared by all three tabs.
+- Shared components come first. Before any Flow work, the step editors (input, setting, check, calculation, rule, decision), the
+  outline and the test panel are extracted from today's Workflow mode as shared components with their own tests, and Workflow is
+  moved onto them with no visible change. Flow is then assembled from those components step by step.
+- Selecting a node opens the same step editor below the chart.
+- Test cases and the live well test (an imported asset of the draft's adapter) sit in one shared test panel. On wide screens it is a
+  panel to the right of the work area; on narrower screens it moves below. The switch is a container query on the page's work area,
+  matching how the authoring styles already lay out, not a fixed device width.
 - Building in Flow needs a tablet or larger screen. Phones can review and test. Every drag has a button alternative (Move up,
   Move down) to meet WCAG 2.5.7.
 - A drawing library is chosen by a spike against our own SVG. Candidates must be free and permissively licensed (React Flow and
@@ -88,7 +92,7 @@ Drafts are private to their author until submitted (`GuidedModuleDraftRepository
 
 ### Rollout order and file ownership
 
-- Order: this design; shared step editors and the test bar (page lane) alongside the project format and generated adapter stubs
+- Order: this design; shared step editors, outline and test panel first (page lane) alongside the project format and generated adapter stubs
   (offline lane); Workflow gaps and download/import; rules v2 starting with decisions; provider self-description; then the Flow
   tab and code generators. `docs/design/module-authoring-flow-and-offline-plan.md` lists the branches.
 - One branch per feature. When two lanes need the same file, one branch owns the change and the other waits; `Program.cs` gets

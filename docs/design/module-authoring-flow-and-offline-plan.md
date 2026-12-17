@@ -31,18 +31,23 @@ their adapters, so a new provider needs no change outside its adapter.
 
 ```text
 Module title · Draft · revision                                   Save   Validate   Submit
-Workflow | Editor | Flow                         Test: [sample case ▾]  [Live well ▾]  Run
-──────────────────────────────────────────────────────────────────────────────────────────
-Flow tab:  Inputs ─▶ Checks ─▶ Calculations ─▶ Decision: Pump speed ─▶ Setpoint
-                                           └─▶ Decision: Gas interference ─▶ Alarm
-──────────────────────────────────────────────────────────────────────────────────────────
-Selected step editor (the same component Workflow mode uses)
+Workflow | Flow | Editor
+────────────────────────────────────────────────────────────────┬─────────────────────────
+Inputs ─▶ Checks ─▶ Calculations ─▶ Decision: Pump speed ─▶ ... │ Test panel
+                                └─▶ Decision: Gas interference  │ Run with: Test cases |
+────────────────────────────────────────────────────────────────│           Live well
+Selected step editor (the same component Workflow mode uses)    │ Result per decision
+                                                                │ All tests: 5 of 6 pass
+────────────────────────────────────────────────────────────────┴─────────────────────────
 ```
 
-- **Workflow** keeps its section-by-section editing. **Editor** keeps the text view. **Flow** draws the draft's references and
-  opens the selected step's editor below the chart.
-- **Test bar** is shared by all three tabs: sample cases and the live well test against an imported asset of the draft's adapter,
-  read-only.
+On narrower screens the test panel moves below the step editor.
+
+- **Tab order:** Workflow, Flow, Editor. **Workflow** keeps its section-by-section editing. **Flow** draws the draft's references
+  and opens the selected step's editor below the chart. **Editor** keeps the text view.
+- **Test panel** is shared by all three tabs: test cases and the live well test against an imported asset of the draft's adapter,
+  read-only. On wide screens it is a panel to the right of the work area and stays in view while scrolling; on narrower screens it
+  moves below. The switch is a container query on the work area, like the existing authoring styles.
 - **Decisions** appear as lanes. Each lane shows its rules in order and its catch-all; test results show one outcome per decision.
 - **Adding** happens from the outline or a node's menu (Add input, setting, check, calculation, rule, decision), never by drawing
   edges. Edges come only from references.
@@ -65,13 +70,23 @@ These run on the first branches of each lane and their results are written back 
 6. Spike the Flow drawing: React Flow with dagre against our own SVG, measured on a 12-step, 3-decision draft at 1440, 1024 and
    768 CSS px, with keyboard navigation.
 
+## Shared components first
+
+Flow is built from parts that already work in Workflow mode, so each Flow step is assembly, not new editing logic.
+
+1. Extract the step editors (input, setting, check, calculation, rule; decision once v2 lands), the outline and the test panel
+   from `AuthoringFlow.tsx` and its neighbours into shared components with their own tests.
+2. Move Workflow mode onto them with no visible change, proven by the existing web tests and screenshots.
+3. Only then build Flow, one step at a time: chart, select a node to open its editor, add from the chart, decisions as lanes.
+
 ## Branches
 
 One branch per feature, each a pull request to `develop`. Lanes run side by side; a step waits for the step above it.
 
 1. `chore/authoring-flow-design`: this plan and ADR-013.
 2. Two lanes:
-   - Page: `chore/authoring-step-editors` (extract shared step editors), `chore/authoring-test-bar` (shared test bar).
+   - Page: `chore/authoring-step-editors` (extract shared step editors and outline), `chore/authoring-test-panel` (shared test
+     panel, right of the work area on wide screens).
    - Offline: `feature/module-project-format` (manifest with adapter key and description version), `feature/offline-starter-kit-adapters`
      (generated adapter stubs).
 3. Provider: `feature/adapter-asset-types` (descriptor declares asset types, readings per type and applicability; several resource

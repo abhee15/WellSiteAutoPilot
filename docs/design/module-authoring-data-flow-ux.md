@@ -19,9 +19,12 @@ The rest of this document is the November design. These points update it; where 
 - **Providers describe themselves.** Asset types, readings per asset type, units and applicability come from the adapter's
   descriptor. ForeSite-specific guidance (surveillance catalogue, well-type applicability) moves into the ForeSite adapter, and
   shared code never branches on an adapter key. A made-up test adapter proves this in CI.
-- **Three tabs: Workflow, Editor and Flow.** Flow is the derived dependency view this document asks for: drawn from references in
+- **Three tabs: Workflow, Flow and Editor**, in that order. Flow is the derived dependency view this document asks for: drawn from references in
   the saved draft, never stored, never freeform. Selecting a node opens the same step editor Workflow uses, below the chart.
-- **Shared test bar.** Sample cases and the live well test against an imported asset sit in one bar used by all three tabs.
+- **Shared components first.** Step editors, the outline and the test panel are extracted from Workflow mode before Flow is built,
+  and Flow is assembled from them.
+- **Shared test panel.** Test cases and the live well test against an imported asset sit in one panel used by all three tabs: to
+  the right of the work area on wide screens, below it on narrower ones.
 - **Several decisions per module.** Rules format v2 allows 1 to 8 decisions, each with its own ordered rules and catch-all, over
   shared inputs, settings, checks and calculations. Flow shows each decision as a lane, and test results report each decision.
 - **Screen sizes.** Building needs a tablet or larger; phones review and test. Drags always have button alternatives.
