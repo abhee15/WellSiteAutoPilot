@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -34,7 +34,7 @@ describe('grant editor unsaved-changes guard', () => {
     await user.selectOptions(select, role.roleId);
     await goTo('#logic');
     expect(leaveQuestion()).toBeTruthy();
-    expect(window.location.hash).toBe('#access');
+    await waitFor(() => expect(window.location.hash).toBe('#access'));
     await user.click(screen.getByRole('button', { name: 'Stay and keep editing' }));
     await user.selectOptions(select, '');
     await goTo('#logic');

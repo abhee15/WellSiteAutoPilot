@@ -214,7 +214,7 @@ describe('Role editor unsaved-changes guard', () => {
     await user.type(name, 'X');
     await goTo('#logic');
     expect(leaveQuestion()).toBeTruthy();
-    expect(window.location.hash).toBe('#access');
+    await waitFor(() => expect(window.location.hash).toBe('#access'));
     await user.click(screen.getByRole('button', { name: 'Stay and keep editing' }));
     expect((within(editor()!).getByRole('textbox', { name: /^Role name/ }) as HTMLInputElement).value).toBe('Field operatorX');
     await user.type(within(editor()!).getByRole('textbox', { name: /^Role name/ }), '{Backspace}');
