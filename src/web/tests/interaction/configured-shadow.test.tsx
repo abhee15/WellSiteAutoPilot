@@ -191,7 +191,8 @@ describe('configured Shadow execution', () => {
           quality: 'Good', outcomeCode: 'EXECUTION_INPUT_READ' }],
         engineeringResults: [{ id: 'run-hours', quantity: 'RunHours', value: 12, unit: 'h' },
           { id: 'run-hours', assetId, quantity: 'RunHours', value: 12, unit: 'h' }] }) };
-    vi.stubGlobal('fetch', vi.fn(async () => response(named)));
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) =>
+      response(init?.method === 'POST' ? run(named) : named)));
     render(<ConfiguredShadowPanel userId={userId} configurationId={configurationId} revision={revision} canRequest
       configuration={configuration as never} assets={[{ id: assetId, name: 'North Well' }] as never} />);
     await confirm(user); await screen.findByText('Completed');
