@@ -133,16 +133,20 @@ Declarative rules (`calculations` and `rules`) can carry three more capabilities
   `alarm: {id, action: "set" | "clear"}` and a definition may list `clearAlarms`. These are recorded as `alarmIntents` in the
   run output and shown on the run as "Not sent - alarm writes are not enabled": the command seam carries setpoints only, so no
   alarm is ever written to ForeSite, whatever the mode.
-- **Action groups.** A rule may use group: {members, invariants} instead of ecommend to recommend 2-8 setpoints that are applied
+- **Action groups.** A rule may use group: {members, invariants} instead of 
+ecommend to recommend 2-8 setpoints that are applied
   together. Each member is a recommendation (with currentValue required) and its setpoint is a name that invariants read as the
   proposed value, for example VFDMaxSPM - VFDMinSPM >= Window. Members that do not change (deadband, already at value or limits)
   keep their current value in the check. If any invariant is false the whole group is held: the run takes the invariant's
-  outcomeCode, easonCode and rendered eason, and no member is emitted. Otherwise every changed member is emitted, never a
+  outcomeCode, 
+easonCode and rendered 
+eason, and no member is emitted. Otherwise every changed member is emitted, never a
   part of the group, and a failure while working out any member fails the whole run. The output records each group in
   ctionGroups with its members, status (proposed or held), failed invariant and a **rollback plan**: the previous values
   captured from the inputs, in reverse order. The run shows it as "Applied together" with the rollback values. Diagnostics
   cover an unknown or duplicate setpoint, a setpoint that clashes with another name, a missing current value, mixing commands,
-  a rule with both ecommend and group, and an invariant or reason that names something unknown.
+  a rule with both 
+ecommend and group, and an invariant or reason that names something unknown.
 - **Group invariants and constraints.** Invariants may read inputs, settings, calculations and member values; top-level
   `constraints` stay settings-only because they are checked when a setting is assigned.
 - **Optional settings.** A number setting with `optional: true` and `default: null` has no value until it is chosen, and
@@ -155,6 +159,11 @@ Declarative rules (`calculations` and `rules`) can carry three more capabilities
   `hasPrevious`) and assert `expectedGroupStatus` (`proposed`, `held` or `NONE`), `expectedGroup` (the setpoints the group
   changes and their values) and `expectedState` (state values the run leaves). The submission and sample checks honour them;
   a previous state that names an undeclared value is refused.
+- **Testing remembered values.** The rules preview takes the same `previousState` and returns `state`, the state the run
+  leaves (declared state and `oncePer` days). The authoring Tests panel shows a "Previous run left" field for each declared
+  state (a yes or no choice for `bool`, a number or text otherwise), shows the state each run leaves, and keeps both on a
+  scenario. The expected state starts as what the run left, like the expected outcome, and the author can change it; a state
+  left empty is not checked. Modules that declare no state show none of these fields. The live preview returns `state` too.
 - **Definition errors.** A definition that does not parse says where and what is missing, for example `rules[1]` needs `reason`.
 
 ## Known limits

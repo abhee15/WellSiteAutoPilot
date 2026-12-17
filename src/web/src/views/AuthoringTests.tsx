@@ -4,12 +4,12 @@ import { previewGuidedModuleRules } from '../api/generated/v1/sdk.gen';
 import type { GuidedRulesPreviewResponse } from '../api/generated/v1/types.gen';
 import { ActionButton } from '../components/ActionButton';
 import { CardHead } from './AuthoringCard';
-import { NumberField, SelectField } from '../components/FormFields';
+import { NumberField, SelectField, TextField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
 import { Section } from '../components/Section';
 import { t } from '../localization';
 import type { RulesRequestInput } from './rulesDiagnosticsApi';
-import type { RulesModel } from './rulesModel';
+import type { RuleStateItem, RulesModel } from './rulesModel';
 
 /** A run the author kept: what went in and the outcome it gave, which submission checks again. */
 export interface Scenario {
@@ -19,10 +19,11 @@ export interface Scenario {
   textValues?: { name: string; value: string }[];
   textSettings?: { name: string; value: string }[];
   expectedOutcome: string;
-  /** Carried by saved scenarios from earlier runs and shown read-only; the checks honour them. */
+  /** What the previous run left, by declared state name; absent for a first run. Submission checks run with it. */
   previousState?: Record<string, string>;
   expectedGroupStatus?: string;
   expectedGroup?: Record<string, number>;
+  /** The declared state the run must leave; a state not listed here is not checked. */
   expectedState?: Record<string, string>;
 }
 
@@ -41,6 +42,42 @@ export function parseScenarios(json: string | null | undefined): Scenario[] {
   }
 }
 
+/** The filled entries for the module's declared state, in declaration order; an empty value means not set. */
+function declaredOf(states: RuleStateItem[], values: Record<string, string> | null | undefined) {
+  const filled = states.flatMap((item) => {
+    const value = values?.[item.name];
+    return value === undefined || value === '' ? [] : [[item.name, value] as const];
+  });
+  return filled.length > 0 ? Object.fromEntries(filled) : undefined;
+}
+
+/** One run state value in the form the rules engine stores it: true or false, a number, or text. */
+function StateField({
+  item,
+  label,
+  value,
+  onChange,
+}: {
+  item: RuleStateItem;
+  label: string;
+  value: string;
+  onChange: (next: string) => void;
+}) {
+  if (item.kind === 'bool')
+    return (
+      <SelectField label={label} value={value} onChange={(event) => onChange(event.target.value)}>
+        <option value="" />
+        <option value="true">{t('flow.parameterDefaultYes')}</option>
+        <option value="false">{t('flow.parameterDefaultNo')}</option>
+      </SelectField>
+    );
+  return item.kind === 'number' ? (
+    <NumberField label={label} value={value} step="any" onChange={(event) => onChange(event.target.value)} />
+  ) : (
+    <TextField label={label} value={value} maxLength={256} onChange={(event) => onChange(event.target.value)} />
+  );
+}
+
 const detailOf = (error: unknown) =>
   typeof error === 'object' && error !== null && typeof (error as { detail?: unknown }).detail === 'string'
     ? (error as { detail: string }).detail
@@ -57,6 +94,7 @@ export function TestsEditor({
   onAddScenario,
   onRemoveScenario,
   onChangeExpected,
+  onChangeExpectedState,
 }: {
   draftId: string | null;
   revision: number | null;
@@ -67,14 +105,18 @@ export function TestsEditor({
   onAddScenario: (scenario: Scenario) => void;
   onRemoveScenario: (index: number) => void;
   onChangeExpected: (index: number, expectedOutcome: string) => void;
+  /** Edits a saved scenario's expected state; without it the expected state is shown read-only. */
+  onChangeExpectedState?: (index: number, expectedState: Record<string, string> | undefined) => void;
 }) {
   const [values, setValues] = useState<Record<string, string>>({});
   const [settings, setSettings] = useState<Record<string, string>>({});
+  const [previous, setPrevious] = useState<Record<string, string>>({});
   const [result, setResult] = useState<GuidedRulesPreviewResponse | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [ran, setRan] = useState<Omit<Scenario, 'name'> | null>(null);
 
+  const states = rules.state ?? [];
   const filled = (name: string) => (values[name] ?? '') !== '';
   const ready = inputs.length > 0 && inputs.every((input) => input.required === false || filled(input.name));
 
@@ -85,6 +127,7 @@ export function TestsEditor({
     try {
       const given = inputs.filter((input) => filled(input.name));
       const chosen = rules.parameters.filter((item) => (settings[item.id] ?? '') !== '');
+      const previousState = declaredOf(states, previous);
       const sent: Omit<Scenario, 'name' | 'expectedOutcome'> = {
         values: given
           .filter((input) => input.kind !== 'enum')
@@ -98,6 +141,7 @@ export function TestsEditor({
         textSettings: chosen
           .filter((item) => item.kind === 'enum')
           .map((item) => ({ name: item.id, value: settings[item.id] })),
+        ...(previousState ? { previousState } : {}),
       };
       const { data, error } = await previewGuidedModuleRules({
         path: { id: draftId },
@@ -105,9 +149,12 @@ export function TestsEditor({
       });
       if (!data) throw error ?? new Error();
       setResult(data);
+      // Like the outcome, the expected state starts as what this run left; the author can change it once kept.
+      const expectedState = declaredOf(states, data.state);
       setRan({
         ...sent,
         expectedOutcome: data.outcomeCode === 'NO_RULE_MATCHED' ? 'NONE' : (data.outcomeCode ?? 'NONE'),
+        ...(expectedState ? { expectedState } : {}),
       });
     } catch (error) {
       setResult(null);
@@ -198,6 +245,15 @@ export function TestsEditor({
               />
             );
           })}
+          {states.map((item) => (
+            <StateField
+              key={'previous:' + item.name}
+              item={item}
+              label={t('flow.previousRunLeft', { name: item.name })}
+              value={previous[item.name] ?? ''}
+              onChange={(next) => setPrevious((current) => ({ ...current, [item.name]: next }))}
+            />
+          ))}
         </div>
         <div>
           <ActionButton
@@ -262,12 +318,27 @@ export function TestsEditor({
                     {' ' + [item.expectedGroupStatus, pairs(item.expectedGroup)].filter(Boolean).join(' · ')}
                   </p>
                 )}
-                {item.expectedState && (
-                  <p className="authoring-result-line">
-                    <strong>{t('flow.scenarioState')}</strong>
-                    {' ' + pairs(item.expectedState)}
-                  </p>
-                )}
+                {states.length > 0 && onChangeExpectedState
+                  ? states.map((state) => (
+                      <StateField
+                        key={'expected:' + state.name}
+                        item={state}
+                        label={t('flow.scenarioStateOf', { name: state.name })}
+                        value={item.expectedState?.[state.name] ?? ''}
+                        onChange={(next) =>
+                          onChangeExpectedState(
+                            index,
+                            declaredOf(states, { ...item.expectedState, [state.name]: next }),
+                          )
+                        }
+                      />
+                    ))
+                  : item.expectedState && (
+                      <p className="authoring-result-line">
+                        <strong>{t('flow.scenarioState')}</strong>
+                        {' ' + pairs(item.expectedState)}
+                      </p>
+                    )}
               </div>
             </li>
           ))}
@@ -296,6 +367,12 @@ export function TestsEditor({
           {(result.calculations ?? []).length > 0 && (
             <p className="authoring-result-line">
               {(result.calculations ?? []).map((item) => item.name + ' = ' + item.value).join(', ')}
+            </p>
+          )}
+          {states.length > 0 && (
+            <p className="authoring-result-line">
+              <strong>{t('flow.testStateLeft')}</strong>
+              {' ' + (pairs(declaredOf(states, result.state)) || t('flow.testStateNone'))}
             </p>
           )}
           {ran && (
