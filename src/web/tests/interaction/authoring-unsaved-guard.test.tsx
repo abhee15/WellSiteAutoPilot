@@ -251,7 +251,7 @@ describe('an existing draft', () => {
     await settle();
     fireEvent.click(screen.getByRole('button', { name: 'Leave without saving' }));
     await waitFor(() => expect(window.location.hash).toBe('#authoring'));
-    // The page follows the address on the next render, so wait for it rather than reading it straight away.
+    // The address changes before the page re-renders for it, so wait for the editor to close.
     await waitFor(() => expect(screen.queryByLabelText('Module name')).toBeNull());
     window.location.hash = '#logic';
     await settle();
