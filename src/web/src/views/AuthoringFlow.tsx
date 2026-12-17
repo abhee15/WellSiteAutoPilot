@@ -20,7 +20,7 @@ import type {
   GuidedSourceHintRequest,
 } from '../api/generated/v1/types.gen';
 import { ActionButton, ActionLink } from '../components/ActionButton';
-import { NumberField, RadioGroup, SelectField, TextField } from '../components/FormFields';
+import { ConfirmPanel, FormActions, NumberField, RadioGroup, SelectField, TextField } from '../components/FormFields';
 import { PanelLoading } from '../components/LoadingIndicator';
 import { HelpText } from '../components/HelpText';
 import { Notice } from '../components/Notice';
@@ -38,7 +38,7 @@ import { CardHead } from './AuthoringCard';
 import { GuidedLivePreview } from './GuidedLivePreview';
 import { TestsEditor, parseScenarios, type Scenario } from './AuthoringTests';
 import { ParametersEditor, hasParameterProblems } from './AuthoringParameters';
-import { emptyRules, logicProblems, parseRules, serializeRules } from './rulesModel';
+import { emptyRules, logicProblems, parseRules } from './rulesModel';
 import type { RulesModel } from './rulesModel';
 import {
   addCurrentInput,
@@ -69,6 +69,8 @@ import {
   sourceOptionsFrom,
 } from './contractManifest';
 import type { HistoryAggregation, SourceOption } from './contractManifest';
+import { contentKeys, draftBody } from './authoringSavedCopy';
+import type { AuthoringContent } from './authoringSavedCopy';
 import { useAuthoringMode } from './useAuthoringMode';
 import type { AuthoringMode } from './useAuthoringMode';
 import './authoringFlow.css';
@@ -263,7 +265,8 @@ export function AuthoringFlow({
   const [hints, setHints] = useState<GuidedSourceHintRequest[]>([]);
   const [rules, setRules] = useState<RulesModel>(emptyRules);
   const [draft, setDraft] = useState<GuidedModuleDraftResponse | null>(null);
-  const [dirty, setDirty] = useState(false);
+  // The draft as last loaded or saved; null until a draft exists on the server.
+  const [saved, setSaved] = useState<AuthoringContent | null>(null);
   const [selected, setSelected] = useState<Section>('inputs');
   const [justSaved, setJustSaved] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -271,16 +274,30 @@ export function AuthoringFlow({
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
   // The revision last submitted for review, or null while nothing has been submitted since the last edit.
   const [submitted, setSubmitted] = useState<number | null>(null);
-  const [scenariosChanged, setScenariosChanged] = useState(false);
-  useUnsavedChangesGuard(dirty || scenariosChanged);
   const [commands, setCommands] = useState<AdapterCommandResponse[]>([]);
-  // Names the author already uses, excluding the draft now open, read page by page so the field can flag a collision.
-  const [takenNames, setTakenNames] = useState<ReadonlySet<string>>(new Set());
+  // Every draft's name and module, read page by page so the name field can flag a collision. Which of them count is
+  // worked out below, because a new version shares its module's name on purpose.
+  const [knownNames, setKnownNames] = useState<readonly { id: string; moduleId: string; key: string }[]>([]);
   const [namesOffset, setNamesOffset] = useState(0);
   // This exact version is installed, so it can no longer change; further work belongs to a new version.
   const [approved, setApproved] = useState(false);
   const [mode, setMode] = useAuthoringMode();
   const [editorProblem, setEditorProblem] = useState<string | null>(null);
+  // The code editor reads its text once, when it opens; a new key opens it again on what Revert put back.
+  const [editorKey, setEditorKey] = useState(0);
+  const [confirmingRevert, setConfirmingRevert] = useState(false);
+  const keys = useMemo(
+    () => contentKeys({ name, manifest, hints, rules, scenarios }),
+    [name, manifest, hints, rules, scenarios],
+  );
+  const savedKeys = useMemo(() => (saved ? contentKeys(saved) : null), [saved]);
+  // A new module counts as changed until its first save. The definition and the scenarios are told apart because
+  // Submit and the live test need the definition saved, while scenarios alone can still be changed and saved.
+  const dirty = draft !== null && (savedKeys === null || keys.definition !== savedKeys.definition);
+  const scenariosChanged = draft !== null && savedKeys !== null && keys.scenarios !== savedKeys.scenarios;
+  // Editor text the rules model cannot read yet never reaches the model, so it counts as unsaved on its own.
+  const unsaved = dirty || scenariosChanged || editorProblem !== null;
+  useUnsavedChangesGuard(unsaved);
   const [leaveRefused, setLeaveRefused] = useState(false);
 
   useEffect(() => {
@@ -298,20 +315,29 @@ export function AuthoringFlow({
     void listGuidedModuleDrafts({ query: { offset: namesOffset, limit: namePageSize }, signal: controller.signal })
       .then(({ data }) => {
         if (controller.signal.aborted || !data) return;
-        setTakenNames(
-          (current) =>
-            new Set([
-              ...current,
-              ...data
-                .filter((item) => item.id !== draftId)
-                .map((item) => nameKey(text(parseManifest(item.manifestJson)?.displayName))),
-            ]),
-        );
+        setKnownNames((current) => {
+          const read = data.map((item) => {
+            const parsed = parseManifest(item.manifestJson);
+            return { id: item.id ?? '', moduleId: text(parsed?.moduleId), key: nameKey(text(parsed?.displayName)) };
+          });
+          return [...current.filter((known) => !read.some((item) => item.id === known.id)), ...read];
+        });
         if (data.length === namePageSize) setNamesOffset(namesOffset + namePageSize);
       })
       .catch(() => undefined);
     return () => controller.abort();
   }, [draftId, namesOffset]);
+  // The names of other modules. A draft of this same module (an earlier version, or this one) keeps the name by design.
+  const ownModuleId = text(parseManifest(draft?.manifestJson ?? '')?.moduleId);
+  const takenNames = useMemo(
+    () =>
+      new Set(
+        knownNames
+          .filter((item) => item.id !== draftId && !(ownModuleId !== '' && item.moduleId === ownModuleId))
+          .map((item) => item.key),
+      ),
+    [knownNames, draftId, ownModuleId],
+  );
 
   useEffect(() => {
     if (!draftId) return;
@@ -334,10 +360,19 @@ export function AuthoringFlow({
           setFailed(t('flow.cannotOpen'));
           return;
         }
+        const storedScenarios = parseScenarios(data.scenariosJson);
         setRules(stored);
-        setScenarios(parseScenarios(data.scenariosJson));
+        setScenarios(storedScenarios);
+        setSaved({
+          name: text(loaded.displayName),
+          manifest: data.manifestJson,
+          hints: data.sourceHints ?? [],
+          rules: stored,
+          scenarios: storedScenarios,
+        });
         setDraft(data);
-        setDirty(false);
+        setSubmitted(data.latestReview?.status === 'InReview' ? (data.latestReview.revision ?? null) : null);
+        if (data.latestReview?.status === 'Approved') setApproved(true);
         void listLogicModules({ query: { moduleId: text(loaded.moduleId), limit: 100 }, signal: controller.signal })
           .then(({ data: installed }) => {
             if (!controller.signal.aborted && installed?.some((item) => item.version === text(loaded.version)))
@@ -379,6 +414,10 @@ export function AuthoringFlow({
     tests: 0,
   };
   const logicIssues = logicProblems(rules, inputNames);
+  const inReview = submitted !== null;
+  const locked = approved || inReview;
+  const needsRevisionAfterFeedback =
+    draft?.latestReview?.status === 'ChangesRequested' && (draft.revision ?? 0) <= (draft.latestReview.revision ?? 0);
   const problemSections: Partial<Record<Section, true>> = {
     ...(!contractIsComplete(manifest) && { inputs: true }),
     ...(hasParameterProblems(rules, inputNames) && { parameters: true }),
@@ -387,7 +426,8 @@ export function AuthoringFlow({
     ...(logicIssues.rules && { rules: true }),
     ...(logicIssues.state && { state: true }),
   };
-  const canSave = draft !== null && Object.keys(problemSections).length === 0 && (dirty || scenariosChanged) && !busy;
+  const canSave =
+    draft !== null && !locked && Object.keys(problemSections).length === 0 && (dirty || scenariosChanged) && !busy;
 
   const canSubmit =
     draft !== null &&
@@ -396,7 +436,8 @@ export function AuthoringFlow({
     scenarios.length > 0 &&
     !scenariosChanged &&
     !busy &&
-    submitted === null;
+    !inReview &&
+    !needsRevisionAfterFeedback;
 
   // Say why saving is unavailable instead of leaving a silently disabled button.
   const saveBlocker =
@@ -415,26 +456,25 @@ export function AuthoringFlow({
       ? null
       : dirty || scenariosChanged
         ? t('flow.submitSaveFirst')
-        : rules.rules.length === 0
-          ? t('flow.submitNeedRule')
-          : t('flow.submitNeedScenario');
+        : needsRevisionAfterFeedback
+          ? t('flow.submitChangeFirst')
+          : rules.rules.length === 0
+            ? t('flow.submitNeedRule')
+            : t('flow.submitNeedScenario');
 
-  async function persist(body: {
-    manifestJson: string;
-    sourceHints: GuidedSourceHintRequest[];
-    rulesJson: string | null;
-    scenariosJson: string | null;
-  }) {
+  // `sent` is what this save stores; edits made while it is under way stay unsaved, because they differ from it.
+  async function persist(sent: AuthoringContent) {
+    const body = draftBody(sent);
     const { data, error } =
       draft?.id && draft.revision
         ? await editGuidedModuleDraft({ path: { id: draft.id }, body: { ...body, expectedRevision: draft.revision } })
         : await createGuidedModuleDraft({ body });
     if (!data) throw new Error(detailOf(error));
     // Point the address at the saved draft so a reload or a bookmark reopens it; replaceState does not remount the editor.
-    if (!draft?.id && data.id) window.history.replaceState(null, '', hashFor('authoring', 'draft:' + data.id));
+    if (!draft?.id && data.id)
+      window.history.replaceState(window.history.state, '', hashFor('authoring', 'draft:' + data.id));
     setDraft(data);
-    setDirty(false);
-    setScenariosChanged(false);
+    setSaved(sent);
     setSubmitted(null);
   }
 
@@ -450,28 +490,34 @@ export function AuthoringFlow({
     }
   }
 
-  const bodyOf = (current: string) => ({
-    manifestJson: JSON.stringify({ ...(parseManifest(current) ?? {}), displayName: name.trim() }),
-    sourceHints: hints,
-    rulesJson: serializeRules(rules),
-    scenariosJson: scenarios.length > 0 && rules.rules.length > 0 ? JSON.stringify(scenarios) : null,
-  });
-
   function edit(next: string) {
     setManifest(next);
-    setDirty(true);
     setJustSaved(false);
   }
 
   function editScenarios(change: (previous: Scenario[]) => Scenario[]) {
     setScenarios(change);
-    setScenariosChanged(true);
     setJustSaved(false);
   }
 
   function editRules(next: RulesModel) {
     setRules(next);
-    setDirty(true);
+    setJustSaved(false);
+  }
+
+  /** Puts every part of the page back as it was last loaded or saved. Nothing is sent to the server. */
+  function revertToSaved() {
+    if (!saved) return;
+    setName(saved.name);
+    setManifest(saved.manifest);
+    setHints(saved.hints);
+    setRules(saved.rules);
+    setScenarios(saved.scenarios);
+    setEditorProblem(null);
+    setLeaveRefused(false);
+    setEditorKey((key) => key + 1);
+    setConfirmingRevert(false);
+    setFailed(null);
     setJustSaved(false);
   }
 
@@ -491,7 +537,6 @@ export function AuthoringFlow({
 
   function changeHint(inputId: string, next: GuidedSourceHintRequest | null) {
     setHints((previous) => [...previous.filter((item) => item.inputId !== inputId), ...(next ? [next] : [])]);
-    setDirty(true);
     setJustSaved(false);
   }
 
@@ -523,7 +568,6 @@ export function AuthoringFlow({
             // Nothing is stored until the author saves, so abandoning a new module leaves no empty draft behind.
             setManifest(blankContractManifest(name.trim(), providerKey));
             setDraft({});
-            setDirty(true);
           }}
         >
           <TextField
@@ -568,7 +612,7 @@ export function AuthoringFlow({
             label={t('flow.moduleName')}
             maxLength={128}
             value={name}
-            disabled={approved}
+            disabled={locked}
             helper={
               name.trim() !== '' && takenNames.has(nameKey(name))
                 ? t('flow.nameTaken', { name: name.trim() })
@@ -576,7 +620,6 @@ export function AuthoringFlow({
             }
             onChange={(event) => {
               setName(event.target.value);
-              setDirty(true);
               setJustSaved(false);
             }}
           />
@@ -585,7 +628,7 @@ export function AuthoringFlow({
         <div className="authoring-flow-toolbar">
           <div className="authoring-flow-actions">
             <ActionLink href={hashFor('authoring')} label={t('flow.allModules')} variant="secondary" />
-            {justSaved && !dirty && <Notice tone="success">{t('flow.saved')}</Notice>}
+            {justSaved && !unsaved && <Notice tone="success">{t('flow.saved')}</Notice>}
             {failed && <Notice tone="error">{failed}</Notice>}
             {approved && (
               <>
@@ -619,7 +662,19 @@ export function AuthoringFlow({
                 )}
               </>
             )}
-            {!approved && (
+            {!approved &&
+              !inReview &&
+              draft.latestReview?.status === 'ChangesRequested' &&
+              typeof draft.latestReview.revision === 'number' &&
+              draft.latestReview.reason && (
+                <Notice tone="info">
+                  {t('flow.changesRequested', {
+                    revision: draft.latestReview.revision,
+                    reason: draft.latestReview.reason,
+                  })}
+                </Notice>
+              )}
+            {!approved && !inReview && (
               <>
                 <ActionButton
                   label={t('flow.submit')}
@@ -637,6 +692,13 @@ export function AuthoringFlow({
                     })
                   }
                 />
+                {saved && unsaved && (
+                  <ActionButton
+                    label={t('flow.revert')}
+                    disabled={busy || confirmingRevert}
+                    onClick={() => setConfirmingRevert(true)}
+                  />
+                )}
                 <ActionButton
                   label={t('flow.save')}
                   variant="primary"
@@ -645,7 +707,7 @@ export function AuthoringFlow({
                   aria-describedby={saveBlocker ? 'authoring-save-blocker' : undefined}
                   onClick={() =>
                     void run(async () => {
-                      await persist(bodyOf(manifest));
+                      await persist({ name, manifest, hints, rules, scenarios });
                       setJustSaved(true);
                     })
                   }
@@ -653,8 +715,17 @@ export function AuthoringFlow({
               </>
             )}
           </div>
-          {!approved && saveBlocker && <HelpText id="authoring-save-blocker">{saveBlocker}</HelpText>}
-          {!approved && submitBlocker && <HelpText id="authoring-submit-blocker">{submitBlocker}</HelpText>}
+          {!locked && saved && unsaved && confirmingRevert && (
+            <ConfirmPanel title={t('flow.revertTitle')} level={3} focusOnOpen>
+              <p className="ui-section-hint">{t('flow.revertBody')}</p>
+              <FormActions>
+                <ActionButton label={t('flow.revertNo')} onClick={() => setConfirmingRevert(false)} />
+                <ActionButton variant="primary" label={t('flow.revertYes')} onClick={revertToSaved} />
+              </FormActions>
+            </ConfirmPanel>
+          )}
+          {!locked && saveBlocker && <HelpText id="authoring-save-blocker">{saveBlocker}</HelpText>}
+          {!locked && submitBlocker && <HelpText id="authoring-submit-blocker">{submitBlocker}</HelpText>}
         </div>
       </header>
       <SectionTabs
@@ -678,10 +749,11 @@ export function AuthoringFlow({
           <div className="authoring-code-pane">
             <Suspense fallback={<PanelLoading label={t('flow.editorLoading')} />}>
               <RulesCodeEditor
+                key={editorKey}
                 draftId={draft.id}
                 rules={rules}
                 inputs={inputs.map(rulesInputOf)}
-                readOnly={approved}
+                readOnly={locked}
                 onChange={editRules}
                 onProblem={setEditorProblem}
               />
@@ -712,7 +784,7 @@ export function AuthoringFlow({
               ))}
             </nav>
             <div className="authoring-workbench-main">
-              <fieldset className="authoring-workbench-editor" disabled={approved}>
+              <fieldset className="authoring-workbench-editor" disabled={locked}>
                 {selected === 'parameters' && (
                   <ParametersEditor rules={rules} takenNames={inputNames} onChange={editRules} />
                 )}
@@ -737,7 +809,7 @@ export function AuthoringFlow({
                   />
                 )}
                 {selected === 'audits' && <AuditsEditor rules={rules} inputNames={inputNames} onChange={editRules} />}
-                {selected === 'state' && <RunStateEditor rules={rules} onChange={editRules} />}
+                {selected === 'state' && <RunStateEditor rules={rules} inputNames={inputNames} onChange={editRules} />}
                 {selected === 'rules' && (
                   <RulesEditor rules={rules} inputNames={inputNames} commands={commands} onChange={editRules} />
                 )}

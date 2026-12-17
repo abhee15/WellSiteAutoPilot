@@ -212,7 +212,7 @@ it('asks before leaving a view whose wells were changed, and stays on Stay', asy
   await user.click(within(form).getByRole('checkbox', { name: 'Select South Well' }));
   await goTo('#logic');
   expect(leaveQuestion()).toBeTruthy();
-  expect(window.location.hash.startsWith('#assets')).toBe(true);
+  await waitFor(() => expect(window.location.hash.startsWith('#assets')).toBe(true));
   await user.click(screen.getByRole('button', { name: 'Stay and keep editing' }));
   expect(within(form).getByText('Selected wells (1)')).toBeTruthy();
 });

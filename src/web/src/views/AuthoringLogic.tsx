@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 import { ActionButton } from '../components/ActionButton';
 import { CheckboxField, NumberField, SelectField, TextField } from '../components/FormFields';
@@ -30,12 +31,22 @@ import {
   updateCalculation,
   updateInvariant,
   ruleNameProblem,
+  newNameProblem,
+  newInvariantNameProblem,
   alarmIdValid,
   currentValueMissing,
   updateRule,
   ruleStarters,
 } from './rulesModel';
-import type { RuleAlarm, RuleGroup, RuleItem, RuleRecommendation, RuleStarterId, RulesModel } from './rulesModel';
+import type {
+  NameProblem,
+  RuleAlarm,
+  RuleGroup,
+  RuleItem,
+  RuleRecommendation,
+  RuleStarterId,
+  RulesModel,
+} from './rulesModel';
 import type { AdapterCommandResponse } from '../api/generated/v1/types.gen';
 import { checkExpression } from './expressionCheck';
 import type { ExpressionIssue, ExpressionKind } from './expressionCheck';
@@ -104,6 +115,7 @@ function ExpressionField({
   state = noState,
   expect,
   error,
+  required,
   onChange,
 }: {
   label: string;
@@ -112,6 +124,7 @@ function ExpressionField({
   state?: StateKinds;
   expect: ExpressionKind;
   error?: string;
+  required?: boolean;
   onChange: (next: string) => void;
 }) {
   const insert = (word: string) => onChange(value + (value === '' || value.endsWith(' ') ? '' : ' ') + word);
@@ -129,6 +142,7 @@ function ExpressionField({
         label={label}
         value={value}
         maxLength={512}
+        required={required}
         error={problem ?? error}
         helper={checked && 'kind' in checked && !problem ? t(kindKey[checked.kind]) : undefined}
         onChange={(event) => onChange(event.target.value)}
@@ -149,22 +163,56 @@ function ExpressionField({
   );
 }
 
-export function AddByName({ label, action, onAdd }: { label: string; action: string; onAdd: (name: string) => void }) {
+/** The message shown beside a name that can't be used, wherever a name is typed. */
+export const nameProblemCopy: Record<NameProblem, 'flow.problemName' | 'flow.problemDuplicate'> = {
+  name: 'flow.problemName',
+  duplicate: 'flow.problemDuplicate',
+};
+
+/** The message for a name problem, or nothing when the name is fine. */
+export const nameError = (problem: NameProblem | undefined) => problem && t(nameProblemCopy[problem]);
+
+/**
+ * The one box for naming a new item. The name is checked as it is typed: a name the logic can't use shows why beside the
+ * field and keeps Add disabled, so it is caught at entry rather than later in the item's editor. Typing is never blocked,
+ * so a half-typed name is kept. `children` holds any other choice made when adding, such as a rule's starter.
+ */
+export function AddByName({
+  label,
+  action,
+  problem,
+  onAdd,
+  children,
+}: {
+  label: string;
+  action: string;
+  problem: (name: string) => NameProblem | undefined;
+  onAdd: (name: string) => void;
+  children?: ReactNode;
+}) {
   const [name, setName] = useState('');
+  const next = name.trim();
+  const found = next ? problem(next) : undefined;
   return (
     <div className="authoring-add">
       <form
         className="authoring-flow-search"
         onSubmit={(event) => {
           event.preventDefault();
-          const next = name.trim();
-          if (!next) return;
+          if (!next || found) return;
           onAdd(next);
           setName('');
         }}
       >
-        <TextField label={label} value={name} maxLength={64} onChange={(event) => setName(event.target.value)} />
-        <ActionButton type="submit" label={action} disabled={!name.trim()} />
+        <TextField
+          label={label}
+          value={name}
+          maxLength={64}
+          error={nameError(found)}
+          onChange={(event) => setName(event.target.value)}
+        />
+        {children}
+        <ActionButton type="submit" label={action} disabled={!next || found !== undefined} />
       </form>
     </div>
   );
@@ -180,42 +228,30 @@ const starterLabel: Record<RuleStarterId, MessageKey> = {
 /** Adding a rule offers a starter shape (report, hold, a setpoint change, or the usual catch-all), so a new rule
  * never begins as a fully blank card. */
 function AddRule({ rules, onChange }: { rules: RulesModel; onChange: (next: RulesModel) => void }) {
-  const [name, setName] = useState('');
   const [starter, setStarter] = useState<RuleStarterId | ''>('');
   return (
-    <div className="authoring-add">
-      <form
-        className="authoring-flow-search"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const next = name.trim();
-          if (!next) return;
-          onChange(addRule(rules, next, starter || undefined));
-          setName('');
-          setStarter('');
-        }}
+    <AddByName
+      label={t('flow.parameterName')}
+      action={t('flow.addRule')}
+      problem={(name) => newNameProblem(rules, 'rule', [], name)}
+      onAdd={(name) => {
+        onChange(addRule(rules, name, starter || undefined));
+        setStarter('');
+      }}
+    >
+      <SelectField
+        label={t('flow.ruleStarter')}
+        value={starter}
+        onChange={(event) => setStarter(event.target.value as RuleStarterId | '')}
       >
-        <TextField
-          label={t('flow.parameterName')}
-          value={name}
-          maxLength={64}
-          onChange={(event) => setName(event.target.value)}
-        />
-        <SelectField
-          label={t('flow.ruleStarter')}
-          value={starter}
-          onChange={(event) => setStarter(event.target.value as RuleStarterId | '')}
-        >
-          <option value="">{t('flow.ruleStarterBlank')}</option>
-          {ruleStarters.map((item) => (
-            <option key={item.id} value={item.id}>
-              {t(starterLabel[item.id])}
-            </option>
-          ))}
-        </SelectField>
-        <ActionButton type="submit" label={t('flow.addRule')} disabled={!name.trim()} />
-      </form>
-    </div>
+        <option value="">{t('flow.ruleStarterBlank')}</option>
+        {ruleStarters.map((item) => (
+          <option key={item.id} value={item.id}>
+            {t(starterLabel[item.id])}
+          </option>
+        ))}
+      </SelectField>
+    </AddByName>
   );
 }
 
@@ -272,6 +308,7 @@ export function CalculationsEditor({
       <AddByName
         label={t('flow.parameterName')}
         action={t('flow.addCalculation')}
+        problem={(name) => newNameProblem(rules, 'calculation', inputNames, name)}
         onAdd={(name) => onChange(addCalculation(rules, name))}
       />
     </Section>
@@ -584,6 +621,7 @@ function GroupFields({
       <AddByName
         label={t('flow.parameterName')}
         action={t('flow.addInvariant')}
+        problem={(name) => newInvariantNameProblem(group, name)}
         onAdd={(name) => onChange(addInvariant(group, name))}
       />
       <p className="authoring-result-line">{t('flow.groupRollbackNote')}</p>
@@ -716,13 +754,7 @@ export function RulesEditor({
                   label={t('flow.parameterName')}
                   value={item.id}
                   maxLength={64}
-                  error={
-                    ruleNameProblem(rules, index) === 'name'
-                      ? t('flow.problemName')
-                      : ruleNameProblem(rules, index) === 'duplicate'
-                        ? t('flow.problemDuplicate')
-                        : undefined
-                  }
+                  error={nameError(ruleNameProblem(rules, index))}
                   onChange={(event) => onChange(updateRule(rules, index, { id: event.target.value.trim() }))}
                 />
                 <ExpressionField
@@ -731,6 +763,9 @@ export function RulesEditor({
                   names={names}
                   state={state}
                   expect="boolean"
+                  // A rule saves only with a condition, so an empty one is marked like the other required fields.
+                  required={item.when.trim() === ''}
+                  error={item.when.trim() === '' ? t('flow.whenRequired') : undefined}
                   onChange={(next) => onChange(updateRule(rules, index, { when: next }))}
                 />
                 <Section title={t('flow.ruleAction')} hint={t('flow.ruleActionHint')}>

@@ -28,10 +28,14 @@ function host(requests: Request[], selectionRevision = 2, receiptRevision = 2) {
     if (url.includes('/members?')) return response([first, second]);
     if (url === '/api/v1/configured-logic/resolve-inputs') {
       const body = JSON.parse(String(init?.body));
-      return response(body.assetBindings.map((binding: { assetId: string }) => ({
-        requirementId: 'fillage', assetId: binding.assetId, providerId: 'foresite',
-        providerAssetExternalId: binding.assetId === wellId ? '101' : '102', providerMappingJson: '{}',
-      })));
+      const assets: string[] = body.assetBindings.map((binding: { assetId: string }) => binding.assetId);
+      return response({
+        dataBindings: assets.map(assetId => ({
+          requirementId: 'fillage', assetId, providerId: 'foresite',
+          providerAssetExternalId: assetId === wellId ? '101' : '102', providerMappingJson: '{}',
+        })),
+        inputs: assets.map(assetId => ({ requirementId: 'fillage', assetId, readiness: 'Ready', reasonCode: null })),
+      });
     }
     if (url === '/api/v1/configured-logic' && init?.method === 'POST') {
       const body = JSON.parse(String(init.body));
@@ -132,4 +136,7 @@ it('starts from a view and resolves every input as one batch without editable bi
   expect(body.assetBindings.map((binding: { assetId: string }) => binding.assetId)).toEqual([wellId, secondId]);
   expect(body.dataBindings).toHaveLength(2);
   expect(body.dataBindings.map((binding: { providerAssetExternalId: string }) => binding.providerAssetExternalId)).toEqual(['101', '102']);
+  // The input check carries the View too, so the server checks a one-well module per well, not per View.
+  const resolve = requests.find(item => item.url === '/api/v1/configured-logic/resolve-inputs');
+  expect(JSON.parse(String(resolve?.init?.body)).view).toEqual({ viewId, expectedRevision: 2, role: 'well' });
 });

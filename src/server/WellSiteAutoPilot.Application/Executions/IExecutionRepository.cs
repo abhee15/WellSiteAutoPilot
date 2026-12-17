@@ -5,7 +5,12 @@ namespace WellSiteAutoPilot.Application.Executions;
 
 public interface IExecutionRepository
 {
-    Task<ManualShadowRequestReceipt> RequestManualShadowAuthorizedAsync(Guid configurationId, Guid revisionId,
+    /// <summary>
+    /// One receipt per well the manual request covers (one, unless the revision is View-bound and the View
+    /// currently has several members). All receipts share the request's idempotency key: a byte-identical
+    /// replay returns the same receipts rather than creating new executions.
+    /// </summary>
+    Task<IReadOnlyList<ManualShadowRequestReceipt>> RequestManualShadowAuthorizedAsync(Guid configurationId, Guid revisionId,
         Guid requestId, AccessSubject subject, SecurityActorContext actor, CancellationToken cancellationToken = default);
 
     Task<ExecutionRecord?> GetAuthorizedAsync(AccessSubject subject, Guid id,

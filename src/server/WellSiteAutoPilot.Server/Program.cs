@@ -887,6 +887,19 @@ v1.MapGet("/asset-views/{viewId:guid}/selection",
     .WithName("GetAssetViewSelection").RequireAuthorization(WellSitePolicies.ConnectionsRead)
     .Produces<AssetViewSelectionResponse>(StatusCodes.Status200OK);
 
+v1.MapGet("/asset-views/{viewId:guid}/affected-configured-logic",
+    async (Guid viewId, IConfiguredLogicRepository configurations, RequestAccessContext access, CancellationToken cancellationToken) =>
+    {
+        var affected = await configurations.ListReferencingViewAuthorizedAsync(access.Subject, viewId, cancellationToken);
+        return affected.Select(definition =>
+        {
+            var active = definition.Revisions.Single(revision => revision.Id == definition.ActiveRevisionId);
+            return new AffectedConfiguredLogicResponse(definition.Id, definition.Name, active.View!.Role);
+        }).ToArray();
+    })
+    .WithName("ListAffectedConfiguredLogic").RequireAuthorization(WellSitePolicies.ConnectionsRead)
+    .Produces<AffectedConfiguredLogicResponse[]>(StatusCodes.Status200OK);
+
 v1.MapGet(
     "/assets/search",
     async (string? q, Guid? assetTypeId, Guid? ownerConnectionId, bool? standalone, int? offset, int? limit, IAssetRepository assets,
@@ -945,15 +958,23 @@ v1.MapPost(
     "/configured-logic/resolve-inputs",
     async (ResolveConfiguredLogicInputsRequest request, ConfiguredLogicService logic,
         RequestAccessContext access, CancellationToken cancellationToken) =>
-        (await logic.ResolveInputsAuthorizedAsync(request.ModuleManifestJson,
+    {
+        var resolution = await logic.ResolveInputsAuthorizedAsync(request.ModuleManifestJson,
             request.AssetBindings.Select(binding => new ConfiguredLogicAssetBindingCommand(
                 binding.Role, binding.AssetId, binding.ParameterOverridesJson)).ToArray(),
-            access.Subject, cancellationToken)).Select(binding => new ConfiguredLogicDataBindingResponse(
+            access.Subject,
+            request.View is { } view ? new ConfiguredLogicViewBindingCommand(view.ViewId, view.ExpectedRevision, view.Role) : null,
+            cancellationToken);
+        return new ResolveConfiguredLogicInputsResponse(
+            resolution.DataBindings.Select(binding => new ConfiguredLogicDataBindingResponse(
                 binding.RequirementId, binding.AssetId, binding.ProviderId,
-                binding.ProviderAssetExternalId, binding.ProviderMappingJson)).ToArray())
+                binding.ProviderAssetExternalId, binding.ProviderMappingJson)).ToArray(),
+            resolution.Inputs.Select(input => new ConfiguredLogicInputCheckResponse(
+                input.RequirementId, input.AssetId, input.Readiness.ToContract(), input.ReasonCode)).ToArray());
+    })
     .WithName("ResolveConfiguredLogicInputs")
     .RequireAuthorization(WellSitePolicies.ConfiguredLogicManage)
-    .Produces<ConfiguredLogicDataBindingResponse[]>(StatusCodes.Status200OK);
+    .Produces<ResolveConfiguredLogicInputsResponse>(StatusCodes.Status200OK);
 
 v1.MapPost(
     "/configured-logic",
@@ -1042,7 +1063,8 @@ v1.MapGet(
         var next = EffectiveSchedule.NextRunAt(active, await schedules.GetAsync(configuredLogicId, cancellationToken), now);
         // Execution visibility is separately paired with its pinned Asset scope; configuration read alone never grants it.
         var runs = await history.ListHistoryAuthorizedAsync(access.Subject, null, configuredLogicId, null, 2, cancellationToken);
-        return new ConfiguredLogicActivityResponse(item.ActiveRevisionId, now, next, runs.Select(ToResponse).ToArray());
+        var fanOut = await GetFanOutSummaryAsync(item, active, configurations, history, access, cancellationToken);
+        return new ConfiguredLogicActivityResponse(item.ActiveRevisionId, now, next, runs.Select(ToResponse).ToArray(), fanOut);
     })
     .WithName("GetConfiguredLogicActivity")
     .RequireAuthorization(WellSitePolicies.ConfiguredLogicRead)
@@ -1224,16 +1246,17 @@ v1.MapPost(
     async (Guid configuredLogicId, Guid revisionId, RequestConfiguredShadowRequest request,
         ManualShadowRequestService requests, RequestAccessContext access, HttpContext context, CancellationToken cancellationToken) =>
     {
-        var receipt = await requests.RequestAuthorizedAsync(configuredLogicId, revisionId, request.RequestId,
+        var receipts = await requests.RequestAuthorizedAsync(configuredLogicId, revisionId, request.RequestId,
             access.Subject, access.CreateActor(context), cancellationToken);
-        return Results.Ok(new ConfiguredShadowReceiptResponse(receipt.ExecutionId, receipt.ConfiguredLogicId,
-            receipt.ConfigurationRevisionId, receipt.ContractVersion, receipt.Mode.ToContract(), receipt.Trigger.ToContract()));
+        return Results.Ok(new ConfiguredShadowRunResponse(receipts.Select(receipt => new ConfiguredShadowReceiptResponse(
+            receipt.ExecutionId, receipt.ConfiguredLogicId, receipt.ConfigurationRevisionId, receipt.ContractVersion,
+            receipt.Mode.ToContract(), receipt.Trigger.ToContract())).ToArray()));
     })
     .WithName("RequestConfiguredShadowExecution")
     .NotifiesChange(ChangeArea.Executions)
     .Produces<WellSiteProblemDetails>(StatusCodes.Status503ServiceUnavailable, "application/problem+json")
     .RequireAuthorization(WellSitePolicies.ExecutionsRequest)
-    .Produces<ConfiguredShadowReceiptResponse>(StatusCodes.Status200OK)
+    .Produces<ConfiguredShadowRunResponse>(StatusCodes.Status200OK)
     .Produces<WellSiteProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
     .Produces<WellSiteProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")
     .Produces<WellSiteProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
@@ -1402,7 +1425,8 @@ v1.MapGet("/guided-module-drafts/{id:guid}/submissions/{revision:int}",
                 reviewed.IsPressureDifference
                     ? new(item.Sample.Input?.Value, item.Sample.SecondInput?.Value) : null,
                 item.Result?.EngineeringResults.SingleOrDefault()?.Value)).ToArray(),
-            reviewed.RulesJson, reviewed.RulesEvidenceJson);
+            reviewed.RulesJson, reviewed.RulesEvidenceJson, reviewed.Status.ToString(), reviewed.DecidedAtUtc,
+            reviewed.DecisionBy, reviewed.Reason);
     })
     .WithName("GetGuidedModuleSubmission").RequireAuthorization(WellSitePolicies.GuidedDraftReview)
     .Produces<GuidedModuleReviewResponse>();
@@ -1415,6 +1439,21 @@ v1.MapPost("/guided-module-drafts/{id:guid}/submissions/{revision:int}/approve",
     .WithName("ApproveGuidedModuleSubmission").RequireAuthorization(WellSitePolicies.LogicManage)
     .NotifiesChange(ChangeArea.Modules)
     .Produces<LogicModuleResponse>();
+
+v1.MapPost("/guided-module-drafts/{id:guid}/submissions/{revision:int}/request-changes",
+    async (Guid id, int revision, RequestGuidedModuleChangesRequest request, GuidedModuleDraftService drafts,
+        RequestAccessContext access, HttpContext context, CancellationToken cancellationToken) =>
+    {
+        var review = await drafts.RequestChangesAsync(id, revision, request.Reason, access.Subject,
+            access.CreateActor(context), cancellationToken);
+        return ToGuidedReviewSummary(review);
+    })
+    .WithName("RequestGuidedModuleSubmissionChanges").RequireAuthorization(WellSitePolicies.GuidedDraftReview)
+    .NotifiesChange(ChangeArea.Modules)
+    .Produces<GuidedModuleReviewSummaryResponse>()
+    .Produces<WellSiteProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
+    .Produces<WellSiteProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")
+    .Produces<WellSiteProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json");
 
 v1.MapPost("/guided-module-drafts/{id:guid}/rules-submit",
     async (Guid id, SubmitGuidedRulesRequest request, GuidedModuleDraftService drafts, RequestAccessContext access,
@@ -2337,8 +2376,11 @@ static GuidedModuleDraftResponse ToGuidedDraft(GuidedModuleDraft draft)
         definition is null ? null : new(definition.Parameter, definition.Default, definition.OutcomeCode, definition.Title, definition.Detail),
         draft.Content.SampleCases?.Select(item => new GuidedSampleCaseRequest(item.Name, item.Value, item.CasingPsi, item.TubingPsi, item.ExpectedOutcome)).ToArray(),
         draft.Content.SourceHints?.Select(item => new GuidedSourceHintRequest(item.InputId, item.ExternalSource)).ToArray(),
-        draft.Content.RulesJson, draft.Content.ScenariosJson, draft.UpdatedAtUtc, draft.Submitted);
+        draft.Content.RulesJson, draft.Content.ScenariosJson, draft.UpdatedAtUtc, draft.LatestReview is not null,
+        draft.LatestReview is null ? null : ToGuidedReviewSummary(draft.LatestReview));
         }
+static GuidedModuleReviewSummaryResponse ToGuidedReviewSummary(GuidedModuleReviewSummary review) =>
+    new(review.Revision, review.Status.ToString(), review.SubmittedAtUtc, review.DecidedAtUtc, review.DecisionBy, review.Reason);
 static AssetTypeResponse ToAssetTypeResponse(WellSiteAutoPilot.Domain.Assets.AssetTypeDefinition assetType) => new(
     assetType.Id,
     assetType.Key,
@@ -2624,6 +2666,68 @@ static async Task<ConfiguredLogicScheduleControlResponse> ToScheduleControlRespo
         view.LastBlocked is { } blocked
             ? new ConfiguredLogicScheduleBlockedResponse(blocked.ScheduledForUtc, blocked.ObservedAtUtc, blocked.ReasonCode)
             : null);
+}
+
+/// <summary>
+/// "N wells: X healthy, Y failed" across the active revision's live targets. Null when there is no active
+/// revision or it covers one well (a single-asset configuration's status is already its one latest run).
+/// </summary>
+static async Task<ConfiguredLogicFanOutSummaryResponse?> GetFanOutSummaryAsync(
+    ConfiguredLogicDefinition item, ConfiguredLogicRevision? active, IConfiguredLogicRepository configurations,
+    IExecutionHistoryReader history, RequestAccessContext access, CancellationToken cancellationToken)
+{
+    if (active is null) return null;
+    IReadOnlyList<Guid> members;
+    try
+    {
+        members = active.View is { } view
+            ? await configurations.GetViewMemberAssetIdsAsync(view.ViewId, cancellationToken)
+            : active.AssetBindings.Select(binding => binding.AssetId).Distinct().ToArray();
+    }
+    catch (WellSiteAutoPilotException)
+    {
+        // The bound View was deleted or is otherwise unreachable; the rest of the activity response still renders.
+        return null;
+    }
+    if (members.Count <= 1) return null;
+
+    // A fixed number of scoped queries regardless of the View's size, instead of one history read per well.
+    var coverage = await history.GetCoverageAuthorizedAsync(access.Subject, item.Id, members, cancellationToken);
+    int healthy = 0, failed = 0, pending = 0;
+    foreach (var assetId in members)
+    {
+        // A well the caller cannot see never reveals its outcome here; it simply never leaves Pending.
+        coverage.LatestByAsset.TryGetValue(assetId, out var latest);
+        switch (latest?.Status)
+        {
+            case WellSiteAutoPilot.Domain.Executions.ExecutionStatus.Completed: healthy++; break;
+            case WellSiteAutoPilot.Domain.Executions.ExecutionStatus.Failed or
+                 WellSiteAutoPilot.Domain.Executions.ExecutionStatus.TimedOut or
+                 WellSiteAutoPilot.Domain.Executions.ExecutionStatus.Cancelled: failed++; break;
+            default: pending++; break;
+        }
+    }
+
+    IReadOnlyList<Guid>? added = null, removed = null;
+    if (active.View is not null && coverage.LatestByAsset.Count > 0)
+    {
+        // The most recent run batch is identified by its timestamp, not a stored batch id: every well's
+        // execution within a single click or scheduler tick is requested within milliseconds of each other,
+        // so a short tolerance window around the single latest RequestedAtUtc reliably recovers the whole
+        // batch without needing a new persisted column. Each well's latest run is read directly, so a large
+        // View's batch is never cut short by a page limit.
+        var latestAtUtc = coverage.LatestByAsset.Values.Max(execution => execution.RequestedAtUtc);
+        var lastRunMembers = coverage.LatestByAsset
+            .Where(entry => latestAtUtc - entry.Value.RequestedAtUtc <= TimeSpan.FromMinutes(10))
+            .Select(entry => entry.Key)
+            .ToHashSet();
+        var currentMembers = members.ToHashSet();
+        // Only wells the caller may read are ever named. A removed well comes from a run the caller can already read.
+        added = members.Where(id => coverage.VisibleMemberAssetIds.Contains(id) && !lastRunMembers.Contains(id)).ToArray();
+        removed = lastRunMembers.Where(id => !currentMembers.Contains(id)).Order().ToArray();
+    }
+
+    return new ConfiguredLogicFanOutSummaryResponse(members.Count, healthy, failed, pending, added, removed);
 }
 
 static ConfiguredLogicResponse WithConfigurationActions(

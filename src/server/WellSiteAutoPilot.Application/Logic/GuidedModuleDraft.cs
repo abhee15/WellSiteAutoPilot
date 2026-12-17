@@ -22,8 +22,8 @@ public sealed record GuidedModuleDraft(
     /// <summary>When the draft was last saved; set by storage, so a draft that was never loaded from it has none.</summary>
     public DateTimeOffset? UpdatedAtUtc { get; init; }
 
-    /// <summary>A revision of this draft has been submitted for review.</summary>
-    public bool Submitted { get; init; }
+    /// <summary>The latest immutable submission and its review outcome, when this draft has entered review.</summary>
+    public GuidedModuleReviewSummary? LatestReview { get; init; }
     public GuidedModuleDraft Edit(int expectedRevision, GuidedModuleDraftContent content)
     {
         ArgumentNullException.ThrowIfNull(content);

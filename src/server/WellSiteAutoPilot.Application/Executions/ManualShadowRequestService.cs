@@ -10,7 +10,7 @@ namespace WellSiteAutoPilot.Application.Executions;
 public sealed class ManualShadowRequestService(
     IExecutionRepository repository, ConfiguredLogicService configuredLogicService, TimeProvider timeProvider)
 {
-    public Task<ManualShadowRequestReceipt> RequestAuthorizedAsync(Guid configurationId, Guid revisionId,
+    public Task<IReadOnlyList<ManualShadowRequestReceipt>> RequestAuthorizedAsync(Guid configurationId, Guid revisionId,
         Guid requestId, AccessSubject subject, SecurityActorContext actor, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(subject);
@@ -39,6 +39,15 @@ public sealed class ManualShadowRequestService(
     public static Guid DeriveExecutionId(Guid userId, Guid requestId)
     {
         var digest = SHA256.HashData(Encoding.UTF8.GetBytes($"wsa:manual-shadow:v1:{userId:D}:{requestId:D}"));
+        return new Guid(digest.AsSpan(0, 16));
+    }
+
+    // Additive sibling of DeriveExecutionId(userId, requestId), used only for a View-bound revision, where one
+    // manual click fans out to one execution per well. A different namespace ("v1-asset") keeps this derivation
+    // from ever colliding with the single-asset contract above, including for a View currently holding one member.
+    public static Guid DeriveExecutionId(Guid userId, Guid requestId, Guid assetId)
+    {
+        var digest = SHA256.HashData(Encoding.UTF8.GetBytes($"wsa:manual-shadow:v1-asset:{userId:D}:{requestId:D}:{assetId:D}"));
         return new Guid(digest.AsSpan(0, 16));
     }
 

@@ -23,6 +23,7 @@ import {
   previewGuidedModuleProductionDays,
   previewGuidedModuleRulesWithLiveInputs,
   previewGuidedModuleSurfaceCards,
+  requestGuidedModuleSubmissionChanges,
   submitGuidedModuleRules,
 } from '../../src/api/generated/v1/sdk.gen';
 
@@ -50,6 +51,7 @@ vi.mock('../../src/api/generated/v1/sdk.gen', () => ({
   previewGuidedModuleProductionDays: vi.fn(),
   previewGuidedModuleRulesWithLiveInputs: vi.fn(),
   previewGuidedModuleSurfaceCards: vi.fn(),
+  requestGuidedModuleSubmissionChanges: vi.fn(),
   submitGuidedModuleRules: vi.fn(),
 }));
 
@@ -149,6 +151,11 @@ it('gives starter kits their own addressable tab without loading the modules lis
     expect(screen.getByText('ForeSite')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Starter kits' }).getAttribute('aria-current')).toBe('page');
     expect(screen.getByRole('link', { name: 'Reviews' }).getAttribute('href')).toBe('#authoring/reviews');
+    expect(
+      [...screen.getByRole('navigation', { name: 'Module authoring sections' }).querySelectorAll('a')].map(
+        (link) => link.textContent?.trim(),
+      ),
+    ).toEqual(['Modules', 'Reviews', 'Starter kits']);
     expect(listGuidedModuleDrafts).not.toHaveBeenCalled();
   });
 });
@@ -165,6 +172,57 @@ it('warns when a new module reuses a name the author already has, without blocki
     expect(screen.queryByText(/already have a module called/)).toBeNull();
     fireEvent.change(name, { target: { value: ' plunger lift ' } });
     expect(await screen.findByText(/already have a module called plunger lift/)).toBeTruthy();
+  });
+});
+
+it('locks the authoring editor while the current revision is in review', async () => {
+  vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listGuidedModuleDrafts).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listLogicModules).mockResolvedValue({ data: [] } as never);
+  vi.mocked(getGuidedModuleDraft).mockResolvedValue({
+    data: {
+      id: 'locked-draft',
+      revision: 3,
+      manifestJson: JSON.stringify({ moduleId: 'locked', version: '1.0.0', displayName: 'Locked review' }),
+      rulesJson: serializeRules(emptyRules),
+      latestReview: { revision: 3, status: 'InReview', submittedAtUtc: '2026-12-15T18:00:00Z' },
+    },
+  } as never);
+  await atHash('#authoring/draft:locked-draft', async () => {
+    render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
+    const name = await screen.findByLabelText('Module name');
+    expect((name as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByText(/Submitted as revision 3/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+});
+
+it('restores editing and shows the reviewer feedback after changes are requested', async () => {
+  vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listGuidedModuleDrafts).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listLogicModules).mockResolvedValue({ data: [] } as never);
+  vi.mocked(getGuidedModuleDraft).mockResolvedValue({
+    data: {
+      id: 'returned-draft',
+      revision: 3,
+      manifestJson: JSON.stringify({ moduleId: 'returned', version: '1.0.0', displayName: 'Returned review' }),
+      rulesJson: serializeRules(emptyRules),
+      latestReview: {
+        revision: 3,
+        status: 'ChangesRequested',
+        submittedAtUtc: '2026-12-15T18:00:00Z',
+        decidedAtUtc: '2026-12-15T18:05:00Z',
+        decisionBy: 'FIELD\\reviewer',
+        reason: 'Add the missing boundary case.',
+      },
+    },
+  } as never);
+  await atHash('#authoring/draft:returned-draft', async () => {
+    render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
+    const name = await screen.findByLabelText('Module name');
+    expect((name as HTMLInputElement).disabled).toBe(false);
+    expect(screen.getByText(/Changes were requested for revision 3: Add the missing boundary case/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
   });
 });
 
@@ -207,7 +265,7 @@ it('says why Save is unavailable while a rule is incomplete', async () => {
   await atHash('#authoring/draft:d5', async () => {
     render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
     fireEvent.click(await screen.findByText('Rules'));
-    fireEvent.change(await screen.findByLabelText('When'), { target: { value: 'true' } });
+    fireEvent.change(await screen.findByLabelText(/^When/), { target: { value: 'true' } });
     expect(await screen.findByText('To save, fix what is marked in rules.')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByRole('button', { name: /^Rules/ }).textContent).toContain('Needs attention');
@@ -235,7 +293,7 @@ it('asks before leaving with unsaved edits and not once they are saved', async (
     render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
     fireEvent.click(await screen.findByText('Rules'));
     expect(reloadPrompted()).toBe(false);
-    fireEvent.change(await screen.findByLabelText('When'), { target: { value: 'true' } });
+    fireEvent.change(await screen.findByLabelText(/^When/), { target: { value: 'true' } });
     expect(reloadPrompted()).toBe(true);
   });
   cleanup();
@@ -310,7 +368,7 @@ it('lays out an unfinished rule as condition, what it does, then wording', async
   await atHash('#authoring/draft:d8', async () => {
     render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
     fireEvent.click(await screen.findByText('Rules'));
-    const when = await screen.findByLabelText('When');
+    const when = await screen.findByLabelText(/^When/);
     const action = screen.getByText('What it does');
     const wording = screen.getByText('Wording and codes');
     const follows = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -427,6 +485,65 @@ it('lets the author rename an open draft, flags a collision with another of thei
   });
 });
 
+it('does not call the inherited name of a new version taken, but still flags another module\'s name', async () => {
+  vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listLogicModules).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listGuidedModuleDrafts).mockResolvedValue({
+    data: [
+      { id: 'd20', revision: 1, manifestJson: JSON.stringify({ moduleId: 'authoring.d20', version: '1.0.0', displayName: 'Pump check' }) },
+      { id: 'd21', revision: 1, manifestJson: JSON.stringify({ moduleId: 'authoring.d20', version: '1.0.1', displayName: 'Pump check' }) },
+      { id: 'd22', revision: 1, manifestJson: JSON.stringify({ moduleId: 'authoring.d22', version: '1.0.0', displayName: 'Other module' }) },
+    ],
+  } as never);
+  vi.mocked(getGuidedModuleDraft).mockResolvedValue({
+    data: {
+      id: 'd21',
+      revision: 1,
+      manifestJson: JSON.stringify({ moduleId: 'authoring.d20', version: '1.0.1', displayName: 'Pump check' }),
+      rulesJson: serializeRules(emptyRules),
+    },
+  } as never);
+  await atHash('#authoring/draft:d21', async () => {
+    render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
+    const name = await screen.findByLabelText('Module name');
+    expect((name as HTMLInputElement).value).toBe('Pump check');
+    expect(screen.queryByText(/already have a module called/)).toBeNull();
+    fireEvent.change(name, { target: { value: 'Other module' } });
+    expect(await screen.findByText(/already have a module called Other module/)).toBeTruthy();
+  });
+});
+
+it('marks an empty When as required with a message, and clears both once a condition is typed', async () => {
+  vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listLogicModules).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listGuidedModuleDrafts).mockResolvedValue({ data: [] } as never);
+  vi.mocked(getGuidedModuleDraft).mockResolvedValue({
+    data: {
+      id: 'd30',
+      revision: 1,
+      manifestJson: JSON.stringify({ moduleId: 'authoring.d30', version: '1.0.0', displayName: 'When check' }),
+      rulesJson: serializeRules({
+        ...emptyRules,
+        rules: [
+          { id: 'r1', when: '', reason: 'x', outcomeCode: 'A' },
+          { id: 'r2', when: 'true', reason: 'x', outcomeCode: 'B' },
+        ],
+      }),
+    },
+  } as never);
+  await atHash('#authoring/draft:d30', async () => {
+    render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
+    fireEvent.click(await screen.findByText('Rules'));
+    const [empty, filled] = await screen.findAllByLabelText(/^When/);
+    expect(filled.closest('.ui-field')?.querySelector('.ui-field-mark-required')).toBeNull();
+    expect(empty.closest('.ui-field')?.querySelector('.ui-field-mark-required')).not.toBeNull();
+    expect(screen.getAllByText('Enter a condition.')).toHaveLength(1);
+    fireEvent.change(empty, { target: { value: 'true' } });
+    expect(screen.queryByText('Enter a condition.')).toBeNull();
+    expect(document.querySelector('.authoring-expression .ui-field-mark-required')).toBeNull();
+  });
+});
+
 it('approves the immutable package shown to the reviewer', async () => {
   const packageSha256 = 'a'.repeat(64);
   vi.mocked(getGuidedModuleSubmission).mockResolvedValue({
@@ -449,6 +566,44 @@ it('approves the immutable package shown to the reviewer', async () => {
     path: { id: 'draft-2', revision: 3 },
     body: { packageSha256, reason: 'Reviewed sample evidence' },
   });
+  expect(refresh).toHaveBeenCalledOnce();
+});
+
+it('returns an immutable submitted revision to the author with required feedback', async () => {
+  const draftId = '9e262e35-9452-46ee-932d-1e44c2f0f9da';
+  vi.mocked(getGuidedModuleSubmission).mockResolvedValue({
+    data: {
+      draftId,
+      revision: 4,
+      status: 'InReview',
+      reviewedManifestJson: '{"displayName":"Needs limits"}',
+      rulesJson: serializeRules(emptyRules),
+      rulesEvidenceJson: '[]',
+      cases: [],
+    },
+  } as never);
+  vi.mocked(requestGuidedModuleSubmissionChanges).mockResolvedValue({
+    data: {
+      revision: 4,
+      status: 'ChangesRequested',
+      submittedAtUtc: '2026-12-15T18:00:00Z',
+      decidedAtUtc: '2026-12-15T18:05:00Z',
+      decisionBy: 'FIELD\\reviewer',
+      reason: 'Add a maximum step change and a boundary scenario.',
+    },
+  } as never);
+  const refresh = vi.fn(async () => {});
+  render(<ModuleReview canApprove={false} initialReviewReference={`${draftId}/4`} onRefresh={refresh} />);
+  fireEvent.change(await screen.findByLabelText(/^Changes needed/), {
+    target: { value: 'Add a maximum step change and a boundary scenario.' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Request changes' }));
+  expect(await screen.findByText(/Changes were sent back to the author/)).toBeTruthy();
+  expect(requestGuidedModuleSubmissionChanges).toHaveBeenCalledWith({
+    path: { id: draftId, revision: 4 },
+    body: { reason: 'Add a maximum step change and a boundary scenario.' },
+  });
+  expect(screen.queryByRole('button', { name: 'Request changes' })).toBeNull();
   expect(refresh).toHaveBeenCalledOnce();
 });
 

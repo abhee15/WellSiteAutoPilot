@@ -7,16 +7,16 @@ export const moduleVersionKey = (moduleId: string, version: string | undefined) 
 
 /**
  * Where a module is in its life. Approved means this exact version of the module is installed; in review means
- * the draft has a submission waiting for a reviewer. A set that could not be loaded is null and decides nothing, so
- * the module stays "in progress" rather than being called approved on a guess.
+ * the draft has a submission waiting for a reviewer. The owner-visible review summary is authoritative for the
+ * current authoring lifecycle; the installed-version set retains compatibility with drafts saved before summaries.
  */
 export function moduleStage(
   draft: GuidedModuleDraftResponse,
   module: { moduleId?: string; version?: string },
   installedVersions: ReadonlySet<string> | null,
-  pendingDraftIds: ReadonlySet<string> | null,
 ): ModuleStage {
+  if (draft.latestReview?.status === 'Approved') return 'approved';
   if (module.moduleId && installedVersions?.has(moduleVersionKey(module.moduleId, module.version))) return 'approved';
-  if (draft.id && pendingDraftIds?.has(draft.id)) return 'review';
+  if (draft.latestReview?.status === 'InReview') return 'review';
   return draft.rulesJson || draft.definition ? 'inProgress' : 'notStarted';
 }

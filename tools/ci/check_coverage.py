@@ -2,11 +2,12 @@
 """Coverage ratchet for WellSite AutoPilot CI. Dependency-free.
 
 `measure` merges the Cobertura reports that every .NET job writes (one per job, from
-different operating systems), reads the frontend summary, and fails when either line
-rate falls below tools/ci/coverage-policy/baseline.json by more than its tolerance.
+different operating systems) and fails when the line rate falls below
+tools/ci/coverage-policy/baseline.json by more than its tolerance. The frontend floor is
+Vitest's own `coverage.thresholds` in src/web/vitest.config.ts (`npm run test:coverage`).
 
-`guard-baseline` runs on pull requests and fails when a baseline value is lowered
-without its `reason` changing, so coverage can only go down as a visible decision.
+`guard-baseline` runs on pull requests and fails when either floor is lowered without the
+baseline's `reason` changing, so coverage can only go down as a visible decision.
 """
 from __future__ import annotations
 
@@ -14,11 +15,14 @@ import argparse
 import glob
 import json
 from pathlib import Path, PurePosixPath
+import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
-SUITES = ("dotnet", "web")
+SUITES = ("dotnet",)
+VITEST_CONFIG = "src/web/vitest.config.ts"
+BASELINE = "tools/ci/coverage-policy/baseline.json"
 
 
 def repo_relative(filename: str, root: Path, cache: dict[str, str]) -> str:
@@ -85,11 +89,6 @@ def unmeasured(expected: list[str], measured: dict[str, tuple[int, int]], baseli
     return errors
 
 
-def web_line_rate(summary_path: str) -> tuple[int, int]:
-    total = json.loads(Path(summary_path).read_text(encoding="utf-8"))["total"]["lines"]
-    return int(total["covered"]), int(total["total"])
-
-
 def rate(covered: int, total: int) -> float:
     return covered / total if total else 0.0
 
@@ -123,8 +122,7 @@ def measure(args: argparse.Namespace) -> int:
         return 1
     covered, total, per_assembly = merge_cobertura(reports, root)
     dotnet = (covered, total)
-    web = web_line_rate(args.web)
-    measured = {"dotnet": rate(*dotnet), "web": rate(*web)}
+    measured = {"dotnet": rate(*dotnet)}
     baseline = json.loads(Path(args.baseline).read_text(encoding="utf-8"))
     errors = compare(measured, baseline) + unmeasured(product_assemblies(root), per_assembly, baseline)
     hints = raise_hints(measured, baseline)
@@ -133,7 +131,6 @@ def measure(args: argparse.Namespace) -> int:
         "| Suite | Lines covered | Line rate | Baseline |",
         "| --- | --- | --- | --- |",
         f"| .NET ({len(reports)} jobs merged) | {dotnet[0]} / {dotnet[1]} | {measured['dotnet']:.2%} | {float(baseline['dotnet']['lineRate']):.2%} |",
-        f"| Frontend (interaction tests) | {web[0]} / {web[1]} | {measured['web']:.2%} | {float(baseline['web']['lineRate']):.2%} |",
     ]
     assembly_rows = ["| Assembly | Lines covered | Line rate |", "| --- | --- | --- |"] + [
         f"| {name} | {c} / {t} | {rate(c, t):.2%} |"
@@ -165,20 +162,42 @@ def lowered(base: dict, head: dict) -> list[str]:
     return errors
 
 
+def vitest_thresholds(config: str) -> dict[str, float]:
+    found = re.search(r"thresholds:\s*\{([^}]*)\}", config)
+    return {key: float(value) for key, value in re.findall(r"(\w+):\s*([\d.]+)", found.group(1))} if found else {}
+
+
+def lowered_thresholds(base_config: str, head_config: str, reason_changed: bool) -> list[str]:
+    if reason_changed:
+        return []
+    base, head = vitest_thresholds(base_config), vitest_thresholds(head_config)
+    return [f"The frontend `{metric}` coverage threshold in {VITEST_CONFIG} was lowered from {before:g} to "
+            f"{head.get(metric, 0.0):g}. Coverage only goes down as a recorded decision: update `reason` in {BASELINE}."
+            for metric, before in sorted(base.items()) if head.get(metric, 0.0) < before]
+
+
+def show(root: Path, sha: str, path: str) -> str | None:
+    shown = subprocess.run(["git", "show", f"{sha}:{path}"], cwd=root, capture_output=True, text=True, check=False)
+    return shown.stdout if shown.returncode == 0 else None
+
+
 def guard_baseline(args: argparse.Namespace) -> int:
     if not args.base_sha:
         print("No pull request base; baseline guard skipped.")
         return 0
-    path = "tools/ci/coverage-policy/baseline.json"
     root = Path(__file__).resolve().parents[2]
-    shown = subprocess.run(["git", "show", f"{args.base_sha}:{path}"], cwd=root,
-                           capture_output=True, text=True, check=False)
-    if shown.returncode != 0:
-        print("The base has no coverage baseline yet; nothing to compare.")
-        return 0
-    errors = lowered(json.loads(shown.stdout), json.loads((root / path).read_text(encoding="utf-8")))
+    head = json.loads((root / BASELINE).read_text(encoding="utf-8"))
+    base_text = show(root, args.base_sha, BASELINE)
+    base = json.loads(base_text) if base_text else None
+    errors = lowered(base, head) if base else []
+    base_config = show(root, args.base_sha, VITEST_CONFIG)
+    if base_config is not None:
+        reason_changed = base is None or base.get("reason") != head.get("reason")
+        errors += lowered_thresholds(base_config, (root / VITEST_CONFIG).read_text(encoding="utf-8"), reason_changed)
     for error in errors:
         print(error, file=sys.stderr)
+    if not errors:
+        print("Coverage floors were not lowered.")
     return 1 if errors else 0
 
 
@@ -187,7 +206,6 @@ def main() -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     m = commands.add_parser("measure")
     m.add_argument("--dotnet", required=True, help="Glob of Cobertura reports to merge.")
-    m.add_argument("--web", required=True, help="Vitest json-summary file.")
     m.add_argument("--baseline", required=True)
     m.add_argument("--summary", help="File to append a Markdown summary to.")
     g = commands.add_parser("guard-baseline")

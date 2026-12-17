@@ -51,10 +51,11 @@ job succeeded, and the conventions guard fails if a new job is not added to its 
 - **Every .NET run is measured.** Each .NET job starts a `dotnet-coverage` session; every
   `dotnet run` in `ci.yml` goes through `dotnet-coverage connect --nologo wsa-ci`.
 - **Coverage only goes up.** The `Coverage ratchet` job merges the .NET reports from every
-  job and reads the frontend interaction-test summary, then fails if either line rate falls
-  below `tools/ci/coverage-policy/baseline.json` by more than its tolerance. When coverage rises,
-  the job's notice gives the new value: raise `lineRate` in the same PR to keep the gain.
-  Lowering a value, or widening the tolerance, requires changing `reason` in the same PR.
+  job and fails if the line rate falls below `tools/ci/coverage-policy/baseline.json` by more
+  than its tolerance; when coverage rises, its notice gives the new value to raise `lineRate`
+  to. The frontend floor is `coverage.thresholds` in `src/web/vitest.config.ts`, enforced by
+  `npm run test:coverage`. Lowering either floor, or widening the tolerance, requires changing
+  `reason` in the baseline in the same PR.
   Every product assembly under `src/` must be loaded by some CI test; one that isn't is
   invisible to the line rate, so it fails the job unless `unmeasured` lists it with a reason.
 - **Warnings are errors.** .NET builds treat warnings as errors, ESLint runs with

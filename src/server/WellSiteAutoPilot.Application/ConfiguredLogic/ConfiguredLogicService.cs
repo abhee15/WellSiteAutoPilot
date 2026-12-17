@@ -26,9 +26,16 @@ public sealed class ConfiguredLogicService(
 {
     private static readonly JsonSerializerOptions ManifestSerializerOptions = CreateManifestSerializerOptions();
 
-    public async Task<IReadOnlyCollection<ConfiguredLogicDataBinding>> ResolveInputsAuthorizedAsync(
+    /// <summary>
+    /// Checks every declared input against every selected asset's own connection, before anything is saved: the single
+    /// up-front check of the module's needs against real assets (P222/P226). It reports each input rather than stopping
+    /// at the first problem, so the person sees every input that blocks the assignment, by name, at once. An optional
+    /// input the provider never reports for the asset stays bound and is reported as NotReported (P241): runs leave it
+    /// out, so it must not block. An asset whose source cannot be used at all still fails the whole check.
+    /// </summary>
+    public async Task<ConfiguredLogicInputResolution> ResolveInputsAuthorizedAsync(
         string manifestJson, IReadOnlyCollection<ConfiguredLogicAssetBindingCommand> targets,
-        AccessSubject subject, CancellationToken cancellationToken = default)
+        AccessSubject subject, ConfiguredLogicViewBindingCommand? view = null, CancellationToken cancellationToken = default)
     {
         var requested = DeserializeAndValidateManifest(manifestJson);
         var installed = await GetInstalledModuleAsync(requested.ModuleId, requested.Version, cancellationToken);
@@ -38,8 +45,18 @@ public sealed class ConfiguredLogicService(
             if (await assetRepository.GetAuthorizedAsync(subject, assetId, cancellationToken) is null)
                 throw new WellSiteAutoPilotException("CONFIGURED_LOGIC_ASSET_NOT_FOUND", FailureKind.NotFound,
                     "The selected asset was not found or is unavailable.");
-        var bindings = await ValidateAssetBindingsAsync(manifest, targets, cancellationToken);
+        // A single-asset role bound through a View supplies every current member here (mirroring the Create/Update
+        // path), so the same ResolveViewAsync bypass is needed: without it, this endpoint always rejects a
+        // View's member count against a 1-1 role before the user ever reaches Save (the create/update endpoints
+        // apply the bypass, but this preview/mapping-check endpoint did not).
+        ConfiguredLogicViewBinding? resolvedView = null;
+        var resolvedTargets = targets;
+        if (view is not null)
+            (resolvedTargets, resolvedView) = await ResolveViewAsync(view, targets, manifest, subject, cancellationToken);
+        var bindings = await ValidateAssetBindingsAsync(manifest, resolvedTargets, cancellationToken, resolvedView);
+        var optionalHonoured = OptionalInputs.HonouredBy(manifest);
         var resolved = new List<ConfiguredLogicDataBinding>();
+        var checks = new List<ConfiguredLogicInputCheck>();
         foreach (var assetId in bindings.Select(binding => binding.AssetId).Distinct())
         {
             var asset = await assetRepository.GetAuthorizedAsync(subject, assetId, cancellationToken);
@@ -66,19 +83,15 @@ public sealed class ConfiguredLogicService(
                 // The read rule sees only the schema identity, so a scalar declaration must prove its numeric type here.
                 if (reason is null && !GuidedInputSupport.ScalarDeclarationIsNumeric(input))
                     reason = GuidedInputSupport.ValueTypeUnsupported;
-                if (reason is not null)
-                    throw new WellSiteAutoPilotException(
-                        reason == GuidedInputSupport.WellTypeUnsupported
-                            ? "CONFIGURED_LOGIC_INPUT_WELL_TYPE_UNSUPPORTED"
-                            : "CONFIGURED_LOGIC_INPUT_UNSUPPORTED",
-                        FailureKind.Validation,
-                        reason == GuidedInputSupport.WellTypeUnsupported
-                            ? $"Input '{input.Id}' for asset '{assetId}' is not reported by '{connection.AdapterKey}' for well type '{wellType}'."
-                            : $"Input '{input.Id}' for asset '{assetId}' is not supported by adapter '{connection.AdapterKey}'.");
-                resolved.Add(new(input.Id, assetId, connection.AdapterKey, source.ExternalId, "{}"));
+                var readiness = reason is null ? ConfiguredLogicInputReadiness.Ready
+                    : OptionalInputs.Blocks(input, reason, optionalHonoured) ? ConfiguredLogicInputReadiness.Unsupported
+                    : ConfiguredLogicInputReadiness.NotReported;
+                checks.Add(new(input.Id, assetId, readiness, reason));
+                if (readiness != ConfiguredLogicInputReadiness.Unsupported)
+                    resolved.Add(new(input.Id, assetId, connection.AdapterKey, source.ExternalId, "{}"));
             }
         }
-        return resolved;
+        return new(resolved, checks);
     }
 
     public async Task<ConfiguredLogicDefinition> CreateAsync(
@@ -125,7 +138,7 @@ public sealed class ConfiguredLogicService(
             manifest,
             targetBindings,
             cancellationToken,
-            viewBinding?.ConnectionId);
+            viewBinding);
         var dataBindings = ValidateDataBindings(
             manifest,
             assetBindings,
@@ -227,7 +240,7 @@ public sealed class ConfiguredLogicService(
             manifest,
             targetBindings,
             cancellationToken,
-            viewBinding?.ConnectionId);
+            viewBinding);
         var dataBindings = ValidateDataBindings(
             manifest,
             assetBindings,
@@ -298,6 +311,9 @@ public sealed class ConfiguredLogicService(
         var manifest = DeserializeAndValidateManifest(installedModule.ManifestJson);
         await LogicModuleManifestValidator.ValidateParametersAsync(
             manifest, revision.ParametersJson, cancellationToken);
+        // A View-bound revision's stored bindings already cover every current member (mirroring Create/Update),
+        // so the cardinality check needs the same bypass used there; otherwise re-validating a View-bound
+        // revision after Save always fails.
         var assetBindings = await ValidateAssetBindingsAsync(
             manifest,
             revision.AssetBindings
@@ -306,7 +322,8 @@ public sealed class ConfiguredLogicService(
                     item.AssetId,
                     item.ParameterOverridesJson))
                 .ToArray(),
-            cancellationToken);
+            cancellationToken,
+            revision.View);
 
         ValidateDataBindings(
             manifest,
@@ -391,11 +408,12 @@ public sealed class ConfiguredLogicService(
                 FailureKind.Conflict, "The active revision changed. Refresh and review before activating.");
         }
 
-        // Assets may have been retired after validation. Check again at activation.
+        // Assets may have been retired after validation. Check again at activation, with the same
+        // View-bound cardinality bypass used by Create/Update/Validate.
         var manifest = DeserializeAndValidateManifest(installedModule.ManifestJson);
         await ValidateAssetBindingsAsync(manifest, revision.AssetBindings.Select(item =>
             new ConfiguredLogicAssetBindingCommand(item.Role, item.AssetId,
-                item.ParameterOverridesJson)).ToArray(), cancellationToken);
+                item.ParameterOverridesJson)).ToArray(), cancellationToken, revision.View);
 
         if (subject is not null)
             await repository.ActivateRevisionAuthorizedAsync(revision, configuredLogic.ActiveRevisionId, subject, actor!, cancellationToken);
@@ -441,7 +459,7 @@ public sealed class ConfiguredLogicService(
         EnsureManifestMatchesInstalled(revision.ModuleManifestJson, installed);
         var manifest = DeserializeAndValidateManifest(installed.ManifestJson);
         await ValidateAssetBindingsAsync(manifest, revision.AssetBindings.Select(b =>
-            new ConfiguredLogicAssetBindingCommand(b.Role, b.AssetId, b.ParameterOverridesJson)).ToArray(), cancellationToken);
+            new ConfiguredLogicAssetBindingCommand(b.Role, b.AssetId, b.ParameterOverridesJson)).ToArray(), cancellationToken, revision.View);
         var commands = ConfiguredExecutionSnapshot.Create(definition, revision, ExecutionTriggerKind.Manual, null);
         if (commands.Count > 1)
             throw new WellSiteAutoPilotException("CONFIGURED_LOGIC_MANUAL_RUN_BATCH_UNSUPPORTED", FailureKind.Validation,
@@ -585,8 +603,9 @@ public sealed class ConfiguredLogicService(
     private async Task<IReadOnlyCollection<ConfiguredLogicAssetBinding>> ValidateAssetBindingsAsync(
         LogicModuleManifest manifest,
         IReadOnlyCollection<ConfiguredLogicAssetBindingCommand> commands,
-        CancellationToken cancellationToken, Guid? requiredConnectionId = null)
+        CancellationToken cancellationToken, ConfiguredLogicViewBinding? view = null)
     {
+        var requiredConnectionId = view?.ConnectionId;
         if (commands is null)
         {
             throw new WellSiteAutoPilotException(
@@ -667,6 +686,18 @@ public sealed class ConfiguredLogicService(
                 NormalizeJson(command.ParameterOverridesJson)));
         }
 
+        // Each fanned-out run carries exactly one well, so no other role may hold wells alongside the View:
+        // a shared well would be in every per-well run at once and each run would block the others.
+        var fanOutRole = ConfiguredExecutionSnapshot.ViewFanOutRole(manifest, view);
+        if (fanOutRole is not null && normalized.FirstOrDefault(item =>
+                !string.Equals(item.Role, fanOutRole.Role, StringComparison.OrdinalIgnoreCase)) is { } extra)
+        {
+            throw new WellSiteAutoPilotException(
+                "CONFIGURED_LOGIC_VIEW_FANOUT_ROLE_CONFLICT",
+                FailureKind.Validation,
+                $"The View runs this module once per well, so role '{extra.Role}' can't also have wells bound. Bind only the View's role '{fanOutRole.Role}'.");
+        }
+
         foreach (var requirement in manifest.AssetRequirements)
         {
             var count = normalized.Count(
@@ -674,6 +705,20 @@ public sealed class ConfiguredLogicService(
                     item.Role,
                     requirement.Role,
                     StringComparison.OrdinalIgnoreCase));
+
+            // The View-bound one-well role fans out to one run per current member (the shared rule in
+            // ConfiguredExecutionSnapshot.ViewFanOutRole), so the View's member count is not a cardinality
+            // violation: only an empty View is rejected. Every other role keeps the exact range check.
+            var isFannedOutViewRole = ReferenceEquals(requirement, fanOutRole);
+            if (isFannedOutViewRole)
+            {
+                if (count < 1)
+                    throw new WellSiteAutoPilotException(
+                        "CONFIGURED_LOGIC_ASSET_CARDINALITY_INVALID",
+                        FailureKind.Validation,
+                        $"Asset role '{requirement.Role}' requires at least one Asset; the View has none.");
+                continue;
+            }
 
             if (count < requirement.MinimumCount || count > requirement.MaximumCount)
             {

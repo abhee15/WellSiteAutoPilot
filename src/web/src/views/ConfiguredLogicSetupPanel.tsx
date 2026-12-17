@@ -30,7 +30,7 @@ import {
   verifiedConfiguration,
   matchesSetupRevision,
 } from './configuredLogicSetup';
-import type { SetupRequest, VerifiedConfiguration } from './configuredLogicSetup';
+import type { DataRequirement, SetupRequest, VerifiedConfiguration } from './configuredLogicSetup';
 import { parameterFields, parameterValues, buildParameters } from './moduleParameterForm';
 import type { AttributeFieldError, AttributeValues } from './assetAttributeForm';
 import { ParameterOverridesEditor } from './ParameterOverridesEditor';
@@ -44,6 +44,18 @@ import { useUnsavedChangesGuard } from '../navigationGuard';
 
 /** The module picker is excluded from the unsaved-changes signal: picking one fills in defaults rather than entering work. */
 const MODULE_FIELD_ID = 'setup-module';
+/** Optional inputs a selected well never reports are listed by name up to this many, then counted. */
+const NOTE_LIMIT = 5;
+/** Server reasons that mean the provider never reports the input for that well, as opposed to a module mismatch. */
+const neverReportedCodes = new Set(['GUIDED_LIVE_WELL_TYPE_UNSUPPORTED', 'GUIDED_LIVE_NO_APPLICABLE_QUANTITIES']);
+/** The name the module's author gave the input, as rules refer to it, or its quantity. */
+const inputLabel = (input: DataRequirement) => input.alias?.trim() || input.quantity;
+/**
+ * Soft warning threshold for a single-role module fanned out across a View's current members. Not a server
+ * limit: existing Views today are 9-60 members, well under this, so the warning should be rare in practice.
+ * Exists so a much larger View does not surprise a user with an unexpectedly large batch of runs.
+ */
+const VIEW_FANOUT_MEMBER_CAP = 200;
 const modeKeys = {
   Shadow: 'logicDetail.shadowMode',
   Recommendation: 'logicDetail.recommendationMode',
@@ -213,7 +225,12 @@ export function ConfiguredLogicSetupPanel({
     }
     return [...names].sort();
   }, [mode, module, bindings, existingConfigurations, configuration?.id]);
-  const [bindingResolution, setBindingResolution] = useState<{ key: string; error: string | null } | null>(null);
+  const [bindingResolution, setBindingResolution] = useState<{
+    key: string;
+    error: string | null;
+    notes: string[];
+    moreNotes: number;
+  } | null>(null);
   const originalBindingKey = useRef(bindingKey);
   const hasPreservedBindings = Boolean(revision && bindingKey === originalBindingKey.current);
   const initialViewApplied = useRef(false);
@@ -228,25 +245,47 @@ export function ConfiguredLogicSetupPanel({
     const request = new AbortController();
     const capturedKey = bindingKey;
     const capturedTargets = JSON.parse(capturedKey)[1] as Record<string, string[]>;
-    void resolveAssignmentBindings(module?.manifestJson ?? '', capturedTargets, request.signal)
-      .then((rows) => {
+    const declared = manifest.dataRequirements;
+    const capturedView = viewRef;
+    void resolveAssignmentBindings(module?.manifestJson ?? '', capturedTargets, request.signal, capturedView)
+      .then(({ dataBindings, inputs }) => {
         if (request.signal.aborted) return;
-        setData(Object.fromEntries(rows.map((row) => [JSON.stringify([row.requirementId, row.assetId]), row])));
-        setBindingResolution({ key: capturedKey, error: null });
+        setData(Object.fromEntries(dataBindings.map((row) => [JSON.stringify([row.requirementId, row.assetId]), row])));
+        // No asset exists for the module to be checked against until this point (P222/P226): this is the single
+        // up-front check of the full declared need (readings and setpoints) against the chosen asset's real data.
+        // Every message names the input and the well from this form's own manifest and asset list (P241).
+        const describe = (requirementId: string, assetId: string) => {
+          const input = declared.find((item) => item.id === requirementId);
+          return { input: input ? inputLabel(input) : requirementId, asset: labelAsset(assetId) };
+        };
+        const unsupported = inputs.filter((item) => item.readiness === 'Unsupported');
+        const notReported = inputs.filter((item) => item.readiness === 'NotReported');
+        const first = unsupported[0];
+        const error = first
+          ? t(
+              neverReportedCodes.has(first.reasonCode ?? '')
+                ? 'assignment.inputNeverReported'
+                : 'assignment.inputUnsupported',
+              describe(first.requirementId, first.assetId),
+            ) +
+            (unsupported.length > 1 ? ' ' + t('assignment.inputProblemsMore', { count: unsupported.length - 1 }) : '')
+          : null;
+        setBindingResolution({
+          key: capturedKey,
+          error,
+          notes: notReported
+            .slice(0, NOTE_LIMIT)
+            .map((item) => t('assignment.optionalNotReported', describe(item.requirementId, item.assetId))),
+          moreNotes: Math.max(0, notReported.length - NOTE_LIMIT),
+        });
       })
       .catch((reason: unknown) => {
         if (request.signal.aborted) return;
-        // No asset exists for the module to be checked against until this point (P222/P226): this is the single
-        // up-front check of the full declared need (readings and setpoints) against the chosen asset's real data.
+        // Input problems arrive as readiness above; a failure here is about a well's source as a whole.
         const code = reason instanceof SetupApiError ? reason.code : undefined;
-        setBindingResolution({
-          key: capturedKey,
-          error: t(
-            code === 'CONFIGURED_LOGIC_INPUT_WELL_TYPE_UNSUPPORTED'
-              ? 'assignment.mappingWellTypeError'
-              : 'assignment.mappingError',
-          ),
-        });
+        const key =
+          code === 'CONFIGURED_LOGIC_SOURCE_UNAVAILABLE' ? 'assignment.mappingErrorSource' : 'assignment.mappingError';
+        setBindingResolution({ key: capturedKey, error: t(key), notes: [], moreNotes: 0 });
       });
     return () => request.abort();
     // The key contains the module version and all selected asset-role bindings.
@@ -255,7 +294,8 @@ export function ConfiguredLogicSetupPanel({
   const mappingPending = Boolean(
     manifest?.dataRequirements.length && !hasPreservedBindings && bindingResolution?.key !== bindingKey,
   );
-  const mappingError = !hasPreservedBindings && bindingResolution?.key === bindingKey ? bindingResolution.error : null;
+  const currentResolution = !hasPreservedBindings && bindingResolution?.key === bindingKey ? bindingResolution : null;
+  const mappingError = currentResolution?.error ?? null;
   const [scheduleDraft, setScheduleDraft] = useState(() => initialScheduleDraft(revision?.schedule));
   const scheduleResult = buildAssignmentSchedule(scheduleDraft);
   // This form's state is also changed by the form itself (choosing a module fills the name and bindings, choosing a
@@ -371,15 +411,33 @@ export function ConfiguredLogicSetupPanel({
       }
       parametersJson = built.json;
     }
+    const emptyFanOutView =
+      viewRef &&
+      manifest.assetRequirements.length === 1 &&
+      manifest.assetRequirements[0]?.minimumCount === 1 &&
+      manifest.assetRequirements[0]?.maximumCount === 1 &&
+      viewRef.role === manifest.assetRequirements[0]?.role &&
+      (bindings[viewRef.role] ?? []).length === 0;
     const valid =
+      !emptyFanOutView &&
       name.trim() &&
       isJsonObject(parametersJson) &&
       manifest.assetRequirements.every((r) => {
         const ids = bindings[r.role] ?? [];
         const eligibleIds = new Set(eligibleAssets(r, allAssets, assetTypes).map((asset) => asset.id));
+        // A module declaring exactly one asset of that role (min 1, max 1) runs once per well: when that role
+        // is bound to a View, the server fans the run out across the View's current members instead of
+        // requiring member count == 1, so the view's size is not checked against maximumCount here. A module
+        // that genuinely needs a range or several assets in one run (min/max above 1, or more than one
+        // declared role) still runs all its bound assets together in one execution and keeps the exact count check.
+        const isFanOutRole =
+          manifest.assetRequirements.length === 1 &&
+          r.minimumCount === 1 &&
+          r.maximumCount === 1 &&
+          viewRef?.role === r.role;
         return (
           ids.length >= r.minimumCount &&
-          ids.length <= r.maximumCount &&
+          (isFanOutRole || ids.length <= r.maximumCount) &&
           (viewRef?.role === r.role || ids.every((id) => eligibleIds.has(id)))
         );
       }) &&
@@ -390,7 +448,13 @@ export function ConfiguredLogicSetupPanel({
       ) &&
       !scheduleResult.error;
     if (!valid) {
-      setError(scheduleResult.error ? t(scheduleErrorKeys[scheduleResult.error]) : t('assignment.reviewFields'));
+      setError(
+        emptyFanOutView
+          ? t('assignment.emptyViewError')
+          : scheduleResult.error
+            ? t(scheduleErrorKeys[scheduleResult.error])
+            : t('assignment.reviewFields'),
+      );
       return;
     }
     const body: SetupRequest = {
@@ -627,138 +691,164 @@ export function ConfiguredLogicSetupPanel({
             hint={!manifest ? t('setupStep.assetsNeedLogic') : !viewRef ? t('setupStep.assetsHint') : undefined}
             open
           >
-            {manifest?.assetRequirements.map((r) => (
-              <fieldset key={r.role}>
-                <legend>{t('setup.assetRole', { role: r.role, min: r.minimumCount, max: r.maximumCount })}</legend>
-                {canReadViews && (
-                  <SelectField
-                    label={t('setup.targetView')}
-                    value={viewRef?.role === r.role ? viewRef.viewId : ''}
-                    disabled={viewLoading}
-                    onChange={(event) => void chooseView(event.target.value, r.role)}
-                  >
-                    <option value="">{t('setup.individualAssets')}</option>
-                    {views.map((view) => {
-                      const source = connections.find((connection) => connection.id === view.connectionId);
-                      const incompatible =
-                        view.hasUnavailableMembers ||
-                        view.memberCount < r.minimumCount ||
-                        view.memberCount > r.maximumCount ||
-                        !source?.isEnabled ||
-                        (!!manifest.requiredAdapterKey &&
-                          manifest.requiredAdapterKey.toLowerCase() !== source.adapterKey.toLowerCase());
-                      const reason = view.hasUnavailableMembers
-                        ? t('assignment.unavailableMembers')
-                        : !source?.isEnabled
-                          ? t('assignment.connectionDisabled')
-                          : manifest.requiredAdapterKey &&
-                              manifest.requiredAdapterKey.toLowerCase() !== source.adapterKey.toLowerCase()
-                            ? t('assignment.requiresAdapter', { adapter: manifest.requiredAdapterKey })
-                            : view.memberCount < r.minimumCount || view.memberCount > r.maximumCount
-                              ? t('assignment.countRange', { min: r.minimumCount, max: r.maximumCount })
-                              : '';
-                      return (
-                        <option key={view.id} value={view.id} disabled={incompatible}>
-                          {view.name} · {view.memberCount} · {source?.name ?? view.connectionId}
-                          {reason ? ' · ' + reason : ''}
-                        </option>
-                      );
-                    })}
-                  </SelectField>
-                )}
-                {canReadViews && !viewRef && <p className="connection-help">{t('setup.viewCompatibility')}</p>}
-                {viewRef?.role === r.role && (
-                  <p className="connection-help">
-                    {t('setup.viewSnapshot', {
-                      revision: viewRef.expectedRevision,
-                      count: bindings[r.role]?.length ?? 0,
-                    })}
-                    {canReadViews && (
-                      <ActionButton
-                        icon={RefreshCw}
-                        iconOnly
-                        label={t('setup.refreshView')}
-                        disabled={viewLoading}
-                        onClick={() => void chooseView(viewRef.viewId, r.role)}
-                      />
-                    )}
-                  </p>
-                )}
-                {viewLoading && <LoadingIndicator size="small" label={t('views.loading')} />}
-                {viewError && <Notice tone="error">{t('setup.viewUnavailable')}</Notice>}
-                {viewRef?.role !== r.role && <p>{t('setup.loadedAssets')}</p>}
-                {manifest.requiredAdapterKey === 'foresite' && !viewRef && (
-                  <p className="connection-help">{t('setup.directWellHint')}</p>
-                )}
-                {!viewRef &&
-                  (bindings[r.role] ?? []).map((id) => {
-                    const owner = allAssets.find((asset) => asset.id === id)?.ownerConnectionId;
-                    return owner ? (
-                      <p key={id} className="connection-help">
-                        {t('setup.selectedConnection', {
-                          connection: connections.find((connection) => connection.id === owner)?.name ?? owner,
-                        })}
-                      </p>
-                    ) : null;
-                  })}
-                {viewRef?.role === r.role ? (
-                  <CollapsibleSection
-                    title={t('setup.assetsFor', { role: r.role })}
-                    meta={bindings[r.role]?.length ?? 0}
-                  >
-                    <ul>
-                      {(bindings[r.role] ?? []).slice(0, detailLimit).map((id) => (
-                        <li key={id}>{labelAsset(id)}</li>
-                      ))}
-                    </ul>
-                    <p className="connection-help">{t('setup.viewTargets')}</p>
-                  </CollapsibleSection>
-                ) : (
-                  <label>
-                    {t('setup.assetsFor', { role: r.role })}
-                    <select
-                      multiple
+            {manifest?.assetRequirements.map((r) => {
+              // A module that declares exactly one role needing exactly one asset (min 1, max 1) runs once per
+              // well: assigning it to a View fans the run out across the View's current members instead of
+              // requiring a one-well view. A role with a wider range (e.g. min 1, max 2) still needs its
+              // member count checked against that range in one run.
+              const isFanOutRole =
+                manifest.assetRequirements.length === 1 && r.minimumCount === 1 && r.maximumCount === 1;
+              const viewCount = viewRef?.role === r.role ? (bindings[r.role]?.length ?? 0) : 0;
+              return (
+                <fieldset key={r.role}>
+                  <legend>{t('setup.assetRole', { role: r.role, min: r.minimumCount, max: r.maximumCount })}</legend>
+                  {isFanOutRole && <p className="connection-help">{t('setup.assetRoleFanOutHint')}</p>}
+                  {canReadViews && (
+                    <SelectField
+                      label={t('setup.targetView')}
+                      value={viewRef?.role === r.role ? viewRef.viewId : ''}
                       disabled={viewLoading}
-                      value={bindings[r.role] ?? []}
-                      onChange={(e) =>
-                        setBindings({ ...bindings, [r.role]: Array.from(e.target.selectedOptions, (o) => o.value) })
-                      }
+                      onChange={(event) => void chooseView(event.target.value, r.role)}
                     >
-                      {eligibleAssets(r, allAssets, assetTypes)
-                        .filter((a) => !manifest.requiredAdapterKey || !!a.ownerConnectionId)
-                        .map((a) => (
-                          <option key={a.id} value={a.id}>
-                            {labelAsset(a.id)}
+                      <option value="">{t('setup.individualAssets')}</option>
+                      {views.map((view) => {
+                        const source = connections.find((connection) => connection.id === view.connectionId);
+                        const countOutOfRange =
+                          view.memberCount < r.minimumCount || (!isFanOutRole && view.memberCount > r.maximumCount);
+                        const incompatible =
+                          view.hasUnavailableMembers ||
+                          countOutOfRange ||
+                          !source?.isEnabled ||
+                          (!!manifest.requiredAdapterKey &&
+                            manifest.requiredAdapterKey.toLowerCase() !== source.adapterKey.toLowerCase());
+                        const reason = view.hasUnavailableMembers
+                          ? t('assignment.unavailableMembers')
+                          : !source?.isEnabled
+                            ? t('assignment.connectionDisabled')
+                            : manifest.requiredAdapterKey &&
+                                manifest.requiredAdapterKey.toLowerCase() !== source.adapterKey.toLowerCase()
+                              ? t('assignment.requiresAdapter', { adapter: manifest.requiredAdapterKey })
+                              : countOutOfRange
+                                ? t('assignment.countRange', { min: r.minimumCount, max: r.maximumCount })
+                                : '';
+                        return (
+                          <option key={view.id} value={view.id} disabled={incompatible}>
+                            {view.name} · {view.memberCount} · {source?.name ?? view.connectionId}
+                            {reason ? ' · ' + reason : ''}
                           </option>
+                        );
+                      })}
+                    </SelectField>
+                  )}
+                  {canReadViews && !viewRef && <p className="connection-help">{t('setup.viewCompatibility')}</p>}
+                  {viewRef?.role === r.role && (
+                    <p className="connection-help">
+                      {t('setup.viewSnapshot', {
+                        revision: viewRef.expectedRevision,
+                        count: viewCount,
+                      })}
+                      {canReadViews && (
+                        <ActionButton
+                          icon={RefreshCw}
+                          iconOnly
+                          label={t('setup.refreshView')}
+                          disabled={viewLoading}
+                          onClick={() => void chooseView(viewRef.viewId, r.role)}
+                        />
+                      )}
+                    </p>
+                  )}
+                  {viewRef?.role === r.role && isFanOutRole && viewCount > VIEW_FANOUT_MEMBER_CAP && (
+                    <Notice tone="warning">
+                      {t('setup.viewFanOutCapWarning', { count: viewCount, cap: VIEW_FANOUT_MEMBER_CAP })}
+                    </Notice>
+                  )}
+                  {viewLoading && <LoadingIndicator size="small" label={t('views.loading')} />}
+                  {viewError && <Notice tone="error">{t('setup.viewUnavailable')}</Notice>}
+                  {viewRef?.role !== r.role && <p>{t('setup.loadedAssets')}</p>}
+                  {manifest.requiredAdapterKey === 'foresite' && !viewRef && (
+                    <p className="connection-help">{t('setup.directWellHint')}</p>
+                  )}
+                  {!viewRef &&
+                    (bindings[r.role] ?? []).map((id) => {
+                      const owner = allAssets.find((asset) => asset.id === id)?.ownerConnectionId;
+                      return owner ? (
+                        <p key={id} className="connection-help">
+                          {t('setup.selectedConnection', {
+                            connection: connections.find((connection) => connection.id === owner)?.name ?? owner,
+                          })}
+                        </p>
+                      ) : null;
+                    })}
+                  {viewRef?.role === r.role ? (
+                    <CollapsibleSection
+                      title={t('setup.assetsFor', { role: r.role })}
+                      meta={bindings[r.role]?.length ?? 0}
+                    >
+                      <ul>
+                        {(bindings[r.role] ?? []).slice(0, detailLimit).map((id) => (
+                          <li key={id}>{labelAsset(id)}</li>
                         ))}
-                    </select>
-                  </label>
-                )}
-                {(bindings[r.role]?.length ?? 0) > 0 && (
-                  <CollapsibleSection title={t('assignment.overrides')} meta={t('form.optional')}>
-                    {(bindings[r.role] ?? []).slice(0, detailLimit).map((id) => (
-                      <ParameterOverridesEditor
-                        key={moduleKey + JSON.stringify([r.role, id])}
-                        schema={manifest.parameterSchema}
-                        context={labelAsset(id)}
-                        label={t('setup.overrides', { asset: labelAsset(id) })}
-                        idPrefix={'override-' + r.role + '-' + id + '-'}
-                        value={overrides[JSON.stringify([r.role, id])] ?? '{}'}
-                        onValidity={(valid) =>
-                          setOverrideValidity((current) => ({ ...current, [JSON.stringify([r.role, id])]: valid }))
+                      </ul>
+                      <p className="connection-help">{t('setup.viewTargets')}</p>
+                    </CollapsibleSection>
+                  ) : (
+                    <label>
+                      {t('setup.assetsFor', { role: r.role })}
+                      <select
+                        multiple
+                        disabled={viewLoading}
+                        value={bindings[r.role] ?? []}
+                        onChange={(e) =>
+                          setBindings({ ...bindings, [r.role]: Array.from(e.target.selectedOptions, (o) => o.value) })
                         }
-                        onChange={(value) =>
-                          setOverrides((current) => ({ ...current, [JSON.stringify([r.role, id])]: value }))
-                        }
-                      />
-                    ))}
-                  </CollapsibleSection>
-                )}
-              </fieldset>
-            ))}
+                      >
+                        {eligibleAssets(r, allAssets, assetTypes)
+                          .filter((a) => !manifest.requiredAdapterKey || !!a.ownerConnectionId)
+                          .map((a) => (
+                            <option key={a.id} value={a.id}>
+                              {labelAsset(a.id)}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                  )}
+                  {(bindings[r.role]?.length ?? 0) > 0 && (
+                    <CollapsibleSection title={t('assignment.overrides')} meta={t('form.optional')}>
+                      {(bindings[r.role] ?? []).slice(0, detailLimit).map((id) => (
+                        <ParameterOverridesEditor
+                          key={moduleKey + JSON.stringify([r.role, id])}
+                          schema={manifest.parameterSchema}
+                          context={labelAsset(id)}
+                          label={t('setup.overrides', { asset: labelAsset(id) })}
+                          idPrefix={'override-' + r.role + '-' + id + '-'}
+                          value={overrides[JSON.stringify([r.role, id])] ?? '{}'}
+                          onValidity={(valid) =>
+                            setOverrideValidity((current) => ({ ...current, [JSON.stringify([r.role, id])]: valid }))
+                          }
+                          onChange={(value) =>
+                            setOverrides((current) => ({ ...current, [JSON.stringify([r.role, id])]: value }))
+                          }
+                        />
+                      ))}
+                    </CollapsibleSection>
+                  )}
+                </fieldset>
+              );
+            })}
           </CollapsibleSection>
           {mappingPending && <LoadingIndicator size="small" label={t('assignment.resolving')} />}
           {mappingError && <Notice tone="error">{mappingError}</Notice>}
+          {currentResolution && currentResolution.notes.length > 0 && (
+            <Notice tone="info">
+              {currentResolution.notes.map((note) => (
+                <p key={note}>{note}</p>
+              ))}
+              {currentResolution.moreNotes > 0 && (
+                <p>{t('assignment.optionalNotReportedMore', { count: currentResolution.moreNotes })}</p>
+              )}
+            </Notice>
+          )}
           <CollapsibleSection title={t('assignment.dataSources')}>
             <p>{t('assignment.derived')}</p>
             {manifest?.dataRequirements.map((input) => (

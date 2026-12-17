@@ -47,13 +47,13 @@ internal static class ConfiguredShadowE2e
         {
             using var response = await client.PostAsJsonAsync(path + "/shadow", new { requestId });
             if (response.StatusCode == HttpStatusCode.Conflict) return (Guid?)null;
-            return (await Read(response, HttpStatusCode.OK)).GetProperty("executionId").GetGuid();
+            return SingleReceipt(await Read(response, HttpStatusCode.OK)).GetProperty("executionId").GetGuid();
         }));
         var committedIds = receipts.Where(id => id is not null).Select(id => id!.Value).ToArray();
         if (committedIds.Length == 0 || committedIds.Distinct().Count() != 1)
             throw new InvalidOperationException("Concurrent requests lost a receipt or created multiple executions.");
         var executionId = committedIds[0];
-        if ((await Send(client, path + "/shadow", requestId)).GetProperty("executionId").GetGuid() != executionId)
+        if (SingleReceipt(await Send(client, path + "/shadow", requestId)).GetProperty("executionId").GetGuid() != executionId)
             throw new InvalidOperationException("Explicit replay did not recover the committed execution.");
         var completed = await AwaitTerminal(client, executionId);
         if (completed.GetProperty("status").GetString() != "Completed" || completed.GetProperty("mode").GetString() != "Shadow")
@@ -77,12 +77,12 @@ internal static class ConfiguredShadowE2e
         var failedPath = $"/api/v1/configured-logic/{id}/revisions/{failedId}";
         await Read(await client.PostAsync(failedPath + "/validate", null), HttpStatusCode.OK);
         await Activate(client, failedPath + "/activate", revision.ToString());
-        var recovered = await Send(client, path + "/shadow", requestId);
+        var recovered = SingleReceipt(await Send(client, path + "/shadow", requestId));
         if (recovered.GetProperty("executionId").GetGuid() != executionId)
             throw new InvalidOperationException("Recovery after revision drift did not return canonical execution.");
         var stale = await client.PostAsJsonAsync(path + "/shadow", new { requestId = Guid.NewGuid() });
         if (stale.StatusCode != HttpStatusCode.Conflict) throw new InvalidOperationException("Stale reviewed revision executed.");
-        var failedReceipt = await Send(client, failedPath + "/shadow", Guid.NewGuid());
+        var failedReceipt = SingleReceipt(await Send(client, failedPath + "/shadow", Guid.NewGuid()));
         var failed = await AwaitTerminal(client, failedReceipt.GetProperty("executionId").GetGuid());
         if (failed.GetProperty("status").GetString() != "Failed" || string.IsNullOrEmpty(failed.GetProperty("failureCode").GetString()))
             throw new InvalidOperationException("Provider failure was not durably inspectable.");
@@ -216,11 +216,16 @@ internal static class ConfiguredShadowE2e
             throw new InvalidOperationException("The new version did not continue the approved module: " + next);
         var approvedManifest = approved.GetProperty("manifestJson").GetString();
         // A keyed module takes its bindings from the imported asset's own connection, exactly as the web does.
-        var dataBindings = await Read(await client.PostAsJsonAsync("/api/v1/configured-logic/resolve-inputs", new
+        var resolution = await Read(await client.PostAsJsonAsync("/api/v1/configured-logic/resolve-inputs", new
         {
             moduleManifestJson = approvedManifest,
             assetBindings = new[] { new { role = "well", assetId, parameterOverridesJson = "{}" } }
         }), HttpStatusCode.OK);
+        // Each input's readiness travels as a closed value beside the bindings; this module's inputs are all readable.
+        var inputChecks = resolution.GetProperty("inputs");
+        if (inputChecks.GetArrayLength() == 0 || inputChecks.EnumerateArray().Any(input => input.GetProperty("readiness").GetString() != "Ready"))
+            throw new InvalidOperationException("Input resolution did not report every input Ready: " + resolution);
+        var dataBindings = resolution.GetProperty("dataBindings");
         var configuration = await Read(await client.PostAsJsonAsync("/api/v1/configured-logic", new
         {
             name = "Guided Shadow E2E", moduleManifestJson = approvedManifest, parametersJson = "{}",
@@ -232,7 +237,7 @@ internal static class ConfiguredShadowE2e
         var path = $"/api/v1/configured-logic/{configurationId}/revisions/{configurationRevision}";
         await Read(await client.PostAsync(path + "/validate", null), HttpStatusCode.OK);
         await Activate(client, path + "/activate", "none");
-        var receipt = await Send(client, path + "/shadow", Guid.NewGuid());
+        var receipt = SingleReceipt(await Send(client, path + "/shadow", Guid.NewGuid()));
         var result = await AwaitTerminal(client, receipt.GetProperty("executionId").GetGuid());
         if (result.GetProperty("status").GetString() != "Completed" || result.GetProperty("mode").GetString() != "Shadow" ||
             result.GetProperty("correlationId").GetString() != "ci-guided-shadow-e2e" ||
@@ -253,7 +258,7 @@ internal static class ConfiguredShadowE2e
             using var changed = await simulator.PutAsJsonAsync("/api/sim/v1/assets/WELL-102/current/CasingPressure",
                 new { value = 400, unit = "psi", quality = "Bad" });
             changed.EnsureSuccessStatusCode();
-            var badReceipt = await Send(client, path + "/shadow", Guid.NewGuid());
+            var badReceipt = SingleReceipt(await Send(client, path + "/shadow", Guid.NewGuid()));
             var badRun = await AwaitTerminal(client, badReceipt.GetProperty("executionId").GetGuid());
             if (badRun.GetProperty("status").GetString() != "Failed" ||
                 badRun.GetProperty("failureCode").GetString() != "EXECUTION_INPUT_QUALITY_REJECTED")
@@ -279,6 +284,14 @@ internal static class ConfiguredShadowE2e
         using var message = new HttpRequestMessage(HttpMethod.Post, path);
         message.Headers.TryAddWithoutValidation("If-Match", "\"" + reviewedActiveRevision + "\"");
         await Read(await client.SendAsync(message), HttpStatusCode.OK);
+    }
+    /// <summary>A single-well configuration's run starts exactly one execution; returns its receipt.</summary>
+    private static JsonElement SingleReceipt(JsonElement run)
+    {
+        var receipts = run.GetProperty("receipts");
+        if (receipts.GetArrayLength() != 1)
+            throw new InvalidOperationException("A single-well Shadow run did not return exactly one receipt.");
+        return receipts[0];
     }
     private static async Task<JsonElement> Send(HttpClient client, string path, Guid requestId)
     {

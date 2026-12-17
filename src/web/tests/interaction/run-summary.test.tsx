@@ -60,6 +60,16 @@ it('names what happened, what each input was and where it came from, in words', 
   expect(within(inputs).queryByText(/22222222/)).toBeNull();
 });
 
+it('names an input from its quantity when the run\'s module contract is not loaded', () => {
+  const output = JSON.parse(failedRun.outputJson);
+  output.inputDiagnostics[0].requirementId = 'input-1';
+  render(<ExecutionDetailContent detail={{ ...failedRun, outputJson: JSON.stringify(output) } as never} />);
+  const inputs = screen.getByRole('region', { name: 'Inputs this run read' });
+  expect(within(inputs).getByText('Pump fillage').getAttribute('title')).toBe('input-1');
+  expect(inputs.textContent).not.toMatch(/Input 1/);
+  expect(screen.getByText('sample.module')).toBeTruthy();
+});
+
 it('falls back to a short connection id when the name is not available', () => {
   render(<ExecutionDetailContent detail={failedRun as never} assets={assets as never} />);
   expect(screen.getByText(/Saved connection/)).toBeTruthy();

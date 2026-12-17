@@ -282,6 +282,7 @@ jobs:
               RecommendationDecision = "Approved,Rejected"
               ConfiguredLogicRevisionStatus = "Draft,Validated,Active,Superseded"
               PlatformComponentStatus = "Unknown,Healthy,Degraded,Unavailable"
+              ConfiguredLogicInputReadiness = "Ready,NotReported,Unsupported"
             }
             foreach ($name in $closedValues.Keys) {
               $schema = $openApi.components.schemas.$name
@@ -312,6 +313,7 @@ jobs:
               "ConfiguredLogicRevisionResponse.mode" = "ExecutionMode"
               "ConfiguredLogicRevisionResponse.status" = "ConfiguredLogicRevisionStatus"
               "PlatformComponentResponse.status" = "PlatformComponentStatus"
+              "ConfiguredLogicInputCheckResponse.readiness" = "ConfiguredLogicInputReadiness"
             }
             foreach ($field in $closedFields.Keys) {
               $owner, $property = $field -split "\."
@@ -355,19 +357,14 @@ jobs:
         working-directory: src/web
         run: npm run test:ui
 
-      - name: Test frontend interactions
-        id: web-interaction-tests
+      - name: Test frontend interactions, with coverage that may not fall
         working-directory: src/web
-        run: npm run test:interaction -- --coverage
+        run: npm run test:coverage
 
-      - name: Upload frontend coverage
-        if: always() && steps.web-interaction-tests.outcome == 'success'
-        uses: actions/upload-artifact@v4
-        with:
-          name: coverage-web
-          path: artifacts/coverage/web/coverage-summary.json
-          if-no-files-found: error
-          retention-days: 7
+      - name: Show frontend coverage in the run summary
+        if: always()
+        shell: bash
+        run: python tools/ci/coverage_summary.py >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build frontend
         working-directory: src/web
@@ -2007,7 +2004,6 @@ jobs:
         run: >
           python tools/ci/check_coverage.py measure
           --dotnet 'artifacts/coverage/dotnet-*.cobertura.xml'
-          --web artifacts/coverage/coverage-summary.json
           --baseline tools/ci/coverage-policy/baseline.json
           --summary "$GITHUB_STEP_SUMMARY"
 

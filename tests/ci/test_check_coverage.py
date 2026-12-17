@@ -39,20 +39,21 @@ class CoverageTests(unittest.TestCase):
         self.assertTrue(any("Gone as unmeasured" in e for e in stale))
 
     def test_drop_beyond_tolerance_fails_and_small_drop_passes(self):
-        baseline = {"tolerance": 0.002, "dotnet": {"lineRate": 0.5}, "web": {"lineRate": 0.4}}
-        self.assertEqual(coverage.compare({"dotnet": 0.499, "web": 0.4}, baseline), [])
-        errors = coverage.compare({"dotnet": 0.49, "web": 0.4}, baseline)
+        baseline = {"tolerance": 0.002, "dotnet": {"lineRate": 0.5}}
+        self.assertEqual(coverage.compare({"dotnet": 0.499}, baseline), [])
+        errors = coverage.compare({"dotnet": 0.49}, baseline)
         self.assertEqual(len(errors), 1)
         self.assertIn("dotnet line coverage", errors[0])
 
     def test_rise_suggests_raising_the_baseline(self):
-        baseline = {"dotnet": {"lineRate": 0.5}, "web": {"lineRate": 0.4}}
-        hints = coverage.raise_hints({"dotnet": 0.51, "web": 0.401}, baseline)
+        baseline = {"dotnet": {"lineRate": 0.5}}
+        self.assertEqual(coverage.raise_hints({"dotnet": 0.501}, baseline), [])
+        hints = coverage.raise_hints({"dotnet": 0.51}, baseline)
         self.assertEqual(len(hints), 1)
         self.assertIn("dotnet", hints[0])
 
     def test_baseline_can_only_be_lowered_with_a_new_reason(self):
-        base = {"reason": "a", "tolerance": 0.002, "dotnet": {"lineRate": 0.5}, "web": {"lineRate": 0.4}}
+        base = {"reason": "a", "tolerance": 0.002, "dotnet": {"lineRate": 0.5}}
         raised = {**base, "dotnet": {"lineRate": 0.6}}
         lowered = {**base, "dotnet": {"lineRate": 0.45}}
         widened = {**base, "tolerance": 0.05}
@@ -60,6 +61,17 @@ class CoverageTests(unittest.TestCase):
         self.assertEqual(len(coverage.lowered(base, lowered)), 1)
         self.assertEqual(len(coverage.lowered(base, widened)), 1)
         self.assertEqual(coverage.lowered(base, {**lowered, "reason": "Removed the legacy importer."}), [])
+
+    def test_frontend_thresholds_can_only_be_lowered_with_a_new_reason(self):
+        base = "coverage: { thresholds: { lines: 83, statements: 79, functions: 78, branches: 69 } }"
+        raised = base.replace("lines: 83", "lines: 85")
+        lowered = base.replace("branches: 69", "branches: 60")
+        self.assertEqual(coverage.lowered_thresholds(base, raised, reason_changed=False), [])
+        errors = coverage.lowered_thresholds(base, lowered, reason_changed=False)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("`branches`", errors[0])
+        self.assertEqual(len(coverage.lowered_thresholds(base, "coverage: {}", reason_changed=False)), 4)
+        self.assertEqual(coverage.lowered_thresholds(base, lowered, reason_changed=True), [])
 
 
 if __name__ == "__main__":

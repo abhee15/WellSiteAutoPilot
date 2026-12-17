@@ -179,8 +179,9 @@ internal static class AuthorizedManualShadowRequestChecks
             await using var db = new WellSiteAutoPilotDbContext(requestOptions ?? options);
             var configurations = new ConfiguredLogicService(new ConfiguredLogicRepository(db), new AssetRepository(db),
                 new LogicModuleCatalogRepository(db), TimeProvider.System);
-            return await new ManualShadowRequestService(new ExecutionRepository(db), configurations, TimeProvider.System)
+            var receipts = await new ManualShadowRequestService(new ExecutionRepository(db), configurations, TimeProvider.System)
                 .RequestAuthorizedAsync(configurationId, targetRevision ?? revisionId, requestId, proof ?? subject, actor);
+            return receipts.Single();
         }
     }
 

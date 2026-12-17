@@ -272,7 +272,8 @@ export function ConfiguredLogicWorkspace({ selectedId, canManage, userId, canReq
         {active?.mode === 'Shadow' && userId && <div hidden={!showShadow || editing}>
           <h4>{t('logicDetail.runActive', { number: active.revisionNumber ?? '—' })}</h4>
           <ConfiguredShadowPanel key={active.id} userId={userId} configurationId={detail.id} revision={active}
-            canRequest={canRequestShadow === true && detail.canRequestShadow === true} disabled={mutationBlocked || editing} />
+            canRequest={canRequestShadow === true && detail.canRequestShadow === true} disabled={mutationBlocked || editing}
+            configuration={detail} assets={assets} owners={owners} />
         </div>}
       </div>
       <div id={`${prefix}-configuration`} role="tabpanel" aria-labelledby={`${prefix}-tab-configuration`} hidden={tab !== 'configuration'}>

@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react';
-import { approveGuidedModuleSubmission, getGuidedModuleSubmission } from '../api/generated/v1/sdk.gen';
+import {
+  approveGuidedModuleSubmission,
+  getGuidedModuleSubmission,
+  requestGuidedModuleSubmissionChanges,
+} from '../api/generated/v1/sdk.gen';
 import type { GuidedModuleReviewResponse, GuidedPressureReadingRequest } from '../api/generated/v1/types.gen';
 import { ActionButton } from '../components/ActionButton';
 import { ContextLink } from '../components/ContextLink';
@@ -9,7 +13,7 @@ import { AuthoringFlow } from './AuthoringFlow';
 import { AuthoringModules } from './AuthoringModules';
 import { AuthoringStarterKits } from './AuthoringSamples';
 import { RulesReview } from './AuthoringReview';
-import { TextField } from '../components/FormFields';
+import { TextAreaField, TextField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
 import { PanelHeader } from '../components/common';
 import { t } from '../localization';
@@ -84,14 +88,14 @@ export function ModuleAuthoringWorkspace({
           activeId={showReviews ? 'reviews' : showStarterKits ? 'starterKits' : 'drafts'}
           tabs={[
             { id: 'drafts', label: t('guided.draftsTab'), href: hashFor('authoring') },
+            ...(canReview
+              ? [{ id: 'reviews', label: t('guided.reviewsTab'), href: hashFor('authoring', 'reviews') }]
+              : []),
             {
               id: 'starterKits',
               label: t('guided.starterKitsTab'),
               href: hashFor('authoring', 'starter-kits'),
             },
-            ...(canReview
-              ? [{ id: 'reviews', label: t('guided.reviewsTab'), href: hashFor('authoring', 'reviews') }]
-              : []),
           ]}
         />
       )}
@@ -121,8 +125,10 @@ export function ModuleReview({
   const showReviewQueue = !initialReviewReference;
   const [reviewKey, setReviewKey] = useState(initialReviewReference);
   const [review, setReview] = useState<GuidedModuleReviewResponse | null>(null);
-  const [reason, setReason] = useState('');
+  const [approvalReason, setApprovalReason] = useState('');
+  const [changeReason, setChangeReason] = useState('');
   const [approved, setApproved] = useState(false);
+  const [changesRequested, setChangesRequested] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
 
@@ -147,6 +153,7 @@ export function ModuleReview({
     setBusy(true);
     setError(false);
     setApproved(false);
+    setChangesRequested(false);
     try {
       await action();
     } catch {
@@ -159,17 +166,36 @@ export function ModuleReview({
   async function openReview() {
     setReview(null);
     setReview(await loadReview(reviewKey));
-    setReason('');
+    setApprovalReason('');
+    setChangeReason('');
   }
 
   async function approve() {
     if (!review?.draftId || !review.revision || !review.packageSha256) return;
     const { data } = await approveGuidedModuleSubmission({
       path: { id: review.draftId, revision: review.revision },
-      body: { packageSha256: review.packageSha256, reason: reason.trim() },
+      body: { packageSha256: review.packageSha256, reason: approvalReason.trim() },
     });
     if (!data?.isEnabled) throw new Error();
     setApproved(true);
+    await onRefresh();
+  }
+
+  async function requestChanges() {
+    if (!review?.draftId || !review.revision) return;
+    const { data } = await requestGuidedModuleSubmissionChanges({
+      path: { id: review.draftId, revision: review.revision },
+      body: { reason: changeReason.trim() },
+    });
+    if (!data || data.status !== 'ChangesRequested') throw new Error();
+    setChangesRequested(true);
+    setReview({
+      ...review,
+      status: data.status,
+      decidedAtUtc: data.decidedAtUtc,
+      decisionBy: data.decisionBy,
+      reason: data.reason,
+    });
     await onRefresh();
   }
 
@@ -178,6 +204,7 @@ export function ModuleReview({
       <PanelHeader title={showReviewQueue ? t('guided.pendingReviews') : t('guided.reviewsTab')} />
       {error && <Notice tone="error">{t('guided.error')}</Notice>}
       {approved && <Notice tone="success">{t('guided.approved')}</Notice>}
+      {changesRequested && <Notice tone="success">{t('guided.changesRequested')}</Notice>}
       <section className="guided-authoring-review" aria-label={t('guided.review')}>
         {showReviewQueue ? (
           <GuidedReviewQueue />
@@ -236,20 +263,43 @@ export function ModuleReview({
                 </ul>
               </>
             )}
-            {canApprove && (
+            {(review.status ?? 'InReview') === 'InReview' && (
               <div className="guided-authoring-approval">
-                <TextField
-                  label={t('guided.reason')}
-                  value={reason}
+                <TextAreaField
+                  label={t('guided.changeReason')}
+                  value={changeReason}
+                  rows={3}
+                  maxLength={2000}
+                  required
                   disabled={busy}
-                  onChange={(event) => setReason(event.target.value)}
+                  onChange={(event) => setChangeReason(event.target.value)}
                 />
                 <ActionButton
-                  label={t('guided.approve')}
-                  disabled={busy || !reason.trim() || approved}
-                  onClick={() => void run(approve)}
+                  label={t('guided.requestChanges')}
+                  disabled={busy || !changeReason.trim() || approved || changesRequested}
+                  onClick={() => void run(requestChanges)}
                 />
+                {canApprove && (
+                  <TextAreaField
+                    label={t('guided.reason')}
+                    value={approvalReason}
+                    rows={2}
+                    maxLength={500}
+                    disabled={busy}
+                    onChange={(event) => setApprovalReason(event.target.value)}
+                  />
+                )}
+                {canApprove && (
+                  <ActionButton
+                    label={t('guided.approve')}
+                    disabled={busy || !approvalReason.trim() || approved || changesRequested}
+                    onClick={() => void run(approve)}
+                  />
+                )}
               </div>
+            )}
+            {(review.status ?? 'InReview') === 'ChangesRequested' && review.reason && (
+              <Notice tone="info">{t('guided.changesRequestedDetail', { reason: review.reason })}</Notice>
             )}
           </>
         )}

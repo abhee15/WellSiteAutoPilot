@@ -127,6 +127,26 @@ internal static class GuidedModuleSampleChecks
         {
         }
 
+        if (GuidedModuleReview.ValidateChangeRequestReason("  Add a boundary case.\nShow the expected hold.  ") !=
+            "Add a boundary case.\nShow the expected hold.")
+            throw new InvalidOperationException("Review feedback was not normalized.");
+        foreach (var (reason, code) in new[]
+        {
+            (" ", "GUIDED_REVIEW_REASON_REQUIRED"),
+            ("bad\0feedback", "GUIDED_REVIEW_REASON_INVALID"),
+            (new string('x', GuidedModuleReview.MaximumReasonLength + 1), "GUIDED_REVIEW_REASON_INVALID")
+        })
+        {
+            try
+            {
+                GuidedModuleReview.ValidateChangeRequestReason(reason);
+                throw new InvalidOperationException("Invalid review feedback was accepted.");
+            }
+            catch (WellSiteAutoPilotException exception) when (exception.Code == code)
+            {
+            }
+        }
+
         TargetFillageRunStateChecks();
         RodBucklingGroupChecks();
         UnicoActionGroupChecks();
@@ -292,6 +312,8 @@ internal static class GuidedModuleSampleChecks
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<GuidedModuleReviewSnapshot?> FindSubmissionAsync(Guid id, int revision, AccessSubject subject,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<GuidedModuleReviewSummary> RequestChangesAsync(Guid id, int revision, string reason, AccessSubject subject,
+            SecurityActorContext actor, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<GuidedModuleSubmissionReceipt> SubmitOwnedAsync(GuidedModuleDraft draft, GuidedModuleSubmission submission,
             AccessSubject subject, SecurityActorContext actor, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }

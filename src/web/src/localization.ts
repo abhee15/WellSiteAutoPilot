@@ -127,8 +127,17 @@ export const englishMessages = {
   'assignment.wells': 'wells',
   'assignment.mappingError':
     'Some inputs could not be resolved. Check that the selected wells have an enabled source connection and that the module supports their data.',
-  'assignment.mappingWellTypeError':
-    'At least one reading or setpoint this module declares is not reported for the well type of a selected well. Review the module’s declared inputs against this asset, or choose a different well.',
+  'assignment.inputNeverReported':
+    '{asset} never reports {input}, which this logic needs. Choose another well or a module without {input}.',
+  'assignment.inputUnsupported':
+    '{input} can’t be read from {asset} through its connection. Choose another well or a matching module.',
+  'assignment.inputProblemsMore': '{count} more {count|input|inputs} can’t be read on the selected wells.',
+  'assignment.optionalNotReported': '{asset} doesn’t report {input}, so runs there will go ahead without it.',
+  'assignment.optionalNotReportedMore':
+    '{count} more optional {count|input isn’t|inputs aren’t} reported on the selected wells and will be left out there.',
+  'assignment.mappingErrorSource':
+    'A selected well has no enabled source connection, or its connection does not match this module’s adapter.',
+  'assignment.emptyViewError': 'The selected view has no wells. Add wells to the view, or choose a different view.',
   'assignment.resolving': 'Checking data sources…',
   'assignment.dataSources': 'Data sources (read-only)',
   'assignment.derived': 'Input mappings are derived from the selected wells and checked again when you save.',
@@ -227,6 +236,9 @@ export const englishMessages = {
   'assetDetail.id': 'Asset ID',
   'assetDetail.logicAndRuns': 'Logic and recent runs',
   'assetDetail.viewSchedule': 'View configuration · schedule shared across its members',
+  'logicDetail.fanOutSummary': '{count} {count|well|wells}: {healthy} healthy, {failed} failed, {pending} pending',
+  'logicDetail.fanOutAdded': '{count} {count|well|wells} added to the view since the last run',
+  'logicDetail.fanOutRemoved': '{count} {count|well|wells} removed from the view since the last run',
   'assetDetail.runAt': '{time} · {status} · Run {id}',
   'assetDetail.latestRuns': 'Latest 2 runs',
   'assetDetail.history': 'View history',
@@ -385,6 +397,8 @@ export const englishMessages = {
   'shadow.uncertain':
     'The request outcome could not be verified. Keep this key and recover the same request; do not start a second run.',
   'shadow.newRun': 'Prepare another shadow run',
+  'shadow.fanOutStarted':
+    'Started {count} {count|run|runs}, one for each well in the view. Run history shows every well’s result.',
   'shadow.observations': 'Inputs this run read',
   'shadow.source': 'Source',
   'setup.heading': 'Configure logic',
@@ -566,8 +580,8 @@ export const englishMessages = {
   'execution.summaryLogic': 'Logic',
   'execution.summaryAssets': 'Assets',
   'execution.mode': 'Operating mode',
-  'execution.moduleLine': 'Module {id} · v{version}',
-  'execution.moduleOnly': 'Module {id}',
+  'execution.moduleLine': 'Module {module} · v{version}',
+  'execution.moduleOnly': 'Module {module}',
   'execution.moduleVersion': 'Version {version}',
   'execution.recommendations': 'Recommendations',
   'execution.controlIntents': 'Control intents',
@@ -886,10 +900,13 @@ export const englishMessages = {
   'assetTree.below': 'below',
   'setup.targetView': 'Target view',
   'setup.viewCompatibility':
-    'Views must match the module adapter and target count. A single-well module requires a one-well view.',
+    'Views must match the module adapter. A single-well module runs once for each well in the view you choose.',
+  'setup.assetRoleFanOutHint': 'Assigning a view to this role runs the module once for each well in the view.',
   'setup.individualAssets': 'Choose individual assets',
   'setup.viewSnapshot':
-    'View revision {revision} · {count} selected wells. Later view edits do not change these targets.',
+    'View revision {revision} · {count} selected wells. Runs follow the view. Save again to include new wells.',
+  'setup.viewFanOutCapWarning':
+    'This view has {count} {count|well|wells}, above the {cap}-well review limit. Check the scope before saving.',
   'setup.refreshView': 'Review latest view selection',
   'setup.viewUnavailable': 'The complete view selection could not be loaded. Review it again before saving.',
   'setup.viewTargets': 'Targets come from the complete saved view. Choose individual assets to change them manually.',
@@ -902,6 +919,8 @@ export const englishMessages = {
   'assetViews.editTitle': 'Edit view',
   'assetViews.intro':
     'Select wells from one connection and save the selection for logic assignment. Everyone who can view that connection can see this view.',
+  'assetViews.affectedConfigurations':
+    'Used by {count} active {count|configuration|configurations}. Adding or removing wells changes what they run against:',
   'assetViews.name': 'View name',
   'assetViews.unavailableWell': 'Inactive or ineligible: remove before saving',
   'assetViews.errReferenced': 'This view is used by a logic configuration and cannot be deleted.',
@@ -1610,6 +1629,7 @@ export const englishMessages = {
   'flow.outcomeHoldHelp': 'Record why this run must not act yet, such as missing data. No setpoint changes.',
   'flow.outcomeGroupSetpoint': 'Change a setpoint',
   'flow.ruleEdit': 'Edit rule',
+  'flow.whenRequired': 'Enter a condition.',
   'flow.ruleIncomplete': 'No condition yet',
   'flow.ruleKindGroup': 'Setpoint change (group)',
   'flow.ruleKindSingle': 'Setpoint change (single)',
@@ -1841,8 +1861,10 @@ export const englishMessages = {
   'flow.removeScenario': 'Remove scenario',
   'flow.submit': 'Submit for review',
   'flow.submitted': 'Submitted as revision {revision}. A reviewer must approve it before it runs.',
+  'flow.changesRequested': 'Changes were requested for revision {revision}: {reason}',
   'flow.goToReview': 'Open for review',
   'flow.submitSaveFirst': 'Save your changes before submitting for review.',
+  'flow.submitChangeFirst': 'Make and save at least one change before submitting this revision again.',
   'flow.submitNeedRule': 'Add at least one rule before submitting for review.',
   'flow.submitNeedScenario': 'Add at least one test scenario before submitting for review.',
   'flow.sendCommand': 'Command to send',
@@ -1881,6 +1903,11 @@ export const englishMessages = {
   'flow.removeInput': 'Remove input',
   'flow.noInputsOffered': 'This provider offers no readings.',
   'flow.save': 'Save',
+  'flow.revert': 'Revert to saved',
+  'flow.revertTitle': 'Revert to the saved draft?',
+  'flow.revertBody': 'Throws away every unsaved change, in all parts of the module. You can’t undo this.',
+  'flow.revertNo': 'Keep editing',
+  'flow.revertYes': 'Revert',
   'flow.saveNeedAttention': 'To save, fix what is marked in {parts}.',
   'flow.outlineNeedsAttention': 'Needs attention',
   'flow.saved': 'Saved.',
@@ -1986,6 +2013,7 @@ export const englishMessages = {
   'guided.assetInputRejected': 'Reading did not meet requirements',
   'guided.assetInputUnavailable': 'Could not verify reading',
   'guided.assetInputExternal': 'External source, not read from this asset',
+  'guided.assetInputNotReported': 'Not reported for this asset; optional, so the rules run without it',
   'guided.assetInputStale':
     '(reading is {age} old; the module accepts {limit}. To accept it, allow at least {seconds} seconds.)',
   'guided.recheckAsset': 'Check again',
@@ -2026,9 +2054,13 @@ export const englishMessages = {
   'guided.reason': 'Approval reason',
   'guided.approve': 'Approve module',
   'guided.approved': 'Module approved. Publication continues in the module catalog.',
+  'guided.changeReason': 'Changes needed',
+  'guided.requestChanges': 'Request changes',
+  'guided.changesRequested': 'Changes were sent back to the author. This revision is no longer pending review.',
+  'guided.changesRequestedDetail': 'Changes requested: {reason}',
   'guided.error': 'The operation could not be completed. Check access or reopen the latest draft and try again.',
   'guided.unavailable': 'Unavailable',
-  'roles.permissionGuidedDraftReview': 'Read submitted guided module revisions',
+  'roles.permissionGuidedDraftReview': 'Review submitted guided module revisions and request changes',
   'roles.permissionGuidedDraftManage': 'Create and edit guided module drafts',
   'roles.permissionLogicManage': 'Manage logic modules',
   'roles.permissionConfiguredRead': 'View configured logic',
