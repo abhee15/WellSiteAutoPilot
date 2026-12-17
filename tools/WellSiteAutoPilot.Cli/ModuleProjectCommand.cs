@@ -3,7 +3,8 @@ using WellSiteAutoPilot.Failures;
 
 /// <summary>
 /// Checks a module project folder offline, with the same reader the app imports with: if this command calls a project valid,
-/// the app can take it back, provided its adapter is installed at the same or a newer description version.
+/// the app can take it back, provided its adapter is installed at the same or a newer description version. When the project
+/// has its generated adapter stub, each input is also checked against what the adapter can read, with the app's own rule.
 /// </summary>
 internal static class ModuleProjectCommand
 {
@@ -25,6 +26,18 @@ internal static class ModuleProjectCommand
                               $"written for {project.Adapter.DisplayName} ({project.Adapter.Key}, description version {project.Adapter.DescriptionVersion}).");
             if (project.Ignored.Count > 0)
                 Console.WriteLine("Not read: " + string.Join(", ", project.Ignored));
+            if (project.AdapterReads is not { } reads)
+            {
+                Console.WriteLine($"Inputs not checked against the adapter: the project has no {ModuleProjectFormat.AdapterFileName}. " +
+                                  "Copy the stub for this adapter from modules/authoring/adapters.");
+                return 0;
+            }
+
+            var unserved = ModuleProjectFormat.UnservedInputs(project, reads.ToRule(project.Adapter.Key));
+            foreach (var input in unserved)
+                Console.Error.WriteLine($"{input.Reason}: input {input.InputId} ({input.Quantity}): {input.Explanation}.");
+            if (unserved.Count > 0) return 2;
+            Console.WriteLine($"Every input is one {project.Adapter.DisplayName} can serve, or comes from one of its external sources.");
             return 0;
         }
         catch (WellSiteAutoPilotException exception)

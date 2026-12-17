@@ -35,6 +35,8 @@ internal static class ModuleProjectChecks
         await CodeProjectsAsync();
         await RejectionsAsync();
         Compatibility();
+        await AdapterStubAsync();
+        await UnservedInputsAsync();
         await SchemaDescribesTheWriterAsync();
         Console.WriteLine("Module project checks passed.");
     }
@@ -206,6 +208,74 @@ internal static class ModuleProjectChecks
         Expect(older.DescriptionVersion == 1 &&
                JsonSerializer.Deserialize<AdapterDescriptor>(JsonSerializer.Serialize(raised, wire), wire)!.DescriptionVersion == 3,
             "The description version must survive the Gateway's JSON, and default to 1 when an older Gateway leaves it out.");
+    }
+
+    private static readonly AdapterReadRule ForeSiteReads = new("foresite", "Well",
+        new HashSet<string>(["RunTimeYesterday", "CyclesYesterday"], StringComparer.Ordinal),
+        [new StructuredCurrentRead("SurfaceCard", "engineering.structured", "foresite.surface-card/v1")],
+        ServesDailyQuantities: true, HistoryQuantities: new HashSet<string>(["PumpFillage"], StringComparer.Ordinal),
+        ServesSetpoints: true);
+
+    // The generated stub travels with the project, reads back as it was written, and must belong to the project's adapter.
+    private static async Task AdapterStubAsync()
+    {
+        var content = await SampleContentAsync(GuidedModuleSamples.Find("vsd-target-fillage"));
+        var reads = ModuleProjectAdapterReads.From(ForeSiteReads);
+        var round = reads.ToRule("foresite");
+        Expect(round.ResourceKind == "Well" && round.CurrentQuantities.SetEquals(ForeSiteReads.CurrentQuantities) &&
+               round.HistoryQuantities!.SetEquals(ForeSiteReads.HistoryQuantities!) && round.WellTestQuantities!.Count == 0 &&
+               round.StructuredCurrentReads!.SequenceEqual(ForeSiteReads.StructuredCurrentReads!) && round.ServesDailyQuantities &&
+               round.ServesSetpoints && !round.ServesAlarmCounts && !round.ServesNamedPoints,
+            "The stub's reads must give back the read rule they were made from.");
+        Expect(reads.CurrentQuantities.SequenceEqual(["CyclesYesterday", "RunTimeYesterday"]),
+            "The stub lists reads in a fixed order, so the same descriptor always gives the same file.");
+
+        var provider = new GuidedProviderOption("foresite", "ForeSite", ForeSite.ExternalSources, ForeSiteReads, 1);
+        var written = ModuleProjectFormat.Write(ModuleProject.FromDraft(content, provider));
+        Expect(written.Select(entry => entry.Path).SequenceEqual(
+                [ModuleProjectFormat.ProjectFileName, ModuleProjectFormat.AdapterFileName, ModuleProjectFormat.ManifestFileName,
+                    ModuleProjectFormat.RulesFileName, ModuleProjectFormat.ScenariosFileName]),
+            "A downloaded draft carries its adapter stub right after the project file.");
+        Expect(Same([written[1]], [ModuleProjectFormat.WriteAdapterStub(ModuleProjectAdapterStub.From(provider))]),
+            "A project's stub is the same file modules/authoring/adapters holds for that adapter.");
+        var read = await ModuleProjectFormat.ReadAsync(written);
+        Expect(read.AdapterReads is not null && read.Ignored.Count == 0 && Same(written, ModuleProjectFormat.Write(read)),
+            "A project with a stub reads back with it and writes the same bytes.");
+
+        await RejectAsync(Edit(written, ModuleProjectFormat.AdapterFileName, stub => stub["adapter"]!["key"] = "cygnet"),
+            "MODULE_PROJECT_INVALID", ModuleProjectFormat.AdapterFileName);
+        await RejectAsync(Edit(written, ModuleProjectFormat.AdapterFileName, stub => stub["adapter"]!["descriptionVersion"] = 2),
+            "MODULE_PROJECT_INVALID", ModuleProjectFormat.AdapterFileName);
+        await RejectAsync(Edit(written, ModuleProjectFormat.AdapterFileName, stub => stub["reads"]!["writes"] = true),
+            "MODULE_PROJECT_INVALID", ModuleProjectFormat.AdapterFileName);
+        await RejectAsync(Edit(written, ModuleProjectFormat.AdapterFileName, stub => stub["reads"]!["currentQuantities"] = new JsonArray(" ")),
+            "MODULE_PROJECT_INVALID", ModuleProjectFormat.AdapterFileName);
+        await RejectAsync(Edit(written, ModuleProjectFormat.AdapterFileName, stub => stub.Remove("reads")),
+            "MODULE_PROJECT_INVALID", ModuleProjectFormat.AdapterFileName);
+        await RejectAsync(Replace(written, ModuleProjectFormat.AdapterFileName, "[]"u8.ToArray()),
+            "MODULE_PROJECT_INVALID", ModuleProjectFormat.AdapterFileName);
+    }
+
+    // Offline, the stub's reads decide which inputs the adapter cannot serve, with the reason a live test gives.
+    private static async Task UnservedInputsAsync()
+    {
+        var content = await SampleContentAsync(GuidedModuleSamples.Find("vsd-target-fillage"));
+        var project = new ModuleProject(ForeSite, ModuleProjectDefinitionKind.Rules, content, [], []);
+        var inputs = content.Manifest.DataRequirements.Select(input => input.Id).ToArray();
+
+        var none = new AdapterReadRule("foresite", "Well", new HashSet<string>(StringComparer.Ordinal));
+        var unserved = ModuleProjectFormat.UnservedInputs(project, none);
+        Expect(unserved.Select(input => input.InputId).SequenceEqual(inputs) &&
+               unserved.All(input => input.Reason == GuidedInputSupport.QuantityUnregistered && input.Explanation.Length > 0),
+            "An adapter that reads nothing serves none of the inputs, listed in manifest order.");
+
+        var hinted = project with { Content = content with { SourceHints = [new GuidedSourceHint(inputs[0], "well-tests")] } };
+        Expect(ModuleProjectFormat.UnservedInputs(hinted, none).Select(input => input.InputId).SequenceEqual(inputs.Skip(1)),
+            "An input read from an external source is not the adapter's to serve.");
+
+        var other = new AdapterReadRule("cygnet", "Facility", new HashSet<string>(StringComparer.Ordinal));
+        Expect(ModuleProjectFormat.UnservedInputs(project, other).All(input => input.Reason == GuidedInputSupport.AdapterMismatch),
+            "A rule for another adapter serves nothing a manifest written for ForeSite asks for.");
     }
 
     // The schema is built beside the reader from the same limits; validating a project file that uses every field proves it

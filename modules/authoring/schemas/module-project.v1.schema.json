@@ -3,7 +3,7 @@
   "$id": "urn:wellsiteautopilot:module-project:v1",
   "$comment": "Generated from ModuleProjectFormat by RulesContract. Do not edit; run: dotnet run --project tools/WellSiteAutoPilot.Cli -- rules contract write, then npm run generate-rules-contract in src/web.",
   "title": "Module project",
-  "description": "wsa-project.json, the file that makes a folder a module project. Beside it: module.manifest.json (required), module.rules.json and scenarios.json for a rules project, and source files under code/ for a code project. Other files are not read.",
+  "description": "wsa-project.json, the file that makes a folder a module project. Beside it: module.manifest.json (required), module.rules.json and scenarios.json for a rules project, and source files under code/ for a code project. adapter.json, the generated adapter stub, is optional. Other files are not read.",
   "type": "object",
   "properties": {
     "projectFormat": {

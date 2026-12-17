@@ -6,6 +6,7 @@ using System.Text.Json.Serialization;
 using WellSiteAutoPilot.Application.Logic.Rules;
 using WellSiteAutoPilot.Domain.Logic;
 using WellSiteAutoPilot.Failures;
+using WellSiteAutoPilot.Integration.Contracts.Providers;
 
 namespace WellSiteAutoPilot.Application.Logic.Projects;
 
@@ -18,7 +19,8 @@ namespace WellSiteAutoPilot.Application.Logic.Projects;
 /// <item><c>module.rules.json</c> and <c>scenarios.json</c>: a rules project's definition and test cases, both optional
 /// while the module is being built, the same files the shipped samples use;</item>
 /// <item><c>code/**</c>: a code project's source;</item>
-/// <item>anything else (a README, the generated adapter stub, editor files) is not read, and is listed back.</item>
+/// <item><c>adapter.json</c>: the generated adapter stub, optional (see <see cref="ModuleProjectAdapterStub"/>);</item>
+/// <item>anything else (a README, editor files) is not read, and is listed back.</item>
 /// </list>
 /// Reading checks a project exactly as the app checks a saved draft, with the same validators, so a project the CLI calls
 /// valid is one the app can import. Writing is deterministic: the same content always gives the same bytes, indented with
@@ -33,6 +35,7 @@ public static class ModuleProjectFormat
     public const string RulesFileName = "module.rules.json";
     public const string ScenariosFileName = "scenarios.json";
     public const string CodeFolder = "code/";
+    public const string AdapterFileName = "adapter.json";
     public const string SchemaFile = "module-project.v1.schema.json";
     public const string SchemaId = "urn:wellsiteautopilot:module-project:v1";
 
@@ -43,6 +46,7 @@ public static class ModuleProjectFormat
     // Indentation does not count against the definition's own limit: the definition is compacted before it is checked.
     public const int MaximumRulesFileBytes = 8 * RulesDefinition.MaximumDefinitionBytes;
     public const int MaximumScenariosFileBytes = 1024 * 1024;
+    public const int MaximumAdapterFileBytes = 1024 * 1024;
     public const int MaximumKeyLength = 128;
     public const int MaximumDisplayNameLength = 200;
     public const int MaximumExternalSources = 64;
@@ -81,6 +85,7 @@ public static class ModuleProjectFormat
             new(ProjectFileName, Text(JsonSerializer.SerializeToNode(file, FileOptions))),
             new(ManifestFileName, Text(JsonSerializer.SerializeToNode(content.Manifest, LogicModuleManifestReader.SerializerOptions)))
         };
+        if (project.AdapterReads is { } reads) entries.Add(WriteAdapterStub(new(project.Adapter, reads)));
         if (content.RulesJson is { } rules) entries.Add(new(RulesFileName, Text(JsonNode.Parse(rules))));
         if (content.ScenariosJson is { } scenarios) entries.Add(new(ScenariosFileName, Text(JsonNode.Parse(scenarios))));
         foreach (var code in project.CodeFiles.OrderBy(item => item.Path, StringComparer.Ordinal))
@@ -117,6 +122,8 @@ public static class ModuleProjectFormat
         }
 
         var file = ReadProjectFile(Require(files, ProjectFileName, MaximumProjectFileBytes));
+        var adapterReads = Optional(files, AdapterFileName, MaximumAdapterFileBytes) is { } stubFile
+            ? ReadAdapterStub(stubFile, file.Adapter) : null;
         var manifest = await ReadManifestAsync(Require(files, ManifestFileName, MaximumManifestBytes), file.Definition,
             cancellationToken);
         if (!string.Equals(manifest.RequiredAdapterKey, file.Adapter.Key, StringComparison.OrdinalIgnoreCase))
@@ -148,11 +155,41 @@ public static class ModuleProjectFormat
             if (code.Length == 0) throw Invalid($"A code project needs its source files under {CodeFolder}.");
         }
 
-        var used = new HashSet<string>(StringComparer.Ordinal) { ProjectFileName, ManifestFileName, RulesFileName, ScenariosFileName };
+        var used = new HashSet<string>(StringComparer.Ordinal)
+            { ProjectFileName, AdapterFileName, ManifestFileName, RulesFileName, ScenariosFileName };
         var ignored = files.Keys
             .Where(path => !used.Contains(path) && !(file.Definition == ModuleProjectDefinitionKind.Code && IsCodePath(path)))
             .OrderBy(path => path, StringComparer.Ordinal).ToArray();
-        return new ModuleProject(file.Adapter, file.Definition, content, code, ignored);
+        return new ModuleProject(file.Adapter, file.Definition, content, code, ignored, adapterReads);
+    }
+
+    /// <summary>
+    /// The generated adapter stub for an installed provider, as its own file. modules/authoring/adapters holds one per
+    /// installed adapter; a download puts the same file in the project.
+    /// </summary>
+    public static ModuleProjectEntry WriteAdapterStub(ModuleProjectAdapterStub stub)
+    {
+        ArgumentNullException.ThrowIfNull(stub);
+        return new(AdapterFileName, Text(JsonSerializer.SerializeToNode(stub, FileOptions)));
+    }
+
+    /// <summary>
+    /// The project's inputs that an adapter with this read rule cannot serve, in manifest order, each with the reason code a
+    /// live test in the app gives the same input. Inputs read from one of the adapter's external sources are not the
+    /// adapter's to serve and are skipped, as in the app. Offline, the CLI passes the rule from the project's adapter stub; an
+    /// import passes the rule of the adapter installed there.
+    /// </summary>
+    public static IReadOnlyList<ModuleProjectUnservedInput> UnservedInputs(ModuleProject project, AdapterReadRule rule)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(rule);
+        var manifest = project.Content.Manifest;
+        var external = (project.Content.SourceHints ?? []).Select(hint => hint.InputId).ToHashSet(StringComparer.Ordinal);
+        return [.. manifest.DataRequirements.Where(input => !external.Contains(input.Id))
+            .Select(input => (input, reason: GuidedInputSupport.UnsupportedReason(manifest.RequiredAdapterKey, rule.AdapterKey, rule,
+                rule.ResourceKind, input)))
+            .Where(item => item.reason is not null)
+            .Select(item => new ModuleProjectUnservedInput(item.input.Id, item.input.Quantity, item.reason!))];
     }
 
     /// <summary>
@@ -194,7 +231,7 @@ public static class ModuleProjectFormat
             ["title"] = "Module project",
             ["description"] = "wsa-project.json, the file that makes a folder a module project. Beside it: " + ManifestFileName + " (required), " +
                               RulesFileName + " and " + ScenariosFileName + " for a rules project, and source files under " + CodeFolder +
-                              " for a code project. Other files are not read.",
+                              " for a code project. " + AdapterFileName + ", the generated adapter stub, is optional. Other files are not read.",
             ["type"] = "object",
             ["properties"] = new JsonObject
             {
@@ -250,7 +287,7 @@ public static class ModuleProjectFormat
                 throw new WellSiteAutoPilotException("MODULE_PROJECT_FORMAT_UNSUPPORTED", FailureKind.Validation,
                     $"This project uses project format {version}, and this version of WellSite AutoPilot reads format {CurrentFormat}. " +
                     "Update the app or the CLI, then try again.");
-            Unique(root);
+            Unique(root, ProjectFileName);
             file = root.Deserialize<ModuleProjectFile>(FileOptions);
         }
         catch (JsonException ex)
@@ -272,7 +309,7 @@ public static class ModuleProjectFormat
         return file;
     }
 
-    private static void Unique(JsonElement root)
+    private static void Unique(JsonElement root, string name)
     {
         try
         {
@@ -280,8 +317,38 @@ public static class ModuleProjectFormat
         }
         catch (JsonException ex)
         {
-            throw Invalid(ProjectFileName + " repeats a field.", ex);
+            throw Invalid(name + " repeats a field.", ex);
         }
+    }
+
+    private static ModuleProjectAdapterReads ReadAdapterStub(ReadOnlyMemory<byte> bytes, ModuleProjectAdapter adapter)
+    {
+        ModuleProjectAdapterStub? stub;
+        try
+        {
+            using var document = JsonDocument.Parse(WithoutBom(bytes));
+            if (document.RootElement.ValueKind != JsonValueKind.Object) throw Invalid(AdapterFileName + " must be a JSON object.");
+            Unique(document.RootElement, AdapterFileName);
+            stub = document.RootElement.Deserialize<ModuleProjectAdapterStub>(FileOptions);
+        }
+        catch (JsonException ex)
+        {
+            throw Invalid(Describe(AdapterFileName, ex), ex);
+        }
+
+        if (stub is null) throw Invalid(AdapterFileName + " is empty.");
+        // The stub is generated for one adapter description; a stub for another adapter or version would check the wrong reads.
+        if (!string.Equals(stub.Adapter.Key, adapter.Key, StringComparison.OrdinalIgnoreCase) ||
+            stub.Adapter.DescriptionVersion != adapter.DescriptionVersion)
+            throw Invalid($"{AdapterFileName} describes {stub.Adapter.Key} (description version {stub.Adapter.DescriptionVersion}), " +
+                          $"but {ProjectFileName} names {adapter.Key} (description version {adapter.DescriptionVersion}). " +
+                          "Use the stub generated for the project's adapter.");
+        var reads = stub.Reads;
+        string[] names = [.. reads.CurrentQuantities, .. reads.HistoryQuantities, .. reads.WellTestQuantities,
+            .. reads.StructuredCurrentReads.SelectMany(read => read is null ? new[] { "" } : new[] { read.Quantity, read.Capability, read.SchemaId })];
+        if (!IsName(reads.ResourceKind, MaximumDisplayNameLength) || names.Any(name => !IsName(name, MaximumDisplayNameLength)))
+            throw Invalid(AdapterFileName + " lists a read without a name.");
+        return reads;
     }
 
     private static async Task<LogicModuleManifest> ReadManifestAsync(ReadOnlyMemory<byte> bytes, ModuleProjectDefinitionKind kind,
