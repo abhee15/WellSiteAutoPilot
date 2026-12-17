@@ -53,7 +53,7 @@ it('keeps the selected type in the address, so Back and shared links reopen it',
 
   fireEvent.click(screen.getByRole('button', { name: 'Close details' }));
   await waitFor(() => expect(window.location.hash).toBe('#assets/types'));
-  expect(screen.queryByRole('heading', { name: 'Well' })).toBeNull();
+  await waitFor(() => expect(screen.queryByRole('heading', { name: 'Well' })).toBeNull());
 
   cleanup();
   window.location.hash = `#assets/types:${otherId}`;

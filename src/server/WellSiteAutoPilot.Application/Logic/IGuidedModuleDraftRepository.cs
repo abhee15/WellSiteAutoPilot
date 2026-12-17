@@ -18,6 +18,9 @@ public interface IGuidedModuleDraftRepository
     Task<GuidedModuleReviewSnapshot?> FindSubmissionAsync(Guid id, int revision, AccessSubject subject, CancellationToken cancellationToken = default);
     Task<GuidedModuleReviewSummary> RequestChangesAsync(Guid id, int revision, string reason, AccessSubject subject,
         SecurityActorContext actor, CancellationToken cancellationToken = default);
+    /// <summary>The owner takes a pending revision back from review; the submission stays as history.</summary>
+    Task<GuidedModuleReviewSummary> WithdrawOwnedAsync(Guid id, int revision, AccessSubject subject,
+        SecurityActorContext actor, CancellationToken cancellationToken = default);
     Task<GuidedModuleSubmissionReceipt> SubmitOwnedAsync(GuidedModuleDraft draft, GuidedModuleSubmission submission,
         AccessSubject subject, SecurityActorContext actor, CancellationToken cancellationToken = default);
 }

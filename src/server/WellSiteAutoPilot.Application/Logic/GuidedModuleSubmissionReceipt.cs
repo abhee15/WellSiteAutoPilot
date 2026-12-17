@@ -4,7 +4,9 @@ public enum GuidedModuleReviewStatus
 {
     InReview = 0,
     ChangesRequested = 1,
-    Approved = 2
+    Approved = 2,
+    /// <summary>The author took the revision back before a reviewer decided; it stays as history.</summary>
+    Withdrawn = 3
 }
 
 public sealed record GuidedModuleReviewSummary(int Revision, GuidedModuleReviewStatus Status,
@@ -33,6 +35,11 @@ public static class GuidedModuleReview
     public const int MaximumReasonLength = 2000;
     public const string PendingDecision = "Pending";
     public const string ChangesRequestedDecision = "ChangesRequested";
+    public const string WithdrawnDecision = "Withdrawn";
+
+    /// <summary>A decision that ends a submission's review without approving it.</summary>
+    public static bool IsClosedWithoutApproval(string decision) =>
+        decision is ChangesRequestedDecision or WithdrawnDecision;
 
     public static string ValidateChangeRequestReason(string? reason)
     {
