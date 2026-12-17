@@ -143,14 +143,24 @@ public static class GuidedRulesCases
     }
 
     /// <summary>The context a scenario runs in: the first run of a day, or the run after the one that left PreviousState.</summary>
-    public static RulesRunContext ContextOf(RulesDefinition definition, RulesCase scenario)
+    public static RulesRunContext ContextOf(RulesDefinition definition, RulesCase scenario) =>
+        ContextOf(definition, scenario.PreviousState);
+
+    /// <summary>
+    /// The context a saved scenario or a rules preview runs in, so both read a previous run the same way. Each name must be
+    /// a declared state item or a once-per guard of the module, and each value present; the run itself checks its kind.
+    /// </summary>
+    public static RulesRunContext ContextOf(RulesDefinition definition, IReadOnlyDictionary<string, string>? previousState)
     {
-        if (scenario.PreviousState is not { } previous) return ScenarioContext;
+        ArgumentNullException.ThrowIfNull(definition);
+        if (previousState is not { } previous) return ScenarioContext;
         var known = (definition.State ?? []).Select(item => item.Name)
             .Concat(definition.Rules.Where(rule => rule.OncePer is not null).Select(rule => RulesEngine.OncePerPrefix + rule.Id))
             .ToHashSet(StringComparer.Ordinal);
         if (previous.Keys.FirstOrDefault(name => !known.Contains(name)) is { } unknown)
             throw new RuleExpressionException(ValuesInvalid, $"'{unknown}' is not a state item of this module.");
+        if (previous.FirstOrDefault(pair => pair.Value is null) is { Key: { } missing })
+            throw new RuleExpressionException(ValuesInvalid, $"Give a value for the state item '{missing}'.");
         return ScenarioContext with { PreviousState = previous };
     }
 
