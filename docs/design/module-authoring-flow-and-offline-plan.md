@@ -108,7 +108,9 @@ One branch per feature, each a pull request to `develop`. Lanes run side by side
    move to description version 2; the manifest is unchanged, because the asset type a role reads from is settled per asset at
    configure time through its binding's resource kind), then `chore/retire-adapter-read-table` (replace `AdapterReadRules.Find` and key comparisons), then
    `feature/authoring-guidance-from-adapter` (authoring guidance and live preview gating from the draft adapter's description), then
-   `feature/adapter-test-provider` (made-up adapter run end to end in CI).
+   `chore/gateway-adapter-connectors` (each adapter registers how it tests a connection, lists what it holds and suggests setting
+   values, so the Gateway has no key branches for them; the Gateway's composition moves to `GatewayHost` so a host can add an
+   adapter), then `feature/adapter-test-provider` (made-up adapter run end to end in CI).
 4. Workflow gaps: `feature/scenario-assertions`, `feature/rules-preview-unsaved`, `feature/rules-reference-graph`, alongside
    `feature/authoring-download-import` (own service and endpoint file).
 5. Rules v2: `feature/rules-decision-blocks` first, then `feature/rules-conditions`, `feature/rules-formula-checks`,
@@ -164,6 +166,10 @@ Nothing here is new; it names the rules this work must not drift from.
 - Generated .NET and Python code gives the same result as the rules engine on shared fixtures.
 - The C# rules model, the schema, the language catalogue and the web model stay in step (extends today's checks to v2).
 - The test adapter runs authoring, preview, package build, download and worker execution with no product code naming it.
+- The catalog refuses an adapter whose discovery handler and description disagree, or that marks a setting as having
+  suggestions without a way to give them; an adapter a host registers is tested, listed and offered values through the
+  Gateway's own routes and gets no commands (`HostedAdapterChecks`). The Gateway route checks read `GatewayHost.cs` and fail
+  when they find no routes, so moving the routes can never make them pass without checking anything.
 - New test projects are registered in `tools/ci/test-inventory.json`.
 - Read rules derived from every shipped adapter description cover ForeSite, CygNet and the simulator, give one rule per asset
   type, drop an adapter key claimed twice, and fail closed when the Gateway cannot be read (`AdapterReadRuleSetChecks`).
