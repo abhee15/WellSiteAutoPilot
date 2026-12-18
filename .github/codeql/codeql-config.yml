@@ -1,0 +1,9 @@
+# CodeQL settings shared by every language in .github/workflows/security.yml.
+name: WellSite AutoPilot CodeQL
+queries:
+  # Default queries plus the extra security ones. Results land in the Security tab and on PRs.
+  - uses: security-extended
+paths-ignore:
+  # Generated from the OpenAPI contract; findings there belong to the contract or the generator.
+  - src/web/src/api/generated
+  - '**/node_modules'
