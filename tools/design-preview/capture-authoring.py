@@ -165,12 +165,18 @@ with sync_playwright() as p:
                     page.mouse.move(0, 0)
                     page.evaluate("document.fonts.ready")
                     page.wait_for_timeout(400)
+                    # Audit the page as the person sees it, before the full-page screenshot resizes the browser to
+                    # the page's height; whether the pointer is still coarse afterwards is kept as evidence.
+                    audit = page.evaluate(AUDIT)
                     filename = OUT / f"{revision}-{width}-{state}.png"
                     page.screenshot(path=str(filename), full_page=True, animations="disabled")
-                    audit = page.evaluate(AUDIT)
+                    audit["coarseAfterScreenshot"] = page.evaluate("matchMedia('(pointer: coarse)').matches")
                     report.append({"revision": revision, "viewport": f"{width}x{height}", "state": state,
                                    "touchScreen": touch, "screenshot": filename.name, **audit})
                     if revision == "after" and touch:
+                        print(f"after {width} {state}: touch screen, pointer coarse {audit['touch']['coarse']} "
+                              f"(after the screenshot {audit['coarseAfterScreenshot']}), {audit['touch']['controls']} "
+                              f"controls, {audit['touch']['smallCount']} under {audit['touch']['target']}px")
                         if not audit["touch"]["coarse"]:
                             raise AssertionError("the touch screen did not make the page's pointer coarse")
                         if audit["touch"]["smallCount"]:
