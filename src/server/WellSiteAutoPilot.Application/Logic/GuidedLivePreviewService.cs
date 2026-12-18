@@ -8,6 +8,7 @@ using WellSiteAutoPilot.Domain.Logic;
 using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
 using WellSiteAutoPilot.ModuleSdk;
+using WellSiteAutoPilot.ModuleSdk.Rules;
 
 namespace WellSiteAutoPilot.Application.Logic;
 
@@ -750,7 +751,7 @@ public sealed record GuidedDiscoveredQuantity(string Quantity, string? Unit, str
 public sealed record GuidedInputCompatibility(string InputId, string Quantity, string Status, string? ReasonCode,
     long? AgeSeconds = null, int? MaximumAgeSeconds = null);
 
-public sealed record GuidedRulesLivePreview(Rules.RulesRunResult? Result, string? FailureCode, IReadOnlyList<GuidedLiveReading> Readings);
+public sealed record GuidedRulesLivePreview(RulesRunResult? Result, string? FailureCode, IReadOnlyList<GuidedLiveReading> Readings);
 public sealed record GuidedLiveReading(string InputId, string Quantity, decimal? Value, string Unit,
     DateTimeOffset TimestampUtc, string Quality, string? TimestampKind)
 {

@@ -1,5 +1,6 @@
 using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
+using WellSiteAutoPilot.ModuleSdk.Rules;
 
 namespace WellSiteAutoPilot.Application.Logic;
 
@@ -18,8 +19,8 @@ public static class HistoryAggregation
     public static readonly IReadOnlyList<string> FilterableAggregations = ["min", "max", "average"];
 
     /// <summary>What a filter may read: the value of each sample, as "value".</summary>
-    public static readonly IReadOnlyDictionary<string, Rules.RuleValueKind> FilterKinds =
-        new Dictionary<string, Rules.RuleValueKind>(StringComparer.Ordinal) { ["value"] = Rules.RuleValueKind.Number };
+    public static readonly IReadOnlyDictionary<string, RuleValueKind> FilterKinds =
+        new Dictionary<string, RuleValueKind>(StringComparer.Ordinal) { ["value"] = RuleValueKind.Number };
 
     /// <summary>
     /// A declaration names its window in minutes, or the setting that chooses it (WindowMinutesFrom, resolved before a run),
@@ -40,9 +41,9 @@ public static class HistoryAggregation
             return false;
         try
         {
-            return Rules.RuleEvaluator.Check(Rules.RuleExpressionParser.Parse(where), FilterKinds) == Rules.RuleValueKind.Boolean;
+            return Rules.RuleEvaluator.Check(Rules.RuleExpressionParser.Parse(where), FilterKinds) == RuleValueKind.Boolean;
         }
-        catch (Rules.RuleExpressionException)
+        catch (RuleExpressionException)
         {
             return false;
         }
@@ -81,7 +82,7 @@ public static class HistoryAggregation
         {
             var filter = Rules.RuleExpressionParser.Parse(where);
             usable = usable.Where(sample => Rules.RuleEvaluator.Evaluate(filter,
-                new Dictionary<string, Rules.RuleValue> { ["value"] = Rules.RuleValue.OfNumber(sample.Value!.Value) }).Boolean).ToArray();
+                new Dictionary<string, RuleValue> { ["value"] = RuleValue.OfNumber(sample.Value!.Value) }).Boolean).ToArray();
             if (usable.Length == 0) throw Failure("EXECUTION_INPUT_HISTORY_EMPTY");
         }
         if (usable.Length < (minimumSamples ?? DefaultMinimumSamples)) throw Failure("EXECUTION_INPUT_HISTORY_SPARSE");

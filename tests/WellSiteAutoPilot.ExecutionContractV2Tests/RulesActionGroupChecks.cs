@@ -3,6 +3,7 @@ using WellSiteAutoPilot.Application.Logic;
 using WellSiteAutoPilot.Application.Logic.Rules;
 using WellSiteAutoPilot.Domain.Logic;
 using WellSiteAutoPilot.ModuleSdk;
+using WellSiteAutoPilot.ModuleSdk.Rules;
 using WellSiteAutoPilot.Worker.DotNet.Execution;
 
 namespace WellSiteAutoPilot.ExecutionContractV2Tests;

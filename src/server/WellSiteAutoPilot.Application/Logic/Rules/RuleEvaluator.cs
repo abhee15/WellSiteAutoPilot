@@ -1,3 +1,5 @@
+using WellSiteAutoPilot.ModuleSdk.Rules;
+
 namespace WellSiteAutoPilot.Application.Logic.Rules;
 
 /// <summary>
@@ -40,7 +42,7 @@ public static class RuleEvaluator
     ];
 
     /// <summary>Where the value a state item had at the end of the last completed run is kept among the values of a run.</summary>
-    public static string PreviousKey(string name) => "previous:" + name;
+    public static string PreviousKey(string name) => RuleValues.PreviousKey(name);
 
     private static readonly Dictionary<string, RuleFunction> FunctionsByName =
                 Functions.ToDictionary(function => function.Name, StringComparer.OrdinalIgnoreCase);
@@ -172,7 +174,7 @@ public static class RuleEvaluator
     }
 
     /// <summary>The coded failure for a number outside the decimal range, from any operator or function.</summary>
-    internal static RuleExpressionException Overflow() => new("RULE_EXPRESSION_OVERFLOW", "A number is too large.");
+    internal static RuleExpressionException Overflow() => RuleMath.Overflow();
 
     private static RuleValue EvaluateNode(RuleNode node, IReadOnlyDictionary<string, RuleValue> values)
     {
@@ -183,8 +185,7 @@ public static class RuleEvaluator
             case RuleReference reference:
                 return values.TryGetValue(reference.Name, out var value)
                     ? value
-                    : throw new RuleExpressionException("RULE_EXPRESSION_MISSING_VALUE",
-                        $"'{reference.Name}' has no value in this run. Test an optional input or setting with hasValue({reference.Name}) before using it.", reference.Position);
+                    : throw RuleValues.MissingValue(reference.Name, reference.Position);
             case RuleUnary unary:
                 var operand = EvaluateNode(unary.Operand, values);
                 return unary.Operator == "not" ? RuleValue.OfBoolean(!operand.Boolean) : RuleValue.OfNumber(-operand.Number);
@@ -208,9 +209,7 @@ public static class RuleEvaluator
             "+" => RuleValue.OfNumber(left.Number + right.Number),
             "-" => RuleValue.OfNumber(left.Number - right.Number),
             "*" => RuleValue.OfNumber(left.Number * right.Number),
-            "/" => right.Number == 0m
-                ? throw new RuleExpressionException("RULE_EXPRESSION_DIVIDE_BY_ZERO", "Division by zero.")
-                : RuleValue.OfNumber(left.Number / right.Number),
+            "/" => RuleValue.OfNumber(RuleMath.Divide(left.Number, right.Number)),
             "<" => RuleValue.OfBoolean(left.Number < right.Number),
             "<=" => RuleValue.OfBoolean(left.Number <= right.Number),
             ">" => RuleValue.OfBoolean(left.Number > right.Number),
@@ -231,8 +230,7 @@ public static class RuleEvaluator
             if (call.Name == "hasprevious") return RuleValue.OfBoolean(values.ContainsKey(PreviousKey(name)));
             return values.TryGetValue(PreviousKey(name), out var last)
                 ? last
-                : throw new RuleExpressionException("RULES_STATE_NO_PREVIOUS",
-                    $"'{name}' has no value from a previous run. Test hasPrevious({name}) before using previous.", call.Position);
+                : throw RuleValues.NoPrevious(name, call.Position);
         }
 
         if (call.Name == "if")
@@ -240,26 +238,20 @@ public static class RuleEvaluator
                 ? EvaluateNode(call.Arguments[1], values)
                 : EvaluateNode(call.Arguments[2], values);
 
-        var numbers = call.Arguments.Select(argument => EvaluateNode(argument, values).Number).ToList();
-        return call.Name switch
+        // The functions themselves live in the SDK, so a module written from rules works a number out exactly as this does.
+        var numbers = call.Arguments.Select(argument => EvaluateNode(argument, values).Number).ToArray();
+        var decimals = numbers.Length > 1 ? numbers[1] : 0m;
+        return RuleValue.OfNumber(call.Name switch
         {
-            "min" => RuleValue.OfNumber(numbers.Min()),
-            "max" => RuleValue.OfNumber(numbers.Max()),
-            "avg" => RuleValue.OfNumber(numbers.Sum() / numbers.Count),
-            "abs" => RuleValue.OfNumber(Math.Abs(numbers[0])),
-            "round" => RuleValue.OfNumber(Math.Round(numbers[0], Places(numbers), MidpointRounding.AwayFromZero)),
-            "ceil" => RuleValue.OfNumber(Scaled(numbers, Math.Ceiling)),
-            "floor" => RuleValue.OfNumber(Scaled(numbers, Math.Floor)),
-            _ => RuleValue.OfNumber(Math.Min(Math.Max(numbers[0], numbers[1]), numbers[2]))
-        };
-    }
-
-    private static int Places(List<decimal> numbers) => numbers.Count > 1 ? (int)Math.Clamp(numbers[1], 0m, 10m) : 0;
-
-    private static decimal Scaled(List<decimal> numbers, Func<decimal, decimal> round)
-    {
-        var factor = (decimal)Math.Pow(10, Places(numbers));
-        return round(numbers[0] * factor) / factor;
+            "min" => RuleMath.Min(numbers),
+            "max" => RuleMath.Max(numbers),
+            "avg" => RuleMath.Avg(numbers),
+            "abs" => RuleMath.Abs(numbers[0]),
+            "round" => RuleMath.Round(numbers[0], decimals),
+            "ceil" => RuleMath.Ceil(numbers[0], decimals),
+            "floor" => RuleMath.Floor(numbers[0], decimals),
+            _ => RuleMath.Clamp(numbers[0], numbers[1], numbers[2])
+        });
     }
 }
 

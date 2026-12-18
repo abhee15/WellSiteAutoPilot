@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using WellSiteAutoPilot.ModuleSdk.Rules;
 
 namespace WellSiteAutoPilot.Application.Logic.Rules;
 
@@ -23,9 +24,9 @@ public sealed record RulesParameter(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Optional = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Note = null)
 {
-    public const string NumberKind = "number";
-    public const string BoolKind = "bool";
-    public const string EnumKind = "enum";
+    public const string NumberKind = RulesProgramSetting.NumberKind;
+    public const string BoolKind = RulesProgramSetting.BoolKind;
+    public const string EnumKind = RulesProgramSetting.EnumKind;
 
     [JsonIgnore] public string EffectiveKind => Kind ?? NumberKind;
 }
@@ -130,17 +131,17 @@ public sealed record RulesDecision(
 /// </summary>
 public sealed record RulesAlarm(string Id, string Action)
 {
-    public const string SetAction = "set";
-    public const string ClearAction = "clear";
+    public const string SetAction = RulesProgramAlarm.SetAction;
+    public const string ClearAction = RulesProgramAlarm.ClearAction;
 }
 
 /// <summary>A value the module keeps between runs of the same logic on the same asset. Kind is number, bool or text.</summary>
 public sealed record RulesStateItem(string Name, string Kind,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Note = null)
 {
-    public const string NumberKind = "number";
-    public const string BoolKind = "bool";
-    public const string TextKind = "text";
+    public const string NumberKind = RulesProgramState.NumberKind;
+    public const string BoolKind = RulesProgramState.BoolKind;
+    public const string TextKind = RulesProgramState.TextKind;
 }
 
 /// <summary>What happens when an audit fails: the outcome that holds the run, a stable reason code, an optional templated reason and an alarm to raise.</summary>
@@ -203,9 +204,9 @@ public sealed partial record RulesDefinition(
     public const string EntryPoint = "wsa.declarative.rules.v1";
     /// <summary>The entry point of a module that lists decisions; one without them keeps <see cref="EntryPoint"/>.</summary>
     public const string DecisionsEntryPoint = "wsa.declarative.rules.v2";
-    public const string NoMatchOutcome = "NO_RULE_MATCHED";
+    public const string NoMatchOutcome = RulesRuntime.NoMatchOutcome;
     /// <summary>The outcome of a run that reached its decisions; each decision reports its own outcome beside it.</summary>
-    public const string DecisionsOutcome = "DECISIONS_EVALUATED";
+    public const string DecisionsOutcome = RulesRuntime.DecisionsOutcome;
     public const int MaximumDefinitionBytes = 32768;
     /// <summary>A definition with decisions may be larger: each decision brings its own rules.</summary>
     public const int MaximumDecisionsDefinitionBytes = 65536;

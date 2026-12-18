@@ -1,3 +1,5 @@
+using WellSiteAutoPilot.ModuleSdk.Rules;
+
 namespace WellSiteAutoPilot.Application.Logic.Rules;
 
 /// <summary>Where a formula puts together two numbers in different units, at the operator or function that does it.</summary>

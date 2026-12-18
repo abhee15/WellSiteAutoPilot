@@ -57,6 +57,7 @@ if (failedRoundTrip?.FailureCode != "MODULE_INPUT_REJECTED" || failedRoundTrip.O
     throw new InvalidOperationException("Explicit failure state did not round-trip independently of outcome.");
 
 await StructuredCardChecks.RunAsync();
+RulesRuntimeChecks.Run();
 
 Console.WriteLine("Logic Module SDK contract checks passed.");
 return 0;
