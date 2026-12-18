@@ -35,6 +35,11 @@ import { InputCard, aggregationLabels, sourceLabels, text } from './AuthoringInp
 import { AuthoringOutline, outline, type AuthoringSection } from './AuthoringOutline';
 import { AuthoringNamesProvider, type AuthoringNames } from './AuthoringNames';
 import { AuthoringTestPanel } from './AuthoringTestPanel';
+import { AuthoringFlowChart, flowLinks, flowNodeLabel } from './AuthoringFlowChart';
+import { AuthoringStepEditor } from './AuthoringStepEditor';
+import type { AuthoringStep } from './AuthoringStepEditor';
+import { flowGraph } from './flowGraph';
+import type { FlowNode, FlowNodeKind } from './flowGraph';
 import { forgetInScenarios, renameEverywhere, usesOf } from './rulesReferences';
 import { parseScenarios, type Scenario } from './AuthoringTests';
 import { ParametersEditor, hasParameterProblems } from './AuthoringParameters';
@@ -213,6 +218,8 @@ export function AuthoringFlow({
   // The draft as last loaded or saved; null until a draft exists on the server.
   const [saved, setSaved] = useState<AuthoringContent | null>(null);
   const [selected, setSelected] = useState<AuthoringSection>('inputs');
+  // The step chosen in the Flow tab, by its kind and its place in its list, so it stays chosen while it is renamed.
+  const [flowStep, setFlowStep] = useState<{ kind: FlowNodeKind; index: number } | null>(null);
   const [justSaved, setJustSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -405,6 +412,14 @@ export function AuthoringFlow({
     rules: rules.rules.length,
     state: (rules.state?.length ?? 0) + (rules.clearAlarms?.length ?? 0),
   };
+  const graph = useMemo(() => flowGraph(rules, inputNames), [rules, inputNames]);
+  const decisionTitles = useMemo(
+    () => new Map((rules.decisions ?? []).flatMap((item) => (item.title ? [[item.id, item.title] as const] : []))),
+    [rules.decisions],
+  );
+  const flowNode = flowStep
+    ? (graph.nodes.find((node) => node.kind === flowStep.kind && node.index === flowStep.index) ?? null)
+    : null;
   const logicIssues = logicProblems(rules, inputNames);
   const inReview = submitted !== null;
   const locked = approved || inReview;
@@ -554,15 +569,33 @@ export function AuthoringFlow({
   function modeTabs(): { id: AuthoringMode; label: string }[] {
     return [
       { id: 'workflow', label: t('flow.modeWorkflow') },
+      { id: 'flow', label: t('flow.modeFlow') },
       { id: 'editor', label: t('flow.modeEditor') },
     ];
   }
 
   // Text the rules model cannot hold stays in the editor, so leaving would lose it; say why instead.
   function switchMode(next: AuthoringMode) {
-    setLeaveRefused(next === 'workflow' && editorProblem !== null);
-    if (next === 'workflow' && editorProblem !== null) return;
+    setLeaveRefused(next !== 'editor' && editorProblem !== null);
+    if (next !== 'editor' && editorProblem !== null) return;
     setMode(next);
+  }
+
+  // The step editor for a chart node. An input is named by its id, which it keeps while the list around it changes; the
+  // one decision of a module that makes one is not a step of its own, so it has no editor.
+  function stepOf(node: FlowNode): AuthoringStep | null {
+    switch (node.kind) {
+      case 'input':
+        return inputs[node.index] ? { kind: 'input', id: text(inputs[node.index].id) } : null;
+      case 'setting':
+        return { kind: 'parameter', index: node.index };
+      case 'check':
+        return { kind: 'audit', index: node.index };
+      case 'decision':
+        return node.name === '' ? null : { kind: 'decision', index: node.index };
+      default:
+        return { kind: node.kind, index: node.index };
+    }
   }
 
   function changeHint(inputId: string, next: GuidedSourceHintRequest | null) {
@@ -634,6 +667,7 @@ export function AuthoringFlow({
     );
   }
 
+  const flowEditing = flowNode ? stepOf(flowNode) : null;
   return (
     <div className="authoring-workbench">
       <header className="authoring-workbench-header">
@@ -794,12 +828,57 @@ export function AuthoringFlow({
         <Notice tone="error">{t('flow.editorStay', { problem: editorProblem })}</Notice>
       )}
       <div
-        className="authoring-workbench-body"
+        className={'authoring-workbench-body' + (mode === 'flow' ? ' authoring-workbench-body-flow' : '')}
         role="tabpanel"
         id="authoring-mode-panel"
         aria-labelledby={'authoring-mode-tab-' + mode}
       >
-        {mode === 'editor' ? (
+        {mode === 'flow' ? (
+          <div className="authoring-flow-pane">
+            <AuthoringFlowChart
+              graph={graph}
+              titles={decisionTitles}
+              selected={flowNode?.key ?? null}
+              onSelect={(node) => setFlowStep({ kind: node.kind, index: node.index })}
+            />
+            <HelpText>{t('flow.flowKeys')}</HelpText>
+            {flowNode && (
+              <section className="authoring-flow-selected" aria-label={flowNodeLabel(flowNode, decisionTitles)}>
+                <ul className="authoring-flow-links">
+                  {flowLinks(graph, flowNode.key, decisionTitles).map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+                {flowEditing ? (
+                  <AuthoringNamesProvider value={names}>
+                    <fieldset className="authoring-workbench-editor" disabled={locked}>
+                      <div className="authoring-flow-input">
+                        <AuthoringStepEditor
+                          step={flowEditing}
+                          rules={rules}
+                          inputNames={inputNames}
+                          commands={commands}
+                          inputs={{
+                            manifest,
+                            externalSources: provider?.externalSources ?? [],
+                            hints,
+                            onEdit: edit,
+                            onHint: changeHint,
+                          }}
+                          onChange={editRules}
+                        />
+                      </div>
+                    </fieldset>
+                  </AuthoringNamesProvider>
+                ) : (
+                  <Notice tone="info" announce={false}>
+                    {t('flow.flowOneDecision')}
+                  </Notice>
+                )}
+              </section>
+            )}
+          </div>
+        ) : mode === 'editor' ? (
           <div className="authoring-code-pane">
             <Suspense fallback={<PanelLoading label={t('flow.editorLoading')} />}>
               <RulesCodeEditor

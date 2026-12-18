@@ -1,10 +1,13 @@
 """Capture before/after real-browser evidence for module authoring.
 
 Opens the drafts list and the mock's sample draft (tools/design-preview/mock-server.mjs) and screenshots the
-Workflow tab at its inputs and rules parts and the Editor tab, at wide, laptop, tablet and phone widths. No provider,
+Workflow tab at its inputs and rules parts, the Flow tab with a rule chosen and the Editor tab, at wide, laptop, tablet
+and phone widths. No provider,
 server, database or authentication secret is used. The base revision may not serve the draft yet, so only the head
 revision is held to the checks: the Workflow outline must show, the page must never scroll sideways, and the test
 panel must sit to the right of the work area once the workbench is wider than 64em (sticky there) and below it otherwise.
+In the Flow tab the chart is wider than most work areas, so the panel sits below until the workbench is wider than 92em,
+and the chart scrolls sideways inside its own region rather than the page.
 """
 import json
 import os
@@ -27,10 +30,14 @@ STATES = [
     ("drafts", "#authoring", None),
     ("workflow-inputs", DRAFT, None),
     ("workflow-rules", DRAFT, ("outline", "Rules")),
+    ("flow", DRAFT, ("tab", "Flow")),
     ("editor", DRAFT, ("tab", "Editor")),
 ]
 # Mirrors the container query in src/web/src/views/authoringFlow.css that moves the test panel to the right.
 PANEL_BESIDE_EM = 64
+FLOW_PANEL_BESIDE_EM = 92
+# Each page opens in Workflow: the tab last chosen is remembered in the browser, and the states share one context.
+FORGET_MODE = "try { localStorage.removeItem('wsa.authoring.mode') } catch (error) { /* nothing remembered */ }"
 WIDTHS = [(1920, 1080), (1440, 900), (900, 820), (420, 850)]
 AUDIT = """() => ({
   documentWidth: document.documentElement.scrollWidth,
@@ -41,7 +48,7 @@ AUDIT = """() => ({
   // Where the shared test panel sits against the work area, and how wide the workbench's content box is in its em.
   panel: (() => {
     const panel = document.querySelector('.authoring-test-panel');
-    const work = document.querySelector('.authoring-workbench-main, .authoring-code-pane');
+    const work = document.querySelector('.authoring-workbench-main, .authoring-code-pane, .authoring-flow-pane');
     const bench = document.querySelector('.authoring-workbench');
     if (!panel || !work || !bench) return null;
     const p = panel.getBoundingClientRect();
@@ -54,6 +61,18 @@ AUDIT = """() => ({
       width: Math.round(p.width),
       workWidth: Math.round(w.width),
       workbenchEm: Math.round(inner / parseFloat(style.fontSize) * 10) / 10,
+    };
+  })(),
+  // The Flow chart's drawn width against its region's, and the step chosen in it.
+  chart: (() => {
+    const region = document.querySelector('.authoring-flow-chart');
+    const drawing = region?.querySelector('svg');
+    if (!region || !drawing) return null;
+    return {
+      drawn: Math.round(drawing.getBoundingClientRect().width),
+      region: Math.round(region.clientWidth),
+      scrolls: region.scrollWidth > region.clientWidth,
+      chosen: region.querySelector('[aria-selected="true"]')?.getAttribute('aria-label') ?? null,
     };
   })(),
   // The outermost elements that reach past the right edge, so a sideways scroll names its cause.
@@ -78,6 +97,7 @@ with sync_playwright() as p:
             context = browser.new_context(viewport={"width": width, "height": height},
                                           device_scale_factor=1, reduced_motion="reduce")
             context.add_cookies([{"name": "persona", "value": "Admin", "url": base}])
+            context.add_init_script(FORGET_MODE)
             for state, fragment, part in STATES:
                 page = context.new_page()
                 target = f"{base}/{fragment}"
@@ -90,6 +110,11 @@ with sync_playwright() as p:
                         outline.wait_for(timeout=15000)
                         if part and part[0] == "outline":
                             outline.locator("button", has_text=part[1]).first.click()
+                        elif part and part[1] == "Flow":
+                            page.get_by_role("tab", name="Flow").click()
+                            page.locator(".authoring-flow-chart").wait_for(timeout=15000)
+                            page.locator('.authoring-flow-node[data-kind="rule"]').first.click()
+                            page.locator(".authoring-flow-selected").wait_for(timeout=15000)
                         elif part:
                             page.get_by_role("tab", name=part[1]).click()
                             page.locator(".authoring-code-pane").wait_for(timeout=15000)
@@ -111,11 +136,14 @@ with sync_playwright() as p:
                         panel = audit["panel"]
                         if not panel:
                             raise AssertionError("the test panel or the work area is missing")
-                        beside = panel["workbenchEm"] > PANEL_BESIDE_EM
+                        flow = part is not None and part[1] == "Flow"
+                        beside = panel["workbenchEm"] > (FLOW_PANEL_BESIDE_EM if flow else PANEL_BESIDE_EM)
                         expected = ("right", "sticky") if beside else ("below", "static")
                         if (panel["placement"], panel["position"]) != expected:
                             raise AssertionError(f"test panel is {panel['placement']}/{panel['position']}, expected "
                                                  f"{expected[0]}/{expected[1]} at {panel['workbenchEm']}em")
+                        if flow and not (audit["chart"] and audit["chart"]["chosen"]):
+                            raise AssertionError(f"the Flow chart did not draw or choose a rule: {audit['chart']}")
                         print(f"after {width} {state}: test panel {panel['placement']} ({panel['width']}px beside "
                               f"{panel['workWidth']}px of work, workbench {panel['workbenchEm']}em)")
                 except Exception as exc:

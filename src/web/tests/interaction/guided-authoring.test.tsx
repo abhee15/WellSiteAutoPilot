@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ModuleAuthoringWorkspace, ModuleReview } from '../../src/views/GuidedAuthoringPage';
 import { GuidedLivePreview } from '../../src/views/GuidedLivePreview';
@@ -1260,6 +1260,48 @@ it('switches between Workflow and Editor on the same draft, and will not leave u
     act(() => editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: '{"rules": []}' } }));
     fireEvent.click(screen.getByRole('tab', { name: 'Workflow' }));
     expect(await screen.findByRole('navigation', { name: 'Module outline' })).toBeTruthy();
+  });
+  window.localStorage.clear();
+  vi.unstubAllGlobals();
+});
+
+it('draws the draft in the Flow tab and opens the chosen step’s editor below the chart', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+  vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listLogicModules).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listGuidedModuleDrafts).mockResolvedValue({ data: [] } as never);
+  vi.mocked(getGuidedModuleDraft).mockResolvedValue({
+    data: {
+      id: 'd60',
+      revision: 1,
+      manifestJson: JSON.stringify({ displayName: 'Charted', inputs: [] }),
+      rulesJson: serializeRules(updateRule(addRule(emptyRules, 'r1'), 0, { when: 'a > 1' })),
+    },
+  } as never);
+  await atHash('#authoring/draft:d60', async () => {
+    render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
+    const tabs = await screen.findAllByRole('tab', { name: /^(Workflow|Flow|Editor)$/ });
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Workflow', 'Flow', 'Editor']);
+    fireEvent.click(screen.getByRole('tab', { name: 'Flow' }));
+    expect(window.localStorage.getItem('wsa.authoring.mode')).toBe('flow');
+    expect(screen.getByRole('tabpanel').className).toContain('authoring-workbench-body-flow');
+    expect(screen.queryByRole('navigation', { name: 'Module outline' })).toBeNull();
+    fireEvent.click(screen.getByRole('option', { name: 'Rule r1' }));
+    const step = screen.getByRole('region', { name: 'r1' });
+    expect(within(step).getByText('Feeds Result')).toBeTruthy();
+    expect(within(step).getByText('Rule 1')).toBeTruthy();
+    fireEvent.click(screen.getByRole('option', { name: 'Decision Result' }));
+    expect(
+      within(screen.getByRole('region', { name: 'Result' })).getByText(/This module makes one decision/),
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Editor' }));
+    const text = await screen.findByLabelText('Rules text');
+    const editor = EditorView.findFromDOM(text.closest<HTMLElement>('.cm-editor')!)!;
+    act(() => editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: '{"rules": [' } }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Flow' }));
+    expect(await screen.findByText(/Stay in the editor until this is fixed/)).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Editor' }).getAttribute('aria-selected')).toBe('true');
   });
   window.localStorage.clear();
   vi.unstubAllGlobals();
