@@ -1,7 +1,7 @@
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { ActionButton } from '../components/ActionButton';
-import { AddByName, AlarmFields, ExpressionField } from './AuthoringLogic';
+import { AddNamedStep, AlarmFields, ExpressionField } from './AuthoringLogic';
 import { CardHead, NoteField } from './AuthoringCard';
 import { NameField, useAuthoringNames, useGuardedRemove } from './AuthoringNames';
 import { SelectField, TextField } from '../components/FormFields';
@@ -10,13 +10,10 @@ import { Section } from '../components/Section';
 import { t } from '../localization';
 import type { MessageKey } from '../localization';
 import {
-  addAudit,
   auditFormOf,
   nameKinds,
   nameUnits,
   namesBefore,
-  newNameProblem,
-  addState,
   removeAudit,
   removeState,
   renameProblem,
@@ -221,12 +218,7 @@ export function AuditsEditor({
           ))}
         </ul>
       )}
-      <AddByName
-        label={t('flow.parameterName')}
-        action={t('flow.addAudit')}
-        problem={(name) => newNameProblem(rules, 'audit', inputNames, name)}
-        onAdd={(name) => onChange(addAudit(rules, name))}
-      />
+      <AddNamedStep kind="audit" rules={rules} inputNames={inputNames} onChange={onChange} />
     </Section>
   );
 }
@@ -317,12 +309,7 @@ export function RunStateEditor({
           ))}
         </ul>
       )}
-      <AddByName
-        label={t('flow.parameterName')}
-        action={t('flow.addState')}
-        problem={(name) => newNameProblem(rules, 'state', inputNames, name)}
-        onAdd={(name) => onChange(addState(rules, name))}
-      />
+      <AddNamedStep kind="state" rules={rules} inputNames={inputNames} onChange={onChange} />
       <ListField
         label={t('flow.clearAlarms')}
         helper={t('execution.alarmIntentsNotSent')}

@@ -1306,3 +1306,49 @@ it('draws the draft in the Flow tab and opens the chosen step’s editor below t
   window.localStorage.clear();
   vi.unstubAllGlobals();
 });
+
+it('adds steps from the Flow tab and chooses each new step in the chart', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+  vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listLogicModules).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listGuidedModuleDrafts).mockResolvedValue({ data: [] } as never);
+  vi.mocked(getGuidedModuleDraft).mockResolvedValue({
+    data: {
+      id: 'd61',
+      revision: 1,
+      manifestJson: JSON.stringify({ displayName: 'Growing', inputs: [] }),
+      rulesJson: serializeRules(updateRule(addRule(emptyRules, 'r1'), 0, { when: 'a > 1' })),
+    },
+  } as never);
+  await atHash('#authoring/draft:d61', async () => {
+    render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Flow' }));
+    const add = within(screen.getByRole('group', { name: 'Add a step' }));
+    const kind = add.getByLabelText('Kind of step');
+
+    fireEvent.change(kind, { target: { value: 'calculation' } });
+    fireEvent.change(add.getByLabelText('Name'), { target: { value: 'meanFill' } });
+    fireEvent.click(add.getByRole('button', { name: 'Add calculation' }));
+    expect(screen.getByRole('option', { name: 'Derived meanFill' }).getAttribute('aria-selected')).toBe('true');
+    expect(
+      within(screen.getByRole('region', { name: 'meanFill' })).getByText('Not linked to any other step yet'),
+    ).toBeTruthy();
+
+    // The first decision names the one the module already makes, so the existing rule goes with it.
+    fireEvent.change(kind, { target: { value: 'decision' } });
+    fireEvent.change(add.getByLabelText('Decision name'), { target: { value: 'pump' } });
+    fireEvent.click(add.getByRole('button', { name: 'Add decision' }));
+    expect(screen.getByRole('option', { name: 'Decision pump' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.change(add.getByLabelText('Decision name'), { target: { value: 'choke' } });
+    fireEvent.click(add.getByRole('button', { name: 'Add decision' }));
+
+    fireEvent.change(kind, { target: { value: 'rule' } });
+    expect(add.getByLabelText<HTMLSelectElement>('Decision').value).toBe('choke');
+    fireEvent.change(add.getByLabelText('Name'), { target: { value: 'r2' } });
+    fireEvent.click(add.getByRole('button', { name: 'Add rule' }));
+    expect(screen.getByRole('option', { name: 'Rule r2' }).getAttribute('aria-selected')).toBe('true');
+    expect(within(screen.getByRole('region', { name: 'r2' })).getByText('Feeds choke')).toBeTruthy();
+  });
+  window.localStorage.clear();
+  vi.unstubAllGlobals();
+});
