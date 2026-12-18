@@ -12,6 +12,18 @@ interface ScenarioEvidence {
   outcomeCode: string;
   ruleId: string | null;
   proposal: { setpoint: string; suggestedValue: number; unit: string | null; limited: boolean } | null;
+  expectedCalculations?: Record<string, number> | null;
+  expectedReasonCode?: string | null;
+  expectedAlarms?: Record<string, string> | null;
+}
+
+/** What else a scenario held true beyond its outcome; submission refuses one whose checks fail, so these all passed. */
+function checksText(item: ScenarioEvidence) {
+  return [
+    ...Object.entries(item.expectedCalculations ?? {}).map(([name, value]) => name + ' = ' + value),
+    ...(item.expectedReasonCode ? [t('review.checkedReason', { code: item.expectedReasonCode })] : []),
+    ...Object.entries(item.expectedAlarms ?? {}).map(([id, action]) => id + ' ' + action),
+  ].join(', ');
 }
 
 function evidenceOf(json: string | null | undefined): ScenarioEvidence[] {
@@ -37,6 +49,7 @@ export function RulesReview({
   const rules = parseRules(rulesJson) ?? emptyRules;
   const scenarios = evidenceOf(evidenceJson);
   const inputNames = [...new Set(scenarios.flatMap((item) => Object.keys(item.values)))];
+  const anyChecks = scenarios.some((item) => checksText(item) !== '');
   const inputs = manifestJson ? inputsOf(manifestJson) : [];
   const commands = [
     ...new Set(
@@ -284,6 +297,7 @@ export function RulesReview({
               ))}
               <th scope="col">{t('review.outcome')}</th>
               <th scope="col">{t('review.suggestion')}</th>
+              {anyChecks && <th scope="col">{t('review.alsoChecked')}</th>}
             </tr>
           </thead>
           <tbody>
@@ -303,6 +317,7 @@ export function RulesReview({
                       (item.proposal.limited ? ' (' + t('flow.testLimited') + ')' : '')
                     : '—'}
                 </td>
+                {anyChecks && <td>{checksText(item) || '—'}</td>}
               </tr>
             ))}
           </tbody>

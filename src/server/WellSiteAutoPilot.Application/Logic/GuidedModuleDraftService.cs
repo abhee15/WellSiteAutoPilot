@@ -132,6 +132,24 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
         return await drafts.SubmitOwnedAsync(draft, submission, subject, actor, cancellationToken);
     }
 
+    /// <summary>
+    /// Runs every scenario the author has, saved or not, against the saved rules, and reports each one passed or failed,
+    /// the way submission checks them. Nothing is read from a well and nothing is saved.
+    /// </summary>
+    public async Task<IReadOnlyList<Rules.RulesCaseCheck>> CheckRulesCasesAsync(Guid id, int expectedRevision,
+        IReadOnlyList<Rules.RulesCase> cases, AccessSubject subject, CancellationToken cancellationToken = default)
+    {
+        var draft = await GetAsync(id, subject, cancellationToken);
+        try
+        {
+            return draft.CheckRulesCases(expectedRevision, cases);
+        }
+        catch (Rules.RuleExpressionException ex)
+        {
+            throw new WellSiteAutoPilotException(ex.Code, FailureKind.Validation, ex.Message);
+        }
+    }
+
     private static Task ValidateContentAsync(GuidedModuleDraftContent content, GuidedProviderOption provider,
         CancellationToken cancellationToken)
     {

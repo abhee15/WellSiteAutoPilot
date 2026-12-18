@@ -1465,27 +1465,26 @@ v1.MapPost("/guided-module-drafts/{id:guid}/rules-submit",
     async (Guid id, SubmitGuidedRulesRequest request, GuidedModuleDraftService drafts, RequestAccessContext access,
         HttpContext context, CancellationToken cancellationToken) =>
     {
-        if (request.Cases is null || request.Cases.Count > 50 || request.Cases.Any(item => item is null || item.Values is null))
-            throw new WellSiteAutoPilotException("GUIDED_RULES_CASES_INVALID", FailureKind.Validation,
-                "Provide between one and fifty scenarios.");
-        var cases = request.Cases.Select(item =>
-        {
-            if (item.Values.Select(value => value.Name).Distinct(StringComparer.Ordinal).Count() != item.Values.Count ||
-                item.Settings?.Select(value => value.Name).Distinct(StringComparer.Ordinal).Count() != item.Settings?.Count)
-                throw new WellSiteAutoPilotException("GUIDED_RULES_CASES_INVALID", FailureKind.Validation,
-                    "Give each value once in a scenario.");
-            return new WellSiteAutoPilot.Application.Logic.Rules.RulesCase(item.Name ?? string.Empty,
-                item.Values.ToDictionary(value => value.Name, value => value.Value, StringComparer.Ordinal),
-                (item.Settings ?? []).ToDictionary(value => value.Name, value => value.Value, StringComparer.Ordinal),
-                item.ExpectedOutcome, TextMap(item.TextValues), TextMap(item.TextSettings), item.PreviousState, item.ExpectedGroupStatus,
-                item.ExpectedGroup, item.ExpectedState);
-        }).ToArray();
+        var cases = ToRulesCases(request.Cases);
         var receipt = await drafts.SubmitRulesAsync(id, request.ExpectedRevision, cases,
             access.Subject, access.CreateActor(context), cancellationToken);
         return new GuidedModuleSubmissionResponse(receipt.DraftId, receipt.Revision, receipt.PackageSha256, receipt.SubmittedAtUtc);
     })
     .WithName("SubmitGuidedModuleRules").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
     .Produces<GuidedModuleSubmissionResponse>();
+
+v1.MapPost("/guided-module-drafts/{id:guid}/rules-cases-check",
+    async (Guid id, CheckGuidedRulesCasesRequest request, GuidedModuleDraftService drafts, RequestAccessContext access,
+        CancellationToken cancellationToken) =>
+    {
+        var checks = await drafts.CheckRulesCasesAsync(id, request.ExpectedRevision, ToRulesCases(request.Cases),
+            access.Subject, cancellationToken);
+        return new GuidedRulesCasesCheckResponse(request.ExpectedRevision, checks.Select(check =>
+            new GuidedRulesCaseCheckResponse(check.Case.Name.Trim(), check.Passed, check.FailureCode, check.Failure,
+                check.Run is null ? null : ToRulesPreview(request.ExpectedRevision, check.Run))).ToArray());
+    })
+    .WithName("CheckGuidedModuleRulesCases").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
+    .Produces<GuidedRulesCasesCheckResponse>();
 
 v1.MapPost("/guided-module-drafts/{id:guid}/rules-preview",
     async (Guid id, PreviewGuidedRulesRequest request, GuidedModuleDraftService drafts, RequestAccessContext access,
@@ -2308,7 +2307,33 @@ static GuidedRulesPreviewResponse ToRulesPreview(int revision, WellSiteAutoPilot
             : null,
         result.Calculations.Select(item => new GuidedRuleValue(item.Key, item.Value)).ToArray(),
         result.Trace.Select(step => new GuidedRulesTraceResponse(step.Kind, step.Id, step.Detail)).ToArray(),
-        result.Reason, result.ReasonCode, result.State);
+        result.Reason, result.ReasonCode, result.State,
+        (result.AlarmIntents ?? []).Count == 0 ? null
+            : result.AlarmIntents!.Select(alarm => new GuidedRulesAlarmResponse(alarm.Id, alarm.Action)).ToArray());
+
+/// <summary>The scenarios of a submit or a check, as the rules engine reads them; each value given once.</summary>
+static WellSiteAutoPilot.Application.Logic.Rules.RulesCase[] ToRulesCases(IReadOnlyList<GuidedRulesCaseRequest>? requested)
+{
+    if (requested is null || requested.Count > WellSiteAutoPilot.Application.Logic.Rules.GuidedRulesCases.Maximum ||
+        requested.Any(item => item is null || item.Values is null))
+        throw new WellSiteAutoPilotException("GUIDED_RULES_CASES_INVALID", FailureKind.Validation,
+            "Provide between one and fifty scenarios.");
+    return requested.Select(item =>
+    {
+        if (item.Values.Select(value => value.Name).Distinct(StringComparer.Ordinal).Count() != item.Values.Count ||
+            item.Settings?.Select(value => value.Name).Distinct(StringComparer.Ordinal).Count() != item.Settings?.Count)
+            throw new WellSiteAutoPilotException("GUIDED_RULES_CASES_INVALID", FailureKind.Validation,
+                "Give each value once in a scenario.");
+        if (item.ExpectedCalculations?.Count > 64 || item.ExpectedAlarms?.Count > 64)
+            throw new WellSiteAutoPilotException("GUIDED_RULES_CASES_INVALID", FailureKind.Validation,
+                "A scenario can check up to 64 calculated values and 64 alarms.");
+        return new WellSiteAutoPilot.Application.Logic.Rules.RulesCase(item.Name ?? string.Empty,
+            item.Values.ToDictionary(value => value.Name, value => value.Value, StringComparer.Ordinal),
+            (item.Settings ?? []).ToDictionary(value => value.Name, value => value.Value, StringComparer.Ordinal),
+            item.ExpectedOutcome, TextMap(item.TextValues), TextMap(item.TextSettings), item.PreviousState, item.ExpectedGroupStatus,
+            item.ExpectedGroup, item.ExpectedState, item.ExpectedCalculations, item.ExpectedReasonCode, item.ExpectedAlarms);
+    }).ToArray();
+}
 
 static GuidedRulesDiagnosticsResponse ToRulesDiagnostics(WellSiteAutoPilot.Application.Logic.Rules.RulesDiagnosticsResult result) =>
     new(result.Diagnostics.Select(item => new GuidedRulesDiagnosticResponse(item.Code, item.Severity, item.Message, item.Path, item.Start, item.End)).ToArray(),
