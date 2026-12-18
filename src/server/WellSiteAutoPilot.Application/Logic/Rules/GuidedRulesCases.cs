@@ -11,7 +11,10 @@ namespace WellSiteAutoPilot.Application.Logic.Rules;
 /// assert the action group (ExpectedGroupStatus is proposed, held or NONE; ExpectedGroup the changed setpoints and their values)
 /// and the state the run leaves (ExpectedState, by name). It may also assert calculated values (ExpectedCalculations, by
 /// calculation id), the reason code (ExpectedReasonCode, NONE for none) and the alarms the run asks for (ExpectedAlarms, by
-/// alarm id: set, clear, or none for no intent at all). An expectation left out is not checked.
+/// alarm id: set, clear, or none for no intent at all). In a module that makes several decisions, ExpectedDecisions says what
+/// each decision should do (by decision id); there the expected outcome is the run's own (DECISIONS_EVALUATED, or the audit
+/// or history code that stopped it), ExpectedGroup is every setpoint the decisions change together, and the group status is
+/// asserted per decision. An expectation left out is not checked.
 /// </summary>
 public sealed record RulesCase(
     string Name,
@@ -26,11 +29,26 @@ public sealed record RulesCase(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? ExpectedState = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, decimal>? ExpectedCalculations = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ExpectedReasonCode = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? ExpectedAlarms = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? ExpectedAlarms = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, RulesDecisionExpectation>? ExpectedDecisions = null);
+
+/// <summary>
+/// What a scenario expects of one decision of a module that makes several: its outcome (NONE when none of its rules
+/// decided), its reason code (NONE for none) and its action group status (proposed, held or NONE). A part left out is not checked.
+/// </summary>
+public sealed record RulesDecisionExpectation(
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Outcome = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReasonCode = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? GroupStatus = null);
+
+/// <summary>What one decision did in a scenario's run, kept as review evidence.</summary>
+public sealed record RulesCaseDecision(string DecisionId, string OutcomeCode, string? RuleId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReasonCode = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? GroupStatus = null);
 
 /// <summary>
 /// What one scenario did when it ran, kept as review evidence: its expectations beside the outcome, reason code, calculated
-/// values and alarm intents the run produced.
+/// values, alarm intents and, in a module that makes several decisions, what each decision did.
 /// </summary>
 public sealed record RulesCaseEvidence(
     string Name,
@@ -51,7 +69,9 @@ public sealed record RulesCaseEvidence(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ExpectedReasonCode = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? ExpectedAlarms = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReasonCode = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<RulesCaseAlarm>? Alarms = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<RulesCaseAlarm>? Alarms = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, RulesDecisionExpectation>? ExpectedDecisions = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<RulesCaseDecision>? Decisions = null);
 
 /// <summary>An alarm intent a scenario's run produced: the alarm id and set or clear.</summary>
 public sealed record RulesCaseAlarm(string Id, string Action);
@@ -175,8 +195,8 @@ public static class GuidedRulesCases
         var actual = run.OutcomeCode == RulesDefinition.NoMatchOutcome ? NoOutcome : run.OutcomeCode;
         if (!string.IsNullOrWhiteSpace(expected) && !string.Equals(expected, actual, StringComparison.Ordinal))
             return new(item, run, ExpectationFailed, "Scenario '" + name + "' expected " + expected + " but produced " + actual + ".");
-        var mismatch = GroupMismatch(item, run) ?? StateMismatch(item, run) ?? ReasonCodeMismatch(item, run) ??
-            CalculationMismatch(item, run) ?? AlarmMismatch(item, run);
+        var mismatch = DecisionMismatch(item, run) ?? GroupMismatch(item, run) ?? StateMismatch(item, run) ??
+            ReasonCodeMismatch(item, run) ?? CalculationMismatch(item, run) ?? AlarmMismatch(item, run);
         return mismatch is null ? new(item, run, null, null) : new(item, run, ExpectationFailed, "Scenario '" + name + "' " + mismatch);
     }
 
@@ -185,18 +205,23 @@ public static class GuidedRulesCases
             run.OutcomeCode, run.RuleId, run.Proposal, run.Calculations, item.TextValues, item.TextSettings,
             item.PreviousState, item.ExpectedGroupStatus, item.ExpectedGroup, item.ExpectedState,
             item.ExpectedCalculations, item.ExpectedReasonCode, item.ExpectedAlarms, run.ReasonCode,
-            (run.AlarmIntents ?? []).Count == 0 ? null : run.AlarmIntents!.Select(alarm => new RulesCaseAlarm(alarm.Id, alarm.Action)).ToArray());
+            (run.AlarmIntents ?? []).Count == 0 ? null : run.AlarmIntents!.Select(alarm => new RulesCaseAlarm(alarm.Id, alarm.Action)).ToArray(),
+            item.ExpectedDecisions,
+            run.Decisions?.Select(decision => new RulesCaseDecision(decision.DecisionId, decision.OutcomeCode, decision.RuleId,
+                decision.ReasonCode, decision.Group?.Status)).ToArray());
 
     /// <summary>
     /// An expectation that can never be checked is the author's mistake, not a failing run: a calculation, or an alarm, the
-    /// module does not have, an alarm action other than set, clear or none, or a reason code that is not a code.
+    /// module does not have, an alarm action other than set, clear or none, or a reason code that is not a code. In a module
+    /// that makes several decisions, a decision it does not have, or one group status for the whole run, is the same mistake.
     /// </summary>
     private static string? ExpectationProblem(RulesDefinition definition, RulesCase item)
     {
+        if (DecisionExpectationProblem(definition, item) is { } decisionProblem) return decisionProblem;
         var calculations = definition.Calculations.Select(calculation => calculation.Id).ToHashSet(StringComparer.Ordinal);
         if (item.ExpectedCalculations?.Keys.FirstOrDefault(id => !calculations.Contains(id)) is { } unknownCalculation)
             return "'" + unknownCalculation + "' is not a calculation of this module.";
-        if (item.ExpectedReasonCode is { } code && (code.Length is 0 or > MaximumReasonCodeLength || code.Trim() != code))
+        if (item.ExpectedReasonCode is { } code && !IsCode(code))
             return "the expected reason code must be a code of up to " + MaximumReasonCodeLength + " characters, or NONE.";
         if (item.ExpectedAlarms is not { } alarms) return null;
         var known = AlarmIds(definition);
@@ -206,6 +231,32 @@ public static class GuidedRulesCases
             ? "expect alarm '" + badAlarm + "' to be set, clear or none."
             : null;
     }
+
+    private static string? DecisionExpectationProblem(RulesDefinition definition, RulesCase item)
+    {
+        if (!definition.HasDecisions)
+            return item.ExpectedDecisions is null ? null : "this module makes one decision; expect its outcome instead.";
+        if (item.ExpectedGroupStatus is not null)
+            return "this module makes several decisions; expect the group status of each decision instead.";
+        if (item.ExpectedDecisions is not { } expected) return null;
+        var decisions = definition.Decisions!.Select(decision => decision.Id).ToHashSet(StringComparer.Ordinal);
+        if (expected.Keys.FirstOrDefault(id => !decisions.Contains(id)) is { } unknown)
+            return "'" + unknown + "' is not a decision of this module.";
+        foreach (var (id, wanted) in expected)
+        {
+            if (wanted is null) return "say what decision '" + id + "' should do.";
+            if (wanted.Outcome is { } outcome && !IsCode(outcome))
+                return "the expected outcome of decision '" + id + "' must be a code of up to " + MaximumReasonCodeLength + " characters, or NONE.";
+            if (wanted.ReasonCode is { } code && !IsCode(code))
+                return "the expected reason code of decision '" + id + "' must be a code of up to " + MaximumReasonCodeLength + " characters, or NONE.";
+            if (wanted.GroupStatus is { } status && status is not (RulesGroupResult.ProposedStatus or RulesGroupResult.HeldStatus or NoOutcome))
+                return "expect the group of decision '" + id + "' to be proposed, held or NONE.";
+        }
+
+        return null;
+    }
+
+    private static bool IsCode(string code) => code.Length is > 0 and <= MaximumReasonCodeLength && code.Trim() == code;
 
     /// <summary>Every alarm id the module can ask for: from its rules, its audits and the alarms every run clears.</summary>
     public static IReadOnlySet<string> AlarmIds(RulesDefinition definition)
@@ -245,12 +296,38 @@ public static class GuidedRulesCases
         if (item.ExpectedGroupStatus is { } wanted && !string.Equals(wanted, status, StringComparison.Ordinal))
             return "expected group " + wanted + " but produced " + status + ".";
         if (item.ExpectedGroup is not { } group) return null;
-        var changed = run.Group is { Status: RulesGroupResult.ProposedStatus } proposed
-            ? proposed.Members.Where(member => member.Changed).ToDictionary(member => member.Setpoint, member => member.SuggestedValue)
-            : [];
+        // Decisions own different setpoints, so the groups they propose together change each setpoint at most once.
+        var changed = (run.Decisions is { } decisions ? decisions.Select(decision => decision.Group) : [run.Group])
+            .OfType<RulesGroupResult>().Where(proposed => proposed.Status == RulesGroupResult.ProposedStatus)
+            .SelectMany(proposed => proposed.Members.Where(member => member.Changed))
+            .ToDictionary(member => member.Setpoint, member => member.SuggestedValue);
         return changed.Count == group.Count && group.All(pair => changed.TryGetValue(pair.Key, out var value) && value == pair.Value)
             ? null
             : "expected the group to change " + Describe(group) + " but it changed " + Describe(changed) + ".";
+    }
+
+    /// <summary>
+    /// Each expected decision must have been made (an audit hold or an empty history window stops the run before any is),
+    /// then its outcome, reason code and group status must be the ones expected.
+    /// </summary>
+    private static string? DecisionMismatch(RulesCase item, RulesRunResult run)
+    {
+        foreach (var (id, wanted) in item.ExpectedDecisions ?? new Dictionary<string, RulesDecisionExpectation>())
+        {
+            if (run.Decisions?.FirstOrDefault(decision => decision.DecisionId == id) is not { } decided)
+                return "expected decision " + id + " to be made but the run stopped with " + run.OutcomeCode + ".";
+            var outcome = decided.OutcomeCode == RulesDefinition.NoMatchOutcome ? NoOutcome : decided.OutcomeCode;
+            if (wanted.Outcome is { } expected && expected != outcome)
+                return "expected decision " + id + " to produce " + expected + " but it produced " + outcome + ".";
+            var reason = decided.ReasonCode ?? NoOutcome;
+            if (wanted.ReasonCode is { } code && code != reason)
+                return "expected decision " + id + " to give reason code " + code + " but it gave " + reason + ".";
+            var status = decided.Group?.Status ?? NoOutcome;
+            if (wanted.GroupStatus is { } group && group != status)
+                return "expected the group of decision " + id + " to be " + group + " but it was " + status + ".";
+        }
+
+        return null;
     }
 
     private static string? StateMismatch(RulesCase item, RulesRunResult run)

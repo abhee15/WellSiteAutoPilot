@@ -1,6 +1,7 @@
 {
   "$comment": "Generated from the C# rules records and engine by RulesContract. Do not edit; run: dotnet run --project tools/WellSiteAutoPilot.Cli -- rules contract write, then npm run generate-rules-contract in src/web.",
   "entryPoint": "wsa.declarative.rules.v1",
+  "decisionsEntryPoint": "wsa.declarative.rules.v2",
   "keywords": [
     "true",
     "false",
@@ -199,7 +200,8 @@
     "alarmId": "^[A-Za-z0-9_-]{1,64}$"
   },
   "reservedOutcomeCodes": [
-    "NO_RULE_MATCHED"
+    "NO_RULE_MATCHED",
+    "DECISIONS_EVALUATED"
   ],
   "kinds": {
     "parameter": [
@@ -229,7 +231,10 @@
   },
   "limits": {
     "maximumDefinitionBytes": 32768,
+    "maximumDecisionsDefinitionBytes": 65536,
     "maximumItems": 32,
+    "maximumDecisions": 8,
+    "maximumDecisionRules": 256,
     "maximumIdentifierLength": 64,
     "maximumCodeLength": 128,
     "maximumAlarmIdLength": 64,

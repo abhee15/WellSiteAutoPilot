@@ -34,7 +34,7 @@ def execute(context: dict) -> dict:
         return {"outcomeCode": code, "engineeringResults": values or [],
                 "recommendations": [], "controlIntents": [], "stateUpdates": {},
                 "failureCode": None if code == SUCCESS else code,
-                "alarmIntents": None, "actionGroups": None}
+                "alarmIntents": None, "actionGroups": None, "decisions": None}
 
     try:
         if context["moduleIdentity"] != {"moduleId": MODULE_ID, "version": VERSION}:

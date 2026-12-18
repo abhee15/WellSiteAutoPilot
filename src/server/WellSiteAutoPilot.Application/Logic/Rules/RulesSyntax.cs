@@ -29,7 +29,7 @@ public static class RulesSyntax
     public static IReadOnlyList<string> Keywords { get; } = ["true", "false", "and", "or", "not"];
 
     /// <summary>Outcome codes the engine gives itself, which a rule may not use.</summary>
-    public static IReadOnlyList<string> ReservedOutcomeCodes { get; } = [RulesDefinition.NoMatchOutcome];
+    public static IReadOnlyList<string> ReservedOutcomeCodes { get; } = [RulesDefinition.NoMatchOutcome, RulesDefinition.DecisionsOutcome];
 
     public static IReadOnlyList<string> ParameterKinds { get; } =
         [RulesParameter.NumberKind, RulesParameter.BoolKind, RulesParameter.EnumKind];

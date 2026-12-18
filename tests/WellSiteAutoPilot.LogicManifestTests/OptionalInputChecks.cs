@@ -25,7 +25,9 @@ internal static class OptionalInputChecks
 
         var rules = Manifest("wsa.declarative.rules.v1");
         if (!OptionalInputs.HonouredBy(rules)) throw new InvalidOperationException("A rules module must honour optional inputs.");
-        foreach (var entryPoint in new[] { "wsa.declarative.threshold.v1", "wsa.declarative.difference.v1", "main:run", "WSA.DECLARATIVE.RULES.V1" })
+        if (!OptionalInputs.HonouredBy(Manifest("wsa.declarative.rules.v2")))
+            throw new InvalidOperationException("A rules module that makes several decisions must honour optional inputs.");
+        foreach (var entryPoint in new[] { "wsa.declarative.threshold.v1", "wsa.declarative.difference.v1", "main:run", "WSA.DECLARATIVE.RULES.V1", "wsa.declarative.rules.v3" })
             if (OptionalInputs.HonouredBy(Manifest(entryPoint)))
                 throw new InvalidOperationException($"Entry point '{entryPoint}' needs every input, so it must not honour optional.");
 

@@ -35,7 +35,7 @@ public static class RulesContract
     [
         typeof(RulesParameter), typeof(RulesCalculation), typeof(RulesRecommendation), typeof(RulesRule),
         typeof(RulesInvariant), typeof(RulesActionGroup), typeof(RulesAlarm), typeof(RulesStateItem),
-        typeof(RulesAuditFailure), typeof(RulesAudit)
+        typeof(RulesAuditFailure), typeof(RulesAudit), typeof(RulesDecision)
     ];
 
     private static readonly JsonSerializerOptions Output = new()
@@ -74,8 +74,10 @@ public static class RulesContract
             ["$comment"] = Generated,
             ["title"] = "Rules definition",
             ["description"] = "The settings, calculations, rules, audits and run state of a rules logic module (entry point " +
-                              RulesDefinition.EntryPoint + "). The engine checks expressions, names and references beyond what this schema can say.",
-            ["x-maximumBytes"] = RulesDefinition.MaximumDefinitionBytes
+                              RulesDefinition.EntryPoint + ", or " + RulesDefinition.DecisionsEntryPoint +
+                              " when it declares decisions). The engine checks expressions, names and references beyond what this schema can say.",
+            ["x-maximumBytes"] = RulesDefinition.MaximumDefinitionBytes,
+            ["x-maximumDecisionsBytes"] = RulesDefinition.MaximumDecisionsDefinitionBytes
         };
         foreach (var (key, value) in root) schema[key] = value?.DeepClone();
         schema["$defs"] = new JsonObject(defs.Select(item => KeyValuePair.Create(item.Key, (JsonNode?)item.Value)));
@@ -86,6 +88,7 @@ public static class RulesContract
     {
         ["$comment"] = Generated,
         ["entryPoint"] = RulesDefinition.EntryPoint,
+        ["decisionsEntryPoint"] = RulesDefinition.DecisionsEntryPoint,
         ["keywords"] = Strings(RulesSyntax.Keywords),
         ["functions"] = new JsonArray(RuleEvaluator.Functions.Select(function => (JsonNode)new JsonObject
         {
@@ -120,7 +123,10 @@ public static class RulesContract
         ["limits"] = new JsonObject
         {
             ["maximumDefinitionBytes"] = RulesDefinition.MaximumDefinitionBytes,
+            ["maximumDecisionsDefinitionBytes"] = RulesDefinition.MaximumDecisionsDefinitionBytes,
             ["maximumItems"] = RulesDefinition.MaximumItems,
+            ["maximumDecisions"] = RulesDefinition.MaximumDecisions,
+            ["maximumDecisionRules"] = RulesDefinition.MaximumDecisionRules,
             ["maximumIdentifierLength"] = RulesSyntax.MaximumIdentifierLength,
             ["maximumCodeLength"] = RulesSyntax.MaximumCodeLength,
             ["maximumAlarmIdLength"] = RulesSyntax.MaximumAlarmIdLength,
@@ -169,8 +175,16 @@ public static class RulesContract
     {
         switch (owner.Name, name)
         {
-            case (nameof(RulesDefinition), "parameters" or "calculations" or "rules" or "audits" or "state"):
+            case (nameof(RulesDefinition), "parameters" or "calculations" or "audits" or "state"):
                 node["maxItems"] = RulesDefinition.MaximumItems;
+                break;
+            // A module with decisions may have up to 32 rules in each; the engine checks the count per decision.
+            case (nameof(RulesDefinition), "rules"):
+                node["maxItems"] = RulesDefinition.MaximumDecisionRules;
+                break;
+            case (nameof(RulesDefinition), "decisions"):
+                node["minItems"] = 1;
+                node["maxItems"] = RulesDefinition.MaximumDecisions;
                 break;
             case (nameof(RulesDefinition), "constraints"):
                 node["maxItems"] = RulesDefinition.MaximumItems;
@@ -185,6 +199,8 @@ public static class RulesContract
                 OneOf(node, RulesSyntax.AuditModes);
                 break;
             case (nameof(RulesParameter) or nameof(RulesCalculation) or nameof(RulesRule) or nameof(RulesInvariant) or nameof(RulesAudit), "id"):
+            case (nameof(RulesDecision), "id"):
+            case (nameof(RulesRule), "decision"):
             case (nameof(RulesStateItem), "name"):
                 node["pattern"] = RulesSyntax.IdentifierPattern;
                 break;
@@ -214,7 +230,7 @@ public static class RulesContract
                 node["pattern"] = RulesSyntax.CodePattern;
                 node["not"] = new JsonObject { ["enum"] = Strings(RulesSyntax.ReservedOutcomeCodes) };
                 break;
-            case (nameof(RulesRule), "title"):
+            case (nameof(RulesRule) or nameof(RulesDecision), "title"):
                 node["maxLength"] = RulesSyntax.MaximumTitleLength;
                 break;
             case (nameof(RulesRule), "oncePer"):

@@ -2312,15 +2312,19 @@ static IReadOnlyDictionary<string, string>? TextMap(IReadOnlyList<GuidedRuleText
 
 static GuidedRulesPreviewResponse ToRulesPreview(int revision, WellSiteAutoPilot.Application.Logic.Rules.RulesRunResult result) =>
     new(revision, result.OutcomeCode, result.RuleId, result.Title,
-        result.Proposal is { } proposal
-            ? new GuidedRulesProposalResponse(proposal.Setpoint, proposal.RequestedValue, proposal.SuggestedValue,
-                proposal.Unit, proposal.Limited, proposal.Reason, proposal.ReasonCode)
-            : null,
+        ToRulesProposal(result.Proposal),
         result.Calculations.Select(item => new GuidedRuleValue(item.Key, item.Value)).ToArray(),
         result.Trace.Select(step => new GuidedRulesTraceResponse(step.Kind, step.Id, step.Detail)).ToArray(),
         result.Reason, result.ReasonCode, result.State,
         (result.AlarmIntents ?? []).Count == 0 ? null
-            : result.AlarmIntents!.Select(alarm => new GuidedRulesAlarmResponse(alarm.Id, alarm.Action)).ToArray());
+            : result.AlarmIntents!.Select(alarm => new GuidedRulesAlarmResponse(alarm.Id, alarm.Action)).ToArray(),
+        result.Decisions?.Select(decision => new GuidedRulesDecisionResponse(decision.DecisionId, decision.OutcomeCode,
+            decision.RuleId, decision.Title, ToRulesProposal(decision.Proposal), decision.Reason, decision.ReasonCode,
+            decision.Group?.Status)).ToArray());
+
+static GuidedRulesProposalResponse? ToRulesProposal(WellSiteAutoPilot.Application.Logic.Rules.RulesProposal? proposal) =>
+    proposal is null ? null : new(proposal.Setpoint, proposal.RequestedValue, proposal.SuggestedValue,
+        proposal.Unit, proposal.Limited, proposal.Reason, proposal.ReasonCode);
 
 /// <summary>The scenarios of a submit or a check, as the rules engine reads them; each value given once.</summary>
 static WellSiteAutoPilot.Application.Logic.Rules.RulesCase[] ToRulesCases(IReadOnlyList<GuidedRulesCaseRequest>? requested)
@@ -2335,14 +2339,18 @@ static WellSiteAutoPilot.Application.Logic.Rules.RulesCase[] ToRulesCases(IReadO
             item.Settings?.Select(value => value.Name).Distinct(StringComparer.Ordinal).Count() != item.Settings?.Count)
             throw new WellSiteAutoPilotException("GUIDED_RULES_CASES_INVALID", FailureKind.Validation,
                 "Give each value once in a scenario.");
-        if (item.ExpectedCalculations?.Count > 64 || item.ExpectedAlarms?.Count > 64)
+        if (item.ExpectedCalculations?.Count > 64 || item.ExpectedAlarms?.Count > 64 ||
+            item.ExpectedDecisions?.Count > WellSiteAutoPilot.Application.Logic.Rules.RulesDefinition.MaximumDecisions)
             throw new WellSiteAutoPilotException("GUIDED_RULES_CASES_INVALID", FailureKind.Validation,
-                "A scenario can check up to 64 calculated values and 64 alarms.");
+                "A scenario can check up to 64 calculated values, 64 alarms and 8 decisions.");
         return new WellSiteAutoPilot.Application.Logic.Rules.RulesCase(item.Name ?? string.Empty,
             item.Values.ToDictionary(value => value.Name, value => value.Value, StringComparer.Ordinal),
             (item.Settings ?? []).ToDictionary(value => value.Name, value => value.Value, StringComparer.Ordinal),
             item.ExpectedOutcome, TextMap(item.TextValues), TextMap(item.TextSettings), item.PreviousState, item.ExpectedGroupStatus,
-            item.ExpectedGroup, item.ExpectedState, item.ExpectedCalculations, item.ExpectedReasonCode, item.ExpectedAlarms);
+            item.ExpectedGroup, item.ExpectedState, item.ExpectedCalculations, item.ExpectedReasonCode, item.ExpectedAlarms,
+            item.ExpectedDecisions?.ToDictionary(pair => pair.Key, pair => pair.Value is null ? null!
+                : new WellSiteAutoPilot.Application.Logic.Rules.RulesDecisionExpectation(pair.Value.Outcome, pair.Value.ReasonCode,
+                    pair.Value.GroupStatus), StringComparer.Ordinal));
     }).ToArray();
 }
 

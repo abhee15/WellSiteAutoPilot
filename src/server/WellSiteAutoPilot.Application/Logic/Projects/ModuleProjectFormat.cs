@@ -44,7 +44,7 @@ public static class ModuleProjectFormat
     public const int MaximumProjectFileBytes = 64 * 1024;
     public const int MaximumManifestBytes = 1024 * 1024;
     // Indentation does not count against the definition's own limit: the definition is compacted before it is checked.
-    public const int MaximumRulesFileBytes = 8 * RulesDefinition.MaximumDefinitionBytes;
+    public const int MaximumRulesFileBytes = 8 * RulesDefinition.MaximumDecisionsDefinitionBytes;
     public const int MaximumScenariosFileBytes = 1024 * 1024;
     public const int MaximumAdapterFileBytes = 1024 * 1024;
     public const int MaximumKeyLength = 128;

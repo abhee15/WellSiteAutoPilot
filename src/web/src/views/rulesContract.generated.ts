@@ -13,6 +13,7 @@ export interface RulesDefinition {
   auditMode?: 'first' | 'all' | null;
   state?: RulesStateItem[] | null;
   clearAlarms?: string[] | null;
+  decisions?: RulesDecision[] | null;
 }
 
 export interface RulesActionGroup {
@@ -44,6 +45,11 @@ export interface RulesCalculation {
   id: string;
   expression: string;
   unit: string | null;
+}
+
+export interface RulesDecision {
+  id: string;
+  title?: string | null;
 }
 
 export interface RulesInvariant {
@@ -95,6 +101,7 @@ export interface RulesRule {
   set?: Record<string, string> | null;
   oncePer?: 'day' | null;
   group?: RulesActionGroup | null;
+  decision?: string | null;
 }
 
 export interface RulesStateItem {
@@ -226,7 +233,7 @@ export const ruleOperators = [
 export const ruleKeywords = ['true', 'false', 'and', 'or', 'not'] as const;
 
 /** Outcome codes the engine gives itself, which a rule may not use. */
-export const reservedOutcomeCodes = ['NO_RULE_MATCHED'] as const;
+export const reservedOutcomeCodes = ['NO_RULE_MATCHED', 'DECISIONS_EVALUATED'] as const;
 
 /** The values each kind-like field may take. */
 export const ruleKinds = {
@@ -248,7 +255,10 @@ export const rulePatterns = {
 /** The limits the server enforces on a definition. */
 export const ruleLimits = {
   maximumDefinitionBytes: 32768,
+  maximumDecisionsDefinitionBytes: 65536,
   maximumItems: 32,
+  maximumDecisions: 8,
+  maximumDecisionRules: 256,
   maximumIdentifierLength: 64,
   maximumCodeLength: 128,
   maximumAlarmIdLength: 64,

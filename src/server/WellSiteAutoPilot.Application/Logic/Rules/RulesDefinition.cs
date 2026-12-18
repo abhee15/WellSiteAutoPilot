@@ -68,7 +68,8 @@ public sealed record RulesRule(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RulesAlarm? Alarm = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? Set = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? OncePer = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RulesActionGroup? Group = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RulesActionGroup? Group = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Decision = null)
 {
     /// <summary>The setpoint changes the rule proposes: the one Recommend, or every member of the Group.</summary>
     [JsonIgnore] public IReadOnlyList<RulesRecommendation> Recommendations => Group?.Members ?? (Recommend is null ? [] : [Recommend]);
@@ -97,6 +98,15 @@ public sealed record RulesActionGroup(
     public const int MinimumMembers = 2;
     public const int MaximumMembers = 8;
 }
+
+/// <summary>
+/// One decision of a module that makes several (entry point <see cref="RulesDefinition.DecisionsEntryPoint"/>): a name its
+/// rules point to and an optional title for people. Each decision has its own ordered rules, first match wins among them,
+/// and its own outcome; inputs, settings, audits, calculations and state are shared by all of them.
+/// </summary>
+public sealed record RulesDecision(
+    string Id,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Title = null);
 
 /// <summary>
 /// An alarm a rule or audit asks to raise or clear. It is only an intent shown with the run; nothing is written to the alarm system.
@@ -141,7 +151,9 @@ public sealed record RulesAudit(
 /// come from the module's declared data requirements. Constraints are true or false expressions over the settings
 /// that every set of settings must satisfy. Audits run before the rules: AuditMode "first" (the default) stops at the
 /// first failed audit and "all" checks every audit and reports each failure. State names the values kept between runs,
-/// and ClearAlarms the alarms every run asks to clear.
+/// and ClearAlarms the alarms every run asks to clear. Decisions, when listed, split the rules into up to eight decisions
+/// that each reach their own outcome in the same run; every rule then names its decision. Without them the module makes
+/// one decision, exactly as before.
 /// </summary>
 public sealed partial record RulesDefinition(
     IReadOnlyList<RulesParameter> Parameters,
@@ -151,15 +163,35 @@ public sealed partial record RulesDefinition(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<RulesAudit>? Audits = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AuditMode = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<RulesStateItem>? State = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? ClearAlarms = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? ClearAlarms = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<RulesDecision>? Decisions = null)
 {
     public const string FirstFailMode = "first";
     public const string ReportAllMode = "all";
     public const string DayGuard = "day";
     public const string EntryPoint = "wsa.declarative.rules.v1";
+    /// <summary>The entry point of a module that lists decisions; one without them keeps <see cref="EntryPoint"/>.</summary>
+    public const string DecisionsEntryPoint = "wsa.declarative.rules.v2";
     public const string NoMatchOutcome = "NO_RULE_MATCHED";
+    /// <summary>The outcome of a run that reached its decisions; each decision reports its own outcome beside it.</summary>
+    public const string DecisionsOutcome = "DECISIONS_EVALUATED";
     public const int MaximumDefinitionBytes = 32768;
+    /// <summary>A definition with decisions may be larger: each decision brings its own rules.</summary>
+    public const int MaximumDecisionsDefinitionBytes = 65536;
     public const int MaximumItems = 32;
+    public const int MaximumDecisions = 8;
+    /// <summary>All the rules of a definition with decisions: up to <see cref="MaximumItems"/> in each decision.</summary>
+    public const int MaximumDecisionRules = MaximumItems * MaximumDecisions;
+
+    /// <summary>True when the module makes several decisions, so it runs and is packaged as <see cref="DecisionsEntryPoint"/>.</summary>
+    [JsonIgnore] public bool HasDecisions => Decisions is not null;
+
+    /// <summary>The entry point this definition runs under.</summary>
+    [JsonIgnore] public string ModuleEntryPoint => HasDecisions ? DecisionsEntryPoint : EntryPoint;
+
+    /// <summary>The rules of one decision, in their order.</summary>
+    public IEnumerable<RulesRule> RulesOf(string decision) =>
+        Rules.Where(rule => string.Equals(rule.Decision, decision, StringComparison.Ordinal));
 
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
     {
@@ -177,17 +209,24 @@ public sealed partial record RulesDefinition(
 
     public static RulesDefinition Parse(string json)
     {
-        if (string.IsNullOrWhiteSpace(json) || Encoding.UTF8.GetByteCount(json) > MaximumDefinitionBytes)
+        var bytes = string.IsNullOrWhiteSpace(json) ? 0 : Encoding.UTF8.GetByteCount(json);
+        if (bytes == 0 || bytes > MaximumDecisionsDefinitionBytes)
             throw new RuleExpressionException("RULES_DEFINITION_INVALID", "The definition is empty or too large.");
+        RulesDefinition definition;
         try
         {
-            return JsonSerializer.Deserialize<RulesDefinition>(json, Options)
+            definition = JsonSerializer.Deserialize<RulesDefinition>(json, Options)
                    ?? throw new RuleExpressionException("RULES_DEFINITION_INVALID", "The definition is empty.");
         }
         catch (JsonException ex)
         {
             throw new RuleExpressionException("RULES_DEFINITION_INVALID", Describe(ex));
         }
+
+        // A module that makes one decision keeps the limit it always had; only decisions earn the larger one.
+        if (!definition.HasDecisions && bytes > MaximumDefinitionBytes)
+            throw new RuleExpressionException("RULES_DEFINITION_INVALID", "The definition is empty or too large.");
+        return definition;
     }
 
     // The serializer names the place and the missing property; type names it also reports are internal and left out.

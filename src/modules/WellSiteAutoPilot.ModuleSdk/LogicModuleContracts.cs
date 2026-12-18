@@ -52,6 +52,13 @@ public sealed record ActionGroupDraft(
     IReadOnlyCollection<RollbackStepDraft> Rollback,
     string? FailedInvariant);
 
+/// <summary>
+/// The outcome of one decision of a module that makes several in one run: the decision's name, its outcome code, the rule
+/// that decided it (none when no rule matched) and its reason. Evidence only; each decision's recommendations and control
+/// requests are carried in the result's own lists, coded by this outcome.
+/// </summary>
+public sealed record DecisionOutcomeDraft(string DecisionId, string OutcomeCode, string? RuleId, string? Reason, string? ReasonCode);
+
 public sealed record EngineeringResultValue(
     string Id,
     Guid? AssetId,
@@ -98,6 +105,9 @@ public sealed record LogicModuleExecutionResult(
 
     /// <summary>Setpoint groups the run proposes together or holds, with their rollback plans. Evidence only.</summary>
     public IReadOnlyCollection<ActionGroupDraft>? ActionGroups { get; init; }
+
+    /// <summary>The outcome of each decision when the module makes several; null for a module that makes one. Evidence only.</summary>
+    public IReadOnlyCollection<DecisionOutcomeDraft>? Decisions { get; init; }
 }
 
 public interface ILogicModuleV1

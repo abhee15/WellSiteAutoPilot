@@ -3,8 +3,9 @@
   "$id": "urn:wellsiteautopilot:rules-definition:v1",
   "$comment": "Generated from the C# rules records and engine by RulesContract. Do not edit; run: dotnet run --project tools/WellSiteAutoPilot.Cli -- rules contract write, then npm run generate-rules-contract in src/web.",
   "title": "Rules definition",
-  "description": "The settings, calculations, rules, audits and run state of a rules logic module (entry point wsa.declarative.rules.v1). The engine checks expressions, names and references beyond what this schema can say.",
+  "description": "The settings, calculations, rules, audits and run state of a rules logic module (entry point wsa.declarative.rules.v1, or wsa.declarative.rules.v2 when it declares decisions). The engine checks expressions, names and references beyond what this schema can say.",
   "x-maximumBytes": 32768,
+  "x-maximumDecisionsBytes": 65536,
   "type": "object",
   "properties": {
     "parameters": {
@@ -26,7 +27,7 @@
       "items": {
         "$ref": "#/$defs/RulesRule"
       },
-      "maxItems": 32
+      "maxItems": 256
     },
     "constraints": {
       "type": [
@@ -86,6 +87,18 @@
       "default": null,
       "maxItems": 32,
       "uniqueItems": true
+    },
+    "decisions": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "#/$defs/RulesDecision"
+      },
+      "default": null,
+      "minItems": 1,
+      "maxItems": 8
     }
   },
   "required": [
@@ -194,7 +207,8 @@
           "pattern": "^[A-Z][A-Z0-9_]{0,127}$",
           "not": {
             "enum": [
-              "NO_RULE_MATCHED"
+              "NO_RULE_MATCHED",
+              "DECISIONS_EVALUATED"
             ]
           }
         },
@@ -207,7 +221,8 @@
           "pattern": "^[A-Z][A-Z0-9_]{0,127}$",
           "not": {
             "enum": [
-              "NO_RULE_MATCHED"
+              "NO_RULE_MATCHED",
+              "DECISIONS_EVALUATED"
             ]
           }
         },
@@ -261,6 +276,27 @@
       ],
       "additionalProperties": false
     },
+    "RulesDecision": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "maxLength": 160
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
     "RulesInvariant": {
       "type": "object",
       "properties": {
@@ -282,7 +318,8 @@
           "pattern": "^[A-Z][A-Z0-9_]{0,127}$",
           "not": {
             "enum": [
-              "NO_RULE_MATCHED"
+              "NO_RULE_MATCHED",
+              "DECISIONS_EVALUATED"
             ]
           }
         },
@@ -295,7 +332,8 @@
           "pattern": "^[A-Z][A-Z0-9_]{0,127}$",
           "not": {
             "enum": [
-              "NO_RULE_MATCHED"
+              "NO_RULE_MATCHED",
+              "DECISIONS_EVALUATED"
             ]
           }
         }
@@ -507,7 +545,8 @@
           "pattern": "^[A-Z][A-Z0-9_]{0,127}$",
           "not": {
             "enum": [
-              "NO_RULE_MATCHED"
+              "NO_RULE_MATCHED",
+              "DECISIONS_EVALUATED"
             ]
           }
         },
@@ -537,7 +576,8 @@
           "pattern": "^[A-Z][A-Z0-9_]{0,127}$",
           "not": {
             "enum": [
-              "NO_RULE_MATCHED"
+              "NO_RULE_MATCHED",
+              "DECISIONS_EVALUATED"
             ]
           }
         },
@@ -582,6 +622,14 @@
               "type": "null"
             }
           ]
+        },
+        "decision": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
         }
       },
       "required": [
