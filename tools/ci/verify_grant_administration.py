@@ -1,16 +1,16 @@
 """Verify the live paired-grant HTTP boundary against the CI Server/PostgreSQL."""
 import concurrent.futures
-import json
 import hashlib
 import io
+import json
 import os
 from pathlib import Path
-import zipfile
 import sys
 import threading
 import urllib.error
 import urllib.request
 import uuid
+import zipfile
 
 BASE_URL = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:5080"
 ADMIN = r"CI\wsa-admin"
@@ -166,7 +166,8 @@ assert [source["key"] for source in providers[1]["externalSources"]] == ["wami"]
 request("GET", "/guided-module-drafts/providers", GROUP_ONLY, expected=403)
 for bad_key in (None, "nonesuch"):
     bad = dict(guided_manifest, requiredAdapterKey=bad_key)
-    if bad_key is None: del bad["requiredAdapterKey"]
+    if bad_key is None:
+        del bad["requiredAdapterKey"]
     assert "GUIDED_DRAFT_PROVIDER" in json.dumps(request("POST", "/guided-module-drafts", OPERATOR,
         dict(guided_content, manifestJson=json.dumps(bad)), expected=400)), bad_key
 guided = request("POST", "/guided-module-drafts", OPERATOR, guided_content)

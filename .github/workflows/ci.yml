@@ -19,6 +19,12 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # Coverage is measured on every run and compared with tools/ci/coverage-policy/baseline.json.
+  WSA_COVERAGE_TOOL_VERSION: 18.12.0
+  DOTNET_COVERAGE_TELEMETRY_OPTOUT: '1'
+  DOTNET_COVERAGE_NOLOGO: '1'
+
 jobs:
   engineering-conventions:
     name: Engineering conventions
@@ -40,6 +46,16 @@ jobs:
         run: python -m unittest discover -s tests/ci -p 'test_*.py'
       - name: Verify architectural boundaries and generated client
         run: python tools/ci/check_conventions.py
+      - name: Verify every project is built and every test is run and measured
+        run: python tools/ci/check_test_inventory.py
+      - name: Verify the coverage baseline is not lowered silently
+        run: python tools/ci/check_coverage.py guard-baseline --base-sha "$WSA_PR_BASE_SHA"
+      - name: Lint Python (ruff.toml)
+        run: |
+          python -m pip install --disable-pip-version-check --quiet ruff==0.16.9
+          ruff check --output-format github .
+      - name: Test Python worker
+        run: python -m unittest discover -s src/workers/python/tests -p 'test_*.py'
 
   foundation-build:
     name: Foundation build and installer
@@ -75,37 +91,49 @@ jobs:
       - name: Build .NET
         run: dotnet build WellSiteAutoPilot.slnx --configuration Release --no-restore
 
+      - name: Install .NET coverage collector
+        run: |
+          dotnet tool install --global dotnet-coverage --version ${{ env.WSA_COVERAGE_TOOL_VERSION }}
+          Add-Content $env:GITHUB_PATH (Join-Path $env:USERPROFILE ".dotnet\tools")
+
+      # Every later `dotnet run` connects to this session, so tests and the processes they start are measured.
+      - name: Start .NET coverage session
+        id: coverage-session
+        run: |
+          New-Item -ItemType Directory -Force artifacts/coverage | Out-Null
+          dotnet-coverage collect --nologo --session-id wsa-ci --server-mode --background --settings tools/ci/coverage-policy/dotnet-coverage.settings.xml --output-format cobertura --output artifacts/coverage/dotnet-${{ github.job }}.cobertura.xml
+
       - name: Verify failure contracts
-        run: dotnet run --project tests/WellSiteAutoPilot.FailureContractTests/WellSiteAutoPilot.FailureContractTests.csproj --configuration Release --no-build
+        run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.FailureContractTests/WellSiteAutoPilot.FailureContractTests.csproj --configuration Release --no-build"
 
       - name: Verify authenticated external identity boundary
-        run: dotnet run --project tests/WellSiteAutoPilot.IdentityBoundaryTests/WellSiteAutoPilot.IdentityBoundaryTests.csproj --configuration Release --no-build
+        run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.IdentityBoundaryTests/WellSiteAutoPilot.IdentityBoundaryTests.csproj --configuration Release --no-build"
 
       - name: Verify installer settings and database connection handling
-        run: dotnet run --project tests/WellSiteAutoPilot.BootstrapperTests/WellSiteAutoPilot.BootstrapperTests.csproj --configuration Release --no-build
+        run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.BootstrapperTests/WellSiteAutoPilot.BootstrapperTests.csproj --configuration Release --no-build"
       - name: Verify pure scoped-grant authorization isolation
-        run: dotnet run --project tests/WellSiteAutoPilot.ScopedGrantEvaluatorTests/WellSiteAutoPilot.ScopedGrantEvaluatorTests.csproj --configuration Release --no-build
+        run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.ScopedGrantEvaluatorTests/WellSiteAutoPilot.ScopedGrantEvaluatorTests.csproj --configuration Release --no-build"
 
       - name: Verify closed API value contracts
-        run: dotnet run --project tests/WellSiteAutoPilot.ApiContractTests/WellSiteAutoPilot.ApiContractTests.csproj --configuration Release --no-build
+        run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.ApiContractTests/WellSiteAutoPilot.ApiContractTests.csproj --configuration Release --no-build"
 
       - name: Verify legacy Asset scope boundaries
-        run: dotnet run --project tests/WellSiteAutoPilot.SecurityBoundaryTests/WellSiteAutoPilot.SecurityBoundaryTests.csproj --configuration Release --no-build
+        run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.SecurityBoundaryTests/WellSiteAutoPilot.SecurityBoundaryTests.csproj --configuration Release --no-build"
 
       - name: Verify Logic Module manifest contracts
         run: |
-          dotnet run --project tests/WellSiteAutoPilot.LogicManifestTests/WellSiteAutoPilot.LogicManifestTests.csproj --configuration Release --no-build
-          dotnet run --project tools/WellSiteAutoPilot.Cli/WellSiteAutoPilot.Cli.csproj --configuration Release --no-build -- module validate modules/samples/sample-shadow-read.manifest.json
+          dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.LogicManifestTests/WellSiteAutoPilot.LogicManifestTests.csproj --configuration Release --no-build"
+          dotnet-coverage connect --nologo wsa-ci "dotnet run --project tools/WellSiteAutoPilot.Cli/WellSiteAutoPilot.Cli.csproj --configuration Release --no-build -- module validate modules/samples/sample-shadow-read.manifest.json"
           foreach ($manifest in Get-ChildItem modules/samples/cygnet -Recurse -Filter manifest.json) {
-            dotnet run --project tools/WellSiteAutoPilot.Cli/WellSiteAutoPilot.Cli.csproj --configuration Release --no-build -- module validate $manifest.FullName
+            dotnet-coverage connect --nologo wsa-ci "dotnet run --project tools/WellSiteAutoPilot.Cli/WellSiteAutoPilot.Cli.csproj --configuration Release --no-build -- module validate $($manifest.FullName)"
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
 
       - name: Verify Logic Module SDK contracts
-        run: dotnet run --project tests/WellSiteAutoPilot.ModuleSdkTests/WellSiteAutoPilot.ModuleSdkTests.csproj --configuration Release --no-build
+        run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.ModuleSdkTests/WellSiteAutoPilot.ModuleSdkTests.csproj --configuration Release --no-build"
 
       - name: Verify execution contract V2
-        run: dotnet run --project tests/WellSiteAutoPilot.ExecutionContractV2Tests/WellSiteAutoPilot.ExecutionContractV2Tests.csproj --configuration Release --no-build
+        run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.ExecutionContractV2Tests/WellSiteAutoPilot.ExecutionContractV2Tests.csproj --configuration Release --no-build"
 
       - name: Verify deterministic Logic Module packaging
         shell: pwsh
@@ -116,10 +144,10 @@ jobs:
           $package1 = "artifacts/module-packages/sample-shadow-read-1.wsamodule"
           $package2 = "artifacts/module-packages/sample-shadow-read-2.wsamodule"
 
-          dotnet run --project tools/WellSiteAutoPilot.Cli/WellSiteAutoPilot.Cli.csproj --configuration Release --no-build -- module pack $manifest $payload $package1
+          dotnet-coverage connect --nologo wsa-ci "dotnet run --project tools/WellSiteAutoPilot.Cli/WellSiteAutoPilot.Cli.csproj --configuration Release --no-build -- module pack $manifest $payload $package1"
           if ($LASTEXITCODE -ne 0) { throw "First module pack failed." }
 
-          dotnet run --project tools/WellSiteAutoPilot.Cli/WellSiteAutoPilot.Cli.csproj --configuration Release --no-build -- module pack $manifest $payload $package2
+          dotnet-coverage connect --nologo wsa-ci "dotnet run --project tools/WellSiteAutoPilot.Cli/WellSiteAutoPilot.Cli.csproj --configuration Release --no-build -- module pack $manifest $payload $package2"
           if ($LASTEXITCODE -ne 0) { throw "Second module pack failed." }
 
           $hash1 = (Get-FileHash $package1 -Algorithm SHA256).Hash
@@ -128,7 +156,7 @@ jobs:
             throw "Logic Module packaging is not deterministic."
           }
 
-          dotnet run --project tools/WellSiteAutoPilot.Cli/WellSiteAutoPilot.Cli.csproj --configuration Release --no-build -- module verify $package1
+          dotnet-coverage connect --nologo wsa-ci "dotnet run --project tools/WellSiteAutoPilot.Cli/WellSiteAutoPilot.Cli.csproj --configuration Release --no-build -- module verify $package1"
           if ($LASTEXITCODE -ne 0) { throw "Logic Module package verification failed." }
 
           Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -145,13 +173,13 @@ jobs:
           }
 
       - name: Verify provider-neutral integration contracts
-        run: dotnet run --project tests/WellSiteAutoPilot.ProviderContractTests/WellSiteAutoPilot.ProviderContractTests.csproj --configuration Release --no-build
+        run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.ProviderContractTests/WellSiteAutoPilot.ProviderContractTests.csproj --configuration Release --no-build"
 
       - name: Verify ForeSite adapter
-        run: dotnet run --project tests/WellSiteAutoPilot.ForeSiteAdapterTests/WellSiteAutoPilot.ForeSiteAdapterTests.csproj --configuration Release --no-build
+        run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.ForeSiteAdapterTests/WellSiteAutoPilot.ForeSiteAdapterTests.csproj --configuration Release --no-build"
 
       - name: Verify CygNet adapter (offline test double, no CygNet libraries)
-        run: dotnet run --project tests/WellSiteAutoPilot.CygNetAdapterTests/WellSiteAutoPilot.CygNetAdapterTests.csproj --configuration Release --no-build
+        run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.CygNetAdapterTests/WellSiteAutoPilot.CygNetAdapterTests.csproj --configuration Release --no-build"
 
       - name: Parse the licensed-host CygNet history runner (no native read)
         shell: pwsh
@@ -164,11 +192,12 @@ jobs:
           if ($parseErrors.Count) { throw ($parseErrors | Out-String) }
 
       - name: Verify PetroVisor adapter POC
-        run: dotnet run --project tests/WellSiteAutoPilot.PetroVisorAdapterTests/WellSiteAutoPilot.PetroVisorAdapterTests.csproj --configuration Release --no-build
+        run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.PetroVisorAdapterTests/WellSiteAutoPilot.PetroVisorAdapterTests.csproj --configuration Release --no-build"
 
       - name: Verify connection import planner
-        run: dotnet run --project tests/WellSiteAutoPilot.ConnectionImportTests/WellSiteAutoPilot.ConnectionImportTests.csproj --configuration Release --no-build
+        run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.ConnectionImportTests/WellSiteAutoPilot.ConnectionImportTests.csproj --configuration Release --no-build"
 
+      # Runs before any process is stopped, so long-running hosts report what they executed.
       - name: Generate OpenAPI contract
         shell: pwsh
         run: |
@@ -742,7 +771,7 @@ jobs:
           $env:WSA_NATS_TOKEN = $workerKeys.Messaging.Nats.Token
           if (-not $env:WSA_NATS_TOKEN) { throw "Installed broker credential is missing." }
           Write-Output "::add-mask::$env:WSA_NATS_TOKEN"
-          dotnet run --project tests/WellSiteAutoPilot.MessagingIntegrationTests/WellSiteAutoPilot.MessagingIntegrationTests.csproj --configuration Release --no-build
+          dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.MessagingIntegrationTests/WellSiteAutoPilot.MessagingIntegrationTests.csproj --configuration Release --no-build"
           if ($LASTEXITCODE -ne 0) {
             throw "Installed NATS JetStream validation failed with exit code $LASTEXITCODE."
           }
@@ -1016,6 +1045,19 @@ jobs:
             }
           }
 
+      - name: Collect .NET coverage
+        if: always() && steps.coverage-session.outcome == 'success'
+        run: dotnet-coverage shutdown --nologo wsa-ci
+
+      - name: Upload .NET coverage
+        if: always() && steps.coverage-session.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-dotnet-${{ github.job }}
+          path: artifacts/coverage/dotnet-${{ github.job }}.cobertura.xml
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
@@ -1064,32 +1106,44 @@ jobs:
       - name: Build
         run: dotnet build WellSiteAutoPilot.slnx --configuration Release --no-restore
 
+      - name: Install .NET coverage collector
+        run: |
+          dotnet tool install --global dotnet-coverage --version ${{ env.WSA_COVERAGE_TOOL_VERSION }}
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+
+      # Every later `dotnet run` connects to this session, so tests and the processes they start are measured.
+      - name: Start .NET coverage session
+        id: coverage-session
+        run: |
+          mkdir -p artifacts/coverage
+          dotnet-coverage collect --nologo --session-id wsa-ci --server-mode --background --settings tools/ci/coverage-policy/dotnet-coverage.settings.xml --output-format cobertura --output artifacts/coverage/dotnet-${{ github.job }}.cobertura.xml
+
       - name: Apply migrations to clean PostgreSQL
-        run: dotnet run --project tools/WellSiteAutoPilot.DatabaseMigrator/WellSiteAutoPilot.DatabaseMigrator.csproj --configuration Release --no-build
+        run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tools/WellSiteAutoPilot.DatabaseMigrator/WellSiteAutoPilot.DatabaseMigrator.csproj --configuration Release --no-build"
 
       - name: Verify migrations are idempotently current
-        run: dotnet run --project tools/WellSiteAutoPilot.DatabaseMigrator/WellSiteAutoPilot.DatabaseMigrator.csproj --configuration Release --no-build
+        run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tools/WellSiteAutoPilot.DatabaseMigrator/WellSiteAutoPilot.DatabaseMigrator.csproj --configuration Release --no-build"
 
       - name: Verify shadow execution persistence and outbox
-        run: dotnet run --project tests/WellSiteAutoPilot.ExecutionPersistenceTests/WellSiteAutoPilot.ExecutionPersistenceTests.csproj --configuration Release --no-build
+        run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.ExecutionPersistenceTests/WellSiteAutoPilot.ExecutionPersistenceTests.csproj --configuration Release --no-build"
 
       - name: Verify scheduled Shadow scheduler
-        run: dotnet run --project tests/WellSiteAutoPilot.ScheduledShadowSchedulerTests/WellSiteAutoPilot.ScheduledShadowSchedulerTests.csproj --configuration Release --no-build
+        run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.ScheduledShadowSchedulerTests/WellSiteAutoPilot.ScheduledShadowSchedulerTests.csproj --configuration Release --no-build"
 
       - name: Verify Recommendation persistence
-        run: dotnet run --project tests/WellSiteAutoPilot.RecommendationPersistenceTests/WellSiteAutoPilot.RecommendationPersistenceTests.csproj --configuration Release --no-build
+        run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.RecommendationPersistenceTests/WellSiteAutoPilot.RecommendationPersistenceTests.csproj --configuration Release --no-build"
 
       - name: Verify execution mode safety (Shadow, Recommendation; Autonomous refused)
-        run: dotnet run --project tests/WellSiteAutoPilot.ExecutionModeSafetyTests/WellSiteAutoPilot.ExecutionModeSafetyTests.csproj --configuration Release --no-build
+        run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.ExecutionModeSafetyTests/WellSiteAutoPilot.ExecutionModeSafetyTests.csproj --configuration Release --no-build"
 
       - name: Verify security identity, RBAC, and Asset scope persistence
-        run: dotnet run --project tests/WellSiteAutoPilot.SecurityPersistenceTests/WellSiteAutoPilot.SecurityPersistenceTests.csproj --configuration Release --no-build
+        run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.SecurityPersistenceTests/WellSiteAutoPilot.SecurityPersistenceTests.csproj --configuration Release --no-build"
 
       - name: Verify authenticated identity persistence and claims
-        run: dotnet run --project tests/WellSiteAutoPilot.IdentityBoundaryTests/WellSiteAutoPilot.IdentityBoundaryTests.csproj --configuration Release --no-build -- --persistence
+        run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.IdentityBoundaryTests/WellSiteAutoPilot.IdentityBoundaryTests.csproj --configuration Release --no-build -- --persistence"
 
       - name: Verify asset persistence
-        run: dotnet run --project tests/WellSiteAutoPilot.AssetPersistenceTests/WellSiteAutoPilot.AssetPersistenceTests.csproj --configuration Release --no-build
+        run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.AssetPersistenceTests/WellSiteAutoPilot.AssetPersistenceTests.csproj --configuration Release --no-build"
 
       - name: Verify Asset REST create, schema validation and scope using real PostgreSQL
         shell: bash
@@ -1101,9 +1155,9 @@ jobs:
         run: |
           set -euo pipefail
           export WSA_DATABASE_CONNECTION_STRING="${WSA_DATABASE_CONNECTION_STRING/Database=wellsite_autopilot/Database=wsa_asset_api}"
-          dotnet run --project tests/WellSiteAutoPilot.AssetApiTests/WellSiteAutoPilot.AssetApiTests.csproj --configuration Release --no-build -- --prepare
-          dotnet run --project tools/WellSiteAutoPilot.DatabaseMigrator/WellSiteAutoPilot.DatabaseMigrator.csproj --configuration Release --no-build
-          dotnet run --project src/server/WellSiteAutoPilot.Server/WellSiteAutoPilot.Server.csproj             --configuration Release --no-build -- --urls http://127.0.0.1:5085             > /tmp/wsa-asset-server.log 2>&1 &
+          dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.AssetApiTests/WellSiteAutoPilot.AssetApiTests.csproj --configuration Release --no-build -- --prepare"
+          dotnet-coverage connect --nologo wsa-ci "dotnet run --project tools/WellSiteAutoPilot.DatabaseMigrator/WellSiteAutoPilot.DatabaseMigrator.csproj --configuration Release --no-build"
+          dotnet-coverage connect --nologo wsa-ci "dotnet run --project src/server/WellSiteAutoPilot.Server/WellSiteAutoPilot.Server.csproj             --configuration Release --no-build -- --urls http://127.0.0.1:5085"             > /tmp/wsa-asset-server.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           ready=0
@@ -1129,7 +1183,7 @@ jobs:
             tail -n 25 "$2" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e ':a;N;$!ba;s/\n/%0A/g' | cut -c1-3500
           }
           client_status=0
-          dotnet run --project tests/WellSiteAutoPilot.AssetApiTests/WellSiteAutoPilot.AssetApiTests.csproj             --configuration Release --no-build > /tmp/wsa-asset-client.log 2>&1 || client_status=$?
+          dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.AssetApiTests/WellSiteAutoPilot.AssetApiTests.csproj             --configuration Release --no-build" > /tmp/wsa-asset-client.log 2>&1 || client_status=$?
           cat /tmp/wsa-asset-client.log
           if [ "$client_status" -ne 0 ]; then
             annotate "Asset API test failed (exit $client_status)" /tmp/wsa-asset-client.log
@@ -1138,11 +1192,24 @@ jobs:
           fi
 
       - name: Verify Configured Logic persistence
-        run: dotnet run --project tests/WellSiteAutoPilot.ConfiguredLogicPersistenceTests/WellSiteAutoPilot.ConfiguredLogicPersistenceTests.csproj --configuration Release --no-build
+        run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.ConfiguredLogicPersistenceTests/WellSiteAutoPilot.ConfiguredLogicPersistenceTests.csproj --configuration Release --no-build"
 
       - name: Verify Logic Module catalog persistence
-        run: dotnet run --project tests/WellSiteAutoPilot.LogicModuleCatalogTests/WellSiteAutoPilot.LogicModuleCatalogTests.csproj --configuration Release --no-build
+        run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.LogicModuleCatalogTests/WellSiteAutoPilot.LogicModuleCatalogTests.csproj --configuration Release --no-build"
 
+      # Runs before any process is stopped, so long-running hosts report what they executed.
+      - name: Collect .NET coverage
+        if: always() && steps.coverage-session.outcome == 'success'
+        run: dotnet-coverage shutdown --nologo wsa-ci
+
+      - name: Upload .NET coverage
+        if: always() && steps.coverage-session.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-dotnet-${{ github.job }}
+          path: artifacts/coverage/dotnet-${{ github.job }}.cobertura.xml
+          if-no-files-found: error
+          retention-days: 7
 
   messaging-integration:
     name: NATS JetStream integration
@@ -1181,8 +1248,20 @@ jobs:
       - name: Build
         run: dotnet build WellSiteAutoPilot.slnx --configuration Release --no-restore
 
+      - name: Install .NET coverage collector
+        run: |
+          dotnet tool install --global dotnet-coverage --version ${{ env.WSA_COVERAGE_TOOL_VERSION }}
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+
+      # Every later `dotnet run` connects to this session, so tests and the processes they start are measured.
+      - name: Start .NET coverage session
+        id: coverage-session
+        run: |
+          mkdir -p artifacts/coverage
+          dotnet-coverage collect --nologo --session-id wsa-ci --server-mode --background --settings tools/ci/coverage-policy/dotnet-coverage.settings.xml --output-format cobertura --output artifacts/coverage/dotnet-${{ github.job }}.cobertura.xml
+
       - name: Verify JetStream topology and deduplication
-        run: dotnet run --project tests/WellSiteAutoPilot.MessagingIntegrationTests/WellSiteAutoPilot.MessagingIntegrationTests.csproj --configuration Release --no-build
+        run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.MessagingIntegrationTests/WellSiteAutoPilot.MessagingIntegrationTests.csproj --configuration Release --no-build"
 
       - name: Verify package Object Store survives server restart
         run: |
@@ -1191,7 +1270,7 @@ jobs:
             if docker exec wsa-nats-ci nc -z 127.0.0.1 4222; then break; fi
             sleep 1
           done
-          dotnet run --project tests/WellSiteAutoPilot.MessagingIntegrationTests/WellSiteAutoPilot.MessagingIntegrationTests.csproj --configuration Release --no-build -- --verify-package-after-restart
+          dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.MessagingIntegrationTests/WellSiteAutoPilot.MessagingIntegrationTests.csproj --configuration Release --no-build -- --verify-package-after-restart"
 
       - name: Verify worker refuses package retrieval from an anonymous broker
         run: |
@@ -1201,7 +1280,21 @@ jobs:
             if docker exec wsa-nats-ci nc -z 127.0.0.1 4222; then break; fi
             sleep 1
           done
-          dotnet run --project tests/WellSiteAutoPilot.MessagingIntegrationTests/WellSiteAutoPilot.MessagingIntegrationTests.csproj --configuration Release --no-build -- --verify-unauthenticated-package-refusal
+          dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.MessagingIntegrationTests/WellSiteAutoPilot.MessagingIntegrationTests.csproj --configuration Release --no-build -- --verify-unauthenticated-package-refusal"
+
+      # Runs before any process is stopped, so long-running hosts report what they executed.
+      - name: Collect .NET coverage
+        if: always() && steps.coverage-session.outcome == 'success'
+        run: dotnet-coverage shutdown --nologo wsa-ci
+
+      - name: Upload .NET coverage
+        if: always() && steps.coverage-session.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-dotnet-${{ github.job }}
+          path: artifacts/coverage/dotnet-${{ github.job }}.cobertura.xml
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Show NATS logs on failure
         if: failure()
@@ -1265,11 +1358,37 @@ jobs:
       - name: Build
         run: dotnet build WellSiteAutoPilot.slnx --configuration Release --no-restore
 
+      - name: Install .NET coverage collector
+        run: |
+          dotnet tool install --global dotnet-coverage --version ${{ env.WSA_COVERAGE_TOOL_VERSION }}
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+
+      # Every later `dotnet run` connects to this session, so tests and the processes they start are measured.
+      - name: Start .NET coverage session
+        id: coverage-session
+        run: |
+          mkdir -p artifacts/coverage
+          dotnet-coverage collect --nologo --session-id wsa-ci --server-mode --background --settings tools/ci/coverage-policy/dotnet-coverage.settings.xml --output-format cobertura --output artifacts/coverage/dotnet-${{ github.job }}.cobertura.xml
+
       - name: Apply database migrations
-        run: dotnet run --project tools/WellSiteAutoPilot.DatabaseMigrator/WellSiteAutoPilot.DatabaseMigrator.csproj --configuration Release --no-build
+        run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tools/WellSiteAutoPilot.DatabaseMigrator/WellSiteAutoPilot.DatabaseMigrator.csproj --configuration Release --no-build"
 
       - name: Verify durable execution dispatch
-        run: dotnet run --project tests/WellSiteAutoPilot.ExecutionDispatchTests/WellSiteAutoPilot.ExecutionDispatchTests.csproj --configuration Release --no-build
+        run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.ExecutionDispatchTests/WellSiteAutoPilot.ExecutionDispatchTests.csproj --configuration Release --no-build"
+
+      # Runs before any process is stopped, so long-running hosts report what they executed.
+      - name: Collect .NET coverage
+        if: always() && steps.coverage-session.outcome == 'success'
+        run: dotnet-coverage shutdown --nologo wsa-ci
+
+      - name: Upload .NET coverage
+        if: always() && steps.coverage-session.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-dotnet-${{ github.job }}
+          path: artifacts/coverage/dotnet-${{ github.job }}.cobertura.xml
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Show NATS logs on failure
         if: failure()
@@ -1300,6 +1419,18 @@ jobs:
       - name: Build
         run: dotnet build WellSiteAutoPilot.slnx --configuration Release --no-restore
 
+      - name: Install .NET coverage collector
+        run: |
+          dotnet tool install --global dotnet-coverage --version ${{ env.WSA_COVERAGE_TOOL_VERSION }}
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+
+      # Every later `dotnet run` connects to this session, so tests and the processes they start are measured.
+      - name: Start .NET coverage session
+        id: coverage-session
+        run: |
+          mkdir -p artifacts/coverage
+          dotnet-coverage collect --nologo --session-id wsa-ci --server-mode --background --settings tools/ci/coverage-policy/dotnet-coverage.settings.xml --output-format cobertura --output artifacts/coverage/dotnet-${{ github.job }}.cobertura.xml
+
       - name: Start provider simulator and Integration Gateway
         shell: bash
         run: |
@@ -1310,10 +1441,10 @@ jobs:
           echo "WSA_WORKER_KEY=$WORKER_KEY" >> "$GITHUB_ENV"
           export Security__Callers__server__Verifier=$(verifier "$SERVER_KEY")
           export Security__Callers__worker__Verifier=$(verifier "$WORKER_KEY")
-          dotnet run --project src/simulators/WellSiteAutoPilot.ProviderSimulator/WellSiteAutoPilot.ProviderSimulator.csproj --configuration Release --no-build --urls http://127.0.0.1:5091 > simulator.log 2>&1 &
+          dotnet-coverage connect --nologo wsa-ci "dotnet run --project src/simulators/WellSiteAutoPilot.ProviderSimulator/WellSiteAutoPilot.ProviderSimulator.csproj --configuration Release --no-build --urls http://127.0.0.1:5091" > simulator.log 2>&1 &
           echo $! > simulator.pid
 
-          Providers__Simulator__BaseUrl=http://127.0.0.1:5091             dotnet run --project src/integration/WellSiteAutoPilot.IntegrationGateway/WellSiteAutoPilot.IntegrationGateway.csproj --configuration Release --no-build --urls http://127.0.0.1:5081 > gateway.log 2>&1 &
+          Providers__Simulator__BaseUrl=http://127.0.0.1:5091             dotnet-coverage connect --nologo wsa-ci "dotnet run --project src/integration/WellSiteAutoPilot.IntegrationGateway/WellSiteAutoPilot.IntegrationGateway.csproj --configuration Release --no-build --urls http://127.0.0.1:5081" > gateway.log 2>&1 &
           echo $! > gateway.pid
 
           for attempt in {1..30}; do
@@ -1379,7 +1510,7 @@ jobs:
       - name: Verify CygNet CAS alarms through Gateway using the Provider Simulator
         env:
           WSA_CAS_SIMULATOR_ROOT: http://127.0.0.1:5091/
-        run: dotnet run --project tests/WellSiteAutoPilot.CygNetAdapterTests --configuration Release --no-build
+        run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.CygNetAdapterTests --configuration Release --no-build"
 
       - name: Verify paired pressure inputs through Gateway
         run: python tools/ci/verify_pressure_differential.py
@@ -1587,6 +1718,20 @@ jobs:
           print("gateway command routes verified")
           PY
 
+      # Runs before any process is stopped, so long-running hosts report what they executed.
+      - name: Collect .NET coverage
+        if: always() && steps.coverage-session.outcome == 'success'
+        run: dotnet-coverage shutdown --nologo wsa-ci
+
+      - name: Upload .NET coverage
+        if: always() && steps.coverage-session.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-dotnet-${{ github.job }}
+          path: artifacts/coverage/dotnet-${{ github.job }}.cobertura.xml
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Show service logs on failure
         if: failure()
         shell: bash
@@ -1653,8 +1798,20 @@ jobs:
           dotnet restore WellSiteAutoPilot.slnx
           dotnet build WellSiteAutoPilot.slnx --configuration Release --no-restore
 
+      - name: Install .NET coverage collector
+        run: |
+          dotnet tool install --global dotnet-coverage --version ${{ env.WSA_COVERAGE_TOOL_VERSION }}
+          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+
+      # Every later `dotnet run` connects to this session, so tests and the processes they start are measured.
+      - name: Start .NET coverage session
+        id: coverage-session
+        run: |
+          mkdir -p artifacts/coverage
+          dotnet-coverage collect --nologo --session-id wsa-ci --server-mode --background --settings tools/ci/coverage-policy/dotnet-coverage.settings.xml --output-format cobertura --output artifacts/coverage/dotnet-${{ github.job }}.cobertura.xml
+
       - name: Apply database migrations
-        run: dotnet run --project tools/WellSiteAutoPilot.DatabaseMigrator/WellSiteAutoPilot.DatabaseMigrator.csproj --configuration Release --no-build
+        run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tools/WellSiteAutoPilot.DatabaseMigrator/WellSiteAutoPilot.DatabaseMigrator.csproj --configuration Release --no-build"
 
       - name: Start runtime processes
         shell: bash
@@ -1668,18 +1825,18 @@ jobs:
           echo "WSA_WORKER_KEY=$WORKER_KEY" >> "$GITHUB_ENV"
           export Security__Callers__server__Verifier=$(verifier "$SERVER_KEY")
           export Security__Callers__worker__Verifier=$(verifier "$WORKER_KEY")
-          dotnet run --project src/simulators/WellSiteAutoPilot.ProviderSimulator/WellSiteAutoPilot.ProviderSimulator.csproj --configuration Release --no-build --urls http://127.0.0.1:5091 > simulator.log 2>&1 &
+          dotnet-coverage connect --nologo wsa-ci "dotnet run --project src/simulators/WellSiteAutoPilot.ProviderSimulator/WellSiteAutoPilot.ProviderSimulator.csproj --configuration Release --no-build --urls http://127.0.0.1:5091" > simulator.log 2>&1 &
           echo $! > simulator.pid
 
           # The shipped Gateway's composition plus one made-up adapter (the test bench), so this journey also proves that an
           # adapter the product has never heard of is connected, authored against and run like a shipped one.
-          Providers__Simulator__BaseUrl=http://127.0.0.1:5091 CygNet__Simulator__BaseUrl=http://127.0.0.1:5091             dotnet run --project tests/WellSiteAutoPilot.TestAdapterGateway/WellSiteAutoPilot.TestAdapterGateway.csproj --configuration Release --no-build --urls http://127.0.0.1:5081 > gateway.log 2>&1 &
+          Providers__Simulator__BaseUrl=http://127.0.0.1:5091 CygNet__Simulator__BaseUrl=http://127.0.0.1:5091             dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.TestAdapterGateway/WellSiteAutoPilot.TestAdapterGateway.csproj --configuration Release --no-build --urls http://127.0.0.1:5081" > gateway.log 2>&1 &
           echo $! > gateway.pid
 
-          Security__ServiceKey="$WORKER_KEY" Runtime__IntegrationGatewayUrl=http://127.0.0.1:5081             dotnet run --project src/workers/WellSiteAutoPilot.Worker.DotNet/WellSiteAutoPilot.Worker.DotNet.csproj --configuration Release --no-build --urls http://127.0.0.1:5082 > worker.log 2>&1 &
+          Security__ServiceKey="$WORKER_KEY" Runtime__IntegrationGatewayUrl=http://127.0.0.1:5081             dotnet-coverage connect --nologo wsa-ci "dotnet run --project src/workers/WellSiteAutoPilot.Worker.DotNet/WellSiteAutoPilot.Worker.DotNet.csproj --configuration Release --no-build --urls http://127.0.0.1:5082" > worker.log 2>&1 &
           echo $! > worker.pid
 
-          Security__ServiceKey="$SERVER_KEY" ASPNETCORE_ENVIRONMENT=CI Swagger__Enabled=true Security__AuthenticationMode=TestHeader Security__BootstrapAdministrators__0='CI\wsa-admin' ConnectionStrings__WellSiteAutoPilot="$WSA_DATABASE_CONNECTION_STRING"             dotnet run --project src/server/WellSiteAutoPilot.Server/WellSiteAutoPilot.Server.csproj --configuration Release --no-build --urls http://127.0.0.1:5080 > server.log 2>&1 &
+          Security__ServiceKey="$SERVER_KEY" ASPNETCORE_ENVIRONMENT=CI Swagger__Enabled=true Security__AuthenticationMode=TestHeader Security__BootstrapAdministrators__0='CI\wsa-admin' ConnectionStrings__WellSiteAutoPilot="$WSA_DATABASE_CONNECTION_STRING"             dotnet-coverage connect --nologo wsa-ci "dotnet run --project src/server/WellSiteAutoPilot.Server/WellSiteAutoPilot.Server.csproj --configuration Release --no-build --urls http://127.0.0.1:5080" > server.log 2>&1 &
           echo $! > server.pid
 
           for attempt in {1..45}; do
@@ -1709,7 +1866,7 @@ jobs:
         run: |
           # Inject V1 through a test-only persistence fixture, never a product
           # HTTP endpoint accepting caller-supplied provider mappings.
-          response=$(dotnet run --project tests/WellSiteAutoPilot.AssetApiTests/WellSiteAutoPilot.AssetApiTests.csproj --configuration Release --no-build -- --v1-fixture)
+          response=$(dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.AssetApiTests/WellSiteAutoPilot.AssetApiTests.csproj --configuration Release --no-build -- --v1-fixture")
           execution_id=$(RESPONSE="$response" python - <<'PY'
           import json, os
           print(json.loads(os.environ["RESPONSE"])["executionId"])
@@ -1774,13 +1931,27 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          dotnet run --project tests/WellSiteAutoPilot.AssetApiTests/WellSiteAutoPilot.AssetApiTests.csproj --configuration Release --no-build -- --configured-e2e 2>&1 | tee e2e.log
+          dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.AssetApiTests/WellSiteAutoPilot.AssetApiTests.csproj --configuration Release --no-build -- --configured-e2e" 2>&1 | tee e2e.log
 
       - name: Verify a made-up adapter end to end
         shell: bash
         run: |
           set -o pipefail
-          dotnet run --project tests/WellSiteAutoPilot.AssetApiTests/WellSiteAutoPilot.AssetApiTests.csproj --configuration Release --no-build -- --test-adapter-e2e 2>&1 | tee -a e2e.log
+          dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.AssetApiTests/WellSiteAutoPilot.AssetApiTests.csproj --configuration Release --no-build -- --test-adapter-e2e" 2>&1 | tee -a e2e.log
+
+      # Runs before any process is stopped, so long-running hosts report what they executed.
+      - name: Collect .NET coverage
+        if: always() && steps.coverage-session.outcome == 'success'
+        run: dotnet-coverage shutdown --nologo wsa-ci
+
+      - name: Upload .NET coverage
+        if: always() && steps.coverage-session.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-dotnet-${{ github.job }}
+          path: artifacts/coverage/dotnet-${{ github.job }}.cobertura.xml
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Annotate runtime logs on failure
         if: failure()
@@ -1812,3 +1983,66 @@ jobs:
             if test -f "$pid_file"; then kill $(cat "$pid_file") || true; fi
           done
           docker rm --force wsa-nats-shadow-ci || true
+
+  coverage:
+    name: Coverage ratchet
+    needs:
+      - foundation-build
+      - persistence-integration
+      - messaging-integration
+      - execution-dispatch-integration
+      - provider-gateway-integration
+      - shadow-execution-e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Download coverage reports
+        uses: actions/download-artifact@v4
+        with:
+          pattern: coverage-*
+          path: artifacts/coverage
+          merge-multiple: true
+
+      - name: Compare coverage with the baseline
+        run: >
+          python tools/ci/check_coverage.py measure
+          --dotnet 'artifacts/coverage/dotnet-*.cobertura.xml'
+          --baseline tools/ci/coverage-policy/baseline.json
+          --summary "$GITHUB_STEP_SUMMARY"
+
+  # The one check to require in branch protection. A job added to this workflow
+  # must be listed under needs; the conventions guard fails until it is.
+  ci-passed:
+    name: CI passed
+    if: always()
+    needs:
+      - engineering-conventions
+      - foundation-build
+      - persistence-integration
+      - messaging-integration
+      - execution-dispatch-integration
+      - provider-gateway-integration
+      - shadow-execution-e2e
+      - coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require every job to succeed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          failed=$(echo "$NEEDS" | jq -r 'to_entries[] | select(.value.result != "success") | "\(.key): \(.value.result)"')
+          if [ -n "$failed" ]; then
+            echo "These jobs did not succeed:"
+            echo "$failed"
+            exit 1
+          fi
+          echo "Every CI job succeeded."
