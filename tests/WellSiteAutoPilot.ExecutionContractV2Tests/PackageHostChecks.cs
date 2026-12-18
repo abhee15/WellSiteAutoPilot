@@ -158,7 +158,7 @@ internal static class PackageHostChecks
         }
     }
 
-    private static async Task<(byte[] Bytes, string Hash, string Manifest)> PackAsync(LogicModuleManifest manifest, string? payloadPath = null)
+    internal static async Task<(byte[] Bytes, string Hash, string Manifest)> PackAsync(LogicModuleManifest manifest, string? payloadPath = null)
     {
         var json = JsonSerializer.Serialize(manifest, Options);
         using var buffer = new MemoryStream();

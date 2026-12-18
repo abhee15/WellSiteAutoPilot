@@ -3,6 +3,7 @@ using WellSiteAutoPilot.Domain.Logic;
 using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
 using WellSiteAutoPilot.Messaging.Contracts.Execution;
+using WellSiteAutoPilot.ModuleSdk;
 using WellSiteAutoPilot.Worker.DotNet.Execution;
 
 namespace WellSiteAutoPilot.ExecutionContractV2Tests;
@@ -75,7 +76,62 @@ internal static class RulesOptionalReadChecks
         await RejectAsync(() => Run(null, new("FORESITE_MEASUREMENT_MISSING", FailureKind.NotFound)), "FORESITE_MEASUREMENT_MISSING");
 
         if (Directory.Exists(directory)) throw new InvalidOperationException("Rules execution extracted package files.");
+        await CodePackageAsync(request, manifest, now, present, Run);
         Console.WriteLine("Hosted rules runs leave out a missing optional input and still fail a required or refused one.");
+    }
+
+    /// <summary>
+    /// The same logic as a code package written against SDK 1.4.0 runs as the rules package does: the same results, the same
+    /// inputs left out and the same refusals. A package written for an older SDK keeps the contract it was built for, so a
+    /// missing optional input still fails its run.
+    /// </summary>
+    private static async Task CodePackageAsync(ExecutionRequestedV2 request, LogicModuleManifest rules, DateTimeOffset now,
+        ObservedExecutionResult rulesPresent, Func<Refusal?, Refusal?, Task<ObservedExecutionResult>> runRules)
+    {
+        var manifest = rules with
+        {
+            ModuleId = DeclaredInputsProbeModule.ModuleId, EntryPoint = typeof(DeclaredInputsProbeModule).FullName!,
+            MinimumSdkVersion = WellSiteAutoPilot.Application.Logic.OptionalInputs.DeclaredInputsSdkVersion
+        };
+        var older = manifest with { MinimumSdkVersion = "1.3.0" };
+        if (!WellSiteAutoPilot.Application.Logic.OptionalInputs.HonouredBy(manifest) ||
+            WellSiteAutoPilot.Application.Logic.OptionalInputs.HonouredBy(older))
+            throw new InvalidOperationException("Only a code module built for SDK 1.4.0 or later receives its inputs as declared.");
+
+        async Task<ObservedExecutionResult> Run(LogicModuleManifest declared, Refusal? amps, Refusal? fillage = null)
+        {
+            var package = await PackageHostChecks.PackAsync(declared);
+            var directory = Path.Combine(Path.GetTempPath(), "wsa-declared-inputs-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var host = new DotNetModulePackageHost(new CopySource(package.Bytes), directory);
+                var hosted = new ExecutionRequestedV3(request with { ModuleId = declared.ModuleId, ModuleVersion = declared.Version },
+                    new(package.Hash, package.Manifest));
+                return await new ModuleExecutionEngine(new Reader(now, amps, fillage), new BuiltInLogicModuleResolver(), packageHost: host)
+                    .ExecuteObservedAsync(hosted, "declared-inputs", now);
+            }
+            finally
+            {
+                if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+                if (Directory.Exists(directory + ".leases")) Directory.Delete(directory + ".leases", recursive: true);
+            }
+        }
+
+        static string Json(LogicModuleExecutionResult result) => System.Text.Json.JsonSerializer.Serialize(result);
+
+        var present = await Run(manifest, null);
+        if (Json(present.Result) != Json(rulesPresent.Result) || present.InputObservations.Count != 2)
+            throw new InvalidOperationException("A code module written from rules did not reach the rules package's result.");
+        var missing = new Refusal("ACME_READING_EMPTY", FailureKind.NotFound);
+        var skipped = await Run(manifest, missing);
+        if (Json(skipped.Result) != Json((await runRules(missing, null)).Result) || skipped.InputObservations.Single().RequirementId != "fillage")
+            throw new InvalidOperationException("A code module built for SDK 1.4.0 did not have its missing optional input left out.");
+        await RejectAsync(() => Run(manifest, new("FORESITE_UNAVAILABLE", FailureKind.DependencyUnavailable)), "FORESITE_UNAVAILABLE");
+        await RejectAsync(() => Run(manifest, null, new("FORESITE_MEASUREMENT_MISSING", FailureKind.NotFound)), "FORESITE_MEASUREMENT_MISSING");
+
+        if ((await Run(older, null)).Result.OutcomeCode != "LOW_WITH_AMPS")
+            throw new InvalidOperationException("A code module built for an older SDK did not run with every input present.");
+        await RejectAsync(() => Run(older, missing), "ACME_READING_EMPTY");
     }
 
     private static async Task RejectAsync(Func<Task> operation, string code)

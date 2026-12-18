@@ -58,6 +58,7 @@ if (failedRoundTrip?.FailureCode != "MODULE_INPUT_REJECTED" || failedRoundTrip.O
 
 await StructuredCardChecks.RunAsync();
 RulesRuntimeChecks.Run();
+await RulesModuleHostChecks.RunAsync();
 
 Console.WriteLine("Logic Module SDK contract checks passed.");
 return 0;
