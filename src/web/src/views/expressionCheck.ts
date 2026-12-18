@@ -42,7 +42,7 @@ const functionArity: Record<string, [number, number]> = {
   if: [3, 3],
 };
 
-interface Token {
+export interface Token {
   type: 'number' | 'text' | 'name' | 'symbol' | 'end';
   text: string;
   position: number;
@@ -58,7 +58,12 @@ function fail(code: ExpressionIssueCode, position: number, detail = ''): never {
   throw new Failure({ code, position, detail });
 }
 
-function tokenize(text: string): Token[] {
+/**
+ * Splits an expression into tokens exactly as the server's RuleExpressionParser does. Leniently, text that the server
+ * refuses still gives its tokens: an unknown character is passed over and an unclosed text value runs to the end, so
+ * the names in a half-typed expression can still be found.
+ */
+export function tokenize(text: string, lenient = false): Token[] {
   const tokens: Token[] = [];
   let index = 0;
   while (index < text.length) {
@@ -74,8 +79,11 @@ function tokenize(text: string): Token[] {
       while (index < text.length && /[A-Za-z0-9_]/.test(text[index])) index++;
       tokens.push({ type: 'name', text: text.slice(start, index), position: start });
     } else if (c === '"') {
-      const close = text.indexOf('"', index + 1);
-      if (close < 0) fail('textOpen', index);
+      let close = text.indexOf('"', index + 1);
+      if (close < 0) {
+        if (!lenient) fail('textOpen', index);
+        close = text.length;
+      }
       tokens.push({ type: 'text', text: text.slice(index + 1, close), position: index });
       index = close + 1;
     } else {
@@ -85,6 +93,8 @@ function tokenize(text: string): Token[] {
         index += 2;
       } else if ('+-*/<>()!,'.includes(c)) {
         tokens.push({ type: 'symbol', text: c, position: index });
+        index++;
+      } else if (lenient) {
         index++;
       } else {
         fail('char', index, c);

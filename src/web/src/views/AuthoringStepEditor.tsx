@@ -73,6 +73,7 @@ export function AuthoringStepEditor({
         <ParameterCard
           rules={rules}
           index={step.index}
+          inputNames={inputNames}
           problem={parameterProblems(rules, inputNames).get(step.index)}
           onChange={onChange}
         />
@@ -96,6 +97,6 @@ export function AuthoringStepEditor({
       );
     }
     case 'state':
-      return <StateCard rules={rules} index={step.index} onChange={onChange} />;
+      return <StateCard rules={rules} index={step.index} inputNames={inputNames} onChange={onChange} />;
   }
 }

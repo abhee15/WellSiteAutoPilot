@@ -31,6 +31,7 @@ import {
   updateCalculation,
   updateInvariant,
   ruleNameProblem,
+  renameProblem,
   newNameProblem,
   newInvariantNameProblem,
   alarmIdValid,
@@ -50,6 +51,7 @@ import type {
 import type { AdapterCommandResponse } from '../api/generated/v1/types.gen';
 import { ruleLimits } from './rulesContract.generated';
 import { checkExpression } from './expressionCheck';
+import { NameField, nameError, useAuthoringNames, useGuardedRemove } from './AuthoringNames';
 import type { ExpressionIssue, ExpressionKind } from './expressionCheck';
 import type { MessageKey } from '../localization';
 
@@ -164,14 +166,7 @@ function ExpressionField({
   );
 }
 
-/** The message shown beside a name that can't be used, wherever a name is typed. */
-export const nameProblemCopy: Record<NameProblem, 'flow.problemName' | 'flow.problemDuplicate'> = {
-  name: 'flow.problemName',
-  duplicate: 'flow.problemDuplicate',
-};
-
-/** The message for a name problem, or nothing when the name is fine. */
-export const nameError = (problem: NameProblem | undefined) => problem && t(nameProblemCopy[problem]);
+export { nameError, nameProblemCopy } from './AuthoringNames';
 
 /**
  * The one box for naming a new item. The name is checked as it is typed: a name the logic can't use shows why beside the
@@ -272,6 +267,8 @@ export function CalculationCard({
   inputNames: string[];
   onChange: (next: RulesModel) => void;
 }) {
+  const names = useAuthoringNames(rules, inputNames, onChange);
+  const guard = useGuardedRemove(names);
   const item = rules.calculations[index];
   if (!item) return null;
   return (
@@ -286,11 +283,19 @@ export function CalculationCard({
             icon={Trash2}
             iconOnly
             variant="quiet"
-            onClick={() => onChange(removeCalculation(rules, index))}
+            onClick={() => guard.remove('calculation', item.id, () => onChange(removeCalculation(rules, index)))}
           />
         }
       />
+      {guard.notice}
       <div className="authoring-card-body">
+        <NameField
+          label={t('flow.parameterName')}
+          name={item.id}
+          problem={renameProblem(rules, 'calculation', inputNames, index, item.id)}
+          check={(name) => renameProblem(rules, 'calculation', inputNames, index, name)}
+          onRename={(name) => names.rename('calculation', index, name)}
+        />
         <TextField
           label={t('flow.parameterUnit')}
           value={item.unit ?? ''}
@@ -702,6 +707,8 @@ export function RuleCard({
   onIntent: (intent: 'report' | 'hold') => void;
   onChange: (next: RulesModel) => void;
 }) {
+  const named = useAuthoringNames(rules, inputNames, onChange);
+  const guard = useGuardedRemove(named);
   const item = rules.rules[index];
   if (!item) return null;
   const names = namesBefore(rules, inputNames, null);
@@ -742,11 +749,12 @@ export function RuleCard({
               icon={Trash2}
               iconOnly
               variant="quiet"
-              onClick={() => onChange(removeRule(rules, index))}
+              onClick={() => guard.remove('rule', item.id, () => onChange(removeRule(rules, index)))}
             />
           </>
         }
       />
+      {guard.notice}
       <dl className="detail-facts authoring-rule-facts">
         {item.when ? (
           <>
@@ -773,12 +781,12 @@ export function RuleCard({
         title={t('flow.ruleEdit')}
         open={item.when === '' || ruleNameProblem(rules, index) !== undefined}
       >
-        <TextField
+        <NameField
           label={t('flow.parameterName')}
-          value={item.id}
-          maxLength={ruleLimits.maximumIdentifierLength}
-          error={nameError(ruleNameProblem(rules, index))}
-          onChange={(event) => onChange(updateRule(rules, index, { id: event.target.value.trim() }))}
+          name={item.id}
+          problem={ruleNameProblem(rules, index)}
+          check={(name) => renameProblem(rules, 'rule', inputNames, index, name)}
+          onRename={(name) => named.rename('rule', index, name)}
         />
         <ExpressionField
           label={t('flow.when')}

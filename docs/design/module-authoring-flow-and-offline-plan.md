@@ -117,7 +117,12 @@ One branch per feature, each a pull request to `develop`. Lanes run side by side
    of ForeSite and CygNet codes), then `feature/preview-snapshot-from-adapter` (the live preview's surveillance snapshot read
    through the draft adapter's description instead of ForeSite's route).
 4. Workflow gaps: `feature/scenario-assertions`, `feature/rules-preview-unsaved`, `feature/rules-reference-graph`, alongside
-   `feature/authoring-download-import` (own service and endpoint file).
+   `feature/authoring-download-import` (own service and endpoint file). The reference graph (`rulesReferences.ts`) finds every
+   place a definition reads a name. Settings, calculations, run state and rules are renamed in their card, and the rename reaches
+   formulas, reasons, limits, audits, constraints, input history windows and the scenarios' values and checks. A typed name takes
+   effect only once it is free and valid, so reads never point at a half-typed or taken name. Removing an input, setting,
+   calculation or run state that something still reads is refused with a list of what reads it; otherwise the values the
+   scenarios recorded for it go with it. Renaming a group setpoint is left for the decision-block work, which changes groups.
 5. Rules v2: `feature/rules-decision-blocks` first, then `feature/rules-conditions`, `feature/rules-formula-checks`,
    `feature/rules-step-notes`, `feature/rules-unit-warnings`.
 6. Two lanes:
@@ -168,6 +173,10 @@ Nothing here is new; it names the rules this work must not drift from.
   original untouched (`ModuleProjectTransferChecks`).
 - Every route is reviewed for its permission, including routes kept in endpoint files beside `Program.cs`: such a file must be
   one extension on the v1 group registered once in `Program.cs` (`tools/ci/check_api_authorization.py`).
+- The web's name finder reads the same names, at the same places and in the same namespace (a value or run state), as the
+  server's expression parser and reason templates on shared cases (`tests/fixtures/rules-expression-names.json`, checked by
+  `RulesExpressionNameFixtureChecks` and `rules-references.test.tsx`), so a rename never misses a read or rewrites text that
+  is not one.
 - Generated .NET and Python code gives the same result as the rules engine on shared fixtures.
 - The C# rules model, the schema, the language catalogue and the web model stay in step (extends today's checks to v2).
 - The test adapter runs authoring, preview, package build, download and worker execution with no product code naming it.

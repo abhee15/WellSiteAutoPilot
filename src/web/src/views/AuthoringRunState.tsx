@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ActionButton } from '../components/ActionButton';
 import { AddByName, AlarmFields } from './AuthoringLogic';
 import { CardHead } from './AuthoringCard';
+import { NameField, useAuthoringNames, useGuardedRemove } from './AuthoringNames';
 import { SelectField, TextField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
 import { Section } from '../components/Section';
@@ -14,6 +15,7 @@ import {
   addState,
   removeAudit,
   removeState,
+  renameProblem,
   setClearAlarms,
   stateKinds,
   updateAudit,
@@ -201,12 +203,17 @@ export function AuditsEditor({
 export function StateCard({
   rules,
   index,
+  inputNames,
   onChange,
 }: {
   rules: RulesModel;
   index: number;
+  /** The names of the module's inputs, which a state may not take. */
+  inputNames: string[];
   onChange: (next: RulesModel) => void;
 }) {
+  const names = useAuthoringNames(rules, inputNames, onChange);
+  const guard = useGuardedRemove(names);
   const item = (rules.state ?? [])[index];
   if (!item) return null;
   return (
@@ -220,11 +227,19 @@ export function StateCard({
             icon={Trash2}
             iconOnly
             variant="quiet"
-            onClick={() => onChange(removeState(rules, index))}
+            onClick={() => guard.remove('state', item.name, () => onChange(removeState(rules, index)))}
           />
         }
       />
+      {guard.notice}
       <div className="authoring-card-body">
+        <NameField
+          label={t('flow.parameterName')}
+          name={item.name}
+          problem={renameProblem(rules, 'state', inputNames, index, item.name)}
+          check={(name) => renameProblem(rules, 'state', inputNames, index, name)}
+          onRename={(name) => names.rename('state', index, name)}
+        />
         <SelectField
           label={t('flow.stateKind')}
           value={item.kind}
@@ -261,7 +276,7 @@ export function RunStateEditor({
         <ul className="authoring-flow-inputs">
           {state.map((_, index) => (
             <li key={index} className="authoring-flow-input">
-              <StateCard rules={rules} index={index} onChange={onChange} />
+              <StateCard rules={rules} index={index} inputNames={inputNames} onChange={onChange} />
             </li>
           ))}
         </ul>

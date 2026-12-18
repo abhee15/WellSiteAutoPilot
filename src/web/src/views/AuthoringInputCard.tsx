@@ -5,12 +5,14 @@ import { NumberField, SelectField, ToggleField } from '../components/FormFields'
 import { t } from '../localization';
 import type { MessageKey } from '../localization';
 import { CardHead } from './AuthoringCard';
+import { useGuardedRemove, useSharedAuthoringNames } from './AuthoringNames';
 import {
   alarmCapability,
   dailyCapability,
   historyCapability,
   inputIsOptional,
   inputName,
+  inputsOf,
   removeInput,
   setInputMaximumAge,
   setInputOptional,
@@ -76,13 +78,21 @@ export function InputCard({
   onHint: (inputId: string, next: GuidedSourceHintRequest | null) => void;
 }) {
   const id = text(input.id);
+  const guard = useGuardedRemove(useSharedAuthoringNames());
+  const name = inputName(input);
+  // Another input under the same name still answers every read of it, so removing this one breaks nothing.
+  const sharesName = inputsOf(manifest).filter((item) => inputName(item) === name).length > 1;
+  const remove = () => {
+    onEdit(removeInput(manifest, id));
+    onHint(id, null);
+  };
   // Inputs come from the module's own provider unless added from an external source; only those say so.
   const externalSource = hints.find((hint) => hint.inputId === id)?.externalSource ?? '';
   return (
     <>
       <CardHead
         tag={externalSource ? t('flow.tagExternal') : t('flow.tagWellData')}
-        name={inputName(input)}
+        name={name}
         meta={[
           input.requiredCapability === historyCapability
             ? input.windowMinutes == null
@@ -110,14 +120,12 @@ export function InputCard({
               icon={Trash2}
               iconOnly
               variant="quiet"
-              onClick={() => {
-                onEdit(removeInput(manifest, id));
-                onHint(id, null);
-              }}
+              onClick={() => (sharesName ? remove() : guard.remove('input', name, remove))}
             />
           </>
         }
       />
+      {guard.notice}
       <div className="authoring-card-body">
         <NumberField
           label={t('flow.maximumAge')}
