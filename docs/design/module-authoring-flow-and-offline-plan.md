@@ -98,6 +98,11 @@ These run on the first branches of each lane and their results are written back 
    also written out in words, and its editor (`AuthoringStepEditor`, decisions included) opens below the chart. In Flow the
    test panel moves to the right once the workbench is wider than 92em, where the compact chart and the panel fit side by
    side; `capture-authoring.py` checks both placements and that the page never scrolls sideways.
+   `feature/authoring-flow-adding` added **Add a step** under the chart: one list of every kind of step, then the same form
+   the Workflow tab uses for that kind (the input picker `AddInput` in `AuthoringInputs.tsx`, `AddNamedStep` for settings,
+   state, audits and calculations, `AddRule` with its starters, and `AddDecisionForm` with its limit), so a name, a starter
+   or a reading is checked the same way wherever it is added. A rule goes to the decision chosen in the chart unless another
+   is picked. Once the chart draws the new step, it is chosen and its editor opens.
 
 ## Shared components first
 

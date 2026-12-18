@@ -649,3 +649,8 @@
   color: var(--color-text-secondary);
   font-size: var(--font-size-body-small);
 }
+
+.authoring-flow-add {
+  display: grid;
+  gap: var(--space-12);
+}

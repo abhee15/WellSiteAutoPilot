@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { InputsEditor } from '../../src/views/AuthoringFlow';
+import { InputsEditor } from '../../src/views/AuthoringInputs';
 import { loadAdapterOperations } from '../../src/views/adapterOperations';
 
 vi.mock('../../src/views/adapterOperations', () => ({ loadAdapterOperations: vi.fn() }));

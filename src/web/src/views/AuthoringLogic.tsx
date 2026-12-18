@@ -9,9 +9,12 @@ import '../components/detailFacts.css';
 import { CollapsibleSection, Section } from '../components/Section';
 import { t } from '../localization';
 import {
+  addAudit,
   addCalculation,
   addInvariant,
+  addParameter,
   addRule,
+  addState,
   blankGroup,
   blankRecommendation,
   functionNames,
@@ -271,15 +274,18 @@ const starterLabel: Record<RuleStarterId, MessageKey> = {
 
 /** Adding a rule offers a starter shape (report, hold, a setpoint change, or the usual catch-all), so a new rule
  * never begins as a fully blank card. */
-function AddRule({
+export function AddRule({
   rules,
   decision,
   onChange,
+  onAdded,
 }: {
   rules: RulesModel;
   /** The decision the new rule helps make, in a module that makes several. */
   decision?: string;
   onChange: (next: RulesModel) => void;
+  /** Told the new rule's name once it is added, such as to choose it in the Flow tab. */
+  onAdded?: (name: string) => void;
 }) {
   const [starter, setStarter] = useState<RuleStarterId | ''>('');
   return (
@@ -290,6 +296,7 @@ function AddRule({
       onAdd={(name) => {
         onChange(addRule(rules, name, starter || undefined, decision));
         setStarter('');
+        onAdded?.(name);
       }}
     >
       <SelectField
@@ -321,7 +328,6 @@ function AddDecision({
   inputNames: string[];
   onChange: (next: RulesModel) => void;
 }) {
-  const named = useAuthoringNames(rules, inputNames, onChange);
   const first = !rules.decisions;
   return (
     <Section
@@ -330,19 +336,84 @@ function AddDecision({
         first ? t('flow.decisionsGuide') + (rules.rules.length > 0 ? ' ' + t('flow.decisionFirstHint') : '') : undefined
       }
     >
-      {(rules.decisions?.length ?? 0) < ruleLimits.maximumDecisions ? (
-        <AddByName
-          label={t('flow.decisionName')}
-          action={t('flow.addDecision')}
-          problem={(name) => newNameProblem(rules, 'decision', inputNames, name)}
-          onAdd={(name) => named.reshape((content) => addDecisionEverywhere(content, name))}
-        />
-      ) : (
-        <Notice tone="info" announce={false}>
-          {t('flow.decisionsFull', { count: ruleLimits.maximumDecisions })}
-        </Notice>
-      )}
+      <AddDecisionForm rules={rules} inputNames={inputNames} onChange={onChange} />
     </Section>
+  );
+}
+
+/** The name box for a new decision, or why no more can be added. Shared by the rules list and the Flow tab. */
+export function AddDecisionForm({
+  rules,
+  inputNames,
+  onChange,
+  onAdded,
+}: {
+  rules: RulesModel;
+  inputNames: string[];
+  onChange: (next: RulesModel) => void;
+  /** Told the new decision's name once it is added. */
+  onAdded?: (name: string) => void;
+}) {
+  const named = useAuthoringNames(rules, inputNames, onChange);
+  return (rules.decisions?.length ?? 0) < ruleLimits.maximumDecisions ? (
+    <AddByName
+      label={t('flow.decisionName')}
+      action={t('flow.addDecision')}
+      problem={(name) => newNameProblem(rules, 'decision', inputNames, name)}
+      onAdd={(name) => {
+        named.reshape((content) => addDecisionEverywhere(content, name));
+        onAdded?.(name);
+      }}
+    />
+  ) : (
+    <Notice tone="info" announce={false}>
+      {t('flow.decisionsFull', { count: ruleLimits.maximumDecisions })}
+    </Notice>
+  );
+}
+
+/** A step that is added by its name alone. */
+export type NamedStepKind = 'setting' | 'audit' | 'calculation' | 'state';
+
+const namedStepAdd: Record<
+  NamedStepKind,
+  { action: MessageKey; add: (rules: RulesModel, name: string) => RulesModel }
+> = {
+  setting: { action: 'flow.addParameter', add: addParameter },
+  audit: { action: 'flow.addAudit', add: addAudit },
+  calculation: { action: 'flow.addCalculation', add: addCalculation },
+  state: { action: 'flow.addState', add: addState },
+};
+
+/**
+ * The name box for a new setting, audit, calculation or value kept between runs. Shared by each list in the Workflow
+ * tab and the Flow tab, so a name is checked the same way wherever a step is added.
+ */
+export function AddNamedStep({
+  kind,
+  rules,
+  inputNames,
+  onChange,
+  onAdded,
+}: {
+  kind: NamedStepKind;
+  rules: RulesModel;
+  inputNames: string[];
+  onChange: (next: RulesModel) => void;
+  /** Told the new step's name once it is added. */
+  onAdded?: (name: string) => void;
+}) {
+  const { action, add } = namedStepAdd[kind];
+  return (
+    <AddByName
+      label={t('flow.parameterName')}
+      action={t(action)}
+      problem={(name) => newNameProblem(rules, kind, inputNames, name)}
+      onAdd={(name) => {
+        onChange(add(rules, name));
+        onAdded?.(name);
+      }}
+    />
   );
 }
 
@@ -456,12 +527,7 @@ export function CalculationsEditor({
           ))}
         </ul>
       )}
-      <AddByName
-        label={t('flow.parameterName')}
-        action={t('flow.addCalculation')}
-        problem={(name) => newNameProblem(rules, 'calculation', inputNames, name)}
-        onAdd={(name) => onChange(addCalculation(rules, name))}
-      />
+      <AddNamedStep kind="calculation" rules={rules} inputNames={inputNames} onChange={onChange} />
     </Section>
   );
 }
