@@ -30,6 +30,15 @@ export interface Scenario extends ScenarioChecks {
   expectedGroup?: Record<string, number>;
   /** The declared state the run must leave; a state not listed here is not checked. */
   expectedState?: Record<string, string>;
+  /** In a module that makes several decisions, what each decision must do, by decision name; one left out is not checked. */
+  expectedDecisions?: Record<string, DecisionExpectation>;
+}
+
+/** What one decision must do: its outcome (NONE when no rule matched), reason code and group status; absent is unchecked. */
+export interface DecisionExpectation {
+  outcome?: string;
+  reasonCode?: string;
+  groupStatus?: string;
 }
 
 const pairs = (value: Record<string, string | number> | undefined) =>

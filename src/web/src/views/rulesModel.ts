@@ -15,6 +15,7 @@ import type {
   RulesAudit,
   RulesAuditFailure,
   RulesCalculation,
+  RulesDecision,
   RulesDefinition,
   RulesInvariant,
   RulesParameter,
@@ -95,6 +96,17 @@ export interface RuleItem {
   /** Run state to store when this rule decides, by state name. */
   set?: Record<string, string>;
   oncePer?: (typeof ruleKinds.oncePer)[number];
+  /** The decision this rule helps make, in a module that makes several; absent when the module makes one. */
+  decision?: string;
+}
+
+/**
+ * One of several decisions a module makes, such as the pump speed and whether to raise an alarm. Each decision's rules
+ * are tried in order on their own, and the first that matches makes that decision.
+ */
+export interface RuleDecision {
+  id: string;
+  title?: string;
 }
 
 export type StateKind = (typeof ruleKinds.state)[number];
@@ -132,6 +144,8 @@ export interface RulesModel {
   auditMode?: AuditMode;
   state?: RuleStateItem[];
   clearAlarms?: string[];
+  /** Absent when the module makes one decision; otherwise every rule names one of these. */
+  decisions?: RuleDecision[];
 }
 
 /** True only when the editor's type has exactly the server type's fields and every value it holds is one the server reads. */
@@ -162,7 +176,11 @@ export type RulesModelMirrorsServer = [
   Holds<Mirrors<RuleStateItem, RulesStateItem>>,
   Holds<Mirrors<RuleAudit, RulesAudit>>,
   Holds<Mirrors<RuleAuditFailure, RulesAuditFailure>>,
+  Holds<Mirrors<RuleDecision, RulesDecision>>,
 ];
+
+/** The outcome of a run of a module that makes several decisions once it has made them; each decision has its own. */
+export const decisionsOutcome: (typeof reservedOutcomeCodes)[number] = 'DECISIONS_EVALUATED';
 
 export const emptyRules: RulesModel = { parameters: [], calculations: [], rules: [] };
 
@@ -179,7 +197,7 @@ const identifier = rulePatterns.identifier;
 export type NameProblem = 'name' | 'duplicate';
 
 /** The items an author names in the logic. */
-export type NamedKind = 'setting' | 'calculation' | 'state' | 'rule' | 'audit';
+export type NamedKind = 'setting' | 'calculation' | 'state' | 'rule' | 'audit' | 'decision';
 
 /** Settings, calculations and run state are read by expressions, so a function name or keyword can't be one of them.
  * Rules, audits and invariants are labels that only need to be unique among their own kind. */
@@ -211,6 +229,8 @@ function namesInUse(model: RulesModel, kind: NamedKind, inputNames: string[]): S
       return new Set(model.rules.map((item) => item.id));
     case 'audit':
       return new Set((model.audits ?? []).map((item) => item.id));
+    case 'decision':
+      return new Set((model.decisions ?? []).map((item) => item.id));
     case 'state':
       return new Set([...valueNames(model, inputNames), ...(model.state ?? []).map((item) => item.name)]);
     default:
@@ -240,6 +260,8 @@ function withoutItem(model: RulesModel, kind: NamedKind, index: number): RulesMo
       return { ...model, rules: keep(model.rules) };
     case 'audit':
       return { ...model, audits: keep(model.audits ?? []) };
+    case 'decision':
+      return { ...model, decisions: keep(model.decisions ?? []) };
   }
 }
 
@@ -371,7 +393,12 @@ function ruleOf(item: Record<string, unknown>): RuleItem {
     ...(alarm ? { alarm } : {}),
     ...(set ? { set } : {}),
     ...(item.oncePer === 'day' ? { oncePer: 'day' as const } : {}),
+    ...(typeof item.decision === 'string' ? { decision: item.decision } : {}),
   };
+}
+
+function decisionOf(item: Record<string, unknown>): RuleDecision {
+  return { id: textOf(item.id), ...(typeof item.title === 'string' ? { title: item.title } : {}) };
 }
 
 /** Null when stored text is not a rules definition, so a caller can refuse it rather than save an empty one over it. */
@@ -402,6 +429,7 @@ export function parseRules(json: string | null | undefined): RulesModel | null {
       ...(value.auditMode === 'first' || value.auditMode === 'all' ? { auditMode: value.auditMode } : {}),
       ...(state ? { state } : {}),
       ...(clearAlarms ? { clearAlarms } : {}),
+      ...(Array.isArray(value.decisions) ? { decisions: listOf(value.decisions).map(decisionOf) } : {}),
     };
   } catch {
     return null;
@@ -497,7 +525,11 @@ export function removeCalculation(model: RulesModel, index: number): RulesModel 
 /** A starter pre-fills the shape seen most often in the sample modules, so a new rule never begins fully blank. */
 export type RuleStarterId = 'report' | 'hold' | 'setpoint' | 'catchAll';
 
-export function addRule(model: RulesModel, id: string, starter?: RuleStarterId): RulesModel {
+/**
+ * Adds a rule last among the rules of `decision`, or of the first decision when none is named; in a module that makes one
+ * decision, last of all.
+ */
+export function addRule(model: RulesModel, id: string, starter?: RuleStarterId, decision?: string): RulesModel {
   const found = starter ? ruleStarters.find((item) => item.id === starter) : undefined;
   const rule: RuleItem = found
     ? {
@@ -509,7 +541,17 @@ export function addRule(model: RulesModel, id: string, starter?: RuleStarterId):
         recommend: found.recommend,
       }
     : { id, when: '', reason: '', outcomeCode: '', title: null, recommend: null };
-  return { ...model, rules: [...model.rules, rule] };
+  const owner = model.decisions ? (decision ?? model.decisions[0]?.id) : undefined;
+  return owner === undefined
+    ? { ...model, rules: [...model.rules, rule] }
+    : placeInDecision(model, { ...rule, decision: owner });
+}
+
+/** The module with `rule` placed after the last rule of its decision, so each decision's rules stay together. */
+function placeInDecision(model: RulesModel, rule: RuleItem): RulesModel {
+  const last = model.rules.reduce((found, item, index) => (item.decision === rule.decision ? index : found), -1);
+  const at = last === -1 ? model.rules.length : last + 1;
+  return { ...model, rules: [...model.rules.slice(0, at), rule, ...model.rules.slice(at)] };
 }
 
 export function updateRule(model: RulesModel, index: number, patch: Partial<RuleItem>): RulesModel {
@@ -525,8 +567,15 @@ export function removeRule(model: RulesModel, index: number): RulesModel {
   return { ...model, rules: model.rules.filter((_, at) => at !== index) };
 }
 
+/**
+ * Moves a rule one place earlier or later in the order it is tried. In a module that makes several decisions, the place
+ * is among the rules of its own decision, since each decision tries only its own rules.
+ */
 export function moveRule(model: RulesModel, index: number, by: -1 | 1): RulesModel {
-  const target = index + by;
+  const decision = model.rules[index]?.decision;
+  let target = index + by;
+  while (model.decisions && target >= 0 && target < model.rules.length && model.rules[target].decision !== decision)
+    target += by;
   if (target < 0 || target >= model.rules.length) return model;
   const rules = [...model.rules];
   [rules[index], rules[target]] = [rules[target], rules[index]];
@@ -699,6 +748,133 @@ export function setClearAlarms(model: RulesModel, ids: string[]): RulesModel {
   return ids.length === 0 ? omit(model, 'clearAlarms') : { ...model, clearAlarms: ids };
 }
 
+/** The rules of one decision, each with its place in the module's rule list; all of them when the module makes one. */
+export function rulesOfDecision(model: RulesModel, decision: string | undefined): { rule: RuleItem; index: number }[] {
+  return model.rules.flatMap((rule, index) =>
+    decision === undefined || rule.decision === decision ? [{ rule, index }] : [],
+  );
+}
+
+/**
+ * Adds a decision. The first one turns a module that makes one decision into one that makes several: the rules it has
+ * become the rules of that first decision, so nothing the module did changes until the author adds another.
+ */
+export function addDecision(model: RulesModel, id: string): RulesModel {
+  if (!model.decisions)
+    return { ...model, decisions: [{ id }], rules: model.rules.map((rule) => ({ ...rule, decision: id })) };
+  return { ...model, decisions: [...model.decisions, { id }] };
+}
+
+/** An empty title means the decision is shown by its name. */
+export function setDecisionTitle(model: RulesModel, index: number, title: string): RulesModel {
+  const decisions = (model.decisions ?? []).map((item, at) =>
+    at !== index ? item : title.trim() === '' ? { id: item.id } : { ...item, title },
+  );
+  return { ...model, decisions };
+}
+
+/** Renames a decision and points its rules at the new name. A name another decision shares is renamed in place only. */
+export function renameDecision(model: RulesModel, index: number, to: string): RulesModel {
+  const from = model.decisions?.[index]?.id;
+  if (from === undefined || from === to) return model;
+  const follow = model.decisions!.filter((item) => item.id === from).length === 1;
+  return {
+    ...model,
+    decisions: model.decisions!.map((item, at) => (at === index ? { ...item, id: to } : item)),
+    rules: follow
+      ? model.rules.map((rule) => (rule.decision === from ? { ...rule, decision: to } : rule))
+      : model.rules,
+  };
+}
+
+/**
+ * Whether a decision can be removed: one that has no rules, or the only decision, whose rules then stay as the rules of
+ * a module that makes one decision. A decision among several keeps its rules until they are moved or removed.
+ */
+export function decisionRemovable(model: RulesModel, index: number): boolean {
+  const decision = model.decisions?.[index];
+  if (!decision) return false;
+  return model.decisions!.length === 1 || !model.rules.some((rule) => rule.decision === decision.id);
+}
+
+export function removeDecision(model: RulesModel, index: number): RulesModel {
+  if (!decisionRemovable(model, index)) return model;
+  if (model.decisions!.length === 1)
+    return { ...omit(model, 'decisions'), rules: model.rules.map((rule) => omit(rule, 'decision')) };
+  return { ...model, decisions: model.decisions!.filter((_, at) => at !== index) };
+}
+
+/** Moves a rule to another decision, where it is tried last. */
+export function setRuleDecision(model: RulesModel, index: number, decision: string): RulesModel {
+  const rule = model.rules[index];
+  if (!rule || !model.decisions || rule.decision === decision) return model;
+  return placeInDecision({ ...model, rules: model.rules.filter((_, at) => at !== index) }, { ...rule, decision });
+}
+
+/** What a rule changes: setpoints it recommends, run state it sets and the alarm it asks for, as the server names them. */
+function changesOf(rule: RuleItem): string[] {
+  const setpoints = [...(rule.recommend ? [rule.recommend] : []), ...(rule.group?.members ?? [])].map(
+    (item) => 'setpoint:' + item.setpoint.trim(),
+  );
+  return [
+    ...setpoints,
+    ...Object.keys(rule.set ?? {}).map((name) => 'state:' + name),
+    ...(rule.alarm ? ['alarm:' + rule.alarm.id] : []),
+  ];
+}
+
+/** A setpoint, run state item or alarm that two decisions change. */
+export interface DecisionClash {
+  kind: 'setpoint' | 'state' | 'alarm';
+  name: string;
+  /** The decision that changes it first, in rule order. */
+  owner: string;
+}
+
+/**
+ * Rules that change something another decision already changes, by position. Each setpoint, state item and alarm belongs
+ * to one decision, so two decisions never pull the same thing two ways in one run; the server refuses such a module.
+ */
+export function decisionClashes(model: RulesModel): Map<number, DecisionClash> {
+  const clashes = new Map<number, DecisionClash>();
+  if (!model.decisions) return clashes;
+  const owners = new Map<string, string>();
+  model.rules.forEach((rule, index) => {
+    if (rule.decision === undefined) return;
+    for (const change of changesOf(rule)) {
+      const owner = owners.get(change);
+      if (owner === undefined) owners.set(change, rule.decision);
+      else if (owner !== rule.decision && !clashes.has(index)) {
+        const [kind, ...name] = change.split(':');
+        clashes.set(index, { kind: kind as DecisionClash['kind'], name: name.join(':'), owner });
+      }
+    }
+  });
+  return clashes;
+}
+
+/** What stops the module's decisions from being saved: their number, names, titles and rule counts, and every rule's. */
+function decisionsIncomplete(model: RulesModel): boolean {
+  const decisions = model.decisions;
+  if (!decisions) {
+    return model.rules.some((rule) => rule.decision !== undefined) || model.rules.length > ruleLimits.maximumItems;
+  }
+  if (decisions.length < 1 || decisions.length > ruleLimits.maximumDecisions) return true;
+  if (model.rules.length > ruleLimits.maximumDecisionRules) return true;
+  const ids = new Set<string>();
+  for (const decision of decisions) {
+    if (nameProblem(decision.id, ids, false)) return true;
+    ids.add(decision.id);
+    if ((decision.title?.length ?? 0) > ruleLimits.maximumTitleLength) return true;
+    const count = model.rules.filter((rule) => rule.decision === decision.id).length;
+    if (count === 0 || count > ruleLimits.maximumItems) return true;
+  }
+  return (
+    model.rules.some((rule) => rule.decision === undefined || !ids.has(rule.decision)) ||
+    decisionClashes(model).size > 0
+  );
+}
+
 /** Names a calculation or rule may read, in the order they are worked out. */
 export function namesBefore(model: RulesModel, inputNames: string[], calculationIndex: number | null): string[] {
   const calculations = model.calculations
@@ -740,6 +916,45 @@ function groupIncomplete(group: RuleGroup, names: Set<string>): boolean {
   return false;
 }
 
+/** What a rule itself still needs: a condition, reason and outcome, and a complete setpoint change, group and alarm. */
+function ruleFieldsIncomplete(rule: RuleItem, names: Set<string>): boolean {
+  return (
+    rule.when.trim() === '' ||
+    rule.reason.trim() === '' ||
+    !outcomeCodeValid(rule.outcomeCode) ||
+    (rule.recommend !== null && recommendationIncomplete(rule.recommend)) ||
+    (rule.group !== undefined && groupIncomplete(rule.group, names)) ||
+    (rule.alarm !== undefined && !alarmIdValid(rule.alarm.id))
+  );
+}
+
+/**
+ * Whether the rule at `index` stops the logic from being saved: its name, its own fields, and in a module that makes
+ * several decisions, the decision it names and what it changes that another decision already does.
+ */
+export function ruleIncomplete(model: RulesModel, index: number, takenNames: string[]): boolean {
+  const rule = model.rules[index];
+  if (!rule) return false;
+  const names = new Set([
+    ...takenNames,
+    ...model.parameters.map((item) => item.id),
+    ...model.calculations.map((item) => item.id),
+  ]);
+  const decided = model.decisions
+    ? rule.decision === undefined ||
+      !model.decisions.some((item) => item.id === rule.decision) ||
+      decisionClashes(model).has(index)
+    : rule.decision !== undefined;
+  return ruleNameProblem(model, index) !== undefined || ruleFieldsIncomplete(rule, names) || decided;
+}
+
+/** Why the decision at `index` can't keep its name: not a name, or another decision has it. */
+export function decisionNameProblem(model: RulesModel, index: number): NameProblem | undefined {
+  const decisions = model.decisions ?? [];
+  const others = new Set(decisions.filter((_, at) => at !== index).map((item) => item.id));
+  return decisions[index] ? nameProblem(decisions[index].id, others, false) : undefined;
+}
+
 /** Which parts of the logic still need work, so each can be marked where the author edits it. */
 export function logicProblems(
   model: RulesModel,
@@ -755,12 +970,9 @@ export function logicProblems(
   for (const rule of model.rules) {
     if (nameProblem(rule.id, ruleIds, false)) problems.rules = true;
     ruleIds.add(rule.id);
-    if (rule.when.trim() === '' || rule.reason.trim() === '' || !outcomeCodeValid(rule.outcomeCode))
-      problems.rules = true;
-    if (rule.recommend && recommendationIncomplete(rule.recommend)) problems.rules = true;
-    if (rule.group && groupIncomplete(rule.group, names)) problems.rules = true;
-    if (rule.alarm && !alarmIdValid(rule.alarm.id)) problems.rules = true;
+    if (ruleFieldsIncomplete(rule, names)) problems.rules = true;
   }
+  if (decisionsIncomplete(model)) problems.rules = true;
   const stateNames = new Set<string>();
   for (const item of model.state ?? []) {
     if (nameProblem(item.name, names, true) || stateNames.has(item.name)) problems.state = true;

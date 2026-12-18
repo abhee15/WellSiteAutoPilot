@@ -495,3 +495,12 @@
 .authoring-trace span {
   color: var(--color-text-muted);
 }
+
+/* One decision's block in a module that makes several: its head, its rules in the order they are tried, and the form
+   that adds a rule to it. The rule marks the block as one ordered list apart from the other decisions. */
+.authoring-decision {
+  display: grid;
+  gap: var(--space-12);
+  padding-inline-start: var(--space-12);
+  border-inline-start: var(--border-width-thick) solid var(--color-border-subtle);
+}
