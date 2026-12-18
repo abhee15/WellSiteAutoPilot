@@ -252,6 +252,54 @@ export function usesOf(content: NamedContent, kind: NamedItemKind, name: string)
   return found;
 }
 
+/** One name a part of the logic reads, or a run state a rule writes. */
+export interface LogicRead {
+  place: UsePlace;
+  name: string;
+  /** The name is a run state: read through previous or hasPrevious, or written by a rule's state update. */
+  state: boolean;
+  writes: boolean;
+}
+
+/**
+ * Every name each part of the logic reads, and each run state a rule writes, in the order a reader meets them, each once
+ * per place. It walks the same text a rename and the remove guard walk, so a drawing of the logic shows exactly the reads
+ * they follow. A reason's placeholders count as reads; a name the module doesn't hold is left for the caller to drop.
+ */
+export function logicReads(model: RulesModel): LogicRead[] {
+  const found: LogicRead[] = [];
+  const add = (read: LogicRead) => {
+    if (
+      !found.some(
+        (item) =>
+          samePlace(item.place, read.place) &&
+          item.name === read.name &&
+          item.state === read.state &&
+          item.writes === read.writes,
+      )
+    )
+      found.push(read);
+  };
+  visitRules(model, (text, role, place) => {
+    switch (role) {
+      case 'expression':
+        for (const item of expressionNames(text)) add({ place, name: item.name, state: item.state, writes: false });
+        break;
+      case 'template':
+        for (const item of templateNames(text)) add({ place, name: item.name, state: false, writes: false });
+        break;
+      case 'valueName':
+        add({ place, name: text, state: false, writes: false });
+        break;
+      case 'stateName':
+        add({ place, name: text, state: true, writes: true });
+        break;
+    }
+    return text;
+  });
+  return found;
+}
+
 /** The logic with every read of `from` in this namespace pointed at `to`. The item itself keeps its name. */
 export function renameReads(model: RulesModel, kind: NamedItemKind, from: string, to: string): RulesModel {
   return visitRules(model, (text, role) => replaceRanges(text, rangesOf(text, role, from, !isValue(kind)), to));
