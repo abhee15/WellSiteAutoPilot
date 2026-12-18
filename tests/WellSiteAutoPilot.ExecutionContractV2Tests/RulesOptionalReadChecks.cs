@@ -3,6 +3,7 @@ using WellSiteAutoPilot.Domain.Logic;
 using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
 using WellSiteAutoPilot.Messaging.Contracts.Execution;
+using WellSiteAutoPilot.ModuleSdk;
 using WellSiteAutoPilot.Worker.DotNet.Execution;
 
 namespace WellSiteAutoPilot.ExecutionContractV2Tests;
