@@ -47,7 +47,6 @@ function Harness({ rules, initial = [] }: { rules: RulesModel; initial?: Scenari
     <TestsEditor
       draftId="draft-1"
       revision={3}
-      saved
       inputs={[{ name: 'PumpFillage', unit: '%' }]}
       rules={rules}
       scenarios={scenarios}

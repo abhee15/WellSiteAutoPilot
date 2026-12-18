@@ -175,7 +175,14 @@ ecommend and group, and an invariant or reason that names something unknown.
 - **Run all.** `POST /guided-module-drafts/{id}/rules-cases-check` runs every scenario sent (saved or not) against the saved
   rules of that revision with the same checks as submission, and reports each one, passed or not, with its run, instead of
   stopping at the first failure. Only the draft's author can call it. A report shows on a scenario only while that scenario
-  and the revision are as they were when it ran.
+  and the module it ran against are as they were when it ran.
+- **Trying unsaved changes.** The typed preview (`rules-preview`) and Run all (`rules-cases-check`) take an optional
+  `unsaved` definition: the manifest, source hints and rules exactly as Save would send them. The server prepares it with
+  the same code Save uses (provider check, canonical form, revision and identity checks, content validation) and runs the
+  result without storing it, so a try refuses what Save refuses, with the same codes, and gives exactly what the same try
+  gives once the changes are saved (`GuidedRulesUnsavedPreviewChecks` proves this on every sample). An approved version's
+  unsaved changes are refused as its save is. The live try on a real asset still reads the saved definition, because it
+  reads the asset's provider by the saved inputs and checks the draft source again after reading.
 - **Definition errors.** A definition that does not parse says where and what is missing, for example `rules[1]` needs `reason`.
 
 ## Known limits

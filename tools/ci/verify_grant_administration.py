@@ -205,6 +205,23 @@ checked = request("POST", guided_url + "/rules-cases-check", OPERATOR, check_cas
 assert [(item["name"], item["passed"], item["failureCode"]) for item in checked] == [
     ("Low", True, None), ("Wrong", False, "GUIDED_RULES_EXPECTATION_FAILED"), ("Ghost", False, "GUIDED_RULES_CASES_INVALID")], checked
 assert checked[1]["result"]["outcomeCode"] == "FILLAGE_NORMAL" and checked[2]["result"] is None, checked
+# Unsaved changes can be tried before saving: with the limit raised to 80, 70 is low, and the saved draft is untouched.
+# A try is checked as Save checks it, so it refuses what Save refuses and needs the revision the changes started from.
+unsaved = {"manifestJson": json.dumps(guided_manifest), "rulesJson": guided_rules(80)}
+at_limit = dict(preview, expectedRevision=2, values=[{"name": "PumpFillage", "value": 70}])
+assert request("POST", guided_url + "/rules-preview", OPERATOR, dict(at_limit, unsaved=unsaved))["outcomeCode"] == "LOW_FILLAGE"
+assert request("POST", guided_url + "/rules-preview", OPERATOR, at_limit)["outcomeCode"] == "FILLAGE_NORMAL"
+checked_unsaved = request("POST", guided_url + "/rules-cases-check", OPERATOR, dict(check_cases, unsaved=unsaved))["cases"]
+assert [(item["name"], item["passed"]) for item in checked_unsaved] == [("Low", True), ("Wrong", True), ("Ghost", False)], checked_unsaved
+request("POST", guided_url + "/rules-preview", OTHER, dict(at_limit, unsaved=unsaved), expected=404)
+request("POST", guided_url + "/rules-preview", OPERATOR, dict(at_limit, expectedRevision=1, unsaved=unsaved), expected=409)
+request("POST", guided_url + "/rules-cases-check", OPERATOR, dict(check_cases, expectedRevision=1, unsaved=unsaved), expected=409)
+other_provider = dict(unsaved, manifestJson=json.dumps(dict(guided_manifest, requiredAdapterKey="cygnet")))
+assert "GUIDED_DRAFT_PROVIDER_IMMUTABLE" in json.dumps(request("POST", guided_url + "/rules-preview", OPERATOR,
+    dict(at_limit, unsaved=other_provider), expected=400))
+request("POST", guided_url + "/rules-preview", OPERATOR, dict(at_limit, unsaved=dict(unsaved, manifestJson="")), expected=400)
+untouched = request("GET", guided_url, OPERATOR)
+assert untouched["revision"] == 2 and json.loads(untouched["rulesJson"]) == json.loads(guided["rulesJson"]), untouched
 submit = {"expectedRevision":2,"cases":guided_cases}
 request("POST", guided_url + "/rules-submit", OTHER, submit, expected=404)
 request("POST", guided_url + "/rules-submit", OPERATOR, dict(submit, expectedRevision=1), expected=409)

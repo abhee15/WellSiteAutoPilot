@@ -235,6 +235,11 @@ export function AuthoringFlow({
     [name, manifest, hints, rules, scenarios],
   );
   const savedKeys = useMemo(() => (saved ? contentKeys(saved) : null), [saved]);
+  // The module definition exactly as Save would send it, so a try on unsaved changes runs what saving would keep.
+  const definition = useMemo(() => {
+    const { manifestJson, sourceHints, rulesJson } = draftBody({ name, manifest, hints, rules, scenarios: [] });
+    return { manifestJson, sourceHints, rulesJson };
+  }, [name, manifest, hints, rules]);
   // A new module counts as changed until its first save. The definition and the scenarios are told apart because
   // Submit and the live test need the definition saved, while scenarios alone can still be changed and saved.
   const dirty = draft !== null && (savedKeys === null || keys.definition !== savedKeys.definition);
@@ -387,16 +392,25 @@ export function AuthoringFlow({
     !inReview &&
     !needsRevisionAfterFeedback;
 
+  const problemParts = outline
+    .filter((item) => problemSections[item.id])
+    .map((item) => t(item.label).toLowerCase())
+    .join(', ');
+
   // Say why saving is unavailable instead of leaving a silently disabled button.
   const saveBlocker =
     draft === null || busy || !(dirty || scenariosChanged) || Object.keys(problemSections).length === 0
       ? null
-      : t('flow.saveNeedAttention', {
-          parts: outline
-            .filter((item) => problemSections[item.id])
-            .map((item) => t(item.label).toLowerCase())
-            .join(', '),
-        });
+      : t('flow.saveNeedAttention', { parts: problemParts });
+
+  // Tests run the definition on screen. Changes Save would refuse cannot be tried either, and editor text the model
+  // cannot read yet is not what would run, so both say why rather than quietly running something else.
+  const testBlocker =
+    editorProblem !== null
+      ? t('flow.testEditorProblem')
+      : dirty && Object.keys(problemSections).length > 0
+        ? t('flow.testNeedAttention', { parts: problemParts })
+        : null;
 
   // Say why submitting is unavailable instead of leaving a silently disabled button.
   const submitBlocker =
@@ -789,6 +803,8 @@ export function AuthoringFlow({
           draft={draft ? { id: draft.id ?? '', revision: draft.revision ?? 0 } : null}
           saved={!dirty}
           scenariosSaved={!scenariosChanged}
+          unsaved={dirty ? definition : null}
+          blocked={testBlocker}
           locked={locked}
           inputs={inputs.map(rulesInputOf)}
           liveInputs={inputs.map((input) => ({

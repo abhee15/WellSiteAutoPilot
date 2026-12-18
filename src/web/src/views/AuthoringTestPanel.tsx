@@ -1,3 +1,4 @@
+import type { GuidedUnsavedDefinitionRequest } from '../api/generated/v1/types.gen';
 import type { RulesRequestInput } from './rulesDiagnosticsApi';
 import { Notice } from '../components/Notice';
 import { Section } from '../components/Section';
@@ -15,6 +16,8 @@ export function AuthoringTestPanel({
   draft,
   saved,
   scenariosSaved,
+  unsaved,
+  blocked,
   locked,
   inputs,
   liveInputs,
@@ -23,10 +26,14 @@ export function AuthoringTestPanel({
   onChangeScenarios,
 }: {
   draft: { id: string; revision: number } | null;
-  /** The module definition is saved, so the server can run what the author sees. */
+  /** The module definition is saved. The live try on a real asset reads the saved definition, so it waits for this. */
   saved: boolean;
   /** The test cases are saved too; the live try records into them, so it waits for both. */
   scenariosSaved: boolean;
+  /** The definition on screen when it differs from the saved one; typed tries and Run all run it instead. */
+  unsaved: GuidedUnsavedDefinitionRequest | null;
+  /** Why the definition on screen cannot be tried yet, when it cannot. */
+  blocked: string | null;
   /** The revision is in review or approved: tests can be read but not changed or run. */
   locked: boolean;
   inputs: RulesRequestInput[];
@@ -41,7 +48,8 @@ export function AuthoringTestPanel({
         <TestsEditor
           draftId={draft?.id ?? null}
           revision={draft?.revision ?? null}
-          saved={saved}
+          unsaved={unsaved}
+          blocked={blocked}
           inputs={inputs}
           rules={rules}
           scenarios={scenarios}
@@ -62,9 +70,9 @@ export function AuthoringTestPanel({
           }
         />
       </fieldset>
-      {draft && saved && rules.rules.length > 0 && (
+      {draft && rules.rules.length > 0 && (
         <Section title={t('flow.liveTitle')} hint={t('flow.liveReadOnly')}>
-          {scenariosSaved ? (
+          {saved && scenariosSaved ? (
             <GuidedLivePreview
               draftId={draft.id}
               revision={draft.revision}
