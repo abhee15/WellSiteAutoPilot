@@ -38,18 +38,21 @@ export function decisionChecksOf(
     | null
     | undefined,
 ): Record<string, DecisionExpectation> | undefined {
-  const made = (decisions ?? []).filter((decision) => decision.decisionId && decision.outcomeCode);
-  if (made.length === 0) return undefined;
-  return Object.fromEntries(
-    made.map((decision) => [
-      decision.decisionId!,
-      {
-        outcome: decision.outcomeCode === 'NO_RULE_MATCHED' ? 'NONE' : decision.outcomeCode,
-        reasonCode: decision.reasonCode ?? 'NONE',
-        ...(decision.groupStatus ? { groupStatus: decision.groupStatus } : {}),
-      },
-    ]),
+  const made = (decisions ?? []).flatMap(({ decisionId, outcomeCode, reasonCode, groupStatus }) =>
+    decisionId && outcomeCode
+      ? [
+          [
+            decisionId,
+            {
+              outcome: outcomeCode === 'NO_RULE_MATCHED' ? 'NONE' : outcomeCode,
+              reasonCode: reasonCode ?? 'NONE',
+              ...(groupStatus ? { groupStatus } : {}),
+            } satisfies DecisionExpectation,
+          ] as const,
+        ]
+      : [],
   );
+  return made.length === 0 ? undefined : Object.fromEntries(made);
 }
 
 const alarmActions = ['set', 'clear', 'none'] as const;
