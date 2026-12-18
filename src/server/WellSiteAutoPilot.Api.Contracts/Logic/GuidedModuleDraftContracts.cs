@@ -122,25 +122,46 @@ public sealed record GuidedRulesTraceResponse(string Kind, string Id, string Det
 /// whether or not it carries a setpoint <paramref name="Proposal"/>: a report-only rule, a held group and an
 /// audit failure all have one, same as a rule that proposes a setpoint (whose own copy on Proposal is identical).
 /// <paramref name="State"/> is the state this run leaves for the next one, by state name, in the form a saved scenario's
-/// ExpectedState asserts it; it includes the day each once-per rule last decided.
+/// ExpectedState asserts it; it includes the day each once-per rule last decided. <paramref name="Alarms"/> are the alarm
+/// intents of the run (set or clear), in the form a saved scenario's ExpectedAlarms asserts them.
 /// </summary>
 public sealed record GuidedRulesPreviewResponse(int Revision, string OutcomeCode, string? RuleId, string? Title,
     GuidedRulesProposalResponse? Proposal, IReadOnlyList<GuidedRuleValue> Calculations,
     IReadOnlyList<GuidedRulesTraceResponse> Trace, string? Reason = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReasonCode = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? State = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? State = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<GuidedRulesAlarmResponse>? Alarms = null);
+
+/// <summary>An alarm a run asks for: its id and set or clear. Nothing is written to the alarm system.</summary>
+public sealed record GuidedRulesAlarmResponse(string Id, string Action);
 
 /// <summary>
 /// A saved scenario. PreviousState is what the last run left, by state name; ExpectedGroupStatus (proposed, held or NONE),
-/// ExpectedGroup (the setpoints the group changes and their values) and ExpectedState (state the run leaves) are optional assertions.
+/// ExpectedGroup (the setpoints the group changes and their values), ExpectedState (state the run leaves),
+/// ExpectedCalculations (calculated values by calculation id), ExpectedReasonCode (NONE for none) and ExpectedAlarms (by alarm
+/// id: set, clear, or none for no intent) are optional assertions.
 /// </summary>
 public sealed record GuidedRulesCaseRequest(string Name, IReadOnlyList<GuidedRuleValue> Values,
     IReadOnlyList<GuidedRuleValue>? Settings = null, string? ExpectedOutcome = null,
     IReadOnlyList<GuidedRuleText>? TextValues = null, IReadOnlyList<GuidedRuleText>? TextSettings = null,
     IReadOnlyDictionary<string, string>? PreviousState = null, string? ExpectedGroupStatus = null,
-    IReadOnlyDictionary<string, decimal>? ExpectedGroup = null, IReadOnlyDictionary<string, string>? ExpectedState = null);
+    IReadOnlyDictionary<string, decimal>? ExpectedGroup = null, IReadOnlyDictionary<string, string>? ExpectedState = null,
+    IReadOnlyDictionary<string, decimal>? ExpectedCalculations = null, string? ExpectedReasonCode = null,
+    IReadOnlyDictionary<string, string>? ExpectedAlarms = null);
 
 public sealed record SubmitGuidedRulesRequest(int ExpectedRevision, IReadOnlyList<GuidedRulesCaseRequest> Cases);
+
+/// <summary>The author's scenarios, saved or not, to run against the draft's saved rules without submitting.</summary>
+public sealed record CheckGuidedRulesCasesRequest(int ExpectedRevision, IReadOnlyList<GuidedRulesCaseRequest> Cases);
+
+/// <summary>
+/// How one scenario ran: Passed, or the first expectation that failed (<paramref name="FailureCode"/> and
+/// <paramref name="Failure"/>). <paramref name="Result"/> is the run, absent when its values could not be run.
+/// </summary>
+public sealed record GuidedRulesCaseCheckResponse(string Name, bool Passed, string? FailureCode, string? Failure,
+    GuidedRulesPreviewResponse? Result);
+
+public sealed record GuidedRulesCasesCheckResponse(int Revision, IReadOnlyList<GuidedRulesCaseCheckResponse> Cases);
 
 /// <summary>
 /// An input of the module as its rules read it: the name an expression uses, its unit, its kind (number or enum),

@@ -51,6 +51,18 @@ public sealed record GuidedModuleDraft(
         return new(Id, Revision, artifact, Rules.GuidedRulesCases.ToJson(evidence));
     }
 
+    /// <summary>Runs the author's scenarios against this revision's rules and reports each one; nothing is saved or submitted.</summary>
+    public IReadOnlyList<Rules.RulesCaseCheck> CheckRulesCases(int expectedRevision, IReadOnlyList<Rules.RulesCase> cases)
+    {
+        ArgumentNullException.ThrowIfNull(cases);
+        RequireRevision(expectedRevision);
+        if (Content.RulesJson is not { } json)
+            throw new WellSiteAutoPilotException("GUIDED_RULES_MISSING", FailureKind.Validation,
+                "This draft has no rules to try.");
+        return Rules.GuidedRulesCases.Check(Rules.RulesDefinition.Parse(json),
+            Content.Manifest.DataRequirements.Select(Rules.RulesInput.From).ToArray(), cases);
+    }
+
     internal void RequireRevision(int expectedRevision)
     {
         if (expectedRevision != Revision)

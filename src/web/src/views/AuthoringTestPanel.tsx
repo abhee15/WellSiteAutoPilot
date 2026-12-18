@@ -57,6 +57,9 @@ export function AuthoringTestPanel({
               previous.map((item, at) => (at === index ? { ...item, expectedState } : item)),
             )
           }
+          onChangeChecks={(index, checks) =>
+            onChangeScenarios((previous) => previous.map((item, at) => (at === index ? { ...item, ...checks } : item)))
+          }
         />
       </fieldset>
       {draft && saved && rules.rules.length > 0 && (

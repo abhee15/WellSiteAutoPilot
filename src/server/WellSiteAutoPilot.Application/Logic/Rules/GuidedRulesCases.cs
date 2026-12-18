@@ -9,7 +9,9 @@ namespace WellSiteAutoPilot.Application.Logic.Rules;
 /// and enum settings are given in the text dictionaries; an optional input left out has no value in that scenario.
 /// PreviousState is what the last completed run left, by state name, for previous() and hasPrevious(). A scenario may also
 /// assert the action group (ExpectedGroupStatus is proposed, held or NONE; ExpectedGroup the changed setpoints and their values)
-/// and the state the run leaves (ExpectedState, by name).
+/// and the state the run leaves (ExpectedState, by name). It may also assert calculated values (ExpectedCalculations, by
+/// calculation id), the reason code (ExpectedReasonCode, NONE for none) and the alarms the run asks for (ExpectedAlarms, by
+/// alarm id: set, clear, or none for no intent at all). An expectation left out is not checked.
 /// </summary>
 public sealed record RulesCase(
     string Name,
@@ -21,9 +23,15 @@ public sealed record RulesCase(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? PreviousState = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ExpectedGroupStatus = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, decimal>? ExpectedGroup = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? ExpectedState = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? ExpectedState = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, decimal>? ExpectedCalculations = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ExpectedReasonCode = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? ExpectedAlarms = null);
 
-/// <summary>What one scenario did when it ran, kept as review evidence.</summary>
+/// <summary>
+/// What one scenario did when it ran, kept as review evidence: its expectations beside the outcome, reason code, calculated
+/// values and alarm intents the run produced.
+/// </summary>
 public sealed record RulesCaseEvidence(
     string Name,
     IReadOnlyDictionary<string, decimal> Values,
@@ -38,13 +46,35 @@ public sealed record RulesCaseEvidence(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? PreviousState = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ExpectedGroupStatus = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, decimal>? ExpectedGroup = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? ExpectedState = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? ExpectedState = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, decimal>? ExpectedCalculations = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ExpectedReasonCode = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? ExpectedAlarms = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReasonCode = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<RulesCaseAlarm>? Alarms = null);
+
+/// <summary>An alarm intent a scenario's run produced: the alarm id and set or clear.</summary>
+public sealed record RulesCaseAlarm(string Id, string Action);
+
+/// <summary>
+/// One scenario checked without submitting: the run when it could be made, and the first expectation that failed. A scenario
+/// whose values cannot be run has no run and fails with the reason.
+/// </summary>
+public sealed record RulesCaseCheck(RulesCase Case, RulesRunResult? Run, string? FailureCode, string? Failure)
+{
+    public bool Passed => FailureCode is null;
+}
 
 public static class GuidedRulesCases
 {
     public const int Maximum = 50;
     public const string NoOutcome = "NONE";
     public const string ValuesInvalid = "GUIDED_RULES_VALUES_INVALID";
+    public const string CasesInvalid = "GUIDED_RULES_CASES_INVALID";
+    public const string ExpectationFailed = "GUIDED_RULES_EXPECTATION_FAILED";
+    /// <summary>An expected alarm the run must not ask for at all, neither set nor clear.</summary>
+    public const string NoAlarm = "none";
+    public const int MaximumReasonCodeLength = 64;
 
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
 
@@ -101,45 +131,90 @@ public static class GuidedRulesCases
     public static IReadOnlyList<RulesCaseEvidence> Run(RulesDefinition definition, IReadOnlyCollection<RulesInput> inputs,
         IReadOnlyList<RulesCase> cases)
     {
+        var checks = Check(definition, inputs, cases);
+        if (checks.FirstOrDefault(check => !check.Passed) is { } failed)
+            throw Invalid(failed.FailureCode!, failed.Failure!);
+        return checks.Select(check => Evidence(check.Case, check.Run!)).ToArray();
+    }
+
+    /// <summary>
+    /// Runs every scenario and reports each one, passed or not, without stopping at the first failure: what the author's
+    /// Run all shows. A list that is not a set of named scenarios is refused as a whole.
+    /// </summary>
+    public static IReadOnlyList<RulesCaseCheck> Check(RulesDefinition definition, IReadOnlyCollection<RulesInput> inputs,
+        IReadOnlyList<RulesCase> cases)
+    {
         ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(inputs);
         ArgumentNullException.ThrowIfNull(cases);
         if (cases.Count is < 1 or > Maximum)
-            throw Invalid("GUIDED_RULES_CASES_INVALID", "Provide between one and fifty scenarios.");
+            throw Invalid(CasesInvalid, "Provide between one and fifty scenarios.");
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var evidence = new List<RulesCaseEvidence>(cases.Count);
-        foreach (var item in cases)
-        {
-            if (item is null || string.IsNullOrWhiteSpace(item.Name) || item.Name.Trim().Length > 60 || !names.Add(item.Name.Trim()))
-                throw Invalid("GUIDED_RULES_CASES_INVALID", "Each scenario needs its own name of up to 60 characters.");
-            RulesRunResult run;
-            try
-            {
-                run = RulesEngine.Run(definition, InputValues(inputs, item.Values, item.TextValues),
-                    SettingValues(item.Settings, item.TextSettings), ContextOf(definition, item));
-            }
-            catch (RuleExpressionException ex) when (ex.Code == ValuesInvalid)
-            {
-                throw Invalid("GUIDED_RULES_CASES_INVALID", "Scenario '" + item.Name.Trim() + "': " + ex.Message);
-            }
-            catch (RuleExpressionException ex)
-            {
-                throw Invalid(ex.Code, "Scenario '" + item.Name.Trim() + "': " + ex.Message);
-            }
+        if (cases.Any(item => item is null || string.IsNullOrWhiteSpace(item.Name) || item.Name.Trim().Length > 60 || !names.Add(item.Name.Trim())))
+            throw Invalid(CasesInvalid, "Each scenario needs its own name of up to 60 characters.");
+        return cases.Select(item => CheckOne(definition, inputs, item)).ToArray();
+    }
 
-            var expected = item.ExpectedOutcome;
-            var actual = run.OutcomeCode == RulesDefinition.NoMatchOutcome ? NoOutcome : run.OutcomeCode;
-            if (!string.IsNullOrWhiteSpace(expected) && !string.Equals(expected, actual, StringComparison.Ordinal))
-                throw Invalid("GUIDED_RULES_EXPECTATION_FAILED",
-                    "Scenario '" + item.Name.Trim() + "' expected " + expected + " but produced " + actual + ".");
-            var mismatch = GroupMismatch(item, run) ?? StateMismatch(item, run);
-            if (mismatch is not null)
-                throw Invalid("GUIDED_RULES_EXPECTATION_FAILED", "Scenario '" + item.Name.Trim() + "' " + mismatch);
-            evidence.Add(new(item.Name.Trim(), item.Values, item.Settings, string.IsNullOrWhiteSpace(expected) ? null : expected,
-                run.OutcomeCode, run.RuleId, run.Proposal, run.Calculations, item.TextValues, item.TextSettings,
-                item.PreviousState, item.ExpectedGroupStatus, item.ExpectedGroup, item.ExpectedState));
+    private static RulesCaseCheck CheckOne(RulesDefinition definition, IReadOnlyCollection<RulesInput> inputs, RulesCase item)
+    {
+        var name = item.Name.Trim();
+        if (ExpectationProblem(definition, item) is { } problem)
+            return new(item, null, CasesInvalid, "Scenario '" + name + "': " + problem);
+        RulesRunResult run;
+        try
+        {
+            run = RulesEngine.Run(definition, InputValues(inputs, item.Values, item.TextValues),
+                SettingValues(item.Settings, item.TextSettings), ContextOf(definition, item));
+        }
+        catch (RuleExpressionException ex)
+        {
+            return new(item, null, ex.Code == ValuesInvalid ? CasesInvalid : ex.Code, "Scenario '" + name + "': " + ex.Message);
         }
 
-        return evidence;
+        var expected = item.ExpectedOutcome;
+        var actual = run.OutcomeCode == RulesDefinition.NoMatchOutcome ? NoOutcome : run.OutcomeCode;
+        if (!string.IsNullOrWhiteSpace(expected) && !string.Equals(expected, actual, StringComparison.Ordinal))
+            return new(item, run, ExpectationFailed, "Scenario '" + name + "' expected " + expected + " but produced " + actual + ".");
+        var mismatch = GroupMismatch(item, run) ?? StateMismatch(item, run) ?? ReasonCodeMismatch(item, run) ??
+            CalculationMismatch(item, run) ?? AlarmMismatch(item, run);
+        return mismatch is null ? new(item, run, null, null) : new(item, run, ExpectationFailed, "Scenario '" + name + "' " + mismatch);
+    }
+
+    private static RulesCaseEvidence Evidence(RulesCase item, RulesRunResult run) =>
+        new(item.Name.Trim(), item.Values, item.Settings, string.IsNullOrWhiteSpace(item.ExpectedOutcome) ? null : item.ExpectedOutcome,
+            run.OutcomeCode, run.RuleId, run.Proposal, run.Calculations, item.TextValues, item.TextSettings,
+            item.PreviousState, item.ExpectedGroupStatus, item.ExpectedGroup, item.ExpectedState,
+            item.ExpectedCalculations, item.ExpectedReasonCode, item.ExpectedAlarms, run.ReasonCode,
+            (run.AlarmIntents ?? []).Count == 0 ? null : run.AlarmIntents!.Select(alarm => new RulesCaseAlarm(alarm.Id, alarm.Action)).ToArray());
+
+    /// <summary>
+    /// An expectation that can never be checked is the author's mistake, not a failing run: a calculation, or an alarm, the
+    /// module does not have, an alarm action other than set, clear or none, or a reason code that is not a code.
+    /// </summary>
+    private static string? ExpectationProblem(RulesDefinition definition, RulesCase item)
+    {
+        var calculations = definition.Calculations.Select(calculation => calculation.Id).ToHashSet(StringComparer.Ordinal);
+        if (item.ExpectedCalculations?.Keys.FirstOrDefault(id => !calculations.Contains(id)) is { } unknownCalculation)
+            return "'" + unknownCalculation + "' is not a calculation of this module.";
+        if (item.ExpectedReasonCode is { } code && (code.Length is 0 or > MaximumReasonCodeLength || code.Trim() != code))
+            return "the expected reason code must be a code of up to " + MaximumReasonCodeLength + " characters, or NONE.";
+        if (item.ExpectedAlarms is not { } alarms) return null;
+        var known = AlarmIds(definition);
+        if (alarms.Keys.FirstOrDefault(id => !known.Contains(id)) is { } unknownAlarm)
+            return "'" + unknownAlarm + "' is not an alarm this module raises or clears.";
+        return alarms.FirstOrDefault(pair => pair.Value is not (RulesAlarm.SetAction or RulesAlarm.ClearAction or NoAlarm)) is { Key: { } badAlarm }
+            ? "expect alarm '" + badAlarm + "' to be set, clear or none."
+            : null;
+    }
+
+    /// <summary>Every alarm id the module can ask for: from its rules, its audits and the alarms every run clears.</summary>
+    public static IReadOnlySet<string> AlarmIds(RulesDefinition definition)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        return definition.Rules.Select(rule => rule.Alarm?.Id)
+            .Concat((definition.Audits ?? []).Select(audit => audit.OnFail.Alarm?.Id))
+            .Concat(definition.ClearAlarms ?? [])
+            .OfType<string>().ToHashSet(StringComparer.Ordinal);
     }
 
     /// <summary>The context a scenario runs in: the first run of a day, or the run after the one that left PreviousState.</summary>
@@ -185,6 +260,47 @@ public static class GuidedRulesCases
         foreach (var (name, value) in wanted)
             if (!state.TryGetValue(name, out var actual) || actual != value)
                 return "expected state " + name + " to be " + value + " but it was " + (actual ?? "not set") + ".";
+        return null;
+    }
+
+    private static string? ReasonCodeMismatch(RulesCase item, RulesRunResult run)
+    {
+        if (item.ExpectedReasonCode is not { } wanted) return null;
+        var actual = run.ReasonCode ?? NoOutcome;
+        return string.Equals(wanted, actual, StringComparison.Ordinal) ? null : "expected reason code " + wanted + " but produced " + actual + ".";
+    }
+
+    /// <summary>
+    /// A calculated value matches when it agrees to twelve significant digits: an expectation saved from the page passes
+    /// through a JavaScript number, which keeps about sixteen, so exact decimal equality would fail values like 2/3.
+    /// </summary>
+    private static string? CalculationMismatch(RulesCase item, RulesRunResult run)
+    {
+        foreach (var (id, wanted) in item.ExpectedCalculations ?? new Dictionary<string, decimal>())
+        {
+            if (!run.Calculations.TryGetValue(id, out var actual))
+                return "expected " + id + " to be " + wanted + " but it was not calculated.";
+            if (!SameValue(wanted, actual))
+                return "expected " + id + " to be " + wanted + " but it was " + actual + ".";
+        }
+
+        return null;
+    }
+
+    internal static bool SameValue(decimal wanted, decimal actual) =>
+        Math.Abs(wanted - actual) <= 0.000_000_000_001m * Math.Max(1m, Math.Max(Math.Abs(wanted), Math.Abs(actual)));
+
+    private static string? AlarmMismatch(RulesCase item, RulesRunResult run)
+    {
+        var intents = run.AlarmIntents ?? [];
+        foreach (var (id, wanted) in item.ExpectedAlarms ?? new Dictionary<string, string>())
+        {
+            var actions = intents.Where(intent => intent.Id == id).Select(intent => intent.Action).Distinct(StringComparer.Ordinal).ToArray();
+            var actual = actions.Length == 0 ? NoAlarm : string.Join(" and ", actions);
+            if (actions.Length > 1 || !string.Equals(wanted, actual, StringComparison.Ordinal))
+                return "expected alarm " + id + " to be " + wanted + " but it was " + actual + ".";
+        }
+
         return null;
     }
 

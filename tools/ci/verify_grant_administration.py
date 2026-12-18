@@ -195,6 +195,16 @@ request("PUT", guided_url, OPERATOR, dict(guided_content, expectedRevision=1,
 assert request("PUT", guided_url, OPERATOR, dict(guided_content, expectedRevision=1))["revision"] == 2
 request("PUT", guided_url, OPERATOR, dict(guided_content, expectedRevision=1), expected=409)
 request("POST", guided_url + "/rules-preview", OPERATOR, preview, expected=409)
+# Run all reports every scenario, passing or not, without submitting; only the owner, at the current revision.
+check_cases = {"expectedRevision": 2, "cases": [dict(fillage_case("Low", 62), expectedOutcome="LOW_FILLAGE", expectedReasonCode="NONE"),
+    dict(fillage_case("Wrong", 70), expectedOutcome="LOW_FILLAGE"),
+    dict(fillage_case("Ghost", 70), expectedCalculations={"Ghost": 1})]}
+request("POST", guided_url + "/rules-cases-check", OTHER, check_cases, expected=404)
+request("POST", guided_url + "/rules-cases-check", OPERATOR, dict(check_cases, expectedRevision=1), expected=409)
+checked = request("POST", guided_url + "/rules-cases-check", OPERATOR, check_cases)["cases"]
+assert [(item["name"], item["passed"], item["failureCode"]) for item in checked] == [
+    ("Low", True, None), ("Wrong", False, "GUIDED_RULES_EXPECTATION_FAILED"), ("Ghost", False, "GUIDED_RULES_CASES_INVALID")], checked
+assert checked[1]["result"]["outcomeCode"] == "FILLAGE_NORMAL" and checked[2]["result"] is None, checked
 submit = {"expectedRevision":2,"cases":guided_cases}
 request("POST", guided_url + "/rules-submit", OTHER, submit, expected=404)
 request("POST", guided_url + "/rules-submit", OPERATOR, dict(submit, expectedRevision=1), expected=409)

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
-import { previewGuidedModuleRules } from '../api/generated/v1/sdk.gen';
-import type { GuidedRulesPreviewResponse } from '../api/generated/v1/types.gen';
+import { checkGuidedModuleRulesCases, previewGuidedModuleRules } from '../api/generated/v1/sdk.gen';
+import type { GuidedRulesCaseCheckResponse, GuidedRulesPreviewResponse } from '../api/generated/v1/types.gen';
 import { ActionButton } from '../components/ActionButton';
 import { CardHead } from './AuthoringCard';
 import { NumberField, SelectField, TextField } from '../components/FormFields';
@@ -10,9 +10,10 @@ import { Section } from '../components/Section';
 import { t } from '../localization';
 import type { RulesRequestInput } from './rulesDiagnosticsApi';
 import type { RuleStateItem, RulesModel } from './rulesModel';
+import { checksOf, ScenarioChecksEditor, type ScenarioChecks } from './ScenarioChecks';
 
-/** A run the author kept: what went in and the outcome it gave, which submission checks again. */
-export interface Scenario {
+/** A run the author kept: what went in and what it gave, which Run all and submission check again. */
+export interface Scenario extends ScenarioChecks {
   name: string;
   values: { name: string; value: number }[];
   settings: { name: string; value: number }[];
@@ -83,6 +84,28 @@ const detailOf = (error: unknown) =>
     ? (error as { detail: string }).detail
     : t('flow.testFailed');
 
+type ScenarioReport = GuidedRulesCaseCheckResponse & { key: string };
+
+/** The last Run all, by scenario name, with the revision it ran against. */
+interface CheckedRun {
+  revision: number;
+  results: Map<string, ScenarioReport>;
+}
+
+/** What a scenario sends, so a report can tell whether the scenario changed since it ran. */
+const keyOf = (scenario: Scenario | undefined) => JSON.stringify(scenario ?? null);
+
+/** One scenario's line from the last Run all: passed, or what failed. */
+function ScenarioCheckResult({ result }: { result: ScenarioReport | undefined }) {
+  if (!result) return null;
+  return (
+    <p className="authoring-result-line" data-passed={result.passed}>
+      <strong>{result.passed ? t('flow.scenarioPassed') : t('flow.scenarioFailed')}</strong>
+      {result.failure ? ' ' + result.failure : ''}
+    </p>
+  );
+}
+
 /** Type values for the module's inputs, run the saved rules, and see what they would do and why. */
 export function TestsEditor({
   draftId,
@@ -95,6 +118,7 @@ export function TestsEditor({
   onRemoveScenario,
   onChangeExpected,
   onChangeExpectedState,
+  onChangeChecks,
 }: {
   draftId: string | null;
   revision: number | null;
@@ -107,6 +131,8 @@ export function TestsEditor({
   onChangeExpected: (index: number, expectedOutcome: string) => void;
   /** Edits a saved scenario's expected state; without it the expected state is shown read-only. */
   onChangeExpectedState?: (index: number, expectedState: Record<string, string> | undefined) => void;
+  /** Edits a saved scenario's calculated value, reason code and alarm checks; without it they are shown read-only. */
+  onChangeChecks?: (index: number, checks: ScenarioChecks) => void;
 }) {
   const [values, setValues] = useState<Record<string, string>>({});
   const [settings, setSettings] = useState<Record<string, string>>({});
@@ -115,6 +141,8 @@ export function TestsEditor({
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [ran, setRan] = useState<Omit<Scenario, 'name'> | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [checked, setChecked] = useState<CheckedRun | null>(null);
 
   const states = rules.state ?? [];
   const filled = (name: string) => (values[name] ?? '') !== '';
@@ -155,6 +183,7 @@ export function TestsEditor({
         ...sent,
         expectedOutcome: data.outcomeCode === 'NO_RULE_MATCHED' ? 'NONE' : (data.outcomeCode ?? 'NONE'),
         ...(expectedState ? { expectedState } : {}),
+        ...checksOf(data, rules),
       });
     } catch (error) {
       setResult(null);
@@ -162,6 +191,31 @@ export function TestsEditor({
       setMessage(detailOf(error));
     } finally {
       setBusy(false);
+    }
+  }
+
+  /** Runs every scenario as it stands now against the saved rules and reports each one, passed or not. */
+  async function runAll() {
+    if (!draftId || revision === null || scenarios.length === 0) return;
+    setChecking(true);
+    setMessage(null);
+    try {
+      const { data, error } = await checkGuidedModuleRulesCases({
+        path: { id: draftId },
+        body: { expectedRevision: revision, cases: scenarios },
+      });
+      if (!data) throw error ?? new Error();
+      setChecked({
+        revision: data.revision,
+        results: new Map(
+          (data.cases ?? []).map((item, index) => [item.name, { ...item, key: keyOf(scenarios[index]) }] as const),
+        ),
+      });
+    } catch (error) {
+      setChecked(null);
+      setMessage(detailOf(error));
+    } finally {
+      setChecking(false);
     }
   }
 
@@ -175,6 +229,16 @@ export function TestsEditor({
     );
 
   const proposal = result?.proposal ?? null;
+  // A report holds only while the rules and the scenario are as they were when it ran; an edit makes it stale.
+  const resultOf = (item: Scenario) => {
+    const found = checked?.revision === revision ? checked.results.get(item.name) : undefined;
+    return found && found.key === keyOf(item) ? found : undefined;
+  };
+  const reported = scenarios.map(resultOf);
+  const current =
+    reported.length > 0 && reported.every(Boolean)
+      ? { total: reported.length, failed: reported.filter((item) => item && !item.passed).length }
+      : null;
   return (
     <Section title={t('flow.testsTitle')}>
       <div className="authoring-flow-input">
@@ -267,6 +331,18 @@ export function TestsEditor({
       </div>
       {message && <Notice tone="error">{message}</Notice>}
       {scenarios.length > 0 && (
+        <div>
+          <ActionButton label={t('flow.runAll')} busy={checking} onClick={() => void runAll()} />
+        </div>
+      )}
+      {current && (
+        <Notice tone={current.failed === 0 ? 'success' : 'warning'}>
+          {current.failed === 0
+            ? t('flow.runAllPassed', { count: current.total })
+            : t('flow.runAllFailed', { failed: current.failed, count: current.total })}
+        </Notice>
+      )}
+      {scenarios.length > 0 && (
         <ul className="authoring-flow-inputs">
           {scenarios.map((item, index) => (
             <li key={item.name} className="authoring-flow-input">
@@ -339,7 +415,22 @@ export function TestsEditor({
                         {' ' + pairs(item.expectedState)}
                       </p>
                     )}
+                <ScenarioCheckResult result={resultOf(item)} />
               </div>
+              <ScenarioChecksEditor
+                checks={item}
+                rules={rules}
+                onChange={
+                  onChangeChecks
+                    ? (next) =>
+                        onChangeChecks(index, {
+                          expectedCalculations: next.expectedCalculations,
+                          expectedReasonCode: next.expectedReasonCode,
+                          expectedAlarms: next.expectedAlarms,
+                        })
+                    : undefined
+                }
+              />
             </li>
           ))}
         </ul>
@@ -367,6 +458,12 @@ export function TestsEditor({
           {(result.calculations ?? []).length > 0 && (
             <p className="authoring-result-line">
               {(result.calculations ?? []).map((item) => item.name + ' = ' + item.value).join(', ')}
+            </p>
+          )}
+          {(result.alarms ?? []).length > 0 && (
+            <p className="authoring-result-line">
+              <strong>{t('flow.testAlarms')}</strong>
+              {' ' + (result.alarms ?? []).map((alarm) => alarm.id + ' ' + alarm.action).join(', ')}
             </p>
           )}
           {states.length > 0 && (

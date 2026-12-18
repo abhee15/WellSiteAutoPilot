@@ -164,6 +164,18 @@ ecommend and group, and an invariant or reason that names something unknown.
   state (a yes or no choice for `bool`, a number or text otherwise), shows the state each run leaves, and keeps both on a
   scenario. The expected state starts as what the run left, like the expected outcome, and the author can change it; a state
   left empty is not checked. Modules that declare no state show none of these fields. The live preview returns `state` too.
+- **Checking more than the outcome.** A scenario may also assert `expectedCalculations` (calculated values by calculation id),
+  `expectedReasonCode` (a code, or `NONE` when the run gives none) and `expectedAlarms` (per alarm id: `set`, `clear` or `none`,
+  meaning the run asks nothing of it). A run kept as a scenario starts with all three as the run gave them, and the author can
+  change or skip each under "More checks". A calculated value matches to twelve significant digits, because a value saved from
+  the page passes through a JavaScript number. A calculation the run never reached (an audit held it) fails its expectation.
+  An expectation naming a calculation or alarm the module does not have is refused as `GUIDED_RULES_CASES_INVALID`, and the
+  Tests panel shows such a check marked as no longer in the module so it can be cleared. The rules preview returns the run's
+  `alarms`, and reviewers see what else each scenario checked.
+- **Run all.** `POST /guided-module-drafts/{id}/rules-cases-check` runs every scenario sent (saved or not) against the saved
+  rules of that revision with the same checks as submission, and reports each one, passed or not, with its run, instead of
+  stopping at the first failure. Only the draft's author can call it. A report shows on a scenario only while that scenario
+  and the revision are as they were when it ran.
 - **Definition errors.** A definition that does not parse says where and what is missing, for example `rules[1]` needs `reason`.
 
 ## Known limits
