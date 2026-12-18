@@ -68,6 +68,7 @@ internal static class ModuleProjectTransferChecks
             await RejectAsync(() => transfers.DownloadAsync(original.Id, other), "GUIDED_DRAFT_NOT_FOUND",
                 id + ": a draft cannot be downloaded by anyone but its author.");
             await DotNetDownloadAsync(transfers, original, author, other, otherActor);
+            await PythonDownloadAsync(transfers, original, author, other, otherActor);
         }
 
         await DotNetRefusalsAsync(transfers, drafts, author, authorActor);
@@ -132,7 +133,61 @@ internal static class ModuleProjectTransferChecks
             "GUIDED_DRAFT_NOT_FOUND", id + ": a draft cannot be downloaded as .NET by anyone but its author.");
     }
 
-    /// <summary>A .NET download needs rules that pass the checks a submitted draft passes; a request names a known format.</summary>
+    /// <summary>
+    /// A draft downloads as a Python code project written from its rules: named apart from the others, the same bytes each
+    /// time, as private as the draft, reading back as a code project whose manifest names the written module and carrying the
+    /// rules runtime it imports, and imported back as a code draft of the importer's. That the code does what the rules do is
+    /// held by the rules-to-Python parity checks, which run it.
+    /// </summary>
+    private static async Task PythonDownloadAsync(ModuleProjectTransferService transfers, GuidedModuleDraft original,
+        AccessSubject author, AccessSubject other, SecurityActorContext otherActor)
+    {
+        var manifest = original.Content.Manifest;
+        var id = manifest.ModuleId;
+        var download = await transfers.DownloadAsync(original.Id, author, ModuleProjectDownloadFormat.Python);
+        Expect(download.FileName == $"{manifest.ModuleId}-{manifest.Version}-python.zip",
+            id + ": a Python download is named apart from the rules and .NET projects.");
+        Expect((await transfers.DownloadAsync(original.Id, author, ModuleProjectDownloadFormat.Python)).Content.AsSpan()
+                .SequenceEqual(download.Content),
+            id + ": downloading the same draft as Python twice gives the same bytes.");
+        var project = await ModuleProjectFormat.ReadAsync(Entries(download.Content));
+        Expect(project.Definition == ModuleProjectDefinitionKind.Code && project.Adapter.Key == manifest.RequiredAdapterKey &&
+               project.Ignored.Count == 0 && project.Content.RulesJson is null && project.Content.ScenariosJson is null,
+            id + ": a Python download reads back as a code project for the draft's adapter, with nothing left unread.");
+        var written = project.Content.Manifest;
+        Expect(written.Runtime == LogicRuntimeKind.Python && written.EntryPoint == RulesPythonModule.EntryPoint &&
+               written.ModuleId == manifest.ModuleId && written.Version == manifest.Version &&
+               written.DataRequirements.Select(input => input.Id).SequenceEqual(manifest.DataRequirements.Select(input => input.Id)),
+            id + ": the Python project's manifest names the written module and keeps the draft's inputs.");
+        Expect(project.CodeFiles.Select(file => file.Path).Order(StringComparer.Ordinal).SequenceEqual(
+                new[]
+                {
+                    "code/" + RulesPythonModule.FormulasModule + ".py", "code/" + RulesPythonModule.ModuleName + ".py",
+                    "code/" + RulesPythonModule.RuntimeModule + ".py", "code/README.md"
+                }.Order(StringComparer.Ordinal), StringComparer.Ordinal),
+            id + ": the Python project holds the module, its formulas, the rules runtime and a README.");
+        Expect(Encoding.UTF8.GetString(project.CodeFiles.Single(file => file.Path == "code/" + RulesPythonModule.RuntimeModule + ".py")
+                .Content.Span) == RulesPythonModule.RuntimeSource,
+            id + ": the Python project carries the rules runtime the app ships.");
+
+        // Imported, it becomes a code draft of the importer's, kept as source, runtime included, and downloaded again as
+        // exactly the project it came from.
+        var imported = await transfers.ImportAsync(new MemoryStream(download.Content), other, otherActor);
+        var code = imported.Draft.Content.Code;
+        Expect(code is not null && imported.Draft.Content.RulesJson is null && imported.Ignored.Count == 0 &&
+               imported.Draft.Id != original.Id && imported.Draft.Content.Manifest.Runtime == LogicRuntimeKind.Python,
+            id + ": a Python download imports as a new Python code draft with nothing left unread.");
+        Expect(code!.Files.Select(file => "code/" + file.Path).SequenceEqual(project.CodeFiles.Select(file => file.Path)
+                .Order(StringComparer.Ordinal), StringComparer.Ordinal),
+            id + ": a Python code draft keeps every source file of the project, the rules runtime included.");
+        var again = await transfers.DownloadAsync(imported.Draft.Id, other);
+        Expect(again.Content.AsSpan().SequenceEqual(download.Content),
+            id + ": a Python code draft downloads as exactly the project it was imported from.");
+        await RejectAsync(() => transfers.DownloadAsync(original.Id, other, ModuleProjectDownloadFormat.Python),
+            "GUIDED_DRAFT_NOT_FOUND", id + ": a draft cannot be downloaded as Python by anyone but its author.");
+    }
+
+    /// <summary>A code download needs rules that pass the checks a submitted draft passes; a request names a known format.</summary>
     private static async Task DotNetRefusalsAsync(ModuleProjectTransferService transfers, GuidedModuleDraftService drafts,
         AccessSubject author, SecurityActorContext actor)
     {
@@ -140,15 +195,18 @@ internal static class ModuleProjectTransferChecks
         var noRules = await drafts.CreateAsync(sample.Content with { RulesJson = null, ScenariosJson = null }, author, actor);
         await RejectAsync(() => transfers.DownloadAsync(noRules.Id, author, ModuleProjectDownloadFormat.DotNet),
             "GUIDED_RULES_MISSING", "A draft with no rules has nothing to write as .NET code.");
+        await RejectAsync(() => transfers.DownloadAsync(noRules.Id, author, ModuleProjectDownloadFormat.Python),
+            "GUIDED_RULES_MISSING", "A draft with no rules has nothing to write as Python code.");
         Expect((await transfers.DownloadAsync(noRules.Id, author)).FileName.EndsWith(".zip", StringComparison.Ordinal),
             "A draft with no rules still downloads as a rules project, to carry on offline.");
 
         Expect(ModuleProjectDownloadFormats.Parse(null) == ModuleProjectDownloadFormat.Rules &&
                ModuleProjectDownloadFormats.Parse("") == ModuleProjectDownloadFormat.Rules &&
                ModuleProjectDownloadFormats.Parse("rules") == ModuleProjectDownloadFormat.Rules &&
-               ModuleProjectDownloadFormats.Parse("dotnet") == ModuleProjectDownloadFormat.DotNet,
-            "A download is a rules project unless the request names .NET.");
-        foreach (var unknown in new[] { "DotNet", "python", "csharp" })
+               ModuleProjectDownloadFormats.Parse("dotnet") == ModuleProjectDownloadFormat.DotNet &&
+               ModuleProjectDownloadFormats.Parse("python") == ModuleProjectDownloadFormat.Python,
+            "A download is a rules project unless the request names .NET or Python.");
+        foreach (var unknown in new[] { "DotNet", "Python", "py", "csharp" })
             await RejectAsync(() => Task.FromResult(ModuleProjectDownloadFormats.Parse(unknown)), "MODULE_PROJECT_FORMAT_UNKNOWN",
                 $"An unknown download format '{unknown}' is refused rather than guessed at.");
     }

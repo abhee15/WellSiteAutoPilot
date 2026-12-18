@@ -7,13 +7,14 @@ namespace WellSiteAutoPilot.Application.Logic.Projects;
 public sealed record ModuleProjectDownload(string FileName, byte[] Content);
 
 /// <summary>
-/// What a draft downloads as: its rules, which import back as a draft, or a .NET code project written from those rules,
-/// which builds into a module package and does what the rules do (ADR-013).
+/// What a draft downloads as: its rules, which import back as a draft, or a .NET or Python code project written from those
+/// rules, which does what the rules do (ADR-013).
 /// </summary>
 public enum ModuleProjectDownloadFormat
 {
     Rules,
-    DotNet
+    DotNet,
+    Python
 }
 
 /// <summary>The names a download format goes by in a request.</summary>
@@ -21,14 +22,16 @@ public static class ModuleProjectDownloadFormats
 {
     public const string Rules = "rules";
     public const string DotNet = "dotnet";
+    public const string Python = "python";
 
     /// <summary>The format a request names; none means the rules. Any other name is refused rather than guessed at.</summary>
     public static ModuleProjectDownloadFormat Parse(string? name) => name switch
     {
         null or "" or Rules => ModuleProjectDownloadFormat.Rules,
         DotNet => ModuleProjectDownloadFormat.DotNet,
+        Python => ModuleProjectDownloadFormat.Python,
         _ => throw new WellSiteAutoPilotException("MODULE_PROJECT_FORMAT_UNKNOWN", FailureKind.Validation,
-            $"A project downloads as '{Rules}' or '{DotNet}'.")
+            $"A project downloads as '{Rules}', '{DotNet}' or '{Python}'.")
     };
 }
 
@@ -43,7 +46,7 @@ public sealed record ModuleProjectImport(GuidedModuleDraft Draft, IReadOnlyList<
 
 /// <summary>
 /// Download and import of module projects (ADR-013). A download is one of the author's own drafts written for its pinned
-/// adapter, with that adapter's generated stub: as a rules project, or as a .NET code project written from the rules, which
+/// adapter, with that adapter's generated stub: as a rules project, or as a .NET or Python code project written from the rules, which
 /// needs rules that pass every check a submitted draft passes; a code draft downloads as its own code project. An import
 /// always makes a new draft owned by the importer and never touches an existing one: a rules draft from a rules project, a
 /// code draft from a code project. The project names its adapter; an import is checked against the adapter
@@ -70,11 +73,17 @@ public sealed class ModuleProjectTransferService(GuidedModuleDraftService drafts
         {
             ModuleProjectDownloadFormat.Rules => ModuleProject.FromDraft(draft.Content, provider),
             ModuleProjectDownloadFormat.DotNet => await ModuleProjectDotNet.FromDraftAsync(draft.Content, provider, cancellationToken),
+            ModuleProjectDownloadFormat.Python => await ModuleProjectPython.FromDraftAsync(draft.Content, provider, cancellationToken),
             _ => throw new ArgumentOutOfRangeException(nameof(format), format, "Unknown download format.")
         };
         var manifest = draft.Content.Manifest;
-        var name = format == ModuleProjectDownloadFormat.DotNet ? $"{manifest.ModuleId}-{manifest.Version}-dotnet" : null;
-        return new(FileNameOf(name ?? $"{manifest.ModuleId}-{manifest.Version}"), ModuleProjectArchive.Write(ModuleProjectFormat.Write(project)));
+        var suffix = format switch
+        {
+            ModuleProjectDownloadFormat.DotNet => "-" + ModuleProjectDownloadFormats.DotNet,
+            ModuleProjectDownloadFormat.Python => "-" + ModuleProjectDownloadFormats.Python,
+            _ => string.Empty
+        };
+        return new(FileNameOf($"{manifest.ModuleId}-{manifest.Version}{suffix}"), ModuleProjectArchive.Write(ModuleProjectFormat.Write(project)));
     }
 
     public async Task<ModuleProjectImport> ImportAsync(Stream source, AccessSubject subject, SecurityActorContext actor,

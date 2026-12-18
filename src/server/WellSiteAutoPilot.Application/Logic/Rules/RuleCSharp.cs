@@ -41,13 +41,9 @@ public sealed record RuleNameKinds(IReadOnlyDictionary<string, RuleValueKind> Va
     }
 }
 
-/// <summary>
-/// A formula written as one C# expression over the run's <see cref="RuleValues"/>, and the kind it produces.
-/// <paramref name="Chain"/> is the same expression cut where its outermost operator repeats (a || b || c, a + b - c): the
-/// first operand, then each operator with the operand after it, so a long expression can be laid out one operand to a
-/// line. An expression with no such operator is a chain of one.
-/// </summary>
+/// <summary>A formula written as one C# expression over the run's <see cref="RuleValues"/> (a || b || c chains on ||).</summary>
 public sealed record RuleCSharpExpression(string Code, RuleValueKind Kind, IReadOnlyList<string> Chain)
+    : RuleCodeExpression(Code, Kind, Chain)
 {
     /// <summary>The C# type the expression produces.</summary>
     public string Type => Kind switch

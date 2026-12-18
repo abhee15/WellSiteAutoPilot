@@ -21,7 +21,7 @@ internal static class ModuleProjectTransferEndpoints
             async (Guid id, string? format, ModuleProjectTransferService transfers, RequestAccessContext access,
                 CancellationToken cancellationToken) =>
             {
-                // "rules" (the default) imports back as a draft; "dotnet" is a code project written from the rules.
+                // "rules" (the default) imports back as a draft; "dotnet" and "python" are code projects written from the rules.
                 var download = await transfers.DownloadAsync(id, access.Subject, ModuleProjectDownloadFormats.Parse(format),
                     cancellationToken);
                 return Results.File(download.Content, ArchiveContentType, download.FileName);

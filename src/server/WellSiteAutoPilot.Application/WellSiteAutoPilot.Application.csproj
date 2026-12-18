@@ -4,6 +4,8 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Logic\Samples\**\*.json" LogicalName="Samples/%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- The offline kit's Python rules runtime, written into every Python project made from rules. -->
+    <EmbeddedResource Include="..\..\..\modules\authoring\python\wsa_rules.py" LogicalName="Rules/wsa_rules.py" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../WellSiteAutoPilot.Domain/WellSiteAutoPilot.Domain.csproj" />

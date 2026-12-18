@@ -60,6 +60,7 @@ await StructuredCardChecks.RunAsync();
 RulesRuntimeChecks.Run();
 await RulesModuleHostChecks.RunAsync();
 await RulesCodeParityChecks.RunAsync();
+await RulesPythonParityChecks.RunAsync();
 
 Console.WriteLine("Logic Module SDK contract checks passed.");
 return 0;

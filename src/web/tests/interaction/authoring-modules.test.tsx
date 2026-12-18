@@ -329,6 +329,35 @@ test('a draft downloads as .NET code when its rules pass the checks, and shows w
   vi.unstubAllGlobals();
 });
 
+test('a draft downloads as Python code written from its rules, named apart from the other projects', async () => {
+  vi.mocked(listGuidedModuleDrafts).mockResolvedValue({ data: [draft('d1', 'SPM optimizer', 'foresite')] } as never);
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:project'), revokeObjectURL: vi.fn() }));
+  const clicked = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+  vi.mocked(downloadGuidedModuleProject).mockResolvedValueOnce({
+    data: new Blob(['PK'], { type: 'application/zip' }),
+    response: new Response(null, {
+      status: 200,
+      headers: { 'content-disposition': 'attachment; filename=authoring.d1-1.0.0-python.zip' },
+    }),
+  } as never);
+  render(<AuthoringModules />);
+  await screen.findByRole('link', { name: 'SPM optimizer' });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Download SPM optimizer as a project' }));
+  expect(
+    screen.getByText('A rules project imports back here; a .NET or Python project is code written from the rules.'),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Python project' }));
+  await waitFor(() => expect(clicked).toHaveBeenCalledTimes(1));
+  expect(downloadGuidedModuleProject).toHaveBeenCalledWith(
+    expect.objectContaining({ path: { id: 'd1' }, query: { format: 'python' } }),
+  );
+  expect((clicked.mock.contexts[0] as HTMLAnchorElement).download).toBe('authoring.d1-1.0.0-python.zip');
+  expect(screen.queryByRole('heading', { name: 'Download SPM optimizer' })).toBeNull();
+  clicked.mockRestore();
+  vi.unstubAllGlobals();
+});
+
 test('an imported project becomes a new draft, with what the provider cannot read and the files left out', async () => {
   vi.mocked(listGuidedModuleDrafts).mockResolvedValue({ data: [draft('d1', 'SPM optimizer', 'foresite')] } as never);
   vi.mocked(importGuidedModuleProject).mockResolvedValue({
@@ -425,6 +454,7 @@ test('a code module shows what it is written in and downloads as the project it 
   fireEvent.click(button);
   await waitFor(() => expect(clicked).toHaveBeenCalledTimes(1));
   expect(screen.queryByRole('button', { name: '.NET project' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Python project' })).toBeNull();
   expect(downloadGuidedModuleProject).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'c1' } }));
   expect((clicked.mock.contexts[0] as HTMLAnchorElement).download).toBe('authoring.c1-1.0.0.zip');
   clicked.mockRestore();

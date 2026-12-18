@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Globalization;
 using System.Reflection;
 using System.Runtime.Versioning;
@@ -28,8 +27,8 @@ public static class RulesCSharpModule
     /// <summary>Where the project expects the module SDK assembly it compiles against, beside the project file.</summary>
     public const string SdkReferencePath = "sdk/" + SdkAssemblyName + ".dll";
 
-    private const int LineWidth = 120;
-    private const string Indent = "    ";
+    private static readonly RulesCodeLayout Layout = RulesCodeLayout.Standard;
+    private static readonly string Indent = Layout.Indent;
 
     // Members every class has: a formula is never given one of these names, nor the name of the class that holds it.
     private static readonly HashSet<string> ReservedMembers = new(StringComparer.Ordinal)
@@ -41,7 +40,7 @@ public static class RulesCSharpModule
     public static string NamespaceOf(string moduleId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(moduleId);
-        var parts = moduleId.Split('.', StringSplitOptions.RemoveEmptyEntries).Select(part => Identifier(part, "M")).ToArray();
+        var parts = moduleId.Split('.', StringSplitOptions.RemoveEmptyEntries).Select(part => RulesCodeNames.Pascal(part, "M")).ToArray();
         return parts.Length == 0 ? "Module" : string.Join('.', parts);
     }
 
@@ -71,7 +70,7 @@ public static class RulesCSharpModule
         ArgumentNullException.ThrowIfNull(definition);
         var @namespace = NamespaceOf(manifest.ModuleId);
         var kinds = RuleNameKinds.Of(definition, manifest.DataRequirements.Select(RulesInput.From).ToArray());
-        var writer = new ShapeWriter(kinds, NotesOf(definition));
+        var writer = new RulesShapeWriter(CSharpLanguage.Instance, kinds, RulesShapeWriter.NotesOf(definition));
         var shape = writer.Write(DeclarativeRulesModule.ShapeOf(manifest, definition), typeof(RulesModuleShape));
         return
         [
@@ -103,7 +102,7 @@ public static class RulesCSharpModule
 
          """;
 
-    private static string Module(string @namespace, LogicModuleManifest manifest, Node shape)
+    private static string Module(string @namespace, LogicModuleManifest manifest, RulesCodeNode shape)
     {
         var builder = new StringBuilder()
             .Append("using WellSiteAutoPilot.ModuleSdk;\n")
@@ -118,7 +117,7 @@ public static class RulesCSharpModule
             .Append("public sealed class ").Append(ModuleClass).Append(" : ILogicModuleV1\n{\n")
             .Append(Indent).Append("/// <summary>The module's identity, the asset role it runs on, its inputs and its program.</summary>\n")
             .Append(Indent).Append("public static RulesModuleShape Shape { get; } =");
-        builder.Append('\n').Append(Indent).Append(Indent).Append(shape.Layout(2, 2 * Indent.Length)).Append(";\n\n");
+        builder.Append('\n').Append(Indent).Append(Indent).Append(shape.Layout(Layout, 2, 2 * Indent.Length)).Append(";\n\n");
         return builder
             .Append(Indent).Append("public LogicModuleIdentity Identity => Shape.Identity;\n\n")
             .Append(Indent).Append("public ValueTask<LogicModuleExecutionResult> ExecuteAsync(LogicModuleExecutionContext context,\n")
@@ -127,7 +126,7 @@ public static class RulesCSharpModule
             .ToString();
     }
 
-    private static string Formulas(string @namespace, IReadOnlyList<WrittenFormula> formulas)
+    private static string Formulas(string @namespace, IReadOnlyList<RulesWrittenFormula> formulas)
     {
         var builder = new StringBuilder()
             .Append("using WellSiteAutoPilot.ModuleSdk.Rules;\n\n")
@@ -150,17 +149,18 @@ public static class RulesCSharpModule
                     builder.Append(Indent).Append("/// ").Append(Xml(line.TrimEnd())).Append('\n');
                 builder.Append(Indent).Append("/// </remarks>\n");
             }
-            var signature = $"public static {formula.Expression.Type} {formula.Name}(RuleValues {RuleCSharp.ValuesParameter}) =>";
-            var code = formula.Expression.Code;
-            if (Indent.Length + signature.Length + 1 + code.Length + 1 <= LineWidth)
+            var expression = (RuleCSharpExpression)formula.Expression;
+            var signature = $"public static {expression.Type} {formula.Name}(RuleValues {RuleCSharp.ValuesParameter}) =>";
+            var code = expression.Code;
+            if (Indent.Length + signature.Length + 1 + code.Length + 1 <= Layout.Width)
                 builder.Append(Indent).Append(signature).Append(' ').Append(code).Append(";\n");
-            else if (2 * Indent.Length + code.Length + 1 <= LineWidth || formula.Expression.Chain.Count == 1)
+            else if (2 * Indent.Length + code.Length + 1 <= Layout.Width || expression.Chain.Count == 1)
                 builder.Append(Indent).Append(signature).Append('\n').Append(Indent).Append(Indent).Append(code).Append(";\n");
             else
             {
                 // Too long for one line: one operand of the outermost operator to a line, each led by its operator.
                 builder.Append(Indent).Append(signature).Append('\n');
-                foreach (var part in formula.Expression.Chain) builder.Append(Indent).Append(Indent).Append(part).Append('\n');
+                foreach (var part in expression.Chain) builder.Append(Indent).Append(Indent).Append(part).Append('\n');
                 builder.Length--;
                 builder.Append(";\n");
             }
@@ -168,207 +168,48 @@ public static class RulesCSharpModule
         return builder.Append("}\n").ToString();
     }
 
-    /// <summary>The author's note on each calculation, rule and audit, by kind and id, for the formulas written from it.</summary>
-    private static Dictionary<(Type, string), string> NotesOf(RulesDefinition definition)
-    {
-        var notes = new Dictionary<(Type, string), string>();
-        foreach (var item in definition.Calculations)
-            if (item.Note is { } note) notes.TryAdd((typeof(RulesProgramCalculation), item.Id), note);
-        foreach (var item in definition.Rules)
-            if (item.Note is { } note) notes.TryAdd((typeof(RulesProgramRule), item.Id), note);
-        foreach (var item in definition.Audits ?? [])
-            if (item.Note is { } note) notes.TryAdd((typeof(RulesProgramAudit), item.Id), note);
-        return notes;
-    }
-
-    // A name made of letters, digits and underscores, starting with a capital letter (or the prefix when it would start with a digit).
-    private static string Identifier(string text, string prefix)
-    {
-        var builder = new StringBuilder(text.Length);
-        var upper = true;
-        foreach (var character in text)
-        {
-            if (!char.IsAsciiLetterOrDigit(character))
-            {
-                upper = true;
-                continue;
-            }
-            builder.Append(upper ? char.ToUpperInvariant(character) : character);
-            upper = false;
-        }
-        if (builder.Length == 0) return prefix;
-        return char.IsAsciiDigit(builder[0]) ? prefix + builder : builder.ToString();
-    }
-
     private static string Xml(string text) => SecurityElement.Escape(text) ?? string.Empty;
 
-    private sealed record WrittenFormula(string Name, string Text, RuleCSharpExpression Expression, string? Note);
-
-    /// <summary>
-    /// Writes a value of the shape as a C# expression: a record through its constructor, naming each argument that differs from
-    /// the parameter's default; a list as a collection expression (an empty list stays empty, a missing one stays null); a
-    /// formula as a call to its method in <c>Formulas</c>. A type it does not know stops the writing instead of being dropped.
-    /// </summary>
-    private sealed class ShapeWriter(RuleNameKinds kinds, IReadOnlyDictionary<(Type, string), string> notes)
+    /// <summary>How the shape reads in C#: records through their constructors, decimals that keep their scale, Formulas.Name.</summary>
+    private sealed class CSharpLanguage : RulesCodeLanguage
     {
-        private readonly List<WrittenFormula> formulas = [];
-        private readonly HashSet<string> names = new(StringComparer.Ordinal);
-        private readonly List<string> keys = [];
-        private string? note;
+        public static CSharpLanguage Instance { get; } = new();
 
-        public IReadOnlyList<WrittenFormula> Formulas => formulas;
-
-        public Node Write(object value, Type declared) => Write(value, declared, string.Empty);
-
-        // parameter is the constructor parameter the value is passed as, which names a formula written there.
-        private Node Write(object? value, Type declared, string parameter)
+        // Members every class has: a formula is never given one of these names, nor the name of the class that holds it.
+        private static readonly HashSet<string> ReservedMembers = new(StringComparer.Ordinal)
         {
-            switch (value)
-            {
-                case null:
-                    return new Atom("null");
-                case string text:
-                    return new Atom(RuleCSharp.Literal(text));
-                case bool flag:
-                    return new Atom(flag ? "true" : "false");
-                case decimal number:
-                    return new Atom(RuleCSharp.Literal(number));
-                case int count:
-                    return new Atom(count.ToString(CultureInfo.InvariantCulture));
-                case RuleFormula formula:
-                    // A calculation's formula is named for the calculation; any other for where it sits: LowFillageWhen.
-                    return Formula(formula, parameter == nameof(RulesProgramCalculation.Formula) ? string.Empty : parameter);
-                case IReadOnlyDictionary<string, string> map:
-                    return new Group("new Dictionary<string, string>(StringComparer.Ordinal) {", "}",
-                        map.Select(item => (Node)new Atom($"[{RuleCSharp.Literal(item.Key)}] = {RuleCSharp.Literal(item.Value)}")).ToArray(),
-                        Spaced: true);
-                case IEnumerable items when IsList(declared):
-                    return List(items, declared.GetGenericArguments()[0], parameter);
-                default:
-                    if (value.GetType().Namespace is { } owner && owner.StartsWith(typeof(ILogicModuleV1).Namespace!, StringComparison.Ordinal))
-                        return Record(value);
-                    throw new InvalidOperationException($"A rules module holds a {value.GetType().Name}, which cannot be written as C# yet.");
-            }
-        }
+            FormulasClass, "Equals", "GetHashCode", "GetType", "ToString", "ReferenceEquals", "MemberwiseClone", "Finalize"
+        };
 
-        private Group List(IEnumerable items, Type element, string parameter)
-        {
-            var written = new List<Node>();
-            var place = 0;
-            foreach (var item in items)
-            {
-                place++;
-                // A list of bare formulas, the constraints, names each by its place: Constraint1, Constraint2.
-                written.Add(item is RuleFormula formula
-                    ? Formula(formula, Singular(parameter) + place.ToString(CultureInfo.InvariantCulture))
-                    : Write(item, element, parameter));
-            }
-            return new Group("[", "]", written);
-        }
+        public override string Null => "null";
 
-        private Group Record(object value)
-        {
-            var type = value.GetType();
-            var constructor = type.GetConstructors().OrderByDescending(item => item.GetParameters().Length).First();
-            var key = Key(value, type);
-            var outer = note;
-            if (key is not null)
-            {
-                keys.Add(key);
-                if (notes.TryGetValue((type, key), out var own)) note = own;
-            }
-            try
-            {
-                var arguments = new List<Node>();
-                foreach (var parameter in constructor.GetParameters())
-                {
-                    var property = type.GetProperty(parameter.Name!, BindingFlags.Public | BindingFlags.Instance)
-                        ?? throw new InvalidOperationException($"{type.Name} has no property for its parameter {parameter.Name}.");
-                    var argument = property.GetValue(value);
-                    if (parameter.HasDefaultValue && Equals(argument, parameter.DefaultValue)) continue;
-                    arguments.Add(new Named(parameter.Name!, Write(argument, parameter.ParameterType, parameter.Name!)));
-                }
-                return new Group($"new {type.Name}(", ")", arguments);
-            }
-            finally
-            {
-                if (key is not null) keys.RemoveAt(keys.Count - 1);
-                note = outer;
-            }
-        }
+        public override string Boolean(bool value) => value ? "true" : "false";
 
-        // The name that tells a record apart from its siblings, which the names of its formulas start with.
-        private static string? Key(object value, Type type)
-        {
-            foreach (var name in new[] { "Id", "Name", "Setpoint" })
-                if (type.GetProperty(name)?.GetValue(value) is string { Length: > 0 } text) return text;
-            return null;
-        }
+        public override string Text(string value) => RuleCSharp.Literal(value);
 
-        private Group Formula(RuleFormula formula, string suffix)
-        {
-            var expression = RuleCSharp.Expression(formula.Text, kinds);
-            var name = Unique(Identifier(string.Concat(keys.Select(key => Identifier(key, "F"))) + suffix, "F"));
-            formulas.Add(new(name, formula.Text, expression, note));
-            return new Group(expression.Factory + "(", ")",
-                [new Atom(RuleCSharp.Literal(formula.Text)), new Atom($"{FormulasClass}.{name}")]);
-        }
+        public override string Number(decimal value) => RuleCSharp.Literal(value);
 
-        private string Unique(string name)
-        {
-            var candidate = ReservedMembers.Contains(name) ? name + "Formula" : name;
-            var stem = candidate;
-            for (var number = 2; !names.Add(candidate); number++)
-                candidate = stem + number.ToString(CultureInfo.InvariantCulture);
-            return candidate;
-        }
+        public override string Integer(int value) => value.ToString(CultureInfo.InvariantCulture);
 
-        private static string Singular(string name) => name.EndsWith('s') ? name[..^1] : name;
+        public override string Argument(string parameter) => parameter + ": ";
 
-        private static bool IsList(Type type) =>
-            type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IReadOnlyList<>);
-    }
+        public override string Record(Type type) => $"new {type.Name}(";
 
-    /// <summary>A piece of written C# that fits on its line or breaks into one item per line.</summary>
-    private abstract record Node
-    {
-        public abstract string Flat();
+        public override RulesCodeNode Map(IReadOnlyDictionary<string, string> map) =>
+            new RulesCodeGroup("new Dictionary<string, string>(StringComparer.Ordinal) {", "}",
+                map.Select(item => (RulesCodeNode)new RulesCodeAtom($"[{RuleCSharp.Literal(item.Key)}] = {RuleCSharp.Literal(item.Value)}")).ToArray(),
+                Spaced: true);
 
-        /// <summary>The code, starting at <paramref name="column"/> on a line indented <paramref name="depth"/> times.</summary>
-        public abstract string Layout(int depth, int column);
-    }
+        public override string FormulaName(string pascal) => pascal;
 
-    private sealed record Atom(string Code) : Node
-    {
-        public override string Flat() => Code;
+        public override string Allowed(string name) => ReservedMembers.Contains(name) ? name + "Formula" : name;
 
-        public override string Layout(int depth, int column) => Code;
-    }
+        public override string Numbered(string name, int number) => name + number.ToString(CultureInfo.InvariantCulture);
 
-    private sealed record Named(string Name, Node Value) : Node
-    {
-        public override string Flat() => $"{Name}: {Value.Flat()}";
+        public override RuleCodeExpression Expression(string formula, RuleNameKinds kinds) => RuleCSharp.Expression(formula, kinds);
 
-        public override string Layout(int depth, int column) => $"{Name}: {Value.Layout(depth, column + Name.Length + 2)}";
-    }
-
-    private sealed record Group(string Open, string Close, IReadOnlyList<Node> Items, bool Spaced = false) : Node
-    {
-        public override string Flat() => Items.Count == 0
-            ? Open + Close
-            : Spaced ? $"{Open} {string.Join(", ", Items.Select(item => item.Flat()))} {Close}"
-                : $"{Open}{string.Join(", ", Items.Select(item => item.Flat()))}{Close}";
-
-        // One more character is kept for the comma or semicolon that may follow.
-        public override string Layout(int depth, int column)
-        {
-            var flat = Flat();
-            if (column + flat.Length + 1 <= LineWidth || Items.Count == 0) return flat;
-            var inner = string.Concat(Enumerable.Repeat(Indent, depth + 1));
-            var builder = new StringBuilder(Open).Append('\n');
-            for (var index = 0; index < Items.Count; index++)
-                builder.Append(inner).Append(Items[index].Layout(depth + 1, inner.Length)).Append(index + 1 < Items.Count ? ",\n" : "\n");
-            return builder.Append(string.Concat(Enumerable.Repeat(Indent, depth))).Append(Close).ToString();
-        }
+        public override RulesCodeNode FormulaValue(RuleCodeExpression expression, string text, string name) =>
+            new RulesCodeGroup(((RuleCSharpExpression)expression).Factory + "(", ")",
+                [new RulesCodeAtom(RuleCSharp.Literal(text)), new RulesCodeAtom($"{FormulasClass}.{name}")]);
     }
 }

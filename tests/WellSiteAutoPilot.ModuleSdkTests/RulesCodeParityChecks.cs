@@ -25,24 +25,12 @@ using WellSiteAutoPilot.ModuleSdk.Rules;
 /// </summary>
 internal static class RulesCodeParityChecks
 {
-    private const string FixturesFolder = "rules-to-code";
-
-    private sealed record Source(string Name, LogicModuleManifest Manifest, string RulesJson, string ScenariosJson);
-
-    private sealed record Built(Source Source, RulesDefinition Definition, LogicModuleManifest Manifest, ModuleProject Project,
+    private sealed record Built(RulesParitySources.Source Source, RulesDefinition Definition, LogicModuleManifest Manifest, ModuleProject Project,
         string ProjectFile, string Assembly);
 
     public static async Task RunAsync()
     {
-        var sources = new List<Source>();
-        foreach (var sample in GuidedModuleSamples.List())
-            sources.Add(new(sample.Info.Id, await ManifestAsync(sample.ManifestJson), sample.RulesJson, sample.ScenariosJson));
-        foreach (var folder in Directory.GetDirectories(Path.Combine(AppContext.BaseDirectory, FixturesFolder)).Order(StringComparer.Ordinal))
-            sources.Add(new(Path.GetFileName(folder), await ManifestAsync(File.ReadAllText(Path.Combine(folder, ModuleProjectFormat.ManifestFileName))),
-                File.ReadAllText(Path.Combine(folder, ModuleProjectFormat.RulesFileName)),
-                File.ReadAllText(Path.Combine(folder, ModuleProjectFormat.ScenariosFileName))));
-        if (sources.Count < GuidedModuleSamples.Registered.Count + 2)
-            throw new InvalidOperationException("The rules-to-code fixtures were not copied beside the checks.");
+        var sources = await RulesParitySources.LoadAsync();
 
         var root = Directory.CreateTempSubdirectory("wsa-rules-to-code-");
         try
@@ -117,20 +105,10 @@ internal static class RulesCodeParityChecks
         return code;
     }
 
-    private static async Task<LogicModuleManifest> ManifestAsync(string json)
-    {
-        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(json));
-        return await LogicModuleManifestReader.ReadDraftAsync(stream);
-    }
-
     // The draft written as the code project a download carries, put on disk, and read back as a project.
-    private static async Task<Built> WriteAsync(Source source, string root)
+    private static async Task<Built> WriteAsync(RulesParitySources.Source source, string root)
     {
-        // The project's adapter stub needs one asset type; what it reads plays no part in the code written.
-        var adapterKey = source.Manifest.RequiredAdapterKey ?? "adapter";
-        var provider = new GuidedProviderOption(adapterKey, "Adapter", [],
-            [new AdapterAssetReads(new AdapterAssetType("Well", AdapterAssetNoun.Well),
-                new AdapterReadRule(adapterKey, "Well", new HashSet<string>(StringComparer.Ordinal)))], 1);
+        var provider = RulesParitySources.Provider(source.Manifest);
         var content = new GuidedModuleDraftContent(source.Manifest, RulesJson: source.RulesJson, ScenariosJson: source.ScenariosJson);
         var project = await ModuleProjectDotNet.FromDraftAsync(content, provider);
         var entries = ModuleProjectFormat.Write(project);
@@ -198,8 +176,10 @@ internal static class RulesCodeParityChecks
         foreach (var scenario in scenarios)
         {
             var name = module.Source.Name + ": '" + (string?)scenario!["name"] + "'";
-            var values = GuidedRulesCases.InputValues(inputs, Numbers(scenario["values"]), Texts(scenario["textValues"]));
-            var settings = GuidedRulesCases.SettingValues(Numbers(scenario["settings"]), Texts(scenario["textSettings"]));
+            var values = GuidedRulesCases.InputValues(inputs, RulesParitySources.Numbers(scenario["values"]),
+                RulesParitySources.Texts(scenario["textValues"]));
+            var settings = GuidedRulesCases.SettingValues(RulesParitySources.Numbers(scenario["settings"]),
+                RulesParitySources.Texts(scenario["textSettings"]));
             var previous = scenario["previousState"]?.AsObject().ToDictionary(item => item.Key, item => (string)item.Value!, StringComparer.Ordinal);
             var context = GuidedRulesCases.ContextOf(module.Definition, previous);
             var expected = Outcome(() => RulesRuntime.Run(engine, values, settings, context));
@@ -208,12 +188,6 @@ internal static class RulesCodeParityChecks
                 throw new InvalidOperationException(name + " differs between the engine and the code.\nEngine: " + expected + "\nCode:   " + actual);
         }
     }
-
-    private static Dictionary<string, decimal> Numbers(JsonNode? pairs) =>
-        (pairs?.AsArray() ?? []).ToDictionary(item => (string)item!["name"]!, item => (decimal)item!["value"]!, StringComparer.Ordinal);
-
-    private static Dictionary<string, string>? Texts(JsonNode? pairs) =>
-        pairs?.AsArray().ToDictionary(item => (string)item!["name"]!, item => (string)item!["value"]!, StringComparer.Ordinal);
 
     // The whole result as JSON, or the code and message of the failure: a run must fail at the same step, the same way.
     private static string Outcome(Func<RulesRunResult> run)
