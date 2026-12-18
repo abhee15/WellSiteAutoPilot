@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using WellSiteAutoPilot.Application.Logic;
 using WellSiteAutoPilot.Application.Logic.Projects;
+using WellSiteAutoPilot.Application.Logic.Rules;
 using WellSiteAutoPilot.Application.Security;
 using WellSiteAutoPilot.Domain.Logic;
 using WellSiteAutoPilot.Failures;
@@ -66,8 +67,10 @@ internal static class ModuleProjectTransferChecks
 
             await RejectAsync(() => transfers.DownloadAsync(original.Id, other), "GUIDED_DRAFT_NOT_FOUND",
                 id + ": a draft cannot be downloaded by anyone but its author.");
+            await DotNetDownloadAsync(transfers, original, author, other, otherActor);
         }
 
+        await DotNetRefusalsAsync(transfers, drafts, author, authorActor);
         await FoldersAndExtrasAsync(transfers, drafts, author, authorActor);
         await UnservedInputsAsync(transfers, drafts, author, authorActor);
         await RefusalsAsync(transfers, drafts, providers, author, authorActor);
@@ -75,6 +78,67 @@ internal static class ModuleProjectTransferChecks
                ModuleProjectTransferService.FileNameOf("..", "") == "module.zip",
             "A download's file name keeps only characters every file system takes.");
         Console.WriteLine("Module project transfer checks passed.");
+    }
+
+    /// <summary>
+    /// A draft downloads as a .NET code project written from its rules: named apart from the rules project, the same bytes
+    /// each time, as private as the draft, reading back as a code project for the draft's adapter whose manifest names the
+    /// written module, and pointed to package upload rather than imported. That the code does what the rules do is held by
+    /// the rules-to-code parity checks, which build it.
+    /// </summary>
+    private static async Task DotNetDownloadAsync(ModuleProjectTransferService transfers, GuidedModuleDraft original,
+        AccessSubject author, AccessSubject other, SecurityActorContext otherActor)
+    {
+        var manifest = original.Content.Manifest;
+        var id = manifest.ModuleId;
+        var download = await transfers.DownloadAsync(original.Id, author, ModuleProjectDownloadFormat.DotNet);
+        Expect(download.FileName == $"{manifest.ModuleId}-{manifest.Version}-dotnet.zip",
+            id + ": a .NET download is named apart from the rules project.");
+        Expect((await transfers.DownloadAsync(original.Id, author, ModuleProjectDownloadFormat.DotNet)).Content.AsSpan()
+                .SequenceEqual(download.Content),
+            id + ": downloading the same draft as .NET twice gives the same bytes.");
+        var project = await ModuleProjectFormat.ReadAsync(Entries(download.Content));
+        var @namespace = RulesCSharpModule.NamespaceOf(manifest.ModuleId);
+        Expect(project.Definition == ModuleProjectDefinitionKind.Code && project.Adapter.Key == manifest.RequiredAdapterKey &&
+               project.Ignored.Count == 0 && project.Content.RulesJson is null && project.Content.ScenariosJson is null,
+            id + ": a .NET download reads back as a code project for the draft's adapter, with nothing left unread.");
+        Expect(project.Content.Manifest.EntryPoint == @namespace + "." + RulesCSharpModule.ModuleClass &&
+               project.Content.Manifest.ModuleId == manifest.ModuleId && project.Content.Manifest.Version == manifest.Version &&
+               OptionalInputs.ReceivesDeclaredInputs(project.Content.Manifest),
+            id + ": the .NET project's manifest names the written module and gets inputs the way the rules module does.");
+        Expect(project.CodeFiles.Select(file => file.Path).Order(StringComparer.Ordinal).SequenceEqual(
+                new[]
+                {
+                    "code/" + RulesCSharpModule.FormulasClass + ".cs", "code/" + RulesCSharpModule.ModuleClass + ".cs",
+                    "code/" + RulesCSharpModule.ProjectFileOf(manifest.ModuleId), "code/README.md",
+                    "code/" + RulesCSharpModule.SdkReferencePath
+                }.Order(StringComparer.Ordinal), StringComparer.Ordinal),
+            id + ": the .NET project holds the project file, the module, its formulas, a README and the SDK it builds against.");
+        await RejectAsync(() => transfers.ImportAsync(new MemoryStream(download.Content), other, otherActor),
+            "MODULE_PROJECT_CODE_NOT_IMPORTABLE", id + ": a .NET download is pointed to package upload, not turned into a draft.");
+        await RejectAsync(() => transfers.DownloadAsync(original.Id, other, ModuleProjectDownloadFormat.DotNet),
+            "GUIDED_DRAFT_NOT_FOUND", id + ": a draft cannot be downloaded as .NET by anyone but its author.");
+    }
+
+    /// <summary>A .NET download needs rules that pass the checks a submitted draft passes; a request names a known format.</summary>
+    private static async Task DotNetRefusalsAsync(ModuleProjectTransferService transfers, GuidedModuleDraftService drafts,
+        AccessSubject author, SecurityActorContext actor)
+    {
+        var sample = await drafts.StartSampleAsync("vsd-target-fillage", author, actor);
+        var noRules = await drafts.CreateAsync(sample.Content with { RulesJson = null, ScenariosJson = null }, author, actor);
+        await RejectAsync(() => transfers.DownloadAsync(noRules.Id, author, ModuleProjectDownloadFormat.DotNet),
+            "GUIDED_RULES_MISSING", "A draft with no rules has nothing to write as .NET code.");
+        Expect((await transfers.DownloadAsync(noRules.Id, author)).FileName.EndsWith(".zip", StringComparison.Ordinal),
+            "A draft with no rules still downloads as a rules project, to carry on offline.");
+
+        Expect(ModuleProjectDownloadFormats.Parse(null) == ModuleProjectDownloadFormat.Rules &&
+               ModuleProjectDownloadFormats.Parse("") == ModuleProjectDownloadFormat.Rules &&
+               ModuleProjectDownloadFormats.Parse("rules") == ModuleProjectDownloadFormat.Rules &&
+               ModuleProjectDownloadFormats.Parse("dotnet") == ModuleProjectDownloadFormat.DotNet,
+            "A download is a rules project unless the request names .NET.");
+        foreach (var unknown in new[] { "DotNet", "python", "csharp" })
+            await RejectAsync(() => Task.FromResult(ModuleProjectDownloadFormats.Parse(unknown)), "MODULE_PROJECT_FORMAT_UNKNOWN",
+                $"An unknown download format '{unknown}' is refused rather than guessed at.");
     }
 
     /// <summary>A project zipped with its folder, with a README and macOS resource forks, imports the same way.</summary>

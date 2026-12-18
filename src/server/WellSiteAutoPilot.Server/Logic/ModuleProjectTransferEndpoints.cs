@@ -18,13 +18,17 @@ internal static class ModuleProjectTransferEndpoints
         ArgumentNullException.ThrowIfNull(v1);
 
         v1.MapGet("/guided-module-drafts/{id:guid}/project",
-            async (Guid id, ModuleProjectTransferService transfers, RequestAccessContext access, CancellationToken cancellationToken) =>
+            async (Guid id, string? format, ModuleProjectTransferService transfers, RequestAccessContext access,
+                CancellationToken cancellationToken) =>
             {
-                var download = await transfers.DownloadAsync(id, access.Subject, cancellationToken);
+                // "rules" (the default) imports back as a draft; "dotnet" is a code project written from the rules.
+                var download = await transfers.DownloadAsync(id, access.Subject, ModuleProjectDownloadFormats.Parse(format),
+                    cancellationToken);
                 return Results.File(download.Content, ArchiveContentType, download.FileName);
             })
             .WithName("DownloadGuidedModuleProject").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
             .Produces(StatusCodes.Status200OK, contentType: ArchiveContentType)
+            .Produces<WellSiteProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")
             .Produces<WellSiteProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json");
 
         v1.MapPost("/guided-module-drafts/import",

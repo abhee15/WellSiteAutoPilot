@@ -1,0 +1,282 @@
+{
+  "parameters": [
+    {
+      "id": "Low",
+      "unit": "%",
+      "default": 70,
+      "minimum": 0,
+      "maximum": 100,
+      "assignable": true,
+      "note": "Below this the pump is \"short\" <of fluid> & slows."
+    },
+    {
+      "id": "Bonus",
+      "unit": "%",
+      "default": null,
+      "minimum": 0,
+      "maximum": 50,
+      "assignable": true,
+      "optional": true
+    },
+    {
+      "id": "Enabled",
+      "kind": "bool",
+      "unit": null,
+      "default": 1,
+      "minimum": null,
+      "maximum": null,
+      "assignable": true
+    },
+    {
+      "id": "Method",
+      "kind": "enum",
+      "values": [
+        "Gibbs",
+        "Other"
+      ],
+      "defaultValue": "Other",
+      "unit": null,
+      "default": 0,
+      "minimum": null,
+      "maximum": null,
+      "assignable": true
+    },
+    {
+      "id": "SpmFloor",
+      "unit": "SPM",
+      "default": 2,
+      "minimum": 0,
+      "maximum": 30,
+      "assignable": true
+    },
+    {
+      "id": "SpmCeiling",
+      "unit": "SPM",
+      "default": 12,
+      "minimum": 0,
+      "maximum": 30,
+      "assignable": true
+    },
+    {
+      "id": "MaxMove",
+      "unit": "SPM",
+      "default": 1,
+      "minimum": 0,
+      "maximum": 5,
+      "assignable": true
+    }
+  ],
+  "constraints": [
+    "SpmFloor < SpmCeiling",
+    "not (Low > 99) or Low == 100"
+  ],
+  "audits": [
+    {
+      "id": "StrokeKnown",
+      "elements": [
+        "StrokeLocation"
+      ],
+      "expected": "1-Downstroke",
+      "onFail": {
+        "outcomeCode": "AUDIT_STROKE",
+        "reasonCode": "STROKE_UP",
+        "reason": "The stroke is not on the downstroke.",
+        "alarm": {
+          "id": "StrokeAlarm",
+          "action": "set"
+        }
+      }
+    },
+    {
+      "id": "FillSane",
+      "check": "Fillage >= 0 and Fillage <= 100 and (not hasPrevious(LastFill) or previous(LastFill) >= 0)",
+      "onFail": {
+        "outcomeCode": "AUDIT_FILL"
+      }
+    }
+  ],
+  "auditMode": "all",
+  "state": [
+    {
+      "name": "LastFill",
+      "kind": "number"
+    },
+    {
+      "name": "WasLow",
+      "kind": "bool"
+    },
+    {
+      "name": "LastMethod",
+      "kind": "text"
+    }
+  ],
+  "clearAlarms": [
+    "LowAlarm"
+  ],
+  "calculations": [
+    {
+      "id": "Shortfall",
+      "expression": "max(Low - Fillage, 0) + if(hasValue(Bonus), Bonus, 0)",
+      "unit": "%",
+      "note": "How far below Low.\nSecond line."
+    },
+    {
+      "id": "Ratio",
+      "expression": "round(Fillage / max(AvgFill, 1), 3)",
+      "unit": null
+    },
+    {
+      "id": "Mixed",
+      "expression": "abs(-Fillage) * 2 - ceil(AvgFill / 3, 1) + floor(Spm) + avg(1, 2, 3) + min(1, 2.50) - -(1)",
+      "unit": "%"
+    },
+    {
+      "id": "PerSpm",
+      "expression": "Fillage / Spm",
+      "unit": null
+    },
+    {
+      "id": "Cube",
+      "expression": "Spm * Spm * (Spm - 0)",
+      "unit": null
+    },
+    {
+      "id": "IsLow",
+      "kind": "bool",
+      "expression": "Fillage < Low and Enabled or Method == \"Gibbs\" and Fillage != AvgFill",
+      "unit": null
+    },
+    {
+      "id": "Kept",
+      "expression": "clamp(Spm, SpmFloor, SpmCeiling)",
+      "unit": "SPM"
+    },
+    {
+      "id": "Trend",
+      "expression": "if(hasPrevious(LastFill), Fillage - previous(LastFill), 0)",
+      "unit": "%"
+    },
+    {
+      "id": "WasLowBefore",
+      "kind": "bool",
+      "expression": "hasPrevious(WasLow) and previous(WasLow) == true",
+      "unit": null
+    },
+    {
+      "id": "SameMethod",
+      "kind": "bool",
+      "expression": "hasPrevious(LastMethod) and previous(LastMethod) == Method or Enabled != false and not (Spm <= 0)",
+      "unit": null
+    },
+    {
+      "id": "WithAmps",
+      "expression": "if(hasValue(Amps), Amps, if(IsLow, 1, 0))",
+      "unit": "A"
+    }
+  ],
+  "rules": [
+    {
+      "id": "Upstroke",
+      "when": "StrokeLocation == \"1-Downstroke\" and Fillage > 85 and Fillage <= 95",
+      "reason": "Upstroke at {Fillage}%.",
+      "outcomeCode": "HOLD_UPSTROKE",
+      "title": "Upstroke hold",
+      "reasonCode": "UPSTROKE",
+      "alarm": {
+        "id": "LowAlarm",
+        "action": "clear"
+      },
+      "oncePer": "day",
+      "note": "Tab\tand \u00e9 and \"quotes\"."
+    },
+    {
+      "id": "Recover",
+      "when": "Fillage < 5 and previous(LastFill) > 50",
+      "reason": "Dropped from {Fillage}.",
+      "outcomeCode": "RECOVER",
+      "title": null
+    },
+    {
+      "id": "SlowDown",
+      "when": "IsLow and not WasLowBefore",
+      "reason": "Short by {Shortfall}.",
+      "outcomeCode": "REDUCE_SPEED",
+      "title": null,
+      "recommend": {
+        "setpoint": "TargetSpm",
+        "valueExpression": "Kept - 0.5",
+        "unit": "SPM",
+        "currentValue": "Spm",
+        "minimum": 1,
+        "maximum": 20,
+        "maximumChange": 2,
+        "minimumFrom": "SpmFloor",
+        "maximumFrom": "SpmCeiling",
+        "maximumChangeFrom": "MaxMove",
+        "command": "SetTargetSpm",
+        "deadband": 0.05,
+        "increment": 0.1
+      },
+      "reasonCode": "LOW_FILL",
+      "alarm": {
+        "id": "LowAlarm",
+        "action": "set"
+      },
+      "set": {
+        "LastFill": "Fillage",
+        "WasLow": "true",
+        "LastMethod": "Method"
+      }
+    },
+    {
+      "id": "Both",
+      "when": "Fillage > 95 and Trend >= 0",
+      "reason": "Full at {Fillage}%.",
+      "outcomeCode": "RAISE_BOTH",
+      "title": null,
+      "group": {
+        "members": [
+          {
+            "setpoint": "MinSpm",
+            "valueExpression": "SpmFloor + 1",
+            "unit": "SPM",
+            "currentValue": "MinSpmNow",
+            "minimum": 1,
+            "maximum": 30,
+            "maximumChange": 5
+          },
+          {
+            "setpoint": "MaxSpm",
+            "valueExpression": "SpmCeiling - PerSpm * 0",
+            "unit": "SPM",
+            "currentValue": "MaxSpmNow",
+            "minimum": null,
+            "maximum": null,
+            "maximumChange": null
+          }
+        ],
+        "invariants": [
+          {
+            "id": "Ordered",
+            "expression": "MinSpm < MaxSpm",
+            "reason": "Minimum below maximum.",
+            "outcomeCode": "HOLD_ORDER",
+            "reasonCode": "ORDER"
+          }
+        ]
+      }
+    },
+    {
+      "id": "Steady",
+      "when": "true",
+      "reason": "Steady at {Ratio}.",
+      "outcomeCode": "STEADY",
+      "title": null,
+      "set": {
+        "LastFill": "Fillage",
+        "WasLow": "false",
+        "LastMethod": "\"Other\""
+      }
+    }
+  ]
+}

@@ -35,19 +35,38 @@ function save(content: Blob, fileName: string) {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
+/** What a draft downloads as: its rules, which import back as a draft, or .NET code written from the rules. */
+export type ProjectFormat = 'rules' | 'dotnet';
+
+/** A download that saved a file, or one that did not, with the server's reason when it gave one. */
+export type ProjectDownload = { saved: true } | { saved: false; problem?: string };
+
 /**
- * Downloads one of the author's drafts as a module project: the draft's manifest, rules and scenarios, the project file
- * naming its adapter, and that adapter's stub, for continuing the module offline. Resolves false when nothing was saved.
+ * Downloads one of the author's drafts as a module project, for continuing the module offline: its manifest, the project
+ * file naming its adapter and that adapter's stub, with the rules and scenarios or with C# written from the rules. A .NET
+ * project needs rules that pass the checks a submitted draft passes; when they do not, the server's reason comes back.
  */
-export async function downloadModuleProject(draftId: string, signal?: AbortSignal): Promise<boolean> {
+export async function downloadModuleProject(
+  draftId: string,
+  format: ProjectFormat = 'rules',
+  signal?: AbortSignal,
+): Promise<ProjectDownload> {
   const result = await downloadGuidedModuleProject({
     path: { id: draftId },
+    query: format === 'rules' ? undefined : { format },
     credentials: 'same-origin',
     parseAs: 'blob',
     signal,
   });
   const content: unknown = result.data;
-  if (result.response?.status !== 200 || !(content instanceof Blob) || content.size === 0) return false;
+  if (result.response?.status !== 200 || !(content instanceof Blob) || content.size === 0) {
+    const error: unknown = result.error;
+    const detail =
+      result.response?.status === 400 && typeof error === 'object' && error !== null && 'detail' in error
+        ? error.detail
+        : undefined;
+    return typeof detail === 'string' && detail.trim() !== '' ? { saved: false, problem: detail } : { saved: false };
+  }
   save(content, projectFileName(result.response.headers.get('content-disposition'), 'module-project.zip'));
-  return true;
+  return { saved: true };
 }

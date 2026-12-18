@@ -143,6 +143,19 @@ the adapter stub for the draft's pinned adapter, the manifest, the rules and the
 scenarios. Only the draft's author can download it, and the same draft always
 downloads to the same bytes.
 
+With `?format=dotnet` the draft downloads instead as a .NET code project written
+from its rules (`<module>-<version>-dotnet.zip`): `wsa-project.json`, the adapter
+stub, the manifest naming the written module as its entry point, and under
+`code/` the C# project, `LogicModule.cs` (the module's shape), `Formulas.cs`
+(every formula as a method), a README, and the module SDK it compiles against
+in `code/sdk`. It gives the same result as the rules on every input; CI builds it
+for every sample and runs each scenario through both. Rules that do not yet pass
+the checks of a submitted draft are refused with the failing check (a draft with
+no rules with `GUIDED_RULES_MISSING`), and any other format with
+`MODULE_PROJECT_FORMAT_UNKNOWN`. Build it with `dotnet publish code/<project>.csproj
+-c Release -o payload` and pack the payload with `module pack`; it does not import
+back as a draft.
+
 **Import project** on the same list (`POST /api/v1/guided-module-drafts/import`,
 the `.zip` sent as `application/octet-stream`) always makes a new draft owned by
 whoever imports it; no existing draft is changed. The archive may hold the project

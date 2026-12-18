@@ -7,5 +7,6 @@
     <ProjectReference Include="../../src/server/WellSiteAutoPilot.Application/WellSiteAutoPilot.Application.csproj" />
     <Compile Include="../../modules/samples/structured-cards/CardCalibrationModule.cs" Link="CardCalibrationModule.cs" />
     <Content Include="../../modules/samples/structured-cards/*.json" Link="structured-cards/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="rules-to-code/**/*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

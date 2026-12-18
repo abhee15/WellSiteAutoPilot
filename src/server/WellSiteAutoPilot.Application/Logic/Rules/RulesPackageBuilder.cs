@@ -26,7 +26,12 @@ public static class RulesPackageBuilder
         Converters = { new JsonStringEnumConverter() }
     };
 
-    public static async Task<GuidedModuleArtifact> BuildAsync(
+    /// <summary>
+    /// The manifest a rules module runs under, after every check a submitted draft must pass: at least one input and one rule,
+    /// inputs a module can read, one setpoint and unit per command, and a definition that checks against the inputs. A rules
+    /// package and a module written from rules as code both start from it.
+    /// </summary>
+    public static async Task<LogicModuleManifest> ExecutableManifestAsync(
         LogicModuleManifest manifest, RulesDefinition definition, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(manifest);
@@ -86,6 +91,13 @@ public static class RulesPackageBuilder
             ParameterSchema = schema.RootElement.Clone()
         };
         await LogicModuleManifestValidator.ValidateSchemasAsync(executable, cancellationToken);
+        return executable;
+    }
+
+    public static async Task<GuidedModuleArtifact> BuildAsync(
+        LogicModuleManifest manifest, RulesDefinition definition, CancellationToken cancellationToken = default)
+    {
+        var executable = await ExecutableManifestAsync(manifest, definition, cancellationToken);
 
         using var buffer = new MemoryStream();
         using (var archive = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
