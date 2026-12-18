@@ -58,6 +58,18 @@ blank or too long note (`RULES_NOTE_INVALID`) and a note for a name that is not
 an input (`RULES_NOTE_INPUT_UNKNOWN`). Packages are built without notes, so a
 note never raises the module's SDK.
 
+## Units
+
+Units are labels: an input's canonical unit, a parameter's, a number
+calculation's, a recommendation's or a group member's. A run never converts
+them, so a formula that adds numbers in different units is not refused. The
+editor and the Editor tab's problems warn instead: `RULES_UNIT_MISMATCH` where
+`+`, `-`, a comparison, `if`'s two values or `min`, `max`, `avg` and `clamp`
+meet two units, and `RULES_UNIT_DECLARED` where a calculation or suggested value
+works out in another unit than its own. `*` and `/` can change the unit, so
+their result is not tracked. `tests/fixtures/rules-unit-warnings.json` holds the
+cases the web check and the server both run.
+
 ## Regenerate after a rules model change
 
 From the repository root:

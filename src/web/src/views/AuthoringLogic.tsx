@@ -43,6 +43,8 @@ import {
   setRuleDecision,
   isCondition,
   nameKinds,
+  nameUnits,
+  groupUnits,
   groupSetpointProblem,
 } from './rulesModel';
 import type {
@@ -61,7 +63,7 @@ import { NameField, nameError, useAuthoringNames, useGuardedRemove } from './Aut
 import { DecisionHead } from './AuthoringDecisions';
 import { addDecisionEverywhere, setCalculationKindEverywhere, updateGroupMember } from './rulesReferences';
 import type { DecisionClash } from './rulesModel';
-import type { ExpressionIssue, ExpressionKind } from './expressionCheck';
+import type { ExpressionCheck, ExpressionIssue, ExpressionKind } from './expressionCheck';
 import type { MessageKey } from '../localization';
 
 const numberOf = (value: string) => (value === '' ? null : Number(value));
@@ -71,6 +73,9 @@ const noState: StateKinds = new Map();
 /** The kind of each name a formula may read that is not a number; the rest are numbers. */
 type NameKinds = ReadonlyMap<string, ExpressionKind>;
 const noKinds: NameKinds = new Map();
+/** The unit of each number a formula may read that has one. */
+type NameUnits = ReadonlyMap<string, string>;
+const noUnits: NameUnits = new Map();
 
 const kindKey: Record<ExpressionKind, MessageKey> = {
   number: 'flow.exprGivesNumber',
@@ -79,6 +84,25 @@ const kindKey: Record<ExpressionKind, MessageKey> = {
 };
 
 /** The refusal in words, with the place it was found so a long expression is easy to fix. */
+/**
+ * Where a formula puts together different units, or works out in another unit than the one declared for it. Units are
+ * labels a run never converts, so this is a warning to look again, never a reason to refuse the formula.
+ */
+function unitText(checked: ExpressionCheck, text: string, declared: string | null | undefined): string | undefined {
+  if (!('kind' in checked)) return undefined;
+  const [mismatch] = checked.warnings;
+  if (mismatch) {
+    const at = t('flow.exprAt', {
+      position: mismatch.position + 1,
+      text: text.slice(mismatch.position, mismatch.position + 12),
+    });
+    return t('flow.unitMismatch', { left: mismatch.left, right: mismatch.right }) + ' ' + at;
+  }
+  if (checked.unit !== null && declared && declared.trim() !== '' && checked.unit !== declared)
+    return t('flow.unitDeclared', { found: checked.unit, declared });
+  return undefined;
+}
+
 function issueText(issue: ExpressionIssue, text: string): string {
   const [first, second] = issue.detail.split('|');
   const at = t('flow.exprAt', { position: issue.position + 1, text: text.slice(issue.position, issue.position + 12) });
@@ -129,6 +153,8 @@ export function ExpressionField({
   names,
   state = noState,
   kinds = noKinds,
+  units = noUnits,
+  unit,
   expect,
   error,
   required,
@@ -139,13 +165,16 @@ export function ExpressionField({
   names: string[];
   state?: StateKinds;
   kinds?: NameKinds;
+  units?: NameUnits;
+  /** The unit declared for what the formula works out, such as a calculation's or a suggested value's. */
+  unit?: string | null;
   expect: ExpressionKind;
   error?: string;
   required?: boolean;
   onChange: (next: string) => void;
 }) {
   const insert = (word: string) => onChange(value + (value === '' || value.endsWith(' ') ? '' : ' ') + word);
-  const checked = checkExpression(value, names, state, kinds);
+  const checked = checkExpression(value, names, state, kinds, units);
   const problem = checked
     ? 'issue' in checked
       ? issueText(checked.issue, value)
@@ -164,6 +193,11 @@ export function ExpressionField({
         helper={checked && 'kind' in checked && !problem ? t(kindKey[checked.kind]) : undefined}
         onChange={(event) => onChange(event.target.value)}
       />
+      {!problem && checked && unitText(checked, value, unit) && (
+        <Notice tone="warning" announce={false}>
+          {unitText(checked, value, unit)}
+        </Notice>
+      )}
       <div className="authoring-palette" role="group" aria-label={t('flow.palette')}>
         {names.map((name) => (
           <button key={name} type="button" className="authoring-chip" onClick={() => insert(name)}>
@@ -392,6 +426,8 @@ export function CalculationCard({
         names={namesBefore(rules, inputNames, index)}
         state={stateKindsOf(rules)}
         kinds={nameKinds(rules, names.textInputs)}
+        units={nameUnits(rules, names.inputUnits)}
+        unit={condition ? null : item.unit}
         expect={condition ? 'boolean' : 'number'}
         onChange={(next) => onChange(updateCalculation(rules, index, { expression: next }))}
       />
@@ -435,6 +471,7 @@ function RecommendationFields({
   names,
   state,
   kinds,
+  units,
   commands,
   setpointProblem,
   onChange,
@@ -443,6 +480,7 @@ function RecommendationFields({
   names: string[];
   state: StateKinds;
   kinds: NameKinds;
+  units: NameUnits;
   commands: AdapterCommandResponse[];
   /** In a group, invariants read the setpoint by name, so it is renamed like a name; elsewhere it is plain text. */
   setpointProblem?: (name: string) => NameProblem | undefined;
@@ -518,6 +556,8 @@ function RecommendationFields({
         names={names}
         state={state}
         kinds={kinds}
+        units={units}
+        unit={recommend.unit}
         expect="number"
         onChange={(next) => set({ valueExpression: next })}
       />
@@ -648,6 +688,7 @@ function GroupFields({
   names,
   state,
   kinds,
+  units,
   commands,
   onMember,
   onChange,
@@ -656,12 +697,14 @@ function GroupFields({
   names: string[];
   state: StateKinds;
   kinds: NameKinds;
+  units: NameUnits;
   commands: AdapterCommandResponse[];
   /** One member changed; its setpoint is read by the invariants, so a new name follows into them. */
   onMember: (index: number, next: RuleRecommendation) => void;
   onChange: (next: RuleGroup) => void;
 }) {
   const invariantNames = groupNames(names, group);
+  const invariantUnits = groupUnits(units, group);
   const members = group.members;
   const code = (value: string) => value.toUpperCase().replace(/ /g, '_');
   return (
@@ -689,6 +732,7 @@ function GroupFields({
               names={names}
               state={state}
               kinds={kinds}
+              units={units}
               commands={commands}
               setpointProblem={(name) => groupSetpointProblem(names, group, index, name)}
               onChange={(next) => onMember(index, next)}
@@ -725,6 +769,7 @@ function GroupFields({
                 names={invariantNames}
                 state={state}
                 kinds={kinds}
+                units={invariantUnits}
                 expect="boolean"
                 onChange={(next) => onChange(updateInvariant(group, index, { expression: next }))}
               />
@@ -823,6 +868,7 @@ export function RuleCard({
   const names = namesBefore(rules, inputNames, null);
   const state = stateKindsOf(rules);
   const kinds = nameKinds(rules, named.textInputs);
+  const units = nameUnits(rules, named.inputUnits);
   const outcome: 'report' | 'hold' | 'single' | 'group' =
     item.group !== undefined ? 'group' : item.recommend !== null ? 'single' : (intent ?? 'report');
   // Each decision tries only its own rules, so a rule's place is among the rules of its decision.
@@ -933,6 +979,7 @@ export function RuleCard({
           names={names}
           state={state}
           kinds={kinds}
+          units={units}
           expect="boolean"
           // A rule saves only with a condition, so an empty one is marked like the other required fields.
           required={item.when.trim() === ''}
@@ -980,6 +1027,7 @@ export function RuleCard({
               names={names}
               state={state}
               kinds={kinds}
+              units={units}
               commands={commands}
               onMember={(member, next) =>
                 named.reshape((content) => updateGroupMember(content, index, member, next, names))
@@ -993,6 +1041,7 @@ export function RuleCard({
               names={names}
               state={state}
               kinds={kinds}
+              units={units}
               commands={commands}
               onChange={(next) => onChange(updateRule(rules, index, { recommend: next }))}
             />
@@ -1006,6 +1055,7 @@ export function RuleCard({
               names={names}
               state={state}
               kinds={kinds}
+              units={units}
               expect={declared.kind === 'bool' ? 'boolean' : 'number'}
               onChange={(next) => onChange(setRuleState(rules, index, declared.name, next))}
             />

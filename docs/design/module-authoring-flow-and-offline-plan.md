@@ -129,7 +129,8 @@ One branch per feature, each a pull request to `develop`. Lanes run side by side
    `feature/rules-formula-checks` (a check is either inputs that equal a value or one yes or no formula over inputs, settings
    and previous state; renames follow into it; SDK 1.3 when used),
    `feature/rules-step-notes` (a note on why on every step and input, shown on its card and in the review; the review shows
-   each decision's rules in their own table; packages leave notes out), `feature/rules-unit-warnings`.
+   each decision's rules in their own table; packages leave notes out), `feature/rules-unit-warnings` (a formula that mixes
+   units, or works out in another unit than its own, is warned about as typed and in the Editor tab; never refused).
 6. Two lanes:
    - Page: `spike/flow-rendering`, `feature/authoring-flow-tab`, `feature/authoring-flow-adding`, `feature/authoring-small-screens`.
    - Offline: `feature/rules-to-dotnet-generator`, `feature/code-module-drafts`, `feature/rules-to-python-generator`.

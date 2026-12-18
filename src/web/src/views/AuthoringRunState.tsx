@@ -13,6 +13,7 @@ import {
   addAudit,
   auditFormOf,
   nameKinds,
+  nameUnits,
   namesBefore,
   newNameProblem,
   addState,
@@ -136,6 +137,7 @@ export function AuditCard({
             names={namesBefore(rules, inputNames, 0)}
             state={stateKindsOf(rules)}
             kinds={nameKinds(rules, names.textInputs)}
+            units={nameUnits(rules, names.inputUnits)}
             expect="boolean"
             required
             onChange={(check) => onChange(updateAudit(rules, index, { check }))}

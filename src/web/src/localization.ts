@@ -1738,6 +1738,8 @@ export const englishMessages = {
   'flow.exprGivesBoolean': 'Gives true or false',
   'flow.exprGivesText': 'Gives text',
   'flow.exprMustBeNumber': 'This must give a number.',
+  'flow.unitMismatch': 'This mixes {left} with {right}. Check the units.',
+  'flow.unitDeclared': 'This works out in {found}, but its unit is {declared}.',
   'flow.exprMustBeBoolean': 'A condition must be true or false. Compare values, for example speed > 10.',
   'flow.kindNumber': 'number',
   'flow.kindBoolean': 'true or false',
