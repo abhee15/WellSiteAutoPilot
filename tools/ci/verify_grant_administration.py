@@ -987,7 +987,7 @@ try:
     request("POST", quantity_url, OTHER, well_test_body, expected=503)
 finally:
     foresite_scenario("rod-pump-normal")
-surveillance_body = dict(live_body, capability="Surveillance")
+surveillance_body = dict(live_body, capability="CurrentValues")
 for asset, fillage_status in ((alpha, "CurrentObserved"), (alpha2, "NoReading")):
     surveillance = request("POST", quantity_url, OTHER, dict(surveillance_body, assetId=asset["id"]))
     assert surveillance["supported"] and surveillance["evidenceStatus"] == "ApplicabilityUnverified", surveillance

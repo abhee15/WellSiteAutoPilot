@@ -75,5 +75,12 @@ public sealed record AdapterRegistration(AdapterDescriptor Descriptor, IReadOnly
 
     public Func<ConnectionMeasurementRequest, IServiceProvider, CancellationToken, ValueTask<EngineeringValue>>? Current { get; init; }
 
+    /// <summary>
+    /// Reads several current values of one object together, when the system serves them in one call. Optional: without it
+    /// the Gateway reads each value through <see cref="Current"/> and classifies failures by the descriptor's declared
+    /// read failure meanings. The Gateway has already checked the request against the description and checks the answer.
+    /// </summary>
+    public Func<AdapterCurrentSnapshotRequest, IServiceProvider, CancellationToken, Task<AdapterCurrentSnapshot>>? CurrentSnapshot { get; init; }
+
     public Func<ConnectionHistoryRequest, IServiceProvider, CancellationToken, Task<HistoricalReadResult>>? History { get; init; }
 }

@@ -265,13 +265,6 @@ public static class GatewayHost
             .Produces<EngineeringValue>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status404NotFound);
 
-        v1.MapPost("/adapters/foresite/surveillance",
-            async (ConnectionMeasurementRequest request, ForeSiteConnectionMeasurements provider, CancellationToken cancellationToken) =>
-                Results.Ok(await provider.ReadSurveillanceAsync(request, cancellationToken)))
-            .WithName("ReadAuthorizedForeSiteSurveillance")
-            .RequireAuthorization(ServiceCaller.ServerPolicy)
-            .Produces<ForeSiteSurveillanceReport>(StatusCodes.Status200OK);
-
         // Server-only typed history boundary; no worker or public explorer execution endpoint.
         v1.MapPost("/adapters/foresite/configuration",
             async (ConnectionConfigurationRequest request, ForeSiteConnectionMeasurements provider, CancellationToken cancellationToken) =>

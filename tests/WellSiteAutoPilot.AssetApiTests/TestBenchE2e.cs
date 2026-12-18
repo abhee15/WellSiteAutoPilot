@@ -144,6 +144,26 @@ internal static class TestBenchE2e
             throw new InvalidOperationException("The bench's own no-value code was not understood from its description: " +
                 string.Join(", ", onElectric));
 
+        // The bench offers current values and a trend, and nothing it does not describe. Current values come through the
+        // Gateway's neutral snapshot route, one reading at a time, each reported by the meaning the bench declares for its codes.
+        var sources = await Read(await client.PostAsJsonAsync(draftPath + "/quantity-sources", new { expectedRevision = revision, assetId = electric }),
+            HttpStatusCode.OK);
+        if (!sources.GetProperty("sources").EnumerateArray().Select(item => item.GetString()).SequenceEqual(["CurrentValues", "WellTrend"]))
+            throw new InvalidOperationException("The bench's quantity sources were not taken from its description: " + sources);
+        string[] electricValues = ["DischargePressure NoReading -", "MotorTemperature CurrentObserved degF", "SuctionPressure CurrentObserved psi"];
+        string[] gasValues = ["DischargePressure CurrentObserved psi", "MotorTemperature NotServed -", "SuctionPressure CurrentObserved psi"];
+        foreach (var (asset, expected) in new[] { (electric, electricValues), (gas, gasValues) })
+        {
+            var current = await Read(await client.PostAsJsonAsync(draftPath + "/quantity-discovery",
+                new { expectedRevision = revision, assetId = asset, capability = "CurrentValues" }), HttpStatusCode.OK);
+            if (!current.GetProperty("supported").GetBoolean() || current.GetProperty("evidenceStatus").GetString() != "ApplicabilityUnverified" ||
+                !current.GetProperty("quantities").EnumerateArray().Select(item =>
+                    $"{item.GetProperty("quantity").GetString()} {item.GetProperty("status").GetString()} " +
+                    (item.TryGetProperty("unit", out var unit) && unit.ValueKind == JsonValueKind.String ? unit.GetString() : "-"))
+                    .SequenceEqual(expected))
+                throw new InvalidOperationException("The bench's current values were not read through the neutral snapshot: " + current);
+        }
+
         // History is read through the adapter's own history operation.
         var end = DateTimeOffset.UtcNow.AddMinutes(-1);
         end = new DateTimeOffset(end.UtcTicks - end.UtcTicks % TimeSpan.TicksPerMinute, TimeSpan.Zero);

@@ -44,7 +44,7 @@ vi.mock('../../src/api/generated/v1/sdk.gen', () => ({
   listGuidedModuleDrafts: vi.fn(),
   listGuidedModuleProviders: vi.fn(),
   listGuidedModuleQuantitySources: vi.fn().mockResolvedValue({
-    data: { sources: ['Surveillance', 'DailyAverages', 'WellTrend', 'WellTest', 'Points'] },
+    data: { sources: ['CurrentValues', 'DailyAverages', 'WellTrend', 'WellTest', 'Points'] },
   }),
   listGuidedModuleSamples: vi.fn().mockResolvedValue({ data: [] }),
   listLogicModules: vi.fn(),
@@ -1171,9 +1171,20 @@ it('previews a saved revision with an imported well', async () => {
     expect(screen.getByText('RejectedTest')).toBeTruthy();
     expect(screen.queryByLabelText('Historical quantity')).toBeNull();
     expect(screen.queryByText(/0 STB\/d/)).toBeNull();
-    discover.mockResolvedValueOnce({ data: { supported: true, evidenceStatus: 'ApplicabilityUnverified' } } as never);
-    fireEvent.change(source, { target: { value: 'Surveillance' } });
-    expect(await screen.findByText(/Surveillance quantity applicability awaits verification/)).toBeTruthy();
+    discover.mockResolvedValueOnce({
+      data: {
+        supported: true,
+        evidenceStatus: 'ApplicabilityUnverified',
+        quantities: [
+          { quantity: 'MotorTemperature', status: 'NotServed' },
+          { quantity: 'DischargePressure', status: 'InvalidReading' },
+        ],
+      },
+    } as never);
+    fireEvent.change(source, { target: { value: 'CurrentValues' } });
+    expect(await screen.findByText(/is not proof that it applies to this asset/)).toBeTruthy();
+    expect(screen.getByText('MotorTemperature · The provider does not serve this reading for this asset')).toBeTruthy();
+    expect(screen.getByText('DischargePressure · Reading returned a value the provider could not accept')).toBeTruthy();
     expect(screen.queryByLabelText('Historical quantity')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Run live preview' }));
     expect(await screen.findByText(/PumpFillage · 82 % · Good/)).toBeTruthy();
