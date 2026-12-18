@@ -1875,7 +1875,7 @@ export const englishMessages = {
   'flow.outlineAudits': 'Audits',
   'flow.outlineState': 'Run state and alarms',
   'flow.auditsTitle': 'Audits, checked before the rules',
-  'flow.auditsGuide': 'An audit holds the run unless every listed input equals the expected value.',
+  'flow.auditsGuide': 'An audit holds the run unless its inputs equal the expected value or its formula is true.',
   'flow.auditMode': 'When audits fail',
   'flow.auditModeFirst': 'Report the first failed audit',
   'flow.auditModeAll': 'Report every failed audit',
@@ -1885,6 +1885,12 @@ export const englishMessages = {
   'flow.auditElements': 'Inputs to check, separated by commas',
   'flow.auditExpected': 'Expected value',
   'flow.auditReasonHelp': 'May use {Audit}, {Elements}, {Failed} and {Expected}.',
+  'flow.auditForm': 'Passes when',
+  'flow.auditFormListed': 'Listed inputs equal a value',
+  'flow.auditFormFormula': 'A yes or no formula is true',
+  'flow.auditCheck': 'Formula that must be true',
+  'flow.auditFormulaReasonHelp':
+    'May use {Audit} and {Check}. Calculations run after audits, so a formula can’t read them.',
   'flow.stateTitle': 'Run state and alarms',
   'flow.stateGuide':
     'Keeps a value from the last completed run on the same asset. Read it with previous(Name) and hasPrevious(Name); change it with a rule.',

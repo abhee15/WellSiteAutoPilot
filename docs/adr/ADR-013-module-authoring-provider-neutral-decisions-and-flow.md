@@ -71,6 +71,11 @@ Drafts are private to their author until submitted (`GuidedModuleDraftRepository
   numbers (`conditions` beside `calculations`), scenarios check them in `expectedConditions`, and the hosted run's engineering
   results still carry numbers with units only. A definition with a yes or no calculation needs module SDK 1.3 under either entry
   point; the worker refuses a package that declares an older SDK, and engines older than 1.3 refuse the unknown `kind` field.
+- A check (audit) may be one yes or no formula (`"check": "MinSpeed < MaxSpeed"`) instead of inputs that must equal a value, so
+  it can test a range, a relationship between inputs or a guarded optional input. Checks run before the calculations, so a formula
+  reads inputs, settings and previous run state, never a calculation. An optional input read without `hasValue` and missing in the
+  run fails the check as `AUDIT_ELEMENT_MISSING`, like a listed input. A formula check needs module SDK 1.3; a module whose checks
+  all list inputs is unchanged.
 - The C# rules model remains the single source of truth; the JSON schema, the language catalogue and the web's generated model are
   produced from it, as for v1 (`modules/authoring/schemas`).
 

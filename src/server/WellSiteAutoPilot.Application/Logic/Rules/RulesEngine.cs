@@ -183,7 +183,7 @@ public static class RulesEngine
         }
 
         ValidateConstraints(definition, settingKinds, enums, optionalSettings, issues);
-        ValidateAudits(definition, inputs, settingKinds, issues);
+        ValidateAudits(definition, inputs, settingKinds, scope, issues);
         ValidateAlarmList(definition.ClearAlarms, "clearAlarms", issues);
         for (var i = 0; i < definition.Calculations.Count; i++)
         {
@@ -365,17 +365,22 @@ public static class RulesEngine
     }
 
     private static readonly string[] AuditTemplateNames = ["Audit", "Elements", "Failed", "Expected"];
+    private static readonly string[] FormulaAuditTemplateNames = ["Audit", "Check"];
 
+    // Checks run before the calculations, so the scope here knows the inputs, the settings and the run state, and a
+    // calculation is not declared yet: a formula that reads one is refused as reading an unknown name.
     private static void ValidateAudits(RulesDefinition definition, IReadOnlyCollection<RulesInput> inputs,
-        Dictionary<string, RuleValueKind> settingKinds, List<RulesIssue> issues)
+        Dictionary<string, RuleValueKind> settingKinds, RuleScope scope, List<RulesIssue> issues)
     {
         if (definition.AuditMode is not (null or RulesDefinition.FirstFailMode or RulesDefinition.ReportAllMode))
             issues.Add(new("RULES_AUDIT_MODE_INVALID", "auditMode", "The audit mode is \"first\" (stop at the first failed audit) or \"all\" (report every failed audit)."));
         if (definition.Audits is not { Count: > 0 } audits) return;
         var byName = new Dictionary<string, RulesInput>(StringComparer.Ordinal);
         foreach (var input in inputs) byName.TryAdd(input.Name, input);
-        var templateNames = byName.Values.Where(input => input.Required).Select(input => input.Name)
-            .Concat(settingKinds.Keys).Concat(AuditTemplateNames).ToHashSet(StringComparer.Ordinal);
+        var valueNames = byName.Values.Where(input => input.Required).Select(input => input.Name).Concat(settingKinds.Keys).ToArray();
+        var listedTemplateNames = valueNames.Concat(AuditTemplateNames).ToHashSet(StringComparer.Ordinal);
+        var formulaTemplateNames = valueNames.Concat(FormulaAuditTemplateNames).ToHashSet(StringComparer.Ordinal);
+        var calculations = definition.Calculations.Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
         var ids = new HashSet<string>(StringComparer.Ordinal);
         for (var i = 0; i < audits.Count; i++)
         {
@@ -383,27 +388,10 @@ public static class RulesEngine
             var path = $"audits[{i}]";
             if (!IsIdentifier(audit.Id) || !ids.Add(audit.Id))
                 issues.Add(new("RULES_AUDIT_ID_INVALID", path + ".id", "An audit needs a unique name of letters, digits and underscores."));
-            if (audit.Mode is not (null or RulesAudit.AllMode))
-                issues.Add(new("RULES_AUDIT_MODE_INVALID", path + ".mode", "The audit mode is \"all\": every element must equal the expected value."));
-
-            var resolved = new List<RulesInput>();
-            if (audit.Elements.Count is < 1 or > RulesDefinition.MaximumItems ||
-                audit.Elements.Distinct(StringComparer.Ordinal).Count() != audit.Elements.Count)
-                issues.Add(new("RULES_AUDIT_ELEMENTS_INVALID", path + ".elements", "An audit lists 1 to 32 different inputs."));
-            for (var j = 0; j < audit.Elements.Count; j++)
-            {
-                if (byName.TryGetValue(audit.Elements[j], out var element)) resolved.Add(element);
-                else
-                    issues.Add(new("RULES_AUDIT_ELEMENT_UNKNOWN", $"{path}.elements[{j}]", $"'{audit.Elements[j]}' is not an input of this module."));
-            }
-
-            if (resolved.Select(element => element.Kind).Distinct().Count() > 1)
-                issues.Add(new("RULES_AUDIT_ELEMENTS_MIXED", path + ".elements", "An audit compares inputs of one kind: all numbers or all enums."));
-            else if (resolved.Count > 0 && !ExpectedFits(resolved, audit.Expected))
-                issues.Add(new("RULES_AUDIT_EXPECTED_INVALID", path + ".expected",
-                    resolved[0].Kind == RulesInput.EnumKind
-                        ? "The expected value must be one of the values of every enum input the audit lists."
-                        : "The expected value must be a number."));
+            if (audit.IsFormula)
+                ValidateFormulaAudit(audit, path, scope, calculations, issues);
+            else
+                ValidateListedAudit(audit, path, byName, issues);
 
             var failure = audit.OnFail;
             var failPath = path + ".onFail";
@@ -416,11 +404,69 @@ public static class RulesEngine
                 if (reason.Length is 0 or > MaximumReasonLength)
                     issues.Add(new("RULES_REASON_REQUIRED", failPath + ".reason", "An audit reason is up to 500 characters."));
                 else
-                    ValidateTemplate(reason, templateNames, failPath + ".reason", issues);
+                    ValidateTemplate(reason, audit.IsFormula ? formulaTemplateNames : listedTemplateNames, failPath + ".reason", issues);
             }
 
             if (failure.Alarm is { } alarm) ValidateAlarm(alarm, failPath + ".alarm", issues);
         }
+    }
+
+    // A check that lists inputs: 1 to 32 different inputs of one kind, all of which must equal the expected value.
+    private static void ValidateListedAudit(RulesAudit audit, string path, Dictionary<string, RulesInput> byName, List<RulesIssue> issues)
+    {
+        if (audit.Mode is not (null or RulesAudit.AllMode))
+            issues.Add(new("RULES_AUDIT_MODE_INVALID", path + ".mode", "The audit mode is \"all\": every element must equal the expected value."));
+        var elements = audit.Elements ?? [];
+        var resolved = new List<RulesInput>();
+        if (elements.Count is < 1 or > RulesDefinition.MaximumItems ||
+            elements.Distinct(StringComparer.Ordinal).Count() != elements.Count)
+            issues.Add(new("RULES_AUDIT_ELEMENTS_INVALID", path + ".elements", "An audit lists 1 to 32 different inputs, or is written as one formula."));
+        for (var j = 0; j < elements.Count; j++)
+        {
+            if (byName.TryGetValue(elements[j], out var element)) resolved.Add(element);
+            else
+                issues.Add(new("RULES_AUDIT_ELEMENT_UNKNOWN", $"{path}.elements[{j}]", $"'{elements[j]}' is not an input of this module."));
+        }
+
+        if (audit.Expected is not { } expected)
+            issues.Add(new("RULES_AUDIT_EXPECTED_INVALID", path + ".expected", "An audit that lists inputs needs the value they must equal."));
+        else if (resolved.Select(element => element.Kind).Distinct().Count() > 1)
+            issues.Add(new("RULES_AUDIT_ELEMENTS_MIXED", path + ".elements", "An audit compares inputs of one kind: all numbers or all enums."));
+        else if (resolved.Count > 0 && !ExpectedFits(resolved, expected))
+            issues.Add(new("RULES_AUDIT_EXPECTED_INVALID", path + ".expected",
+                resolved[0].Kind == RulesInput.EnumKind
+                    ? "The expected value must be one of the values of every enum input the audit lists."
+                    : "The expected value must be a number."));
+    }
+
+    // A check written as one formula: true or false, over the inputs, settings and previous run state, with nothing listed.
+    private static void ValidateFormulaAudit(RulesAudit audit, string path, RuleScope scope, IReadOnlySet<string> calculations,
+        List<RulesIssue> issues)
+    {
+        if (audit.Elements is not null || audit.Expected is not null || audit.Mode is not null)
+            issues.Add(new("RULES_AUDIT_FORM_INVALID", path, "An audit either lists inputs and the value they must equal, or is one formula, not both."));
+        var check = audit.Check!;
+        if (string.IsNullOrWhiteSpace(check))
+        {
+            issues.Add(new("RULE_EXPRESSION_SYNTAX", path + ".check", "Write the formula that must be true, such as Fill <= 100."));
+            return;
+        }
+
+        var before = issues.Count;
+        var kind = Check(check, scope, path + ".check", issues);
+        for (var at = before; at < issues.Count; at++)
+        {
+            var issue = issues[at];
+            if (issue is { Code: "RULE_EXPRESSION_UNKNOWN_NAME", Start: >= 0 and var start, End: var end } &&
+                end > start && end <= check.Length && calculations.Contains(check[start..end]))
+                issues[at] = issue with
+                {
+                    Message = $"Checks run before the calculations, so '{check[start..end]}' has no value yet. Read inputs, settings and previous values."
+                };
+        }
+
+        if (kind is { } found && found != RuleValueKind.Boolean)
+            issues.Add(new("RULE_EXPRESSION_TYPE", path + ".check", "A check must be true or false, such as Fill <= 100.", 0, check.Length));
     }
 
     private static bool ExpectedFits(List<RulesInput> elements, string expected) =>
@@ -791,13 +837,12 @@ public static class RulesEngine
         var failures = new List<(RulesAudit Audit, RulesAuditResult Result)>();
         foreach (var audit in definition.Audits ?? [])
         {
-            var missing = audit.Elements.Where(name => !values.ContainsKey(name)).ToList();
-            var mismatched = audit.Elements.Where(name => values.TryGetValue(name, out var value) && !MatchesExpected(value, audit.Expected)).ToList();
-            var result = new RulesAuditResult(audit.Id, missing.Count == 0 && mismatched.Count == 0, missing, mismatched);
+            var result = audit.IsFormula ? RunFormulaAudit(audit, values) : RunListedAudit(audit, values);
             results.Add(result);
             trace.Add(new("audit", audit.Id, result.Passed ? "passed"
-                : (missing.Count > 0 ? "no value for " + string.Join(", ", missing) + (mismatched.Count > 0 ? "; " : "") : "") +
-                  (mismatched.Count > 0 ? string.Join(", ", mismatched) + " not " + audit.Expected : "")));
+                : (result.Missing.Count > 0 ? "no value for " + string.Join(", ", result.Missing) + (result.Mismatched.Count > 0 ? "; " : "") : "") +
+                  (result.Mismatched.Count > 0 ? string.Join(", ", result.Mismatched) + " not " + audit.Expected : "") +
+                  (audit.IsFormula && result.Missing.Count == 0 ? "not true: " + audit.Check : "")));
             if (result.Passed) continue;
             failures.Add((audit, result));
             if (definition.AuditMode != RulesDefinition.ReportAllMode) break;
@@ -815,6 +860,40 @@ public static class RulesEngine
         return results;
     }
 
+    private static RulesAuditResult RunListedAudit(RulesAudit audit, Dictionary<string, RuleValue> values)
+    {
+        var elements = audit.Elements ?? [];
+        var expected = audit.Expected ?? string.Empty;
+        var missing = elements.Where(name => !values.ContainsKey(name)).ToList();
+        var mismatched = elements.Where(name => values.TryGetValue(name, out var value) && !MatchesExpected(value, expected)).ToList();
+        return new(audit.Id, missing.Count == 0 && mismatched.Count == 0, missing, mismatched);
+    }
+
+    // A formula check passes when it is true. An optional input it reads without testing hasValue first, and that has no
+    // value in this run, fails it as missing, the way a listed input with no value does; any other failure ends the run.
+    private static RulesAuditResult RunFormulaAudit(RulesAudit audit, Dictionary<string, RuleValue> values)
+    {
+        var check = RuleExpressionParser.Parse(audit.Check!);
+        try
+        {
+            return new(audit.Id, RuleEvaluator.Evaluate(check, values).Boolean, [], []);
+        }
+        catch (RuleExpressionException error) when (error.Code == "RULE_EXPRESSION_MISSING_VALUE" &&
+                                                    ReferenceAt(check, error.Position) is { } name)
+        {
+            return new(audit.Id, false, [name], []);
+        }
+    }
+
+    private static string? ReferenceAt(RuleNode node, int position) => node switch
+    {
+        RuleReference reference => reference.Position == position ? reference.Name : null,
+        RuleUnary unary => ReferenceAt(unary.Operand, position),
+        RuleBinary binary => ReferenceAt(binary.Left, position) ?? ReferenceAt(binary.Right, position),
+        RuleCall call => call.Arguments.Select(argument => ReferenceAt(argument, position)).FirstOrDefault(name => name is not null),
+        _ => null
+    };
+
     private static bool MatchesExpected(RuleValue value, string expected) => value.Kind switch
     {
         RuleValueKind.Number => decimal.TryParse(expected, NumberStyles.Number, CultureInfo.InvariantCulture, out var number) && value.Number == number,
@@ -826,13 +905,16 @@ public static class RulesEngine
     {
         if (result.Missing.Count > 0)
             return $"Audit {audit.Id}: no value for {string.Join(", ", result.Missing)}.";
-        var named = new Dictionary<string, RuleValue>(values, StringComparer.Ordinal)
+        var named = new Dictionary<string, RuleValue>(values, StringComparer.Ordinal) { ["Audit"] = RuleValue.OfText(audit.Id) };
+        if (audit.IsFormula)
         {
-            ["Audit"] = RuleValue.OfText(audit.Id),
-            ["Elements"] = RuleValue.OfText(string.Join(", ", audit.Elements)),
-            ["Failed"] = RuleValue.OfText(string.Join(", ", result.Mismatched)),
-            ["Expected"] = RuleValue.OfText(audit.Expected)
-        };
+            named["Check"] = RuleValue.OfText(audit.Check!);
+            return RuleTemplate.Render(audit.OnFail.Reason ?? "Audit {Audit} failed: {Check} is not true.", named, MaximumReasonLength);
+        }
+
+        named["Elements"] = RuleValue.OfText(string.Join(", ", audit.Elements ?? []));
+        named["Failed"] = RuleValue.OfText(string.Join(", ", result.Mismatched));
+        named["Expected"] = RuleValue.OfText(audit.Expected ?? string.Empty);
         return RuleTemplate.Render(audit.OnFail.Reason ?? "Audit {Audit} failed: {Failed} must be {Expected}.", named, MaximumReasonLength);
     }
 

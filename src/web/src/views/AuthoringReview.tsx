@@ -4,7 +4,7 @@ import { t } from '../localization';
 import { aggregationLabels, sourceLabels, sourceOf, text } from './AuthoringInputCard';
 import { historyCapability, inputIsOptional, inputName, inputsOf } from './contractManifest';
 import type { HistoryAggregation } from './contractManifest';
-import { emptyRules, isCondition, parseRules } from './rulesModel';
+import { auditFormOf, emptyRules, isCondition, parseRules } from './rulesModel';
 import { conditionText } from './ScenarioChecks';
 
 interface ScenarioEvidence {
@@ -157,8 +157,7 @@ export function RulesReview({
             <thead>
               <tr>
                 <th scope="col">{t('review.name')}</th>
-                <th scope="col">{t('flow.auditElements')}</th>
-                <th scope="col">{t('flow.auditExpected')}</th>
+                <th scope="col">{t('flow.auditForm')}</th>
                 <th scope="col">{t('flow.outcomeCode')}</th>
                 <th scope="col">{t('flow.reason')}</th>
                 <th scope="col">{t('review.alarm')}</th>
@@ -168,8 +167,11 @@ export function RulesReview({
               {(rules.audits ?? []).map((item) => (
                 <tr key={item.id}>
                   <th scope="row">{item.id}</th>
-                  <td>{item.elements.join(', ')}</td>
-                  <td>{item.expected}</td>
+                  <td>
+                    {auditFormOf(item) === 'formula'
+                      ? item.check
+                      : (item.elements ?? []).join(', ') + ' = ' + (item.expected ?? '')}
+                  </td>
                   <td>{item.onFail.outcomeCode}</td>
                   <td>{item.onFail.reason ?? '—'}</td>
                   <td>{item.onFail.alarm ? item.onFail.alarm.action + ' ' + item.onFail.alarm.id : '—'}</td>

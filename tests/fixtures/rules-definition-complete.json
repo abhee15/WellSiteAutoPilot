@@ -69,6 +69,11 @@
         "expected": "1",
         "onFail": { "outcomeCode": "HOLD_COMMS", "reasonCode": "COMMS_DOWN", "reason": "Communication is down.", "alarm": { "id": "comms", "action": "set" } },
         "mode": "all"
+      },
+      {
+        "id": "Limits",
+        "onFail": { "outcomeCode": "HOLD_LIMITS", "reason": "The speed limits are out of order: {Check}." },
+        "check": "MinSpm <= MaxSpm and Fill >= 0"
       }
     ],
     "auditMode": "all",

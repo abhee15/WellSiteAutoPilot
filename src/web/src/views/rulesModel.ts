@@ -121,14 +121,26 @@ export interface RuleStateItem {
   kind: StateKind;
 }
 
+/**
+ * A check that runs before the rules, in one of two forms: elements and expected (every listed input equals the value),
+ * or check (one yes or no formula over the inputs, settings and previous values). A check holds only the fields of its
+ * form, so it is written exactly as the server reads it.
+ */
 export interface RuleAudit {
   id: string;
-  elements: string[];
-  expected: string;
+  elements?: string[];
+  expected?: string;
   onFail: RuleAuditFailure;
   /** How the elements are compared; "all", the only mode, when present. */
   mode?: (typeof ruleKinds.auditElementMode)[number];
+  /** The formula that must be true, for a check written as a formula. */
+  check?: string;
 }
+
+/** How a check is written: inputs that must equal a value, or a formula that must be true. */
+export type AuditForm = 'listed' | 'formula';
+
+export const auditFormOf = (audit: RuleAudit): AuditForm => (audit.check === undefined ? 'listed' : 'formula');
 
 export interface RuleAuditFailure {
   outcomeCode: string;
@@ -362,11 +374,13 @@ function auditOf(item: Record<string, unknown>): RuleAudit {
   const fail = (typeof item.onFail === 'object' && item.onFail !== null ? item.onFail : {}) as Record<string, unknown>;
   const alarm = alarmOf(fail.alarm);
   const mode = ruleKinds.auditElementMode.find((known) => known === item.mode);
+  const form =
+    typeof item.check === 'string'
+      ? { check: item.check }
+      : { elements: stringsOf(item.elements) ?? [], expected: textOf(item.expected), ...(mode ? { mode } : {}) };
   return {
     id: textOf(item.id),
-    elements: stringsOf(item.elements) ?? [],
-    expected: textOf(item.expected),
-    ...(mode ? { mode } : {}),
+    ...form,
     onFail: {
       outcomeCode: textOf(fail.outcomeCode),
       ...(typeof fail.reasonCode === 'string' ? { reasonCode: fail.reasonCode } : {}),
@@ -687,7 +701,27 @@ export function addAudit(model: RulesModel, id: string): RulesModel {
 }
 
 export function updateAudit(model: RulesModel, index: number, patch: Partial<RuleAudit>): RulesModel {
-  return { ...model, audits: (model.audits ?? []).map((item, at) => (at === index ? { ...item, ...patch } : item)) };
+  const item = model.audits?.[index];
+  return item ? updateAudits(model, index, { ...item, ...patch }) : model;
+}
+
+const updateAudits = (model: RulesModel, index: number, next: RuleAudit): RulesModel => ({
+  ...model,
+  audits: (model.audits ?? []).map((item, at) => (at === index ? next : item)),
+});
+
+/**
+ * Writes a check the other way: a formula keeps its name and what happens when it fails and starts blank, and a list
+ * of inputs starts with none, so nothing of the old form is left behind.
+ */
+export function setAuditForm(model: RulesModel, index: number, form: AuditForm): RulesModel {
+  const item = model.audits?.[index];
+  if (!item || auditFormOf(item) === form) return model;
+  const next: RuleAudit =
+    form === 'formula'
+      ? { id: item.id, onFail: item.onFail, check: '' }
+      : { id: item.id, elements: [], expected: '', onFail: item.onFail };
+  return updateAudits(model, index, next);
 }
 
 export function removeAudit(model: RulesModel, index: number): RulesModel {
@@ -1031,8 +1065,11 @@ export function logicProblems(
   for (const audit of model.audits ?? []) {
     if (nameProblem(audit.id, auditIds, false)) problems.audits = true;
     auditIds.add(audit.id);
-    if (audit.elements.length === 0 || audit.expected.trim() === '' || !outcomeCodeValid(audit.onFail.outcomeCode))
-      problems.audits = true;
+    const formIncomplete =
+      auditFormOf(audit) === 'formula'
+        ? (audit.check ?? '').trim() === ''
+        : (audit.elements ?? []).length === 0 || (audit.expected ?? '').trim() === '';
+    if (formIncomplete || !outcomeCodeValid(audit.onFail.outcomeCode)) problems.audits = true;
     if (audit.onFail.alarm && !alarmIdValid(audit.onFail.alarm.id)) problems.audits = true;
   }
   if (

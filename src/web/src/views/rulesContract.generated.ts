@@ -28,10 +28,11 @@ export interface RulesAlarm {
 
 export interface RulesAudit {
   id: string;
-  elements: string[];
-  expected: string;
+  elements?: string[] | null;
+  expected?: string | null;
   onFail: RulesAuditFailure;
   mode?: 'all' | null;
+  check?: string | null;
 }
 
 export interface RulesAuditFailure {
