@@ -74,6 +74,7 @@ public static class AdapterDescriptionCheck
             if (sets > 1)
                 problems.Add($"Reads of '{group.Key.Quantity}' ({group.Key.CapabilityId}) on '{group.Key.ResourceKind}' disagree on which classes they apply to.");
         }
+        problems.AddRange(AdapterReadFailures.Problems(descriptor));
         return problems;
     }
 

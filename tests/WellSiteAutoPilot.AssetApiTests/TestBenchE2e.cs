@@ -23,7 +23,7 @@ internal static class TestBenchE2e
     private static readonly string[] BenchSuggestions = ["north", "south"];
     private static readonly string[] CompressorClasses = ["gas", "electric"];
     private static readonly string[] ElectricOnly = ["electric"];
-    private static readonly string[] ScenarioOutcomes = ["MOTOR_HOT", "SERVICE_DUE", "COMPRESSOR_NORMAL"];
+    private static readonly string[] ScenarioOutcomes = ["MOTOR_HOT", "SERVICE_DUE", "COMPRESSOR_NORMAL", "DISCHARGE_HIGH"];
     private static readonly decimal[] ElectricReadings = [40m, 210m, 300m];
 
     public static async Task RunAsync()
@@ -128,13 +128,21 @@ internal static class TestBenchE2e
         var onGas = await CompatibilityAsync(client, draftPath, revision, gas);
         var onTank = await CompatibilityAsync(client, draftPath, revision, tank);
         var gasLive = await LivePreviewAsync(client, draftPath, revision, gas);
-        if (onGas["suction"] != ("Satisfied", null) || onGas["hours"] != ("Satisfied", null) ||
+        if (onGas["suction"] != ("Satisfied", null) || onGas["hours"] != ("Satisfied", null) || onGas["discharge"] != ("Satisfied", null) ||
             onGas["motor"] != ("Unsupported", ClassUnsupported) ||
             onTank.Values.Any(item => item != ("Unsupported", "GUIDED_LIVE_QUANTITY_UNREGISTERED")) ||
             gasLive.GetProperty("failureCode").GetString() != ClassUnsupported ||
             gasLive.GetProperty("result").ValueKind != JsonValueKind.Null)
             throw new InvalidOperationException("Applicability per asset class was not judged from the adapter's description: " +
                 string.Join(", ", onGas) + " | " + string.Join(", ", onTank) + " | " + gasLive);
+
+        // The electric compressor's discharge gauge has no value. The bench declares that code as "no value", so the optional
+        // input is reported missing, not unavailable, and the live preview above ran without it.
+        var onElectric = await CompatibilityAsync(client, draftPath, revision, electric);
+        if (onElectric["discharge"] != ("Missing", "TESTBENCH_READING_EMPTY") ||
+            onElectric.Where(item => item.Key != "discharge").Any(item => item.Value != ("Satisfied", null)))
+            throw new InvalidOperationException("The bench's own no-value code was not understood from its description: " +
+                string.Join(", ", onElectric));
 
         // History is read through the adapter's own history operation.
         var end = DateTimeOffset.UtcNow.AddMinutes(-1);
@@ -154,7 +162,8 @@ internal static class TestBenchE2e
         [
             Case("Electric compressor 2", ("Suction", 40), ("Motor", 210), ("Hours", 300)),
             Case("Service due", ("Suction", 85), ("Motor", 150), ("Hours", 1500)),
-            Case("Healthy", ("Suction", 85), ("Motor", 150), ("Hours", 300))
+            Case("Healthy", ("Suction", 85), ("Motor", 150), ("Hours", 300)),
+            Case("Discharge high", ("Suction", 85), ("Motor", 150), ("Hours", 300), ("Discharge", 450))
         ];
         var submission = await Read(await client.PostAsJsonAsync(draftPath + "/rules-submit", new { expectedRevision = revision, cases }),
             HttpStatusCode.OK);
@@ -173,9 +182,9 @@ internal static class TestBenchE2e
         var manifest = approved.GetProperty("manifestJson").GetString()!;
 
         // Configuring settles every input from the asset's own connection; on a gas compressor the motor input cannot be.
-        var onElectric = await ResolveAsync(client, manifest, electric);
-        if (onElectric.GetProperty("inputs").EnumerateArray().Any(input => input.GetProperty("readiness").GetString() != "Ready"))
-            throw new InvalidOperationException("The electric compressor's inputs did not all resolve: " + onElectric);
+        var resolved = await ResolveAsync(client, manifest, electric);
+        if (resolved.GetProperty("inputs").EnumerateArray().Any(input => input.GetProperty("readiness").GetString() != "Ready"))
+            throw new InvalidOperationException("The electric compressor's inputs did not all resolve: " + resolved);
         var motorOnGas = (await ResolveAsync(client, manifest, gas)).GetProperty("inputs").EnumerateArray()
             .Single(input => input.GetProperty("requirementId").GetString() == "motor");
         if (motorOnGas.GetProperty("readiness").GetString() != "Unsupported" || motorOnGas.GetProperty("reasonCode").GetString() != ClassUnsupported)
@@ -185,7 +194,7 @@ internal static class TestBenchE2e
         {
             name = "Test bench Shadow E2E", moduleManifestJson = manifest, parametersJson = "{}",
             assetBindings = new[] { new { role = Role, assetId = electric, parameterOverridesJson = "{}" } },
-            dataBindings = onElectric.GetProperty("dataBindings"), schedule = (object?)null
+            dataBindings = resolved.GetProperty("dataBindings"), schedule = (object?)null
         }), HttpStatusCode.Created);
         var path = $"/api/v1/configured-logic/{configuration.GetProperty("id").GetGuid()}/revisions/" +
             configuration.GetProperty("revisions")[0].GetProperty("id").GetGuid();
@@ -193,6 +202,7 @@ internal static class TestBenchE2e
         await Activate(client, path + "/activate", "none");
         var result = await AwaitTerminal(client, SingleReceipt(await Send(client, path + "/shadow", Guid.NewGuid()))
             .GetProperty("executionId").GetGuid());
+        // The worker leaves the empty discharge reading out on the Server's word that it means "no value", as the preview did.
         if (result.GetProperty("status").GetString() != "Completed" || result.GetProperty("resultCode").GetString() != "MOTOR_HOT")
             throw new InvalidOperationException("The worker's run on the test bench diverged from the preview: " + result);
         using var output = JsonDocument.Parse(result.GetProperty("outputJson").GetString()!);
@@ -268,7 +278,10 @@ internal static class TestBenchE2e
         return attributes.RootElement.TryGetProperty("drive", out var drive) ? drive.GetString() : null;
     }
 
-    /// <summary>A compressor check written for the test bench: suction pressure, motor temperature and run hours, read now.</summary>
+    /// <summary>
+    /// A compressor check written for the test bench: suction pressure, motor temperature and run hours, read now, and an optional
+    /// discharge pressure the electric compressor has no value for.
+    /// </summary>
     private static string CompressorManifest(string moduleId) => JsonSerializer.Serialize(new
     {
         manifestVersion = 2, moduleId, version = "1.0.0", displayName = "Test bench compressor check", publisher = "WellSite AutoPilot",
@@ -279,16 +292,17 @@ internal static class TestBenchE2e
         {
             Input("suction", "SuctionPressure", "psi", "Suction"),
             Input("motor", "MotorTemperature", "degF", "Motor"),
-            Input("hours", "RUN_HOURS", "h", "Hours")
+            Input("hours", "RUN_HOURS", "h", "Hours"),
+            Input("discharge", "DischargePressure", "psi", "Discharge", required: false)
         },
         commandRequirements = Array.Empty<object>(), outputRequirements = Array.Empty<object>()
     });
 
-    private static object Input(string id, string quantity, string unit, string alias) => new
+    private static object Input(string id, string quantity, string unit, string alias, bool required = true) => new
     {
         id, assetRole = Role, quantity, access = "Current", canonicalUnit = unit, maximumAgeSeconds = 60, allowUncertainQuality = false,
         valueSchema = new { schemaId = $"authoring.{id}.number/v1", schema = new { type = "number" } },
-        requiredCapability = "engineering.current", alias
+        requiredCapability = "engineering.current", alias, required
     };
 
     private const string CompressorRules = """
@@ -296,13 +310,17 @@ internal static class TestBenchE2e
           "parameters": [
             { "id": "HotMotor", "unit": "degF", "default": 200, "minimum": 0, "maximum": 400, "assignable": true },
             { "id": "LowSuction", "unit": "psi", "default": 50, "minimum": 0, "maximum": 500, "assignable": true },
-            { "id": "ServiceHours", "unit": "h", "default": 1000, "minimum": 0, "maximum": 100000, "assignable": true }
+            { "id": "ServiceHours", "unit": "h", "default": 1000, "minimum": 0, "maximum": 100000, "assignable": true },
+            { "id": "HighDischarge", "unit": "psi", "default": 400, "minimum": 0, "maximum": 1000, "assignable": true }
           ],
           "constraints": [],
           "calculations": [],
           "rules": [
             { "id": "Hot", "when": "Motor > HotMotor", "reason": "The motor is at {Motor} degF, above {HotMotor} degF.",
               "reasonCode": "MOTOR_ABOVE_LIMIT", "outcomeCode": "MOTOR_HOT", "title": "Motor running hot", "recommend": null },
+            { "id": "HighDischargeCheck", "when": "hasValue(Discharge) and Discharge > HighDischarge",
+              "reason": "Discharge pressure is {Discharge} psi, above {HighDischarge} psi.",
+              "reasonCode": "DISCHARGE_ABOVE_LIMIT", "outcomeCode": "DISCHARGE_HIGH", "title": "High discharge pressure", "recommend": null },
             { "id": "Starved", "when": "Suction < LowSuction", "reason": "Suction pressure ({Suction} psi) is below {LowSuction} psi.",
               "reasonCode": "SUCTION_BELOW_LIMIT", "outcomeCode": "SUCTION_LOW", "title": "Low suction pressure", "recommend": null },
             { "id": "Service", "when": "Hours > ServiceHours", "reason": "The compressor has run {Hours} h, past {ServiceHours} h.",

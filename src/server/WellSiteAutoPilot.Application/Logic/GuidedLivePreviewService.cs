@@ -31,7 +31,8 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         var initial = await ReadContextAsync(subject, assetId, cancellationToken);
         await RequireMatchingAssetAsync(manifest, initial, subject, cancellationToken);
 
-        var rule = await ReadRuleAsync(initial, cancellationToken);
+        var adapter = await AdapterAsync(initial, cancellationToken);
+        var rule = AdapterReadRule.FromDescriptor(adapter, initial.Binding.ResourceKind);
         var readings = new List<GuidedLiveReading>(manifest.DataRequirements.Count);
         var values = new Dictionary<string, decimal>(StringComparer.Ordinal);
         var asOf = clock.GetUtcNow();
@@ -73,7 +74,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
                 }
             }
             catch (WellSiteAutoPilotException exception) when (OptionalInputs.MayBeAbsent(input, optionalHonoured: true) &&
-                OptionalInputs.MissingValueCodes.Contains(exception.Code))
+                AdapterReadFailures.Meaning(adapter, exception.Code) == AdapterReadFailureMeaning.NoValue)
             {
                 // An optional input with no value is left out of the run.
             }
@@ -104,7 +105,8 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         var manifest = draft.Content.Manifest;
         var source = await ReadContextAsync(subject, assetId, cancellationToken);
         var matchesAsset = await MatchesAssetAsync(manifest, source, subject, cancellationToken);
-        var rule = await ReadRuleAsync(source, cancellationToken);
+        var adapter = await AdapterAsync(source, cancellationToken);
+        var rule = AdapterReadRule.FromDescriptor(adapter, source.Binding.ResourceKind);
         // Only a draft with rules can run without an optional input; a draft with no rules yet treats every input as needed.
         var optionalHonoured = draft.Content.RulesJson is not null;
         Task<IReadOnlyCollection<int>?>? applicableQuantityIds = null;
@@ -130,7 +132,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
             else
             {
                 await RequireCurrentDraftSourceAsync(draftId, expectedRevision, assetId, subject, source, cancellationToken);
-                results.Add(await CheckCurrentInputAsync(source, WithWindow(draft, input), cancellationToken));
+                results.Add(await CheckCurrentInputAsync(source, adapter, WithWindow(draft, input), cancellationToken));
             }
         }
 
@@ -174,8 +176,8 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         }
     }
 
-    private async Task<GuidedInputCompatibility> CheckCurrentInputAsync(PreviewSource source, LogicDataRequirement input,
-        CancellationToken cancellationToken)
+    private async Task<GuidedInputCompatibility> CheckCurrentInputAsync(PreviewSource source, AdapterDescriptor? adapter,
+        LogicDataRequirement input, CancellationToken cancellationToken)
     {
         DateTimeOffset? observedAt = null;
         try
@@ -195,12 +197,12 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         }
         catch (WellSiteAutoPilotException exception) when (exception.Kind is FailureKind.Validation or FailureKind.DependencyUnavailable or FailureKind.DependencyTimeout)
         {
-            var status = exception.Code switch
+            // The adapter says what its own codes mean, so a provider added later is reported the same way.
+            var status = AdapterReadFailures.Meaning(adapter, exception.Code) switch
             {
-                "CYGNET_QUANTITY_UNSUPPORTED" => "Unsupported",
-                "FORESITE_MEASUREMENT_MISSING" or "EXECUTION_INPUT_WELL_TEST_MISSING" or "EXECUTION_INPUT_SETPOINT_MISSING" or "EXECUTION_INPUT_HISTORY_EMPTY" or "CYGNET_POINT_NO_VALUE" or "CYGNET_POINT_NOT_FOUND" => "Missing",
-                "FORESITE_MEASUREMENT_INVALID" or "FORESITE_TIMESTAMP_INVALID" or "EXECUTION_INPUT_WELL_TEST_NOT_VALID" or "CYGNET_VALUE_NOT_NUMERIC" or
-                    "CYGNET_TIMESTAMP_INVALID" => "Rejected",
+                AdapterReadFailureMeaning.NotServed => "Unsupported",
+                AdapterReadFailureMeaning.NoValue => "Missing",
+                AdapterReadFailureMeaning.InvalidValue => "Rejected",
                 _ when exception.Kind == FailureKind.Validation => "Rejected",
                 _ => "Unavailable"
             };
@@ -211,10 +213,9 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         }
     }
 
-    /// <summary>The adapter's read rule for the asset type of the source's resource kind.</summary>
-    private async Task<AdapterReadRule?> ReadRuleAsync(PreviewSource source, CancellationToken cancellationToken) =>
-        AdapterReadRule.FromDescriptor((await adapters.ListAsync(cancellationToken))
-            .SingleOrDefault(item => item.Key == source.Connection.AdapterKey), source.Binding.ResourceKind);
+    /// <summary>The description of the source connection's adapter; null when the Gateway no longer has it.</summary>
+    private async Task<AdapterDescriptor?> AdapterAsync(PreviewSource source, CancellationToken cancellationToken) =>
+        (await adapters.ListAsync(cancellationToken)).SingleOrDefault(item => item.Key == source.Connection.AdapterKey);
 
     // A window chosen by a rules setting is previewed with that setting's default.
     private static LogicDataRequirement WithWindow(GuidedModuleDraft draft, LogicDataRequirement input) =>
@@ -610,7 +611,8 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         draft.RequireRevision(expectedRevision);
         var initial = await ReadContextAsync(subject, assetId, cancellationToken);
         await RequireMatchingAssetAsync(draft.Content.Manifest, initial, subject, cancellationToken);
-        var rule = await ReadRuleAsync(initial, cancellationToken);
+        var adapter = await AdapterAsync(initial, cancellationToken);
+        var rule = AdapterReadRule.FromDescriptor(adapter, initial.Binding.ResourceKind);
         if (rule is null || rule.ResourceKind != initial.Binding.ResourceKind ||
             !rule.AllowsCurrentRead(ForeSiteSurfaceCard.Quantity, AdapterReadRules.StructuredCurrentCapability, ForeSiteSurfaceCard.SchemaId) ||
             (draft.Content.Manifest.RequiredAdapterKey is { } requiredAdapter &&
@@ -627,7 +629,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
                 initial.Connection.Settings.ToDictionary(entry => entry.Key, entry => (string?)entry.Value, StringComparer.Ordinal)),
                 cancellationToken);
         }
-        catch (WellSiteAutoPilotException exception) when (exception.Code == "FORESITE_MEASUREMENT_MISSING")
+        catch (WellSiteAutoPilotException exception) when (AdapterReadFailures.Meaning(adapter, exception.Code) == AdapterReadFailureMeaning.NoValue)
         {
             await RequireCurrentDraftSourceAsync(draftId, expectedRevision, assetId, subject, initial, cancellationToken);
             return new(null, null, []);

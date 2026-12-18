@@ -1,3 +1,4 @@
+using WellSiteAutoPilot.Integration.Contracts.Providers;
 using WellSiteAutoPilot.Application.Logic;
 using WellSiteAutoPilot.Domain.Logic;
 
@@ -56,12 +57,43 @@ internal static class OptionalInputChecks
         }
 
         // Only "the provider had no value" may be skipped at run time; a refused or broken read still fails the run.
-        foreach (var code in new[] { "FORESITE_MEASUREMENT_MISSING", "EXECUTION_INPUT_WELL_TEST_MISSING", "EXECUTION_INPUT_SETPOINT_MISSING",
-                     "EXECUTION_INPUT_HISTORY_EMPTY", "CYGNET_POINT_NO_VALUE", "CYGNET_POINT_NOT_FOUND" })
-            if (!OptionalInputs.MissingValueCodes.Contains(code)) throw new InvalidOperationException($"{code} must count as a missing value.");
-        foreach (var code in new[] { "FORESITE_UNAVAILABLE", "FORESITE_AUTHENTICATION_FAILED", "EXECUTION_INPUT_QUALITY_REJECTED", "foresite_measurement_missing" })
-            if (OptionalInputs.MissingValueCodes.Contains(code)) throw new InvalidOperationException($"{code} must not count as a missing value.");
+        // Platform codes keep a fixed meaning; every provider code means only what its adapter's description declares.
+        foreach (var code in new[] { "EXECUTION_INPUT_WELL_TEST_MISSING", "EXECUTION_INPUT_SETPOINT_MISSING", "EXECUTION_INPUT_HISTORY_EMPTY" })
+            if (AdapterReadFailures.Meaning(null, code) != AdapterReadFailureMeaning.NoValue) throw new InvalidOperationException($"{code} must count as a missing value.");
+        if (AdapterReadFailures.Meaning(null, "EXECUTION_INPUT_WELL_TEST_NOT_VALID") != AdapterReadFailureMeaning.InvalidValue)
+            throw new InvalidOperationException("An invalid well test must not count as a missing value.");
+        var adapter = Describe([new("ACME_EMPTY", AdapterReadFailureMeaning.NoValue), new("ACME_BAD", AdapterReadFailureMeaning.InvalidValue),
+            new("ACME_NOT_SERVED", AdapterReadFailureMeaning.NotServed)]);
+        if (AdapterReadFailures.Meaning(adapter, "ACME_EMPTY") != AdapterReadFailureMeaning.NoValue) throw new InvalidOperationException("A declared no-value code was not read.");
+        if (AdapterReadFailures.Meaning(adapter, "ACME_BAD") != AdapterReadFailureMeaning.InvalidValue) throw new InvalidOperationException("A declared invalid-value code was not read.");
+        if (AdapterReadFailures.Meaning(adapter, "ACME_NOT_SERVED") != AdapterReadFailureMeaning.NotServed) throw new InvalidOperationException("A declared not-served code was not read.");
+        foreach (var code in new[] { "ACME_UNAVAILABLE", "acme_empty", "FORESITE_MEASUREMENT_MISSING", "", null })
+            if (AdapterReadFailures.Meaning(adapter, code) is not null) throw new InvalidOperationException($"{code ?? "null"} must have no meaning for an adapter that never declared it.");
+        if (AdapterReadFailures.Meaning(null, "ACME_EMPTY") is not null) throw new InvalidOperationException("A provider code must mean nothing without its adapter.");
+        var readRules = AdapterReadRuleSet.From([adapter]);
+        if (readRules.FailureMeaning("acme", "ACME_EMPTY") != AdapterReadFailureMeaning.NoValue || readRules.FailureMeaning("other", "ACME_EMPTY") is not null)
+            throw new InvalidOperationException("The read rules must answer failure meanings per adapter.");
+        if (AdapterReadRuleSet.Unavailable(() => new InvalidOperationException("down")).FailureMeaning("acme", "EXECUTION_INPUT_SETPOINT_MISSING") != AdapterReadFailureMeaning.NoValue)
+            throw new InvalidOperationException("Platform codes must keep their meaning while adapter descriptions are unavailable.");
+
+        // A description that misdeclares its failures is refused before it can change what a run skips.
+        ExpectProblem(Describe([new("EXECUTION_INPUT_SETPOINT_MISSING", AdapterReadFailureMeaning.InvalidValue)]), "platform");
+        ExpectProblem(Describe([new("acme lower", AdapterReadFailureMeaning.NoValue)]), "code");
+        ExpectProblem(Describe([new("ACME_TWICE", AdapterReadFailureMeaning.NoValue), new("ACME_TWICE", AdapterReadFailureMeaning.InvalidValue)]), "more than once");
+        ExpectProblem(Describe([new("ACME_ODD", (AdapterReadFailureMeaning)9)]), "meaning");
+        ExpectProblem(Describe([.. Enumerable.Range(0, AdapterReadFailures.MaximumDeclared + 1).Select(index => new AdapterReadFailure($"ACME_{index}", AdapterReadFailureMeaning.NoValue))]), "at most");
+        if (AdapterReadFailures.Problems(adapter).Any()) throw new InvalidOperationException("A well-formed failure list was refused.");
     }
+
+    private static void ExpectProblem(AdapterDescriptor descriptor, string fragment)
+    {
+        var problems = AdapterReadFailures.Problems(descriptor).ToArray();
+        if (!problems.Any(problem => problem.Contains(fragment, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException($"Expected a read failure problem mentioning '{fragment}', got: {string.Join(" | ", problems)}");
+    }
+
+    private static AdapterDescriptor Describe(IReadOnlyList<AdapterReadFailure> failures) =>
+        new("acme", "Acme", "Made up for this check.", 1, [], [], ReadFailures: failures);
 
     private static LogicModuleManifest Manifest(string entryPoint) =>
         new(1, "acme.optional", "1.0.0", "Optional", "Acme", LogicRuntimeKind.DotNet, ExecutionProfile.ScheduledOneShot,

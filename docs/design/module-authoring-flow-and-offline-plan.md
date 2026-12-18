@@ -110,7 +110,11 @@ One branch per feature, each a pull request to `develop`. Lanes run side by side
    `feature/authoring-guidance-from-adapter` (authoring guidance and live preview gating from the draft adapter's description), then
    `chore/gateway-adapter-connectors` (each adapter registers how it tests a connection, lists what it holds and suggests setting
    values, so the Gateway has no key branches for them; the Gateway's composition moves to `GatewayHost` so a host can add an
-   adapter), then `feature/adapter-test-provider` (made-up adapter run end to end in CI).
+   adapter), then `feature/adapter-test-provider` (made-up adapter run end to end in CI), then
+   `feature/adapter-read-failure-meanings` (each adapter declares which of its read failure codes mean "no value", "invalid value"
+   or "not served", so preview, the compatibility check and runs leave an optional input out for any provider, not a fixed list
+   of ForeSite and CygNet codes), then `feature/preview-snapshot-from-adapter` (the live preview's surveillance snapshot read
+   through the draft adapter's description instead of ForeSite's route).
 4. Workflow gaps: `feature/scenario-assertions`, `feature/rules-preview-unsaved`, `feature/rules-reference-graph`, alongside
    `feature/authoring-download-import` (own service and endpoint file).
 5. Rules v2: `feature/rules-decision-blocks` first, then `feature/rules-conditions`, `feature/rules-formula-checks`,
