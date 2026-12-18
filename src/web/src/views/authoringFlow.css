@@ -79,6 +79,7 @@
   display: grid;
   gap: var(--space-16);
   padding: var(--space-16);
+  container-type: inline-size;
 }
 
 .authoring-workbench-header {
@@ -89,24 +90,74 @@
   gap: var(--space-12);
 }
 
-.authoring-workbench-header > div:first-child {
-  min-width: var(--layout-column-min);
+/* The provider is fixed once the module exists, so it is a tag, not a field: a value with a field label and no box reads
+   as a broken input. It sits level with the name box and stacks above it when narrow. */
+.authoring-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: var(--space-12) var(--space-16);
 }
 
-.authoring-workbench-header > div:first-child > span {
-  color: var(--color-text-muted);
+.authoring-provider-tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-control);
+  padding: 0 var(--space-12);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-canvas);
+  border: var(--border-width-thin) solid var(--color-border-subtle);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-control);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  /* Level with the name box: skip the label row of the field beside it. */
+  margin-top: calc(var(--font-size-label) * var(--line-height-body) + var(--space-6));
 }
 
+.authoring-identity > .ui-field {
+  width: calc(var(--layout-field-min) * 1.5);
+  max-width: 100%;
+}
+
+/* The outline sits beside the selected part once the workbench is wider than a phone; on a phone it stacks above,
+   so the editor keeps the full width and the page never scrolls sideways. The test panel follows the work area until
+   the workbench has room for a third column; then it sits on the right and stays in view while the page scrolls. It
+   is sticky rather than a scroll area of its own, because a scroller inside the page's scroller is not allowed. */
 .authoring-workbench-body {
   display: grid;
-  grid-template-columns: var(--layout-column-min) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-16);
   align-items: start;
 }
 
-.authoring-code-pane {
+@container (width > 40em) {
+  .authoring-workbench-body {
+    grid-template-columns: var(--layout-column-min) minmax(0, 1fr);
+  }
+}
+
+.authoring-code-pane,
+.authoring-test-panel {
   min-width: 0;
   grid-column: 1 / -1;
+}
+
+@container (width > 64em) {
+  .authoring-workbench-body {
+    grid-template-columns: var(--layout-column-min) minmax(0, 1fr) minmax(var(--layout-panel-min), var(--layout-form));
+  }
+
+  .authoring-code-pane {
+    grid-column: 1 / 3;
+  }
+
+  .authoring-test-panel {
+    grid-column: 3;
+    grid-row: 1;
+    position: sticky;
+    top: var(--inset-sticky-top, var(--space-16));
+  }
 }
 
 .authoring-workbench-main {
@@ -115,27 +166,36 @@
   min-width: 0;
 }
 
+.authoring-test-panel {
+  display: grid;
+  gap: var(--space-16);
+  padding: var(--space-16);
+  border: var(--border-width-thin) solid var(--color-border-subtle);
+  border-radius: var(--radius-8);
+  background: var(--color-surface-panel);
+}
+
 .authoring-workbench-editor > .ui-section,
-.authoring-workbench-main > .ui-section {
+.authoring-test-panel > .ui-section {
   display: grid;
   gap: var(--space-12);
 }
 
 .authoring-workbench-editor > .ui-section > .ui-section-title,
-.authoring-workbench-main > .ui-section > .ui-section-title {
+.authoring-test-panel > .ui-section > .ui-section-title {
   margin: 0;
 }
 
 .authoring-workbench-editor > .ui-section > .ui-section-hint,
-.authoring-workbench-main > .ui-section > .ui-section-hint {
+.authoring-test-panel > .ui-section > .ui-section-hint {
   margin: calc(-1 * var(--space-8)) 0 0;
 }
 
-.authoring-workbench-main > fieldset + .ui-section {
+.authoring-test-panel > fieldset + .ui-section {
   border-block-start: var(--border-width-thin) solid var(--color-border-subtle);
 }
 
-.authoring-workbench-main .guided-authoring-review {
+.authoring-test-panel .guided-authoring-review {
   padding: 0;
 }
 
@@ -182,6 +242,12 @@
 /* Four related fields with a sentence of help under each. They sit two to a line (group with its ordinal, element with
    its unit) and fall back to one column when the panel is narrow, so help text never wraps a word at a time in a
    squeezed column. The button ends the last row, where the eye finishes. */
+/* The parts that still read an item an author tried to remove. */
+.authoring-uses {
+  margin: var(--space-4) 0 0;
+  padding-inline-start: var(--space-16);
+}
+
 .authoring-add {
   container-type: inline-size;
 }
@@ -417,6 +483,15 @@
   font-size: var(--font-size-control);
 }
 
+/* Each decision of a run on its own line, in the order the module makes them. */
+.authoring-decision-results {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .authoring-trace {
   display: grid;
   gap: var(--space-4);
@@ -428,4 +503,13 @@
 
 .authoring-trace span {
   color: var(--color-text-muted);
+}
+
+/* One decision's block in a module that makes several: its head, its rules in the order they are tried, and the form
+   that adds a rule to it. The rule marks the block as one ordered list apart from the other decisions. */
+.authoring-decision {
+  display: grid;
+  gap: var(--space-12);
+  padding-inline-start: var(--space-12);
+  border-inline-start: var(--border-width-thick) solid var(--color-border-subtle);
 }

@@ -119,85 +119,92 @@ internal static class ConfiguredShadowE2e
         {
             name = $"Guided E2E {adapterKey} " + Guid.NewGuid().ToString("N")[..8], adapterKey, settings
         }), HttpStatusCode.Created);
-        var connectionId = connection.GetProperty("id").GetGuid();
+        return (await ImportAsync(client, connection.GetProperty("id").GetGuid(), [externalId]))[0];
+    }
+
+    /// <summary>Discovers what the connection holds and imports the named objects; returns their assets in the same order.</summary>
+    internal static async Task<Guid[]> ImportAsync(HttpClient client, Guid connectionId, string[] externalIds)
+    {
         var found = await Read(await client.PostAsync($"/api/v1/connections/{connectionId}/discover", null), HttpStatusCode.OK);
         if (!found.GetProperty("complete").GetBoolean()) throw new InvalidOperationException("Discovery was incomplete: " + found);
-        var well = found.GetProperty("items").EnumerateArray().Single(item => item.GetProperty("externalId").GetString() == externalId);
+        var chosen = externalIds.Select(externalId => found.GetProperty("items").EnumerateArray()
+            .Single(item => item.GetProperty("externalId").GetString() == externalId)).ToArray();
         var request = new
         {
             levels = Array.Empty<string>(), snapshotId = found.GetProperty("snapshotId").GetGuid(),
-            objects = new[] { new { kind = well.GetProperty("kind").GetString(), externalId } }
+            objects = chosen.Select(item => new
+            {
+                kind = item.GetProperty("kind").GetString(), externalId = item.GetProperty("externalId").GetString()
+            }).ToArray()
         };
         var plan = await Read(await client.PostAsJsonAsync($"/api/v1/connections/{connectionId}/import/preview", request), HttpStatusCode.OK);
         await Read(await client.PostAsJsonAsync($"/api/v1/connections/{connectionId}/import", new
         {
             request.levels, expectedFingerprint = plan.GetProperty("fingerprint").GetString(), request.snapshotId, request.objects
         }), HttpStatusCode.OK);
-        var name = well.GetProperty("displayName").GetString();
         var assets = await Read(await client.GetAsync("/api/v1/assets?limit=500"), HttpStatusCode.OK);
-        return assets.EnumerateArray().Single(asset => asset.GetProperty("name").GetString() == name &&
+        return chosen.Select(item => assets.EnumerateArray().Single(asset =>
+            asset.GetProperty("name").GetString() == item.GetProperty("displayName").GetString() &&
             asset.TryGetProperty("ownerConnectionId", out var owner) && owner.ValueKind == JsonValueKind.String &&
-            owner.GetGuid() == connectionId).GetProperty("id").GetGuid();
+            owner.GetGuid() == connectionId).GetProperty("id").GetGuid()).ToArray();
     }
 
     private static async Task VerifyGuidedAsync(HttpClient client, Guid assetId, bool pressure)
     {
         client.DefaultRequestHeaders.Remove("X-Correlation-ID");
         client.DefaultRequestHeaders.Add("X-Correlation-ID", "ci-guided-shadow-e2e");
-        var inputs = pressure
-            ? new[] { (Id: "casing-pressure", Quantity: "CasingPressure"), (Id: "tubing-pressure", Quantity: "TubingPressure") }
-            : new[] { (Id: "fillage", Quantity: "PumpFillage") };
-        var manifestJson = JsonSerializer.Serialize(new
-        {
-            manifestVersion = 1,
-            moduleId = "ci.guided-" + Guid.NewGuid().ToString("N"),
-            version = "1.0.0", displayName = pressure ? "Guided pressure differential" : "Guided pump fillage", publisher = "WellSite AutoPilot",
-            runtime = "DotNet", executionProfile = "ScheduledOneShot",
-            entryPoint = pressure ? DeclarativeThresholdModule.DifferenceEntryPoint : DeclarativeThresholdModule.EntryPoint, minimumSdkVersion = "1.1.0",
-            // Authoring is provider-first: fillage is read through ForeSite, the pressure differential through CygNet.
-            requiredAdapterKey = pressure ? "cygnet" : "foresite",
-            assetRequirements = new[] { new { role = "well", minimumCount = 1, maximumCount = 1, requiredTraits = Array.Empty<string>() } },
-            dataRequirements = inputs.Select(input => new { id = input.Id, assetRole = "well", quantity = input.Quantity, access = "Current",
-                canonicalUnit = pressure ? "psi" : "%", maximumAgeSeconds = pressure ? 120 : 60, allowUncertainQuality = false }),
-            commandRequirements = Array.Empty<object>(),
-            parameterSchema = new { type = "object", properties = new { threshold = new { type = "number", minimum = 0,
-                maximum = pressure ? 10000 : 100 } }, additionalProperties = false }
-        });
-        var draft = await Read(await client.PostAsJsonAsync("/api/v1/guided-module-drafts", new
-        {
-            manifestJson,
-            definition = new { parameter = "threshold", @default = pressure ? 150 : 90, outcomeCode = pressure ? "PRESSURE_DIFFERENTIAL_HIGH" : "LOW_FILLAGE",
-                title = pressure ? "High pressure differential" : "Low pump fillage", detail = "Review the simulator reading." }
-        }), HttpStatusCode.OK);
+        // Guided authoring builds rules modules only. The CygNet pressure check starts from its shipped sample;
+        // the ForeSite fillage check is written from scratch, so both ways into a draft reach a configured run.
+        var draft = pressure
+            ? await Read(await client.PostAsync("/api/v1/guided-module-samples/cygnet-pressure-differential/start", null), HttpStatusCode.OK)
+            : await Read(await client.PostAsJsonAsync("/api/v1/guided-module-drafts", new
+            {
+                manifestJson = FillageManifest("ci.guided-" + Guid.NewGuid().ToString("N")),
+                rulesJson = FillageRules
+            }), HttpStatusCode.OK);
+        var manifestJson = draft.GetProperty("manifestJson").GetString()!;
         var draftPath = "/api/v1/guided-module-drafts/" + draft.GetProperty("id").GetGuid();
         var revision = draft.GetProperty("revision").GetInt32();
-        object previewRequest = pressure
-            ? new { expectedRevision = revision, pressure = new { casingPsi = 400, tubingPsi = 120 }, parametersJson = "{}" }
-            : new { expectedRevision = revision, value = 82, parametersJson = "{}" };
-        var preview = await Read(await client.PostAsJsonAsync(draftPath + "/preview", previewRequest), HttpStatusCode.OK);
-        object submissionRequest = pressure
-            ? new { expectedRevision = revision, pressureReadings = new[] { new { casingPsi = (int?)400, tubingPsi = 120 },
-                new { casingPsi = (int?)270, tubingPsi = 120 }, new { casingPsi = (int?)null, tubingPsi = 120 } } }
-            : new { expectedRevision = revision, readings = new int?[] { 82, 90, null } };
-        var submission = await Read(await client.PostAsJsonAsync(draftPath + "/submit", submissionRequest), HttpStatusCode.OK);
-        var packageSha256 = submission.GetProperty("packageSha256").GetString();
-        if (preview.GetProperty("packageSha256").GetString() != packageSha256)
-            throw new InvalidOperationException("The preview and submission refer to different packages.");
-        if (pressure)
+        (string Name, decimal Value)[] reading = pressure ? [("Casing", 400), ("Tubing", 120)] : [("Fillage", 82)];
+        var expectedOutcome = pressure ? "DIFFERENTIAL_NORMAL" : "LOW_FILLAGE";
+
+        // The author's hand-entered reading and the live reading from the imported well give the same answer.
+        var preview = await Read(await client.PostAsJsonAsync(draftPath + "/rules-preview", new
         {
-            var review = await Read(await client.GetAsync($"{draftPath}/submissions/{revision}"), HttpStatusCode.OK);
-            var cases = review.GetProperty("cases");
-            if (preview.GetProperty("differentialPsi").GetDecimal() != 280 ||
-                cases[0].GetProperty("pressure").GetProperty("casingPsi").GetInt32() != 400 ||
-                cases[0].GetProperty("pressure").GetProperty("tubingPsi").GetInt32() != 120 ||
-                cases[0].GetProperty("differentialPsi").GetDecimal() != 280 ||
-                cases[1].GetProperty("differentialPsi").GetDecimal() != 150 ||
-                cases[1].GetProperty("outcomeCode").GetString() != "THRESHOLD_NOT_MET" ||
-                cases[2].GetProperty("failureCode").GetString() != "MODULE_DECLARATIVE_INPUT_UNAVAILABLE")
-                throw new InvalidOperationException("Pressure review lost its evidence or threshold behavior: " + review);
+            expectedRevision = revision, values = reading.Select(item => new { name = item.Name, value = item.Value })
+        }), HttpStatusCode.OK);
+        var live = await Read(await client.PostAsJsonAsync(draftPath + "/rules-live-preview",
+            new { expectedRevision = revision, assetId }), HttpStatusCode.OK);
+        if (preview.GetProperty("outcomeCode").GetString() != expectedOutcome ||
+            live.GetProperty("failureCode").ValueKind != JsonValueKind.Null ||
+            live.GetProperty("result").GetProperty("outcomeCode").GetString() != expectedOutcome ||
+            !live.GetProperty("readings").EnumerateArray().Select(item => item.GetProperty("value").GetDecimal()).Order()
+                .SequenceEqual(reading.Select(item => item.Value).Order()))
+            throw new InvalidOperationException("Rules preview and live preview disagree with the simulator reading: " + preview + " " + live);
+        if (pressure && CalculationValue(preview, "Differential") != 280)
+            throw new InvalidOperationException("The pressure differential calculation is wrong: " + preview);
+
+        // Scenarios on each side of the limits travel with the submission as review evidence.
+        object[] cases = pressure
+            ? [Case("Simulator", ("Casing", 400), ("Tubing", 120)), Case("Over limit", ("Casing", 450), ("Tubing", 120)),
+                Case("Inverted", ("Casing", 100), ("Tubing", 120))]
+            : [Case("Simulator", ("Fillage", 82)), Case("Healthy", ("Fillage", 95))];
+        var submission = await Read(await client.PostAsJsonAsync(draftPath + "/rules-submit",
+            new { expectedRevision = revision, cases }), HttpStatusCode.OK);
+        var packageSha256 = submission.GetProperty("packageSha256").GetString();
+        var review = await Read(await client.GetAsync($"{draftPath}/submissions/{revision}"), HttpStatusCode.OK);
+        using (var evidence = JsonDocument.Parse(review.GetProperty("rulesEvidenceJson").GetString()!))
+        {
+            var outcomes = evidence.RootElement.EnumerateArray().Select(item => item.GetProperty("outcomeCode").GetString()).ToArray();
+            string[] expectedOutcomes = pressure
+                ? ["DIFFERENTIAL_NORMAL", "DIFFERENTIAL_HIGH", "PRESSURES_INVERTED"]
+                : ["LOW_FILLAGE", "FILLAGE_NORMAL"];
+            if (review.GetProperty("packageSha256").GetString() != packageSha256 ||
+                string.IsNullOrWhiteSpace(review.GetProperty("rulesJson").GetString()) || !outcomes.SequenceEqual(expectedOutcomes))
+                throw new InvalidOperationException("The review lost its rules or scenario evidence: " + review);
         }
         var approved = await Read(await client.PostAsJsonAsync($"{draftPath}/submissions/{revision}/approve",
-            new { packageSha256, reason = "Simulator threshold evidence reviewed" }), HttpStatusCode.OK);
+            new { packageSha256, reason = "Simulator rules evidence reviewed" }), HttpStatusCode.OK);
         if (!approved.GetProperty("isEnabled").GetBoolean() || approved.GetProperty("packageSha256").GetString() != packageSha256)
             throw new InvalidOperationException("The reviewed package was not enabled in the catalog.");
         var moduleId = approved.GetProperty("moduleId").GetString();
@@ -241,7 +248,7 @@ internal static class ConfiguredShadowE2e
         var result = await AwaitTerminal(client, receipt.GetProperty("executionId").GetGuid());
         if (result.GetProperty("status").GetString() != "Completed" || result.GetProperty("mode").GetString() != "Shadow" ||
             result.GetProperty("correlationId").GetString() != "ci-guided-shadow-e2e" ||
-            result.GetProperty("resultCode").GetString() != preview.GetProperty("outcomeCode").GetString())
+            result.GetProperty("resultCode").GetString() != expectedOutcome)
             throw new InvalidOperationException("The configured worker execution diverged from the guided preview: " + result);
         using var output = JsonDocument.Parse(result.GetProperty("outputJson").GetString()!);
         var observations = output.RootElement.GetProperty("inputObservations").EnumerateArray().ToArray();
@@ -250,8 +257,9 @@ internal static class ConfiguredShadowE2e
             !observations.Select(item => item.GetProperty("value").GetDecimal()).Order().SequenceEqual(expected) ||
             output.RootElement.GetProperty("controlIntents").GetArrayLength() != 0)
             throw new InvalidOperationException("The guided run lost input provenance or emitted a control intent.");
-        if (pressure && output.RootElement.GetProperty("engineeringResults")[0].GetProperty("value").GetDecimal() != 280)
-            throw new InvalidOperationException("Pressure differential diverged from preview.");
+        if (pressure && output.RootElement.GetProperty("engineeringResults").EnumerateArray()
+                .Single(item => item.GetProperty("id").GetString() == "Differential").GetProperty("value").GetDecimal() != 280)
+            throw new InvalidOperationException("Pressure differential diverged from preview: " + output.RootElement);
         if (pressure)
         {
             using var simulator = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:5091") };
@@ -264,10 +272,46 @@ internal static class ConfiguredShadowE2e
                 badRun.GetProperty("failureCode").GetString() != "EXECUTION_INPUT_QUALITY_REJECTED")
                 throw new InvalidOperationException("The worker accepted a bad pressure reading: " + badRun);
         }
-        Console.WriteLine($"Guided draft, preview, approval and configured Shadow execution passed for {(pressure ? "pressure differential" : "pump fillage")}.");
+        Console.WriteLine($"Guided rules draft, live preview, review, approval and configured Shadow execution passed for {(pressure ? "pressure differential" : "pump fillage")}.");
     }
 
-    private static async Task AwaitPackagePublication(HttpClient client, string path)
+    internal static object Case(string name, params (string Name, decimal Value)[] values) =>
+        new { name, values = values.Select(item => new { name = item.Name, value = item.Value }) };
+
+    private static decimal? CalculationValue(JsonElement preview, string name) =>
+        preview.GetProperty("calculations").EnumerateArray()
+            .FirstOrDefault(item => item.GetProperty("name").GetString() == name) is { ValueKind: JsonValueKind.Object } found
+            ? found.GetProperty("value").GetDecimal() : null;
+
+    /// <summary>A ForeSite pump fillage module written from scratch: one current input, read through ForeSite.</summary>
+    private static string FillageManifest(string moduleId) => JsonSerializer.Serialize(new
+    {
+        manifestVersion = 2, moduleId, version = "1.0.0", displayName = "Guided pump fillage", publisher = "WellSite AutoPilot",
+        runtime = "DotNet", executionProfile = "ScheduledOneShot", entryPoint = "contract.unset", minimumSdkVersion = "1.2.0",
+        requiredAdapterKey = "foresite",
+        assetRequirements = new[] { new { role = "well", minimumCount = 1, maximumCount = 1, requiredTraits = Array.Empty<string>() } },
+        dataRequirements = new[] { new { id = "fillage", assetRole = "well", quantity = "PumpFillage", access = "Current",
+            canonicalUnit = "%", maximumAgeSeconds = 60, allowUncertainQuality = false,
+            valueSchema = new { schemaId = "authoring.fillage.number/v1", schema = new { type = "number" } },
+            requiredCapability = "engineering.current", alias = "Fillage" } },
+        commandRequirements = Array.Empty<object>(), outputRequirements = Array.Empty<object>()
+    });
+
+    private const string FillageRules = """
+        {
+          "parameters": [{ "id": "LowFillage", "unit": "%", "default": 90, "minimum": 0, "maximum": 100, "assignable": true }],
+          "constraints": [],
+          "calculations": [],
+          "rules": [
+            { "id": "Low", "when": "Fillage < LowFillage", "reason": "Pump fillage ({Fillage} %) is below {LowFillage} %.",
+              "reasonCode": "FILLAGE_BELOW_LIMIT", "outcomeCode": "LOW_FILLAGE", "title": "Low pump fillage", "recommend": null },
+            { "id": "Normal", "when": "true", "reason": "Pump fillage ({Fillage} %) is within the limit.",
+              "reasonCode": "FILLAGE_WITHIN_LIMIT", "outcomeCode": "FILLAGE_NORMAL", "title": "Pump fillage is normal", "recommend": null }
+          ]
+        }
+        """;
+
+    internal static async Task AwaitPackagePublication(HttpClient client, string path)
     {
         JsonElement state = default;
         for (var attempt = 0; attempt < 60; attempt++)
@@ -279,21 +323,21 @@ internal static class ConfiguredShadowE2e
         throw new InvalidOperationException("The approved package did not reach the object store: " + state);
     }
 
-    private static async Task Activate(HttpClient client, string path, string reviewedActiveRevision)
+    internal static async Task Activate(HttpClient client, string path, string reviewedActiveRevision)
     {
         using var message = new HttpRequestMessage(HttpMethod.Post, path);
         message.Headers.TryAddWithoutValidation("If-Match", "\"" + reviewedActiveRevision + "\"");
         await Read(await client.SendAsync(message), HttpStatusCode.OK);
     }
     /// <summary>A single-well configuration's run starts exactly one execution; returns its receipt.</summary>
-    private static JsonElement SingleReceipt(JsonElement run)
+    internal static JsonElement SingleReceipt(JsonElement run)
     {
         var receipts = run.GetProperty("receipts");
         if (receipts.GetArrayLength() != 1)
             throw new InvalidOperationException("A single-well Shadow run did not return exactly one receipt.");
         return receipts[0];
     }
-    private static async Task<JsonElement> Send(HttpClient client, string path, Guid requestId)
+    internal static async Task<JsonElement> Send(HttpClient client, string path, Guid requestId)
     {
         // Requests are Serializable, so a replay can lose to the worker updating the same execution's status and
         // come back as a transient conflict. The documented client behaviour is to reload and retry; a conflict that
@@ -306,7 +350,7 @@ internal static class ConfiguredShadowE2e
             await Task.Delay(250);
         }
     }
-    private static async Task<JsonElement> AwaitTerminal(HttpClient client, Guid executionId)
+    internal static async Task<JsonElement> AwaitTerminal(HttpClient client, Guid executionId)
     {
         for (var attempt = 0; attempt < 60; attempt++)
         {
@@ -316,7 +360,7 @@ internal static class ConfiguredShadowE2e
         }
         throw new InvalidOperationException("Configured Shadow execution did not complete.");
     }
-    private static async Task<JsonElement> Read(HttpResponseMessage response, HttpStatusCode expected)
+    internal static async Task<JsonElement> Read(HttpResponseMessage response, HttpStatusCode expected)
     {
         using (response)
         {

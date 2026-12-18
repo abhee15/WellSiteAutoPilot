@@ -6,11 +6,12 @@ using Microsoft.EntityFrameworkCore;
 using WellSiteAutoPilot.Application.ConfiguredLogic;
 using WellSiteAutoPilot.Domain.ConfiguredLogic;
 using WellSiteAutoPilot.Domain.Executions;
+using WellSiteAutoPilot.Application.Connections;
 
 namespace WellSiteAutoPilot.Persistence.ConfiguredLogic;
 
 public sealed partial class ConfiguredLogicRepository(
-    WellSiteAutoPilotDbContext dbContext, TimeProvider? clock = null) : IConfiguredLogicRepository
+    WellSiteAutoPilotDbContext dbContext, TimeProvider? clock = null, IAdapterReadRuleSource? readRules = null) : IConfiguredLogicRepository
 {
     public async Task AddAsync(
         ConfiguredLogicDefinition configuredLogic,

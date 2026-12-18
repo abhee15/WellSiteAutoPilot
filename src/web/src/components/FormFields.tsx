@@ -74,6 +74,16 @@ export function CheckboxField({ label, helper, error, id: suppliedId, required, 
   </div>;
 }
 
+/** A switch for one on or off setting, such as whether an input is required. The label names the on state. */
+export function ToggleField({ label, id: suppliedId, ...props }: Omit<NativeInput, 'readOnly' | 'type' | 'role' | 'children'> & { label: string }) {
+  const generatedId = useId();
+  const id = suppliedId ?? generatedId;
+  return <label className="ui-toggle" htmlFor={id}>
+    <input {...props} id={id} type="checkbox" role="switch" className="ui-toggle-control" />
+    <span>{label}</span>
+  </label>;
+}
+
 export function RadioGroup({ label, helper, error, id: suppliedId, name, required, optional, disabled, value, options, onChange }: Description & {
   id?: string; name?: string; required?: boolean; disabled?: boolean; value: string | null;
   options: readonly { value: string; label: string; disabled?: boolean }[]; onChange: (value: string) => void;

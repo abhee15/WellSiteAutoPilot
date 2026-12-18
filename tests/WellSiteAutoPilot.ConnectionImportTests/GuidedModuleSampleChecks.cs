@@ -71,7 +71,7 @@ internal static class GuidedModuleSampleChecks
 
             // Starting twice gives two independent drafts; the saved content is the bundle's and runs through the rules preview.
             var repository = new MemoryDrafts();
-            var service = new GuidedModuleDraftService(repository, TimeProvider.System, null!, null!, null!, providers);
+            var service = new GuidedModuleDraftService(repository, null!, null!, null!, providers);
             var subject = new AccessSubject(Guid.NewGuid());
             var actor = new SecurityActorContext(subject.UserId, "sample-check", null);
             var first = await service.StartSampleAsync(id, subject, actor);
@@ -88,7 +88,7 @@ internal static class GuidedModuleSampleChecks
                 throw new InvalidOperationException(id + ": a started draft must hold the sample content.");
             foreach (var (item, scenario) in saved.Zip(cases))
             {
-                // The rules preview starts every run fresh, so a scenario that needs a previous run is proven above.
+                // A scenario that needs a previous run is proven above and through the preview in GuidedRulesPreviewStateChecks.
                 if (scenario.PreviousState is not null) continue;
                 var preview = await service.PreviewRulesAsync(stored.Id, stored.Revision, scenario.Values, scenario.Settings, subject,
                     textSettings: scenario.TextSettings);
@@ -288,7 +288,7 @@ internal static class GuidedModuleSampleChecks
         manifest = LogicModuleManifestReader.ReadDraftAsync(source).GetAwaiter().GetResult();
     }
 
-    private sealed class MemoryDrafts : IGuidedModuleDraftRepository
+    internal sealed class MemoryDrafts : IGuidedModuleDraftRepository
     {
         private readonly Dictionary<Guid, GuidedModuleDraft> items = [];
 
@@ -305,7 +305,13 @@ internal static class GuidedModuleSampleChecks
             CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<GuidedModuleDraft>>(items.Values.OrderBy(draft => draft.Id).Skip(offset).Take(limit).ToArray());
         public Task UpdateOwnedAsync(GuidedModuleDraft draft, int expectedRevision, AccessSubject subject, SecurityActorContext actor,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+            CancellationToken cancellationToken = default)
+        {
+            if (items.GetValueOrDefault(draft.Id)?.Revision != expectedRevision)
+                throw new InvalidOperationException("A save must replace the revision it was based on.");
+            items[draft.Id] = draft;
+            return Task.CompletedTask;
+        }
         public Task DeleteOwnedAsync(GuidedModuleDraft draft, int expectedRevision, AccessSubject subject, SecurityActorContext actor,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<GuidedModuleReviewItem>> ListPendingSubmissionsAsync(AccessSubject subject, int offset, int limit,

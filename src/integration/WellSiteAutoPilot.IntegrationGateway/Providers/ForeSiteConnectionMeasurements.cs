@@ -27,10 +27,14 @@ public sealed class ForeSiteConnectionMeasurements(IHttpClientFactory clients, T
         WithSessionAsync(request, async session => await new ForeSiteCurrentDataProvider(session.Session)
             .GetCurrentSnapshotAsync(request.ExternalId, quantities, session.Token), cancellationToken);
 
-    public Task<ForeSiteSurveillanceReport> ReadSurveillanceAsync(
-        ConnectionMeasurementRequest request, CancellationToken cancellationToken) =>
-        WithSessionAsync(request, session => ForeSiteSurveillanceSnapshot.DescribeAsync(
-            session.Session, request.ExternalId, session.Token), cancellationToken);
+    /// <summary>Every requested catalogued reading of one well from one status read, each reported on its own.</summary>
+    public Task<AdapterCurrentSnapshot> ReadCurrentSnapshotAsync(AdapterCurrentSnapshotRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return WithSessionAsync(new(request.ConnectionId, request.ConnectionRevision, request.Settings, request.ExternalId, "CurrentSnapshot"),
+            session => ForeSiteSurveillanceSnapshot.DescribeAsync(session.Session, request.ExternalId, request.Quantities, session.Token),
+            cancellationToken);
+    }
 
     public Task<HistoricalReadResult> ReadHistoryAsync(ConnectionHistoryRequest request, CancellationToken cancellationToken)
     {

@@ -6,6 +6,7 @@ using WellSiteAutoPilot.Domain.ConfiguredLogic;
 using WellSiteAutoPilot.Domain.Executions;
 using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.Persistence.Security;
+using WellSiteAutoPilot.Integration.Contracts.Providers;
 
 namespace WellSiteAutoPilot.Persistence.ConfiguredLogic;
 
@@ -22,10 +23,10 @@ public sealed partial class ConfiguredLogicRepository
         var revision = definition.Revisions.Single();
         ValidateDraft(revision);
         if (revision.ConfiguredLogicId != definition.Id || revision.RevisionNumber != 1) throw InvalidDraft();
-        return WriteConfigurationAuthorizedAsync(subject, actor, async () =>
+        return WriteConfigurationAuthorizedAsync(subject, actor, revision, async rules =>
         {
             await RequireConfigurationAssetsAsync(subject, DraftAssets(revision), cancellationToken);
-            await RequireViewSnapshotAsync(revision, subject, cancellationToken);
+            await RequireViewSnapshotAsync(revision, subject, rules, cancellationToken);
             dbContext.ConfiguredLogicDefinitions.Add(new ConfiguredLogicEntity
             {
                 Id = definition.Id, Name = definition.Name, CreatedAtUtc = definition.CreatedAtUtc
@@ -40,7 +41,7 @@ public sealed partial class ConfiguredLogicRepository
     {
         ArgumentNullException.ThrowIfNull(revision);
         ValidateDraft(revision);
-        return WriteConfigurationAuthorizedAsync(subject, actor, async () =>
+        return WriteConfigurationAuthorizedAsync(subject, actor, revision, async rules =>
         {
             // Resolve the full persisted configuration under the same lock used
             // by lifecycle writes. The client cannot replace its old scope with
@@ -50,7 +51,7 @@ public sealed partial class ConfiguredLogicRepository
                 .Concat(DraftAssets(revision)).Distinct().Order().ToArray();
             await RequireConfigurationAssetsAsync(subject, targets, cancellationToken);
             if (revision.RevisionNumber != definition.Revisions.Max(item => item.RevisionNumber) + 1) throw Conflict();
-            await RequireViewSnapshotAsync(revision, subject, cancellationToken);
+            await RequireViewSnapshotAsync(revision, subject, rules, cancellationToken);
             AddRevision(revision);
             Audit(revision, "CONFIGURED_LOGIC_REVISION_CREATED", actor, (clock ?? TimeProvider.System).GetUtcNow());
         }, cancellationToken);
@@ -82,12 +83,12 @@ public sealed partial class ConfiguredLogicRepository
             inputs.Where(binding => binding.RevisionId == item.Id).Select(ToDomain).ToArray())).ToArray());
     }
 
-    private async Task RequireViewSnapshotAsync(ConfiguredLogicRevision revision, AccessSubject subject, CancellationToken cancellationToken,
-        ConfiguredLogicRevision? existing = null)
+    private async Task RequireViewSnapshotAsync(ConfiguredLogicRevision revision, AccessSubject subject, AdapterReadRuleSet rules,
+        CancellationToken cancellationToken, ConfiguredLogicRevision? existing = null)
     {
         if (revision.View is not { } source)
         {
-            await RequireDirectSourceSnapshotAsync(revision, cancellationToken);
+            await RequireDirectSourceSnapshotAsync(revision, rules, cancellationToken);
             return;
         }
         await GrantWriteGuard.RequireDeploymentAsync(dbContext, subject, WellSitePermissions.ConnectionsRead,
@@ -134,6 +135,19 @@ public sealed partial class ConfiguredLogicRepository
         await GrantWriteGuard.RequireAssetsAsync(dbContext, subject, WellSitePermissions.ConfiguredLogicManage, targets, time, cancellationToken);
         // The second fence may block. Recheck read proof freshness after it.
         await GrantWriteGuard.RequireAssetsAsync(dbContext, subject, WellSitePermissions.ConfiguredLogicRead, targets, time, cancellationToken);
+    }
+
+    /// <summary>
+    /// A write that checks a revision's direct source reads the installed adapters' rules first, before the transaction opens, so
+    /// the Gateway is never asked while configuration rows are locked. A View-bound revision has no direct source and needs none.
+    /// </summary>
+    private async Task WriteConfigurationAuthorizedAsync(AccessSubject subject, SecurityActorContext actor, ConfiguredLogicRevision readsFor,
+        Func<AdapterReadRuleSet, Task> stage, CancellationToken cancellationToken)
+    {
+        // With no source (a host or test without the Gateway), a direct source is refused. When the rules cannot be read, only a
+        // revision with a direct source fails, with the Gateway's reason.
+        var rules = readsFor.View is null && readRules is not null ? await readRules.GetAsync(cancellationToken) : AdapterReadRuleSet.Empty;
+        await WriteConfigurationAuthorizedAsync(subject, actor, () => stage(rules), cancellationToken);
     }
 
     private async Task WriteConfigurationAuthorizedAsync(AccessSubject subject, SecurityActorContext actor, Func<Task> stage,

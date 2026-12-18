@@ -52,16 +52,27 @@ public sealed class AdapterCatalog
             new(Simulator, [])
             {
                 Current = (request, services, token) => services.GetRequiredService<CurrentDataProviderRouter>()
-                    .GetCurrentAsync("simulator", request.ExternalId, request.Quantity, token)
+                    .GetCurrentAsync("simulator", request.ExternalId, request.Quantity, token),
+                Test = BuiltInAdapterConnections.TestSimulatorAsync,
+                Discover = BuiltInAdapterConnections.DiscoverSimulatorAsync
             },
             RegisterForeSite(),
-            new(PetroVisorAdapter.Descriptor, []),
+            new(PetroVisorAdapter.Descriptor, [])
+            {
+                Test = BuiltInAdapterConnections.TestPetroVisorAsync,
+                Discover = BuiltInAdapterConnections.DiscoverPetroVisorAsync
+            },
             RegisterCygNet(cygnet)
         }.Concat(additionalAdapters ?? []).ToArray();
 
         _adapters = registrations.ToDictionary(item => item.Descriptor.Key, StringComparer.Ordinal);
         foreach (var registration in registrations)
         {
+            // Authoring, the offline stubs and execution read asset types and applicability from here, so an ambiguous
+            // description never gets installed.
+            if (AdapterDescriptionCheck.Problems(registration.Descriptor) is { Count: > 0 } problems)
+                throw new InvalidOperationException($"Invalid description for adapter '{registration.Descriptor.Key}': " +
+                                                    string.Join(" ", problems));
             var operations = registration.Descriptor.ReadOperations();
             var registeredKeys = registration.Reads.ToDictionary(read => read.Operation.Key, StringComparer.Ordinal);
             if (registration.Reads.Any(read => operations.Count(operation => operation.Key == read.Operation.Key) != 1 ||
@@ -72,6 +83,13 @@ public sealed class AdapterCatalog
                     operation.Capability == ProviderCapabilityKind.Alarms ||
                     operation.CapabilityId == "engineering.history") && !registeredKeys.ContainsKey(operation.Key)))
                 throw new InvalidOperationException($"Invalid read registration for adapter '{registration.Descriptor.Key}'.");
+            // People are offered "list what it holds" from the description, so the handler and the claim always travel together.
+            if (registration.Descriptor.CanDiscover != (registration.Discover is not null))
+                throw new InvalidOperationException($"Adapter '{registration.Descriptor.Key}' must declare asset discovery " +
+                                                    "exactly when it registers a way to list what its system holds.");
+            if (registration.Descriptor.Fields.Any(field => field.HasSuggestions) && registration.SuggestSetting is null)
+                throw new InvalidOperationException($"Adapter '{registration.Descriptor.Key}' offers suggested setting values " +
+                                                    "but registers no way to suggest them.");
         }
 
         _descriptors = registrations.Select(item => item.Descriptor).ToArray();
@@ -82,7 +100,10 @@ public sealed class AdapterCatalog
         var history = RegisteredHistoryReads.Register(CygNetAdapter.Describe(client), (request, services, token) =>
             services.GetRequiredService<CygNetConnectionMeasurements>().ReadHistoryAsync(request, token)) with
         {
-            Current = (request, services, token) => new(services.GetRequiredService<CygNetConnectionMeasurements>().ReadAsync(request, token))
+            Current = (request, services, token) => new(services.GetRequiredService<CygNetConnectionMeasurements>().ReadAsync(request, token)),
+            Test = BuiltInAdapterConnections.TestCygNetAsync,
+            Discover = BuiltInAdapterConnections.DiscoverCygNetAsync,
+            SuggestSetting = AdapterSettingSuggester.CygNetDomains
         };
         var reads = history.Reads.ToList();
         if (client is ICygNetPointCatalogClient pointCatalog)
@@ -110,7 +131,12 @@ public sealed class AdapterCatalog
         var history = RegisteredHistoryReads.Register(ForeSiteAdapter.Descriptor, (request, services, token) =>
             services.GetRequiredService<ForeSiteConnectionMeasurements>().ReadHistoryAsync(request, token)) with
         {
-            Current = (request, services, token) => new(services.GetRequiredService<ForeSiteConnectionMeasurements>().ReadAsync(request, token))
+            Current = (request, services, token) => new(services.GetRequiredService<ForeSiteConnectionMeasurements>().ReadAsync(request, token)),
+            // One status document carries every catalogued reading, so ForeSite answers a snapshot with one read.
+            CurrentSnapshot = (request, services, token) =>
+                services.GetRequiredService<ForeSiteConnectionMeasurements>().ReadCurrentSnapshotAsync(request, token),
+            Test = BuiltInAdapterConnections.TestForeSiteAsync,
+            Discover = BuiltInAdapterConnections.DiscoverForeSiteAsync
         };
         var latestTest = AdapterReadRegistration.Create<LatestWellTestReadRequest, LatestWellTestResult>(
             ForeSiteWellTestReference.Latest, (request, invocation, services, token) =>

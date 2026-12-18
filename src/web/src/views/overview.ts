@@ -338,3 +338,39 @@ export function groupFailures(runs: readonly ExecutionResponse[]): FailureGroup[
   }
   return [...groups.values()].sort((a, b) => time(b.latest) - time(a.latest));
 }
+
+/**
+ * Failed runs in the last 24 hours against the 24 hours before. The comparison is only given when the loaded runs are
+ * known to reach back that far, which is when the list did not stop at its limit.
+ */
+export function failedRunsTrend(
+  executions: readonly ExecutionResponse[],
+  now: number,
+  listIsFull: boolean,
+): { difference: number } | null {
+  if (listIsFull) return null;
+  let today = 0;
+  let yesterday = 0;
+  for (const run of executions) {
+    if (!run.executionId || !PROBLEM_STATUSES.has(run.status ?? '')) continue;
+    const age = now - Date.parse(run.requestedAtUtc ?? '');
+    if (!Number.isFinite(age) || age < 0) continue;
+    if (age <= RECENT_MS) today++;
+    else if (age <= 2 * RECENT_MS) yesterday++;
+  }
+  return { difference: today - yesterday };
+}
+
+/** When the longest-waiting proposal was made, or null when none is waiting. */
+export function oldestWaitingUtc(
+  recommendations: readonly RecommendationSummaryResponse[],
+  now: number,
+): string | null {
+  let oldest: number | null = null;
+  for (const item of recommendations) {
+    if (!recommendationIsAwaiting(item, now)) continue;
+    const created = Date.parse(item.createdAtUtc ?? '');
+    if (Number.isFinite(created) && (oldest === null || created < oldest)) oldest = created;
+  }
+  return oldest === null ? null : new Date(oldest).toISOString();
+}

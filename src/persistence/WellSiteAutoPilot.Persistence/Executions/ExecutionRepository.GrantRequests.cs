@@ -33,6 +33,7 @@ public sealed partial class ExecutionRepository
         // is deterministically derived from the same (userId, requestId) pair.
         var requestLockId = ManualShadowRequestService.DeriveExecutionId(subject.UserId, requestId);
         var time = clock ?? TimeProvider.System;
+        var rules = await ReadRulesAsync(cancellationToken);
         try
         {
             await using var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
@@ -100,7 +101,7 @@ public sealed partial class ExecutionRepository
                 // well the caller may not run refuses the request rather than quietly running a subset. Skipping
                 // such wells would be a separate, deliberate change to the paired-grant model.
                 var freshTargets = freshCommands.SelectMany(item => item.Command.Assets.Select(asset => asset.AssetId)).Distinct().Order().ToArray();
-                await configurations.ValidateManualRequestDependenciesAsync(definition, revision, subject, freshTargets, cancellationToken);
+                await configurations.ValidateManualRequestDependenciesAsync(definition, revision, subject, freshTargets, rules, cancellationToken);
                 foreach (var (command, executionId) in freshCommands)
                 {
                     var execution = ExecutionService.CreateConfiguredRequest(command, actor.CorrelationId ?? executionId.ToString("D"), time.GetUtcNow(), executionId);
@@ -115,7 +116,7 @@ public sealed partial class ExecutionRepository
                                 "A configured execution is already pending or running.");
                         continue;
                     }
-                    execution = await StageConfiguredRequestAsync(execution, command, cancellationToken, subject);
+                    execution = await StageConfiguredRequestAsync(execution, command, rules, cancellationToken, subject);
                     touchedTargets.AddRange(assetIds);
                     dbContext.AuditEvents.Add(new AuditEventEntity
                     {

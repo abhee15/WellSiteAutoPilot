@@ -15,6 +15,7 @@ using WellSiteAutoPilot.Persistence.ConfiguredLogic;
 using WellSiteAutoPilot.Persistence.Executions;
 using WellSiteAutoPilot.Persistence.Logic;
 using WellSiteAutoPilot.Persistence.Recommendations;
+using WellSiteAutoPilot.Tests.Shared;
 
 var connectionString = Environment.GetEnvironmentVariable("WSA_DATABASE_CONNECTION_STRING");
 if (string.IsNullOrWhiteSpace(connectionString))
@@ -31,8 +32,8 @@ var clock = new FixedTimeProvider(
     new DateTimeOffset(2026, 10, 8, 6, 0, 0, TimeSpan.Zero));
 
 var assetRepository = new AssetRepository(dbContext);
-var configuredLogicRepository = new ConfiguredLogicRepository(dbContext);
-var executionRepository = new ExecutionRepository(dbContext);
+var configuredLogicRepository = new ConfiguredLogicRepository(dbContext, readRules: FixedReadRuleSource.Shipped);
+var executionRepository = new ExecutionRepository(dbContext, readRules: FixedReadRuleSource.Shipped);
 var moduleRepository = new LogicModuleCatalogRepository(dbContext);
 var recommendationRepository = new RecommendationRepository(dbContext);
 

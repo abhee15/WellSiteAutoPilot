@@ -28,6 +28,7 @@ using WellSiteAutoPilot.Persistence.Executions;
 using WellSiteAutoPilot.Persistence.Logic;
 using WellSiteAutoPilot.Persistence.Security;
 using WellSiteAutoPilot.Worker.DotNet.Execution;
+using WellSiteAutoPilot.Tests.Shared;
 
 namespace WellSiteAutoPilot.ExecutionDispatchTests;
 
@@ -77,8 +78,9 @@ internal static class HostedModuleExecutionChecks
                     """)
             };
         var packageBytes = declarative
-            ? (await DeclarativeThresholdPackageBuilder.BuildAsync(manifest,
-                new("threshold", 70, "LOW_FILLAGE", "Low pump fillage", "Review pump fillage."))).Bytes.ToArray()
+            ? PackDeclarative(manifest, """
+                {"parameter":"threshold","default":70,"outcomeCode":"LOW_FILLAGE","title":"Low pump fillage","detail":"Review pump fillage."}
+                """)
             : Pack(manifest);
         using var bytes = new MemoryStream(packageBytes);
         var module = await new LogicModulePackageService(new LogicModuleCatalogRepository(db), TimeProvider.System)
@@ -119,9 +121,9 @@ internal static class HostedModuleExecutionChecks
             NullLogger<ModulePackagePublisher>.Instance).DispatchAsync(module.Id);
 
         var execution = savedConnection
-            ? await new ExecutionRepository(db).AddManualConfiguredRequestedAsync(
+            ? await new ExecutionRepository(db, readRules: FixedReadRuleSource.Shipped).AddManualConfiguredRequestedAsync(
                 ExecutionService.CreateConfiguredRequest(command, moduleId, now, Guid.NewGuid()), command, actor)
-            : await new ExecutionService(new ExecutionRepository(db), TimeProvider.System).RequestConfiguredShadowAsync(command, moduleId);
+            : await new ExecutionService(new ExecutionRepository(db, readRules: FixedReadRuleSource.Shipped), TimeProvider.System).RequestConfiguredShadowAsync(command, moduleId);
         var hosted = JsonSerializer.Deserialize<ExecutionRequestedV3>(execution.RequestPayloadJson!, Options)!;
         Assert(execution.RequestContractVersion == 3 && hosted.Package.Sha256 == module.PackageSha256 &&
             hosted.Package.ReviewedManifestJson == module.ManifestJson && hosted.Execution.ExecutionId == execution.Id,
@@ -140,7 +142,7 @@ internal static class HostedModuleExecutionChecks
         var fixture = new ForeSiteHttpFixture(foreSitePayload, now);
         using var measurements = new ForeSiteConnectionMeasurements(fixture, TimeProvider.System);
         var services = new ServiceCollection().AddScoped(_ => new WellSiteAutoPilotDbContext(options))
-            .AddScoped<IExecutionReadRepository>(provider => new ExecutionRepository(provider.GetRequiredService<WellSiteAutoPilotDbContext>()))
+            .AddScoped<IExecutionReadRepository>(provider => new ExecutionRepository(provider.GetRequiredService<WellSiteAutoPilotDbContext>(), readRules: FixedReadRuleSource.Shipped))
             .AddSingleton<IExecutionMeasurementGateway>(new RecordedMeasurements(connectionId, now, foreSitePayload is null ? null : measurements, structured, structuredQuality));
         await using var readProvider = services.BuildServiceProvider();
         using var reads = new ExecutionMeasurementReadConsumer(readProvider.GetRequiredService<IServiceScopeFactory>(), connection,
@@ -163,7 +165,7 @@ internal static class HostedModuleExecutionChecks
             for (var batch = 0; batch < 10 && !await db.OutboxMessages.AsNoTracking().AnyAsync(item =>
                 item.Type == Subjects.ExecutionRequestedV3 && item.Payload.Contains(execution.Id.ToString()) && item.ProcessedAtUtc != null); batch++)
                 await publisher.DispatchBatchAsync(deadline.Token);
-            var repository = new ExecutionRepository(db);
+            var repository = new ExecutionRepository(db, readRules: FixedReadRuleSource.Shipped);
             await foreach (var message in results.ConsumeAsync<string>(cancellationToken: deadline.Token))
             {
                 await message.AckAsync(cancellationToken: deadline.Token);
@@ -287,7 +289,7 @@ internal static class HostedModuleExecutionChecks
         async Task RefuseDispatchAsync(string code)
         {
             await using var attempt = new WellSiteAutoPilotDbContext(options);
-            try { await new ExecutionService(new ExecutionRepository(attempt), TimeProvider.System).RequestConfiguredShadowAsync(
+            try { await new ExecutionService(new ExecutionRepository(attempt, readRules: FixedReadRuleSource.Shipped), TimeProvider.System).RequestConfiguredShadowAsync(
                 command with { ConfiguredLogicId = Guid.NewGuid(), ScheduledForUtc = now.AddMinutes(1) }, moduleId); }
             catch (WellSiteAutoPilotException error) when (error.Code == code) { return; }
             throw new InvalidOperationException("Unapproved/retired package accepted a new execution.");
@@ -312,6 +314,17 @@ internal static class HostedModuleExecutionChecks
             using var image = File.OpenRead(Assembly.GetExecutingAssembly().Location);
             using var output = archive.CreateEntry("payload/probe.dll").Open();
             image.CopyTo(output);
+        }
+        return bytes.ToArray();
+    }
+    // An uploaded threshold package: a manifest and its reviewed definition, with no code payload.
+    private static byte[] PackDeclarative(LogicModuleManifest manifest, string definition)
+    {
+        using var bytes = new MemoryStream();
+        using (var archive = new ZipArchive(bytes, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            using (var writer = new StreamWriter(archive.CreateEntry("manifest.json").Open())) writer.Write(JsonSerializer.Serialize(manifest, Options));
+            using (var writer = new StreamWriter(archive.CreateEntry(DeclarativeThresholdModule.PayloadPath).Open())) writer.Write(definition);
         }
         return bytes.ToArray();
     }

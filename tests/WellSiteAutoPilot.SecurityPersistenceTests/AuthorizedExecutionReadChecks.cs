@@ -1,9 +1,11 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using WellSiteAutoPilot.Application.Connections;
 using WellSiteAutoPilot.Application.Executions;
 using WellSiteAutoPilot.Application.Security;
 using WellSiteAutoPilot.Domain.Executions;
 using WellSiteAutoPilot.Failures;
+using WellSiteAutoPilot.Integration.Contracts.Providers;
 using WellSiteAutoPilot.Messaging.Contracts.Execution;
 using WellSiteAutoPilot.Persistence;
 using WellSiteAutoPilot.Persistence.Assets;
@@ -12,6 +14,7 @@ using WellSiteAutoPilot.Persistence.Connections;
 using WellSiteAutoPilot.Persistence.Logic;
 using WellSiteAutoPilot.Persistence.Executions;
 using WellSiteAutoPilot.Persistence.Security;
+using WellSiteAutoPilot.Tests.Shared;
 
 internal static class AuthorizedExecutionReadChecks
 {
@@ -71,7 +74,7 @@ internal static class AuthorizedExecutionReadChecks
         {
             await using var unpublishedDb = new WellSiteAutoPilotDbContext(options);
             var command = commands[0];
-            await new ExecutionRepository(unpublishedDb, time).AddManualConfiguredRequestedAsync(
+            await new ExecutionRepository(unpublishedDb, time, readRules: FixedReadRuleSource.Shipped).AddManualConfiguredRequestedAsync(
                 ExecutionService.CreateConfiguredRequest(command, module, now, Guid.NewGuid()), command, actor);
         }, "MODULE_PACKAGE_NOT_PUBLISHED");
         // Synthetic publication for this authorization fixture; transport and publication are exercised by the package E2E suite.
@@ -83,7 +86,7 @@ internal static class AuthorizedExecutionReadChecks
         {
             await using var db = new WellSiteAutoPilotDbContext(options);
             var execution = ExecutionService.CreateConfiguredRequest(command, module, now, Guid.NewGuid());
-            executions.Add(await new ExecutionRepository(db, time).AddManualConfiguredRequestedAsync(execution, command, actor));
+            executions.Add(await new ExecutionRepository(db, time, readRules: FixedReadRuleSource.Shipped).AddManualConfiguredRequestedAsync(execution, command, actor));
         }
         var plans = executions.Select(e => JsonSerializer.Deserialize<ExecutionRequestedV3>(e.RequestPayloadJson!, JsonOptions)!
             .Execution.Inputs.Single().Source!).ToArray();
@@ -131,7 +134,7 @@ internal static class AuthorizedExecutionReadChecks
             await DeniedAsync(async () =>
             {
                 await using var db = new WellSiteAutoPilotDbContext(options);
-                await new ExecutionRepository(db, time).AddManualConfiguredRequestedAsync(
+                await new ExecutionRepository(db, time, readRules: FixedReadRuleSource.Shipped).AddManualConfiguredRequestedAsync(
                     ExecutionService.CreateConfiguredRequest(command, module, now, Guid.NewGuid()), command, actor);
             });
         }
@@ -139,10 +142,11 @@ internal static class AuthorizedExecutionReadChecks
         await DeniedAsync(async () =>
         {
             await using var db = new WellSiteAutoPilotDbContext(options);
-            await new ExecutionRepository(db, time).AddManualConfiguredRequestedAsync(
+            await new ExecutionRepository(db, time, readRules: FixedReadRuleSource.Shipped).AddManualConfiguredRequestedAsync(
                 ExecutionService.CreateConfiguredRequest(commands[0], module, now, Guid.NewGuid()), commands[0], actor);
         }, "MODULE_RUNTIME_NOT_SUPPORTED");
         await setup.LogicModules.Where(m => m.ModuleId == module).ExecuteUpdateAsync(s => s.SetProperty(m => m.Runtime, "DotNet"));
+        if (!structured) await DescribedAdapterChecksAsync(options, setup, time, cases[0].Connection, cases[0].Asset, commands[0], module, now, actor);
         await setup.OutboxMessages.Where(m => m.Payload.Contains(module)).ExecuteDeleteAsync();
         await setup.Executions.Where(e => e.ModuleId == module).ExecuteDeleteAsync();
         // Later legacy-migration checks inspect every active user; this isolated
@@ -155,9 +159,55 @@ internal static class AuthorizedExecutionReadChecks
         async Task<AuthorizedExecutionRead> ReadAsync(int index, Guid? plan = null)
         {
             await using var db = new WellSiteAutoPilotDbContext(options);
-            return await new ExecutionRepository(db, time).ResolveReadAsync(executions[index].Id, plan ?? plans[index].ReadPlanId);
+            return await new ExecutionRepository(db, time, readRules: FixedReadRuleSource.Shipped).ResolveReadAsync(executions[index].Id, plan ?? plans[index].ReadPlanId);
         }
     }
+    /// <summary>
+    /// An adapter no code names pins like any other once the Gateway describes it, and the rule is picked by the asset's
+    /// resource kind. Without its description the same read is refused, and rules that could not be read fail the dispatch
+    /// with the Gateway's own reason instead of letting it through unpinned.
+    /// </summary>
+    private static async Task DescribedAdapterChecksAsync(DbContextOptions<WellSiteAutoPilotDbContext> options,
+        WellSiteAutoPilotDbContext setup, Clock time, Guid connection, Guid asset, ConfiguredShadowExecutionCommand command,
+        string module, DateTimeOffset now, SecurityActorContext actor)
+    {
+        const string Kind = "fakeflow.meter";
+        var described = AdapterReadRuleSet.From([new AdapterDescriptor("fakeflow", "FakeFlow", "A test-only adapter.", 1, [],
+            [new ProviderCapability(ProviderCapabilityKind.CurrentData, "Current values")],
+            Operations: [EngineeringOperationSchemas.Current("current.flow-rate", "FlowRate", "Test read.", "FlowRate", Kind, null,
+                "UTC", "Source quality", 6)])]);
+        await setup.Connections.Where(c => c.Id == connection).ExecuteUpdateAsync(s => s.SetProperty(c => c.AdapterKey, "fakeflow"));
+        await setup.SourceBindings.Where(b => b.AssetId == asset).ExecuteUpdateAsync(s => s.SetProperty(b => b.ResourceKind, Kind));
+        var flow = command with { Inputs = [command.Inputs.Single() with { ProviderId = "fakeflow", Quantity = "FlowRate" }] };
+
+        ExecutionRecord pinned;
+        await using (var db = new WellSiteAutoPilotDbContext(options))
+            pinned = await new ExecutionRepository(db, time, readRules: new FixedReadRuleSource(described)).AddManualConfiguredRequestedAsync(
+                ExecutionService.CreateConfiguredRequest(flow, module, now, Guid.NewGuid()), flow, actor);
+        var source = JsonSerializer.Deserialize<ExecutionRequestedV3>(pinned.RequestPayloadJson!, JsonOptions)!.Execution.Inputs.Single().Source;
+        if (source is null || source.ConnectionId != connection || source.ResourceKind != Kind)
+            throw new InvalidOperationException("A read from an adapter the Gateway describes was not pinned to its asset's source.");
+        await setup.Executions.Where(e => e.Id == pinned.Id).ExecuteUpdateAsync(s => s.SetProperty(e => e.Status, "Completed"));
+
+        await DeniedAsync(() => RequestAsync(FixedReadRuleSource.Shipped), "EXECUTION_READ_PROVIDER_UNSUPPORTED");
+        await DeniedAsync(() => RequestAsync(new FixedReadRuleSource(AdapterReadRuleSet.Unavailable(() =>
+            new WellSiteAutoPilotException("GATEWAY_DOWN", FailureKind.DependencyUnavailable, "The gateway is down.", true)))), "GATEWAY_DOWN");
+        // The asset's other quantity is not one the meter serves.
+        flow = flow with { Inputs = [flow.Inputs.Single() with { Quantity = "TankLevel" }] };
+        await DeniedAsync(() => RequestAsync(new FixedReadRuleSource(described)), "EXECUTION_READ_QUANTITY_UNSUPPORTED");
+
+        await setup.Connections.Where(c => c.Id == connection).ExecuteUpdateAsync(s => s.SetProperty(c => c.AdapterKey, "foresite"));
+        await setup.SourceBindings.Where(b => b.AssetId == asset).ExecuteUpdateAsync(s => s.SetProperty(b => b.ResourceKind, "foresite.well"));
+        Console.WriteLine("A described adapter no code names pins by its asset's resource kind; undescribed or unreadable rules refuse the read.");
+
+        async Task RequestAsync(IAdapterReadRuleSource rules)
+        {
+            await using var db = new WellSiteAutoPilotDbContext(options);
+            await new ExecutionRepository(db, time, readRules: rules).AddManualConfiguredRequestedAsync(
+                ExecutionService.CreateConfiguredRequest(flow, module, now, Guid.NewGuid()), flow, actor);
+        }
+    }
+
     private static async Task DeniedAsync(Func<Task> action, string? code = null)
     {
         try { await action(); }

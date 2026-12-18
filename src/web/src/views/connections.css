@@ -1,5 +1,5 @@
 /* Connections: a list beside the selected connection's form. */
-.connections-layout { display: grid; grid-template-columns: minmax(var(--layout-panel-min), 2fr) minmax(0, 3fr); gap: var(--space-12); align-items: start; }
+.connections-layout { display: grid; grid-template-columns: minmax(var(--layout-panel-min), 2fr) minmax(0, 3fr); gap: var(--space-12); }
 @media (width <= 56.25em) { .connections-layout { grid-template-columns: 1fr; } }
 .connection-list { list-style: none; margin: 0; padding: 0; }
 .connection-list li + li { border-top: var(--border-width-thin) solid var(--color-border-row); }

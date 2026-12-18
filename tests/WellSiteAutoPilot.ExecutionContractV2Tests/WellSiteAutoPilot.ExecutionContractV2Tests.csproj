@@ -10,5 +10,16 @@
   <ItemGroup>
     <!-- Shared with the web app's tests, so both sides judge names the same way. -->
     <None Include="../fixtures/logic-names.json" Link="logic-names.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../fixtures/rules-expression-names.json" Link="rules-expression-names.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../fixtures/rules-unit-warnings.json" Link="rules-unit-warnings.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The checked-in rules contract and a definition that uses all of it, held to the code that produces and reads them. -->
+    <None Include="../fixtures/rules-definition-complete.json" Link="rules-definition-complete.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../modules/authoring/schemas/*.json" Link="rules-contract/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The offline kit's own manifest, as a code project's manifest. -->
+    <None Include="../../modules/authoring/dotnet/manifest.json" Link="module-project/dotnet.manifest.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/integration/WellSiteAutoPilot.IntegrationGateway/WellSiteAutoPilot.IntegrationGateway.csproj" />
+    <Compile Include="../Shared/ShippedReadRules.cs" Link="Shared/ShippedReadRules.cs" />
   </ItemGroup>
 </Project>

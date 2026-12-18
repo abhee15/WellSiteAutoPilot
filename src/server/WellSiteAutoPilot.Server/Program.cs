@@ -21,6 +21,7 @@ using WellSiteAutoPilot.Application.Connections.Discovery;
 using WellSiteAutoPilot.Application.Connections.Importing;
 using WellSiteAutoPilot.Application.Executions;
 using WellSiteAutoPilot.Application.Logic;
+using WellSiteAutoPilot.Application.Logic.Projects;
 using WellSiteAutoPilot.Application.ConfiguredLogic;
 using WellSiteAutoPilot.Application.System;
 using WellSiteAutoPilot.Application.Scheduling;
@@ -42,6 +43,7 @@ using WellSiteAutoPilot.Messaging.Nats;
 using WellSiteAutoPilot.Persistence;
 using WellSiteAutoPilot.Server;
 using WellSiteAutoPilot.Server.Changes;
+using WellSiteAutoPilot.Server.Logic;
 using WellSiteAutoPilot.Server.Scheduling;
 using WellSiteAutoPilot.Server.Security;
 using WellSiteAutoPilot.Server.Contracts;
@@ -212,7 +214,9 @@ builder.Services.AddScoped<ManualShadowRequestService>();
 builder.Services.AddScoped<LogicModuleCatalogService>();
 builder.Services.AddScoped<LogicModulePackageService>();
 builder.Services.AddScoped<GuidedProviderCatalogue>();
+builder.Services.AddSingleton<AdapterReadRuleCache>().AddScoped<IAdapterReadRuleSource, GatewayAdapterReadRuleSource>();
 builder.Services.AddScoped<GuidedModuleDraftService>();
+builder.Services.AddScoped<ModuleProjectTransferService>();
 builder.Services.AddScoped<GuidedLivePreviewService>();
 builder.Services.AddScoped<IGuidedHistoryGateway>(services =>
     (GatewayAdapterClient)services.GetRequiredService<IGatewayAdapters>());
@@ -1346,12 +1350,6 @@ v1.MapGet("/guided-module-drafts/providers",
     .WithName("ListGuidedModuleProviders").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
     .Produces<GuidedProviderResponse[]>();
 
-v1.MapGet("/guided-module-drafts/authoring-guidance",
-    () => new GuidedAuthoringGuidanceResponse(
-        GuidedAuthoringGuidance.Readings.Select(item => new GuidedReadingGuidanceResponse(item.Quantity, item.WellTypes)).ToArray()))
-    .WithName("GetGuidedModuleAuthoringGuidance").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
-    .Produces<GuidedAuthoringGuidanceResponse>();
-
 v1.MapGet("/guided-module-samples",
     () => GuidedModuleSamples.List().Select(item => new GuidedModuleSampleResponse(item.Info.Id, item.Info.Title, item.Info.Summary,
         item.Info.AdapterKey, item.Info.Category, item.Info.Tags, item.Info.Showcases, item.Info.Limitations)).ToArray())
@@ -1403,6 +1401,8 @@ v1.MapDelete("/guided-module-drafts/{id:guid}",
     .WithName("DeleteGuidedModuleDraft").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
     .Produces(StatusCodes.Status204NoContent);
 
+v1.MapModuleProjectTransfer();
+
 v1.MapGet("/guided-module-submissions",
     async (int? offset, int? limit, GuidedModuleDraftService drafts, RequestAccessContext access,
         CancellationToken cancellationToken) =>
@@ -1416,17 +1416,9 @@ v1.MapGet("/guided-module-drafts/{id:guid}/submissions/{revision:int}",
     async (Guid id, int revision, GuidedModuleDraftService drafts, RequestAccessContext access, CancellationToken cancellationToken) =>
     {
         var reviewed = await drafts.GetSubmissionAsync(id, revision, access.Subject, cancellationToken);
-        var definition = reviewed.Definition;
         return new GuidedModuleReviewResponse(id, revision, reviewed.PackageSha256, reviewed.SubmittedAtUtc,
-            reviewed.ReviewedManifestJson,
-            definition is null ? null : new(definition.Parameter, definition.Default, definition.OutcomeCode, definition.Title, definition.Detail),
-            reviewed.Evidence.Select(item => new GuidedModuleReviewCaseResponse(
-                item.Sample.Input?.Value, item.Result?.OutcomeCode, item.FailureCode,
-                reviewed.IsPressureDifference
-                    ? new(item.Sample.Input?.Value, item.Sample.SecondInput?.Value) : null,
-                item.Result?.EngineeringResults.SingleOrDefault()?.Value)).ToArray(),
-            reviewed.RulesJson, reviewed.RulesEvidenceJson, reviewed.Status.ToString(), reviewed.DecidedAtUtc,
-            reviewed.DecisionBy, reviewed.Reason);
+            reviewed.ReviewedManifestJson, reviewed.RulesJson, reviewed.RulesEvidenceJson, reviewed.Status.ToString(),
+            reviewed.DecidedAtUtc, reviewed.DecisionBy, reviewed.Reason);
     })
     .WithName("GetGuidedModuleSubmission").RequireAuthorization(WellSitePolicies.GuidedDraftReview)
     .Produces<GuidedModuleReviewResponse>();
@@ -1473,21 +1465,7 @@ v1.MapPost("/guided-module-drafts/{id:guid}/rules-submit",
     async (Guid id, SubmitGuidedRulesRequest request, GuidedModuleDraftService drafts, RequestAccessContext access,
         HttpContext context, CancellationToken cancellationToken) =>
     {
-        if (request.Cases is null || request.Cases.Count > 50 || request.Cases.Any(item => item is null || item.Values is null))
-            throw new WellSiteAutoPilotException("GUIDED_RULES_CASES_INVALID", FailureKind.Validation,
-                "Provide between one and fifty scenarios.");
-        var cases = request.Cases.Select(item =>
-        {
-            if (item.Values.Select(value => value.Name).Distinct(StringComparer.Ordinal).Count() != item.Values.Count ||
-                item.Settings?.Select(value => value.Name).Distinct(StringComparer.Ordinal).Count() != item.Settings?.Count)
-                throw new WellSiteAutoPilotException("GUIDED_RULES_CASES_INVALID", FailureKind.Validation,
-                    "Give each value once in a scenario.");
-            return new WellSiteAutoPilot.Application.Logic.Rules.RulesCase(item.Name ?? string.Empty,
-                item.Values.ToDictionary(value => value.Name, value => value.Value, StringComparer.Ordinal),
-                (item.Settings ?? []).ToDictionary(value => value.Name, value => value.Value, StringComparer.Ordinal),
-                item.ExpectedOutcome, TextMap(item.TextValues), TextMap(item.TextSettings), item.PreviousState, item.ExpectedGroupStatus,
-                item.ExpectedGroup, item.ExpectedState);
-        }).ToArray();
+        var cases = ToRulesCases(request.Cases);
         var receipt = await drafts.SubmitRulesAsync(id, request.ExpectedRevision, cases,
             access.Subject, access.CreateActor(context), cancellationToken);
         return new GuidedModuleSubmissionResponse(receipt.DraftId, receipt.Revision, receipt.PackageSha256, receipt.SubmittedAtUtc);
@@ -1495,24 +1473,24 @@ v1.MapPost("/guided-module-drafts/{id:guid}/rules-submit",
     .WithName("SubmitGuidedModuleRules").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
     .Produces<GuidedModuleSubmissionResponse>();
 
-v1.MapPost("/guided-module-drafts/{id:guid}/submit",
-    async (Guid id, SubmitGuidedModuleDraftRequest request, GuidedModuleDraftService drafts, RequestAccessContext access,
-        HttpContext context, CancellationToken cancellationToken) =>
+v1.MapPost("/guided-module-drafts/{id:guid}/rules-cases-check",
+    async (Guid id, CheckGuidedRulesCasesRequest request, GuidedModuleDraftService drafts, RequestAccessContext access,
+        CancellationToken cancellationToken) =>
     {
-        var receipt = await drafts.SubmitAsync(id, request.ExpectedRevision, request.Readings,
-            access.Subject, access.CreateActor(context),
-            request.PressureReadings?.Select(reading => reading is null ? null : new GuidedPressureReading(reading.CasingPsi, reading.TubingPsi)).ToArray(),
-            cancellationToken);
-        return new GuidedModuleSubmissionResponse(receipt.DraftId, receipt.Revision, receipt.PackageSha256, receipt.SubmittedAtUtc);
+        var checks = await drafts.CheckRulesCasesAsync(id, request.ExpectedRevision, ToRulesCases(request.Cases),
+            access.Subject, await ReadUnsavedDefinitionAsync(request.Unsaved, cancellationToken), cancellationToken);
+        return new GuidedRulesCasesCheckResponse(request.ExpectedRevision, checks.Select(check =>
+            new GuidedRulesCaseCheckResponse(check.Case.Name.Trim(), check.Passed, check.FailureCode, check.Failure,
+                check.Run is null ? null : ToRulesPreview(request.ExpectedRevision, check.Run))).ToArray());
     })
-    .WithName("SubmitGuidedModuleDraft").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
-    .Produces<GuidedModuleSubmissionResponse>();
+    .WithName("CheckGuidedModuleRulesCases").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
+    .Produces<GuidedRulesCasesCheckResponse>();
 
 v1.MapPost("/guided-module-drafts/{id:guid}/rules-preview",
     async (Guid id, PreviewGuidedRulesRequest request, GuidedModuleDraftService drafts, RequestAccessContext access,
         CancellationToken cancellationToken) =>
     {
-        if (request.Values is null || request.Values.Count > 64 || request.Settings?.Count > 64 ||
+        if (request.Values is null || request.Values.Count > 64 || request.Settings?.Count > 64 || request.PreviousState?.Count > 64 ||
             request.Values.Select(item => item.Name).Distinct(StringComparer.Ordinal).Count() != request.Values.Count ||
             request.Settings?.Select(item => item.Name).Distinct(StringComparer.Ordinal).Count() != request.Settings?.Count)
             throw new WellSiteAutoPilotException("GUIDED_RULES_VALUES_INVALID", FailureKind.Validation,
@@ -1520,7 +1498,8 @@ v1.MapPost("/guided-module-drafts/{id:guid}/rules-preview",
         var result = await drafts.PreviewRulesAsync(id, request.ExpectedRevision,
             request.Values.ToDictionary(item => item.Name, item => item.Value, StringComparer.Ordinal),
             (request.Settings ?? []).ToDictionary(item => item.Name, item => item.Value, StringComparer.Ordinal),
-            access.Subject, TextMap(request.TextValues), TextMap(request.TextSettings), cancellationToken: cancellationToken);
+            access.Subject, TextMap(request.TextValues), TextMap(request.TextSettings), previousState: request.PreviousState,
+            unsaved: await ReadUnsavedDefinitionAsync(request.Unsaved, cancellationToken), cancellationToken: cancellationToken);
         return ToRulesPreview(request.ExpectedRevision, result);
     })
     .WithName("PreviewGuidedModuleRules").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
@@ -1630,36 +1609,6 @@ v1.MapPost("/guided-module-drafts/{id:guid}/asset-compatibility",
     })
     .WithName("CheckGuidedModuleAssetCompatibility").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
     .Produces<GuidedAssetCompatibilityResponse>();
-
-v1.MapPost("/guided-module-drafts/{id:guid}/live-preview",
-    async (Guid id, GuidedLivePreviewRequest request, GuidedLivePreviewService preview, RequestAccessContext access,
-        HttpContext context, CancellationToken cancellationToken) =>
-    {
-        var result = await preview.PreviewAsync(id, request.ExpectedRevision, request.AssetId,
-            access.CreateActor(context).CorrelationId, access.Subject, cancellationToken);
-        var evidence = result.Evidence;
-        return new GuidedLivePreviewResponse(request.ExpectedRevision, evidence.PackageSha256,
-            evidence.Result?.OutcomeCode, evidence.FailureCode, evidence.Result?.EngineeringResults.SingleOrDefault()?.Value,
-            result.Readings.Select(item => new GuidedLiveReadingResponse(item.InputId, item.Quantity, item.Value,
-                item.Unit, item.TimestampUtc, item.Quality, item.TimestampKind, ToLiveHistory(item.History))).ToArray());
-    })
-    .WithName("PreviewGuidedModuleWithLiveInputs").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
-    .Produces<GuidedLivePreviewResponse>();
-
-v1.MapPost("/guided-module-drafts/{id:guid}/preview",
-    async (Guid id, PreviewGuidedModuleDraftRequest request, GuidedModuleDraftService drafts, RequestAccessContext access,
-        CancellationToken cancellationToken) =>
-    {
-        var evidence = await drafts.PreviewAsync(id, request.ExpectedRevision, request.Value, request.ParametersJson,
-            access.Subject, request.Pressure is { } pressure ? new GuidedPressureReading(pressure.CasingPsi, pressure.TubingPsi) : null,
-            cancellationToken);
-        var recommendation = evidence.Result?.Recommendations.SingleOrDefault();
-        return new GuidedModulePreviewResponse(request.ExpectedRevision, evidence.PackageSha256,
-            evidence.Result?.OutcomeCode, evidence.FailureCode, recommendation?.Title, recommendation?.Detail, evidence.Result?.EngineeringResults.SingleOrDefault()?.Value,
-            GuidedSampleCases.Observed(evidence));
-    })
-    .WithName("PreviewGuidedModuleDraft").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
-    .Produces<GuidedModulePreviewResponse>();
 
 v1.MapPost(
     "/logic-modules",
@@ -2318,34 +2267,34 @@ app.MapChangeSignal();
 
 app.Run();
 
-static async Task<GuidedModuleDraftContent> ReadGuidedDraftAsync(SaveGuidedModuleDraftRequest request, CancellationToken cancellationToken)
+static Task<GuidedModuleDraftContent> ReadGuidedDraftAsync(SaveGuidedModuleDraftRequest request, CancellationToken cancellationToken) =>
+    ReadGuidedContentAsync(request.ManifestJson, request.SourceHints, request.RulesJson, request.ScenariosJson, cancellationToken);
+
+/// <summary>Reads unsaved changes a try runs exactly as Save reads them; the scenarios are not part of them.</summary>
+static async Task<GuidedModuleDraftContent?> ReadUnsavedDefinitionAsync(GuidedUnsavedDefinitionRequest? unsaved,
+    CancellationToken cancellationToken) =>
+    unsaved is null ? null
+        : await ReadGuidedContentAsync(unsaved.ManifestJson, unsaved.SourceHints, unsaved.RulesJson, null, cancellationToken);
+
+static async Task<GuidedModuleDraftContent> ReadGuidedContentAsync(string? manifestJson,
+    IReadOnlyList<GuidedSourceHintRequest>? sourceHints, string? rulesJson, string? scenariosJson,
+    CancellationToken cancellationToken)
 {
-    if (string.IsNullOrWhiteSpace(request.ManifestJson) || request.ManifestJson.Length > 65_536)
+    if (string.IsNullOrWhiteSpace(manifestJson) || manifestJson.Length > 65_536)
         throw new WellSiteAutoPilotException("GUIDED_DRAFT_MANIFEST_INVALID", FailureKind.Validation, "Provide a bounded module manifest.");
-    using var source = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(request.ManifestJson));
+    using var source = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(manifestJson));
     WellSiteAutoPilot.Domain.Logic.LogicModuleManifest manifest;
     try
     {
-        manifest = request.Definition is null
-            ? await LogicModuleManifestReader.ReadDraftAsync(source, cancellationToken)
-            : await LogicModuleManifestReader.ReadAsync(source, cancellationToken);
+        manifest = await LogicModuleManifestReader.ReadDraftAsync(source, cancellationToken);
     }
     catch (System.Text.Json.JsonException error)
     {
         throw new WellSiteAutoPilotException("GUIDED_DRAFT_MANIFEST_INVALID", FailureKind.Validation, "The module manifest is malformed.", innerException: error);
     }
-    if (request.Definition is not { } definition)
-        // Contract-only: the server owns the placeholder entry point so no client can claim runnable code.
-        return new(manifest with { EntryPoint = GuidedContractDraft.UnsetEntryPoint }, SourceHints: ToSourceHints(request.SourceHints),
-            RulesJson: request.RulesJson, ScenariosJson: request.ScenariosJson);
-    return new(manifest with
-    {
-        EntryPoint = manifest.EntryPoint == DeclarativeThresholdModule.DifferenceEntryPoint
-            ? DeclarativeThresholdModule.DifferenceEntryPoint : DeclarativeThresholdModule.EntryPoint
-    },
-        new(definition.Parameter, definition.Default, definition.OutcomeCode, definition.Title, definition.Detail),
-        request.SampleCases?.Select(item => new GuidedSampleCase(item.Name, item.Value, item.CasingPsi, item.TubingPsi, item.ExpectedOutcome)).ToArray(),
-        ToSourceHints(request.SourceHints));
+    // The server owns the placeholder entry point so no client can claim runnable code; rules packages set their own.
+    return new(manifest with { EntryPoint = GuidedContractDraft.UnsetEntryPoint }, ToSourceHints(sourceHints),
+        rulesJson, scenariosJson);
 }
 
 static GuidedLiveHistoryResponse? ToLiveHistory(WellSiteAutoPilot.Integration.Contracts.Providers.HistoryProvenance? history) =>
@@ -2363,36 +2312,68 @@ static IReadOnlyDictionary<string, string>? TextMap(IReadOnlyList<GuidedRuleText
 
 static GuidedRulesPreviewResponse ToRulesPreview(int revision, WellSiteAutoPilot.Application.Logic.Rules.RulesRunResult result) =>
     new(revision, result.OutcomeCode, result.RuleId, result.Title,
-        result.Proposal is { } proposal
-            ? new GuidedRulesProposalResponse(proposal.Setpoint, proposal.RequestedValue, proposal.SuggestedValue,
-                proposal.Unit, proposal.Limited, proposal.Reason, proposal.ReasonCode)
-            : null,
+        ToRulesProposal(result.Proposal),
         result.Calculations.Select(item => new GuidedRuleValue(item.Key, item.Value)).ToArray(),
         result.Trace.Select(step => new GuidedRulesTraceResponse(step.Kind, step.Id, step.Detail)).ToArray(),
-        result.Reason, result.ReasonCode);
+        result.Reason, result.ReasonCode, result.State,
+        (result.AlarmIntents ?? []).Count == 0 ? null
+            : result.AlarmIntents!.Select(alarm => new GuidedRulesAlarmResponse(alarm.Id, alarm.Action)).ToArray(),
+        result.Decisions?.Select(decision => new GuidedRulesDecisionResponse(decision.DecisionId, decision.OutcomeCode,
+            decision.RuleId, decision.Title, ToRulesProposal(decision.Proposal), decision.Reason, decision.ReasonCode,
+            decision.Group?.Status)).ToArray(),
+        result.Conditions is { Count: > 0 } conditions
+            ? conditions.Select(item => new GuidedRuleCondition(item.Key, item.Value)).ToArray() : null);
+
+static GuidedRulesProposalResponse? ToRulesProposal(WellSiteAutoPilot.Application.Logic.Rules.RulesProposal? proposal) =>
+    proposal is null ? null : new(proposal.Setpoint, proposal.RequestedValue, proposal.SuggestedValue,
+        proposal.Unit, proposal.Limited, proposal.Reason, proposal.ReasonCode);
+
+/// <summary>The scenarios of a submit or a check, as the rules engine reads them; each value given once.</summary>
+static WellSiteAutoPilot.Application.Logic.Rules.RulesCase[] ToRulesCases(IReadOnlyList<GuidedRulesCaseRequest>? requested)
+{
+    if (requested is null || requested.Count > WellSiteAutoPilot.Application.Logic.Rules.GuidedRulesCases.Maximum ||
+        requested.Any(item => item is null || item.Values is null))
+        throw new WellSiteAutoPilotException("GUIDED_RULES_CASES_INVALID", FailureKind.Validation,
+            "Provide between one and fifty scenarios.");
+    return requested.Select(item =>
+    {
+        if (item.Values.Select(value => value.Name).Distinct(StringComparer.Ordinal).Count() != item.Values.Count ||
+            item.Settings?.Select(value => value.Name).Distinct(StringComparer.Ordinal).Count() != item.Settings?.Count)
+            throw new WellSiteAutoPilotException("GUIDED_RULES_CASES_INVALID", FailureKind.Validation,
+                "Give each value once in a scenario.");
+        if (item.ExpectedCalculations?.Count > 64 || item.ExpectedConditions?.Count > 64 || item.ExpectedAlarms?.Count > 64 ||
+            item.ExpectedDecisions?.Count > WellSiteAutoPilot.Application.Logic.Rules.RulesDefinition.MaximumDecisions)
+            throw new WellSiteAutoPilotException("GUIDED_RULES_CASES_INVALID", FailureKind.Validation,
+                "A scenario can check up to 64 calculated values, 64 yes or no calculations, 64 alarms and 8 decisions.");
+        return new WellSiteAutoPilot.Application.Logic.Rules.RulesCase(item.Name ?? string.Empty,
+            item.Values.ToDictionary(value => value.Name, value => value.Value, StringComparer.Ordinal),
+            (item.Settings ?? []).ToDictionary(value => value.Name, value => value.Value, StringComparer.Ordinal),
+            item.ExpectedOutcome, TextMap(item.TextValues), TextMap(item.TextSettings), item.PreviousState, item.ExpectedGroupStatus,
+            item.ExpectedGroup, item.ExpectedState, item.ExpectedCalculations, item.ExpectedReasonCode, item.ExpectedAlarms,
+            item.ExpectedDecisions?.ToDictionary(pair => pair.Key, pair => pair.Value is null ? null!
+                : new WellSiteAutoPilot.Application.Logic.Rules.RulesDecisionExpectation(pair.Value.Outcome, pair.Value.ReasonCode,
+                    pair.Value.GroupStatus), StringComparer.Ordinal),
+            item.ExpectedConditions);
+    }).ToArray();
+}
 
 static GuidedRulesDiagnosticsResponse ToRulesDiagnostics(WellSiteAutoPilot.Application.Logic.Rules.RulesDiagnosticsResult result) =>
     new(result.Diagnostics.Select(item => new GuidedRulesDiagnosticResponse(item.Code, item.Severity, item.Message, item.Path, item.Start, item.End)).ToArray(),
         new(result.Catalogue.Inputs.Select(item => new GuidedRulesInputResponse(item.Name, item.Unit, item.Kind, item.Required, item.Values)).ToArray(),
             result.Catalogue.Parameters.Select(item => new GuidedRulesParameterSymbolResponse(item.Id, item.Unit, item.Default, item.Minimum, item.Maximum,
                 item.EffectiveKind, item.Values, item.DefaultValue, item.Optional ? true : null)).ToArray(),
-            result.Catalogue.Calculations.Select(item => new GuidedRulesCalculationSymbolResponse(item.Id, item.Unit, item.Expression)).ToArray(),
+            result.Catalogue.Calculations.Select(item => new GuidedRulesCalculationSymbolResponse(item.Id, item.Unit, item.Expression, item.EffectiveKind)).ToArray(),
             result.Catalogue.Functions.Select(item => new GuidedRulesFunctionResponse(item.Name, item.Signature, item.Summary, item.MinimumArguments, item.MaximumArguments)).ToArray(),
             result.Catalogue.Operators.Select(item => new GuidedRulesOperatorResponse(item.Symbol, item.Summary)).ToArray()));
 
 static GuidedSourceHint[]? ToSourceHints(IReadOnlyList<GuidedSourceHintRequest>? hints) =>
     hints?.Select(item => new GuidedSourceHint(item.InputId, item.ExternalSource)).ToArray();
 
-static GuidedModuleDraftResponse ToGuidedDraft(GuidedModuleDraft draft)
-{
-    var definition = draft.Content.Definition;
-    return new(draft.Id, draft.Revision, GuidedDraftManifestJson.Serialize(draft.Content.Manifest),
-        definition is null ? null : new(definition.Parameter, definition.Default, definition.OutcomeCode, definition.Title, definition.Detail),
-        draft.Content.SampleCases?.Select(item => new GuidedSampleCaseRequest(item.Name, item.Value, item.CasingPsi, item.TubingPsi, item.ExpectedOutcome)).ToArray(),
+static GuidedModuleDraftResponse ToGuidedDraft(GuidedModuleDraft draft) =>
+    new(draft.Id, draft.Revision, GuidedDraftManifestJson.Serialize(draft.Content.Manifest),
         draft.Content.SourceHints?.Select(item => new GuidedSourceHintRequest(item.InputId, item.ExternalSource)).ToArray(),
         draft.Content.RulesJson, draft.Content.ScenariosJson, draft.UpdatedAtUtc, draft.LatestReview is not null,
         draft.LatestReview is null ? null : ToGuidedReviewSummary(draft.LatestReview));
-        }
 static GuidedModuleReviewSummaryResponse ToGuidedReviewSummary(GuidedModuleReviewSummary review) =>
     new(review.Revision, review.Status.ToString(), review.SubmittedAtUtc, review.DecidedAtUtc, review.DecisionBy, review.Reason);
 static AssetTypeResponse ToAssetTypeResponse(WellSiteAutoPilot.Domain.Assets.AssetTypeDefinition assetType) => new(

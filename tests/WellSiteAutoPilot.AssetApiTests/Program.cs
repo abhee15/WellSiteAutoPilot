@@ -24,6 +24,11 @@ if (args.Length == 1 && args[0] == "--configured-e2e")
     await ConfiguredShadowE2e.RunAsync();
     return 0;
 }
+if (args.Length == 1 && args[0] == "--test-adapter-e2e")
+{
+    await TestBenchE2e.RunAsync();
+    return 0;
+}
 if (args.Length == 1 && args[0] == "--v1-fixture")
 {
     await LegacyShadowFixture.RunAsync();

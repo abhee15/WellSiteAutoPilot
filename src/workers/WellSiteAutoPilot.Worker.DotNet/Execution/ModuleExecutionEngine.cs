@@ -136,12 +136,13 @@ public sealed class ModuleExecutionEngine(
                         binding.MaximumAgeSeconds != declared.Requirement.MaximumAgeSeconds ||
                         binding.AllowUncertainQuality != declared.Requirement.AllowUncertainQuality)
                         throw InputFailure("EXECUTION_INPUT_CONTRACT_MISMATCH");
-                    // A scalar current reading is the registry's own engineering.current capability and the adapter's read
-                    // rule decides which quantities it serves. Cards stay a separate, exact-match production capability.
+                    // The Server pinned a source only for a read the adapter's own rule serves (a scalar, or a structured read with
+                    // its exact schema); the reading is then checked against the module's declared schema below.
                     var scalar = ScalarStructuredInput.IsScalar(binding);
                     var supported = scalar ? ScalarStructuredInput.IsServed(binding)
-                        : binding.Source is not null && binding.ProviderId == "foresite" && binding.Quantity == "SurfaceCards" &&
-                          binding.RequiredCapability == "structured.current" && binding.SchemaId == "foresite.surface-cards/v1";
+                        : binding.Source is not null &&
+                          binding.RequiredCapability == WellSiteAutoPilot.Integration.Contracts.Providers.AdapterReadRules.StructuredCurrentCapability &&
+                          binding.SchemaId is { Length: > 0 };
                     if (!supported) throw InputFailure("EXECUTION_INPUT_CAPABILITY_UNSUPPORTED");
                     measurement = await inputReader.GetCurrentAsync(request.ExecutionId, binding, cancellationToken);
                     if (!WellSiteAutoPilot.Integration.Contracts.Providers.MeasurementPayloadLimits.IsValid(measurement))
@@ -230,7 +231,7 @@ public sealed class ModuleExecutionEngine(
                         ? new InputHistoryObservation(binding.RequirementId, binding.AssetId, window) : null);
                 }
                 catch (WellSiteAutoPilotException error) when (optional.Contains(binding.RequirementId) &&
-                    WellSiteAutoPilot.Application.Logic.OptionalInputs.MissingValueCodes.Contains(error.Code))
+                    error.Kind == FailureKind.NotFound)
                 {
                     diagnostics.Record(binding, measurement, error.Code);
                     return (Input: null, History: null);
@@ -371,7 +372,9 @@ internal sealed record ObservedExecutionOutputV1(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     IReadOnlyCollection<AlarmIntentDraft>? AlarmIntents = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyCollection<ActionGroupDraft>? ActionGroups = null);
+    IReadOnlyCollection<ActionGroupDraft>? ActionGroups = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyCollection<DecisionOutcomeDraft>? Decisions = null);
 
 public sealed record ObservedExecutionResult(LogicModuleExecutionResult Result,
     IReadOnlyCollection<LogicInputValue> InputObservations)
@@ -389,7 +392,8 @@ public sealed record ObservedExecutionResult(LogicModuleExecutionResult Result,
                 structured.ControlIntents, structured.StateUpdates, StructuredInputs, 2, structured.CalculationTrace), options)
             : System.Text.Json.JsonSerializer.Serialize(new ObservedExecutionOutputV1(
                 Result.OutcomeCode, Result.EngineeringResults, Result.Recommendations,
-                Result.ControlIntents, Result.StateUpdates, InputObservations, InputHistory, Result.AlarmIntents, Result.ActionGroups), options);
+                Result.ControlIntents, Result.StateUpdates, InputObservations, InputHistory, Result.AlarmIntents, Result.ActionGroups,
+                Result.Decisions), options);
         if (System.Text.Encoding.UTF8.GetByteCount(json) > WellSiteAutoPilot.Integration.Contracts.Providers.MeasurementPayloadLimits.MaximumResultBytes)
             throw new WellSiteAutoPilotException("MODULE_ENVELOPE_TOO_LARGE", FailureKind.Validation, "Execution evidence exceeds the supported limit.");
         return json;

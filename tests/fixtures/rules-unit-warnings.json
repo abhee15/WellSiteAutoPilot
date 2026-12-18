@@ -1,0 +1,239 @@
+{
+  "about": "Shared unit cases. The web expression check (expressionCheck.ts) and the server's RulesUnits must give each expression the same unit and the same mismatches. A position is the 0-based offset of the operator or function name where two units meet.",
+  "units": {
+    "Fill": "%",
+    "MaxFill": "%",
+    "Speed": "spm",
+    "Rate": "Hz"
+  },
+  "numberNames": [
+    "Fill",
+    "MaxFill",
+    "Speed",
+    "Rate",
+    "Ratio"
+  ],
+  "textNames": [
+    "Mode"
+  ],
+  "numberState": [
+    "LastFill"
+  ],
+  "cases": [
+    {
+      "expression": "Fill + 5",
+      "unit": "%",
+      "mismatches": []
+    },
+    {
+      "expression": "Fill + Speed",
+      "unit": "%",
+      "mismatches": [
+        {
+          "position": 5,
+          "left": "%",
+          "right": "spm"
+        }
+      ]
+    },
+    {
+      "expression": "Speed - Fill",
+      "unit": "spm",
+      "mismatches": [
+        {
+          "position": 6,
+          "left": "spm",
+          "right": "%"
+        }
+      ]
+    },
+    {
+      "expression": "Fill > MaxFill",
+      "unit": null,
+      "mismatches": []
+    },
+    {
+      "expression": "Fill > Speed",
+      "unit": null,
+      "mismatches": [
+        {
+          "position": 5,
+          "left": "%",
+          "right": "spm"
+        }
+      ]
+    },
+    {
+      "expression": "Fill * 2",
+      "unit": null,
+      "mismatches": []
+    },
+    {
+      "expression": "2 * Speed",
+      "unit": null,
+      "mismatches": []
+    },
+    {
+      "expression": "Fill / 100",
+      "unit": null,
+      "mismatches": []
+    },
+    {
+      "expression": "Fill * Speed",
+      "unit": null,
+      "mismatches": []
+    },
+    {
+      "expression": "Fill * Speed + Rate",
+      "unit": "Hz",
+      "mismatches": []
+    },
+    {
+      "expression": "Fill / MaxFill",
+      "unit": null,
+      "mismatches": []
+    },
+    {
+      "expression": "100 / Speed",
+      "unit": null,
+      "mismatches": []
+    },
+    {
+      "expression": "-Fill + Speed",
+      "unit": "%",
+      "mismatches": [
+        {
+          "position": 6,
+          "left": "%",
+          "right": "spm"
+        }
+      ]
+    },
+    {
+      "expression": "min(Fill, MaxFill)",
+      "unit": "%",
+      "mismatches": []
+    },
+    {
+      "expression": "max(Fill, Speed, Rate)",
+      "unit": "%",
+      "mismatches": [
+        {
+          "position": 0,
+          "left": "%",
+          "right": "spm"
+        }
+      ]
+    },
+    {
+      "expression": "clamp(Speed, 5, 12)",
+      "unit": "spm",
+      "mismatches": []
+    },
+    {
+      "expression": "abs(Fill - MaxFill)",
+      "unit": "%",
+      "mismatches": []
+    },
+    {
+      "expression": "round(Speed, 1)",
+      "unit": "spm",
+      "mismatches": []
+    },
+    {
+      "expression": "if(Fill > 50, Speed, Rate)",
+      "unit": "spm",
+      "mismatches": [
+        {
+          "position": 0,
+          "left": "spm",
+          "right": "Hz"
+        }
+      ]
+    },
+    {
+      "expression": "if(Mode == \"Auto\", Fill, 0)",
+      "unit": "%",
+      "mismatches": []
+    },
+    {
+      "expression": "previous(LastFill) + Fill",
+      "unit": "%",
+      "mismatches": []
+    },
+    {
+      "expression": "hasValue(Fill) and Fill > Speed",
+      "unit": null,
+      "mismatches": [
+        {
+          "position": 24,
+          "left": "%",
+          "right": "spm"
+        }
+      ]
+    },
+    {
+      "expression": "Ratio * Fill + Speed",
+      "unit": "spm",
+      "mismatches": []
+    },
+    {
+      "expression": "(Fill + Speed) * 2 > Rate",
+      "unit": null,
+      "mismatches": [
+        {
+          "position": 6,
+          "left": "%",
+          "right": "spm"
+        }
+      ]
+    },
+    {
+      "expression": "avg(Fill, Ratio, MaxFill)",
+      "unit": "%",
+      "mismatches": []
+    },
+    {
+      "expression": "Speed == Speed",
+      "unit": null,
+      "mismatches": []
+    },
+    {
+      "expression": "Fill - Speed - Rate",
+      "unit": "%",
+      "mismatches": [
+        {
+          "position": 5,
+          "left": "%",
+          "right": "spm"
+        },
+        {
+          "position": 13,
+          "left": "%",
+          "right": "Hz"
+        }
+      ]
+    },
+    {
+      "expression": "not (Fill <= Rate)",
+      "unit": null,
+      "mismatches": [
+        {
+          "position": 10,
+          "left": "%",
+          "right": "Hz"
+        }
+      ]
+    },
+    {
+      "expression": "Speed / 60 + Rate",
+      "unit": "Hz",
+      "mismatches": []
+    },
+    {
+      "expression": "Fill + Speed * 2",
+      "unit": "%",
+      "mismatches": []
+    }
+  ]
+}

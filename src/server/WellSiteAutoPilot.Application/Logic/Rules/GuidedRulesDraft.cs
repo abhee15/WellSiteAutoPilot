@@ -18,8 +18,6 @@ public static class GuidedRulesDraft
         }
 
         if (content.RulesJson is not { } json) return;
-        if (content.Definition is not null)
-            throw Invalid("GUIDED_RULES_INVALID", "A draft holds either a threshold rule or rules, not both.");
 
         RulesDefinition definition;
         try

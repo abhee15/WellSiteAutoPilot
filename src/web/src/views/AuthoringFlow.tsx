@@ -1,5 +1,4 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
-import { CircleAlert, Trash2 } from 'lucide-react';
 import {
   createGuidedModuleDraft,
   createGuidedModuleDraftVersion,
@@ -7,7 +6,6 @@ import {
   submitGuidedModuleRules,
   withdrawGuidedModuleSubmission,
   getGuidedModuleDraft,
-  getGuidedModuleAuthoringGuidance,
   listGuidedModuleDrafts,
   listGuidedModuleProviders,
   listConnectionAdapters,
@@ -15,13 +13,12 @@ import {
 } from '../api/generated/v1/sdk.gen';
 import type {
   AdapterCommandResponse,
-  GuidedAuthoringGuidanceResponse,
   GuidedModuleDraftResponse,
   GuidedProviderResponse,
   GuidedSourceHintRequest,
 } from '../api/generated/v1/types.gen';
 import { ActionButton, ActionLink } from '../components/ActionButton';
-import { ConfirmPanel, FormActions, NumberField, RadioGroup, SelectField, TextField } from '../components/FormFields';
+import { ConfirmPanel, FormActions, NumberField, SelectField, TextField } from '../components/FormFields';
 import { PanelLoading } from '../components/LoadingIndicator';
 import { HelpText } from '../components/HelpText';
 import { Notice } from '../components/Notice';
@@ -30,16 +27,18 @@ import { useUnsavedChangesGuard } from '../navigationGuard';
 import { PanelHeader } from '../components/common';
 import { SectionTabs } from '../components/SectionTabs';
 import { t } from '../localization';
-import type { MessageKey } from '../localization';
 import { hashFor } from '../routing';
 import { loadAdapterOperations } from './adapterOperations';
 import { CalculationsEditor, RulesEditor } from './AuthoringLogic';
 import { AuditsEditor, RunStateEditor } from './AuthoringRunState';
-import { CardHead } from './AuthoringCard';
-import { GuidedLivePreview } from './GuidedLivePreview';
-import { TestsEditor, parseScenarios, type Scenario } from './AuthoringTests';
+import { InputCard, aggregationLabels, sourceLabels, text } from './AuthoringInputCard';
+import { AuthoringOutline, outline, type AuthoringSection } from './AuthoringOutline';
+import { AuthoringNamesProvider, type AuthoringNames } from './AuthoringNames';
+import { AuthoringTestPanel } from './AuthoringTestPanel';
+import { forgetInScenarios, renameEverywhere, usesOf } from './rulesReferences';
+import { parseScenarios, type Scenario } from './AuthoringTests';
 import { ParametersEditor, hasParameterProblems } from './AuthoringParameters';
-import { emptyRules, logicProblems, parseRules } from './rulesModel';
+import { emptyRules, logicProblems, parseRules, setInputNote } from './rulesModel';
 import type { RulesModel } from './rulesModel';
 import {
   addCurrentInput,
@@ -47,10 +46,8 @@ import {
   addHistoryInput,
   addReportedInput,
   inputName,
-  inputIsOptional,
   dailyCapability,
   historyAggregations,
-  historyCapability,
   rulesInputOf,
   setpointCapability,
   setpointQuantity,
@@ -64,12 +61,11 @@ import {
   inputsOf,
   parseManifest,
   peekNextInputId,
-  removeInput,
-  setInputMaximumAge,
-  setInputOptional,
   sourceOptionsFrom,
 } from './contractManifest';
 import type { HistoryAggregation, SourceOption } from './contractManifest';
+import { classGuidanceFrom, implausibleForClass, namedReadingMatcher } from './adapterGuidance';
+import type { AssetClassGuidance } from './adapterGuidance';
 import { contentKeys, draftBody } from './authoringSavedCopy';
 import type { AuthoringContent } from './authoringSavedCopy';
 import { useAuthoringMode } from './useAuthoringMode';
@@ -82,8 +78,9 @@ const RulesCodeEditor = lazy(() => import('./RulesCodeEditor'));
 // Where a reading can come from. Each kind is added here once its readings can be listed and run.
 const inputSources = ['current', 'daily', 'wellTest', 'wellTestValid', 'setpoint', 'history'] as const;
 const otherField = '__other';
-// A provider's own point name, as the server accepts it (see AdapterReadRules.IsPointName).
-const pointNamePattern = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
+// A point on an external source, as the server accepts it (see AdapterReadRules.IsPointName). A point read from the draft's own
+// adapter is checked against that adapter's own whole-name pattern instead (see namedReadingMatcher).
+const externalPointPattern = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
 
 /** The provider's own point name and an optional unit, with the registered readings offered as suggestions only. */
 function PointFields({
@@ -181,66 +178,13 @@ function SetpointFields({
     </>
   );
 }
-export const sourceLabels = {
-  current: 'flow.sourceCurrent',
-  daily: 'flow.sourceDaily',
-  wellTest: 'flow.sourceWellTest',
-  wellTestValid: 'flow.sourceWellTestValid',
-  setpoint: 'flow.sourceSetpoint',
-  alarm: 'flow.sourceAlarm',
-  history: 'flow.sourceHistory',
-  external: 'flow.sourceExternal',
-} as const;
 const defaultWindowMinutes = 60;
-export const sourceOf = (capability: unknown): keyof typeof sourceLabels =>
-  capability === dailyCapability
-    ? 'daily'
-    : capability === wellTestCapability
-      ? 'wellTest'
-      : capability === wellTestValidCapability
-        ? 'wellTestValid'
-        : capability === setpointCapability
-          ? 'setpoint'
-          : capability === alarmCapability
-            ? 'alarm'
-            : 'current';
-export const aggregationLabels: Record<HistoryAggregation, MessageKey> = {
-  last: 'flow.aggregationLast',
-  min: 'flow.aggregationMin',
-  max: 'flow.aggregationMax',
-  average: 'flow.aggregationAverage',
-  sum: 'flow.aggregationSum',
-  count: 'flow.aggregationCount',
-};
-
-export const text = (value: unknown) => (typeof value === 'string' ? value : '');
 
 // The server explains why it refused a save (an unknown name in an expression, say); show that, not a generic line.
 const detailOf = (error: unknown) =>
   typeof error === 'object' && error !== null && typeof (error as { detail?: unknown }).detail === 'string'
     ? (error as { detail: string }).detail
     : '';
-
-type Section = 'inputs' | 'parameters' | 'audits' | 'calculations' | 'rules' | 'state' | 'tests';
-const outline: {
-  id: Section;
-  label:
-    | 'flow.outlineInputs'
-    | 'flow.outlineParameters'
-    | 'flow.outlineAudits'
-    | 'flow.outlineCalculations'
-    | 'flow.outlineRules'
-    | 'flow.outlineState'
-    | 'flow.outlineTests';
-}[] = [
-  { id: 'inputs', label: 'flow.outlineInputs' },
-  { id: 'parameters', label: 'flow.outlineParameters' },
-  { id: 'audits', label: 'flow.outlineAudits' },
-  { id: 'calculations', label: 'flow.outlineCalculations' },
-  { id: 'rules', label: 'flow.outlineRules' },
-  { id: 'state', label: 'flow.outlineState' },
-  { id: 'tests', label: 'flow.outlineTests' },
-];
 
 /**
  * Module authoring workbench. A module is created with a name and a provider, then edited here: an outline of the
@@ -268,7 +212,7 @@ export function AuthoringFlow({
   const [draft, setDraft] = useState<GuidedModuleDraftResponse | null>(null);
   // The draft as last loaded or saved; null until a draft exists on the server.
   const [saved, setSaved] = useState<AuthoringContent | null>(null);
-  const [selected, setSelected] = useState<Section>('inputs');
+  const [selected, setSelected] = useState<AuthoringSection>('inputs');
   const [justSaved, setJustSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -293,6 +237,11 @@ export function AuthoringFlow({
     [name, manifest, hints, rules, scenarios],
   );
   const savedKeys = useMemo(() => (saved ? contentKeys(saved) : null), [saved]);
+  // The module definition exactly as Save would send it, so a try on unsaved changes runs what saving would keep.
+  const definition = useMemo(() => {
+    const { manifestJson, sourceHints, rulesJson } = draftBody({ name, manifest, hints, rules, scenarios: [] });
+    return { manifestJson, sourceHints, rulesJson };
+  }, [name, manifest, hints, rules]);
   // A new module counts as changed until its first save. The definition and the scenarios are told apart because
   // Submit and the live test need the definition saved, while scenarios alone can still be changed and saved.
   const dirty = draft !== null && (savedKeys === null || keys.definition !== savedKeys.definition);
@@ -348,7 +297,7 @@ export function AuthoringFlow({
     void getGuidedModuleDraft({ path: { id: draftId }, signal: controller.signal })
       .then(({ data }) => {
         if (controller.signal.aborted) return;
-        if (!data?.manifestJson || data.definition) {
+        if (!data?.manifestJson) {
           setFailed(t('flow.cannotOpen'));
           return;
         }
@@ -406,14 +355,55 @@ export function AuthoringFlow({
   const provider = providers.find((item) => item.adapterKey === providerKey);
   const inputs = useMemo(() => (manifest ? inputsOf(manifest) : []), [manifest]);
   const inputNames = useMemo(() => inputs.map(inputName), [inputs]);
-  const counts: Record<Section, number> = {
+  const textInputs = useMemo(
+    () => inputs.map(rulesInputOf).flatMap((input) => (input.kind === 'enum' ? [input.name] : [])),
+    [inputs],
+  );
+  const inputUnits = useMemo(
+    () =>
+      new Map(
+        inputs
+          .map(rulesInputOf)
+          .flatMap((input) => (input.kind !== 'enum' && input.unit ? [[input.name, input.unit] as const] : [])),
+      ),
+    [inputs],
+  );
+  // Renames and removals reach the whole draft: the logic, the input list's windows and the scenarios together.
+  const names = useMemo<AuthoringNames>(
+    () => ({
+      usesOf: (kind, name) => usesOf({ rules, manifest, scenarios }, kind, name),
+      rename: (kind, index, to) => {
+        const next = renameEverywhere({ rules, manifest, scenarios }, inputNames, kind, index, to);
+        setRules(next.rules);
+        if (next.manifest !== undefined) setManifest(next.manifest);
+        if (next.scenarios !== undefined) setScenarios(next.scenarios);
+        setJustSaved(false);
+      },
+      forget: (kind, name) => {
+        setScenarios((previous) => forgetInScenarios(previous, kind, name));
+        // An input's note goes with the last input of its name.
+        if (kind === 'input') setRules((previous) => setInputNote(previous, name, undefined));
+        setJustSaved(false);
+      },
+      reshape: (change) => {
+        const next = change({ rules, manifest, scenarios });
+        setRules(next.rules);
+        if (next.manifest !== undefined) setManifest(next.manifest);
+        if (next.scenarios !== undefined) setScenarios(next.scenarios);
+        setJustSaved(false);
+      },
+      textInputs,
+      inputUnits,
+    }),
+    [rules, manifest, scenarios, inputNames, textInputs, inputUnits],
+  );
+  const counts: Record<AuthoringSection, number> = {
     inputs: inputs.length,
     parameters: rules.parameters.length,
     audits: rules.audits?.length ?? 0,
     calculations: rules.calculations.length,
     rules: rules.rules.length,
     state: (rules.state?.length ?? 0) + (rules.clearAlarms?.length ?? 0),
-    tests: 0,
   };
   const logicIssues = logicProblems(rules, inputNames);
   const inReview = submitted !== null;
@@ -425,7 +415,7 @@ export function AuthoringFlow({
   const needsRevisionAfterFeedback = closedReview?.status === 'ChangesRequested';
   // The author took the revision back themselves, so it may go back unchanged: Submit saves it as a new revision first.
   const resubmitAfterWithdrawal = closedReview?.status === 'Withdrawn';
-  const problemSections: Partial<Record<Section, true>> = {
+  const problemSections: Partial<Record<AuthoringSection, true>> = {
     ...(!contractIsComplete(manifest) && { inputs: true }),
     ...(hasParameterProblems(rules, inputNames) && { parameters: true }),
     ...(logicIssues.audits && { audits: true }),
@@ -446,16 +436,25 @@ export function AuthoringFlow({
     !inReview &&
     !needsRevisionAfterFeedback;
 
+  const problemParts = outline
+    .filter((item) => problemSections[item.id])
+    .map((item) => t(item.label).toLowerCase())
+    .join(', ');
+
   // Say why saving is unavailable instead of leaving a silently disabled button.
   const saveBlocker =
     draft === null || busy || !(dirty || scenariosChanged) || Object.keys(problemSections).length === 0
       ? null
-      : t('flow.saveNeedAttention', {
-          parts: outline
-            .filter((item) => problemSections[item.id])
-            .map((item) => t(item.label).toLowerCase())
-            .join(', '),
-        });
+      : t('flow.saveNeedAttention', { parts: problemParts });
+
+  // Tests run the definition on screen. Changes Save would refuse cannot be tried either, and editor text the model
+  // cannot read yet is not what would run, so both say why rather than quietly running something else.
+  const testBlocker =
+    editorProblem !== null
+      ? t('flow.testEditorProblem')
+      : dirty && Object.keys(problemSections).length > 0
+        ? t('flow.testNeedAttention', { parts: problemParts })
+        : null;
 
   // Say why submitting is unavailable instead of leaving a silently disabled button.
   const submitBlocker =
@@ -638,7 +637,11 @@ export function AuthoringFlow({
   return (
     <div className="authoring-workbench">
       <header className="authoring-workbench-header">
-        <div>
+        <div className="authoring-identity">
+          <span className="authoring-provider-tag">
+            <span className="visually-hidden">{t('flow.provider')}: </span>
+            {provider?.displayName ?? providerKey}
+          </span>
           <TextField
             label={t('flow.moduleName')}
             maxLength={128}
@@ -654,7 +657,6 @@ export function AuthoringFlow({
               setJustSaved(false);
             }}
           />
-          <span>{provider?.displayName ?? providerKey}</span>
         </div>
         <div className="authoring-flow-toolbar">
           <div className="authoring-flow-actions">
@@ -813,104 +815,57 @@ export function AuthoringFlow({
           </div>
         ) : (
           <>
-            <nav className="authoring-outline" aria-label={t('flow.outline')}>
-              {outline.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="authoring-outline-item"
-                  aria-pressed={selected === item.id}
-                  onClick={() => setSelected(item.id)}
-                >
-                  <span>{t(item.label)}</span>
-                  <span className="authoring-outline-meta">
-                    {problemSections[item.id] && (
-                      <>
-                        <CircleAlert className="authoring-problem" size={16} aria-hidden="true" />
-                        <span className="visually-hidden">{t('flow.outlineNeedsAttention')}</span>
-                      </>
-                    )}
-                    {item.id !== 'tests' && <span className="authoring-count">{counts[item.id]}</span>}
-                  </span>
-                </button>
-              ))}
-            </nav>
+            <AuthoringOutline selected={selected} counts={counts} problems={problemSections} onSelect={setSelected} />
             <div className="authoring-workbench-main">
-              <fieldset className="authoring-workbench-editor" disabled={locked}>
-                {selected === 'parameters' && (
-                  <ParametersEditor rules={rules} takenNames={inputNames} onChange={editRules} />
-                )}
-                {selected === 'calculations' && (
-                  <CalculationsEditor rules={rules} inputNames={inputNames} onChange={editRules} />
-                )}
-                {selected === 'tests' && (
-                  <TestsEditor
-                    draftId={draft?.id ?? null}
-                    revision={draft?.revision ?? null}
-                    saved={!dirty}
-                    inputs={inputs.map(rulesInputOf)}
-                    rules={rules}
-                    scenarios={scenarios}
-                    onAddScenario={(scenario) => editScenarios((previous) => [...previous, scenario])}
-                    onRemoveScenario={(index) => editScenarios((previous) => previous.filter((_, at) => at !== index))}
-                    onChangeExpected={(index, expectedOutcome) =>
-                      editScenarios((previous) =>
-                        previous.map((item, at) => (at === index ? { ...item, expectedOutcome } : item)),
-                      )
-                    }
-                  />
-                )}
-                {selected === 'audits' && <AuditsEditor rules={rules} inputNames={inputNames} onChange={editRules} />}
-                {selected === 'state' && <RunStateEditor rules={rules} inputNames={inputNames} onChange={editRules} />}
-                {selected === 'rules' && (
-                  <RulesEditor rules={rules} inputNames={inputNames} commands={commands} onChange={editRules} />
-                )}
-                {selected === 'inputs' && (
-                  <InputsEditor
-                    providerKey={providerKey}
-                    externalSources={provider?.externalSources ?? []}
-                    manifest={manifest}
-                    hints={hints}
-                    onEdit={edit}
-                    onHint={changeHint}
-                  />
-                )}
-              </fieldset>
-              {selected === 'tests' && draft && !dirty && rules.rules.length > 0 && (
-                <Section title={t('flow.liveTitle')} hint={t('flow.liveReadOnly')}>
-                  {scenariosChanged ? (
-                    <Notice tone="info" announce={false}>
-                      {t('flow.liveNeedsSaved')}
-                    </Notice>
-                  ) : (
-                    <GuidedLivePreview
-                      draftId={draft.id ?? ''}
-                      revision={draft.revision ?? 0}
-                      inputs={inputs.map((input) => ({
-                        id: text(input.id),
-                        quantity: text(input.quantity),
-                        name: inputName(input),
-                      }))}
-                      onSaveScenario={(scenario) =>
-                        editScenarios((previous) => [
-                          ...previous,
-                          {
-                            ...scenario,
-                            name:
-                              scenario.name +
-                              (previous.some((item) => item.name === scenario.name)
-                                ? ' (' + (previous.length + 1) + ')'
-                                : ''),
-                          },
-                        ])
-                      }
+              <AuthoringNamesProvider value={names}>
+                <fieldset className="authoring-workbench-editor" disabled={locked}>
+                  {selected === 'parameters' && (
+                    <ParametersEditor rules={rules} takenNames={inputNames} onChange={editRules} />
+                  )}
+                  {selected === 'calculations' && (
+                    <CalculationsEditor rules={rules} inputNames={inputNames} onChange={editRules} />
+                  )}
+                  {selected === 'audits' && <AuditsEditor rules={rules} inputNames={inputNames} onChange={editRules} />}
+                  {selected === 'state' && (
+                    <RunStateEditor rules={rules} inputNames={inputNames} onChange={editRules} />
+                  )}
+                  {selected === 'rules' && (
+                    <RulesEditor rules={rules} inputNames={inputNames} commands={commands} onChange={editRules} />
+                  )}
+                  {selected === 'inputs' && (
+                    <InputsEditor
+                      providerKey={providerKey}
+                      externalSources={provider?.externalSources ?? []}
+                      manifest={manifest}
+                      hints={hints}
+                      onEdit={edit}
+                      onHint={changeHint}
+                      notes={rules.inputNotes}
+                      onNote={(name, note) => editRules(setInputNote(rules, name, note))}
                     />
                   )}
-                </Section>
-              )}
+                </fieldset>
+              </AuthoringNamesProvider>
             </div>
           </>
         )}
+        <AuthoringTestPanel
+          draft={draft ? { id: draft.id ?? '', revision: draft.revision ?? 0 } : null}
+          saved={!dirty}
+          scenariosSaved={!scenariosChanged}
+          unsaved={dirty ? definition : null}
+          blocked={testBlocker}
+          locked={locked}
+          inputs={inputs.map(rulesInputOf)}
+          liveInputs={inputs.map((input) => ({
+            id: text(input.id),
+            quantity: text(input.quantity),
+            name: inputName(input),
+          }))}
+          rules={rules}
+          scenarios={scenarios}
+          onChangeScenarios={editScenarios}
+        />
       </div>
     </div>
   );
@@ -923,6 +878,8 @@ export function InputsEditor({
   hints,
   onEdit,
   onHint,
+  notes,
+  onNote,
 }: {
   providerKey: string;
   externalSources: NonNullable<GuidedProviderResponse['externalSources']>;
@@ -930,11 +887,16 @@ export function InputsEditor({
   hints: GuidedSourceHintRequest[];
   onEdit: (next: string) => void;
   onHint: (inputId: string, next: GuidedSourceHintRequest | null) => void;
+  /** The inputs' notes by name, kept with the logic; without `onNote` the cards show none. */
+  notes?: Record<string, string>;
+  onNote?: (name: string, note: string | undefined) => void;
 }) {
   const [options, setOptions] = useState<SourceOption[] | null>(null);
   const [namedPoints, setNamedPoints] = useState(false);
-  const [guidance, setGuidance] = useState<GuidedAuthoringGuidanceResponse | null>(null);
-  const [expectedWellType, setExpectedWellType] = useState('');
+  const [classGuidance, setClassGuidance] = useState<AssetClassGuidance[]>([]);
+  // The class the author expects, per classified asset type of the draft's adapter (resource kind to class key).
+  const [expectedClass, setExpectedClass] = useState<Record<string, string>>({});
+  const [isNamedReading, setIsNamedReading] = useState<(name: string) => boolean>(() => () => false);
   const [setpoints, setSetpoints] = useState(false);
   const [alarmCounts, setAlarmCounts] = useState(false);
   const [externalSourceKey, setExternalSourceKey] = useState('');
@@ -961,24 +923,16 @@ export function InputsEditor({
     const withAlarm = alarmCounts ? [...kinds, 'alarm' as const] : kinds;
     return externalSources.length > 0 ? [...withAlarm, 'external' as const] : withAlarm;
   }, [externalSources, alarmCounts]);
-  // Advisory only (P222/P226): no asset exists yet, so this is ForeSite's published list, never a live check.
-  const wellTypesByQuantity = useMemo(() => {
-    const map = new Map<string, readonly string[]>();
-    for (const reading of guidance?.readings ?? [])
-      if (reading.quantity) map.set(reading.quantity, reading.wellTypes ?? []);
-    return map;
-  }, [guidance]);
-  const knownWellTypes = useMemo(
-    () => Array.from(new Set(Array.from(wellTypesByQuantity.values()).flat())).sort(),
-    [wellTypesByQuantity],
-  );
-  // Only readings ForeSite publishes at all are flagged as implausible for the chosen well type; an option with no
-  // catalogue entry (a custom or provider-specific point) is never second-guessed by this static advisory list.
-  const implausibleFor = (quantity: string) => {
-    if (!expectedWellType) return false;
-    const wellTypes = wellTypesByQuantity.get(quantity);
-    return wellTypes !== undefined && !wellTypes.includes(expectedWellType);
-  };
+  // Advisory only (P222/P226): no asset exists yet, so this is what the draft's adapter publishes, never a live check.
+  const chosenClasses = classGuidance.flatMap((type) => {
+    const key = expectedClass[type.resourceKind];
+    const chosen = key ? type.classes.find((item) => item.key === key) : undefined;
+    return chosen ? [{ type, chosen }] : [];
+  });
+  const implausibleFor = (option: SourceOption) =>
+    chosenClasses.find(({ type, chosen }) =>
+      implausibleForClass(type, chosen.key, option.capabilityId, option.quantity),
+    )?.chosen;
   // A window can be read from any reading the provider serves as a current value, so no list of its own is kept.
   const offeredHistory = (options ?? []).filter((option) => option.capabilityId === 'engineering.current');
   const offeredFor = (capabilityId: string) =>
@@ -1012,21 +966,13 @@ export function InputsEditor({
   );
   const enteredSetpointQuantity = setpointQuantity(setpointGroup, setpointOrdinal, setpointElement);
   const enteredAlarmQuantity = alarmQuantity(alarmTypeId.trim());
-  const optionLabel = (option: SourceOption) =>
-    (option.unit ? option.quantity + ' (' + option.unit + ')' : option.quantity) +
-    (implausibleFor(option.quantity)
-      ? ' ' + t('flow.readingWellTypeImplausibleShort', { wellType: expectedWellType })
-      : '');
-
-  useEffect(() => {
-    const controller = new AbortController();
-    void getGuidedModuleAuthoringGuidance({ signal: controller.signal })
-      .then(({ data }) => {
-        if (!controller.signal.aborted && data) setGuidance(data);
-      })
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, []);
+  const optionLabel = (option: SourceOption) => {
+    const implausible = implausibleFor(option);
+    return (
+      (option.unit ? option.quantity + ' (' + option.unit + ')' : option.quantity) +
+      (implausible ? ' ' + t('flow.readingClassImplausibleShort', { className: implausible.displayName }) : '')
+    );
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -1038,9 +984,14 @@ export function InputsEditor({
         setSetpoints(own.some((adapter) => adapter.servesSetpoints));
         setAlarmCounts(own.some((adapter) => adapter.servesAlarmCounts));
         setOptions(sourceOptionsFrom(own));
+        setClassGuidance(classGuidanceFrom(own));
+        const matcher = namedReadingMatcher(own, 'engineering.current');
+        setIsNamedReading(() => matcher ?? (() => false));
       })
       .catch(() => {
-        if (!controller.signal.aborted) setOptions([]);
+        if (controller.signal.aborted) return;
+        setOptions([]);
+        setClassGuidance([]);
       });
     return () => controller.abort();
   }, [providerKey]);
@@ -1056,83 +1007,18 @@ export function InputsEditor({
         <ul className="authoring-flow-inputs">
           {inputs.map((input) => {
             const id = text(input.id);
-            // Inputs come from the module's own provider unless added from an external source; only those say so.
-            const externalSource = hints.find((hint) => hint.inputId === id)?.externalSource ?? '';
             return (
               <li key={id} className="authoring-flow-input">
-                <CardHead
-                  tag={externalSource ? t('flow.tagExternal') : t('flow.tagWellData')}
-                  name={inputName(input)}
-                  meta={[
-                    input.requiredCapability === historyCapability
-                      ? input.windowMinutes == null
-                        ? t(aggregationLabels[text(input.aggregation) as HistoryAggregation])
-                        : t('flow.historySummary', {
-                            aggregation: t(aggregationLabels[text(input.aggregation) as HistoryAggregation]),
-                            minutes: String(input.windowMinutes),
-                          })
-                      : t(sourceLabels[sourceOf(input.requiredCapability)]),
-                    text(input.alias) && text(input.quantity),
-                    Array.isArray(input.values) &&
-                      t('flow.inputChoices', { values: (input.values as string[]).join(', ') }),
-                    text(input.windowMinutesFrom) && t('flow.inputWindowFrom', { name: text(input.windowMinutesFrom) }),
-                    text(input.where) && t('flow.inputFilter', { filter: text(input.where) }),
-                    text(input.canonicalUnit),
-                  ]}
-                  actions={
-                    <ActionButton
-                      label={t('flow.removeInput')}
-                      icon={Trash2}
-                      iconOnly
-                      variant="quiet"
-                      onClick={() => {
-                        onEdit(removeInput(manifest, id));
-                        onHint(id, null);
-                      }}
-                    />
-                  }
+                <InputCard
+                  input={input}
+                  manifest={manifest}
+                  externalSources={externalSources}
+                  hints={hints}
+                  onEdit={onEdit}
+                  onHint={onHint}
+                  note={notes?.[inputName(input)]}
+                  onNote={onNote && ((note) => onNote(inputName(input), note))}
                 />
-                <div className="authoring-card-body">
-                  <NumberField
-                    label={t('flow.maximumAge')}
-                    helper={t('flow.maximumAgeHelp')}
-                    min={1}
-                    step={1}
-                    value={typeof input.maximumAgeSeconds === 'number' ? input.maximumAgeSeconds : ''}
-                    onChange={(event) =>
-                      onEdit(
-                        setInputMaximumAge(manifest, id, event.target.value === '' ? null : Number(event.target.value)),
-                      )
-                    }
-                  />
-                  <RadioGroup
-                    label={t('flow.inputRequirement')}
-                    name={`requirement-${id}`}
-                    value={inputIsOptional(input) ? 'optional' : 'required'}
-                    options={[
-                      { value: 'required', label: t('flow.inputRequired') },
-                      { value: 'optional', label: t('flow.inputOptional') },
-                    ]}
-                    onChange={(value) => onEdit(setInputOptional(manifest, id, value === 'optional'))}
-                  />
-                  {externalSource && (
-                    <SelectField
-                      label={t('flow.inputReadFrom')}
-                      value={externalSource}
-                      onChange={(event) => {
-                        const value = event.target.value;
-                        onHint(id, value ? { inputId: id, externalSource: value } : null);
-                      }}
-                    >
-                      <option value="">{t('flow.inputReadFromProvider')}</option>
-                      {externalSources.map((source) => (
-                        <option key={source.key} value={source.key ?? ''}>
-                          {source.displayName ?? source.key}
-                        </option>
-                      ))}
-                    </SelectField>
-                  )}
-                </div>
               </li>
             );
           })}
@@ -1167,29 +1053,30 @@ export function InputsEditor({
               </option>
             ))}
           </SelectField>
-          {knownWellTypes.length > 0 &&
-            (sourceKind === 'current' || sourceKind === 'daily' || sourceKind === 'history') && (
+          {(sourceKind === 'current' || sourceKind === 'daily' || sourceKind === 'history') &&
+            classGuidance.map((type) => (
               <SelectField
-                label={t('flow.expectedWellType')}
+                key={type.resourceKind}
+                label={type.label}
                 optional
-                helper={t('flow.expectedWellTypeHelp')}
-                value={expectedWellType}
-                onChange={(event) => setExpectedWellType(event.target.value)}
+                helper={t('flow.expectedClassHelp')}
+                value={expectedClass[type.resourceKind] ?? ''}
+                onChange={(event) => setExpectedClass({ ...expectedClass, [type.resourceKind]: event.target.value })}
               >
-                <option value="">{t('flow.anyWellType')}</option>
-                {knownWellTypes.map((wellType) => (
-                  <option key={wellType} value={wellType}>
-                    {wellType}
+                <option value="">{t('flow.anyClass')}</option>
+                {type.classes.map((item) => (
+                  <option key={item.key} value={item.key}>
+                    {item.displayName}
                   </option>
                 ))}
               </SelectField>
-            )}
+            ))}
           {sourceKind === 'current' && namedPoints && (
             <form
               className="authoring-flow-search authoring-flow-point"
               onSubmit={(event) => {
                 event.preventDefault();
-                if (!pointNamePattern.test(pointName)) return;
+                if (!isNamedReading(pointName)) return;
                 onEdit(
                   addCurrentInput(manifest, {
                     quantity: pointName,
@@ -1210,7 +1097,7 @@ export function InputsEditor({
                 onName={changePointName}
                 onUnit={setPointUnit}
               />
-              <ActionButton type="submit" label={t('flow.add')} disabled={!pointNamePattern.test(pointName)} />
+              <ActionButton type="submit" label={t('flow.add')} disabled={!isNamedReading(pointName)} />
             </form>
           )}
           {sourceKind === 'current' && !namedPoints && (
@@ -1346,7 +1233,7 @@ export function InputsEditor({
               onSubmit={(event) => {
                 event.preventDefault();
                 const option = namedPoints
-                  ? pointNamePattern.test(pointName)
+                  ? isNamedReading(pointName)
                     ? {
                         quantity: pointName,
                         capabilityId: 'engineering.current',
@@ -1408,7 +1295,7 @@ export function InputsEditor({
               <ActionButton
                 type="submit"
                 label={t('flow.add')}
-                disabled={namedPoints ? !pointNamePattern.test(pointName) : !historyQuantity}
+                disabled={namedPoints ? !isNamedReading(pointName) : !historyQuantity}
               />
             </form>
           )}
@@ -1446,7 +1333,7 @@ export function InputsEditor({
               className="authoring-flow-search authoring-flow-point"
               onSubmit={(event) => {
                 event.preventDefault();
-                if (!pointNamePattern.test(pointName) || !externalSourceKey) return;
+                if (!externalPointPattern.test(pointName) || !externalSourceKey) return;
                 const id = peekNextInputId(manifest);
                 onEdit(
                   addCurrentInput(manifest, {
@@ -1485,7 +1372,7 @@ export function InputsEditor({
               <ActionButton
                 type="submit"
                 label={t('flow.add')}
-                disabled={!pointNamePattern.test(pointName) || !externalSourceKey}
+                disabled={!externalPointPattern.test(pointName) || !externalSourceKey}
               />
             </form>
           )}

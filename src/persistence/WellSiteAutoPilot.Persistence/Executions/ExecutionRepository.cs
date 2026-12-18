@@ -3,10 +3,12 @@ using System.Diagnostics;
 using System.Text.Json;
 using WellSiteAutoPilot.Persistence.Audit;
 using Microsoft.EntityFrameworkCore;
+using WellSiteAutoPilot.Application.Connections;
 using WellSiteAutoPilot.Application.Executions;
 using WellSiteAutoPilot.Application.Security;
 using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.Domain.Executions;
+using WellSiteAutoPilot.Integration.Contracts.Providers;
 using WellSiteAutoPilot.Messaging.Contracts;
 using WellSiteAutoPilot.Messaging.Contracts.Execution;
 using WellSiteAutoPilot.Persistence.Messaging;
@@ -14,7 +16,8 @@ using WellSiteAutoPilot.Persistence.Messaging;
 namespace WellSiteAutoPilot.Persistence.Executions;
 
 public sealed partial class ExecutionRepository(
-    WellSiteAutoPilotDbContext dbContext, TimeProvider? clock = null) : IExecutionRepository, IExecutionReadRepository
+    WellSiteAutoPilotDbContext dbContext, TimeProvider? clock = null, IAdapterReadRuleSource? readRules = null)
+    : IExecutionRepository, IExecutionReadRepository
 {
     private const int ManualRequestLock = 1;
     private const int ConfigurationDispatchLock = 2;
@@ -97,6 +100,7 @@ public sealed partial class ExecutionRepository(
         ArgumentNullException.ThrowIfNull(execution);
         ArgumentNullException.ThrowIfNull(command);
 
+        var rules = await ReadRulesAsync(cancellationToken);
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         await LockRequestKeyAsync(ConfigurationDispatchLock, command.ConfiguredLogicId, cancellationToken);
         if (command.Trigger == ExecutionTriggerKind.Scheduled && command.ScheduledForUtc is { } occurrence &&
@@ -110,7 +114,7 @@ public sealed partial class ExecutionRepository(
             throw new WellSiteAutoPilotException("EXECUTION_ASSET_OVERLAP", FailureKind.Conflict,
                 "A configured execution is already pending or running.");
         await RequireEnabledViewConnectionAsync(command.ConfigurationRevisionId, cancellationToken);
-        execution = await StageConfiguredRequestAsync(execution, command, cancellationToken, readSubject, requireReadAuthorityGrant);
+        execution = await StageConfiguredRequestAsync(execution, command, rules, cancellationToken, readSubject, requireReadAuthorityGrant);
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return execution;
@@ -130,9 +134,9 @@ public sealed partial class ExecutionRepository(
     }
 
     private async Task<ExecutionRecord> StageConfiguredRequestAsync(ExecutionRecord execution, ConfiguredShadowExecutionCommand command,
-        CancellationToken cancellationToken, AccessSubject? readSubject = null, bool requireReadAuthorityGrant = true)
+        AdapterReadRuleSet rules, CancellationToken cancellationToken, AccessSubject? readSubject = null, bool requireReadAuthorityGrant = true)
     {
-        var inputs = await PinReadSourcesAsync(command, readSubject, requireReadAuthorityGrant, cancellationToken);
+        var inputs = await PinReadSourcesAsync(command, readSubject, requireReadAuthorityGrant, rules, cancellationToken);
         var payload = new ExecutionRequestedV2(
             execution.Id,
             command.ConfiguredLogicId,
@@ -207,6 +211,7 @@ public sealed partial class ExecutionRepository(
         ConfiguredShadowExecutionCommand command, SecurityActorContext actor,
         CancellationToken cancellationToken = default)
     {
+        var rules = await ReadRulesAsync(cancellationToken);
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         // Request-key then configuration locks have a fixed order. Scheduled
         // dispatch uses the same configuration advisory lock for overlap checks.
@@ -231,7 +236,7 @@ public sealed partial class ExecutionRepository(
             throw new WellSiteAutoPilotException("EXECUTION_ASSET_OVERLAP", FailureKind.Conflict,
                 "A configured execution is already pending or running.");
         await RequireEnabledViewConnectionAsync(command.ConfigurationRevisionId, cancellationToken);
-        execution = await StageConfiguredRequestAsync(execution, command, cancellationToken,
+        execution = await StageConfiguredRequestAsync(execution, command, rules, cancellationToken,
             actor.UserId is { } userId ? new AccessSubject(userId) : null);
         dbContext.AuditEvents.Add(new AuditEventEntity
         {

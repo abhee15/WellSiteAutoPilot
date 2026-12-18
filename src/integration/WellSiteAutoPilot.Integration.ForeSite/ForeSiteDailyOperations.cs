@@ -8,8 +8,19 @@ namespace WellSiteAutoPilot.Integration.ForeSite;
 /// </summary>
 internal static class ForeSiteDailyOperations
 {
+    /// <summary>
+    /// Any other field of the daily record, by the provider's own name: a family of readings, since a well's record says which
+    /// fields it has. The read checks the field exists and reports its unit.
+    /// </summary>
+    public static AdapterOperationDescriptor Field { get; } = Describe(ForeSiteDailyCatalogue.All[0]) with
+    {
+        Key = "daily.field", DisplayName = "Any daily field (latest production day)",
+        Description = "ForeSite value of the latest finished production day for any numeric field of the daily record, named as ForeSite names it.",
+        Unit = null, QuantityPattern = ForeSiteDailyAverageContract.QuantityPattern
+    };
+
     public static IReadOnlyList<AdapterOperationDescriptor> All { get; } =
-        [.. ForeSiteDailyCatalogue.All.Select(Describe)];
+        [.. ForeSiteDailyCatalogue.All.Select(Describe), Field];
 
     public static IReadOnlyList<string> Keys { get; } = [.. All.Select(operation => operation.Key)];
 

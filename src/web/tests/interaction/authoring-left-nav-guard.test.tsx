@@ -6,7 +6,6 @@ import { LiveUpdatesProvider } from '../../src/live/LiveUpdates';
 import { addCurrentInput, blankContractManifest } from '../../src/views/contractManifest';
 import { emptyRules, serializeRules } from '../../src/views/rulesModel';
 import {
-  getGuidedModuleAuthoringGuidance,
   getGuidedModuleDraft,
   listAdapterOperations,
   listConnectionAdapters,
@@ -19,7 +18,6 @@ import {
 } from '../../src/api/generated/v1/sdk.gen';
 
 vi.mock('../../src/api/generated/v1/sdk.gen', () => ({
-  getGuidedModuleAuthoringGuidance: vi.fn(),
   getGuidedModuleDraft: vi.fn(),
   listAdapterOperations: vi.fn(),
   listConnectionAdapters: vi.fn(),
@@ -69,7 +67,6 @@ beforeEach(() => {
     listPendingGuidedModuleSubmissions,
   ])
     vi.mocked(empty).mockResolvedValue({ data: [] } as never);
-  vi.mocked(getGuidedModuleAuthoringGuidance).mockResolvedValue({ data: { readings: [] } } as never);
   vi.mocked(listGuidedModuleQuantitySources).mockResolvedValue({ data: { sources: [] } } as never);
 });
 afterEach(() => {

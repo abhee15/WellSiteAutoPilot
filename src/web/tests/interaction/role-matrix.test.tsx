@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { App } from '../../src/App';
 import { canOpenSection } from '../../src/security/sessionAccess';
-import { personas } from './rolePersonas';
+import { personas } from './role-personas';
 
 const userId = '66666666-6666-4666-8666-666666666666';
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });

@@ -7,6 +7,7 @@ using WellSiteAutoPilot.Domain.Logic;
 using WellSiteAutoPilot.Persistence;
 using WellSiteAutoPilot.Persistence.Logic;
 using WellSiteAutoPilot.Persistence.Executions;
+using WellSiteAutoPilot.Tests.Shared;
 
 internal static class ConfiguredLogicApiChecks
 {
@@ -142,12 +143,12 @@ internal static class ConfiguredLogicApiChecks
         async Task ApplyStarted()
         {
             await using var context = new WellSiteAutoPilotDbContext(options);
-            await new ExecutionRepository(context).ApplyStartedAsync(startMessage, "ci-started", executionId, DateTimeOffset.UtcNow);
+            await new ExecutionRepository(context, readRules: FixedReadRuleSource.Shipped).ApplyStartedAsync(startMessage, "ci-started", executionId, DateTimeOffset.UtcNow);
         }
         await Task.WhenAll(ApplyStarted(), ApplyStarted());
         var running = await Read(await engineer.GetAsync("/api/v1/executions/" + executionId), HttpStatusCode.OK);
         if (running.GetProperty("status").GetString() != "Running") throw new InvalidOperationException("Started transition was not durable.");
-        var executionRepository = new ExecutionRepository(db);
+        var executionRepository = new ExecutionRepository(db, readRules: FixedReadRuleSource.Shipped);
         await executionRepository.ApplyCompletedAsync(Guid.NewGuid(), "ci-completed", executionId,
             DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, "CI_COMPLETED", "{}");
         var beforeLate = await Read(await engineer.GetAsync("/api/v1/executions/" + executionId), HttpStatusCode.OK);

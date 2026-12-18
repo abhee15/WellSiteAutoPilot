@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
 using WellSiteAutoPilot.Integration.ForeSite;
+using WellSiteAutoPilot.Tests.Shared;
 
 /// <summary>
 /// There is no fixed setpoint catalogue: a module declares "Group:Element" or "Group#Ordinal:Element", and every read
@@ -72,7 +73,7 @@ internal static class SetpointChecks
         if (await Capture(unitFailure) is not { Code: "FORESITE_SETPOINTS_ERROR", Message: { } text } || !text.StartsWith("Failed to execute UIS command GETSPDATA", StringComparison.Ordinal))
             throw new InvalidOperationException("A failed read with no well or list must surface the provider message, not a malformed response.");
 
-        var rule = AdapterReadRules.Find("foresite")!;
+        var rule = ShippedReadRules.Find("foresite")!;
         if (!rule.ServesSetpoint("SetPoints:POLoadSP", AdapterReadRules.EngineeringSetpointCapability) ||
             !rule.ServesSetpoint("VSD_SPEED_CFG_2#2:Sec4ScaSpd", AdapterReadRules.EngineeringSetpointCapability) ||
             rule.ServesSetpoint("POLoadSP", AdapterReadRules.EngineeringSetpointCapability) ||

@@ -42,12 +42,12 @@ def evaluate(context: dict, manifest: dict) -> dict:
             if code:
                 return {"outcomeCode": code, "failureCode": code, "engineeringResults": [],
                         "recommendations": [], "controlIntents": [], "stateUpdates": {},
-                        "alarmIntents": None, "actionGroups": None}
+                        "alarmIntents": None, "actionGroups": None, "decisions": None}
         return result
     except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
         return {"outcomeCode": "CONTEXT_INVALID", "failureCode": "CONTEXT_INVALID", "engineeringResults": [],
                 "recommendations": [], "controlIntents": [], "stateUpdates": {},
-                "alarmIntents": None, "actionGroups": None}
+                "alarmIntents": None, "actionGroups": None, "decisions": None}
 
 def run(path: Path, manifest_path: Path | None = None) -> tuple[dict, int]:
     if path.stat().st_size > 262144:

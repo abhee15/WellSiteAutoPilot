@@ -8,7 +8,7 @@ import { formatTimestamp } from '../format';
 import { t } from '../localization';
 
 const sources = [
-  { key: 'Surveillance', label: 'guided.surveillanceQuantities' },
+  { key: 'CurrentValues', label: 'guided.currentValueQuantities' },
   { key: 'DailyAverages', label: 'guided.dailyAverageQuantities' },
   { key: 'WellTrend', label: 'guided.wellTrendQuantities' },
   { key: 'WellTest', label: 'guided.wellTestQuantities' },
@@ -25,7 +25,7 @@ function trailingWindow(hours: number): UtcWindow {
 }
 
 const evidenceNotices = {
-  ApplicabilityUnverified: 'guided.surveillanceApplicabilityUnverified',
+  ApplicabilityUnverified: 'guided.currentValuesApplicabilityUnverified',
   DiscoveryUnavailable: 'guided.quantityDiscoveryFailed',
   NoTest: 'guided.noReportedWellTest',
   CatalogTruncated: 'guided.catalogTruncated',
@@ -36,6 +36,8 @@ const quantityStatuses = {
   CurrentObserved: 'guided.quantityCurrentObserved',
   NoReading: 'guided.quantityNoReading',
   UnitMismatch: 'guided.quantityUnitMismatch',
+  InvalidReading: 'guided.quantityInvalidReading',
+  NotServed: 'guided.quantityNotServed',
   Reported: 'guided.quantityReportedOnTest',
   Catalog: 'guided.quantityInCatalog',
 } as const;

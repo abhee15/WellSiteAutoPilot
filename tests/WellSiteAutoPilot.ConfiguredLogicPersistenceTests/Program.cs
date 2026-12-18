@@ -11,6 +11,7 @@ using WellSiteAutoPilot.Persistence.Assets;
 using WellSiteAutoPilot.Persistence.ConfiguredLogic;
 using WellSiteAutoPilot.Persistence.Logic;
 using WellSiteAutoPilot.Failures;
+using WellSiteAutoPilot.Tests.Shared;
 
 var connectionString = Environment.GetEnvironmentVariable("WSA_DATABASE_CONNECTION_STRING");
 if (string.IsNullOrWhiteSpace(connectionString))
@@ -24,7 +25,7 @@ var options = new DbContextOptionsBuilder<WellSiteAutoPilotDbContext>()
 
 await using var dbContext = new WellSiteAutoPilotDbContext(options);
 var assetRepository = new AssetRepository(dbContext);
-var configuredLogicRepository = new ConfiguredLogicRepository(dbContext);
+var configuredLogicRepository = new ConfiguredLogicRepository(dbContext, readRules: FixedReadRuleSource.Shipped);
 var moduleCatalogRepository = new LogicModuleCatalogRepository(dbContext);
 var moduleCatalogService = new LogicModuleCatalogService(
     moduleCatalogRepository,
@@ -273,7 +274,7 @@ async Task<bool> CompeteActivation(Guid revisionId)
     await startRace.Task;
     try
     {
-        await new ConfiguredLogicRepository(context).ActivateRevisionAsync(created.Id,
+        await new ConfiguredLogicRepository(context, readRules: FixedReadRuleSource.Shipped).ActivateRevisionAsync(created.Id,
             revisionId, DateTimeOffset.UtcNow, beforeRace.ActiveRevisionId);
         return true;
     }
@@ -315,7 +316,7 @@ async Task<bool> CompeteCreate()
 {
     await using var context = new WellSiteAutoPilotDbContext(options);
     await startCreate.Task;
-    try { await new ConfiguredLogicRepository(context).AddRevisionAsync(simultaneous with { Id = Guid.NewGuid() }); return true; }
+    try { await new ConfiguredLogicRepository(context, readRules: FixedReadRuleSource.Shipped).AddRevisionAsync(simultaneous with { Id = Guid.NewGuid() }); return true; }
     catch (WellSiteAutoPilotException e) when (e.Code == "CONFIGURED_LOGIC_REVISION_CONFLICT") { return false; }
 }
 var creators = new[] { CompeteCreate(), CompeteCreate() };

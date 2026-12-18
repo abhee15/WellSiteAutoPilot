@@ -2,133 +2,169 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { InputsEditor } from '../../src/views/AuthoringFlow';
 import { loadAdapterOperations } from '../../src/views/adapterOperations';
-import { getGuidedModuleAuthoringGuidance } from '../../src/api/generated/v1/sdk.gen';
 
 vi.mock('../../src/views/adapterOperations', () => ({ loadAdapterOperations: vi.fn() }));
-vi.mock('../../src/api/generated/v1/sdk.gen', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../src/api/generated/v1/sdk.gen')>()),
-  getGuidedModuleAuthoringGuidance: vi.fn(),
-}));
 afterEach(cleanup);
+
+const read = (quantity: string, extra: Record<string, unknown> = {}) => ({
+  key: 'read.' + quantity,
+  displayName: quantity,
+  capability: 'CurrentData',
+  capabilityId: 'engineering.current',
+  quantity,
+  ...extra,
+});
+
+function renderEditor(providerKey: string) {
+  render(
+    <InputsEditor
+      providerKey={providerKey}
+      externalSources={[]}
+      manifest={JSON.stringify({ moduleId: 'authoring.d1', version: '1.0.0', displayName: 'D1' })}
+      hints={[]}
+      onEdit={vi.fn()}
+      onHint={vi.fn()}
+    />,
+  );
+}
+
+const foresite = {
+  adapterKey: 'foresite',
+  displayName: 'ForeSite',
+  description: 'ForeSite',
+  capabilities: [],
+  assetTypes: [
+    {
+      resourceKind: 'foresite.well',
+      singular: 'well',
+      plural: 'wells',
+      classification: {
+        attributeKey: 'wellType',
+        label: 'Well type',
+        classes: [
+          { key: 'RRL', displayName: 'RRL' },
+          { key: 'ESP', displayName: 'ESP' },
+        ],
+      },
+    },
+  ],
+  operations: [
+    read('PumpFillage', { resourceKind: 'foresite.well', appliesTo: ['RRL'] }),
+    read('MotorAmps', { resourceKind: 'foresite.well', appliesTo: ['ESP'] }),
+    read('Uptime', { resourceKind: 'foresite.well' }),
+  ],
+};
 
 describe('reading list in the inputs editor', () => {
   it('explains where the readings come from and that added ones leave the list', async () => {
-    vi.mocked(getGuidedModuleAuthoringGuidance).mockResolvedValue({ data: { readings: [] } } as never);
     vi.mocked(loadAdapterOperations).mockResolvedValue([
-      {
-        adapterKey: 'foresite',
-        displayName: 'ForeSite',
-        description: 'ForeSite',
-        capabilities: [],
-        operations: [
-          {
-            key: 'pump',
-            displayName: 'PumpFillage',
-            capability: 'CurrentData',
-            capabilityId: 'engineering.current',
-            quantity: 'PumpFillage',
-          },
-        ],
-      },
+      { ...foresite, assetTypes: undefined, operations: [read('PumpFillage')] },
     ] as never);
-    render(
-      <InputsEditor
-        providerKey="foresite"
-        externalSources={[]}
-        manifest={JSON.stringify({ moduleId: 'authoring.d1', version: '1.0.0', displayName: 'D1' })}
-        hints={[]}
-        onEdit={vi.fn()}
-        onHint={vi.fn()}
-      />,
-    );
+    renderEditor('foresite');
     const source = await screen.findByLabelText('Source');
     await screen.findByRole('option', { name: 'Current values' });
     fireEvent.change(source, { target: { value: 'current' } });
     expect(await screen.findByText(/Added readings are not listed again/)).toBeTruthy();
     expect(screen.getByLabelText(/^Reading/).getAttribute('aria-describedby')).toBeTruthy();
+    // An adapter that does not sort its assets into classes offers no class to expect.
+    expect(screen.queryByLabelText(/Well type/)).toBeNull();
   });
 });
 
-describe('pre-authoring well-type guidance (P222/P226)', () => {
-  it('flags a reading ForeSite does not publish for the chosen well type, without removing it from the list', async () => {
-    vi.mocked(getGuidedModuleAuthoringGuidance).mockResolvedValue({
-      data: {
-        readings: [
-          { quantity: 'PumpFillage', wellTypes: ['RRL'] },
-          { quantity: 'MotorAmps', wellTypes: ['ESP'] },
-        ],
-      },
-    } as never);
-    vi.mocked(loadAdapterOperations).mockResolvedValue([
-      {
-        adapterKey: 'foresite',
-        displayName: 'ForeSite',
-        description: 'ForeSite',
-        capabilities: [],
-        operations: [
-          {
-            key: 'pump',
-            displayName: 'PumpFillage',
-            capability: 'CurrentData',
-            capabilityId: 'engineering.current',
-            quantity: 'PumpFillage',
-          },
-        ],
-      },
-    ] as never);
-    render(
-      <InputsEditor
-        providerKey="foresite"
-        externalSources={[]}
-        manifest={JSON.stringify({ moduleId: 'authoring.d1', version: '1.0.0', displayName: 'D1' })}
-        hints={[]}
-        onEdit={vi.fn()}
-        onHint={vi.fn()}
-      />,
-    );
+describe('pre-authoring class guidance from the draft adapter (P222/P226)', () => {
+  it('flags a reading the adapter does not describe for the chosen class, without removing it from the list', async () => {
+    vi.mocked(loadAdapterOperations).mockResolvedValue([foresite] as never);
+    renderEditor('foresite');
     fireEvent.change(await screen.findByLabelText('Source'), { target: { value: 'current' } });
-    fireEvent.change(await screen.findByLabelText(/Expected well type/), { target: { value: 'ESP' } });
-    expect(await screen.findByText(/PumpFillage.*not typical for ESP/)).toBeTruthy();
+    fireEvent.change(await screen.findByLabelText(/Well type/), { target: { value: 'ESP' } });
     // Still fully selectable: the flag is advisory, not a block.
-    expect(screen.getByRole('option', { name: /PumpFillage.*not typical for ESP/ })).toBeTruthy();
+    expect(await screen.findByRole('option', { name: /PumpFillage.*not typical for ESP/ })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'MotorAmps' })).toBeTruthy();
+    // A reading described for every class is never flagged.
+    expect(screen.getByRole('option', { name: 'Uptime' })).toBeTruthy();
   });
 
-  it('does not flag a reading when no well type is expected, or a reading ForeSite does not catalogue at all', async () => {
-    vi.mocked(getGuidedModuleAuthoringGuidance).mockResolvedValue({
-      data: { readings: [{ quantity: 'OtherQuantity', wellTypes: ['RRL'] }] },
-    } as never);
+  it('does not flag a reading when no class is expected', async () => {
+    vi.mocked(loadAdapterOperations).mockResolvedValue([foresite] as never);
+    renderEditor('foresite');
+    fireEvent.change(await screen.findByLabelText('Source'), { target: { value: 'current' } });
+    expect(await screen.findByRole('option', { name: 'PumpFillage' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'MotorAmps' })).toBeTruthy();
+  });
+
+  it('uses another adapter’s own classification, label and class names, and ignores adapters the draft is not pinned to', async () => {
     vi.mocked(loadAdapterOperations).mockResolvedValue([
+      foresite,
       {
-        adapterKey: 'foresite',
-        displayName: 'ForeSite',
-        description: 'ForeSite',
+        adapterKey: 'acme',
+        displayName: 'Acme',
+        description: 'Acme',
         capabilities: [],
-        operations: [
+        assetTypes: [
           {
-            key: 'pump',
-            displayName: 'PumpFillage',
-            capability: 'CurrentData',
-            capabilityId: 'engineering.current',
-            quantity: 'PumpFillage',
+            resourceKind: 'acme.compressor',
+            singular: 'compressor',
+            plural: 'compressors',
+            classification: {
+              attributeKey: 'drive',
+              label: 'Drive kind',
+              classes: [
+                { key: 'gas', displayName: 'Gas engine' },
+                { key: 'electric', displayName: 'Electric motor' },
+              ],
+            },
           },
+        ],
+        operations: [
+          read('FuelRate', { resourceKind: 'acme.compressor', appliesTo: ['gas'] }),
+          read('DischargePressure', { resourceKind: 'acme.compressor' }),
         ],
       },
     ] as never);
-    render(
-      <InputsEditor
-        providerKey="foresite"
-        externalSources={[]}
-        manifest={JSON.stringify({ moduleId: 'authoring.d1', version: '1.0.0', displayName: 'D1' })}
-        hints={[]}
-        onEdit={vi.fn()}
-        onHint={vi.fn()}
-      />,
-    );
+    renderEditor('acme');
     fireEvent.change(await screen.findByLabelText('Source'), { target: { value: 'current' } });
-    // No well type chosen yet: never flagged.
-    expect(screen.getByRole('option', { name: 'PumpFillage' })).toBeTruthy();
-    // PumpFillage is not in ForeSite's catalogue here (only OtherQuantity is), so it is never second-guessed.
-    fireEvent.change(await screen.findByLabelText(/Expected well type/), { target: { value: 'RRL' } });
-    expect(screen.getByRole('option', { name: 'PumpFillage' })).toBeTruthy();
+    const drive = await screen.findByLabelText(/Drive kind/);
+    expect(screen.queryByLabelText(/Well type/)).toBeNull();
+    expect(screen.getByRole('option', { name: 'Electric motor' })).toBeTruthy();
+    fireEvent.change(drive, { target: { value: 'electric' } });
+    expect(await screen.findByRole('option', { name: /FuelRate.*not typical for Electric motor/ })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'DischargePressure' })).toBeTruthy();
+    expect(screen.queryByRole('option', { name: /PumpFillage/ })).toBeNull();
+  });
+});
+
+describe('named readings follow the adapter’s own whole-name pattern', () => {
+  const named = (pattern: string) => ({
+    adapterKey: 'acme',
+    displayName: 'Acme',
+    description: 'Acme',
+    capabilities: [],
+    servesNamedPoints: true,
+    operations: [read('TAG_1', { quantityPattern: pattern })],
+  });
+
+  it('accepts a name the pattern matches as a whole and refuses one it does not', async () => {
+    vi.mocked(loadAdapterOperations).mockResolvedValue([named('TAG_[0-9]{1,4}')] as never);
+    renderEditor('acme');
+    fireEvent.change(await screen.findByLabelText('Source'), { target: { value: 'current' } });
+    const name = await screen.findByLabelText(/Point name/);
+    const add = () => screen.getByRole('button', { name: 'Add' });
+    fireEvent.change(name, { target: { value: 'TAG_12' } });
+    expect(add().hasAttribute('disabled')).toBe(false);
+    fireEvent.change(name, { target: { value: 'TAG_12x' } });
+    expect(add().hasAttribute('disabled')).toBe(true);
+    fireEvent.change(name, { target: { value: 'XTAG_12' } });
+    expect(add().hasAttribute('disabled')).toBe(true);
+  });
+
+  it('leaves a pattern this browser cannot read to the server', async () => {
+    vi.mocked(loadAdapterOperations).mockResolvedValue([named('(?<x')] as never);
+    renderEditor('acme');
+    fireEvent.change(await screen.findByLabelText('Source'), { target: { value: 'current' } });
+    const name = await screen.findByLabelText(/Point name/);
+    const add = () => screen.getByRole('button', { name: 'Add' });
+    expect(add().hasAttribute('disabled')).toBe(true);
+    fireEvent.change(name, { target: { value: 'anything goes' } });
+    expect(add().hasAttribute('disabled')).toBe(false);
   });
 });

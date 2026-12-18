@@ -163,21 +163,24 @@ public sealed class GatewayAdapterClient(HttpClient client, IConfiguration confi
         }
     }
 
-    public async Task<ForeSiteSurveillanceReport> ReadSurveillanceAsync(ConnectionRecord connection, string externalId,
-        CancellationToken cancellationToken = default)
+    public async Task<AdapterCurrentSnapshot?> ReadCurrentSnapshotAsync(ConnectionRecord connection, string externalId,
+        string resourceKind, IReadOnlyList<string> quantities, CancellationToken cancellationToken = default)
     {
-        using var request = Authorized(HttpMethod.Post, $"{Base}/{Uri.EscapeDataString(connection.AdapterKey)}/surveillance");
-        request.Content = JsonContent.Create(new ConnectionMeasurementRequest(connection.Id, connection.Revision,
-            connection.Settings.ToDictionary(item => item.Key, item => (string?)item.Value, StringComparer.Ordinal), externalId, "Surveillance"));
-        using var response = await SendAsync(request, cancellationToken);
+        ArgumentNullException.ThrowIfNull(connection);
+        using var request = Authorized(HttpMethod.Post, $"{Base}/{Uri.EscapeDataString(connection.AdapterKey)}/current-snapshot");
+        request.Content = JsonContent.Create(new AdapterCurrentSnapshotRequest(connection.Id, connection.Revision,
+            connection.Settings.ToDictionary(item => item.Key, item => (string?)item.Value, StringComparer.Ordinal),
+            externalId, resourceKind, quantities));
+        using var response = await SendAsync(request, cancellationToken, allowNotFound: true);
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
         try
         {
-            return await response.Content.ReadFromJsonAsync<ForeSiteSurveillanceReport>(cancellationToken)
-                ?? throw ReadFailure("GUIDED_SURVEILLANCE_RESPONSE_INVALID");
+            return await response.Content.ReadFromJsonAsync<AdapterCurrentSnapshot>(cancellationToken)
+                ?? throw ReadFailure("GUIDED_CURRENT_SNAPSHOT_RESPONSE_INVALID");
         }
         catch (JsonException)
         {
-            throw ReadFailure("GUIDED_SURVEILLANCE_RESPONSE_INVALID");
+            throw ReadFailure("GUIDED_CURRENT_SNAPSHOT_RESPONSE_INVALID");
         }
     }
 

@@ -6,7 +6,8 @@ namespace WellSiteAutoPilot.Application.Logic;
 
 public static class LogicModuleManifestReader
 {
-    private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web)
+    // Module projects write manifests with these same options, so what they write reads back the same way.
+    internal static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web)
     {
         RespectNullableAnnotations = true,
         Converters = { new JsonStringEnumConverter(allowIntegerValues: false) }

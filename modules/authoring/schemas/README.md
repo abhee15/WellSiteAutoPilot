@@ -1,0 +1,164 @@
+# Rules contract
+
+The server's rules model is the single source of truth for what a rules module
+may contain. Two files in this folder are generated from it and checked in
+(a third, the module project schema, is described under "Module projects"):
+
+- `rules-definition.v1.schema.json`: a JSON Schema (2020-12) for a rules
+  definition, exported from the C# records in
+  `src/server/WellSiteAutoPilot.Application/Logic/Rules/` with every limit the
+  engine enforces (lengths, counts, name and code patterns, allowed kinds).
+- `rules-language.v1.json`: the expression language catalog: functions with
+  their argument counts and signatures, operators, keywords, reserved outcome
+  codes, kinds, patterns and limits.
+
+The web editor does not hand-type any of this. `npm run generate-rules-contract`
+in `src/web` turns both files into `src/web/src/views/rulesContract.generated.ts`,
+which `rulesModel.ts` and the authoring views import.
+
+## Several decisions
+
+A definition may list `decisions` (1 to 8), and then every rule names its
+`decision`. This is an addition to the same schema file, since every definition
+without decisions keeps its meaning. Such a module is packaged under the
+`wsa.declarative.rules.v2` entry point (module SDK 1.3), may be up to 64 KiB
+(`x-maximumDecisionsBytes`) instead of 32 KiB, and allows 32 rules per decision.
+Each setpoint, state key and alarm belongs to one decision. A run reports each
+decision's outcome under `decisions`, and its own outcome is
+`DECISIONS_EVALUATED` unless an audit stopped it.
+
+## Yes or no calculations
+
+A calculation may set `"kind": "bool"`: its expression must be true or false,
+it has no unit, and rules, checks, run state and reasons read it by name like
+any other value. `kind` is left out for a number. A definition with a yes or no
+calculation needs module SDK 1.3 whichever entry point it uses; the worker
+refuses a package that declares an older SDK. Runs list them under `conditions`
+and scenarios check them under `expectedConditions`.
+
+## Checks written as formulas
+
+An audit either lists `elements` that must all equal `expected`, or sets
+`check`: one formula that must be true, such as
+`Fill >= 0 and Fill <= MaxFill` or `not hasValue(Torque) or Torque < 90`. A
+formula check has no `elements`, `expected` or `mode`. Checks run before the
+calculations, so a formula reads inputs, settings and `previous(...)` state but
+no calculation. An optional input it reads without `hasValue`, and that has no
+value in the run, fails the check with `AUDIT_ELEMENT_MISSING`. Its reason may
+use `{Audit}`, `{Check}` and the required inputs and settings. A definition with
+a formula check needs module SDK 1.3.
+
+## Notes on steps
+
+A parameter, audit, calculation, rule, state item or decision may have a
+`note`: a sentence or two, at most 280 characters, on why it is there. Notes
+for inputs go in `inputNotes`, keyed by the input's name, because inputs are
+declared in the manifest. The engine never reads a note; validation refuses a
+blank or too long note (`RULES_NOTE_INVALID`) and a note for a name that is not
+an input (`RULES_NOTE_INPUT_UNKNOWN`). Packages are built without notes, so a
+note never raises the module's SDK.
+
+## Units
+
+Units are labels: an input's canonical unit, a parameter's, a number
+calculation's, a recommendation's or a group member's. A run never converts
+them, so a formula that adds numbers in different units is not refused. The
+editor and the Editor tab's problems warn instead: `RULES_UNIT_MISMATCH` where
+`+`, `-`, a comparison, `if`'s two values or `min`, `max`, `avg` and `clamp`
+meet two units, and `RULES_UNIT_DECLARED` where a calculation or suggested value
+works out in another unit than its own. `*` and `/` can change the unit, so
+their result is not tracked. `tests/fixtures/rules-unit-warnings.json` holds the
+cases the web check and the server both run.
+
+## Regenerate after a rules model change
+
+From the repository root:
+
+```sh
+dotnet run --project tools/WellSiteAutoPilot.Cli -- rules contract write
+cd src/web && npm run generate-rules-contract
+```
+
+Commit the changed files with the C# change.
+
+## What CI checks
+
+- The execution contract V2 tests fail with "Rules contract file ... is out of
+  date" when the checked-in files differ from what the C# model produces.
+- `tests/rules-contract.test.mjs` fails when the generated TypeScript differs
+  from these files.
+- `rulesModel.ts` declares `RulesModelMirrorsServer`. When the editor's types
+  and the generated server types stop having the same fields, the TypeScript
+  build fails with "Type 'false' does not satisfy the constraint 'true'" at
+  that declaration.
+- `tests/fixtures/rules-definition-complete.json` uses every property in the
+  schema. The C# tests validate it and check it round-trips unchanged; the web
+  test parses and saves it and expects the same definition back. A field one
+  side drops or renames fails on that side. A new schema property fails the C#
+  test until the fixture uses it.
+
+## Module projects
+
+`module-project.v1.schema.json` (`$id` `urn:wellsiteautopilot:module-project:v1`)
+describes `wsa-project.json`, the file that makes a folder a module project. It
+is written beside the same limits the reader enforces
+(`src/server/WellSiteAutoPilot.Application/Logic/Projects/ModuleProjectFormat.cs`)
+and regenerated by the same `rules contract write` command. A project folder holds:
+
+| File | Holds |
+| --- | --- |
+| `wsa-project.json` | The format version, the adapter the module was written against (key, description version, name, external sources), `Rules` or `Code`, and inputs read from an external source. |
+| `module.manifest.json` | The module's manifest, the same one a draft and a package use. Its `requiredAdapterKey` must be the project's adapter. |
+| `module.rules.json` | A rules project's definition (this folder's definition schema). Optional while the module is being built. |
+| `scenarios.json` | A rules project's test cases. Optional; needs rules. |
+| `code/**` | A code project's source. |
+| `adapter.json` | The generated adapter stub: the adapter, its asset types and what can be read from each. Optional; see [../adapters](../adapters/README.md). |
+
+Anything else, such as a README, is not read; the reader lists it back so a
+misnamed file is noticed. Check a project offline with:
+
+```sh
+dotnet run --project tools/WellSiteAutoPilot.Cli -- module project validate <project-folder>
+```
+
+The CLI uses the reader the app imports with. When the project has its adapter
+stub, the CLI also checks every input against what the adapter can read from any
+of its asset types, with the rule the app's live test uses, and names each input it cannot serve with the same
+reason code (`GUIDED_LIVE_QUANTITY_UNREGISTERED` and the like). Inputs read from
+one of the adapter's external sources are skipped, as in the app. An import never
+reads the stub; it checks against the adapter installed there, so a project
+downloaded by an older version of the app still imports.
+
+An import also needs the project's
+adapter installed at the same or a newer description version
+(`AdapterDescriptor.DescriptionVersion`); otherwise it is refused with
+`MODULE_PROJECT_ADAPTER_NOT_INSTALLED` or `MODULE_PROJECT_ADAPTER_NEWER`. A newer
+project format is refused with `MODULE_PROJECT_FORMAT_UNSUPPORTED`.
+
+### Download and import
+
+A draft that is not yet approved downloads from the modules list (`GET
+/api/v1/guided-module-drafts/{id}/project`) as one `.zip`: `wsa-project.json`,
+the adapter stub for the draft's pinned adapter, the manifest, the rules and the
+scenarios. Only the draft's author can download it, and the same draft always
+downloads to the same bytes.
+
+**Import project** on the same list (`POST /api/v1/guided-module-drafts/import`,
+the `.zip` sent as `application/octet-stream`) always makes a new draft owned by
+whoever imports it; no existing draft is changed. The archive may hold the project
+inside one folder, as most tools zip a folder, and macOS resource forks are
+skipped. The import is saved through the same checks as a draft saved in the app,
+so a project the app accepts imports and downloads again unchanged. Inputs the
+installed adapter cannot read do not stop an import: they come back with the new
+draft, with the live test's reason, as do files nothing reads. A code project is
+refused with `MODULE_PROJECT_CODE_NOT_IMPORTABLE` (pack it with the module SDK
+and upload the package under Logic modules); a file that is not a readable zip,
+or holds no `wsa-project.json`, with `MODULE_PROJECT_INVALID`; an archive over
+16 MiB with `MODULE_PROJECT_TOO_LARGE`.
+
+## Building on this
+
+A breaking change to the definition gets a new `v2` file and `$id`; the `v1`
+files stay until nothing reads them. The same holds for the project format:
+a new `projectFormat` number and schema file, with the reader still taking
+every older format it can.

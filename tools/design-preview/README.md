@@ -33,6 +33,15 @@ Start it with `MOCK_HUB=1` to serve a minimal long-polling SignalR hub; `POST /_
 then pushes a change signal and the page shows "Live updates on". Real WebSocket and Windows Negotiate
 behaviour are not simulated.
 
+## Module authoring
+
+The mock serves one authoring draft, started from the shipped `unico-target-fillage` sample and read from the server
+source, with the ForeSite provider and an empty adapter operation catalogue. Open it at `#authoring/draft:00000000-0000-4000-8000-000000001200`
+as a user with `logic.authoring.manage` (the `Admin` persona below). `capture-authoring.py` screenshots the drafts list and
+the Workflow tab's inputs and rules and the Editor tab at 1920, 1440, 900 and 420 px, before and after, in the Tab visual
+review workflow. It fails when the head revision loses the outline, scrolls sideways, or puts the test panel anywhere but
+to the right of the work area (sticky) on a workbench wider than 64em and below it otherwise.
+
 ## Roles
 
 The mock can act as any built-in role. Set a `persona` cookie (`Admin`, `Engineer`, `Operator`, or `None` for a user with

@@ -1,7 +1,8 @@
 import { Trash2 } from 'lucide-react';
 import { ActionButton } from '../components/ActionButton';
 import { AddByName, nameProblemCopy } from './AuthoringLogic';
-import { CardHead } from './AuthoringCard';
+import { NameField, useAuthoringNames, useGuardedRemove } from './AuthoringNames';
+import { CardHead, NoteField } from './AuthoringCard';
 import { CheckboxField, NumberField, SelectField, TextField } from '../components/FormFields';
 import { Section } from '../components/Section';
 import { t } from '../localization';
@@ -9,6 +10,7 @@ import type { MessageKey } from '../localization';
 import {
   addParameter,
   newNameProblem,
+  renameProblem,
   parameterKinds,
   parameterProblems,
   removeParameter,
@@ -57,155 +59,17 @@ export function ParametersEditor({
     <Section title={t('flow.parametersTitle')}>
       {rules.parameters.length > 0 && (
         <ul className="authoring-flow-inputs">
-          {rules.parameters.map((item, index) => {
-            const problem = problems.get(index);
-            return (
-              <li key={index} className="authoring-flow-input">
-                <CardHead
-                  tag={t('flow.tagSetting')}
-                  name={item.id || t('flow.unnamed')}
-                  meta={[item.default !== null && item.default + (item.unit ? ' ' + item.unit : '')]}
-                  actions={
-                    <ActionButton
-                      label={t('flow.removeParameter')}
-                      icon={Trash2}
-                      iconOnly
-                      variant="quiet"
-                      onClick={() => onChange(removeParameter(rules, index))}
-                    />
-                  }
-                />
-                <div className="authoring-card-body">
-                  <TextField
-                    label={t('flow.parameterName')}
-                    value={item.id}
-                    maxLength={64}
-                    error={problem === 'name' || problem === 'duplicate' ? t(problemCopy[problem]) : undefined}
-                    onChange={(event) => onChange(updateParameter(rules, index, { id: event.target.value.trim() }))}
-                  />
-                  <SelectField
-                    label={t('flow.parameterKind')}
-                    value={item.kind ?? 'number'}
-                    onChange={(event) => onChange(setParameterKind(rules, index, event.target.value as ParameterKind))}
-                  >
-                    {parameterKinds.map((kind) => (
-                      <option key={kind} value={kind}>
-                        {t(kindLabels[kind])}
-                      </option>
-                    ))}
-                  </SelectField>
-                  {item.kind === 'bool' && (
-                    <SelectField
-                      label={t('flow.parameterDefaultChoice')}
-                      value={String(item.default ?? 0)}
-                      onChange={(event) =>
-                        onChange(updateParameter(rules, index, { default: Number(event.target.value) }))
-                      }
-                    >
-                      <option value="1">{t('flow.parameterDefaultYes')}</option>
-                      <option value="0">{t('flow.parameterDefaultNo')}</option>
-                    </SelectField>
-                  )}
-                  {item.kind === 'enum' && (
-                    <>
-                      <TextField
-                        label={t('flow.parameterValues')}
-                        value={(item.values ?? []).join(', ')}
-                        error={problem === 'values' ? t(problemCopy.values) : undefined}
-                        onChange={(event) => {
-                          const values = event.target.value
-                            .split(',')
-                            .map((value) => value.trim())
-                            .filter((value) => value !== '');
-                          onChange(
-                            updateParameter(rules, index, {
-                              values,
-                              defaultValue:
-                                item.defaultValue && values.includes(item.defaultValue) ? item.defaultValue : undefined,
-                            }),
-                          );
-                        }}
-                      />
-                      <SelectField
-                        label={t('flow.parameterDefaultChoice')}
-                        value={item.defaultValue ?? item.values?.[0] ?? ''}
-                        error={problem === 'default' ? t(problemCopy.default) : undefined}
-                        onChange={(event) =>
-                          onChange(updateParameter(rules, index, { defaultValue: event.target.value }))
-                        }
-                      >
-                        {(item.values ?? []).map((value) => (
-                          <option key={value} value={value}>
-                            {value}
-                          </option>
-                        ))}
-                      </SelectField>
-                    </>
-                  )}
-                  {(item.kind ?? 'number') === 'number' && (
-                    <>
-                      {!item.optional && (
-                        <NumberField
-                          label={t('flow.parameterDefault')}
-                          value={item.default ?? ''}
-                          step="any"
-                          error={problem === 'default' || problem === 'outside' ? t(problemCopy[problem]) : undefined}
-                          onChange={(event) =>
-                            onChange(updateParameter(rules, index, { default: numberOf(event.target.value) }))
-                          }
-                        />
-                      )}{' '}
-                      <TextField
-                        label={t('flow.parameterUnit')}
-                        value={item.unit ?? ''}
-                        maxLength={32}
-                        onChange={(event) =>
-                          onChange(updateParameter(rules, index, { unit: event.target.value || null }))
-                        }
-                      />
-                      <NumberField
-                        label={t('flow.parameterMinimum')}
-                        value={item.minimum ?? ''}
-                        step="any"
-                        error={problem === 'range' ? t(problemCopy.range) : undefined}
-                        onChange={(event) =>
-                          onChange(updateParameter(rules, index, { minimum: numberOf(event.target.value) }))
-                        }
-                      />
-                      <NumberField
-                        label={t('flow.parameterMaximum')}
-                        value={item.maximum ?? ''}
-                        step="any"
-                        onChange={(event) =>
-                          onChange(updateParameter(rules, index, { maximum: numberOf(event.target.value) }))
-                        }
-                      />
-                    </>
-                  )}
-                  {(item.kind ?? 'number') === 'number' && (
-                    <CheckboxField
-                      label={t('flow.parameterOptional')}
-                      checked={item.optional === true}
-                      onChange={(event) =>
-                        onChange(
-                          updateParameter(
-                            rules,
-                            index,
-                            event.target.checked ? { optional: true, default: null } : { optional: undefined },
-                          ),
-                        )
-                      }
-                    />
-                  )}
-                  <CheckboxField
-                    label={t('flow.parameterAssignable')}
-                    checked={item.assignable}
-                    onChange={(event) => onChange(updateParameter(rules, index, { assignable: event.target.checked }))}
-                  />
-                </div>
-              </li>
-            );
-          })}
+          {rules.parameters.map((_, index) => (
+            <li key={index} className="authoring-flow-input">
+              <ParameterCard
+                rules={rules}
+                index={index}
+                inputNames={takenNames}
+                problem={problems.get(index)}
+                onChange={onChange}
+              />
+            </li>
+          ))}
         </ul>
       )}
       <AddByName
@@ -215,6 +79,166 @@ export function ParametersEditor({
         onAdd={(name) => onChange(addParameter(rules, name))}
       />
     </Section>
+  );
+}
+
+/**
+ * One setting of the module: its card head and fields. Shared by the Workflow section list and any view that edits a
+ * single step, so the fields and their checks stay in one place. The caller supplies the card's container.
+ */
+export function ParameterCard({
+  rules,
+  index,
+  inputNames,
+  problem,
+  onChange,
+}: {
+  rules: RulesModel;
+  index: number;
+  /** The names of the module's inputs, which a setting may not take. */
+  inputNames: string[];
+  problem: ParameterProblem | undefined;
+  onChange: (next: RulesModel) => void;
+}) {
+  const names = useAuthoringNames(rules, inputNames, onChange);
+  const guard = useGuardedRemove(names);
+  const item = rules.parameters[index];
+  if (!item) return null;
+  return (
+    <>
+      <CardHead
+        tag={t('flow.tagSetting')}
+        name={item.id || t('flow.unnamed')}
+        meta={[item.default !== null && item.default + (item.unit ? ' ' + item.unit : '')]}
+        actions={
+          <ActionButton
+            label={t('flow.removeParameter')}
+            icon={Trash2}
+            iconOnly
+            variant="quiet"
+            onClick={() => guard.remove('setting', item.id, () => onChange(removeParameter(rules, index)))}
+          />
+        }
+      />
+      {guard.notice}
+      <div className="authoring-card-body">
+        <NameField
+          label={t('flow.parameterName')}
+          name={item.id}
+          problem={problem === 'name' || problem === 'duplicate' ? problem : undefined}
+          check={(name) => renameProblem(rules, 'setting', inputNames, index, name)}
+          onRename={(name) => names.rename('setting', index, name)}
+        />
+        <SelectField
+          label={t('flow.parameterKind')}
+          value={item.kind ?? 'number'}
+          onChange={(event) => onChange(setParameterKind(rules, index, event.target.value as ParameterKind))}
+        >
+          {parameterKinds.map((kind) => (
+            <option key={kind} value={kind}>
+              {t(kindLabels[kind])}
+            </option>
+          ))}
+        </SelectField>
+        {item.kind === 'bool' && (
+          <SelectField
+            label={t('flow.parameterDefaultChoice')}
+            value={String(item.default ?? 0)}
+            onChange={(event) => onChange(updateParameter(rules, index, { default: Number(event.target.value) }))}
+          >
+            <option value="1">{t('flow.parameterDefaultYes')}</option>
+            <option value="0">{t('flow.parameterDefaultNo')}</option>
+          </SelectField>
+        )}
+        {item.kind === 'enum' && (
+          <>
+            <TextField
+              label={t('flow.parameterValues')}
+              value={(item.values ?? []).join(', ')}
+              error={problem === 'values' ? t(problemCopy.values) : undefined}
+              onChange={(event) => {
+                const values = event.target.value
+                  .split(',')
+                  .map((value) => value.trim())
+                  .filter((value) => value !== '');
+                onChange(
+                  updateParameter(rules, index, {
+                    values,
+                    defaultValue:
+                      item.defaultValue && values.includes(item.defaultValue) ? item.defaultValue : undefined,
+                  }),
+                );
+              }}
+            />
+            <SelectField
+              label={t('flow.parameterDefaultChoice')}
+              value={item.defaultValue ?? item.values?.[0] ?? ''}
+              error={problem === 'default' ? t(problemCopy.default) : undefined}
+              onChange={(event) => onChange(updateParameter(rules, index, { defaultValue: event.target.value }))}
+            >
+              {(item.values ?? []).map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
+            </SelectField>
+          </>
+        )}
+        {(item.kind ?? 'number') === 'number' && (
+          <>
+            {!item.optional && (
+              <NumberField
+                label={t('flow.parameterDefault')}
+                value={item.default ?? ''}
+                step="any"
+                error={problem === 'default' || problem === 'outside' ? t(problemCopy[problem]) : undefined}
+                onChange={(event) => onChange(updateParameter(rules, index, { default: numberOf(event.target.value) }))}
+              />
+            )}{' '}
+            <TextField
+              label={t('flow.parameterUnit')}
+              value={item.unit ?? ''}
+              maxLength={32}
+              onChange={(event) => onChange(updateParameter(rules, index, { unit: event.target.value || null }))}
+            />
+            <NumberField
+              label={t('flow.parameterMinimum')}
+              value={item.minimum ?? ''}
+              step="any"
+              error={problem === 'range' ? t(problemCopy.range) : undefined}
+              onChange={(event) => onChange(updateParameter(rules, index, { minimum: numberOf(event.target.value) }))}
+            />
+            <NumberField
+              label={t('flow.parameterMaximum')}
+              value={item.maximum ?? ''}
+              step="any"
+              onChange={(event) => onChange(updateParameter(rules, index, { maximum: numberOf(event.target.value) }))}
+            />
+          </>
+        )}
+        {(item.kind ?? 'number') === 'number' && (
+          <CheckboxField
+            label={t('flow.parameterOptional')}
+            checked={item.optional === true}
+            onChange={(event) =>
+              onChange(
+                updateParameter(
+                  rules,
+                  index,
+                  event.target.checked ? { optional: true, default: null } : { optional: undefined },
+                ),
+              )
+            }
+          />
+        )}
+        <CheckboxField
+          label={t('flow.parameterAssignable')}
+          checked={item.assignable}
+          onChange={(event) => onChange(updateParameter(rules, index, { assignable: event.target.checked }))}
+        />
+      </div>
+      <NoteField note={item.note} onChange={(note) => onChange(updateParameter(rules, index, { note }))} />
+    </>
   );
 }
 

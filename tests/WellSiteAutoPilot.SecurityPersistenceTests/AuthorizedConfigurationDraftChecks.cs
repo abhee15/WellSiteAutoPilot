@@ -14,6 +14,7 @@ using WellSiteAutoPilot.Persistence.Assets;
 using WellSiteAutoPilot.Persistence.ConfiguredLogic;
 using WellSiteAutoPilot.Persistence.Logic;
 using WellSiteAutoPilot.Persistence.Security;
+using WellSiteAutoPilot.Tests.Shared;
 
 internal static class AuthorizedConfigurationDraftChecks
 {
@@ -77,7 +78,7 @@ internal static class AuthorizedConfigurationDraftChecks
             var catalog = new LogicModuleCatalogRepository(setup);
             await new LogicModuleCatalogService(catalog, TimeProvider.System).RegisterAsync(
                 new(manifest, new string('1', 64), LogicModuleTrustStatus.TrustedPublisher));
-            var service = new ConfiguredLogicService(new ConfiguredLogicRepository(setup), new AssetRepository(setup), catalog, TimeProvider.System);
+            var service = new ConfiguredLogicService(new ConfiguredLogicRepository(setup, readRules: FixedReadRuleSource.Shipped), new AssetRepository(setup), catalog, TimeProvider.System);
             var draftCommand = new CreateConfiguredLogicCommand(name, manifest, "{}", [new("target", assetA, "{}")], [], null);
             var applicationDraft = await service.CreateAuthorizedAsync(draftCommand, subject, actor);
             await service.CreateRevisionAuthorizedAsync(applicationDraft.Id,
@@ -101,7 +102,7 @@ internal static class AuthorizedConfigurationDraftChecks
             {
                 try
                 {
-                    await new ConfiguredLogicRepository(failing).AddRevisionAuthorizedAsync(Draft(config, 3, assetA), subject, actor);
+                    await new ConfiguredLogicRepository(failing, readRules: FixedReadRuleSource.Shipped).AddRevisionAuthorizedAsync(Draft(config, 3, assetA), subject, actor);
                     throw new InvalidOperationException("Injected failure was not observed.");
                 }
                 catch (InvalidOperationException exception) when (exception.Message == "draft-save-probe") { }
@@ -131,7 +132,7 @@ internal static class AuthorizedConfigurationDraftChecks
             var writerOptions = new DbContextOptionsBuilder<WellSiteAutoPilotDbContext>(options).AddInterceptors(pause).Options;
             await using (var writer = new WellSiteAutoPilotDbContext(writerOptions))
             {
-                var write = new ConfiguredLogicRepository(writer).AddRevisionAuthorizedAsync(Draft(config, 3, assetA), subject, actor);
+                var write = new ConfiguredLogicRepository(writer, readRules: FixedReadRuleSource.Shipped).AddRevisionAuthorizedAsync(Draft(config, 3, assetA), subject, actor);
                 try
                 {
                     await pause.Reached.Task.WaitAsync(TimeSpan.FromSeconds(15));
@@ -195,7 +196,7 @@ internal static class AuthorizedConfigurationDraftChecks
             async Task WriteAsync(Func<ConfiguredLogicRepository, Task> write)
             {
                 await using var db = new WellSiteAutoPilotDbContext(options);
-                await write(new ConfiguredLogicRepository(db));
+                await write(new ConfiguredLogicRepository(db, readRules: FixedReadRuleSource.Shipped));
             }
             ConfiguredLogicRevision Draft(Guid id, int number, Guid asset) => new(
                 Guid.NewGuid(), id, number, "draft-probe", "1.0.0", "{}", ExecutionMode.Shadow, "{}",

@@ -16,10 +16,13 @@ public static class ScalarStructuredInput
     public static bool IsScalar(ExecutionInputBindingV2 binding) =>
         AdapterReadRules.IsScalarCapability(binding.RequiredCapability);
 
-    /// <summary>True when the adapter's read rule serves this exact scalar declaration for the binding's provider.</summary>
+    /// <summary>
+    /// True when the Server pinned a source for this scalar declaration. The Server pins one only after the adapter's own read rule
+    /// (from the Gateway's descriptor) serves the exact quantity, capability and schema, and the Gateway checks the read again; the
+    /// worker holds no list of adapters, so a newly installed provider runs without a worker change.
+    /// </summary>
     public static bool IsServed(ExecutionInputBindingV2 binding) =>
-        binding.Source is not null &&
-        AdapterReadRules.Find(binding.ProviderId)?.AllowsCurrentRead(binding.Quantity, binding.RequiredCapability, binding.SchemaId) == true;
+        binding.Source is not null && IsScalar(binding) && binding.Quantity is { Length: > 0 };
 
     public static async Task<StructuredInputValue> BuildAsync(ExecutionInputBindingV2 binding, StructuredInputDefinition declared,
         EngineeringValue measurement, DateTimeOffset evaluationTimeUtc, CancellationToken cancellationToken)

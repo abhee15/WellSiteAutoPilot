@@ -1,0 +1,258 @@
+{
+  "$comment": "Generated from the C# rules records and engine by RulesContract. Do not edit; run: dotnet run --project tools/WellSiteAutoPilot.Cli -- rules contract write, then npm run generate-rules-contract in src/web.",
+  "entryPoint": "wsa.declarative.rules.v1",
+  "decisionsEntryPoint": "wsa.declarative.rules.v2",
+  "keywords": [
+    "true",
+    "false",
+    "and",
+    "or",
+    "not"
+  ],
+  "functions": [
+    {
+      "name": "min",
+      "parameters": [
+        "a",
+        "b"
+      ],
+      "minimumArguments": 2,
+      "maximumArguments": 8,
+      "signature": "min(a, b, ...)",
+      "summary": "The smallest of the numbers."
+    },
+    {
+      "name": "max",
+      "parameters": [
+        "a",
+        "b"
+      ],
+      "minimumArguments": 2,
+      "maximumArguments": 8,
+      "signature": "max(a, b, ...)",
+      "summary": "The largest of the numbers."
+    },
+    {
+      "name": "avg",
+      "parameters": [
+        "a"
+      ],
+      "minimumArguments": 1,
+      "maximumArguments": 8,
+      "signature": "avg(a, ...)",
+      "summary": "The average of the numbers."
+    },
+    {
+      "name": "abs",
+      "parameters": [
+        "value"
+      ],
+      "minimumArguments": 1,
+      "maximumArguments": 1,
+      "signature": "abs(value)",
+      "summary": "The number without its sign."
+    },
+    {
+      "name": "round",
+      "parameters": [
+        "value",
+        "decimals"
+      ],
+      "minimumArguments": 1,
+      "maximumArguments": 2,
+      "signature": "round(value, decimals?)",
+      "summary": "Rounds a number to 0 to 10 decimals (default 0); halves round away from zero."
+    },
+    {
+      "name": "ceil",
+      "parameters": [
+        "value",
+        "decimals"
+      ],
+      "minimumArguments": 1,
+      "maximumArguments": 2,
+      "signature": "ceil(value, decimals?)",
+      "summary": "Rounds a number up to 0 to 10 decimals (default 0)."
+    },
+    {
+      "name": "floor",
+      "parameters": [
+        "value",
+        "decimals"
+      ],
+      "minimumArguments": 1,
+      "maximumArguments": 2,
+      "signature": "floor(value, decimals?)",
+      "summary": "Rounds a number down to 0 to 10 decimals (default 0)."
+    },
+    {
+      "name": "clamp",
+      "parameters": [
+        "value",
+        "lowest",
+        "highest"
+      ],
+      "minimumArguments": 3,
+      "maximumArguments": 3,
+      "signature": "clamp(value, lowest, highest)",
+      "summary": "Holds a number between a lowest and a highest value."
+    },
+    {
+      "name": "if",
+      "parameters": [
+        "condition",
+        "then",
+        "otherwise"
+      ],
+      "minimumArguments": 3,
+      "maximumArguments": 3,
+      "signature": "if(condition, then, otherwise)",
+      "summary": "The second value when the condition is true, otherwise the third. Both must be the same kind."
+    },
+    {
+      "name": "hasValue",
+      "parameters": [
+        "input"
+      ],
+      "minimumArguments": 1,
+      "maximumArguments": 1,
+      "signature": "hasValue(input)",
+      "summary": "True when an optional input or setting has a value in this run. Only optional ones can be tested."
+    },
+    {
+      "name": "previous",
+      "parameters": [
+        "state"
+      ],
+      "minimumArguments": 1,
+      "maximumArguments": 1,
+      "signature": "previous(state)",
+      "summary": "The value a state item had at the end of the last completed run of this logic on this asset. Fails the run when there is none; test hasPrevious first."
+    },
+    {
+      "name": "hasPrevious",
+      "parameters": [
+        "state"
+      ],
+      "minimumArguments": 1,
+      "maximumArguments": 1,
+      "signature": "hasPrevious(state)",
+      "summary": "True when the last completed run of this logic on this asset left a value for the state item."
+    }
+  ],
+  "operators": [
+    {
+      "symbol": "or",
+      "summary": "True when either side is true. Also written ||."
+    },
+    {
+      "symbol": "and",
+      "summary": "True when both sides are true. Also written &&."
+    },
+    {
+      "symbol": "not",
+      "summary": "Turns true into false and false into true. Also written !."
+    },
+    {
+      "symbol": "<",
+      "summary": "True when the left number is below the right."
+    },
+    {
+      "symbol": "<=",
+      "summary": "True when the left number is below or equal to the right."
+    },
+    {
+      "symbol": ">",
+      "summary": "True when the left number is above the right."
+    },
+    {
+      "symbol": ">=",
+      "summary": "True when the left number is above or equal to the right."
+    },
+    {
+      "symbol": "==",
+      "summary": "True when both sides are equal."
+    },
+    {
+      "symbol": "!=",
+      "summary": "True when the sides differ."
+    },
+    {
+      "symbol": "+",
+      "summary": "Adds two numbers."
+    },
+    {
+      "symbol": "-",
+      "summary": "Subtracts two numbers, or negates one."
+    },
+    {
+      "symbol": "*",
+      "summary": "Multiplies two numbers."
+    },
+    {
+      "symbol": "/",
+      "summary": "Divides two numbers."
+    }
+  ],
+  "patterns": {
+    "identifier": "^[A-Za-z][A-Za-z0-9_]{0,63}$",
+    "code": "^[A-Z][A-Z0-9_]{0,127}$",
+    "alarmId": "^[A-Za-z0-9_-]{1,64}$"
+  },
+  "reservedOutcomeCodes": [
+    "NO_RULE_MATCHED",
+    "DECISIONS_EVALUATED"
+  ],
+  "kinds": {
+    "parameter": [
+      "number",
+      "bool",
+      "enum"
+    ],
+    "calculation": [
+      "number",
+      "bool"
+    ],
+    "state": [
+      "number",
+      "bool",
+      "text"
+    ],
+    "alarmAction": [
+      "set",
+      "clear"
+    ],
+    "auditMode": [
+      "first",
+      "all"
+    ],
+    "auditElementMode": [
+      "all"
+    ],
+    "oncePer": [
+      "day"
+    ]
+  },
+  "limits": {
+    "maximumDefinitionBytes": 32768,
+    "maximumDecisionsDefinitionBytes": 65536,
+    "maximumItems": 32,
+    "maximumDecisions": 8,
+    "maximumDecisionRules": 256,
+    "maximumIdentifierLength": 64,
+    "maximumCodeLength": 128,
+    "maximumAlarmIdLength": 64,
+    "maximumTitleLength": 160,
+    "maximumNoteLength": 280,
+    "maximumSetpointLength": 128,
+    "maximumReasonLength": 500,
+    "maximumStateValueLength": 256,
+    "maximumEnumValues": 32,
+    "maximumEnumValueLength": 64,
+    "minimumGroupMembers": 2,
+    "maximumGroupMembers": 8,
+    "maximumExpressionLength": 512,
+    "maximumExpressionNodes": 128,
+    "maximumExpressionDepth": 32
+  }
+}

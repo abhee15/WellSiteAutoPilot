@@ -39,6 +39,12 @@ public static class ForeSiteDailyAverageContract
     /// <summary>Most additional quantities one well's daily record may report as observed.</summary>
     public const int MaximumObservedQuantities = 128;
 
+    /// <summary>
+    /// <see cref="IsObservableQuantityName"/> as a whole-name pattern, so the adapter can declare its daily fields as a family of
+    /// readings (any field its daily record has) and the offline kit can check the same names.
+    /// </summary>
+    public const string QuantityPattern = "(?!(?:Id|WellId)(?![A-Za-z0-9_]))[A-Za-z][A-Za-z0-9_]{0,63}";
+
     /// <summary>Provider field names are identifiers; anything else is not a quantity and is never offered.</summary>
     public static bool IsObservableQuantityName(string? name) =>
         name is { Length: > 0 and <= 64 } && char.IsAsciiLetter(name[0]) &&

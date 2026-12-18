@@ -65,6 +65,17 @@ function validGroups(adapter: Record<string, unknown>): boolean {
     group.operationKeys.every(key => keys.includes(key)) && workflows(group.workflows, group.operationKeys));
 }
 
+const strings = (value: unknown) => Array.isArray(value) && value.every(item => typeof item === 'string' && item.length > 0);
+// Asset types are optional for an older server; when present each names its kind and nouns, and a classification its classes.
+function assetTypes(value: unknown): boolean {
+  if (value == null) return true;
+  return Array.isArray(value) && value.every(type => object(type) && typeof type.resourceKind === 'string' &&
+    typeof type.singular === 'string' && typeof type.plural === 'string' &&
+    (type.classification == null || (object(type.classification) && typeof type.classification.attributeKey === 'string' &&
+      typeof type.classification.label === 'string' && Array.isArray(type.classification.classes) &&
+      type.classification.classes.every(item => object(item) && typeof item.key === 'string' && typeof item.displayName === 'string'))));
+}
+
 export async function loadAdapterOperations(signal: AbortSignal): Promise<AdapterOperationsResponse[]> {
   const body = await read('adapter-operations', signal);
   if (!Array.isArray(body) || !body.every(adapter => object(adapter) && typeof adapter.adapterKey === 'string' &&
@@ -76,6 +87,7 @@ export async function loadAdapterOperations(signal: AbortSignal): Promise<Adapte
       schema(operation.request) && schema(operation.response) && (operation.structuredResponse == null || schema(operation.structuredResponse)) && object(operation.limits) &&
       Number.isSafeInteger(operation.limits.maximumQuantities) && Number.isSafeInteger(operation.limits.maximumValueBytes) &&
       Number.isSafeInteger(operation.limits.maximumReplyBytes) &&
-      (operation.documentation == null || documentation(operation.documentation))) && validGroups(adapter))) throw new ConnectionsError('invalidResponse');
+      (operation.documentation == null || documentation(operation.documentation)) &&
+      (operation.appliesTo == null || strings(operation.appliesTo))) && assetTypes(adapter.assetTypes) && validGroups(adapter))) throw new ConnectionsError('invalidResponse');
   return body as AdapterOperationsResponse[];
 }

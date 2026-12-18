@@ -11,6 +11,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 import check_api_authorization
+import check_file_names
 
 GENERATED_PREFIX = "src/web/src/api/generated/"
 GENERATED_ALLOWED = {"src/web/src/api/generated/README.md"}
@@ -113,7 +114,8 @@ def validate_command_dispatch(root: Path) -> list[str]:
     return errors
 
 
-GATEWAY_PROGRAM = "src/integration/WellSiteAutoPilot.IntegrationGateway/Program.cs"
+# The Gateway is composed in GatewayHost so a host can add adapters; Program.cs only builds and runs it.
+GATEWAY_HOST = "src/integration/WellSiteAutoPilot.IntegrationGateway/GatewayHost.cs"
 GATEWAY_ROUTE = re.compile(r"\bv1\.Map(?:Get|Post|Put|Patch|Delete)\(")
 RETRY_HANDLERS = ("AddStandardResilienceHandler", "AddResilienceHandler", "AddStandardHedgingHandler",
                   "AddPolicyHandler", "AddTransientHttpErrorPolicy", "Polly")
@@ -123,8 +125,11 @@ def validate_gateway_routes(program: str) -> list[str]:
     """Every Gateway route needs an authorization policy, and a command route must be server-only."""
     errors: list[str] = []
     starts = [match.start() for match in GATEWAY_ROUTE.finditer(program)]
-    end = program.find("app.Run()")
-    boundaries = starts + [end if end > (starts[-1] if starts else -1) else len(program)]
+    if not starts:
+        # A move or rename that hides the routes from this check must fail it, not pass it with nothing checked.
+        return ["no Gateway routes found: the route and command-route checks would pass without checking anything"]
+    ends = [index for index in (program.find("app.Run()"), program.find("return app;")) if index > starts[-1]]
+    boundaries = starts + [min(ends) if ends else len(program)]
     for begin, stop in zip(starts, boundaries[1:]):
         block = program[begin:stop]
         route = re.search(r'"(/[^"]*)"', block)
@@ -142,7 +147,7 @@ def validate_command_client(program: str) -> list[str]:
     anchor = "SimulatorCommandProvider.ClientName"
     start = program.find("AddHttpClient(" + anchor)
     if start < 0:
-        return ["Gateway Program.cs no longer registers the simulator command client by SimulatorCommandProvider.ClientName"]
+        return ["the Gateway host no longer registers the simulator command client by SimulatorCommandProvider.ClientName"]
     # The registration is one statement: it ends at the first ";" line break after the lambda's closing brace.
     body_end = program.find("}", start)
     statement = program[start:program.find(";\n", body_end) + 1]
@@ -177,6 +182,11 @@ def validate_changed_paths(changed: list[str]) -> list[str]:
     ]
 
 
+def tracked_paths(root: Path) -> list[str]:
+    result = subprocess.run(["git", "ls-files", "-z"], cwd=root, check=True, capture_output=True)
+    return [entry.decode("utf-8") for entry in result.stdout.split(b"\0") if entry]
+
+
 def changed_paths(root: Path, base_sha: str) -> list[str]:
     result = subprocess.run(
         ["git", "diff", "--name-only", "--diff-filter=ACMRT", "-z", f"{base_sha}...HEAD"],
@@ -195,17 +205,16 @@ def main() -> int:
         errors = validate_references(root)
         errors += validate_schedule_resolution(root)
         errors += validate_command_dispatch(root)
-        gateway = (root / GATEWAY_PROGRAM).read_text(encoding="utf-8-sig")
+        gateway = (root / GATEWAY_HOST).read_text(encoding="utf-8-sig")
         errors += validate_gateway_routes(gateway)
         errors += validate_command_client(gateway)
         errors += validate_server_command_client((root / "src/server/WellSiteAutoPilot.Server/Program.cs").read_text(encoding="utf-8-sig"))
         # Fail the existing CI conventions job when a protected API changes its
         # reviewed route name or legacy authorization metadata. This remains a
         # static tripwire, not scoped-grant enforcement or cutover approval.
-        program = root / "src/server/WellSiteAutoPilot.Server/Program.cs"
-        errors += check_api_authorization.validate_routes(
-            program.read_text(encoding="utf-8")
-        )
+        api, splice_errors = check_api_authorization.api_source(root)
+        errors += splice_errors + check_api_authorization.validate_routes(api)
+        errors += check_file_names.validate_file_names(tracked_paths(root))
         if args.base_sha:
             errors += validate_changed_paths(changed_paths(root, args.base_sha))
     except (OSError, ET.ParseError, subprocess.CalledProcessError) as error:

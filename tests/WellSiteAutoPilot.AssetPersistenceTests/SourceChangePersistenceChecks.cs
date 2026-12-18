@@ -1,4 +1,6 @@
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using WellSiteAutoPilot.Application.Connections.Importing;
 using WellSiteAutoPilot.Application.Security;
 using WellSiteAutoPilot.Failures;
@@ -48,6 +50,14 @@ internal static class SourceChangePersistenceChecks
                 "active and historical revisions remain distinguishable");
             await Check(changed);
             CheckTrue((await Read()).Total == 2, "identical checks deduplicate durable evidence");
+            // A connection test can write the Connection row after a check's snapshot. Begin and Complete each meet one such write.
+            var touchedOnce = new ConnectionRowWrite(options, connectionId, lockIndex => lockIndex is 1 or 3);
+            var retried = await Check(changed, touchedOnce);
+            CheckTrue(retried.Status == "Complete" && touchedOnce.Locks == 4 && (await Read()).Total == 2,
+                "a concurrent Connection row write repeats the check instead of failing it");
+            var touchedAlways = new ConnectionRowWrite(options, connectionId, _ => true);
+            await Reject(() => Check(changed, touchedAlways), "SOURCE_CHECK_CONFLICT");
+            CheckTrue(touchedAlways.Locks == 3 && (await Read()).LatestCheck!.Id == retried.Id, "serialization retries are bounded and leave nothing behind");
             await Check(new(true, [Well(0, false), Well(1, false), Well(2, false)], [], "Gateway account", [], ["0", "101", "202"]));
             CheckTrue((await Read()).Total == 2, "source reversion cannot clear prior findings");
             await Check(new(false, [], ["Source timed out"], "Gateway account", ["deviceType"]));
@@ -123,9 +133,10 @@ internal static class SourceChangePersistenceChecks
             await db.RolePermissions.Where(p => p.RoleId == exactRoleId).ExecuteDeleteAsync();
             await db.RoleDefinitions.Where(r => r.Id == exactRoleId).ExecuteDeleteAsync();
         }
-        async Task<SourceCheckSummary> Check(DiscoveryResult? result)
+        async Task<SourceCheckSummary> Check(DiscoveryResult? result, IInterceptor? interceptor = null)
         {
-            await using var context = new WellSiteAutoPilotDbContext(options);
+            await using var context = new WellSiteAutoPilotDbContext(interceptor is null ? options
+                : new DbContextOptionsBuilder<WellSiteAutoPilotDbContext>(options).AddInterceptors(interceptor).Options);
             var repository = new SourceChangeRepository(context);
             var start = await repository.BeginAsync(connectionId, 1, subject, actor, default);
             return await repository.CompleteAsync(connectionId, start.Id, result, subject, actor, default);
@@ -143,4 +154,26 @@ internal static class SourceChangePersistenceChecks
     }
     private static void CheckTrue(bool condition, string message)
     { if (!condition) throw new InvalidOperationException("Source change persistence failed: " + message); }
+}
+
+/// <summary>
+/// Before the chosen Connection row locks, commits a write to that row from another session, as a connection test does.
+/// The write lands after the check's serializable snapshot, so the lock meets a serialization failure.
+/// </summary>
+internal sealed class ConnectionRowWrite(DbContextOptions<WellSiteAutoPilotDbContext> options, Guid connectionId, Func<int, bool> writeBefore)
+    : DbCommandInterceptor
+{
+    public int Locks { get; private set; }
+
+    public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData,
+        InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+    {
+        if (command.CommandText.Contains("FOR UPDATE OF c", StringComparison.Ordinal) && writeBefore(++Locks))
+        {
+            await using var other = new WellSiteAutoPilotDbContext(options);
+            await other.Connections.Where(c => c.Id == connectionId)
+                .ExecuteUpdateAsync(set => set.SetProperty(c => c.LastTestMessage, c => c.LastTestMessage), cancellationToken);
+        }
+        return result;
+    }
 }

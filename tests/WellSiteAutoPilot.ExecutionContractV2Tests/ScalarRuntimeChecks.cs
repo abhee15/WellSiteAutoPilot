@@ -5,6 +5,7 @@ using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
 using WellSiteAutoPilot.Messaging.Contracts.Execution;
 using WellSiteAutoPilot.Worker.DotNet.Execution;
+using WellSiteAutoPilot.Tests.Shared;
 
 namespace WellSiteAutoPilot.ExecutionContractV2Tests;
 
@@ -16,7 +17,7 @@ internal static class ScalarRuntimeChecks
     public static async Task RunAsync()
     {
         var now = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero);
-        var foresite = AdapterReadRules.Find("foresite")!;
+        var foresite = ShippedReadRules.Find("foresite")!;
         Assert(foresite.AllowsCurrentRead("PumpFillage", AdapterReadRules.EngineeringCurrentCapability, SchemaId),
             "A registered scalar V2 declaration was refused assignment.");
         Assert(!foresite.AllowsCurrentRead("Quantity1", AdapterReadRules.EngineeringCurrentCapability, SchemaId),
@@ -29,7 +30,7 @@ internal static class ScalarRuntimeChecks
 
         // A daily field is the provider's own name, read as the latest finished production day. Only ForeSite serves them,
         // only with the daily capability and a schema, and never a name that is not an identifier.
-        var cygnet = AdapterReadRules.Find("cygnet")!;
+        var cygnet = ShippedReadRules.Find("cygnet")!;
         Assert(foresite.AllowsCurrentRead("GrossRate", AdapterReadRules.EngineeringDailyCapability, SchemaId),
             "A provider daily field was refused assignment.");
         Assert(!foresite.AllowsCurrentRead("GrossRate", AdapterReadRules.EngineeringCurrentCapability, SchemaId),
@@ -88,7 +89,11 @@ internal static class ScalarRuntimeChecks
             new(Guid.NewGuid(), Guid.NewGuid(), 1, Guid.NewGuid(), "foresite.well"), AdapterReadRules.EngineeringCurrentCapability, SchemaId);
         Assert(ScalarStructuredInput.IsScalar(binding) && ScalarStructuredInput.IsServed(binding), "A served scalar binding was refused.");
         Assert(!ScalarStructuredInput.IsServed(binding with { Source = null }), "A scalar binding without an authorized read plan was accepted.");
-        Assert(!ScalarStructuredInput.IsServed(binding with { Quantity = "Quantity1" }), "A scalar binding for an unregistered quantity was accepted.");
+        // The server pins a source only after the adapter's own description allows the read, and the Gateway checks the
+        // quantity again, so the worker trusts the pin: an adapter it has never heard of is served the same way.
+        Assert(ScalarStructuredInput.IsServed(binding with { ProviderId = "fakeflow", Quantity = "FlowRate" }),
+            "A pinned scalar from an adapter unknown to the worker was refused.");
+        Assert(!ScalarStructuredInput.IsServed(binding with { Quantity = "" }), "A scalar binding without a quantity was accepted.");
         Assert(!ScalarStructuredInput.IsScalar(binding with { RequiredCapability = "structured.current" }), "Cards were treated as scalars.");
 
         var declared = new StructuredInputDefinition(requirement, SchemaId, schema);

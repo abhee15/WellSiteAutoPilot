@@ -6,7 +6,6 @@ import { addCurrentInput, blankContractManifest } from '../../src/views/contract
 import { emptyRules, serializeRules } from '../../src/views/rulesModel';
 import {
   editGuidedModuleDraft,
-  getGuidedModuleAuthoringGuidance,
   getGuidedModuleDraft,
   listAdapterOperations,
   listConnectionAdapters,
@@ -20,7 +19,6 @@ import {
 
 vi.mock('../../src/api/generated/v1/sdk.gen', () => ({
   editGuidedModuleDraft: vi.fn(),
-  getGuidedModuleAuthoringGuidance: vi.fn(),
   getGuidedModuleDraft: vi.fn(),
   listAdapterOperations: vi.fn(),
   listConnectionAdapters: vi.fn(),
@@ -139,7 +137,6 @@ beforeEach(() => {
     listPendingGuidedModuleSubmissions,
   ])
     vi.mocked(empty).mockResolvedValue({ data: [] } as never);
-  vi.mocked(getGuidedModuleAuthoringGuidance).mockResolvedValue({ data: { readings: [] } } as never);
   vi.mocked(listGuidedModuleQuantitySources).mockResolvedValue({ data: { sources: [] } } as never);
 });
 afterEach(() => {
@@ -192,7 +189,7 @@ const edits: [string, () => Promise<void>][] = [
     'an input made optional',
     async () => {
       await openAt('#authoring/draft:dg');
-      fireEvent.click(screen.getByRole('radio', { name: 'Optional' }));
+      fireEvent.click(screen.getByRole('switch', { name: 'Required' }));
     },
   ],
   [
@@ -214,7 +211,6 @@ const edits: [string, () => Promise<void>][] = [
     'a removed test scenario',
     async () => {
       await openAt('#authoring/draft:dg');
-      tab(/^Tests/);
       fireEvent.click(screen.getByRole('button', { name: 'Remove scenario' }));
     },
   ],
@@ -301,16 +297,14 @@ describe('Revert to saved', () => {
 
   it('shows the saved values again on every part of the module', async () => {
     await openAt('#authoring/draft:dg');
-    tab(/^Tests/);
     fireEvent.click(screen.getByRole('button', { name: 'Remove scenario' }));
     tab(/^Inputs/);
-    fireEvent.click(screen.getByRole('radio', { name: 'Optional' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Required' }));
     fireEvent.change(screen.getByLabelText('Module name'), { target: { value: 'Renamed' } });
     await settle();
     await revert();
     expect((screen.getByLabelText('Module name') as HTMLInputElement).value).toBe('Guarded');
-    expect((screen.getByRole('radio', { name: 'Required' }) as HTMLInputElement).checked).toBe(true);
-    tab(/^Tests/);
+    expect((screen.getByRole('switch', { name: 'Required' }) as HTMLInputElement).checked).toBe(true);
     expect(screen.getByRole('button', { name: 'Remove scenario' })).toBeTruthy();
   });
 
