@@ -103,6 +103,12 @@ These run on the first branches of each lane and their results are written back 
    state, audits and calculations, `AddRule` with its starters, and `AddDecisionForm` with its limit), so a name, a starter
    or a reading is checked the same way wherever it is added. A rule goes to the decision chosen in the chart unless another
    is picked. Once the chart draws the new step, it is chosen and its editor opens.
+   `feature/authoring-small-screens` moved **Add a step** below the chosen step, so the step's editor sits right under the
+   chart at every width, and a step chosen with a tap or just added is scrolled into view (the arrow keys leave the page
+   still, so the chart stays in sight). `capture-authoring.py` now also runs at 1024 and 768 CSS px (tablet landscape and
+   portrait) and, at those and phone widths, uses a touch screen and fails when any control in the page's main area is under
+   `--size-touch-target` (as wide too when it has no words) or when a tapped rule's editor is off screen. The outline's parts
+   restate the touch-screen minimum, since their own height outranks the shared `(pointer: coarse)` rule.
 
 ## Shared components first
 
