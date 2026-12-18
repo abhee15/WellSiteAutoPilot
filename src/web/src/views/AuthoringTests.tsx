@@ -13,8 +13,9 @@ import { Notice } from '../components/Notice';
 import { Section } from '../components/Section';
 import { t } from '../localization';
 import type { RulesRequestInput } from './rulesDiagnosticsApi';
-import type { RuleStateItem, RulesModel } from './rulesModel';
+import { decisionsOutcome, type RuleStateItem, type RulesModel } from './rulesModel';
 import { checksOf, ScenarioChecksEditor, type ScenarioChecks } from './ScenarioChecks';
+import { DecisionResults } from './AuthoringDecisions';
 
 /** A run the author kept: what went in and what it gave, which Run all and submission check again. */
 export interface Scenario extends ScenarioChecks {
@@ -30,16 +31,14 @@ export interface Scenario extends ScenarioChecks {
   expectedGroup?: Record<string, number>;
   /** The declared state the run must leave; a state not listed here is not checked. */
   expectedState?: Record<string, string>;
-  /** In a module that makes several decisions, what each decision must do, by decision name; one left out is not checked. */
-  expectedDecisions?: Record<string, DecisionExpectation>;
 }
 
-/** What one decision must do: its outcome (NONE when no rule matched), reason code and group status; absent is unchecked. */
-export interface DecisionExpectation {
-  outcome?: string;
-  reasonCode?: string;
-  groupStatus?: string;
-}
+const outcomeName = (code: string | null | undefined) =>
+  code === 'NO_RULE_MATCHED'
+    ? t('flow.testNoRule')
+    : code === decisionsOutcome
+      ? t('flow.testDecisions')
+      : (code ?? '');
 
 const pairs = (value: Record<string, string | number> | undefined) =>
   Object.entries(value ?? {})
@@ -265,6 +264,21 @@ export function TestsEditor({
     );
 
   const proposal = result?.proposal ?? null;
+  // In a module that makes several decisions the run itself ends with each decision made, or with the audit that stopped it.
+  const expectable = rules.decisions
+    ? {
+        first: <option value={decisionsOutcome}>{t('flow.testDecisions')}</option>,
+        codes: [...new Set((rules.audits ?? []).map((audit) => audit.onFail.outcomeCode))],
+      }
+    : {
+        first: <option value="NONE">{t('flow.testNoRule')}</option>,
+        codes: [
+          ...new Set([
+            ...rules.rules.map((rule) => rule.outcomeCode),
+            ...(rules.audits ?? []).map((audit) => audit.onFail.outcomeCode),
+          ]),
+        ],
+      };
   const resultCurrent = resultBasis === basis;
   // A report holds only while the rules and the scenario are as they were when it ran; an edit makes it stale.
   const resultOf = (item: Scenario) => {
@@ -405,15 +419,11 @@ export function TestsEditor({
                 <SelectField
                   label={t('flow.scenarioExpects')}
                   value={item.expectedOutcome}
+                  helper={rules.decisions ? t('flow.testDecisionsHint') : undefined}
                   onChange={(event) => onChangeExpected(index, event.target.value)}
                 >
-                  <option value="NONE">{t('flow.testNoRule')}</option>
-                  {[
-                    ...new Set([
-                      ...rules.rules.map((rule) => rule.outcomeCode),
-                      ...(rules.audits ?? []).map((audit) => audit.onFail.outcomeCode),
-                    ]),
-                  ].map((code) => (
+                  {expectable.first}
+                  {expectable.codes.map((code) => (
                     <option key={code} value={code}>
                       {code}
                     </option>
@@ -464,6 +474,7 @@ export function TestsEditor({
                           expectedCalculations: next.expectedCalculations,
                           expectedReasonCode: next.expectedReasonCode,
                           expectedAlarms: next.expectedAlarms,
+                          expectedDecisions: next.expectedDecisions,
                         })
                     : undefined
                 }
@@ -479,11 +490,8 @@ export function TestsEditor({
               {t('flow.testStale')}
             </Notice>
           )}
-          <CardHead
-            tag={t('flow.testOutcome')}
-            name={result.outcomeCode === 'NO_RULE_MATCHED' ? t('flow.testNoRule') : (result.outcomeCode ?? '')}
-            meta={[result.ruleId]}
-          />
+          <CardHead tag={t('flow.testOutcome')} name={outcomeName(result.outcomeCode)} meta={[result.ruleId]} />
+          <DecisionResults decisions={result.decisions} />
           {proposal && (
             <p className="authoring-result-line">
               <strong>{proposal.setpoint}</strong>

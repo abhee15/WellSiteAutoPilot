@@ -5,7 +5,8 @@ import { tokenize, type Token } from './expressionCheck';
 import { inputsWindowedBy, renameWindowSetting } from './contractManifest';
 import { addDecision, decisionsOutcome, removeDecision, renameDecision } from './rulesModel';
 import type { RuleAudit, RuleGroup, RuleItem, RuleRecommendation, RulesModel } from './rulesModel';
-import type { DecisionExpectation, Scenario } from './AuthoringTests';
+import type { Scenario } from './AuthoringTests';
+import type { DecisionExpectation } from './ScenarioChecks';
 
 /** A name an expression reads and where: a run state when it is the whole argument of previous or hasPrevious. */
 export interface ExpressionName {

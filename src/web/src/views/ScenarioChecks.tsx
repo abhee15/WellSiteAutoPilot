@@ -1,8 +1,9 @@
+import { Fragment } from 'react';
 import type { GuidedRulesPreviewResponse } from '../api/generated/v1/types.gen';
 import { NumberField, SelectField } from '../components/FormFields';
 import { CollapsibleSection } from '../components/Section';
 import { t } from '../localization';
-import type { RulesModel } from './rulesModel';
+import { rulesOfDecision, type RulesModel } from './rulesModel';
 
 /**
  * What a scenario checks beyond its outcome: calculated values, the reason code and each alarm the run asks for. An id
@@ -14,6 +15,45 @@ export interface ScenarioChecks {
   expectedReasonCode?: string;
   /** Per alarm id: set, clear or none (the run asks nothing of it). */
   expectedAlarms?: Record<string, string>;
+  /** In a module that makes several decisions, what each decision must do, by decision name; one left out is not checked. */
+  expectedDecisions?: Record<string, DecisionExpectation>;
+}
+
+/** What one decision must do: its outcome (NONE when no rule matched), reason code and group status; absent is unchecked. */
+export interface DecisionExpectation {
+  outcome?: string;
+  reasonCode?: string;
+  groupStatus?: string;
+}
+
+/** What one decision of a run did, as a preview reports it. */
+interface DecisionRun {
+  decisionId: string;
+  outcomeCode: string;
+  reasonCode?: string | null;
+  groupStatus?: string | null;
+}
+
+const groupStatuses = ['proposed', 'held', 'NONE'] as const;
+
+/**
+ * What each decision of a run did, as the checks a kept scenario starts with: its outcome and reason code always, and its
+ * group status when it acted on a group. Undefined for a run of a module that makes one decision.
+ */
+export function decisionChecksOf(
+  decisions: readonly DecisionRun[] | null | undefined,
+): Record<string, DecisionExpectation> | undefined {
+  if (!decisions || decisions.length === 0) return undefined;
+  return Object.fromEntries(
+    decisions.map((decision) => [
+      decision.decisionId,
+      {
+        outcome: decision.outcomeCode === 'NO_RULE_MATCHED' ? 'NONE' : decision.outcomeCode,
+        reasonCode: decision.reasonCode ?? 'NONE',
+        ...(decision.groupStatus ? { groupStatus: decision.groupStatus } : {}),
+      },
+    ]),
+  );
 }
 
 const alarmActions = ['set', 'clear', 'none'] as const;
@@ -29,14 +69,22 @@ export function alarmIdsOf(rules: RulesModel): string[] {
   ];
 }
 
-/** Every reason code the module can give: from its rules, their group invariants and its audits. */
+/** The reason codes some rules can give, from each rule and its group's invariants. */
+function ruleReasonCodes(rules: RulesModel['rules']): string[] {
+  return rules.flatMap((rule) => [
+    ...(rule.reasonCode ? [rule.reasonCode] : []),
+    ...(rule.group?.invariants ?? []).flatMap((invariant) => (invariant.reasonCode ? [invariant.reasonCode] : [])),
+  ]);
+}
+
+/**
+ * Every reason code the run itself can give: from its rules and its audits, or, in a module that makes several decisions,
+ * only from its audits, because each decision gives its own and the run gives none of theirs.
+ */
 function reasonCodesOf(rules: RulesModel): string[] {
   return [
     ...new Set([
-      ...rules.rules.flatMap((rule) => [
-        ...(rule.reasonCode ? [rule.reasonCode] : []),
-        ...(rule.group?.invariants ?? []).flatMap((invariant) => (invariant.reasonCode ? [invariant.reasonCode] : [])),
-      ]),
+      ...(rules.decisions ? [] : ruleReasonCodes(rules.rules)),
       ...(rules.audits ?? []).flatMap((audit) => (audit.onFail.reasonCode ? [audit.onFail.reasonCode] : [])),
     ]),
   ];
@@ -50,11 +98,13 @@ export function checksOf(result: GuidedRulesPreviewResponse, rules: RulesModel):
   const calculations = result.calculations ?? [];
   const alarms = result.alarms ?? [];
   const ids = alarmIdsOf(rules);
+  const decisions = decisionChecksOf(result.decisions);
   return {
     ...(calculations.length > 0
       ? { expectedCalculations: Object.fromEntries(calculations.map((item) => [item.name, item.value])) }
       : {}),
     expectedReasonCode: result.reasonCode ?? 'NONE',
+    ...(decisions ? { expectedDecisions: decisions } : {}),
     ...(ids.length > 0
       ? {
           expectedAlarms: Object.fromEntries(
@@ -73,6 +123,13 @@ function filled<Value>(record: Record<string, Value>): Record<string, Value> | u
 function without<Value>(record: Record<string, Value> | undefined, key: string): Record<string, Value> {
   return Object.fromEntries(Object.entries(record ?? {}).filter(([name]) => name !== key));
 }
+
+const groupLabel = (status: string) =>
+  status === 'proposed'
+    ? t('flow.checkGroupProposed')
+    : status === 'held'
+      ? t('flow.checkGroupHeld')
+      : t('flow.checkGroupNone');
 
 const alarmLabel = (action: string) =>
   action === 'set'
@@ -101,10 +158,25 @@ export function ScenarioChecksEditor({
   const shownCalculations = [...new Set([...calculationIds, ...Object.keys(checks.expectedCalculations ?? {})])];
   const shownAlarms = [...new Set([...alarmIds, ...Object.keys(checks.expectedAlarms ?? {})])];
   const reason = checks.expectedReasonCode ?? '';
+  const decisionIds = (rules.decisions ?? []).map((decision) => decision.id);
+  const shownDecisions = [...new Set([...decisionIds, ...Object.keys(checks.expectedDecisions ?? {})])];
   const count =
     Object.keys(checks.expectedCalculations ?? {}).length +
     Object.keys(checks.expectedAlarms ?? {}).length +
+    Object.values(checks.expectedDecisions ?? {}).reduce((total, item) => total + Object.keys(item).length, 0) +
     (checks.expectedReasonCode === undefined ? 0 : 1);
+  // One decision's expectation, with one part set or cleared; a decision with nothing left to check is dropped.
+  const changeDecision = (id: string, part: keyof DecisionExpectation, value: string) => {
+    const kept: DecisionExpectation = without({ ...checks.expectedDecisions?.[id] }, part);
+    const next: DecisionExpectation = value === '' ? kept : { ...kept, [part]: value };
+    change({
+      expectedDecisions: filled(
+        Object.keys(next).length === 0
+          ? without(checks.expectedDecisions, id)
+          : { ...checks.expectedDecisions, [id]: next },
+      ),
+    });
+  };
   const gone = (known: string[], id: string) => (known.includes(id) ? '' : ' · ' + t('flow.checkGone'));
   const change = (patch: ScenarioChecks) => onChange?.({ ...checks, ...patch });
 
@@ -131,6 +203,71 @@ export function ScenarioChecksEditor({
             </option>
           ))}
         </SelectField>
+        {shownDecisions.map((id) => {
+          const expected = checks.expectedDecisions?.[id] ?? {};
+          const known = decisionIds.includes(id);
+          const own = known ? rulesOfDecision(rules, id).map(({ rule }) => rule) : [];
+          const outcomes = [
+            ...new Set([...own.map((rule) => rule.outcomeCode), ...(expected.outcome ? [expected.outcome] : [])]),
+          ];
+          const reasons = [
+            ...new Set([...ruleReasonCodes(own), ...(expected.reasonCode ? [expected.reasonCode] : [])]),
+          ];
+          const grouped = own.some((rule) => rule.group) || expected.groupStatus !== undefined;
+          const label = (key: 'flow.checkDecisionOutcome' | 'flow.checkDecisionReason' | 'flow.checkDecisionGroup') =>
+            t(key, { name: id }) + gone(decisionIds, id);
+          return (
+            <Fragment key={'decision:' + id}>
+              <SelectField
+                label={label('flow.checkDecisionOutcome')}
+                value={expected.outcome ?? ''}
+                disabled={!onChange}
+                onChange={(event) => changeDecision(id, 'outcome', event.target.value)}
+              >
+                <option value="">{t('flow.checkNotChecked')}</option>
+                <option value="NONE">{t('flow.testNoRule')}</option>
+                {outcomes
+                  .filter((code) => code !== 'NONE')
+                  .map((code) => (
+                    <option key={code} value={code}>
+                      {code}
+                    </option>
+                  ))}
+              </SelectField>
+              <SelectField
+                label={label('flow.checkDecisionReason')}
+                value={expected.reasonCode ?? ''}
+                disabled={!onChange}
+                onChange={(event) => changeDecision(id, 'reasonCode', event.target.value)}
+              >
+                <option value="">{t('flow.checkNotChecked')}</option>
+                <option value="NONE">{t('flow.checkReasonNone')}</option>
+                {reasons
+                  .filter((code) => code !== 'NONE')
+                  .map((code) => (
+                    <option key={code} value={code}>
+                      {code}
+                    </option>
+                  ))}
+              </SelectField>
+              {grouped && (
+                <SelectField
+                  label={label('flow.checkDecisionGroup')}
+                  value={expected.groupStatus ?? ''}
+                  disabled={!onChange}
+                  onChange={(event) => changeDecision(id, 'groupStatus', event.target.value)}
+                >
+                  <option value="">{t('flow.checkNotChecked')}</option>
+                  {groupStatuses.map((status) => (
+                    <option key={status} value={status}>
+                      {groupLabel(status)}
+                    </option>
+                  ))}
+                </SelectField>
+              )}
+            </Fragment>
+          );
+        })}
         {shownCalculations.map((id) => {
           const value = checks.expectedCalculations?.[id];
           return (
