@@ -6,6 +6,7 @@ using WellSiteAutoPilot.Application.Security;
 using WellSiteAutoPilot.Domain.Logic;
 using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.IntegrationGateway.Adapters;
+using WellSiteAutoPilot.ModuleSdk.Rules;
 
 /// <summary>
 /// An author can try changes before saving them, and a try on unsaved changes gives exactly what the same try gives once

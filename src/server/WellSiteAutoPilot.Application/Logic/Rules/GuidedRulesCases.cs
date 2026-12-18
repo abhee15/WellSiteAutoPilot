@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using WellSiteAutoPilot.Failures;
+using WellSiteAutoPilot.ModuleSdk.Rules;
 
 namespace WellSiteAutoPilot.Application.Logic.Rules;
 

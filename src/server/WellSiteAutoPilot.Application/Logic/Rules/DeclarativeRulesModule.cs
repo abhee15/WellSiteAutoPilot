@@ -3,6 +3,7 @@ using System.Text.Json;
 using WellSiteAutoPilot.Domain.Logic;
 using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.ModuleSdk;
+using WellSiteAutoPilot.ModuleSdk.Rules;
 
 namespace WellSiteAutoPilot.Application.Logic.Rules;
 

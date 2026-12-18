@@ -3,6 +3,7 @@ using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.Domain.Logic;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
 using WellSiteAutoPilot.ModuleSdk;
+using WellSiteAutoPilot.ModuleSdk.Rules;
 
 namespace WellSiteAutoPilot.Application.Logic;
 
@@ -146,7 +147,7 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
         {
             return draft.CheckRulesCases(draft.Revision, cases);
         }
-        catch (Rules.RuleExpressionException ex)
+        catch (RuleExpressionException ex)
         {
             throw new WellSiteAutoPilotException(ex.Code, FailureKind.Validation, ex.Message);
         }
@@ -175,7 +176,7 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
     /// without it the run is the first of its day. The result carries the state this run leaves. With
     /// <paramref name="unsaved"/> the run uses the author's unsaved changes, prepared as <see cref="ResolveAsync"/> says.
     /// </summary>
-    public async Task<Rules.RulesRunResult> PreviewRulesAsync(Guid id, int expectedRevision,
+    public async Task<RulesRunResult> PreviewRulesAsync(Guid id, int expectedRevision,
         IReadOnlyDictionary<string, decimal> values, IReadOnlyDictionary<string, decimal> settings,
         AccessSubject subject, IReadOnlyDictionary<string, string>? textValues = null,
         IReadOnlyDictionary<string, string>? textSettings = null, IReadOnlyCollection<string>? emptyHistory = null,
@@ -209,7 +210,7 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
     }
 
     /// <summary>Runs a resolved draft's rules; see <see cref="PreviewRulesAsync"/>.</summary>
-    public static Rules.RulesRunResult PreviewRules(GuidedModuleDraft draft,
+    public static RulesRunResult PreviewRules(GuidedModuleDraft draft,
         IReadOnlyDictionary<string, decimal> values, IReadOnlyDictionary<string, decimal> settings,
         IReadOnlyDictionary<string, string>? textValues = null, IReadOnlyDictionary<string, string>? textSettings = null,
         IReadOnlyCollection<string>? emptyHistory = null, DateTimeOffset? evaluationTimeUtc = null,
@@ -234,7 +235,7 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
                     EmptyHistoryInputs = emptyHistory is { Count: > 0 } ? emptyHistory : null
                 });
         }
-        catch (Rules.RuleExpressionException ex)
+        catch (RuleExpressionException ex)
         {
             throw new WellSiteAutoPilotException(ex.Code, FailureKind.Validation, ex.Message);
         }

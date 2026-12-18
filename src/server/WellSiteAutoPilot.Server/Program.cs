@@ -2310,7 +2310,7 @@ static IReadOnlyDictionary<string, string>? TextMap(IReadOnlyList<GuidedRuleText
     return items.ToDictionary(item => item.Name, item => item.Value, StringComparer.Ordinal);
 }
 
-static GuidedRulesPreviewResponse ToRulesPreview(int revision, WellSiteAutoPilot.Application.Logic.Rules.RulesRunResult result) =>
+static GuidedRulesPreviewResponse ToRulesPreview(int revision, WellSiteAutoPilot.ModuleSdk.Rules.RulesRunResult result) =>
     new(revision, result.OutcomeCode, result.RuleId, result.Title,
         ToRulesProposal(result.Proposal),
         result.Calculations.Select(item => new GuidedRuleValue(item.Key, item.Value)).ToArray(),
@@ -2324,7 +2324,7 @@ static GuidedRulesPreviewResponse ToRulesPreview(int revision, WellSiteAutoPilot
         result.Conditions is { Count: > 0 } conditions
             ? conditions.Select(item => new GuidedRuleCondition(item.Key, item.Value)).ToArray() : null);
 
-static GuidedRulesProposalResponse? ToRulesProposal(WellSiteAutoPilot.Application.Logic.Rules.RulesProposal? proposal) =>
+static GuidedRulesProposalResponse? ToRulesProposal(WellSiteAutoPilot.ModuleSdk.Rules.RulesProposal? proposal) =>
     proposal is null ? null : new(proposal.Setpoint, proposal.RequestedValue, proposal.SuggestedValue,
         proposal.Unit, proposal.Limited, proposal.Reason, proposal.ReasonCode);
 

@@ -4,6 +4,7 @@ using WellSiteAutoPilot.Application.Logic.Rules;
 using WellSiteAutoPilot.Application.Security;
 using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.IntegrationGateway.Adapters;
+using WellSiteAutoPilot.ModuleSdk.Rules;
 
 
 

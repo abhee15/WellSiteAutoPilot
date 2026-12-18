@@ -5,6 +5,7 @@ using WellSiteAutoPilot.Application.Logic.Rules;
 using WellSiteAutoPilot.Domain.Logic;
 using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.ModuleSdk;
+using WellSiteAutoPilot.ModuleSdk.Rules;
 
 namespace WellSiteAutoPilot.ExecutionContractV2Tests;
 

@@ -1,4 +1,5 @@
 using WellSiteAutoPilot.Failures;
+using WellSiteAutoPilot.ModuleSdk.Rules;
 
 namespace WellSiteAutoPilot.Application.Logic.Rules;
 
