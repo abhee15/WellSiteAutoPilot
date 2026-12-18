@@ -14,6 +14,7 @@ await AdapterDescriptionVersionChecks.RunAsync();
 await AdapterStubChecks.RunAsync();
 await GuidedModuleSampleChecks.RunAsync();
 await GuidedRulesPreviewStateChecks.RunAsync();
+await GuidedRulesUnsavedPreviewChecks.RunAsync();
 await ModuleProjectTransferChecks.RunAsync();
 SourceChangeChecks.Verify();
 ConnectionMonitorChecks.Verify();

@@ -107,9 +107,21 @@ public sealed record GuidedRuleText(string Name, string Value);
 /// name, in the same form a saved scenario keeps it (<see cref="GuidedRulesCaseRequest.PreviousState"/>), so previous() and
 /// hasPrevious() can be tried; left out, the run is the first of its day.
 /// </summary>
+/// <summary>
+/// Runs the draft's rules on typed values. With <paramref name="Unsaved"/> the run uses the author's unsaved changes on top
+/// of <paramref name="ExpectedRevision"/>, checked as Save checks them; nothing is saved.
+/// </summary>
 public sealed record PreviewGuidedRulesRequest(int ExpectedRevision, IReadOnlyList<GuidedRuleValue> Values,
     IReadOnlyList<GuidedRuleValue>? Settings = null, IReadOnlyList<GuidedRuleText>? TextValues = null,
-    IReadOnlyList<GuidedRuleText>? TextSettings = null, IReadOnlyDictionary<string, string>? PreviousState = null);
+    IReadOnlyList<GuidedRuleText>? TextSettings = null, IReadOnlyDictionary<string, string>? PreviousState = null,
+    GuidedUnsavedDefinitionRequest? Unsaved = null);
+
+/// <summary>
+/// The module definition as the author has it on screen and Save would send it (manifest, source hints and rules), so a
+/// try can run changes that are not saved yet. The test scenarios are not part of it; they travel with each request.
+/// </summary>
+public sealed record GuidedUnsavedDefinitionRequest(string ManifestJson,
+    IReadOnlyList<GuidedSourceHintRequest>? SourceHints = null, string? RulesJson = null);
 
 public sealed record GuidedRulesProposalResponse(string Setpoint, decimal RequestedValue, decimal SuggestedValue,
     string? Unit, bool Limited, string Reason,
@@ -152,7 +164,8 @@ public sealed record GuidedRulesCaseRequest(string Name, IReadOnlyList<GuidedRul
 public sealed record SubmitGuidedRulesRequest(int ExpectedRevision, IReadOnlyList<GuidedRulesCaseRequest> Cases);
 
 /// <summary>The author's scenarios, saved or not, to run against the draft's saved rules without submitting.</summary>
-public sealed record CheckGuidedRulesCasesRequest(int ExpectedRevision, IReadOnlyList<GuidedRulesCaseRequest> Cases);
+public sealed record CheckGuidedRulesCasesRequest(int ExpectedRevision, IReadOnlyList<GuidedRulesCaseRequest> Cases,
+    GuidedUnsavedDefinitionRequest? Unsaved = null);
 
 /// <summary>
 /// How one scenario ran: Passed, or the first expectation that failed (<paramref name="FailureCode"/> and

@@ -1478,7 +1478,7 @@ v1.MapPost("/guided-module-drafts/{id:guid}/rules-cases-check",
         CancellationToken cancellationToken) =>
     {
         var checks = await drafts.CheckRulesCasesAsync(id, request.ExpectedRevision, ToRulesCases(request.Cases),
-            access.Subject, cancellationToken);
+            access.Subject, await ReadUnsavedDefinitionAsync(request.Unsaved, cancellationToken), cancellationToken);
         return new GuidedRulesCasesCheckResponse(request.ExpectedRevision, checks.Select(check =>
             new GuidedRulesCaseCheckResponse(check.Case.Name.Trim(), check.Passed, check.FailureCode, check.Failure,
                 check.Run is null ? null : ToRulesPreview(request.ExpectedRevision, check.Run))).ToArray());
@@ -1499,7 +1499,7 @@ v1.MapPost("/guided-module-drafts/{id:guid}/rules-preview",
             request.Values.ToDictionary(item => item.Name, item => item.Value, StringComparer.Ordinal),
             (request.Settings ?? []).ToDictionary(item => item.Name, item => item.Value, StringComparer.Ordinal),
             access.Subject, TextMap(request.TextValues), TextMap(request.TextSettings), previousState: request.PreviousState,
-            cancellationToken: cancellationToken);
+            unsaved: await ReadUnsavedDefinitionAsync(request.Unsaved, cancellationToken), cancellationToken: cancellationToken);
         return ToRulesPreview(request.ExpectedRevision, result);
     })
     .WithName("PreviewGuidedModuleRules").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
@@ -2267,11 +2267,22 @@ app.MapChangeSignal();
 
 app.Run();
 
-static async Task<GuidedModuleDraftContent> ReadGuidedDraftAsync(SaveGuidedModuleDraftRequest request, CancellationToken cancellationToken)
+static Task<GuidedModuleDraftContent> ReadGuidedDraftAsync(SaveGuidedModuleDraftRequest request, CancellationToken cancellationToken) =>
+    ReadGuidedContentAsync(request.ManifestJson, request.SourceHints, request.RulesJson, request.ScenariosJson, cancellationToken);
+
+/// <summary>Reads unsaved changes a try runs exactly as Save reads them; the scenarios are not part of them.</summary>
+static async Task<GuidedModuleDraftContent?> ReadUnsavedDefinitionAsync(GuidedUnsavedDefinitionRequest? unsaved,
+    CancellationToken cancellationToken) =>
+    unsaved is null ? null
+        : await ReadGuidedContentAsync(unsaved.ManifestJson, unsaved.SourceHints, unsaved.RulesJson, null, cancellationToken);
+
+static async Task<GuidedModuleDraftContent> ReadGuidedContentAsync(string? manifestJson,
+    IReadOnlyList<GuidedSourceHintRequest>? sourceHints, string? rulesJson, string? scenariosJson,
+    CancellationToken cancellationToken)
 {
-    if (string.IsNullOrWhiteSpace(request.ManifestJson) || request.ManifestJson.Length > 65_536)
+    if (string.IsNullOrWhiteSpace(manifestJson) || manifestJson.Length > 65_536)
         throw new WellSiteAutoPilotException("GUIDED_DRAFT_MANIFEST_INVALID", FailureKind.Validation, "Provide a bounded module manifest.");
-    using var source = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(request.ManifestJson));
+    using var source = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(manifestJson));
     WellSiteAutoPilot.Domain.Logic.LogicModuleManifest manifest;
     try
     {
@@ -2282,8 +2293,8 @@ static async Task<GuidedModuleDraftContent> ReadGuidedDraftAsync(SaveGuidedModul
         throw new WellSiteAutoPilotException("GUIDED_DRAFT_MANIFEST_INVALID", FailureKind.Validation, "The module manifest is malformed.", innerException: error);
     }
     // The server owns the placeholder entry point so no client can claim runnable code; rules packages set their own.
-    return new(manifest with { EntryPoint = GuidedContractDraft.UnsetEntryPoint }, ToSourceHints(request.SourceHints),
-        request.RulesJson, request.ScenariosJson);
+    return new(manifest with { EntryPoint = GuidedContractDraft.UnsetEntryPoint }, ToSourceHints(sourceHints),
+        rulesJson, scenariosJson);
 }
 
 static GuidedLiveHistoryResponse? ToLiveHistory(WellSiteAutoPilot.Integration.Contracts.Providers.HistoryProvenance? history) =>

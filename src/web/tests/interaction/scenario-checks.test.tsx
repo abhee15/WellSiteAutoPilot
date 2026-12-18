@@ -47,7 +47,6 @@ function Harness({ initial = [], revision = 3 }: { initial?: Scenario[]; revisio
     <TestsEditor
       draftId="draft-1"
       revision={revision}
-      saved
       inputs={[{ name: 'PumpFillage', unit: '%' }]}
       rules={rules}
       scenarios={scenarios}

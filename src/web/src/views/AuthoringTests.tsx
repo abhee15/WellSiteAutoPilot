@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { checkGuidedModuleRulesCases, previewGuidedModuleRules } from '../api/generated/v1/sdk.gen';
-import type { GuidedRulesCaseCheckResponse, GuidedRulesPreviewResponse } from '../api/generated/v1/types.gen';
+import type {
+  GuidedRulesCaseCheckResponse,
+  GuidedRulesPreviewResponse,
+  GuidedUnsavedDefinitionRequest,
+} from '../api/generated/v1/types.gen';
 import { ActionButton } from '../components/ActionButton';
 import { CardHead } from './AuthoringCard';
 import { NumberField, SelectField, TextField } from '../components/FormFields';
@@ -86,11 +90,18 @@ const detailOf = (error: unknown) =>
 
 type ScenarioReport = GuidedRulesCaseCheckResponse & { key: string };
 
-/** The last Run all, by scenario name, with the revision it ran against. */
+/** The last Run all, by scenario name, with the module it ran against (see basisOf). */
 interface CheckedRun {
-  revision: number;
+  basis: string;
   results: Map<string, ScenarioReport>;
 }
+
+/**
+ * What a try ran against: the saved revision, plus the unsaved definition when there was one. A result holds only while
+ * this is unchanged, so an edit, a save or a reload makes earlier results stale rather than quietly wrong.
+ */
+const basisOf = (revision: number | null, unsaved: GuidedUnsavedDefinitionRequest | null | undefined) =>
+  JSON.stringify([revision, unsaved ?? null]);
 
 /** What a scenario sends, so a report can tell whether the scenario changed since it ran. */
 const keyOf = (scenario: Scenario | undefined) => JSON.stringify(scenario ?? null);
@@ -106,11 +117,15 @@ function ScenarioCheckResult({ result }: { result: ScenarioReport | undefined })
   );
 }
 
-/** Type values for the module's inputs, run the saved rules, and see what they would do and why. */
+/**
+ * Type values for the module's inputs, run the rules as they are on screen, and see what they would do and why. Changes
+ * that are not saved yet run exactly as they would once saved: the server checks them as Save does and saves nothing.
+ */
 export function TestsEditor({
   draftId,
   revision,
-  saved,
+  unsaved,
+  blocked,
   inputs,
   rules,
   scenarios,
@@ -120,9 +135,13 @@ export function TestsEditor({
   onChangeExpectedState,
   onChangeChecks,
 }: {
+  /** The draft on the server; a module that was never saved has none yet and cannot be tried. */
   draftId: string | null;
   revision: number | null;
-  saved: boolean;
+  /** The module definition on screen when it differs from the saved revision; tries run it in place of the saved one. */
+  unsaved?: GuidedUnsavedDefinitionRequest | null;
+  /** Why the changes on screen cannot be tried yet, when they cannot (Save would refuse them too). */
+  blocked?: string | null;
   inputs: RulesRequestInput[];
   rules: RulesModel;
   scenarios: Scenario[];
@@ -138,6 +157,7 @@ export function TestsEditor({
   const [settings, setSettings] = useState<Record<string, string>>({});
   const [previous, setPrevious] = useState<Record<string, string>>({});
   const [result, setResult] = useState<GuidedRulesPreviewResponse | null>(null);
+  const [resultBasis, setResultBasis] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [ran, setRan] = useState<Omit<Scenario, 'name'> | null>(null);
@@ -147,6 +167,8 @@ export function TestsEditor({
   const states = rules.state ?? [];
   const filled = (name: string) => (values[name] ?? '') !== '';
   const ready = inputs.length > 0 && inputs.every((input) => input.required === false || filled(input.name));
+  const basis = basisOf(revision, unsaved);
+  const withUnsaved = unsaved ? { unsaved } : {};
 
   async function run() {
     if (!draftId || revision === null) return;
@@ -173,10 +195,11 @@ export function TestsEditor({
       };
       const { data, error } = await previewGuidedModuleRules({
         path: { id: draftId },
-        body: { expectedRevision: revision, ...sent },
+        body: { expectedRevision: revision, ...sent, ...withUnsaved },
       });
       if (!data) throw error ?? new Error();
       setResult(data);
+      setResultBasis(basis);
       // Like the outcome, the expected state starts as what this run left; the author can change it once kept.
       const expectedState = declaredOf(states, data.state);
       setRan({
@@ -194,7 +217,7 @@ export function TestsEditor({
     }
   }
 
-  /** Runs every scenario as it stands now against the saved rules and reports each one, passed or not. */
+  /** Runs every scenario as it stands now against the rules on screen and reports each one, passed or not. */
   async function runAll() {
     if (!draftId || revision === null || scenarios.length === 0) return;
     setChecking(true);
@@ -202,12 +225,12 @@ export function TestsEditor({
     try {
       const { data, error } = await checkGuidedModuleRulesCases({
         path: { id: draftId },
-        body: { expectedRevision: revision, cases: scenarios },
+        body: { expectedRevision: revision, cases: scenarios, ...withUnsaved },
       });
       if (!data) throw error ?? new Error();
       // The server reports the scenarios in the order they were sent, so each report belongs to the scenario at its place.
       setChecked({
-        revision,
+        basis,
         results: new Map(
           (data.cases ?? []).flatMap((item, index) => {
             const sent = scenarios[index];
@@ -223,19 +246,20 @@ export function TestsEditor({
     }
   }
 
-  if (!saved || rules.rules.length === 0)
+  if (!draftId || rules.rules.length === 0 || blocked)
     return (
       <Section title={t('flow.testsTitle')}>
         <Notice tone="info" announce={false}>
-          {rules.rules.length === 0 ? t('flow.testNeedsRules') : t('flow.testNeedsSave')}
+          {rules.rules.length === 0 ? t('flow.testNeedsRules') : !draftId ? t('flow.testNeedsSave') : blocked}
         </Notice>
       </Section>
     );
 
   const proposal = result?.proposal ?? null;
+  const resultCurrent = resultBasis === basis;
   // A report holds only while the rules and the scenario are as they were when it ran; an edit makes it stale.
   const resultOf = (item: Scenario) => {
-    const found = checked?.revision === revision ? checked.results.get(item.name) : undefined;
+    const found = checked?.basis === basis ? checked.results.get(item.name) : undefined;
     return found && found.key === keyOf(item) ? found : undefined;
   };
   const reported = scenarios.map(resultOf);
@@ -244,7 +268,7 @@ export function TestsEditor({
       ? { total: reported.length, failed: reported.filter((item) => item && !item.passed).length }
       : null;
   return (
-    <Section title={t('flow.testsTitle')}>
+    <Section title={t('flow.testsTitle')} hint={unsaved ? t('flow.testUnsaved') : undefined}>
       <div className="authoring-flow-input">
         <div className="authoring-card-body">
           {inputs.map((input) => {
@@ -441,6 +465,11 @@ export function TestsEditor({
       )}
       {result && (
         <div className="authoring-flow-input" aria-live="polite">
+          {!resultCurrent && (
+            <Notice tone="info" announce={false}>
+              {t('flow.testStale')}
+            </Notice>
+          )}
           <CardHead
             tag={t('flow.testOutcome')}
             name={result.outcomeCode === 'NO_RULE_MATCHED' ? t('flow.testNoRule') : (result.outcomeCode ?? '')}
@@ -476,7 +505,7 @@ export function TestsEditor({
               {' ' + (pairs(declaredOf(states, result.state)) || t('flow.testStateNone'))}
             </p>
           )}
-          {ran && (
+          {ran && resultCurrent && (
             <div>
               <ActionButton
                 label={t('flow.addScenario')}

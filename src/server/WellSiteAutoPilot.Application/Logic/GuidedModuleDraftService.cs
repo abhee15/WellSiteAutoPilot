@@ -133,16 +133,18 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
     }
 
     /// <summary>
-    /// Runs every scenario the author has, saved or not, against the saved rules, and reports each one passed or failed,
-    /// the way submission checks them. Nothing is read from a well and nothing is saved.
+    /// Runs every scenario the author has, saved or not, against the rules and reports each one passed or failed, the
+    /// way submission checks them. With <paramref name="unsaved"/> the rules are the author's unsaved changes, prepared
+    /// as <see cref="ResolveAsync"/> says; otherwise the saved revision. Nothing is read from a well and nothing is saved.
     /// </summary>
     public async Task<IReadOnlyList<Rules.RulesCaseCheck>> CheckRulesCasesAsync(Guid id, int expectedRevision,
-        IReadOnlyList<Rules.RulesCase> cases, AccessSubject subject, CancellationToken cancellationToken = default)
+        IReadOnlyList<Rules.RulesCase> cases, AccessSubject subject, GuidedModuleDraftContent? unsaved = null,
+        CancellationToken cancellationToken = default)
     {
-        var draft = await GetAsync(id, subject, cancellationToken);
+        var draft = await ResolveAsync(id, expectedRevision, unsaved, subject, cancellationToken);
         try
         {
-            return draft.CheckRulesCases(expectedRevision, cases);
+            return draft.CheckRulesCases(draft.Revision, cases);
         }
         catch (Rules.RuleExpressionException ex)
         {
@@ -170,19 +172,52 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
     /// <summary>
     /// Runs the draft's rules against values the author types. Nothing is read from a well and nothing is saved.
     /// <paramref name="previousState"/> is what the last completed run left, by state name, as a saved scenario gives it;
-    /// without it the run is the first of its day. The result carries the state this run leaves.
+    /// without it the run is the first of its day. The result carries the state this run leaves. With
+    /// <paramref name="unsaved"/> the run uses the author's unsaved changes, prepared as <see cref="ResolveAsync"/> says.
     /// </summary>
     public async Task<Rules.RulesRunResult> PreviewRulesAsync(Guid id, int expectedRevision,
         IReadOnlyDictionary<string, decimal> values, IReadOnlyDictionary<string, decimal> settings,
         AccessSubject subject, IReadOnlyDictionary<string, string>? textValues = null,
         IReadOnlyDictionary<string, string>? textSettings = null, IReadOnlyCollection<string>? emptyHistory = null,
         DateTimeOffset? evaluationTimeUtc = null, IReadOnlyDictionary<string, string>? previousState = null,
-        CancellationToken cancellationToken = default)
+        GuidedModuleDraftContent? unsaved = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(values);
         ArgumentNullException.ThrowIfNull(settings);
+        var draft = await ResolveAsync(id, expectedRevision, unsaved, subject, cancellationToken);
+        return PreviewRules(draft, values, settings, textValues, textSettings, emptyHistory, evaluationTimeUtc, previousState);
+    }
+
+    /// <summary>
+    /// The content a try runs against. Without <paramref name="unsaved"/> it is the saved revision. With it, it is what
+    /// saving those changes on top of <paramref name="expectedRevision"/> would store: the same provider checks,
+    /// canonical form and validation as <see cref="EditAsync"/>, so a try refuses exactly what Save refuses and runs
+    /// exactly what Save would keep. Nothing is stored.
+    /// </summary>
+    public async Task<GuidedModuleDraft> ResolveAsync(Guid id, int expectedRevision, GuidedModuleDraftContent? unsaved,
+        AccessSubject subject, CancellationToken cancellationToken = default)
+    {
         var draft = await GetAsync(id, subject, cancellationToken);
-        draft.RequireRevision(expectedRevision);
+        if (unsaved is null)
+        {
+            draft.RequireRevision(expectedRevision);
+            return draft;
+        }
+
+        await RequireNotInstalledAsync(draft, cancellationToken);
+        return await PrepareEditAsync(draft, expectedRevision, unsaved, cancellationToken);
+    }
+
+    /// <summary>Runs a resolved draft's rules; see <see cref="PreviewRulesAsync"/>.</summary>
+    public static Rules.RulesRunResult PreviewRules(GuidedModuleDraft draft,
+        IReadOnlyDictionary<string, decimal> values, IReadOnlyDictionary<string, decimal> settings,
+        IReadOnlyDictionary<string, string>? textValues = null, IReadOnlyDictionary<string, string>? textSettings = null,
+        IReadOnlyCollection<string>? emptyHistory = null, DateTimeOffset? evaluationTimeUtc = null,
+        IReadOnlyDictionary<string, string>? previousState = null)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        ArgumentNullException.ThrowIfNull(values);
+        ArgumentNullException.ThrowIfNull(settings);
         if (draft.Content.RulesJson is not { } json)
             throw new WellSiteAutoPilotException("GUIDED_RULES_MISSING", FailureKind.Validation,
                 "This draft has no rules to try.");
@@ -222,11 +257,19 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
     {
         var draft = await GetAsync(id, subject, cancellationToken);
         await RequireNotInstalledAsync(draft, cancellationToken);
+        var edited = await PrepareEditAsync(draft, expectedRevision, content, cancellationToken);
+        await drafts.UpdateOwnedAsync(edited, expectedRevision, subject, actor, cancellationToken);
+        return edited;
+    }
+
+    /// <summary>The next revision as saving <paramref name="content"/> would store it, checked but not stored.</summary>
+    private async Task<GuidedModuleDraft> PrepareEditAsync(GuidedModuleDraft draft, int expectedRevision,
+        GuidedModuleDraftContent content, CancellationToken cancellationToken)
+    {
         var provider = await providers.RequireAsync(content, cancellationToken);
         content = provider.Canonicalize(content);
         var edited = draft.Edit(expectedRevision, content);
         await ValidateContentAsync(content, provider, cancellationToken);
-        await drafts.UpdateOwnedAsync(edited, expectedRevision, subject, actor, cancellationToken);
         return edited;
     }
 

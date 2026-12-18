@@ -305,7 +305,13 @@ internal static class GuidedModuleSampleChecks
             CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<GuidedModuleDraft>>(items.Values.OrderBy(draft => draft.Id).Skip(offset).Take(limit).ToArray());
         public Task UpdateOwnedAsync(GuidedModuleDraft draft, int expectedRevision, AccessSubject subject, SecurityActorContext actor,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+            CancellationToken cancellationToken = default)
+        {
+            if (items.GetValueOrDefault(draft.Id)?.Revision != expectedRevision)
+                throw new InvalidOperationException("A save must replace the revision it was based on.");
+            items[draft.Id] = draft;
+            return Task.CompletedTask;
+        }
         public Task DeleteOwnedAsync(GuidedModuleDraft draft, int expectedRevision, AccessSubject subject, SecurityActorContext actor,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<GuidedModuleReviewItem>> ListPendingSubmissionsAsync(AccessSubject subject, int offset, int limit,
