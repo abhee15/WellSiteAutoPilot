@@ -1716,6 +1716,8 @@ export const englishMessages = {
   'flow.tagDecision': 'Decision',
   'flow.decisionTitle': 'Decision title',
   'flow.decisionTitleHelp': 'Shown with a recommendation when the rule that made it has no title of its own.',
+  'flow.note': 'Note',
+  'flow.noteHelp': 'Why this step is there, for whoever reads or reviews the module. Runs ignore it.',
   'flow.decisionRuleCount': 'Rules: {count}',
   'flow.decisionEmpty': 'This decision has no rules yet. Add one below, or move a rule here from another decision.',
   'flow.removeDecision': 'Remove decision',

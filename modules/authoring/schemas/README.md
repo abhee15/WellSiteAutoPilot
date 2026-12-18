@@ -48,6 +48,16 @@ value in the run, fails the check with `AUDIT_ELEMENT_MISSING`. Its reason may
 use `{Audit}`, `{Check}` and the required inputs and settings. A definition with
 a formula check needs module SDK 1.3.
 
+## Notes on steps
+
+A parameter, audit, calculation, rule, state item or decision may have a
+`note`: a sentence or two, at most 280 characters, on why it is there. Notes
+for inputs go in `inputNotes`, keyed by the input's name, because inputs are
+declared in the manifest. The engine never reads a note; validation refuses a
+blank or too long note (`RULES_NOTE_INVALID`) and a note for a name that is not
+an input (`RULES_NOTE_INPUT_UNKNOWN`). Packages are built without notes, so a
+note never raises the module's SDK.
+
 ## Regenerate after a rules model change
 
 From the repository root:

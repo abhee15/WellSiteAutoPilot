@@ -4,7 +4,7 @@ import { ActionButton } from '../components/ActionButton';
 import { NumberField, SelectField, ToggleField } from '../components/FormFields';
 import { t } from '../localization';
 import type { MessageKey } from '../localization';
-import { CardHead } from './AuthoringCard';
+import { CardHead, NoteField } from './AuthoringCard';
 import { useGuardedRemove, useSharedAuthoringNames } from './AuthoringNames';
 import {
   alarmCapability,
@@ -58,9 +58,10 @@ export const aggregationLabels: Record<HistoryAggregation, MessageKey> = {
 export const text = (value: unknown) => (typeof value === 'string' ? value : '');
 
 /**
- * One input already on the draft: its card head (where it reads from and how) and the settings an author can change
- * after adding it. Shared by the Workflow section list and any view that edits a single step. The caller supplies the
- * card's container.
+ * One input already on the draft: its card head (where it reads from and how), the settings an author can change
+ * after adding it and its note. Shared by the Workflow section list and any view that edits a single step. The caller
+ * supplies the card's container. The note is kept with the logic, by the input's name, so it is shown only when the
+ * caller passes `onNote`.
  */
 export function InputCard({
   input,
@@ -69,6 +70,8 @@ export function InputCard({
   hints,
   onEdit,
   onHint,
+  note,
+  onNote,
 }: {
   input: Record<string, unknown>;
   manifest: string;
@@ -76,6 +79,8 @@ export function InputCard({
   hints: GuidedSourceHintRequest[];
   onEdit: (next: string) => void;
   onHint: (inputId: string, next: GuidedSourceHintRequest | null) => void;
+  note?: string;
+  onNote?: (next: string | undefined) => void;
 }) {
   const id = text(input.id);
   const guard = useGuardedRemove(useSharedAuthoringNames());
@@ -155,6 +160,7 @@ export function InputCard({
           </SelectField>
         )}
       </div>
+      {onNote && <NoteField note={note} onChange={onNote} />}
     </>
   );
 }

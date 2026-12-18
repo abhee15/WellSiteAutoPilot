@@ -20,7 +20,8 @@ public sealed record RulesParameter(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Kind = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Values = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DefaultValue = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Optional = false)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Optional = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Note = null)
 {
     public const string NumberKind = "number";
     public const string BoolKind = "bool";
@@ -35,7 +36,8 @@ public sealed record RulesParameter(
 /// read it by name. A yes or no calculation has no unit.
 /// </summary>
 public sealed record RulesCalculation(string Id, string Expression, string? Unit,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Kind = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Kind = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Note = null)
 {
     public const string NumberKind = "number";
     public const string BoolKind = "bool";
@@ -82,7 +84,8 @@ public sealed record RulesRule(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? Set = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? OncePer = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RulesActionGroup? Group = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Decision = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Decision = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Note = null)
 {
     /// <summary>The setpoint changes the rule proposes: the one Recommend, or every member of the Group.</summary>
     [JsonIgnore] public IReadOnlyList<RulesRecommendation> Recommendations => Group?.Members ?? (Recommend is null ? [] : [Recommend]);
@@ -119,7 +122,8 @@ public sealed record RulesActionGroup(
 /// </summary>
 public sealed record RulesDecision(
     string Id,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Title = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Title = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Note = null);
 
 /// <summary>
 /// An alarm a rule or audit asks to raise or clear. It is only an intent shown with the run; nothing is written to the alarm system.
@@ -131,7 +135,8 @@ public sealed record RulesAlarm(string Id, string Action)
 }
 
 /// <summary>A value the module keeps between runs of the same logic on the same asset. Kind is number, bool or text.</summary>
-public sealed record RulesStateItem(string Name, string Kind)
+public sealed record RulesStateItem(string Name, string Kind,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Note = null)
 {
     public const string NumberKind = "number";
     public const string BoolKind = "bool";
@@ -159,7 +164,8 @@ public sealed record RulesAudit(
     [property: JsonPropertyOrder(-1), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Elements = null,
     [property: JsonPropertyOrder(-1), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Expected = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Mode = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Check = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Check = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Note = null)
 {
     public const string AllMode = "all";
 
@@ -175,6 +181,9 @@ public sealed record RulesAudit(
 /// and ClearAlarms the alarms every run asks to clear. Decisions, when listed, split the rules into up to eight decisions
 /// that each reach their own outcome in the same run; every rule then names its decision. Without them the module makes
 /// one decision, exactly as before.
+/// Every setting, calculation, rule, audit, state item and decision may carry a Note, and InputNotes holds one per input
+/// by name: plain text that says why the step is there, for the people who write and review the module. A run never reads
+/// a note, and the package a module runs from leaves them out (<see cref="WithoutNotes"/>).
 /// </summary>
 public sealed partial record RulesDefinition(
     IReadOnlyList<RulesParameter> Parameters,
@@ -185,7 +194,8 @@ public sealed partial record RulesDefinition(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AuditMode = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<RulesStateItem>? State = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? ClearAlarms = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<RulesDecision>? Decisions = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<RulesDecision>? Decisions = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? InputNotes = null)
 {
     public const string FirstFailMode = "first";
     public const string ReportAllMode = "all";
@@ -216,6 +226,21 @@ public sealed partial record RulesDefinition(
     /// </summary>
     [JsonIgnore] public string MinimumSdkVersion =>
         HasDecisions || Calculations.Any(item => item.IsCondition) || (Audits ?? []).Any(item => item.IsFormula) ? "1.3.0" : "1.1.0";
+
+    /// <summary>
+    /// The definition as a run reads it: the same logic with every note left out. Notes are for the people who write and
+    /// review the module, so the package a module runs from carries none, and a note never makes a module need a newer worker.
+    /// </summary>
+    public RulesDefinition WithoutNotes() => this with
+    {
+        Parameters = Parameters.Select(item => item with { Note = null }).ToArray(),
+        Calculations = Calculations.Select(item => item with { Note = null }).ToArray(),
+        Rules = Rules.Select(item => item with { Note = null }).ToArray(),
+        Audits = Audits?.Select(item => item with { Note = null }).ToArray(),
+        State = State?.Select(item => item with { Note = null }).ToArray(),
+        Decisions = Decisions?.Select(item => item with { Note = null }).ToArray(),
+        InputNotes = null
+    };
 
     /// <summary>The rules of one decision, in their order.</summary>
     public IEnumerable<RulesRule> RulesOf(string decision) =>

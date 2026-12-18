@@ -37,6 +37,8 @@ interface RuleParameter {
   defaultValue?: string;
   /** A number setting with no default; rules test it with hasValue. */
   optional?: boolean;
+  /** Why the step is there, for the people who write and review the module; a run never reads it. */
+  note?: string;
 }
 
 export type ParameterKind = (typeof ruleKinds.parameter)[number];
@@ -50,6 +52,8 @@ interface RuleCalculation {
   unit: string | null;
   /** Absent for a number; bool is a yes or no calculation, a condition rules read by name. It has no unit. */
   kind?: CalculationKind;
+  /** Why the step is there, for the people who write and review the module; a run never reads it. */
+  note?: string;
 }
 
 export interface RuleRecommendation {
@@ -102,6 +106,8 @@ export interface RuleItem {
   oncePer?: (typeof ruleKinds.oncePer)[number];
   /** The decision this rule helps make, in a module that makes several; absent when the module makes one. */
   decision?: string;
+  /** Why the step is there, for the people who write and review the module; a run never reads it. */
+  note?: string;
 }
 
 /**
@@ -111,6 +117,8 @@ export interface RuleItem {
 export interface RuleDecision {
   id: string;
   title?: string;
+  /** Why the step is there, for the people who write and review the module; a run never reads it. */
+  note?: string;
 }
 
 export type StateKind = (typeof ruleKinds.state)[number];
@@ -119,6 +127,8 @@ export const stateKinds: readonly StateKind[] = ruleKinds.state;
 export interface RuleStateItem {
   name: string;
   kind: StateKind;
+  /** Why the step is there, for the people who write and review the module; a run never reads it. */
+  note?: string;
 }
 
 /**
@@ -135,6 +145,8 @@ export interface RuleAudit {
   mode?: (typeof ruleKinds.auditElementMode)[number];
   /** The formula that must be true, for a check written as a formula. */
   check?: string;
+  /** Why the step is there, for the people who write and review the module; a run never reads it. */
+  note?: string;
 }
 
 /** How a check is written: inputs that must equal a value, or a formula that must be true. */
@@ -162,6 +174,8 @@ export interface RulesModel {
   clearAlarms?: string[];
   /** Absent when the module makes one decision; otherwise every rule names one of these. */
   decisions?: RuleDecision[];
+  /** A note for each input that has one, by input name. Inputs live in the module's contract, so their notes live here. */
+  inputNotes?: Record<string, string>;
 }
 
 /** True only when the editor's type has exactly the server type's fields and every value it holds is one the server reads. */
@@ -298,6 +312,7 @@ const numberOrNull = (value: unknown) => (typeof value === 'number' ? value : nu
 const textOrNull = (value: unknown) => (typeof value === 'string' && value !== '' ? value : null);
 const textOf = (value: unknown) => (typeof value === 'string' ? value : '');
 const listOf = (value: unknown) => (Array.isArray(value) ? (value as Record<string, unknown>[]) : []);
+const noteOf = (value: unknown) => (typeof value === 'string' ? { note: value } : {});
 
 function recommendationOf(value: unknown): RuleRecommendation | null {
   if (typeof value !== 'object' || value === null) return null;
@@ -356,6 +371,7 @@ function parameterOf(item: Record<string, unknown>): RuleParameter {
       : {}),
     ...(typeof item.defaultValue === 'string' ? { defaultValue: item.defaultValue } : {}),
     ...(item.optional === true ? { optional: true } : {}),
+    ...noteOf(item.note),
   };
 }
 
@@ -387,6 +403,7 @@ function auditOf(item: Record<string, unknown>): RuleAudit {
       ...(typeof fail.reason === 'string' ? { reason: fail.reason } : {}),
       ...(alarm ? { alarm } : {}),
     },
+    ...noteOf(item.note),
   };
 }
 
@@ -412,11 +429,16 @@ function ruleOf(item: Record<string, unknown>): RuleItem {
     ...(set ? { set } : {}),
     ...(item.oncePer === 'day' ? { oncePer: 'day' as const } : {}),
     ...(typeof item.decision === 'string' ? { decision: item.decision } : {}),
+    ...noteOf(item.note),
   };
 }
 
 function decisionOf(item: Record<string, unknown>): RuleDecision {
-  return { id: textOf(item.id), ...(typeof item.title === 'string' ? { title: item.title } : {}) };
+  return {
+    id: textOf(item.id),
+    ...(typeof item.title === 'string' ? { title: item.title } : {}),
+    ...noteOf(item.note),
+  };
 }
 
 /** Null when stored text is not a rules definition, so a caller can refuse it rather than save an empty one over it. */
@@ -428,10 +450,16 @@ export function parseRules(json: string | null | undefined): RulesModel | null {
     const parameters = Array.isArray(value.parameters) ? (value.parameters as Record<string, unknown>[]) : [];
     const constraints = stringsOf(value.constraints);
     const clearAlarms = stringsOf(value.clearAlarms);
+    const inputNotes =
+      typeof value.inputNotes === 'object' && value.inputNotes !== null && !Array.isArray(value.inputNotes)
+        ? Object.fromEntries(
+            Object.entries(value.inputNotes).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
+          )
+        : undefined;
     const state = Array.isArray(value.state)
       ? listOf(value.state).flatMap((item) => {
           const kind = stateKinds.find((known) => known === item.kind);
-          return kind ? [{ name: textOf(item.name), kind }] : [];
+          return kind ? [{ name: textOf(item.name), kind, ...noteOf(item.note) }] : [];
         })
       : undefined;
     return {
@@ -441,6 +469,7 @@ export function parseRules(json: string | null | undefined): RulesModel | null {
         expression: textOf(item.expression),
         unit: textOrNull(item.unit),
         ...(item.kind === 'bool' ? { kind: 'bool' as const } : {}),
+        ...noteOf(item.note),
       })),
       rules: listOf(value.rules).map(ruleOf),
       ...(constraints ? { constraints } : {}),
@@ -449,6 +478,7 @@ export function parseRules(json: string | null | undefined): RulesModel | null {
       ...(state ? { state } : {}),
       ...(clearAlarms ? { clearAlarms } : {}),
       ...(Array.isArray(value.decisions) ? { decisions: listOf(value.decisions).map(decisionOf) } : {}),
+      ...(inputNotes ? { inputNotes } : {}),
     };
   } catch {
     return null;
@@ -717,10 +747,9 @@ const updateAudits = (model: RulesModel, index: number, next: RuleAudit): RulesM
 export function setAuditForm(model: RulesModel, index: number, form: AuditForm): RulesModel {
   const item = model.audits?.[index];
   if (!item || auditFormOf(item) === form) return model;
-  const next: RuleAudit =
-    form === 'formula'
-      ? { id: item.id, onFail: item.onFail, check: '' }
-      : { id: item.id, elements: [], expected: '', onFail: item.onFail };
+  // The other form starts empty; the name, what happens on failure and the note stay.
+  const kept = { id: item.id, onFail: item.onFail, ...(item.note !== undefined ? { note: item.note } : {}) };
+  const next: RuleAudit = form === 'formula' ? { ...kept, check: '' } : { ...kept, elements: [], expected: '' };
   return updateAudits(model, index, next);
 }
 
@@ -812,6 +841,14 @@ export function setRuleState(model: RulesModel, index: number, name: string, exp
   return updateRuleAt(model, index, Object.keys(set).length === 0 ? next : { ...next, set });
 }
 
+/** The note of an input, by its name; no note removes it. */
+export function setInputNote(model: RulesModel, name: string, note: string | undefined): RulesModel {
+  const notes = { ...model.inputNotes };
+  if (note === undefined) delete notes[name];
+  else notes[name] = note;
+  return Object.keys(notes).length === 0 ? omit(model, 'inputNotes') : { ...model, inputNotes: notes };
+}
+
 export function setClearAlarms(model: RulesModel, ids: string[]): RulesModel {
   return ids.length === 0 ? omit(model, 'clearAlarms') : { ...model, clearAlarms: ids };
 }
@@ -833,10 +870,18 @@ export function addDecision(model: RulesModel, id: string): RulesModel {
   return { ...model, decisions: [...model.decisions, { id }] };
 }
 
+/** A blank note is no note, so the decision writes none. */
+export function setDecisionNote(model: RulesModel, index: number, note: string | undefined): RulesModel {
+  const decisions = (model.decisions ?? []).map((item, at) =>
+    at !== index ? item : note === undefined ? omit(item, 'note') : { ...item, note },
+  );
+  return { ...model, decisions };
+}
+
 /** An empty title means the decision is shown by its name. */
 export function setDecisionTitle(model: RulesModel, index: number, title: string): RulesModel {
   const decisions = (model.decisions ?? []).map((item, at) =>
-    at !== index ? item : title.trim() === '' ? { id: item.id } : { ...item, title },
+    at !== index ? item : title.trim() === '' ? omit(item, 'title') : { ...item, title },
   );
   return { ...model, decisions };
 }

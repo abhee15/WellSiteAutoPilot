@@ -132,6 +132,7 @@ public static class RulesContract
             ["maximumCodeLength"] = RulesSyntax.MaximumCodeLength,
             ["maximumAlarmIdLength"] = RulesSyntax.MaximumAlarmIdLength,
             ["maximumTitleLength"] = RulesSyntax.MaximumTitleLength,
+            ["maximumNoteLength"] = RulesSyntax.MaximumNoteLength,
             ["maximumSetpointLength"] = RulesSyntax.MaximumSetpointLength,
             ["maximumReasonLength"] = RulesEngine.MaximumReasonLength,
             ["maximumStateValueLength"] = RulesEngine.MaximumStateValueLength,
@@ -237,6 +238,16 @@ public static class RulesContract
                 break;
             case (nameof(RulesRule) or nameof(RulesDecision), "title"):
                 node["maxLength"] = RulesSyntax.MaximumTitleLength;
+                break;
+            case (nameof(RulesParameter) or nameof(RulesCalculation) or nameof(RulesRule) or nameof(RulesAudit), "note"):
+            case (nameof(RulesStateItem) or nameof(RulesDecision), "note"):
+                node["minLength"] = 1;
+                node["maxLength"] = RulesSyntax.MaximumNoteLength;
+                break;
+            case (nameof(RulesDefinition), "inputNotes"):
+                var note = (JsonObject)node["additionalProperties"]!;
+                note["minLength"] = 1;
+                note["maxLength"] = RulesSyntax.MaximumNoteLength;
                 break;
             case (nameof(RulesRule), "oncePer"):
                 OneOf(node, RulesSyntax.OncePerGuards);

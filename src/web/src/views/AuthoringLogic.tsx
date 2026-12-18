@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 import { ActionButton } from '../components/ActionButton';
 import { CheckboxField, NumberField, SelectField, TextField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
-import { CardHead, PlaceholderText } from './AuthoringCard';
+import { CardHead, NoteField, PlaceholderText } from './AuthoringCard';
 import '../components/detailFacts.css';
 import { CollapsibleSection, Section } from '../components/Section';
 import { t } from '../localization';
@@ -395,6 +395,7 @@ export function CalculationCard({
         expect={condition ? 'boolean' : 'number'}
         onChange={(next) => onChange(updateCalculation(rules, index, { expression: next }))}
       />
+      <NoteField note={item.note} onChange={(note) => onChange(updateCalculation(rules, index, { note }))} />
     </>
   );
 }
@@ -1071,6 +1072,7 @@ export function RuleCard({
           </div>
         </CollapsibleSection>
       </CollapsibleSection>
+      <NoteField note={item.note} onChange={(note) => onChange(updateRule(rules, index, { note }))} />
     </>
   );
 }

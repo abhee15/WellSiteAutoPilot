@@ -8,8 +8,8 @@ import { AuditCard, StateCard } from './AuthoringRunState';
 import { CalculationCard, RuleCard } from './AuthoringLogic';
 import { InputCard, text } from './AuthoringInputCard';
 import { ParameterCard } from './AuthoringParameters';
-import { inputsOf } from './contractManifest';
-import { parameterProblems } from './rulesModel';
+import { inputName, inputsOf } from './contractManifest';
+import { parameterProblems, setInputNote } from './rulesModel';
 import type { RulesModel } from './rulesModel';
 
 /**
@@ -21,7 +21,8 @@ type InputStep = { kind: 'input'; id: string };
 type ListStep = { kind: 'parameter' | 'audit' | 'calculation' | 'rule' | 'state'; index: number };
 export type AuthoringStep = InputStep | ListStep;
 
-/** What the input card needs: the draft's contract, the provider's external sources and where each input reads. */
+/** What the input card needs: the draft's contract, the provider's external sources and where each input reads. Its
+ * note is part of the logic, so it comes from `rules`. */
 export type AuthoringInputContext = {
   manifest: string;
   externalSources: NonNullable<GuidedProviderResponse['externalSources']>;
@@ -65,6 +66,8 @@ export function AuthoringStepEditor({
           hints={inputs.hints}
           onEdit={inputs.onEdit}
           onHint={inputs.onHint}
+          note={rules.inputNotes?.[inputName(input)]}
+          onNote={(note) => onChange(setInputNote(rules, inputName(input), note))}
         />
       );
     }
