@@ -111,12 +111,12 @@ with sync_playwright() as p:
                         if part and part[0] == "outline":
                             outline.locator("button", has_text=part[1]).first.click()
                         elif part and part[1] == "Flow":
-                            page.get_by_role("tab", name="Flow").click()
+                            page.get_by_role("tab", name="Flow", exact=True).click()
                             page.locator(".authoring-flow-chart").wait_for(timeout=15000)
                             page.locator('.authoring-flow-node[data-kind="rule"]').first.click()
                             page.locator(".authoring-flow-selected").wait_for(timeout=15000)
                         elif part:
-                            page.get_by_role("tab", name=part[1]).click()
+                            page.get_by_role("tab", name=part[1], exact=True).click()
                             page.locator(".authoring-code-pane").wait_for(timeout=15000)
                         page.wait_for_load_state("networkidle")
                     page.mouse.move(0, 0)
