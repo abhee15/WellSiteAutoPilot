@@ -440,7 +440,7 @@ public static class RulesEngine
     }
 
     // A check written as one formula: true or false, over the inputs, settings and previous run state, with nothing listed.
-    private static void ValidateFormulaAudit(RulesAudit audit, string path, RuleScope scope, IReadOnlySet<string> calculations,
+    private static void ValidateFormulaAudit(RulesAudit audit, string path, RuleScope scope, HashSet<string> calculations,
         List<RulesIssue> issues)
     {
         if (audit.Elements is not null || audit.Expected is not null || audit.Mode is not null)
