@@ -89,10 +89,15 @@ These run on the first branches of each lane and their results are written back 
    makes every node a tab stop and moves selected nodes with the arrow keys, while Flow stores no positions. The spike's draft
    is six columns: 1344 px wide at full size (184 px steps) and 1004 px compact (144 px), 460 px tall. With a 15rem navigation
    rail the work area is about 1150 px at 1440, about 900 px at 1024 (rail collapsed) and about 650 px at 768. So the chart
-   scrolls sideways inside its own region below full width, its column headings stay in view, and the test panel sits below
-   the chart in Flow until the work area is wider than the chart plus the panel. The chart is one tab stop; arrow keys move
-   between steps along columns and rows, Home and End go to the first and last (`flowNeighbor`). Tested in
-   `flow-layout.test.tsx`.
+   scrolls sideways inside its own region below full width, with its column headings drawn above the columns, and the test
+   panel sits below the chart in Flow until the work area is wider than the chart plus the panel. The chart is one tab stop;
+   arrow keys move between steps along columns and rows, Home and End go to the first and last (`flowNeighbor`). Tested in
+   `flow-layout.test.tsx`. `feature/authoring-flow-tab` then added the tab: the chart draws at full size when its region is
+   wide enough and compact otherwise (names cut short keep their full name as a tooltip and in the step's accessible name),
+   it is a list of steps whose choice follows the arrow keys, the chosen step's lines are highlighted and its links are
+   also written out in words, and its editor (`AuthoringStepEditor`, decisions included) opens below the chart. In Flow the
+   test panel moves to the right once the workbench is wider than 92em, where the compact chart and the panel fit side by
+   side; `capture-authoring.py` checks both placements and that the page never scrolls sideways.
 
 ## Shared components first
 

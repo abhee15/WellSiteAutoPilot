@@ -513,3 +513,139 @@
   padding-inline-start: var(--space-12);
   border-inline-start: var(--border-width-thick) solid var(--color-border-subtle);
 }
+
+/* The Flow tab: the chart across the whole work area, the chosen step's links and editor below it. The chart is wider
+   than most work areas, so the test panel sits below it until the workbench has room for the compact chart and the
+   panel side by side (92em); then it is on the right and stays in view as in the other tabs. */
+.authoring-flow-pane {
+  display: grid;
+  gap: var(--space-12);
+  min-width: 0;
+  grid-column: 1 / -1;
+}
+
+.authoring-workbench-body-flow .authoring-test-panel {
+  grid-column: 1 / -1;
+  grid-row: auto;
+  position: static;
+}
+
+@container (width > 92em) {
+  .authoring-workbench-body-flow {
+    grid-template-columns: minmax(0, 1fr) minmax(var(--layout-panel-min), var(--layout-form));
+  }
+
+  .authoring-workbench-body-flow .authoring-flow-pane {
+    grid-column: 1;
+  }
+
+  .authoring-workbench-body-flow .authoring-test-panel {
+    grid-column: 2;
+    grid-row: 1;
+    position: sticky;
+    top: var(--inset-sticky-top, var(--space-16));
+  }
+}
+
+/* The chart scrolls sideways inside its own region when it is wider than the work area, so the page never does. */
+.authoring-flow-chart {
+  min-width: 0;
+  overflow-x: auto;
+  padding: var(--space-12);
+  border: var(--border-width-thin) solid var(--color-border-subtle);
+  border-radius: var(--radius-8);
+  background: var(--color-surface-panel);
+}
+
+.authoring-flow-chart-drawing {
+  display: block;
+  border-radius: var(--radius-6);
+}
+
+.authoring-flow-chart-drawing:focus-visible {
+  outline: var(--border-width-thick) solid var(--color-focus-ring);
+  outline-offset: var(--space-4);
+}
+
+.authoring-flow-heading {
+  fill: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-medium);
+}
+
+.authoring-flow-lane {
+  fill: var(--color-surface-canvas);
+}
+
+.authoring-flow-edge {
+  fill: none;
+  stroke: var(--color-border-control);
+  stroke-width: var(--border-width-thin);
+}
+
+.authoring-flow-edge[data-kind='writes'] {
+  stroke-dasharray: 4 4;
+}
+
+.authoring-flow-edge.is-linked {
+  stroke: var(--color-border-selected);
+  stroke-width: var(--border-width-thick);
+}
+
+.authoring-flow-edge.is-faint {
+  stroke: var(--color-border-subtle);
+}
+
+.authoring-flow-arrow {
+  fill: var(--color-border-control);
+}
+
+.authoring-flow-node {
+  cursor: pointer;
+}
+
+.authoring-flow-node rect {
+  fill: var(--color-surface-panel);
+  stroke: var(--color-border-control);
+  stroke-width: var(--border-width-thin);
+}
+
+.authoring-flow-node[data-kind='decision'] rect {
+  fill: var(--color-surface-canvas);
+}
+
+.authoring-flow-node:hover rect {
+  fill: var(--color-surface-row-hover);
+}
+
+.authoring-flow-node[aria-selected='true'] rect {
+  fill: var(--color-surface-navigation-active);
+  stroke: var(--color-border-selected);
+  stroke-width: var(--border-width-thick);
+}
+
+.authoring-flow-node-tag {
+  fill: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+}
+
+.authoring-flow-node-name {
+  fill: var(--color-text-primary);
+  font-size: var(--font-size-body-small);
+  font-weight: var(--font-weight-medium);
+}
+
+.authoring-flow-selected {
+  display: grid;
+  gap: var(--space-12);
+}
+
+.authoring-flow-links {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-body-small);
+}
