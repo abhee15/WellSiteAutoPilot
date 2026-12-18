@@ -99,6 +99,10 @@ Drafts are private to their author until submitted (`GuidedModuleDraftRepository
   installed, or whose description version is newer than the installed one, is refused with a precise reason.
 - Download and import live in their own service and endpoint file so they do not collide with the draft service.
 - Rules modules can be generated to .NET (first) and Python code so an author can move from rules to code without retyping.
+- Generated code and the rules engine share one runtime in the module SDK (`WellSiteAutoPilot.ModuleSdk.Rules`): the engine binds
+  each formula to the interpreter and generated code binds it to a method written from it, so the run mechanics exist once.
+  Python, which has no production runtime, uses a port held to the engine by the same fixtures. Added 2026-12-18; the plan's
+  "Rules to code" section has the reasons and branches.
 
 ### The Flow tab is a view, not a second model
 
