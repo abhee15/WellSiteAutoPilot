@@ -205,10 +205,14 @@ export function TestsEditor({
         body: { expectedRevision: revision, cases: scenarios },
       });
       if (!data) throw error ?? new Error();
+      // The server reports the scenarios in the order they were sent, so each report belongs to the scenario at its place.
       setChecked({
-        revision: data.revision,
+        revision,
         results: new Map(
-          (data.cases ?? []).map((item, index) => [item.name, { ...item, key: keyOf(scenarios[index]) }] as const),
+          (data.cases ?? []).flatMap((item, index) => {
+            const sent = scenarios[index];
+            return sent ? [[sent.name, { ...item, key: keyOf(sent) }] as const] : [];
+          }),
         ),
       });
     } catch (error) {
