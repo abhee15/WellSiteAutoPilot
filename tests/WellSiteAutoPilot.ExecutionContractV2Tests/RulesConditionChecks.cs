@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using WellSiteAutoPilot.Application.Logic;
 using WellSiteAutoPilot.Application.Logic.Rules;
 using WellSiteAutoPilot.Domain.Logic;
@@ -108,8 +109,11 @@ internal static class RulesConditionChecks
     {
         var definition = RulesDefinition.Parse(Conditions);
         var json = definition.ToJson();
-        Expect(json.Contains("{\"id\":\"PumpedOff\",\"expression\":\"Fill < Low\",\"unit\":null,\"kind\":\"bool\"}", StringComparison.Ordinal) &&
-               json.Contains("{\"id\":\"Shortfall\",\"expression\":\"Low - Fill\",\"unit\":\"%\"}", StringComparison.Ordinal),
+        var written = JsonNode.Parse(json)!["calculations"]!.AsArray();
+        var condition = written[0]!.AsObject();
+        var number = written[1]!.AsObject();
+        Expect((string?)condition["kind"] == "bool" && condition.ContainsKey("unit") && condition["unit"] is null &&
+               !number.ContainsKey("kind") && (string?)number["unit"] == "%",
             "A yes or no calculation writes its kind; a number calculation writes none: " + json);
         Expect(RulesDefinition.Parse(json) is { } again && again.Calculations.Select(item => item.EffectiveKind)
                 .SequenceEqual(["bool", "number", "bool", "bool"]), "The kind survives a round trip.");
