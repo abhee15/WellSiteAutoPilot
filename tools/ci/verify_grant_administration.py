@@ -325,6 +325,21 @@ dotnet_project = urllib.request.urlopen(urllib.request.Request(BASE_URL + "/api/
 code_entries = project_entries(dotnet_project)
 code_project_file = next(name for name in code_entries if name.startswith("code/") and name.endswith(".csproj"))
 code_namespace = code_project_file.rsplit("/", 1)[1][:-len(".csproj")]
+# The same draft as a Python project: the module, its formulas and the rules runtime it runs on, importing as a Python code draft.
+request("GET", code_source_url + "/project?format=python", OTHER, expected=404)
+python_response = urllib.request.urlopen(urllib.request.Request(BASE_URL + "/api/v1" + code_source_url + "/project?format=python",
+    headers={"X-WSA-Test-Identity": OPERATOR}), timeout=20)
+assert python_response.headers.get_filename().endswith("-python.zip"), python_response.headers
+python_project = python_response.read()
+python_entries = project_entries(python_project)
+assert {"code/logic_module.py", "code/logic_formulas.py", "code/wsa_rules.py", "code/README.md"} <= set(python_entries), sorted(python_entries)
+assert json.loads(python_entries["module.manifest.json"])["entryPoint"] == "logic_module:execute", python_entries["module.manifest.json"]
+imported_python = request("POST", "/guided-module-drafts/import", OPERATOR, python_project, expected=201)
+assert imported_python["ignoredFiles"] == [], imported_python
+python_draft = request("GET", "/guided-module-drafts/" + imported_python["draftId"], OPERATOR)
+assert python_draft["codeRuntime"] == "Python" and sorted(item["path"] for item in python_draft["codeFiles"]) == sorted(
+    name[len("code/"):] for name in python_entries if name.startswith("code/")), python_draft
+request("DELETE", "/guided-module-drafts/" + imported_python["draftId"] + "?expectedRevision=1", OPERATOR, expected=204)
 request("DELETE", code_source_url + "?expectedRevision=1", OPERATOR, expected=204)
 request("POST", "/guided-module-drafts/import", GROUP_ONLY, dotnet_project, expected=403)
 request("POST", "/guided-module-drafts/import", OPERATOR, {"not": "a zip"}, expected=415)

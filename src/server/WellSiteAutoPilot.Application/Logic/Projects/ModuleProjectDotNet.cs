@@ -89,7 +89,8 @@ public static class ModuleProjectDotNet
     private static ModuleProjectEntry Text(string path, string content) =>
         new(ModuleProjectFormat.CodeFolder + path, Encoding.UTF8.GetBytes(content));
 
-    private static string Later(string first, string second) =>
+    /// <summary>The later of two SDK versions, or the second when the first is not a version.</summary>
+    internal static string Later(string first, string second) =>
         LogicModuleSemanticVersion.TryParse(first, out var one) && LogicModuleSemanticVersion.TryParse(second, out var two) &&
         one!.CompareTo(two) >= 0 ? first : second;
 

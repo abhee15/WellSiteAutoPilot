@@ -340,6 +340,11 @@ export function AuthoringModules() {
                     onClick={() => void download(downloadChoice.draft, downloadChoice.name, 'dotnet')}
                   />
                   <ActionButton
+                    label={t('flow.downloadPython')}
+                    icon={Download}
+                    onClick={() => void download(downloadChoice.draft, downloadChoice.name, 'python')}
+                  />
+                  <ActionButton
                     variant="primary"
                     label={t('flow.downloadRules')}
                     icon={Download}

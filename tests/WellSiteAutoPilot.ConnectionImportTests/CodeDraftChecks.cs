@@ -102,6 +102,8 @@ internal static class CodeDraftChecks
             "A code module's next version is written offline, where its version lives in the code too.");
         await RejectAsync(() => transfers.DownloadAsync(draft.Id, subject, ModuleProjectDownloadFormat.DotNet), IsCode,
             "A code draft downloads as the project it is; there are no rules to write as .NET.");
+        await RejectAsync(() => transfers.DownloadAsync(draft.Id, subject, ModuleProjectDownloadFormat.Python), IsCode,
+            "A code draft downloads as the project it is; there are no rules to write as Python.");
     }
 
     /// <summary>Each project the app will not build is refused with its reason, and a refused import saves nothing.</summary>

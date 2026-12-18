@@ -237,6 +237,26 @@ copy. `RulesCodeParityChecks` writes, builds and loads the module for every samp
 shape as the engine's, runs every scenario through both, and fails when the fixtures stop using some function, operator, kind
 of literal or program field, so the language and the program cannot grow past what is checked.
 
+`feature/rules-to-python-generator` writes the Python module, the third choice under Download
+(`GET /guided-module-drafts/{id}/project?format=python`). Python has no production runtime, so the project carries the rules
+runtime it runs on: `wsa_rules.py`, a port of `WellSiteAutoPilot.ModuleSdk.Rules` (the program, run and result records, the
+runtime and the rules host) with the standard library only, kept once in the offline kit (`modules/authoring/python`) and
+embedded in the app, which writes it into every Python project. Its numbers are `Num`, a decimal that works every operation
+out the way .NET's decimal does: 28 decimals and a 96-bit coefficient at most, halves rounded to even, a quotient exact at its
+natural scale or as long as it fits with its trailing zeros dropped, the scale .NET gives a zero product, and overflow failing
+with the engine's code. A float would round 0.1 and a Python `Decimal` keeps scales .NET does not, so either would give an
+author a result the app never would. The module is `logic_module.py` (its shape as one `SHAPE` value and `execute(context)`,
+the entry point `logic_module:execute`) and `logic_formulas.py` (each formula as a function). `RulePython` writes each formula
+as one Python expression with the same order of reading and early stops as `RuleEvaluator`, brackets every comparison operand
+that is not arithmetic (Python chains comparisons) and every `not` operand, and writes text with escapes so the string Python
+reads is the text. `RulesPythonModule` writes the shape through the same record walk as the C# writer (`RulesShapeWriter`, one
+walker with a C# and a Python language), so a field added to the program reaches both. `RulesPythonParityChecks` writes the
+project for every sample and both fixtures, runs it with Python 3.10 or later (it fails, never skips, without one), and
+requires the engine's shape record by record, the SDK's record fields, defaults and constants in `wsa_rules.py`, the engine's
+result or failure for every scenario, the SDK host's module result for every scenario and for contexts the host refuses, and
+.NET's answer on 20,000 seeded arithmetic cases. The Python manifest is scalar and needs every declared input, like any
+non-.NET runtime (`OptionalInputs`); the runtime itself handles optional, enum and empty-history inputs as the SDK host does.
+
 ### Code module drafts
 
 `feature/code-module-drafts` lets an author bring code written offline back into the app: importing a code project (a .NET

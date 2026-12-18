@@ -61,6 +61,14 @@ The 1.0.2 templates require SDK 1.1.0 and an updated .NET worker that handles
 property retain their prior behavior. Rebuild/repackage with the new versions;
 do not overwrite a published 1.0.0 archive with different bytes.
 
+A rules draft downloaded as a Python project (Authoring, Download, Python project)
+is written against `python/wsa_rules.py`, the kit's port of the module SDK's rules
+runtime and rules host (standard library only). Its numbers are `Num`, decimals
+that work every operation out the way the app's .NET decimal does, so a module
+written from rules gives the app's result to the last digit; write a number as
+`Num("1.5")`, never as a float. The app carries a copy of this file and writes it
+into every Python project; CI runs each written project against the rules engine.
+
 1. Choose a new stable module ID and version in the implementation, manifest
    and fixtures. Python and .NET variants use separate IDs to avoid colliding
    immutable packages. Change version when package bytes change.
