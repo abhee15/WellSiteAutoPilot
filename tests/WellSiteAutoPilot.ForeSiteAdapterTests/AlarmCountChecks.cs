@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
 using WellSiteAutoPilot.Integration.ForeSite;
+using WellSiteAutoPilot.Tests.Shared;
 
 internal static class AlarmCountChecks
 {
@@ -24,14 +25,14 @@ internal static class AlarmCountChecks
         throw new InvalidOperationException("A failed alarm read must fail the input, never count as zero.");
 
     served:
-        var rule = AdapterReadRules.Find("foresite")!;
+        var rule = ShippedReadRules.Find("foresite")!;
         if (!rule.ServesAlarmCount("ActiveAlarmCount", AdapterReadRules.EngineeringAlarmCapability) ||
             !rule.ServesAlarmCount("ActiveAlarmCount:12", AdapterReadRules.EngineeringAlarmCapability) ||
             rule.ServesAlarmCount("ActiveAlarmCount:0", AdapterReadRules.EngineeringAlarmCapability) ||
             rule.ServesAlarmCount("ActiveAlarmCount:012", AdapterReadRules.EngineeringAlarmCapability) ||
             rule.ServesAlarmCount("ActiveAlarmCount:x", AdapterReadRules.EngineeringAlarmCapability) ||
             rule.ServesAlarmCount("ActiveAlarmCount", AdapterReadRules.EngineeringCurrentCapability) ||
-            AdapterReadRules.Find("cygnet")!.ServesAlarmCount("ActiveAlarmCount", AdapterReadRules.EngineeringAlarmCapability))
+            ShippedReadRules.Find("cygnet")!.ServesAlarmCount("ActiveAlarmCount", AdapterReadRules.EngineeringAlarmCapability))
             throw new InvalidOperationException("The alarm count is served by its capability, for ForeSite only, with a positive type id.");
         if (ForeSiteAdapter.Descriptor.ReadOperations().All(operation => operation.CapabilityId != AdapterReadRules.EngineeringAlarmCapability))
             throw new InvalidOperationException("The ForeSite descriptor must publish the alarm count so the guided catalogue finds it.");

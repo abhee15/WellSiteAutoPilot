@@ -1,12 +1,14 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using NATS.Client.Core;
+using WellSiteAutoPilot.Application.Connections;
 using WellSiteAutoPilot.Application.Executions;
 using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.Infrastructure.Messaging;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
 using WellSiteAutoPilot.Messaging.Contracts.Execution;
 using WellSiteAutoPilot.Messaging.Nats;
+using WellSiteAutoPilot.Tests.Shared;
 using WellSiteAutoPilot.Worker.DotNet.Execution;
 
 internal static class AuthorizedReadTransportChecks
@@ -20,7 +22,9 @@ internal static class AuthorizedReadTransportChecks
         var repository = new Reads();
         var gateway = new Gateway();
         var services = new ServiceCollection().AddSingleton<IExecutionReadRepository>(repository)
-            .AddSingleton<IExecutionMeasurementGateway>(gateway);
+            .AddSingleton<IExecutionMeasurementGateway>(gateway)
+            .AddSingleton<IAdapterReadRuleSource>(new FixedReadRuleSource(AdapterReadRuleSet.From([new AdapterDescriptor("acme", "Acme", "Made up for this check.", 1, [], [],
+                ReadFailures: [new("ACME_READING_EMPTY", AdapterReadFailureMeaning.NoValue), new("ACME_READING_BAD", AdapterReadFailureMeaning.InvalidValue)])])));
         await using var provider = services.BuildServiceProvider();
         using var consumer = new ExecutionMeasurementReadConsumer(provider.GetRequiredService<IServiceScopeFactory>(), connection,
             NullLogger<ExecutionMeasurementReadConsumer>.Instance);
@@ -47,8 +51,27 @@ internal static class AuthorizedReadTransportChecks
         }
         catch (WellSiteAutoPilotException error) when (error.Code == "EXECUTION_READ_PLAN_INVALID" && !error.Message.Contains("private", StringComparison.Ordinal)) { }
         if (gateway.ReadCount != 1) throw new InvalidOperationException("Rejected plan reached the Gateway.");
+
+        // The Server, not the worker, says whether a refusal means "no value": from the adapter's own declared codes and the
+        // platform's input codes. Only that answer reaches the engine as NotFound, which is all it may leave an optional input out on.
+        foreach (var (code, kind) in new[] { ("ACME_READING_EMPTY", FailureKind.NotFound), ("EXECUTION_INPUT_SETPOINT_MISSING", FailureKind.NotFound),
+                     ("ACME_READING_BAD", FailureKind.DependencyUnavailable), ("ACME_UNAVAILABLE", FailureKind.DependencyUnavailable),
+                     ("FORESITE_MEASUREMENT_MISSING", FailureKind.DependencyUnavailable) })
+        {
+            gateway.Failure = code;
+            try
+            {
+                await client.GetCurrentAsync(repository.Execution, input);
+                throw new InvalidOperationException($"A refused read ({code}) returned a value.");
+            }
+            catch (WellSiteAutoPilotException error) when (error.Code == code)
+            {
+                if (error.Kind != kind) throw new InvalidOperationException($"{code} from the acme adapter reached the worker as {error.Kind}, not {kind}.");
+            }
+        }
         await consumer.StopAsync(CancellationToken.None);
-        Console.WriteLine("Authenticated broker read RPC uses durable IDs only, ignores forged routing, returns safe failures and excludes settings from worker replies.");
+        Console.WriteLine("Authenticated broker read RPC uses durable IDs only, ignores forged routing, returns safe failures and excludes settings from worker replies; " +
+                          "a refusal reaches the engine as \"no value\" only when the adapter declares its code so.");
     }
     private sealed class Reads : IExecutionReadRepository
     {
@@ -60,7 +83,7 @@ internal static class AuthorizedReadTransportChecks
             if (executionId != Execution || readPlanId != Plan)
                 throw new WellSiteAutoPilotException("EXECUTION_READ_PLAN_INVALID", FailureKind.Authorization, "private details");
             ReadCount++;
-            return Task.FromResult(new AuthorizedExecutionRead("foresite", Guid.NewGuid(), 1, "42", "PumpFillage",
+            return Task.FromResult(new AuthorizedExecutionRead("acme", Guid.NewGuid(), 1, "42", "PumpFillage",
                 new Dictionary<string, string?> { ["baseUrl"] = "http://private/", ["credentialReference"] = "private" }));
         }
     }
@@ -68,10 +91,12 @@ internal static class AuthorizedReadTransportChecks
     {
         public AuthorizedExecutionRead? Last { get; private set; }
         public int ReadCount { get; private set; }
+        public string? Failure { get; set; }
         public Task<EngineeringValue> GetCurrentAsync(AuthorizedExecutionRead read, CancellationToken cancellationToken = default)
         {
             Last = read;
             ReadCount++;
+            if (Failure is not null) throw new WellSiteAutoPilotException(Failure, FailureKind.DependencyUnavailable, "The fixture refused this read.");
             return Task.FromResult(new EngineeringValue(read.Quantity, 82, "%", DateTimeOffset.UtcNow, "Good", "fixture"));
         }
     }

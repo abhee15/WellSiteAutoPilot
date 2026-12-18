@@ -1,0 +1,759 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:wellsiteautopilot:rules-definition:v1",
+  "$comment": "Generated from the C# rules records and engine by RulesContract. Do not edit; run: dotnet run --project tools/WellSiteAutoPilot.Cli -- rules contract write, then npm run generate-rules-contract in src/web.",
+  "title": "Rules definition",
+  "description": "The settings, calculations, rules, audits and run state of a rules logic module (entry point wsa.declarative.rules.v1, or wsa.declarative.rules.v2 when it declares decisions). The engine checks expressions, names and references beyond what this schema can say.",
+  "x-maximumBytes": 32768,
+  "x-maximumDecisionsBytes": 65536,
+  "type": "object",
+  "properties": {
+    "parameters": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/RulesParameter"
+      },
+      "maxItems": 32
+    },
+    "calculations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/RulesCalculation"
+      },
+      "maxItems": 32
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/RulesRule"
+      },
+      "maxItems": 256
+    },
+    "constraints": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string",
+        "maxLength": 512
+      },
+      "default": null,
+      "maxItems": 32
+    },
+    "audits": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "#/$defs/RulesAudit"
+      },
+      "default": null,
+      "maxItems": 32
+    },
+    "auditMode": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null,
+      "enum": [
+        "first",
+        "all",
+        null
+      ]
+    },
+    "state": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "#/$defs/RulesStateItem"
+      },
+      "default": null,
+      "maxItems": 32
+    },
+    "clearAlarms": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,64}$"
+      },
+      "default": null,
+      "maxItems": 32,
+      "uniqueItems": true
+    },
+    "decisions": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "#/$defs/RulesDecision"
+      },
+      "default": null,
+      "minItems": 1,
+      "maxItems": 8
+    },
+    "inputNotes": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 280
+      },
+      "default": null
+    }
+  },
+  "required": [
+    "parameters",
+    "calculations",
+    "rules"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "RulesActionGroup": {
+      "type": "object",
+      "properties": {
+        "members": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RulesRecommendation"
+          },
+          "minItems": 2,
+          "maxItems": 8
+        },
+        "invariants": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/RulesInvariant"
+          },
+          "default": null,
+          "maxItems": 32
+        }
+      },
+      "required": [
+        "members"
+      ],
+      "additionalProperties": false
+    },
+    "RulesAlarm": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "set",
+            "clear"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "action"
+      ],
+      "additionalProperties": false
+    },
+    "RulesAudit": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+        },
+        "elements": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "default": null,
+          "minItems": 1,
+          "maxItems": 32,
+          "uniqueItems": true
+        },
+        "expected": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "onFail": {
+          "$ref": "#/$defs/RulesAuditFailure"
+        },
+        "mode": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "enum": [
+            "all",
+            null
+          ]
+        },
+        "check": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "maxLength": 512
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "minLength": 1,
+          "maxLength": 280
+        }
+      },
+      "required": [
+        "id",
+        "onFail"
+      ],
+      "additionalProperties": false
+    },
+    "RulesAuditFailure": {
+      "type": "object",
+      "properties": {
+        "outcomeCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{0,127}$",
+          "not": {
+            "enum": [
+              "NO_RULE_MATCHED",
+              "DECISIONS_EVALUATED"
+            ]
+          }
+        },
+        "reasonCode": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "pattern": "^[A-Z][A-Z0-9_]{0,127}$",
+          "not": {
+            "enum": [
+              "NO_RULE_MATCHED",
+              "DECISIONS_EVALUATED"
+            ]
+          }
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "alarm": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RulesAlarm"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "outcomeCode"
+      ],
+      "additionalProperties": false
+    },
+    "RulesCalculation": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+        },
+        "expression": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "enum": [
+            "number",
+            "bool",
+            null
+          ]
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "minLength": 1,
+          "maxLength": 280
+        }
+      },
+      "required": [
+        "id",
+        "expression",
+        "unit"
+      ],
+      "additionalProperties": false
+    },
+    "RulesDecision": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "maxLength": 160
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "minLength": 1,
+          "maxLength": 280
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "RulesInvariant": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+        },
+        "expression": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "outcomeCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{0,127}$",
+          "not": {
+            "enum": [
+              "NO_RULE_MATCHED",
+              "DECISIONS_EVALUATED"
+            ]
+          }
+        },
+        "reasonCode": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "pattern": "^[A-Z][A-Z0-9_]{0,127}$",
+          "not": {
+            "enum": [
+              "NO_RULE_MATCHED",
+              "DECISIONS_EVALUATED"
+            ]
+          }
+        }
+      },
+      "required": [
+        "id",
+        "expression",
+        "reason",
+        "outcomeCode"
+      ],
+      "additionalProperties": false
+    },
+    "RulesParameter": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "default": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "minimum": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "maximum": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "assignable": {
+          "type": "boolean"
+        },
+        "kind": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "enum": [
+            "number",
+            "bool",
+            "enum",
+            null
+          ]
+        },
+        "values": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "default": null,
+          "maxItems": 32,
+          "uniqueItems": true
+        },
+        "defaultValue": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "optional": {
+          "type": "boolean",
+          "default": false
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "minLength": 1,
+          "maxLength": 280
+        }
+      },
+      "required": [
+        "id",
+        "unit",
+        "default",
+        "minimum",
+        "maximum",
+        "assignable"
+      ],
+      "additionalProperties": false
+    },
+    "RulesRecommendation": {
+      "type": "object",
+      "properties": {
+        "setpoint": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "valueExpression": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "currentValue": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "minimum": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "maximum": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "maximumChange": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "minimumFrom": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "maximumFrom": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "maximumChangeFrom": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "command": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "deadband": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "default": null
+        },
+        "increment": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "setpoint",
+        "valueExpression",
+        "unit",
+        "currentValue",
+        "minimum",
+        "maximum",
+        "maximumChange"
+      ],
+      "additionalProperties": false
+    },
+    "RulesRule": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+        },
+        "when": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "outcomeCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{0,127}$",
+          "not": {
+            "enum": [
+              "NO_RULE_MATCHED",
+              "DECISIONS_EVALUATED"
+            ]
+          }
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 160
+        },
+        "recommend": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RulesRecommendation"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reasonCode": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "pattern": "^[A-Z][A-Z0-9_]{0,127}$",
+          "not": {
+            "enum": [
+              "NO_RULE_MATCHED",
+              "DECISIONS_EVALUATED"
+            ]
+          }
+        },
+        "alarm": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RulesAlarm"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "set": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": null,
+          "maxProperties": 32
+        },
+        "oncePer": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "enum": [
+            "day",
+            null
+          ]
+        },
+        "group": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RulesActionGroup"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "decision": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "minLength": 1,
+          "maxLength": 280
+        }
+      },
+      "required": [
+        "id",
+        "when",
+        "reason",
+        "outcomeCode",
+        "title"
+      ],
+      "additionalProperties": false
+    },
+    "RulesStateItem": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "number",
+            "bool",
+            "text"
+          ]
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "minLength": 1,
+          "maxLength": 280
+        }
+      },
+      "required": [
+        "name",
+        "kind"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

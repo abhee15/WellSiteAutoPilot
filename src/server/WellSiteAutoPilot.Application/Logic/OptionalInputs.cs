@@ -1,4 +1,3 @@
-using System.Collections.Frozen;
 using WellSiteAutoPilot.Domain.Logic;
 
 namespace WellSiteAutoPilot.Application.Logic;
@@ -7,17 +6,11 @@ namespace WellSiteAutoPilot.Application.Logic;
 /// The one place that decides when a declared input may be absent from a run. Assignment, live preview and the worker
 /// all ask here, so what an author sees before saving is what a run does (P241). Only a rules module honours
 /// Required = false: its evaluator leaves the input out and lets hasValue() test it. Every other runtime needs every
-/// declared input, so an optional mark on its manifest changes nothing.
+/// declared input, so an optional mark on its manifest changes nothing. Which read failures mean "no value" is the adapter's
+/// to say (<see cref="WellSiteAutoPilot.Integration.Contracts.Providers.AdapterReadFailures"/>).
 /// </summary>
 public static class OptionalInputs
 {
-    /// <summary>Read failures that mean the provider had no value for the input, as opposed to a bad or unreachable read.</summary>
-    public static readonly FrozenSet<string> MissingValueCodes = new[]
-    {
-        "FORESITE_MEASUREMENT_MISSING", "EXECUTION_INPUT_WELL_TEST_MISSING", "EXECUTION_INPUT_SETPOINT_MISSING",
-        "EXECUTION_INPUT_HISTORY_EMPTY", "CYGNET_POINT_NO_VALUE", "CYGNET_POINT_NOT_FOUND"
-    }.ToFrozenSet(StringComparer.Ordinal);
-
     /// <summary>True when the module's runtime leaves an optional input out instead of failing the run.</summary>
     public static bool HonouredBy(LogicModuleManifest manifest)
     {
@@ -33,11 +26,11 @@ public static class OptionalInputs
     }
 
     /// <summary>
-    /// True when a support reason says the provider never reports the input for this well, rather than that the module
+    /// True when a support reason says the provider never reports the input for this asset, rather than that the module
     /// and the connection disagree about how to read it.
     /// </summary>
     public static bool IsNotReported(string reason) =>
-        reason is GuidedInputSupport.WellTypeUnsupported or GuidedInputSupport.NoApplicableQuantities;
+        reason is GuidedInputSupport.AssetClassUnsupported or GuidedInputSupport.NoApplicableQuantities;
 
     /// <summary>
     /// Whether a support reason stops the input: always, except when the provider never reports an input that the

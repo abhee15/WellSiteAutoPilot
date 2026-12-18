@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
+using WellSiteAutoPilot.Integration.ForeSite;
 using WellSiteAutoPilot.IntegrationGateway.Providers;
 
 internal static class SnapshotChecks
@@ -99,18 +100,43 @@ internal static class SnapshotChecks
         backend.Payload = Complete;
         // Discovery reads the whole catalogue once and reports each field, so one gap never hides the others.
         var before = backend.StatusCalls;
-        var report = await pool.ReadSurveillanceAsync(request, CancellationToken.None);
-        ForeSiteSurveillanceObservation Seen(string quantity) => report.Observations.Single(item => item.Quantity == quantity);
+        var catalogue = ForeSiteSurveillanceCatalogue.All.Select(item => item.Quantity).ToArray();
+        var snapshotRequest = new AdapterCurrentSnapshotRequest(request.ConnectionId, request.ConnectionRevision, request.Settings,
+            request.ExternalId, ForeSiteAdapter.WellResourceKind, catalogue);
+        var report = await pool.ReadCurrentSnapshotAsync(snapshotRequest, CancellationToken.None);
+        AdapterCurrentObservation Seen(string quantity) => report.Observations.Single(item => item.Quantity == quantity);
         Check(backend.StatusCalls == before + 1 && report.AssetExternalId == "42" &&
             report.Observations.Count == ForeSiteSurveillanceCatalogue.All.Count &&
             Seen("PumpFillage") is { Status: "Observed", Unit: "%" } && Seen("TubingPressure") is { Status: "Observed", Unit: "psia" } &&
-            Seen("CyclesYesterday") is { Status: "Observed", Unit: "count" } && Seen("MotorAmps").Status == "NoValue",
+            Seen("CyclesYesterday") is { Status: "Observed", Unit: "count" } && Seen("MotorAmps") is { Status: "NoValue", Unit: null } &&
+            AdapterCurrentSnapshots.Answers(report, "42", catalogue),
             "Discovery did not report observed, counted and missing fields from one read.");
         backend.Payload = Complete.Replace("\"UnitKey\":\"psia\"", "\"UnitKey\":\"kPa\"")
             .Replace("\"AveragePumpFillage\":100", "\"AveragePumpFillage\":101");
-        report = await pool.ReadSurveillanceAsync(request, CancellationToken.None);
-        Check(Seen("TubingPressure") is { Status: "UnitMismatch", Unit: "kPa" } && Seen("AveragePumpFillage").Status == "Invalid" &&
+        report = await pool.ReadCurrentSnapshotAsync(snapshotRequest, CancellationToken.None);
+        Check(Seen("TubingPressure") is { Status: "UnitMismatch", Unit: "kPa" } && Seen("AveragePumpFillage") is { Status: "Invalid", Unit: null } &&
             Seen("PumpFillage").Status == "Observed", "Discovery hid a unit mismatch or invalid value, or let it spoil other fields.");
+
+        // Only the requested readings are reported, still from one status read; a repeated or unknown one is refused unread.
+        before = backend.StatusCalls;
+        report = await pool.ReadCurrentSnapshotAsync(snapshotRequest with { Quantities = ["PumpFillage", "MotorAmps"] }, CancellationToken.None);
+        Check(backend.StatusCalls == before + 1 && AdapterCurrentSnapshots.Answers(report, "42", ["PumpFillage", "MotorAmps"]),
+            "A partial snapshot read more than once or reported readings it was not asked for.");
+        foreach (var (quantities, code) in new (string[], string)[]
+                 {
+                     (new[] { "PumpFillage", "PumpFillage" }, "FORESITE_SNAPSHOT_QUANTITY_DUPLICATE"),
+                     (new[] { "Extra" }, "FORESITE_QUANTITY_UNSUPPORTED"),
+                     (Array.Empty<string>(), "FORESITE_SNAPSHOT_QUANTITY_LIMIT")
+                 })
+        {
+            before = backend.StatusCalls;
+            try
+            {
+                await pool.ReadCurrentSnapshotAsync(snapshotRequest with { Quantities = quantities }, CancellationToken.None);
+                throw new InvalidOperationException("Snapshot description accepted " + code);
+            }
+            catch (WellSiteAutoPilotException error) when (error.Code == code && backend.StatusCalls == before) { }
+        }
 
         backend.Payload = Complete;
         var later = await pool.ReadSnapshotAsync(request with { ConnectionRevision = 2 },

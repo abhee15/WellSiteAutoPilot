@@ -1,107 +1,29 @@
 using WellSiteAutoPilot.Integration.Contracts.Providers;
-using WellSiteAutoPilot.Integration.CygNet.Adapter;
-using WellSiteAutoPilot.Integration.ForeSite;
-using WellSiteAutoPilot.Integration.PetroVisor;
 
 namespace WellSiteAutoPilot.IntegrationGateway.Adapters;
 
-/// <summary>Tries a connection's settings against the outside system. One branch per adapter, kept next to its descriptor.</summary>
-public sealed partial class AdapterConnectionTester(
-    IHttpClientFactory clients, IPetroVisorSessionFactory petroVisorSessions, ICygNetClient cygNet,
-    ILogger<AdapterConnectionTester>? log = null)
+/// <summary>Tries a connection's settings against the outside system through the adapter's own registration.</summary>
+public sealed class AdapterConnectionTester(AdapterCatalog catalog, IServiceProvider services)
 {
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+
+    /// <summary>The plain client adapters use to reach their systems.</summary>
+    public const string ClientName = "adapter-test";
+
+    /// <summary>The client that presents the Gateway's own Windows identity.</summary>
+    public const string WindowsClientName = "adapter-test-windows";
 
     public async Task<AdapterTestResult> TestAsync(
         AdapterDescriptor descriptor, IReadOnlyDictionary<string, string?> settings, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
         ArgumentNullException.ThrowIfNull(settings);
-        var actingAs = ActingAs();
         if (AdapterSettingsValidator.Validate(descriptor, settings).Count > 0)
-            return new(AdapterTestOutcomes.NeedsAttention, "The saved settings are no longer valid for this adapter.", actingAs);
+            return new(AdapterTestOutcomes.NeedsAttention, "The saved settings are no longer valid for this adapter.",
+                BuiltInAdapterConnections.ActingAs());
 
-        return descriptor.Key switch
-        {
-            "simulator" => await TestSimulatorAsync(settings, actingAs, cancellationToken),
-            ForeSiteAdapter.Key => await TestForeSiteAsync(settings, actingAs, cancellationToken),
-            PetroVisorAdapter.Key => await TestPetroVisorAsync(settings, cancellationToken),
-            CygNetAdapter.Key => await TestCygNetAsync(settings, actingAs, cancellationToken),
-            _ => new(AdapterTestOutcomes.NeedsAttention, "This adapter cannot be tested yet.", actingAs)
-        };
+        return catalog.FindRegistration(descriptor.Key)?.Test is { } test
+            ? await test(settings, services, cancellationToken)
+            : new(AdapterTestOutcomes.NeedsAttention, "This adapter cannot be tested yet.", BuiltInAdapterConnections.ActingAs());
     }
-
-    private async Task<AdapterTestResult> TestSimulatorAsync(
-        IReadOnlyDictionary<string, string?> settings, string actingAs, CancellationToken cancellationToken)
-    {
-        var address = new Uri(new Uri(settings["baseUrl"]!.Trim().TrimEnd('/') + "/"), "health/ready");
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(Timeout);
-        try
-        {
-            using var client = clients.CreateClient("adapter-test");
-            using var response = await client.GetAsync(address, timeout.Token);
-            return response.IsSuccessStatusCode
-                ? new(AdapterTestOutcomes.Healthy, "The simulator answered and reports it is ready.", actingAs)
-                : new(AdapterTestOutcomes.NeedsAttention,
-                    $"The simulator answered but is not ready (status {(int)response.StatusCode}).", actingAs);
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            return new(AdapterTestOutcomes.Unreachable, "The simulator did not answer in time.", actingAs);
-        }
-        catch (HttpRequestException)
-        {
-            return new(AdapterTestOutcomes.Unreachable, "The simulator could not be reached at that address.", actingAs);
-        }
-    }
-
-    private async Task<AdapterTestResult> TestForeSiteAsync(
-        IReadOnlyDictionary<string, string?> settings, string actingAs, CancellationToken cancellationToken)
-    {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(Timeout);
-        // The client presents the Gateway's own Windows identity, which is what ForeSite will see in use.
-        using var client = clients.CreateClient(WindowsClientName);
-        client.BaseAddress = ForeSiteAdapter.BaseAddress(settings[ForeSiteAdapter.BaseUrlSetting]!);
-        return await ForeSiteAdapter.CheckAsync(client, actingAs, timeout.Token);
-    }
-
-    private async Task<AdapterTestResult> TestPetroVisorAsync(
-        IReadOnlyDictionary<string, string?> settings, CancellationToken cancellationToken)
-    {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(Timeout);
-        var address = PetroVisorAdapter.DiscoveryAddress(settings[PetroVisorAdapter.EndpointSetting]!);
-        if (PetroVisorAdapter.AddressProblem(address) is { } problem)
-            return new(AdapterTestOutcomes.NeedsAttention, problem, petroVisorSessions.Identity);
-        var reader = new PetroVisorSdkEntityReader(petroVisorSessions, address, PetroVisorAdapter.IdentityAddress(settings));
-        return await PetroVisorAdapter.CheckAsync(
-            reader, settings[PetroVisorAdapter.WorkspaceSetting]!.Trim(), petroVisorSessions.Identity, timeout.Token);
-    }
-
-    private async Task<AdapterTestResult> TestCygNetAsync(
-        IReadOnlyDictionary<string, string?> settings, string actingAs, CancellationToken cancellationToken)
-    {
-        var connection = CygNetAdapter.ReadConnection(settings, out var problem);
-        if (connection is null) return new(AdapterTestOutcomes.NeedsAttention, problem!, actingAs);
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(Timeout);
-        try
-        {
-            return await CygNetAdapter.CheckAsync(cygNet, connection, actingAs, null,
-                exception => { if (log is not null) LogTestFailed(log, exception); }, timeout.Token);
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            return new(AdapterTestOutcomes.Unreachable, new CygNetConnectionException(connection.Domain).Message, actingAs);
-        }
-    }
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "CygNet connection test failed unexpectedly.")]
-    private static partial void LogTestFailed(ILogger logger, Exception exception);
-
-    public const string WindowsClientName = "adapter-test-windows";
-
-    private static string ActingAs() => $"{Environment.UserDomainName}\\{Environment.UserName}";
 }

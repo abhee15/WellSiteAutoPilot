@@ -27,7 +27,26 @@ export interface ExpressionIssue {
   detail: string;
 }
 
-type ExpressionCheck = { kind: ExpressionKind } | { issue: ExpressionIssue };
+/**
+ * Where a formula puts together two numbers in different units, such as % added to spm. Units are labels the author and
+ * the provider give, not something a run converts, so this is a warning to check the formula, never a refusal.
+ */
+export interface UnitWarning {
+  position: number;
+  left: string;
+  right: string;
+}
+
+export type ExpressionCheck =
+  { kind: ExpressionKind; unit: string | null; warnings: UnitWarning[] } | { issue: ExpressionIssue };
+
+/** A value as the checker sees it: its kind and its unit, or null when it has none or it can't be told. */
+interface Typed {
+  kind: ExpressionKind;
+  unit: string | null;
+}
+
+const plain = (kind: ExpressionKind): Typed => ({ kind, unit: null });
 
 /** Minimum and maximum number of values each function takes; the server's table. */
 const functionArity: Record<string, [number, number]> = {
@@ -42,7 +61,7 @@ const functionArity: Record<string, [number, number]> = {
   if: [3, 3],
 };
 
-interface Token {
+export interface Token {
   type: 'number' | 'text' | 'name' | 'symbol' | 'end';
   text: string;
   position: number;
@@ -58,7 +77,12 @@ function fail(code: ExpressionIssueCode, position: number, detail = ''): never {
   throw new Failure({ code, position, detail });
 }
 
-function tokenize(text: string): Token[] {
+/**
+ * Splits an expression into tokens exactly as the server's RuleExpressionParser does. Leniently, text that the server
+ * refuses still gives its tokens: an unknown character is passed over and an unclosed text value runs to the end, so
+ * the names in a half-typed expression can still be found.
+ */
+export function tokenize(text: string, lenient = false): Token[] {
   const tokens: Token[] = [];
   let index = 0;
   while (index < text.length) {
@@ -74,8 +98,11 @@ function tokenize(text: string): Token[] {
       while (index < text.length && /[A-Za-z0-9_]/.test(text[index])) index++;
       tokens.push({ type: 'name', text: text.slice(start, index), position: start });
     } else if (c === '"') {
-      const close = text.indexOf('"', index + 1);
-      if (close < 0) fail('textOpen', index);
+      let close = text.indexOf('"', index + 1);
+      if (close < 0) {
+        if (!lenient) fail('textOpen', index);
+        close = text.length;
+      }
       tokens.push({ type: 'text', text: text.slice(index + 1, close), position: index });
       index = close + 1;
     } else {
@@ -85,6 +112,8 @@ function tokenize(text: string): Token[] {
         index += 2;
       } else if ('+-*/<>()!,'.includes(c)) {
         tokens.push({ type: 'symbol', text: c, position: index });
+        index++;
+      } else if (lenient) {
         index++;
       } else {
         fail('char', index, c);
@@ -99,11 +128,13 @@ const comparisons = ['<', '<=', '>', '>=', '==', '!='];
 
 class Checker {
   private index = 0;
+  readonly warnings: UnitWarning[] = [];
 
   constructor(
     private readonly tokens: Token[],
     private readonly known: Map<string, ExpressionKind>,
     private readonly state: Map<string, ExpressionKind>,
+    private readonly units: ReadonlyMap<string, string>,
   ) {}
 
   private get current() {
@@ -126,50 +157,56 @@ class Checker {
     if (actual !== expected) fail('needs', position, what + '|' + expected);
   }
 
-  finish(): ExpressionKind {
-    const kind = this.or();
-    if (this.current.type !== 'end') fail('unexpected', this.current.position, this.current.text);
-    return kind;
+  /** The unit two numbers share; two different units are a warning at `position`, and the left one is kept. */
+  private together(left: string | null, right: string | null, position: number): string | null {
+    if (left !== null && right !== null && left !== right) this.warnings.push({ position, left, right });
+    return left ?? right;
   }
 
-  private or(): ExpressionKind {
-    let kind = this.and();
+  finish(): Typed {
+    const value = this.or();
+    if (this.current.type !== 'end') fail('unexpected', this.current.position, this.current.text);
+    return value;
+  }
+
+  private or(): Typed {
+    let value = this.and();
     while (this.isWord('or') || this.isSymbol('||')) {
       const at = this.current;
       this.index++;
       const right = this.and();
-      this.require(kind, 'boolean', at.text, at.position);
-      this.require(right, 'boolean', at.text, at.position);
-      kind = 'boolean';
+      this.require(value.kind, 'boolean', at.text, at.position);
+      this.require(right.kind, 'boolean', at.text, at.position);
+      value = plain('boolean');
     }
-    return kind;
+    return value;
   }
 
-  private and(): ExpressionKind {
-    let kind = this.not();
+  private and(): Typed {
+    let value = this.not();
     while (this.isWord('and') || this.isSymbol('&&')) {
       const at = this.current;
       this.index++;
       const right = this.not();
-      this.require(kind, 'boolean', at.text, at.position);
-      this.require(right, 'boolean', at.text, at.position);
-      kind = 'boolean';
+      this.require(value.kind, 'boolean', at.text, at.position);
+      this.require(right.kind, 'boolean', at.text, at.position);
+      value = plain('boolean');
     }
-    return kind;
+    return value;
   }
 
-  private not(): ExpressionKind {
+  private not(): Typed {
     if (this.isWord('not') || this.isSymbol('!')) {
       const at = this.current;
       this.index++;
       const operand = this.not();
-      this.require(operand, 'boolean', 'not', at.position);
-      return operand;
+      this.require(operand.kind, 'boolean', 'not', at.position);
+      return plain(operand.kind);
     }
     return this.comparison();
   }
 
-  private comparison(): ExpressionKind {
+  private comparison(): Typed {
     const left = this.additive();
     if (!this.isComparison()) return left;
     const at = this.current;
@@ -177,69 +214,71 @@ class Checker {
     const right = this.additive();
     if (this.isComparison()) fail('chain', this.current.position);
     if (at.text === '==' || at.text === '!=') {
-      if (left !== right) fail('sameKind', at.position);
+      if (left.kind !== right.kind) fail('sameKind', at.position);
     } else {
-      this.require(left, 'number', at.text, at.position);
-      this.require(right, 'number', at.text, at.position);
+      this.require(left.kind, 'number', at.text, at.position);
+      this.require(right.kind, 'number', at.text, at.position);
     }
-    return 'boolean';
+    if (left.kind === 'number') this.together(left.unit, right.unit, at.position);
+    return plain('boolean');
   }
 
-  private additive(): ExpressionKind {
-    let kind = this.multiplicative();
+  private additive(): Typed {
+    let value = this.multiplicative();
     while (this.isSymbol('+') || this.isSymbol('-')) {
       const at = this.current;
       this.index++;
       const right = this.multiplicative();
-      this.require(kind, 'number', at.text, at.position);
-      this.require(right, 'number', at.text, at.position);
-      kind = 'number';
+      this.require(value.kind, 'number', at.text, at.position);
+      this.require(right.kind, 'number', at.text, at.position);
+      value = { kind: 'number', unit: this.together(value.unit, right.unit, at.position) };
     }
-    return kind;
+    return value;
   }
 
-  private multiplicative(): ExpressionKind {
-    let kind = this.unary();
+  private multiplicative(): Typed {
+    let value = this.unary();
     while (this.isSymbol('*') || this.isSymbol('/')) {
       const at = this.current;
       this.index++;
       const right = this.unary();
-      this.require(kind, 'number', at.text, at.position);
-      this.require(right, 'number', at.text, at.position);
-      kind = 'number';
+      this.require(value.kind, 'number', at.text, at.position);
+      this.require(right.kind, 'number', at.text, at.position);
+      // Multiplying or dividing can change the unit (/ 3600 turns seconds into hours), so the result's isn't tracked.
+      value = plain('number');
     }
-    return kind;
+    return value;
   }
 
-  private unary(): ExpressionKind {
+  private unary(): Typed {
     if (this.isSymbol('-')) {
       const at = this.current;
       this.index++;
       const operand = this.unary();
-      this.require(operand, 'number', '-', at.position);
+      this.require(operand.kind, 'number', '-', at.position);
       return operand;
     }
     return this.primary();
   }
 
-  private primary(): ExpressionKind {
+  private primary(): Typed {
     const token = this.current;
     switch (token.type) {
       case 'number':
         this.index++;
         if (!/^(\d+\.?\d*|\.\d+)$/.test(token.text)) fail('number', token.position, token.text);
-        return 'number';
+        return plain('number');
       case 'text':
         this.index++;
-        return 'text';
+        return plain('text');
       case 'name': {
         this.index++;
         const word = token.text.toLowerCase();
-        if (word === 'true' || word === 'false') return 'boolean';
+        if (word === 'true' || word === 'false') return plain('boolean');
         if (this.isSymbol('(')) return this.call(token);
         const kind = this.known.get(token.text);
         if (kind === undefined) fail('unknownName', token.position, token.text);
-        return kind;
+        return { kind, unit: kind === 'number' ? (this.units.get(token.text) ?? null) : null };
       }
       case 'symbol':
         if (token.text === '(') {
@@ -255,8 +294,8 @@ class Checker {
     }
   }
 
-  /** previous(Name) and hasPrevious(Name) take one declared run-state name, not an expression. */
-  private stateCall(name: Token, fn: string): ExpressionKind {
+  /** previous(Name) and hasPrevious(Name) take one declared run-state name, not an expression. Run state has no unit. */
+  private stateCall(name: Token, fn: string): Typed {
     const argument = this.current;
     if (argument.type !== 'name') return fail('arguments', name.position, fn + '|1');
     this.index++;
@@ -264,64 +303,85 @@ class Checker {
     this.index++;
     const kind = this.state.get(argument.text);
     if (kind === undefined) fail('unknownState', argument.position, argument.text);
-    return fn === 'hasprevious' ? 'boolean' : kind;
+    return plain(fn === 'hasprevious' ? 'boolean' : kind);
   }
 
   /** hasValue(Name) takes one input or setting name, not an expression. */
-  private valueCall(name: Token): ExpressionKind {
+  private valueCall(name: Token): Typed {
     const argument = this.current;
     if (argument.type !== 'name') return fail('arguments', name.position, 'hasvalue|1');
     this.index++;
     if (!this.isSymbol(')')) fail('call', this.current.position);
     this.index++;
     if (!this.known.has(argument.text)) fail('unknownName', argument.position, argument.text);
-    return 'boolean';
+    return plain('boolean');
   }
 
-  private call(name: Token): ExpressionKind {
+  private call(name: Token): Typed {
     this.index++;
     const fn = name.text.toLowerCase();
     if (fn === 'previous' || fn === 'hasprevious') return this.stateCall(name, fn);
     if (fn === 'hasvalue') return this.valueCall(name);
-    const kinds: ExpressionKind[] = [];
+    const values: Typed[] = [];
     if (!this.isSymbol(')')) {
-      kinds.push(this.or());
+      values.push(this.or());
       while (this.isSymbol(',')) {
         this.index++;
-        kinds.push(this.or());
+        values.push(this.or());
       }
     }
     if (!this.isSymbol(')')) fail('call', this.current.position);
     this.index++;
     const arity = Object.hasOwn(functionArity, fn) ? functionArity[fn] : undefined;
     if (!arity) return fail('unknownFunction', name.position, fn);
-    if (kinds.length < arity[0] || kinds.length > arity[1])
+    if (values.length < arity[0] || values.length > arity[1])
       fail(
         'arguments',
         name.position,
         fn + '|' + (arity[0] === arity[1] ? String(arity[0]) : arity[0] + ' to ' + arity[1]),
       );
     if (fn === 'if') {
-      this.require(kinds[0], 'boolean', 'if', name.position);
-      if (kinds[1] !== kinds[2]) fail('ifKind', name.position);
-      return kinds[1];
+      this.require(values[0].kind, 'boolean', 'if', name.position);
+      if (values[1].kind !== values[2].kind) fail('ifKind', name.position);
+      return {
+        kind: values[1].kind,
+        unit: values[1].kind === 'number' ? this.together(values[1].unit, values[2].unit, name.position) : null,
+      };
     }
-    for (const kind of kinds) this.require(kind, 'number', fn, name.position);
-    return 'number';
+    for (const value of values) this.require(value.kind, 'number', fn, name.position);
+    // round, ceil and floor take a number of digits after the value; abs takes one value. The rest put together
+    // numbers of one unit, so the first two that differ are a warning.
+    if (fn === 'abs' || fn === 'round' || fn === 'ceil' || fn === 'floor') return values[0];
+    const before = this.warnings.length;
+    let unit: string | null = null;
+    for (const value of values) {
+      unit = this.together(unit, value.unit, name.position);
+      if (this.warnings.length > before) break;
+    }
+    return { kind: 'number', unit };
   }
 }
 
-/** The kind an expression produces, or what is wrong and where. Empty text is not an error here. */
+/**
+ * The kind and unit an expression produces, with where it puts together numbers in different units, or what is wrong
+ * and where. Empty text is not an error here. The units follow the server's RulesUnits, case for case.
+ */
 export function checkExpression(
   text: string,
   names: readonly string[],
   state: ReadonlyMap<string, ExpressionKind> = new Map(),
+  /** The kind of each name that is not a number, such as a yes or no setting or a list input; the rest are numbers. */
+  kinds: ReadonlyMap<string, ExpressionKind> = new Map(),
+  /** The unit of each number that has one: inputs, settings and calculations. */
+  units: ReadonlyMap<string, string> = new Map(),
 ): ExpressionCheck | null {
   if (text.trim() === '') return null;
   const known = new Map<string, ExpressionKind>();
-  for (const name of names) known.set(name, 'number');
+  for (const name of names) known.set(name, kinds.get(name) ?? 'number');
   try {
-    return { kind: new Checker(tokenize(text), known, new Map(state)).finish() };
+    const checker = new Checker(tokenize(text), known, new Map(state), units);
+    const value = checker.finish();
+    return { kind: value.kind, unit: value.unit, warnings: checker.warnings };
   } catch (error) {
     if (error instanceof Failure) return { issue: error.issue };
     throw error;

@@ -52,7 +52,10 @@ export function symbolsFor(catalogue: RulesCatalogue, context: ExpressionContext
       name: item.name,
       kind: 'variable' as const,
       detail: item.unit ?? '',
-      info: withUnit(t('flow.editorCalculation'), item.unit) + ' · ' + item.expression,
+      info:
+        (item.kind === 'bool' ? t('flow.editorCondition') : withUnit(t('flow.editorCalculation'), item.unit)) +
+        ' · ' +
+        item.expression,
     })),
     ...catalogue.functions.map((item) => ({
       name: item.name,

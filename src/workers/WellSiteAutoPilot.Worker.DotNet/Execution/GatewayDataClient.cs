@@ -36,14 +36,20 @@ public sealed class GatewayDataClient(HttpClient httpClient, INatsConnection? co
         catch (NatsNoReplyException) { throw ReadFailure("EXECUTION_READ_TIMEOUT"); }
         var reply = response.Data is { } json && System.Text.Encoding.UTF8.GetByteCount(json) <= MeasurementPayloadLimits.MaximumReplyBytes
             ? JsonSerializer.Deserialize<ExecutionReadReplyV1>(json, JsonOptions) : null;
-        if (reply is null || (reply.Value is null) == (reply.FailureCode is null)) throw ReadFailure("EXECUTION_READ_REPLY_INVALID");
-        if (reply.FailureCode is { } code) throw ReadFailure(code);
+        if (reply is null || (reply.Value is null) == (reply.FailureCode is null) || (reply.NoValue && reply.FailureCode is null))
+            throw ReadFailure("EXECUTION_READ_REPLY_INVALID");
+        if (reply.FailureCode is { } code) throw reply.NoValue ? NoValue(code) : ReadFailure(code);
         if (!MeasurementPayloadLimits.IsValid(reply.Value!)) throw ReadFailure("EXECUTION_READ_REPLY_INVALID");
         return reply.Value!;
     }
 
     private static WellSiteAutoPilotException ReadFailure(string code) => new(code, FailureKind.DependencyUnavailable,
         "The authorized execution input could not be acquired.");
+
+    // The Server judged this refusal to mean the provider has no value now; see IExecutionInputReader.
+    private static WellSiteAutoPilotException NoValue(string code) => new(code, FailureKind.NotFound,
+        "The provider has no value for this execution input.");
+
     public async Task<EngineeringValue> GetCurrentAsync(
         string assetExternalId,
         string quantity,

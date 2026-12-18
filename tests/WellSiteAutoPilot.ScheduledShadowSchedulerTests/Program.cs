@@ -13,6 +13,7 @@ using WellSiteAutoPilot.Persistence.Assets;
 using WellSiteAutoPilot.Persistence.ConfiguredLogic;
 using WellSiteAutoPilot.Persistence.Executions;
 using WellSiteAutoPilot.Persistence.Logic;
+using WellSiteAutoPilot.Tests.Shared;
 
 CalendarScheduleChecks.Run();
 FrequencyChangeChecks.Run();
@@ -64,8 +65,8 @@ var clock = new MutableTimeProvider(
     new DateTimeOffset(2026, 10, 8, 12, 10, 30, TimeSpan.Zero));
 
 var assetRepository = new AssetRepository(dbContext);
-var configuredLogicRepository = new ConfiguredLogicRepository(dbContext);
-var executionRepository = new ExecutionRepository(dbContext);
+var configuredLogicRepository = new ConfiguredLogicRepository(dbContext, readRules: FixedReadRuleSource.Shipped);
+var executionRepository = new ExecutionRepository(dbContext, readRules: FixedReadRuleSource.Shipped);
 var moduleRepository = new LogicModuleCatalogRepository(dbContext);
 
 var assetService = new AssetService(assetRepository, clock);

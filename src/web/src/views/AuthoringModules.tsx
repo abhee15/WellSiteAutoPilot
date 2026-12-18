@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Download, Trash2, Upload } from 'lucide-react';
 import {
   deleteGuidedModuleDraft,
   listGuidedModuleDrafts,
   listGuidedModuleProviders,
   listLogicModules,
 } from '../api/generated/v1';
-import type { GuidedModuleDraftResponse, GuidedProviderResponse } from '../api/generated/v1';
+import type {
+  GuidedModuleDraftResponse,
+  GuidedProviderResponse,
+  ModuleProjectImportResponse,
+} from '../api/generated/v1';
 import { ActionButton, ActionLink } from '../components/ActionButton';
 import { PanelHeader } from '../components/common';
 import { ContextLink } from '../components/ContextLink';
@@ -23,6 +27,8 @@ import type { StatusTone } from '../components/Status';
 import { formatTimestamp } from '../format';
 import { t } from '../localization';
 import { hashFor } from '../routing';
+import { ModuleProjectImport, ModuleProjectImported } from './ModuleProjectImport';
+import { downloadModuleProject } from './moduleProjectTransfer';
 import { moduleStage, moduleVersionKey } from './moduleStage';
 import type { ModuleStage } from './moduleStage';
 
@@ -51,6 +57,9 @@ const stageLabel: Record<ModuleStage, () => string> = {
   approved: () => t('flow.stageApproved'),
 };
 
+// A module is downloaded to carry on building it offline; an approved one is changed through a new version instead.
+const downloadable: ReadonlySet<ModuleStage> = new Set<ModuleStage>(['notStarted', 'inProgress', 'review']);
+
 const pageSize = 25;
 const panelId = 'authoring-modules-panel';
 
@@ -72,6 +81,10 @@ export function AuthoringModules() {
   const [discarding, setDiscarding] = useState<GuidedModuleDraftResponse | null>(null);
   const [discardFailed, setDiscardFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [imported, setImported] = useState<ModuleProjectImportResponse | null>(null);
+  const [downloading, setDownloading] = useState<string | null>(null);
+  const [downloadFailed, setDownloadFailed] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -173,18 +186,60 @@ export function AuthoringModules() {
     }
   };
 
+  const download = async (target: GuidedModuleDraftResponse, name: string) => {
+    if (!target.id || downloading) return;
+    setDownloading(target.id);
+    setDownloadFailed(null);
+    try {
+      if (!(await downloadModuleProject(target.id))) setDownloadFailed(name);
+    } catch {
+      setDownloadFailed(name);
+    } finally {
+      setDownloading(null);
+    }
+  };
+
   const newModule = (
-    <ActionLink
-      href={hashFor('authoring', chosen?.adapterKey ? `new:${chosen.adapterKey}` : 'new')}
-      label={chosen ? t('flow.newProviderModule', { provider: providerName(chosen) }) : t('flow.startModule')}
-      variant="primary"
-    />
+    <>
+      <ActionButton
+        label={t('flow.importProject')}
+        icon={Upload}
+        aria-expanded={importing}
+        onClick={() => {
+          setImported(null);
+          setImporting(!importing);
+        }}
+      />
+      <ActionLink
+        href={hashFor('authoring', chosen?.adapterKey ? `new:${chosen.adapterKey}` : 'new')}
+        label={chosen ? t('flow.newProviderModule', { provider: providerName(chosen) }) : t('flow.startModule')}
+        variant="primary"
+      />
+    </>
   );
 
   return (
     <>
       <section className="panel" aria-label={t('flow.modulesTitle')}>
         <PanelHeader title={t('flow.modulesTitle')} actions={newModule} />
+        {importing && (
+          <ModuleProjectImport
+            onCancel={() => setImporting(false)}
+            onImported={(result) => {
+              setImporting(false);
+              setImported(result);
+              // The new draft is read back with the rest, so its stage and provider are shown as for any other.
+              setOffset(0);
+              setAttempt((value) => value + 1);
+            }}
+          />
+        )}
+        {imported && <ModuleProjectImported imported={imported} onDismiss={() => setImported(null)} />}
+        {downloadFailed && (
+          <Notice tone="error" onDismiss={() => setDownloadFailed(null)}>
+            {t('flow.downloadFailed', { name: downloadFailed })}
+          </Notice>
+        )}
         {failed && (
           <>
             <Notice tone="error">{t('flow.draftsFailed')}</Notice>
@@ -298,17 +353,33 @@ export function AuthoringModules() {
                         </td>
                         <td>{formatTimestamp(draft.updatedAtUtc)}</td>
                         <td>
-                          {(stage === 'inProgress' || stage === 'notStarted') && (
-                            <ActionButton
-                              label={t('flow.discard')}
-                              aria-label={t('flow.discardNamed', { name: manifest.displayName || t('flow.untitled') })}
-                              icon={Trash2}
-                              onClick={() => {
-                                setDiscardFailed(false);
-                                setDiscarding(draft);
-                              }}
-                            />
-                          )}
+                          <div className="row-actions">
+                            {downloadable.has(stage) && (
+                              <ActionButton
+                                label={t('flow.download')}
+                                aria-label={t('flow.downloadNamed', {
+                                  name: manifest.displayName || t('flow.untitled'),
+                                })}
+                                icon={Download}
+                                busy={downloading === draft.id}
+                                disabled={downloading !== null}
+                                onClick={() => void download(draft, manifest.displayName || t('flow.untitled'))}
+                              />
+                            )}
+                            {(stage === 'inProgress' || stage === 'notStarted') && (
+                              <ActionButton
+                                label={t('flow.discard')}
+                                aria-label={t('flow.discardNamed', {
+                                  name: manifest.displayName || t('flow.untitled'),
+                                })}
+                                icon={Trash2}
+                                onClick={() => {
+                                  setDiscardFailed(false);
+                                  setDiscarding(draft);
+                                }}
+                              />
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))}

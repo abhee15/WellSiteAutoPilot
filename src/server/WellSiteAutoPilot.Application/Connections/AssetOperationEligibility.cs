@@ -22,7 +22,8 @@ public static class AssetOperationEligibilityEvaluator
         ArgumentNullException.ThrowIfNull(source);
         if (adapter is null || adapter.Key != connection.AdapterKey || source.ConnectionId != connection.Id) return [];
         var readiness = ConnectionOperationAvailability.Evaluate(connection, adapter);
-        var rule = AdapterReadRule.FromDescriptor(adapter);
+        // Reads are judged by the rule of the asset type the one imported binding is; with none or several, no read is allowed.
+        var rule = source.Bindings is [var only] ? AdapterReadRule.FromDescriptor(adapter, only.ResourceKind) : null;
         return adapter.ReadOperations().Select(operation =>
         {
             var (state, reason) = Assess(operation);

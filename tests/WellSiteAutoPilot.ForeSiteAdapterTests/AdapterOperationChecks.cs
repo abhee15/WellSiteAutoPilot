@@ -2,6 +2,7 @@ using System.Text.Json;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
 using WellSiteAutoPilot.IntegrationGateway.Adapters;
 using WellSiteAutoPilot.Integration.ForeSite;
+using WellSiteAutoPilot.Tests.Shared;
 
 internal static class AdapterOperationChecks
 {
@@ -45,7 +46,7 @@ internal static class AdapterOperationChecks
                     Check(value.Quantity == operation.Quantity && MeasurementPayloadLimits.IsValid(value), "Current/structured example type mismatch");
                 }
                 if (operation.Capability == ProviderCapabilityKind.CurrentData)
-                    Check(AdapterReadRules.Find(adapter.Key)?.AllowsCurrentRead(operation.Quantity,
+                    Check(ShippedReadRules.Find(adapter.Key)?.AllowsCurrentRead(operation.Quantity,
                         operation.StructuredSchemaId is null && !AdapterReadRules.IsSchemalessScalarCapability(operation.CapabilityId) ? null : operation.CapabilityId,
                         operation.StructuredSchemaId ?? (AdapterReadRules.IsSchemalessScalarCapability(operation.CapabilityId) ? "scalar-check" : null)) == true,
                         "Descriptor disagrees with executable current read rules.");

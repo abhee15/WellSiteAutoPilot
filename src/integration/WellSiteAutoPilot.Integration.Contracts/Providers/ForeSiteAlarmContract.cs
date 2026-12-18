@@ -11,6 +11,9 @@ public static class ForeSiteAlarmContract
     public const string CountQuantity = "ActiveAlarmCount";
     public const string CountUnit = "count";
 
+    /// <summary>The count of one alarm type (<see cref="CountOfType"/>) as a whole-name pattern; see <see cref="TryParseCount"/>.</summary>
+    public const string TypeCountPattern = "ActiveAlarmCount:[1-9][0-9]{0,8}";
+
     /// <summary>The quantity of the active alarms of one provider alarm type, such as ActiveAlarmCount:12.</summary>
     public static string CountOfType(int typeId) => CountQuantity + ":" + typeId.ToString(CultureInfo.InvariantCulture);
 

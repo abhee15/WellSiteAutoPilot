@@ -1,0 +1,10 @@
+{
+  "projectFormat": 1,
+  "adapter": {
+    "key": "foresite",
+    "descriptionVersion": 3,
+    "displayName": "ForeSite",
+    "externalSources": []
+  },
+  "definition": "Rules"
+}

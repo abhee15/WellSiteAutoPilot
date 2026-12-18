@@ -1828,7 +1828,9 @@ jobs:
           dotnet-coverage connect --nologo wsa-ci "dotnet run --project src/simulators/WellSiteAutoPilot.ProviderSimulator/WellSiteAutoPilot.ProviderSimulator.csproj --configuration Release --no-build --urls http://127.0.0.1:5091" > simulator.log 2>&1 &
           echo $! > simulator.pid
 
-          Providers__Simulator__BaseUrl=http://127.0.0.1:5091 CygNet__Simulator__BaseUrl=http://127.0.0.1:5091             dotnet-coverage connect --nologo wsa-ci "dotnet run --project src/integration/WellSiteAutoPilot.IntegrationGateway/WellSiteAutoPilot.IntegrationGateway.csproj --configuration Release --no-build --urls http://127.0.0.1:5081" > gateway.log 2>&1 &
+          # The shipped Gateway's composition plus one made-up adapter (the test bench), so this journey also proves that an
+          # adapter the product has never heard of is connected, authored against and run like a shipped one.
+          Providers__Simulator__BaseUrl=http://127.0.0.1:5091 CygNet__Simulator__BaseUrl=http://127.0.0.1:5091             dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.TestAdapterGateway/WellSiteAutoPilot.TestAdapterGateway.csproj --configuration Release --no-build --urls http://127.0.0.1:5081" > gateway.log 2>&1 &
           echo $! > gateway.pid
 
           Security__ServiceKey="$WORKER_KEY" Runtime__IntegrationGatewayUrl=http://127.0.0.1:5081             dotnet-coverage connect --nologo wsa-ci "dotnet run --project src/workers/WellSiteAutoPilot.Worker.DotNet/WellSiteAutoPilot.Worker.DotNet.csproj --configuration Release --no-build --urls http://127.0.0.1:5082" > worker.log 2>&1 &
@@ -1854,6 +1856,9 @@ jobs:
           exit 1
 
       - name: Verify paired grant runtime HTTP boundaries
+        env:
+          # The Gateway above also serves the made-up test bench adapter; the checks expect it beside the shipped ones.
+          WSA_CI_TEST_ADAPTER: testbench
         run: python3 tools/ci/verify_grant_administration.py
 
       - name: Verify retired raw dispatch and V1 messaging compatibility
@@ -1927,6 +1932,12 @@ jobs:
         run: |
           set -o pipefail
           dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.AssetApiTests/WellSiteAutoPilot.AssetApiTests.csproj --configuration Release --no-build -- --configured-e2e" 2>&1 | tee e2e.log
+
+      - name: Verify a made-up adapter end to end
+        shell: bash
+        run: |
+          set -o pipefail
+          dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/WellSiteAutoPilot.AssetApiTests/WellSiteAutoPilot.AssetApiTests.csproj --configuration Release --no-build -- --test-adapter-e2e" 2>&1 | tee -a e2e.log
 
       # Runs before any process is stopped, so long-running hosts report what they executed.
       - name: Collect .NET coverage

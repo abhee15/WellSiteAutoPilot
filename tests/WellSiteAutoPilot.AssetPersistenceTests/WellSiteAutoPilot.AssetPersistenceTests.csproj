@@ -10,4 +10,9 @@
     <ProjectReference Include="../../src/server/WellSiteAutoPilot.Application/WellSiteAutoPilot.Application.csproj" />
     <ProjectReference Include="../../src/persistence/WellSiteAutoPilot.Persistence/WellSiteAutoPilot.Persistence.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/integration/WellSiteAutoPilot.IntegrationGateway/WellSiteAutoPilot.IntegrationGateway.csproj" />
+    <Compile Include="../Shared/ShippedReadRules.cs" Link="Shared/ShippedReadRules.cs" />
+    <Compile Include="../Shared/FixedReadRuleSource.cs" Link="Shared/FixedReadRuleSource.cs" />
+  </ItemGroup>
 </Project>

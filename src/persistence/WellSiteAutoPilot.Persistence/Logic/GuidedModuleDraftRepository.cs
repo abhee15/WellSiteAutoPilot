@@ -165,7 +165,8 @@ public sealed class GuidedModuleDraftRepository(WellSiteAutoPilotDbContext db, T
     {
         using var source = new MemoryStream(bytes);
         var inspected = await LogicModulePackageReader.ReadAsync(source, cancellationToken);
-        if (inspected.Sha256 != packageSha256 || (inspected.DeclarativeModule is null && inspected.RulesModule is null))
+        // Guided authoring only submits rules packages, so anything else was not produced by this workflow.
+        if (inspected.Sha256 != packageSha256 || inspected.RulesModule is null)
             throw new WellSiteAutoPilotException("GUIDED_SUBMISSION_INVALID", FailureKind.Conflict, "The reviewed package could not be verified.");
         return inspected;
     }
@@ -179,18 +180,8 @@ public sealed class GuidedModuleDraftRepository(WellSiteAutoPilotDbContext db, T
         var approved = await db.LogicModules.AsNoTracking().AnyAsync(module => module.PackageSha256 == entity.PackageSha256 &&
             module.TrustStatus != nameof(LogicModuleTrustStatus.Untrusted), cancellationToken);
         var inspected = await InspectSubmissionAsync(entity.PackageBytes, entity.PackageSha256, cancellationToken);
-        if (inspected.RulesModule is { } rules)
-            return new(id, revision, entity.PackageSha256, entity.SubmittedAtUtc, entity.PackageBytes, inspected.ManifestJson,
-                null, [], false)
-            {
-                RulesJson = rules.Definition.ToJson(), RulesEvidenceJson = entity.EvidenceJson,
-                Status = ReviewStatus(entity.ReviewDecision, approved), DecidedAtUtc = entity.DecisionAtUtc,
-                DecisionBy = entity.DecisionByIdentity, Reason = entity.DecisionReason
-            };
         return new(id, revision, entity.PackageSha256, entity.SubmittedAtUtc, entity.PackageBytes, inspected.ManifestJson,
-            inspected.DeclarativeModule!.Definition,
-            JsonSerializer.Deserialize<DeclarativeThresholdEvidence[]>(entity.EvidenceJson, Json)!,
-            inspected.Manifest.EntryPoint == DeclarativeThresholdModule.DifferenceEntryPoint)
+            inspected.RulesModule!.Definition.ToJson(), entity.EvidenceJson)
         {
             Status = ReviewStatus(entity.ReviewDecision, approved), DecidedAtUtc = entity.DecisionAtUtc,
             DecisionBy = entity.DecisionByIdentity, Reason = entity.DecisionReason
@@ -311,7 +302,7 @@ public sealed class GuidedModuleDraftRepository(WellSiteAutoPilotDbContext db, T
             {
                 DraftId = draft.Id, Revision = draft.Revision, PackageSha256 = hash,
                 PackageBytes = submission.Artifact.Bytes.ToArray(),
-                EvidenceJson = submission.EvidenceJson ?? JsonSerializer.Serialize(submission.Evidence, Json), SubmittedAtUtc = now,
+                EvidenceJson = submission.EvidenceJson, SubmittedAtUtc = now,
                 ReviewDecision = GuidedModuleReview.PendingDecision
             });
             receipt = new(draft.Id, draft.Revision, hash, now);

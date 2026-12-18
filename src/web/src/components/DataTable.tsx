@@ -21,7 +21,11 @@ export function DataTable({ label, variant = 'list', stack, className, children 
 }) {
   const base = variant === 'embedded' ? 'data-table-embedded' : 'activity-table';
   const classes = [base, stack && `data-table-stack-${stack}`, className].filter(Boolean).join(' ');
-  return <div className={stack ? 'table-wrap table-wrap-stack' : 'table-wrap'}>
+  // An embedded table sits in running content and often holds only text, so on a narrow screen it scrolls sideways
+  // with nothing inside that can take focus. Like CodeBlock, its scroll area is then focusable and named, or a
+  // keyboard user could not reach the hidden columns.
+  const scrollArea = variant === 'embedded' ? { role: 'region', 'aria-label': label, tabIndex: 0 } : {};
+  return <div className={stack ? 'table-wrap table-wrap-stack' : 'table-wrap'} {...scrollArea}>
     <table className={classes} aria-label={label}>{children}</table>
   </div>;
 }

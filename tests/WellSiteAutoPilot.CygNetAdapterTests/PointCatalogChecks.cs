@@ -13,6 +13,7 @@ using WellSiteAutoPilot.Integration.Contracts.Providers;
 using WellSiteAutoPilot.Integration.CygNet;
 using WellSiteAutoPilot.Integration.CygNet.Adapter;
 using WellSiteAutoPilot.IntegrationGateway.Adapters;
+using WellSiteAutoPilot.Tests.Shared;
 
 internal static class PointCatalogChecks
 {
@@ -74,7 +75,7 @@ internal static class PointCatalogChecks
 
         foreach (var well in new[] { "WELL_MISMATCH", "WELL_WRONG_SERVICE", "WELL_DUPLICATE", "WELL_OVERSIZED", "WELL_BAD_CODE" })
             await Send(For("SITE.UIS::" + well), HttpStatusCode.ServiceUnavailable, error: "CYGNET_CATALOG_RESPONSE_INVALID");
-        Check(!AdapterReadRules.Find("cygnet")!.AllowsCurrentRead("cygnet.udc.PRCASXIN", null, null),
+        Check(!ShippedReadRules.Find("cygnet")!.AllowsCurrentRead("cygnet.udc.PRCASXIN", null, null),
             "Catalog presence must not enable arbitrary current reads.");
         await CheckAlarmsAsync(http, request, serverKey, workerKey, source);
         Console.WriteLine(simulator is null

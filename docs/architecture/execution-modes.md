@@ -133,16 +133,20 @@ Declarative rules (`calculations` and `rules`) can carry three more capabilities
   `alarm: {id, action: "set" | "clear"}` and a definition may list `clearAlarms`. These are recorded as `alarmIntents` in the
   run output and shown on the run as "Not sent - alarm writes are not enabled": the command seam carries setpoints only, so no
   alarm is ever written to ForeSite, whatever the mode.
-- **Action groups.** A rule may use group: {members, invariants} instead of ecommend to recommend 2-8 setpoints that are applied
+- **Action groups.** A rule may use group: {members, invariants} instead of 
+ecommend to recommend 2-8 setpoints that are applied
   together. Each member is a recommendation (with currentValue required) and its setpoint is a name that invariants read as the
   proposed value, for example VFDMaxSPM - VFDMinSPM >= Window. Members that do not change (deadband, already at value or limits)
   keep their current value in the check. If any invariant is false the whole group is held: the run takes the invariant's
-  outcomeCode, easonCode and rendered eason, and no member is emitted. Otherwise every changed member is emitted, never a
+  outcomeCode, 
+easonCode and rendered 
+eason, and no member is emitted. Otherwise every changed member is emitted, never a
   part of the group, and a failure while working out any member fails the whole run. The output records each group in
   ctionGroups with its members, status (proposed or held), failed invariant and a **rollback plan**: the previous values
   captured from the inputs, in reverse order. The run shows it as "Applied together" with the rollback values. Diagnostics
   cover an unknown or duplicate setpoint, a setpoint that clashes with another name, a missing current value, mixing commands,
-  a rule with both ecommend and group, and an invariant or reason that names something unknown.
+  a rule with both 
+ecommend and group, and an invariant or reason that names something unknown.
 - **Group invariants and constraints.** Invariants may read inputs, settings, calculations and member values; top-level
   `constraints` stay settings-only because they are checked when a setting is assigned.
 - **Optional settings.** A number setting with `optional: true` and `default: null` has no value until it is chosen, and
@@ -155,6 +159,30 @@ Declarative rules (`calculations` and `rules`) can carry three more capabilities
   `hasPrevious`) and assert `expectedGroupStatus` (`proposed`, `held` or `NONE`), `expectedGroup` (the setpoints the group
   changes and their values) and `expectedState` (state values the run leaves). The submission and sample checks honour them;
   a previous state that names an undeclared value is refused.
+- **Testing remembered values.** The rules preview takes the same `previousState` and returns `state`, the state the run
+  leaves (declared state and `oncePer` days). The authoring Tests panel shows a "Previous run left" field for each declared
+  state (a yes or no choice for `bool`, a number or text otherwise), shows the state each run leaves, and keeps both on a
+  scenario. The expected state starts as what the run left, like the expected outcome, and the author can change it; a state
+  left empty is not checked. Modules that declare no state show none of these fields. The live preview returns `state` too.
+- **Checking more than the outcome.** A scenario may also assert `expectedCalculations` (calculated values by calculation id),
+  `expectedReasonCode` (a code, or `NONE` when the run gives none) and `expectedAlarms` (per alarm id: `set`, `clear` or `none`,
+  meaning the run asks nothing of it). A run kept as a scenario starts with all three as the run gave them, and the author can
+  change or skip each under "More checks". A calculated value matches to twelve significant digits, because a value saved from
+  the page passes through a JavaScript number. A calculation the run never reached (an audit held it) fails its expectation.
+  An expectation naming a calculation or alarm the module does not have is refused as `GUIDED_RULES_CASES_INVALID`, and the
+  Tests panel shows such a check marked as no longer in the module so it can be cleared. The rules preview returns the run's
+  `alarms`, and reviewers see what else each scenario checked.
+- **Run all.** `POST /guided-module-drafts/{id}/rules-cases-check` runs every scenario sent (saved or not) against the saved
+  rules of that revision with the same checks as submission, and reports each one, passed or not, with its run, instead of
+  stopping at the first failure. Only the draft's author can call it. A report shows on a scenario only while that scenario
+  and the module it ran against are as they were when it ran.
+- **Trying unsaved changes.** The typed preview (`rules-preview`) and Run all (`rules-cases-check`) take an optional
+  `unsaved` definition: the manifest, source hints and rules exactly as Save would send them. The server prepares it with
+  the same code Save uses (provider check, canonical form, revision and identity checks, content validation) and runs the
+  result without storing it, so a try refuses what Save refuses, with the same codes, and gives exactly what the same try
+  gives once the changes are saved (`GuidedRulesUnsavedPreviewChecks` proves this on every sample). An approved version's
+  unsaved changes are refused as its save is. The live try on a real asset still reads the saved definition, because it
+  reads the asset's provider by the saved inputs and checks the draft source again after reading.
 - **Definition errors.** A definition that does not parse says where and what is missing, for example `rules[1]` needs `reason`.
 
 ## Known limits

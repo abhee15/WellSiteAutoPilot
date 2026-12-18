@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using WellSiteAutoPilot.Application.Security;
 using WellSiteAutoPilot.Domain.ConfiguredLogic;
+using WellSiteAutoPilot.Integration.Contracts.Providers;
 
 namespace WellSiteAutoPilot.Persistence.ConfiguredLogic;
 
@@ -13,7 +14,7 @@ public sealed partial class ConfiguredLogicRepository
         ArgumentNullException.ThrowIfNull(revision);
         ValidateDraft(revision);
         if (expectedDraftVersion < 0 || revision.DraftVersion != (long)expectedDraftVersion + 1) throw Conflict();
-        return WriteConfigurationAuthorizedAsync(subject, actor, async () =>
+        return WriteConfigurationAuthorizedAsync(subject, actor, revision, async rules =>
         {
             var definition = await LockConfigurationAsync(revision.ConfiguredLogicId, cancellationToken);
             var targets = definition.Revisions.SelectMany(DraftAssets)
@@ -25,7 +26,7 @@ public sealed partial class ConfiguredLogicRepository
             if (current is null || current.Status != ConfiguredLogicRevisionStatus.Draft ||
                 current.DraftVersion != expectedDraftVersion || current.RevisionNumber != revision.RevisionNumber ||
                 current.CreatedAtUtc != revision.CreatedAtUtc || definition.ActiveRevisionId == revision.Id) throw Conflict();
-            await RequireViewSnapshotAsync(revision, subject, cancellationToken, current);
+            await RequireViewSnapshotAsync(revision, subject, rules, cancellationToken, current);
             await RequireConfigurationAssetsAsync(subject, targets, cancellationToken);
             var changed = await dbContext.ConfiguredLogicRevisions
                 .Where(item => item.Id == revision.Id && item.Status == nameof(ConfiguredLogicRevisionStatus.Draft) &&

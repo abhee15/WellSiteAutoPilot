@@ -168,7 +168,7 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
   const observations = executionInputObservations(detail.outputJson);
   const resultRows = describeExecutionOutput(detail.outputJson);
   const result = executionResultSummary(detail.outputJson);
-  const hasOtherOutputs = result.recommendations.length + result.controlIntents.length + result.stateUpdates.length + result.alarmIntents.length + result.actionGroups.length > 0;
+  const hasOtherOutputs = result.recommendations.length + result.controlIntents.length + result.stateUpdates.length + result.alarmIntents.length + result.actionGroups.length + result.decisions.length > 0;
   const quantity = (value: number | null, unit: string | null) => value === null ? null
     : new Intl.NumberFormat(undefined, { maximumSignificantDigits: 17 }).format(value) + (unit ? ` ${unit}` : '');
   const linkedLogic = Boolean(detail.logicInstanceId && context.logicName);
@@ -283,6 +283,13 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
           {resultRows.map(row => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
         </dl>
         {!hasOtherOutputs && <p className="run-result-note">{t('execution.noOtherOutputs')}</p>}
+      </section>}
+      {result.decisions.length > 0 && <section className="run-section" aria-label={t('execution.decisions')}>
+        <h4>{t('execution.decisions')}</h4>
+        <ul>{result.decisions.map(item => <li key={item.decisionId}>
+          <strong>{item.decisionId}</strong> · {item.ruleId ? t('execution.decisionRule', { rule: item.ruleId }) : t('execution.decisionNoRule')}
+          {item.reason && <div className="run-result-note" title={item.reasonCode ?? undefined}>{item.reason}</div>}
+        </li>)}</ul>
       </section>}
       {result.recommendations.length > 0 && <section className="run-section" aria-label={t('execution.recommendations')}>
         <h4>{t('execution.recommendations')}</h4>

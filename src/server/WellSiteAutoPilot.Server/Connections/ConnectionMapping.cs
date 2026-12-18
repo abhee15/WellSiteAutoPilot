@@ -25,7 +25,7 @@ internal static class ConnectionMapping
             operation.StructuredResponse is null ? null : ToSchema(operation.StructuredResponse),
             operation.Documentation is not { } docs ? null : new(docs.Invocation, docs.ExecutionBoundary,
                 docs.RequestExampleJson, docs.ResponseExampleJson, docs.ProviderReference),
-            operation.StructuredJsonSchema)).ToArray(),
+            operation.StructuredJsonSchema, operation.QuantityPattern, operation.AppliesTo)).ToArray(),
         adapter.ReadCapabilityGroups().Select(group => new AdapterCapabilityGroupResponse(group.Key, group.DisplayName,
             group.Description, group.ContractVersion, group.OperationKeys,
             group.Workflows?.Select(workflow => new AdapterWorkflowGuideResponse(
@@ -33,9 +33,14 @@ internal static class ConnectionMapping
                 workflow.OperationKeys, workflow.Steps.Select(step => new AdapterWorkflowStepResponse(
                     step.Key, step.Description, step.ProviderApi, step.Requirement, step.OnFailure)).ToArray(),
                 workflow.ContractVersion)).ToArray())).ToArray(),
-        AdapterReadRules.Find(adapter.Key)?.ServesNamedPoints == true,
-        AdapterReadRules.Find(adapter.Key)?.ServesSetpoints == true,
-        AdapterReadRules.Find(adapter.Key)?.ServesAlarmCounts == true);
+        // What the adapter's own description says it reads, on any of its asset types.
+        AdapterReadRule.ForAssetTypes(adapter).Any(type => type.Rule.ServesNamedPoints),
+        AdapterReadRule.ForAssetTypes(adapter).Any(type => type.Rule.ServesSetpoints),
+        AdapterReadRule.ForAssetTypes(adapter).Any(type => type.Rule.ServesAlarmCounts),
+        adapter.AuthoringAssetTypes().Select(type => new AdapterAssetTypeResponse(type.ResourceKind, type.Noun.Singular, type.Noun.Plural,
+            type.Classification is not { } classification ? null : new AdapterAssetClassificationResponse(classification.AttributeKey,
+                classification.Label, classification.Classes.Select(item => new AdapterAssetClassResponse(item.Key, item.DisplayName)).ToArray())))
+            .ToArray());
 
     private static AdapterOperationSchemaResponse ToSchema(AdapterOperationSchema schema) => new(schema.Id,
         schema.Fields.Select(field => new AdapterOperationFieldResponse(field.Name, field.DataType, field.Required, field.Description)).ToArray(), schema.DataType);

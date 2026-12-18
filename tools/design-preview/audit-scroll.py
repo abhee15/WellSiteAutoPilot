@@ -22,6 +22,7 @@ assert urlparse(BASE).hostname in ('127.0.0.1', 'localhost'), 'Use local mocks o
 
 ROUTES = ['overview', 'operations', 'recommendations', 'recommendations/actions', 'recommendations/settings',
           'assets', 'assets/types', 'logic', 'logic/modules', 'logic/schedules', 'authoring', 'authoring/new',
+          'authoring/draft:00000000-0000-4000-8000-000000001200',
           'authoring/reviews', 'connections', 'connections/adapters', 'access', 'access/roles', 'access/grants',
           'access/activity', 'access/scheduler', 'status']
 SIZES = [(1920, 1080), (1440, 900), (1366, 768), (1280, 720), (1100, 700)]

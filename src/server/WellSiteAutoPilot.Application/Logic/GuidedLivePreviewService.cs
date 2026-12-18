@@ -16,58 +16,8 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
     IAssetConnectionSourceReader sources, IConnectionRepository connections, IRequestAccessRepository access,
     IExecutionMeasurementGateway gateway, IGatewayAdapters adapters, IGuidedHistoryGateway history, TimeProvider clock)
 {
-    public async Task<GuidedLivePreview> PreviewAsync(Guid draftId, int expectedRevision, Guid assetId,
-        string? correlationId, AccessSubject subject, CancellationToken cancellationToken = default)
-    {
-        var draft = await drafts.GetAsync(draftId, subject, cancellationToken);
-        draft.RequireRevision(expectedRevision);
-        draft.RequireThresholdLogic();
-        var artifact = await DeclarativeThresholdPackageBuilder.BuildAsync(draft.Content.Manifest, draft.Content.Definition!, cancellationToken);
-        var module = artifact.Package.DeclarativeModule!;
-        var initial = await ReadContextAsync(subject, assetId, cancellationToken);
-        var manifest = artifact.Package.Manifest;
-        var rule = await ReadRuleAsync(initial, cancellationToken);
-        // A threshold module needs every declared input, so any unsupported input blocks it, optional or not.
-        if (manifest.DataRequirements.Any(input => UnsupportedReason(manifest, initial, rule, input) is { } reason &&
-                OptionalInputs.Blocks(input, reason, optionalHonoured: false)))
-            throw new WellSiteAutoPilotException("GUIDED_LIVE_INPUT_UNSUPPORTED", FailureKind.Validation,
-                "This connection does not support the draft inputs.");
-
-        await RequireMatchingAssetAsync(manifest, initial, subject, cancellationToken);
-
-        var readings = new List<GuidedLiveReading>(manifest.DataRequirements.Count);
-        var first = await ObserveAsync(module.Input.Id, module.Input.Quantity);
-        var second = module.Subtrahend is { } input ? await ObserveAsync(input.Id, input.Quantity) : null;
-        await RequireCurrentContextAsync();
-        var currentDraft = await drafts.GetAsync(draftId, subject, cancellationToken);
-        currentDraft.RequireRevision(expectedRevision);
-        var failure = readings.Any(item => item.TimestampKind == "UnverifiedScan") ? "EXECUTION_INPUT_TIMESTAMP_UNVERIFIED" : null;
-        var runId = Guid.NewGuid();
-        var sample = new DeclarativeThresholdSample(runId, correlationId ?? runId.ToString("D"), assetId, clock.GetUtcNow(), "{}", "{}", first, second);
-        var evidence = failure is null
-            ? await DeclarativeThresholdPreview.EvaluateAsync(artifact, sample, cancellationToken)
-            : new DeclarativeThresholdEvidence(artifact.Package.Sha256, sample, null, failure);
-        return new(evidence, readings);
-
-        async Task<LogicInputValue?> ObserveAsync(string id, string quantity)
-        {
-            await RequireCurrentContextAsync();
-            var value = await ReadCurrentAsync(initial, quantity, cancellationToken);
-            readings.Add(new(id, value.Quantity, value.Value, value.Unit, value.TimestampUtc, value.Quality, value.TimestampKind));
-            return value.Value is { } number && value.StructuredValue is null
-                ? new(id, assetId, value.Quantity, number, value.Unit, value.TimestampUtc, value.Quality, value.Source)
-                : null;
-        }
-
-        async Task RequireCurrentContextAsync()
-        {
-            var current = await ReadContextAsync(subject, assetId, cancellationToken);
-            if (!SameSource(initial, current))
-                throw new WellSiteAutoPilotException("GUIDED_LIVE_SOURCE_CHANGED", FailureKind.Conflict,
-                    "The sample asset or connection changed. Select it again.");
-        }
-
-    }
+    /// <summary>The quantity source that reads the current value of every named current reading the asset's adapter declares.</summary>
+    public const string CurrentValuesSource = "CurrentValues";
 
     /// <summary>
     /// Reads each input of a rules draft from one authorized asset and runs the saved rules on what came back.
@@ -84,7 +34,8 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         var initial = await ReadContextAsync(subject, assetId, cancellationToken);
         await RequireMatchingAssetAsync(manifest, initial, subject, cancellationToken);
 
-        var rule = await ReadRuleAsync(initial, cancellationToken);
+        var adapter = await AdapterAsync(initial, cancellationToken);
+        var rule = AdapterReadRule.FromDescriptor(adapter, initial.Binding.ResourceKind);
         var readings = new List<GuidedLiveReading>(manifest.DataRequirements.Count);
         var values = new Dictionary<string, decimal>(StringComparer.Ordinal);
         var asOf = clock.GetUtcNow();
@@ -126,7 +77,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
                 }
             }
             catch (WellSiteAutoPilotException exception) when (OptionalInputs.MayBeAbsent(input, optionalHonoured: true) &&
-                OptionalInputs.MissingValueCodes.Contains(exception.Code))
+                AdapterReadFailures.Meaning(adapter, exception.Code) == AdapterReadFailureMeaning.NoValue)
             {
                 // An optional input with no value is left out of the run.
             }
@@ -144,7 +95,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
 
         await RequireCurrentDraftSourceAsync(draftId, expectedRevision, assetId, subject, initial, cancellationToken);
         var result = failure is null
-            ? await drafts.PreviewRulesAsync(draftId, expectedRevision, values, new Dictionary<string, decimal>(), subject, texts, null, emptyHistory, asOf, cancellationToken)
+            ? await drafts.PreviewRulesAsync(draftId, expectedRevision, values, new Dictionary<string, decimal>(), subject, texts, null, emptyHistory, asOf, cancellationToken: cancellationToken)
             : null;
         return new(result, failure, readings);
     }
@@ -157,8 +108,9 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         var manifest = draft.Content.Manifest;
         var source = await ReadContextAsync(subject, assetId, cancellationToken);
         var matchesAsset = await MatchesAssetAsync(manifest, source, subject, cancellationToken);
-        var rule = await ReadRuleAsync(source, cancellationToken);
-        // Only a rules draft can run without an optional input; a threshold draft needs every input it declares.
+        var adapter = await AdapterAsync(source, cancellationToken);
+        var rule = AdapterReadRule.FromDescriptor(adapter, source.Binding.ResourceKind);
+        // Only a draft with rules can run without an optional input; a draft with no rules yet treats every input as needed.
         var optionalHonoured = draft.Content.RulesJson is not null;
         Task<IReadOnlyCollection<int>?>? applicableQuantityIds = null;
         var results = new List<GuidedInputCompatibility>(manifest.DataRequirements.Count);
@@ -172,18 +124,18 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
                 results.Add(new(input.Id, input.Quantity, "External", external.ExternalSource));
             else if (UnsupportedReason(manifest, source, rule, input) is { } reason)
                 results.Add(new(input.Id, input.Quantity, SupportStatus(input, reason, optionalHonoured), reason));
-            // ForeSite's live per-well applicability read may rule a catalogued surveillance quantity out beyond
+            // An adapter's live per-asset applicability read (ForeSite's today) may rule a classified reading out beyond
             // well type alone (device type also matters). Only the name-independent "nothing applicable" case
             // gates here: the provider WellQuantity enum ID-to-name map is unverified, so no specific quantity's
             // ID may be checked yet. See docs/implementation/foresite-native-applicability.md.
-            else if (IsForeSiteSurveillanceInput(source, input) && GuidedInputSupport.NoApplicableQuantitiesReported(
+            else if (IsClassifiedReading(rule, input) && GuidedInputSupport.NoApplicableQuantitiesReported(
                 await (applicableQuantityIds ??= ReadApplicableQuantityIdsAsync(source, cancellationToken))))
                 results.Add(new(input.Id, input.Quantity,
                     SupportStatus(input, GuidedInputSupport.NoApplicableQuantities, optionalHonoured), GuidedInputSupport.NoApplicableQuantities));
             else
             {
                 await RequireCurrentDraftSourceAsync(draftId, expectedRevision, assetId, subject, source, cancellationToken);
-                results.Add(await CheckCurrentInputAsync(source, WithWindow(draft, input), cancellationToken));
+                results.Add(await CheckCurrentInputAsync(source, adapter, WithWindow(draft, input), cancellationToken));
             }
         }
 
@@ -195,9 +147,13 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
     private static string SupportStatus(LogicDataRequirement input, string reason, bool optionalHonoured) =>
         OptionalInputs.Blocks(input, reason, optionalHonoured) ? "Unsupported" : "NotReported";
 
-    private static bool IsForeSiteSurveillanceInput(PreviewSource source, LogicDataRequirement input) =>
-        string.Equals(source.Connection.AdapterKey, AdapterReadRules.ForeSiteKey, StringComparison.OrdinalIgnoreCase) &&
-        input.Access is "Current" or "History" && ForeSiteSurveillanceCatalogue.Find(input.Quantity) is not null;
+    /// <summary>
+    /// A reading whose classes the asset type's description declares, which an adapter's live applicability read can rule out
+    /// for one asset. Which adapter it is does not matter: the read happens only where the adapter describes it for this asset
+    /// type (<see cref="ReadApplicableQuantityIdsAsync"/> answers "unknown" otherwise).
+    /// </summary>
+    private static bool IsClassifiedReading(AdapterReadRule? rule, LogicDataRequirement input) =>
+        input.Access is "Current" or "History" && rule?.Applicability?.Any(item => item.Quantity == input.Quantity) == true;
 
     /// <summary>
     /// One live applicability read per asset, shared across every input checked for it this call. A failed or
@@ -223,8 +179,8 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         }
     }
 
-    private async Task<GuidedInputCompatibility> CheckCurrentInputAsync(PreviewSource source, LogicDataRequirement input,
-        CancellationToken cancellationToken)
+    private async Task<GuidedInputCompatibility> CheckCurrentInputAsync(PreviewSource source, AdapterDescriptor? adapter,
+        LogicDataRequirement input, CancellationToken cancellationToken)
     {
         DateTimeOffset? observedAt = null;
         try
@@ -244,12 +200,12 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         }
         catch (WellSiteAutoPilotException exception) when (exception.Kind is FailureKind.Validation or FailureKind.DependencyUnavailable or FailureKind.DependencyTimeout)
         {
-            var status = exception.Code switch
+            // The adapter says what its own codes mean, so a provider added later is reported the same way.
+            var status = AdapterReadFailures.Meaning(adapter, exception.Code) switch
             {
-                "CYGNET_QUANTITY_UNSUPPORTED" => "Unsupported",
-                "FORESITE_MEASUREMENT_MISSING" or "EXECUTION_INPUT_WELL_TEST_MISSING" or "EXECUTION_INPUT_SETPOINT_MISSING" or "EXECUTION_INPUT_HISTORY_EMPTY" or "CYGNET_POINT_NO_VALUE" or "CYGNET_POINT_NOT_FOUND" => "Missing",
-                "FORESITE_MEASUREMENT_INVALID" or "FORESITE_TIMESTAMP_INVALID" or "EXECUTION_INPUT_WELL_TEST_NOT_VALID" or "CYGNET_VALUE_NOT_NUMERIC" or
-                    "CYGNET_TIMESTAMP_INVALID" => "Rejected",
+                AdapterReadFailureMeaning.NotServed => "Unsupported",
+                AdapterReadFailureMeaning.NoValue => "Missing",
+                AdapterReadFailureMeaning.InvalidValue => "Rejected",
                 _ when exception.Kind == FailureKind.Validation => "Rejected",
                 _ => "Unavailable"
             };
@@ -260,9 +216,9 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         }
     }
 
-    private async Task<AdapterReadRule?> ReadRuleAsync(PreviewSource source, CancellationToken cancellationToken) =>
-        AdapterReadRule.FromDescriptor((await adapters.ListAsync(cancellationToken))
-            .SingleOrDefault(item => item.Key == source.Connection.AdapterKey));
+    /// <summary>The description of the source connection's adapter; null when the Gateway no longer has it.</summary>
+    private async Task<AdapterDescriptor?> AdapterAsync(PreviewSource source, CancellationToken cancellationToken) =>
+        (await adapters.ListAsync(cancellationToken)).SingleOrDefault(item => item.Key == source.Connection.AdapterKey);
 
     // A window chosen by a rules setting is previewed with that setting's default.
     private static LogicDataRequirement WithWindow(GuidedModuleDraft draft, LogicDataRequirement input) =>
@@ -273,7 +229,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
 
     private static string? UnsupportedReason(LogicModuleManifest manifest, PreviewSource source, AdapterReadRule? rule, LogicDataRequirement input) =>
         GuidedInputSupport.UnsupportedReason(manifest.RequiredAdapterKey, source.Connection.AdapterKey, rule, source.Binding.ResourceKind, input,
-            source.WellType);
+            GuidedInputSupport.AssetClass(rule, source.AttributeValuesJson));
 
     private Task<EngineeringValue> ReadCurrentAsync(PreviewSource source, string quantity, CancellationToken cancellationToken,
         string? capability = null, string? unit = null) =>
@@ -418,7 +374,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         var usesWindow = capability is "DailyAverages" or "WellTrend";
         if ((siteWindow is not null && capability != "WellTrend") || (usesWindow
             ? startUtc is null || endUtc is null || !IsValidWindow(startUtc.Value, endUtc.Value)
-            : capability is not ("Surveillance" or "WellTest" or "Points") || startUtc is not null || endUtc is not null))
+            : capability is not (CurrentValuesSource or "WellTest" or "Points") || startUtc is not null || endUtc is not null))
             throw new WellSiteAutoPilotException("GUIDED_QUANTITY_DISCOVERY_REQUEST_INVALID", FailureKind.Validation,
                 "Choose a supported quantity source and an ordered whole-second window.");
 
@@ -431,8 +387,8 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
             return new(false, []);
 
         var adapter = (await adapters.ListAsync(cancellationToken)).SingleOrDefault(item => item.Key == initial.Connection.AdapterKey);
-        if (capability == "Surveillance")
-            return await DiscoverSurveillanceAsync(draftId, expectedRevision, assetId, subject, initial, adapter, cancellationToken);
+        if (capability == CurrentValuesSource)
+            return await DiscoverCurrentValuesAsync(draftId, expectedRevision, assetId, subject, initial, adapter, cancellationToken);
 
         await RequireCurrentDraftSourceAsync(draftId, expectedRevision, assetId, subject, initial, cancellationToken);
         if (capability == "WellTest")
@@ -470,9 +426,8 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         bool Windowed(AdapterOperationDescriptor item) => item.Limits.MaximumWindowDays is not null && item.Limits.MaximumSamples is > 0;
 
         var sources = new List<string>();
-        if (AdapterReadRule.FromDescriptor(adapter) is { } rule && rule.ResourceKind == initial.Binding.ResourceKind &&
-            rule.CurrentQuantities.SetEquals(ForeSiteSurveillanceCatalogue.Quantities))
-            sources.Add("Surveillance");
+        if (AdapterReadRule.FromDescriptor(adapter, initial.Binding.ResourceKind) is { CurrentQuantities.Count: > 0 })
+            sources.Add(CurrentValuesSource);
         if (operations.Any(item => item.Key == ForeSiteDailyAverageContract.OperationKey &&
                 item.ContractVersion == ForeSiteDailyAverageContract.Version && Windowed(item)))
             sources.Add("DailyAverages");
@@ -562,26 +517,38 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         return new(operations.Length > 0, quantities);
     }
 
-    private async Task<GuidedQuantityDiscovery> DiscoverSurveillanceAsync(Guid draftId, int expectedRevision,
+    /// <summary>
+    /// The current value of every named current reading the adapter declares for the asset's type, read through the
+    /// Gateway's snapshot route so it works for any adapter. Readings are asked for in bounded batches, and each is reported
+    /// on its own, so one gap never hides the others. A value present does not prove the reading applies to the asset.
+    /// </summary>
+    private async Task<GuidedQuantityDiscovery> DiscoverCurrentValuesAsync(Guid draftId, int expectedRevision,
         Guid assetId, AccessSubject subject, PreviewSource initial, AdapterDescriptor? adapter, CancellationToken cancellationToken)
     {
-        if (AdapterReadRule.FromDescriptor(adapter) is not { } rule || rule.ResourceKind != initial.Binding.ResourceKind ||
-            !rule.CurrentQuantities.SetEquals(ForeSiteSurveillanceCatalogue.Quantities))
+        if (AdapterReadRule.FromDescriptor(adapter, initial.Binding.ResourceKind) is not { CurrentQuantities.Count: > 0 } rule)
             return new(false, []);
 
-        var report = await history.ReadSurveillanceAsync(initial.Connection, initial.Binding.ExternalId, cancellationToken);
-        if (report.AssetExternalId != initial.Binding.ExternalId ||
-            report.Observations.Select(item => item.Quantity).Order(StringComparer.Ordinal)
-                .SequenceEqual(rule.CurrentQuantities.Order(StringComparer.Ordinal), StringComparer.Ordinal) is false)
-            throw new WellSiteAutoPilotException("GUIDED_SURVEILLANCE_RESPONSE_INVALID",
-                FailureKind.DependencyUnavailable, "The surveillance response did not match the requested asset or catalogue.");
+        var observations = new List<AdapterCurrentObservation>();
+        foreach (var batch in rule.CurrentQuantities.Order(StringComparer.Ordinal).Chunk(AdapterCurrentSnapshots.MaximumQuantities))
+        {
+            var snapshot = await history.ReadCurrentSnapshotAsync(initial.Connection, initial.Binding.ExternalId,
+                initial.Binding.ResourceKind!, batch, cancellationToken);
+            if (snapshot is null)
+                return new(false, []);
+            if (!AdapterCurrentSnapshots.Answers(snapshot, initial.Binding.ExternalId, batch))
+                throw new WellSiteAutoPilotException("GUIDED_CURRENT_SNAPSHOT_RESPONSE_INVALID",
+                    FailureKind.DependencyUnavailable, "The current values did not match the requested asset or readings.");
+            observations.AddRange(snapshot.Observations);
+        }
 
         await RequireCurrentDraftSourceAsync(draftId, expectedRevision, assetId, subject, initial, cancellationToken);
-        var quantities = report.Observations.OrderBy(item => item.Quantity, StringComparer.Ordinal).Select(item => item.Status switch
+        var quantities = observations.OrderBy(item => item.Quantity, StringComparer.Ordinal).Select(item => item.Status switch
         {
-            ForeSiteSurveillanceObservation.Observed => new GuidedDiscoveredQuantity(item.Quantity, item.Unit, "CurrentObserved"),
-            ForeSiteSurveillanceObservation.NoValue => new(item.Quantity, null, "NoReading"),
-            ForeSiteSurveillanceObservation.UnitMismatch => new(item.Quantity, null, "UnitMismatch"),
+            AdapterCurrentObservation.Observed => new GuidedDiscoveredQuantity(item.Quantity, item.Unit, "CurrentObserved"),
+            AdapterCurrentObservation.NoValue => new(item.Quantity, null, "NoReading"),
+            AdapterCurrentObservation.UnitMismatch => new(item.Quantity, item.Unit, "UnitMismatch"),
+            AdapterCurrentObservation.Invalid => new(item.Quantity, null, "InvalidReading"),
+            AdapterCurrentObservation.NotServed => new(item.Quantity, null, "NotServed"),
             _ => new(item.Quantity, null, "Unavailable")
         }).ToArray();
         return new(true, quantities, "ApplicabilityUnverified");
@@ -658,7 +625,8 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         draft.RequireRevision(expectedRevision);
         var initial = await ReadContextAsync(subject, assetId, cancellationToken);
         await RequireMatchingAssetAsync(draft.Content.Manifest, initial, subject, cancellationToken);
-        var rule = await ReadRuleAsync(initial, cancellationToken);
+        var adapter = await AdapterAsync(initial, cancellationToken);
+        var rule = AdapterReadRule.FromDescriptor(adapter, initial.Binding.ResourceKind);
         if (rule is null || rule.ResourceKind != initial.Binding.ResourceKind ||
             !rule.AllowsCurrentRead(ForeSiteSurfaceCard.Quantity, AdapterReadRules.StructuredCurrentCapability, ForeSiteSurfaceCard.SchemaId) ||
             (draft.Content.Manifest.RequiredAdapterKey is { } requiredAdapter &&
@@ -675,7 +643,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
                 initial.Connection.Settings.ToDictionary(entry => entry.Key, entry => (string?)entry.Value, StringComparer.Ordinal)),
                 cancellationToken);
         }
-        catch (WellSiteAutoPilotException exception) when (exception.Code == "FORESITE_MEASUREMENT_MISSING")
+        catch (WellSiteAutoPilotException exception) when (AdapterReadFailures.Meaning(adapter, exception.Code) == AdapterReadFailureMeaning.NoValue)
         {
             await RequireCurrentDraftSourceAsync(draftId, expectedRevision, assetId, subject, initial, cancellationToken);
             return new(null, null, []);
@@ -754,16 +722,20 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         if (source is not { IsActive: true } || source.Bindings.Count != 1) throw SourceUnavailable();
         var connection = await connections.FindAsync(connectionId, cancellationToken);
         if (connection is not { IsEnabled: true }) throw SourceUnavailable();
-        return new(connection, source.Bindings[0], asset.AssetTypeId, GuidedInputSupport.WellTypeAttribute(asset.AttributeValuesJson));
+        return new(connection, source.Bindings[0], asset.AssetTypeId, asset.AttributeValuesJson);
     }
 
     private static bool SameSource(PreviewSource initial, PreviewSource current) =>
         current.Connection.Id == initial.Connection.Id && current.Connection.Revision == initial.Connection.Revision &&
         current.Connection.AdapterKey == initial.Connection.AdapterKey && current.Binding == initial.Binding &&
-        current.AssetTypeId == initial.AssetTypeId && current.WellType == initial.WellType;
+        current.AssetTypeId == initial.AssetTypeId &&
+        string.Equals(current.AttributeValuesJson, initial.AttributeValuesJson, StringComparison.Ordinal);
 
-    /// <summary><paramref name="WellType"/> is the ForeSite well-type abbreviation (RRL, ESP, ...) an import recorded as an attribute, or null when unknown or not a ForeSite asset.</summary>
-    private sealed record PreviewSource(ConnectionRecord Connection, AssetConnectionBinding Binding, Guid AssetTypeId, string? WellType = null);
+    /// <summary>
+    /// <paramref name="AttributeValuesJson"/> are the asset's attributes as imported; the asset's class (a ForeSite well type) is
+    /// read from them with the classification of the adapter's rule. A change between the reads of one preview is a change of source.
+    /// </summary>
+    private sealed record PreviewSource(ConnectionRecord Connection, AssetConnectionBinding Binding, Guid AssetTypeId, string? AttributeValuesJson = null);
 
     private static WellSiteAutoPilotException SourceUnavailable() => new("GUIDED_LIVE_SOURCE_UNAVAILABLE",
         FailureKind.NotFound, "An active, authorized imported asset with one source is required.");
@@ -779,7 +751,6 @@ public sealed record GuidedInputCompatibility(string InputId, string Quantity, s
     long? AgeSeconds = null, int? MaximumAgeSeconds = null);
 
 public sealed record GuidedRulesLivePreview(Rules.RulesRunResult? Result, string? FailureCode, IReadOnlyList<GuidedLiveReading> Readings);
-public sealed record GuidedLivePreview(DeclarativeThresholdEvidence Evidence, IReadOnlyList<GuidedLiveReading> Readings);
 public sealed record GuidedLiveReading(string InputId, string Quantity, decimal? Value, string Unit,
     DateTimeOffset TimestampUtc, string Quality, string? TimestampKind)
 {

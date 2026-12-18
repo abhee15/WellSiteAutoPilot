@@ -21,8 +21,16 @@ client.setConfig({
       revision: 1,
       packageSha256: 'a'.repeat(64),
       reviewedManifestJson: '{"displayName":"Fillage check"}',
-      definition: { default: 70, title: 'Low pump fillage' },
-      cases: [{ value: 62, outcomeCode: 'LOW_FILLAGE' }],
+      rulesJson: JSON.stringify({
+        parameters: [{ id: 'LowFillage', unit: '%', default: 70, minimum: 0, maximum: 100, assignable: true }],
+        calculations: [],
+        rules: [
+          { id: 'Low', when: 'PumpFillage < LowFillage', reason: 'Pump fillage is low.', outcomeCode: 'LOW_FILLAGE' },
+        ],
+      }),
+      rulesEvidenceJson: JSON.stringify([
+        { name: 'Low', values: { PumpFillage: 62 }, outcomeCode: 'LOW_FILLAGE', ruleId: 'Low', proposal: null },
+      ]),
     }),
 });
 

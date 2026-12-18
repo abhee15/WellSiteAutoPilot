@@ -31,7 +31,6 @@ function renderEditor(scenarios: Parameters<typeof TestsEditor>[0]['scenarios'] 
     <TestsEditor
       draftId="draft-1"
       revision={1}
-      saved
       inputs={[{ name: 'PumpFillage', unit: '%' }]}
       rules={rules}
       scenarios={scenarios}

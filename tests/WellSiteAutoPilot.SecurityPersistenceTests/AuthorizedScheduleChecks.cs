@@ -8,6 +8,7 @@ using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
 using WellSiteAutoPilot.Persistence;
 using WellSiteAutoPilot.Persistence.ConfiguredLogic;
+using WellSiteAutoPilot.Tests.Shared;
 
 /// <summary>A live schedule change is a configuration write: it needs the same paired grants and leaves the same audit trail.</summary>
 internal static class AuthorizedScheduleChecks
@@ -16,7 +17,7 @@ internal static class AuthorizedScheduleChecks
         AccessSubject subject, SecurityActorContext actor, Guid manageGrant, Guid readGrant)
     {
         await using var setup = new WellSiteAutoPilotDbContext(options);
-        var activeRevisionId = (await new ConfiguredLogicRepository(setup).GetAuthorizedAsync(subject, id))?.ActiveRevisionId
+        var activeRevisionId = (await new ConfiguredLogicRepository(setup, readRules: FixedReadRuleSource.Shipped).GetAuthorizedAsync(subject, id))?.ActiveRevisionId
             ?? throw new InvalidOperationException("The schedule checks need an active revision.");
         var now = DateTimeOffset.UtcNow;
         var baseline = await AuditCountAsync();
@@ -122,12 +123,12 @@ internal static class AuthorizedScheduleChecks
         {
             await using var db = new WellSiteAutoPilotDbContext(options);
             return await operation(new ConfiguredLogicScheduleControlService(
-                new ConfiguredLogicRepository(db), new ConfiguredLogicScheduleRepository(db), TimeProvider.System, floors));
+                new ConfiguredLogicRepository(db, readRules: FixedReadRuleSource.Shipped), new ConfiguredLogicScheduleRepository(db), TimeProvider.System, floors));
         }
         async Task<ConfiguredLogicScheduleState> WriteAsync(ConfiguredLogicScheduleChangeRequest request, AccessSubject? asSubject = null)
         {
             await using var db = new WellSiteAutoPilotDbContext(options);
-            return await new ConfiguredLogicRepository(db).ApplyScheduleChangeAuthorizedAsync(request, asSubject ?? subject, actor);
+            return await new ConfiguredLogicRepository(db, readRules: FixedReadRuleSource.Shipped).ApplyScheduleChangeAuthorizedAsync(request, asSubject ?? subject, actor);
         }
     }
 

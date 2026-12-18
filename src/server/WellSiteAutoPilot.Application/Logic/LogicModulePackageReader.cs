@@ -99,7 +99,7 @@ public static class LogicModulePackageReader
             if (Rules.DeclarativeRulesModule.UsesEntryPoint(parsed.Manifest))
             {
                 var definition = archive.GetEntry(Rules.DeclarativeRulesModule.PayloadPath);
-                if (payloadCount != 1 || definition is null || definition.Length > Rules.RulesDefinition.MaximumDefinitionBytes)
+                if (payloadCount != 1 || definition is null || definition.Length > Rules.RulesDefinition.MaximumDecisionsDefinitionBytes)
                     Fail("The declarative package must contain only a bounded definition.json payload.");
                 await using var definitionStream = definition.Open();
                 rules = await Rules.DeclarativeRulesModule.ReadAsync(parsed.Manifest, definitionStream, cancellationToken);
@@ -126,7 +126,8 @@ public static class LogicModulePackageReader
         }
     }
 
-    private static bool IsSafeName(string name)
+    /// <summary>A relative, forward-slash path with no part that Windows or a later extractor could misread. Module projects use it too.</summary>
+    internal static bool IsSafeName(string name)
     {
         if (string.IsNullOrWhiteSpace(name) || name.Contains('\\') || name.EndsWith("//", StringComparison.Ordinal)) return false;
         var segments = name.TrimEnd('/').Split('/');

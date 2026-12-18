@@ -4,7 +4,7 @@ import {
   getGuidedModuleSubmission,
   requestGuidedModuleSubmissionChanges,
 } from '../api/generated/v1/sdk.gen';
-import type { GuidedModuleReviewResponse, GuidedPressureReadingRequest } from '../api/generated/v1/types.gen';
+import type { GuidedModuleReviewResponse } from '../api/generated/v1/types.gen';
 import { ActionButton } from '../components/ActionButton';
 import { ContextLink } from '../components/ContextLink';
 import { PageTabNav } from '../components/PageTabNav';
@@ -18,37 +18,7 @@ import { Notice } from '../components/Notice';
 import { PanelHeader } from '../components/common';
 import { t } from '../localization';
 import { hashFor, useHashDetail } from '../routing';
-import { outcomeLabel } from '../words';
 import './guidedAuthoring.css';
-
-const pressureEntryPoint = 'wsa.declarative.difference.v1';
-
-function isPressure(manifestJson: string | null | undefined) {
-  return manifestJson && (JSON.parse(manifestJson) as { entryPoint?: string }).entryPoint === pressureEntryPoint;
-}
-
-function PressureEvidence({
-  reading,
-  differential,
-}: {
-  reading: GuidedPressureReadingRequest;
-  differential?: number | null;
-}) {
-  return (
-    <>
-      {t('guided.casing')} {reading.casingPsi == null ? t('guided.unavailable') : reading.casingPsi + ' psi'}
-      {' · '}
-      {t('guided.tubing')} {reading.tubingPsi == null ? t('guided.unavailable') : reading.tubingPsi + ' psi'}
-      {differential != null && (
-        <>
-          {' '}
-          {' · '}
-          {t('guided.difference')} {differential} psi
-        </>
-      )}
-    </>
-  );
-}
 
 function displayName(manifestJson: string | null | undefined): string {
   return manifestJson ? (JSON.parse(manifestJson) as { displayName: string }).displayName : '';
@@ -251,31 +221,7 @@ export function ModuleReview({
                 manifestJson={review.reviewedManifestJson}
               />
             ) : (
-              <>
-                <p>
-                  {isPressure(review.reviewedManifestJson)
-                    ? t('guided.pressureThreshold') + ' ' + review.definition?.default + ' psi'
-                    : t('guided.threshold') + ' ' + review.definition?.default + '%'}
-                </p>
-                <p>{review.definition?.title}</p>
-                <ul>
-                  {review.cases?.map((item, index) => (
-                    <li key={index}>
-                      {item.pressure ? (
-                        <PressureEvidence reading={item.pressure} differential={item.differentialPsi} />
-                      ) : item.value == null ? (
-                        t('guided.unavailable')
-                      ) : (
-                        item.value + '%'
-                      )}{' '}
-                      {' · '}
-                      <span title={item.outcomeCode ?? item.failureCode ?? undefined}>
-                        {outcomeLabel(item.outcomeCode ?? item.failureCode).text}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </>
+              <p>{t('guided.unavailable')}</p>
             )}
             {(review.status ?? 'InReview') === 'InReview' && (
               <div className="guided-authoring-approval">

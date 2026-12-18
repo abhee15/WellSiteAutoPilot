@@ -1,9 +1,11 @@
+using Microsoft.Extensions.DependencyInjection;
 using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
 using WellSiteAutoPilot.Integration.CygNet;
 using WellSiteAutoPilot.Integration.CygNet.Adapter;
 using WellSiteAutoPilot.IntegrationGateway.Adapters;
 using WellSiteAutoPilot.ModuleSdk;
+using WellSiteAutoPilot.Tests.Shared;
 
 if (args.Length > 0)
 {
@@ -19,6 +21,8 @@ HostDomainChecks.Run();
 await HistoryChecks.RunAsync();
 await PointCatalogChecks.RunAsync();
 await GenericReadRouteChecks.RunAsync();
+await CurrentSnapshotRouteChecks.RunAsync();
+await HostedAdapterChecks.RunAsync();
 await SimulatedHistoryChecks.RunAsync();
 UnitChecks.Run();
 await ReadBudgetChecks.RunAsync();
@@ -39,12 +43,12 @@ Expect(new AdapterCatalog().Find("cygnet") == descriptor, "the Gateway catalog l
 Expect(descriptor.AssetNoun is { Singular: "facility", Plural: "facilities" }, "CygNet names what it finds facilities");
 Expect(AdapterSettingsValidator.Validate(descriptor, settings).Count == 0, "valid settings pass");
 Expect(AdapterSettingsValidator.Validate(descriptor, new Dictionary<string, string?>()).Count == 1, "only the domain is required");
-Expect(AdapterReadRules.Find("cygnet")?.ResourceKind == "cygnet.facility" && AdapterReadRules.Find("nope") is null, "read rules");
-var cygNetRule = AdapterReadRules.Find("cygnet")!;
+Expect(ShippedReadRules.Find("cygnet")?.ResourceKind == "cygnet.facility" && ShippedReadRules.Find("nope") is null, "read rules");
+var cygNetRule = ShippedReadRules.Find("cygnet")!;
 Expect(cygNetRule.AllowsCurrentRead("MotorAmps", null, null) && !cygNetRule.AllowsCurrentRead("MotorAmps", "structured.current", null) &&
     !cygNetRule.AllowsCurrentRead("SurfaceCards", "structured.current", "foresite.surface-cards/v1") && !cygNetRule.AllowsCurrentRead(null, null, null),
     "CygNet serves only its scalar quantities, with no capability or schema");
-var foreSiteRule = AdapterReadRules.Find("foresite")!;
+var foreSiteRule = ShippedReadRules.Find("foresite")!;
 Expect(foreSiteRule.AllowsCurrentRead("PumpFillage", null, null) &&
     foreSiteRule.AllowsCurrentRead("SurfaceCards", "structured.current", "foresite.surface-cards/v1") &&
     !foreSiteRule.AllowsCurrentRead("SurfaceCards", null, null) && !foreSiteRule.AllowsCurrentRead("SurfaceCards", "structured.current", "other/v1") &&
@@ -58,7 +62,7 @@ Expect(cygNetRule.AllowsCurrentRead("SetPoints:POLoadSP", "engineering.setpoint"
     cygNetRule.AllowsScalarCurrentDeclaration("SetPoints#1:Sec4ScaSpd", "engineering.setpoint", "number") &&
     !cygNetRule.AllowsScalarCurrentDeclaration("SetPoints#1:Sec4ScaSpd", "engineering.setpoint", "string") &&
     !cygNetRule.AllowsCurrentRead("Not Valid", "engineering.setpoint", null) &&
-    !AdapterReadRules.Find("simulator")!.AllowsCurrentRead("SetPoints:POLoadSP", "engineering.setpoint", null),
+    !ShippedReadRules.Find("simulator")!.AllowsCurrentRead("SetPoints:POLoadSP", "engineering.setpoint", null),
     "CygNet serves the same generic Group:Element / Group#Ordinal:Element setpoint declaration ForeSite serves");
 Expect(cygNetRule.CurrentQuantities.SetEquals(AdapterReadRules.CygNetQuantities) && cygNetRule.CurrentQuantities.Count == 12,
     "CygNet serves its own vocabulary, which no longer grows when ForeSite's catalogue does");
@@ -66,7 +70,7 @@ Expect(cygNetRule.AllowsCurrentRead("RRLPFILAVG", null, null) && cygNetRule.Allo
     cygNetRule.AllowsScalarCurrentDeclaration("QTLIQT", "engineering.current", "number") && !cygNetRule.AllowsScalarCurrentDeclaration("QTLIQT", "engineering.current", "string") &&
     !cygNetRule.AllowsCurrentRead("RRLPFILAVG", "structured.current", null) && !cygNetRule.AllowsCurrentRead("1ABC", null, null) &&
     !cygNetRule.AllowsCurrentRead("A.B", null, null) && !cygNetRule.AllowsCurrentRead(new string('A', 33), null, null) &&
-    !AdapterReadRules.Find("foresite")!.AllowsCurrentRead("RRLPFILAVG", null, null) && !AdapterReadRules.Find("simulator")!.AllowsCurrentRead("RRLPFILAVG", null, null),
+    !ShippedReadRules.Find("foresite")!.AllowsCurrentRead("RRLPFILAVG", null, null) && !ShippedReadRules.Find("simulator")!.AllowsCurrentRead("RRLPFILAVG", null, null),
     "CygNet reads any point the facility has by its UDC; no other adapter gains that");
 Expect(CygNetUnits.Source("percent") == "%" && CygNetUnits.Source("bbl/D") == "bbl/d" && CygNetUnits.Source("% open") == "% open" && CygNetUnits.Source(null) == string.Empty && CygNetUnits.Source(" ") == string.Empty,
     "an unmapped point reports its own unit text, or none");
@@ -129,7 +133,9 @@ Expect(CygNetInstallLocator.Locate(_ => null, () => null, path => path == Path.C
     [@"C:\CygNet\Support64", @"C:\CygNet\Support"]) == @"C:\CygNet\Support64", "the default CygNet install folder is used as a last resort");
 Expect(CygNetInstallLocator.Locate(_ => @"D:\Cyg", () => @"C:\Registered", _ => true, null, @"E:\Custom") == @"E:\Custom", "the Gateway's configured path wins over everything");
 Expect(Locate(@"D:\Wrong", @"C:\Registered") is null && Locate(null, null) is null, "no CygNet API found means not installed");
-var tester = new AdapterConnectionTester(null!, null!, sim);
+// The Gateway reaches CygNet through the client registered in its services; here that is the stub.
+using var gatewayServices = new ServiceCollection().AddSingleton<ICygNetClient>(sim).BuildServiceProvider();
+var tester = new AdapterConnectionTester(new AdapterCatalog(sim), gatewayServices);
 Expect((await tester.TestAsync(descriptor, settings, CancellationToken.None)).Outcome == AdapterTestOutcomes.Healthy, "gateway tester routes cygnet");
 
 // Discovery
@@ -141,7 +147,7 @@ Expect(well.ExternalId == "CYG_DEMO.UIS::WELL_002" && well.ProviderType == "cygn
     "facility mapped with tag, type and grouping facts");
 var filtered = await CygNetAdapter.DiscoverAsync(sim, connection with { FacilityFilter = "WELL_*" }, Account);
 Expect(filtered.Items.Count == 6 && filtered.Items.All(i => i.DisplayName.StartsWith("WELL_", StringComparison.Ordinal)), "filter narrows discovery");
-var viaGateway = await new AdapterDiscoverer(null!, null!, sim).DiscoverAsync(descriptor, settings, CancellationToken.None);
+var viaGateway = await new AdapterDiscoverer(new AdapterCatalog(sim), gatewayServices).DiscoverAsync(descriptor, settings, CancellationToken.None);
 Expect(viaGateway.Items.Count == 8, "gateway discoverer routes cygnet");
 
 var truncated = CygNetAdapter.MapFacilities(connection, new CygNetFacilityList([Fac("A1"), Fac("A2")], Truncated: true), Account);

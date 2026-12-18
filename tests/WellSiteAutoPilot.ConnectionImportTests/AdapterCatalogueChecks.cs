@@ -50,8 +50,8 @@ internal static class AdapterCatalogueChecks
             "GUIDED_DRAFT_PROVIDER_REQUIRED");
 
         var input = new LogicDataRequirement("flow", "well", "FlowRate", "Current", null, null, false, null, null);
-        Check(GuidedInputSupport.UnsupportedReason(FakeKey, FakeKey, fake.Rule, FakeResourceKind, input) is null &&
-            GuidedInputSupport.UnsupportedReason(FakeKey, FakeKey, fake.Rule, FakeResourceKind, input with { Quantity = "Other" }) ==
+        Check(GuidedInputSupport.UnsupportedReason(FakeKey, FakeKey, fake.Rules.Single(), FakeResourceKind, input) is null &&
+            GuidedInputSupport.UnsupportedReason(FakeKey, FakeKey, fake.Rules.Single(), FakeResourceKind, input with { Quantity = "Other" }) ==
                 GuidedInputSupport.QuantityUnregistered,
             "A descriptor-only adapter's declared quantity was not the only one accepted.");
 
@@ -63,18 +63,12 @@ internal static class AdapterCatalogueChecks
         Check(operations.Single().Key == "current.flow-rate" && operations.Single().State == AssetOperationEligibilityState.SourceCheckRequired,
             "A descriptor-only adapter's operation was not eligible.");
 
-        foreach (var adapter in catalogue.List().Where(item => AdapterReadRules.Find(item.Key) is not null))
-        {
-            var fixedRule = AdapterReadRules.Find(adapter.Key)!;
-            var derived = AdapterReadRule.FromDescriptor(adapter)!;
-            Check(derived.ResourceKind == fixedRule.ResourceKind && derived.CurrentQuantities.SetEquals(fixedRule.CurrentQuantities) &&
-                derived.ServesDailyQuantities == fixedRule.ServesDailyQuantities &&
-                Same(derived.HistoryQuantities, fixedRule.HistoryQuantities) && Same(derived.WellTestQuantities, fixedRule.WellTestQuantities) &&
-                derived.ServesSetpoints == fixedRule.ServesSetpoints &&
-                (derived.StructuredCurrentReads ?? []).Select(read => read.Quantity + read.SchemaId).Order(StringComparer.Ordinal)
-                    .SequenceEqual((fixedRule.StructuredCurrentReads ?? []).Select(read => read.Quantity + read.SchemaId).Order(StringComparer.Ordinal)),
-                $"The descriptor of '{adapter.Key}' implies a different read rule than the registered one.");
-        }
+        // The Server reads the rules from the descriptors it is given: the descriptor-only adapter is readable like a shipped one.
+        var rules = AdapterReadRuleSet.From(catalogue.List());
+        Check(rules.For(FakeKey, FakeResourceKind)?.AllowsCurrentRead("FlowRate", null, null) == true &&
+            rules.For("foresite", "foresite.well") is not null && rules.For("cygnet", AdapterReadRules.CygNetResourceKind) is not null &&
+            rules.For("simulator", AdapterReadRules.SimulatorResourceKind) is not null && rules.For("petrovisor") is null,
+            "The rules read from the adapter list are not exactly those of the adapters that describe reads.");
 
         var foresite = catalogue.Find("foresite")!;
         Check(foresite.ReadOperations().Any(item => item.Key == ForeSiteApplicableQuantitiesContract.OperationKey &&
@@ -83,9 +77,6 @@ internal static class AdapterCatalogueChecks
                 .Contains(ForeSiteApplicableQuantitiesContract.OperationKey),
             "The live applicable-quantities read was not registered on the ForeSite adapter and grouped with surveillance.");
     }
-
-    private static bool Same(IReadOnlySet<string>? left, IReadOnlySet<string>? right) =>
-        (left ?? new HashSet<string>()).SetEquals(right ?? new HashSet<string>());
 
     private static async Task RejectAsync(Func<Task> operation, string code)
     {

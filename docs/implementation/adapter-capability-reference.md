@@ -55,6 +55,41 @@ CygNet publishes surveillance and only the history supported by its installed ba
 native history activation remains separate from Sri’s local native probe. PetroVisor has no invented data reads, and
 WAMI is not invented in the registry. Each provider can implement different capability families.
 
+## Read failure meanings
+
+A refused read carries the adapter's own failure code. Live preview, the compatibility check and runs never act on a provider's
+code by name: the descriptor's `ReadFailures` lists the codes the adapter uses, each with what it means for a module input
+(`AdapterReadFailures` in Integration.Contracts):
+
+- **NoValue:** the provider serves the reading for this object but has no value now. An optional input is left out and a rule's
+  `hasValue` decides; the compatibility check shows **Missing**.
+- **InvalidValue:** the provider returned a value that cannot be used. The check shows **Rejected**; a run fails.
+- **NotServed:** the provider does not serve the reading for this object. The check shows **Unsupported**.
+
+The platform's own input codes (`EXECUTION_INPUT_WELL_TEST_MISSING`, `EXECUTION_INPUT_SETPOINT_MISSING`,
+`EXECUTION_INPUT_HISTORY_EMPTY`, `EXECUTION_INPUT_WELL_TEST_NOT_VALID`) mean the same from every adapter and are never declared
+again. A code nobody declares is a read that failed, so an undeclared "no value" fails a run rather than hiding a broken read.
+The Gateway refuses a descriptor that declares a malformed, duplicate or platform code, or more than 32 codes.
+
+In a run the Server decides the meaning, from the descriptions it already reads, and tells the worker only whether the refusal
+means "no value"; the worker reports that as `FailureKind.NotFound`, which is all the engine may leave an optional input out on.
+When the descriptions cannot be read only the platform codes are known, which can hold a run back but never lets a bad read
+through. The meanings change what a check reports, not what a module is written against, so they are not part of the
+description version. The CI test bench adapter declares its own codes and proves both paths end to end.
+
+## Current values snapshot
+
+Live preview's **Current values** source lists every named current reading of the draft's asset type (a description's current
+reads with a quantity and no pattern) and what the chosen object returns for each now. The Server asks the Gateway's
+`POST /adapters/{adapterKey}/current-snapshot` with the object, its resource kind and up to 64 readings at a time; the Gateway
+refuses any reading the description does not name as a current reading of that asset type, so the route cannot reach anything
+else. An adapter that reads values together (ForeSite reads one well status document) registers `CurrentSnapshot` on its
+`AdapterRegistration`, and the Gateway checks its answer covers exactly the requested readings of the same object. Every other
+adapter with a current read is read one value at a time, six at once, each within its operation's timeout, and each result is
+reported as `Observed`, `UnitMismatch` (the unit differs from the declared one), `NoValue`, `Invalid` or `NotServed` by the
+adapter's declared read failure meanings, or `Unavailable`. A reading that returns a value is evidence it is served, not proof
+it applies to the object, so the preview says so. An adapter with no current read answers 404 and the source is not offered.
+
 ## Validation
 
 Provider tests use source-shaped/synthetic fixtures; Gateway HTTP tests prove service-caller authorization and exact

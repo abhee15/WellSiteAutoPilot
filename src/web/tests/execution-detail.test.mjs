@@ -257,7 +257,12 @@ test('a module result is split into its collections, bounded, and ignores values
         members: [{ setpoint: 'Min', suggestedValue: 5, previousValue: 4, unit: 'spm', changed: true }, { setpoint: 'Max', suggestedValue: 'x', previousValue: 9 }],
         rollback: [{ setpoint: 'Min', value: 4, unit: 'spm' }] },
       { groupId: 'Held', status: 'held', reason: 'Window too small', reasonCode: 'WINDOW', failedInvariant: 'MinWindow', members: [], rollback: [] },
-      { groupId: 'Odd', status: 'maybe' }] }));
+      { groupId: 'Odd', status: 'maybe' }],
+    decisions: [{ decisionId: 'speed', outcomeCode: 'RAISE', ruleId: 'raise', reason: 'Fillage high', reasonCode: 'HIGH' },
+      { decisionId: 'alarm', outcomeCode: 'NO_RULE_MATCHED', ruleId: null, reason: null }, { outcomeCode: 'X' }] }));
+  assert.deepEqual(summary.decisions, [
+    { decisionId: 'speed', outcomeCode: 'RAISE', ruleId: 'raise', reason: 'Fillage high', reasonCode: 'HIGH' },
+    { decisionId: 'alarm', outcomeCode: 'NO_RULE_MATCHED', ruleId: null, reason: null, reasonCode: null }]);
   assert.deepEqual(summary.actionGroups, [
     { groupId: 'Retune', status: 'proposed', reason: null, reasonCode: null, failedInvariant: null,
       members: [{ setpoint: 'Min', suggestedValue: 5, previousValue: 4, unit: 'spm', changed: true }], rollback: [{ setpoint: 'Min', value: 4, unit: 'spm' }] },
@@ -267,12 +272,12 @@ test('a module result is split into its collections, bounded, and ignores values
   assert.deepEqual(summary.recommendations, [{ title: 'Raise', detail: 'Because', assetId: 'a1', value: 60, unit: '%' }]);
   assert.deepEqual(summary.controlIntents, [{ command: 'SetTarget', assetId: 'a1', value: 60, unit: '%', reasonCode: 'LOW' }]);
   assert.deepEqual(summary.stateUpdates, [{ label: 'Last checked', value: 'today' }]);
-  const none = { engineering: [], recommendations: [], controlIntents: [], stateUpdates: [], alarmIntents: [], actionGroups: [] };
+  const none = { engineering: [], recommendations: [], controlIntents: [], stateUpdates: [], alarmIntents: [], actionGroups: [], decisions: [] };
   for (const bad of [null, '', 'not json', '[1]', 'null', ' '.repeat(1048577)]) assert.deepEqual(detail.executionResultSummary(bad), none);
   assert.deepEqual(detail.executionResultSummary(JSON.stringify({ engineeringResults: 'x', stateUpdates: [1] })), none);
   assert.equal(detail.executionResultSummary(JSON.stringify({ engineeringResults: Array.from({ length: 100 }, (_, i) => ({ id: 'r' + i, value: i })) })).engineering.length, 64);
   assert.deepEqual(detail.describeExecutionOutput(JSON.stringify({ outcomeCode: 'X', engineeringResults: [], recommendations: [],
-    controlIntents: [], stateUpdates: {}, other: 1 })).map(row => row.label), ['Other']);
+    controlIntents: [], stateUpdates: {}, decisions: [], other: 1 })).map(row => row.label), ['Other']);
 });
 
 test('output is shown as labelled rows, bounded, without the input readings, and never as markup', () => {

@@ -69,30 +69,46 @@ public static class ForeSiteSurveillanceSnapshot
     }
 
     /// <summary>
-    /// One tolerant read of the whole catalogue for one well. Each field is reported as observed, missing, invalid or
+    /// One tolerant read of the requested catalogued readings of one well. Each is reported as observed, missing, invalid or
     /// in an unexpected unit, so a gap in one field never hides the others. Nothing here proves applicability.
     /// </summary>
-    public static async Task<ForeSiteSurveillanceReport> DescribeAsync(
-        ForeSiteSession session, string externalId, CancellationToken cancellationToken)
+    public static async Task<AdapterCurrentSnapshot> DescribeAsync(
+        ForeSiteSession session, string externalId, IReadOnlyCollection<string> quantities, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(quantities);
         if (!long.TryParse(externalId, NumberStyles.None, CultureInfo.InvariantCulture, out var wellId) || wellId <= 0)
             throw new ForeSiteMeasurementException("FORESITE_WELL_ID_INVALID");
+        if (quantities.Count is < 1 || quantities.Count > MaximumQuantities)
+            throw new ForeSiteMeasurementException("FORESITE_SNAPSHOT_QUANTITY_LIMIT");
+        var entries = new List<ForeSiteSurveillanceQuantity>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var quantity in quantities)
+        {
+            if (!seen.Add(quantity))
+                throw new ForeSiteMeasurementException("FORESITE_SNAPSHOT_QUANTITY_DUPLICATE");
+            entries.Add(ForeSiteMeasurements.Catalogued(quantity));
+        }
 
         using var document = await GetStatusAsync(session, wellId, cancellationToken);
         var root = document.RootElement;
         var value = root.GetProperty("Value");
         root.TryGetProperty("Units", out var units);
-        var observations = ForeSiteSurveillanceCatalogue.All.Select(entry =>
+        var observations = entries.Select(entry =>
         {
             if (!value.TryGetProperty(entry.Field, out var reading) || reading.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
-                return new ForeSiteSurveillanceObservation(entry.Quantity, entry.Unit, ForeSiteSurveillanceObservation.NoValue);
+                return new AdapterCurrentObservation(entry.Quantity, null, AdapterCurrentObservation.NoValue);
             if (reading.ValueKind != JsonValueKind.Number || !reading.TryGetDecimal(out var number) ||
                 entry.IsPercent && number is < 0 or > 100)
-                return new ForeSiteSurveillanceObservation(entry.Quantity, entry.Unit, ForeSiteSurveillanceObservation.Invalid);
-            return entry.Unit != ForeSiteSurveillanceQuantity.CountUnit && UnitKey(units, entry.Field) != entry.Unit
-                ? new ForeSiteSurveillanceObservation(entry.Quantity, UnitKey(units, entry.Field), ForeSiteSurveillanceObservation.UnitMismatch)
-                : new ForeSiteSurveillanceObservation(entry.Quantity, entry.Unit, ForeSiteSurveillanceObservation.Observed);
+                return new AdapterCurrentObservation(entry.Quantity, null, AdapterCurrentObservation.Invalid);
+            var reported = UnitKey(units, entry.Field);
+            if (entry.Unit == ForeSiteSurveillanceQuantity.CountUnit || reported == entry.Unit)
+                return new AdapterCurrentObservation(entry.Quantity, entry.Unit, AdapterCurrentObservation.Observed);
+            // A field with no stated unit is not trusted to be in the catalogued one, as the scalar read refuses it too.
+            // The reported unit is passed on only when it is short, printable text.
+            return new AdapterCurrentObservation(entry.Quantity,
+                reported is { Length: > 0 and <= 32 } && !reported.Any(char.IsControl) ? reported : null,
+                AdapterCurrentObservation.UnitMismatch);
         }).ToArray();
         return new(externalId, observations, DateTimeOffset.UtcNow);
     }

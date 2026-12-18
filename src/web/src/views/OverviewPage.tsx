@@ -23,11 +23,13 @@ import {
   attentionItems,
   cappedCount,
   connectionHealth,
+  failedRunsTrend,
   groupByConnection,
   groupFailures,
   groupProposals,
   latestRunPerConfiguration,
   logicCoverage,
+  oldestWaitingUtc,
 } from './overview';
 import { loadConnections } from './connections';
 import type { Connection } from './connections';
@@ -378,6 +380,8 @@ export function OverviewPage({
       ? String(awaitingTotal)
       : atLeast(pending.length, recommendations.length >= RECOMMENDATION_INBOX_LIMIT);
   const failedLabel = atLeast(failed.length, executions.length >= SNAPSHOT_EXECUTION_LIMIT);
+  const failedTrend = failedRunsTrend(executions, now, executions.length >= SNAPSHOT_EXECUTION_LIMIT);
+  const oldestWaiting = oldestWaitingUtc(recommendations, now);
   const assetTotal = assetTotalLabel(owners, assets.length, SNAPSHOT_ASSET_LIMIT);
 
   return (
@@ -388,7 +392,13 @@ export function OverviewPage({
             label={t('overview.decisions')}
             value={attentionReady ? decisionsLabel : t('overview.unknown')}
             tone={attentionReady && pending.length > 0 ? 'info' : undefined}
-            detail={pending.length > 0 ? t('overview.decisionsDetail') : t('overview.decisionsNone')}
+            detail={
+              oldestWaiting
+                ? t('overview.decisionsOldest', { time: relativeTime(oldestWaiting, now) })
+                : pending.length > 0
+                  ? t('overview.decisionsDetail')
+                  : t('overview.decisionsNone')
+            }
             href={hashFor('recommendations')}
           />
         )}
@@ -397,7 +407,15 @@ export function OverviewPage({
             label={t('overview.failedRunsTile')}
             value={ready ? failedLabel : t('overview.unknown')}
             tone={ready && failed.length > 0 ? 'error' : undefined}
-            detail={t('overview.failedRunsDetail')}
+            detail={
+              failedTrend === null
+                ? t('overview.failedRunsDetail')
+                : failedTrend.difference === 0
+                  ? t('overview.failedRunsSame')
+                  : t(failedTrend.difference > 0 ? 'overview.failedRunsUp' : 'overview.failedRunsDown', {
+                      count: Math.abs(failedTrend.difference),
+                    })
+            }
             href={hashFor('operations')}
           />
         )}

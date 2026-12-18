@@ -23,7 +23,8 @@ internal static partial class ForeSiteSurveillanceOperations
             "Trend responses do not supply quality; returned quality is Unknown. A well that does not historize this field fails the read.") with
         {
             Documentation = AdapterReferenceExamples.History("101", item.Quantity, item.Unit, "foresite:trends", "Unknown") with
-            { ProviderReference = "POST Surveillance/CygNetTrends/{wellId}/{start}/{end}; requests " + item.Field + ". Whole-second UTC bounds, no implicit aggregation." }
+            { ProviderReference = "POST Surveillance/CygNetTrends/{wellId}/{start}/{end}; requests " + item.Field + ". Whole-second UTC bounds, no implicit aggregation." },
+            AppliesTo = item.WellTypes
         };
 
     private static AdapterOperationDescriptor Describe(ForeSiteSurveillanceQuantity item) =>
@@ -32,7 +33,7 @@ internal static partial class ForeSiteSurveillanceOperations
             item.Quantity, ForeSiteAdapter.WellResourceKind, item.Unit,
             "LastGoodScanTime: successful controller scan, never the latest attempted scan.",
             "Good indicates successful acquisition of a valid controller value, not independent sensor validation.", 6) with
-        { Documentation = ForeSiteReference.Current(item.Quantity) };
+        { Documentation = ForeSiteReference.Current(item.Quantity), AppliesTo = item.WellTypes };
 
     private static string Words(string name) => Boundary().Replace(name, " $1");
 

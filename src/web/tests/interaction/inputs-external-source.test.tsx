@@ -2,13 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { InputsEditor } from '../../src/views/AuthoringFlow';
 import { loadAdapterOperations } from '../../src/views/adapterOperations';
-import { getGuidedModuleAuthoringGuidance } from '../../src/api/generated/v1/sdk.gen';
 
 vi.mock('../../src/views/adapterOperations', () => ({ loadAdapterOperations: vi.fn() }));
-vi.mock('../../src/api/generated/v1/sdk.gen', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../src/api/generated/v1/sdk.gen')>()),
-  getGuidedModuleAuthoringGuidance: vi.fn(),
-}));
 afterEach(cleanup);
 
 const externalSources = [
@@ -17,7 +12,6 @@ const externalSources = [
 ];
 
 function mockProvider() {
-  vi.mocked(getGuidedModuleAuthoringGuidance).mockResolvedValue({ data: { readings: [] } } as never);
   vi.mocked(loadAdapterOperations).mockResolvedValue([
     {
       adapterKey: 'foresite',
@@ -134,7 +128,7 @@ describe('external source as a Source choice (gap-external-source-as-source)', (
 });
 
 describe('input requirement', () => {
-  it('is required by default and switches to optional with a radio choice', async () => {
+  it('is required by default and switches to optional with the Required switch', async () => {
     mockProvider();
     const onEdit = vi.fn();
     const manifest = JSON.stringify({
@@ -153,9 +147,9 @@ describe('input requirement', () => {
         onHint={vi.fn()}
       />,
     );
-    const required = (await screen.findByRole('radio', { name: 'Required' })) as HTMLInputElement;
+    const required = (await screen.findByRole('switch', { name: 'Required' })) as HTMLInputElement;
     expect(required.checked).toBe(true);
-    fireEvent.click(screen.getByRole('radio', { name: 'Optional' }));
+    fireEvent.click(required);
     expect(JSON.parse(onEdit.mock.calls[0][0]).dataRequirements[0].required).toBe(false);
   });
 });

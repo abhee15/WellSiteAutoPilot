@@ -8,6 +8,7 @@ using WellSiteAutoPilot.Persistence.Control;
 using WellSiteAutoPilot.Persistence.Executions;
 using WellSiteAutoPilot.Persistence.Recommendations;
 using WellSiteAutoPilot.Persistence.Security;
+using WellSiteAutoPilot.Tests.Shared;
 
 internal static class ScopedResourceQueryChecks
 {
@@ -524,8 +525,8 @@ internal static class ScopedResourceQueryChecks
             var request = new AccessSubject(subject, membership);
             var requestClock = new AdjustableTimeProvider(at ?? now);
             var assetRepository = new AssetRepository(db, requestClock);
-            var configuredRepository = new ConfiguredLogicRepository(db, requestClock);
-            var executionRepository = new ExecutionRepository(db, requestClock);
+            var configuredRepository = new ConfiguredLogicRepository(db, requestClock, readRules: FixedReadRuleSource.Shipped);
+            var executionRepository = new ExecutionRepository(db, requestClock, readRules: FixedReadRuleSource.Shipped);
             var recommendationRepository = new RecommendationRepository(db, requestClock);
             var controlRepository = new ControlRepository(db, requestClock);
             if ((await assetRepository.ListAuthorizedAsync(request, null, null, 1)).Single().Id != assetA ||
@@ -617,8 +618,8 @@ internal static class ScopedResourceQueryChecks
                 var request = new AccessSubject(subject, membership);
                 var requestClock = new AdjustableTimeProvider(at ?? now);
                 if ((await new AssetRepository(db, requestClock).ListAuthorizedAsync(request, null, null, 100)).Count != 0 ||
-                    (await new ConfiguredLogicRepository(db, requestClock).ListAuthorizedAsync(request, 100)).Count != 0 ||
-                    (await new ExecutionRepository(db, requestClock).ListAuthorizedAsync(request, null, 100)).Count != 0 ||
+                    (await new ConfiguredLogicRepository(db, requestClock, readRules: FixedReadRuleSource.Shipped).ListAuthorizedAsync(request, 100)).Count != 0 ||
+                    (await new ExecutionRepository(db, requestClock, readRules: FixedReadRuleSource.Shipped).ListAuthorizedAsync(request, null, 100)).Count != 0 ||
                     (await new RecommendationRepository(db, requestClock).ListAuthorizedAsync(request, null, 100)).Count != 0 ||
                     (await new ControlRepository(db, requestClock).ListActionsAuthorizedAsync(request, null, null, false, 100)).Count != 0)
                     throw new InvalidOperationException("Invalid/inactive subject was disclosed by a resource repository.");

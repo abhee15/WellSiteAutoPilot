@@ -8,6 +8,25 @@
   padding: var(--space-16);
 }
 
+/* The rules review (AuthoringReview.tsx): a module that makes several decisions shows one table per decision. */
+.review-rules {
+  display: grid;
+  gap: var(--space-8);
+}
+.review-rules + .review-rules {
+  margin-top: var(--space-12);
+}
+.review-rules h5 {
+  margin: 0;
+}
+/* The author's note on why a step is there, under its name: quieter than the name, never bold. */
+.review-step-note {
+  display: block;
+  margin-top: var(--space-4);
+  font-weight: var(--font-weight-regular);
+  color: var(--color-text-tertiary);
+}
+
 .guided-authoring-actions,
 .guided-authoring-fields {
   display: flex;

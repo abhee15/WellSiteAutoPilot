@@ -67,6 +67,8 @@ export function sourceOptionsFrom(adapters: readonly AdapterOperationsResponse[]
           operation.capabilityId !== wellTestValidCapability &&
           operation.capabilityId !== alarmCapability) ||
         operation.structuredSchemaId != null ||
+        // A family of readings (any point, any daily field) lists only an example; the author names the reading instead.
+        operation.quantityPattern != null ||
         !operation.quantity
       )
         continue;
@@ -228,6 +230,25 @@ export function removeInput(manifestJson: string, inputId: string): string {
     withInputs(
       manifest,
       inputPorts(manifest).filter((port) => port.id !== inputId),
+    ),
+  );
+}
+
+/** The inputs, by the name expressions use, whose history window length is read from this setting. */
+export function inputsWindowedBy(manifestJson: string, setting: string): string[] {
+  return inputsOf(manifestJson)
+    .filter((port) => port.windowMinutesFrom === setting)
+    .map(inputName);
+}
+
+/** Points every history window read from one setting at the setting's new name; unchanged text when none reads it. */
+export function renameWindowSetting(manifestJson: string, from: string, to: string): string {
+  const manifest = parseManifest(manifestJson);
+  if (!manifest || !inputPorts(manifest).some((port) => port.windowMinutesFrom === from)) return manifestJson;
+  return JSON.stringify(
+    withInputs(
+      manifest,
+      inputPorts(manifest).map((port) => (port.windowMinutesFrom === from ? { ...port, windowMinutesFrom: to } : port)),
     ),
   );
 }

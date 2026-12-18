@@ -56,7 +56,7 @@ public static class ForeSiteAdapter
         ],
         [
             new DiscoveryField("assetName", "ForeSite asset", "Unassigned", AsAttribute: false, IdentityMetadataKey: "assetId"),
-            new DiscoveryField("wellType", "Well type", "Unknown type", IdentityMetadataKey: "wellTypeId"),
+            new DiscoveryField(ForeSiteWellTypes.AttributeKey, ForeSiteWellTypes.Classification.Label, "Unknown type", IdentityMetadataKey: "wellTypeId"),
             new DiscoveryField("deviceType", "Device type", "Unspecified device"),
             new DiscoveryField("field", "Field", "Unspecified field"),
             new DiscoveryField("lease", "Lease", "Unspecified lease")
@@ -89,6 +89,7 @@ public static class ForeSiteAdapter
             ForeSiteDailyAverageReader.Operation,
             ForeSiteActiveAlarmReader.Operation,
             ForeSiteAlarmCountOperations.Count,
+            ForeSiteAlarmCountOperations.CountOfType,
             ForeSiteReference.ConfigurationOperation,
             ForeSiteSavedSetpointReader.Operation,
             ForeSiteApplicableQuantitiesReader.Operation,
@@ -121,17 +122,19 @@ public static class ForeSiteAdapter
                 "either from the latest reported test or from the latest test satisfying ForeSite's base validity rule.", "1.0",
                 [ForeSiteWellTestReference.Latest.Key, .. ForeSiteWellTestOperations.Keys, .. ForeSiteWellTestOperations.ValidKeys]),
             new("setpoints", "Configured setpoints", "Read the value a controller setpoint is currently configured to in ForeSite, without a controller scan.", "1.0", [.. ForeSiteSetpointOperations.Keys]),
-            new("alarms", "Alarms", "Current well alarms as reported by ForeSite.", "1.0", [ForeSiteActiveAlarmReader.Operation.Key, ForeSiteAlarmCountOperations.Count.Key]),
+            new("alarms", "Alarms", "Current well alarms as reported by ForeSite.", "1.0", [ForeSiteActiveAlarmReader.Operation.Key, ForeSiteAlarmCountOperations.Count.Key, ForeSiteAlarmCountOperations.CountOfType.Key]),
             new("cards", "Card data", "Structured CURRENT and FULL surface cards, preserving paired position/load arrays, source units and capture timestamps. Downhole cards are not exposed.", "1.0", ["current.surface-cards"])
-        ], ExternalSources: [new("wami", "WAMI")], Commands: ForeSiteSetpointWriter.Commands);
-
-    // ForeSite's WellTypeId enum: stable numeric ids on the wire, abbreviations for people.
-    private static readonly Dictionary<long, string> WellTypes = new()
-    {
-        [1] = "RRL", [2] = "ESP", [3] = "GInj", [4] = "GLift", [5] = "NF",
-        [6] = "WInj", [7] = "WGInj", [8] = "PLift", [9] = "OT", [10] = "PCP",
-        [12] = "SInj", [13] = "CInj"
-    };
+        ], ExternalSources: [new("wami", "WAMI")], Commands: ForeSiteSetpointWriter.Commands,
+        // Version 2: the ForeSite well is declared as an asset type classified by well type, and surveillance readings name the
+        // well types they apply to. Version 3: any daily field and the count of one alarm type are declared as reading families.
+        DescriptionVersion: 3,
+        AssetTypes: [new AdapterAssetType(WellResourceKind, AdapterAssetNoun.Well, ForeSiteWellTypes.Classification)],
+        ReadFailures:
+        [
+            new("FORESITE_MEASUREMENT_MISSING", AdapterReadFailureMeaning.NoValue),
+            new("FORESITE_MEASUREMENT_INVALID", AdapterReadFailureMeaning.InvalidValue),
+            new("FORESITE_TIMESTAMP_INVALID", AdapterReadFailureMeaning.InvalidValue)
+        ]);
 
     private static readonly JsonSerializerOptions JsonOptions =
         new(JsonSerializerDefaults.Web) { NumberHandling = JsonNumberHandling.AllowReadingFromString };
@@ -332,9 +335,9 @@ public static class ForeSiteAdapter
             metadata["wellTypeId"] = normalizedTypeId.ToString(CultureInfo.InvariantCulture);
         else Put(metadata, "wellTypeId", well.WellType);
         if (well.WellType is { } type && TryNumber(type, out var typeId) &&
-            WellTypes.TryGetValue(typeId, out var abbreviation))
+            ForeSiteWellTypes.ById.TryGetValue(typeId, out var abbreviation))
         {
-            metadata["wellType"] = abbreviation;
+            metadata[ForeSiteWellTypes.AttributeKey] = abbreviation;
         }
 
         Put(metadata, "field", well.Field);

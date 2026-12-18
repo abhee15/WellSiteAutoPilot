@@ -29,3 +29,9 @@ test('an embedded table gets the compact look rather than the panel gutters', ()
   assert.match(markup, /<table class="data-table-embedded" aria-label="Differences for Well 1">/);
   assert.doesNotMatch(markup, /activity-table/);
 });
+
+test('an embedded table can be scrolled from the keyboard, and a list table adds no extra stop', () => {
+  assert.match(html({ label: 'Rules', variant: 'embedded' }),
+    /^<div class="table-wrap" role="region" aria-label="Rules" tabindex="0"><table/);
+  assert.doesNotMatch(html({ label: 'Users' }), /tabindex/);
+});

@@ -4,6 +4,7 @@ using WellSiteAutoPilot.Application.Logic;
 using WellSiteAutoPilot.Domain.Logic;
 using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
+using WellSiteAutoPilot.Tests.Shared;
 
 namespace WellSiteAutoPilot.ExecutionContractV2Tests;
 
@@ -68,16 +69,13 @@ internal static class GuidedContractDraftChecks
             }, "MODULE_CONTRACT_INVALID");
         }
 
-        // Persisted content round-trips unchanged and is still contract-only; threshold content from before this change still reads.
+        // Persisted content round-trips unchanged and is still contract-only (no rules yet).
         var content = new GuidedModuleDraftContent(manifest);
         var restored = JsonSerializer.Deserialize<GuidedModuleDraftContent>(JsonSerializer.Serialize(content, Options), Options)!;
-        Assert(restored.IsContractOnly && restored.Manifest.DataRequirements.Count == 2 &&
+        Assert(restored.RulesJson is null && restored.Manifest.DataRequirements.Count == 2 &&
             restored.Manifest.OutputRequirements!.Count == 2 && restored.Manifest.ParameterSchema is not null,
             "A contract-only draft did not round-trip.");
         await GuidedContractDraft.ValidateAsync(restored.Manifest);
-        var legacy = JsonSerializer.Deserialize<GuidedModuleDraftContent>(
-            JsonSerializer.Serialize(new { manifest, definition = new ThresholdDefinition("threshold", 70, "LOW", "Low", "Review.") }, Options), Options)!;
-        Assert(!legacy.IsContractOnly && legacy.Definition!.Default == 70, "Existing threshold draft content no longer reads.");
 
         // Server-owned placeholder, version 2 and no commands are required.
         await RejectAsync(() => GuidedContractDraft.ValidateAsync(manifest with { EntryPoint = "Real.Module" }), "GUIDED_CONTRACT_INVALID");
@@ -109,22 +107,20 @@ internal static class GuidedContractDraftChecks
             ParameterSchema = Json("\"settings\"")
         }), "MODULE_PARAMETER_SCHEMA_INVALID");
 
-        // Revision fencing and identity apply to contract drafts exactly as to threshold drafts.
+        // Revision fencing and identity apply to contract drafts exactly as to rules drafts.
         var draft = new GuidedModuleDraft(Guid.NewGuid(), Guid.NewGuid(), 1, content);
         var renamed = draft.Edit(1, new(manifest with { DisplayName = "Card calibration v2" }));
-        Assert(renamed.Revision == 2 && renamed.Content.IsContractOnly, "A contract edit did not advance the revision.");
+        Assert(renamed.Revision == 2 && renamed.Content.RulesJson is null, "A contract edit did not advance the revision.");
         await RejectAsync(() => Task.FromResult(draft.Edit(2, content)), "GUIDED_DRAFT_REVISION_CONFLICT");
         await RejectAsync(() => Task.FromResult(draft.Edit(1, new(manifest with { ModuleId = "authoring.other" }))),
             "GUIDED_DRAFT_IDENTITY_IMMUTABLE");
-        await RejectAsync(() => Task.FromResult(draft.Edit(1, new(manifest, new ThresholdDefinition("t", 1, "C", "T", "D")))),
-            "GUIDED_DRAFT_KIND_IMMUTABLE");
 
         // No logic exists, so preparing a submission is an explicit unavailable state, never a passing test.
-        await RejectAsync(() => draft.PrepareSubmissionAsync(1, []), "GUIDED_DRAFT_LOGIC_UNSUPPORTED");
+        await RejectAsync(() => draft.PrepareRulesSubmissionAsync(1, []), "GUIDED_RULES_MISSING");
 
         // A V2 scalar declaration is recognised for authoring-time checks only; assignment rules stay strict until the worker runs it.
-        var foresite = AdapterReadRules.Find("foresite")!;
-        var cygnet = AdapterReadRules.Find("cygnet")!;
+        var foresite = ShippedReadRules.Find("foresite")!;
+        var cygnet = ShippedReadRules.Find("cygnet")!;
         Assert(foresite.AllowsScalarCurrentDeclaration("PumpFillage", "engineering.current", "number") &&
             cygnet.AllowsScalarCurrentDeclaration("CasingPressure", "engineering.current", "number"),
             "A registered scalar current quantity was not recognised for authoring.");
@@ -144,7 +140,7 @@ internal static class GuidedContractDraftChecks
             new("input-1", "well", quantity, access, null, null, false,
                 new("authoring.input-1.test/v1", Json("{\"type\":\"" + type + "\"}")), capability);
         string? Reason(LogicDataRequirement input, string adapter = "foresite") =>
-            GuidedInputSupport.UnsupportedReason(null, adapter, AdapterReadRules.Find(adapter), AdapterReadRules.Find(adapter)!.ResourceKind, input);
+            GuidedInputSupport.UnsupportedReason(null, adapter, ShippedReadRules.Find(adapter), ShippedReadRules.Find(adapter)!.ResourceKind, input);
         Assert(Reason(Input("PumpFillage")) is null, "A registered scalar input was reported unsupported.");
         Assert(Reason(Input("Quantity1")) == GuidedInputSupport.QuantityUnregistered, "An unregistered quantity was not named.");
         Assert(Reason(Input("PumpFillage", "Daily")) == GuidedInputSupport.AccessUnsupported, "A non-current access mode was not named.");
@@ -161,14 +157,14 @@ internal static class GuidedContractDraftChecks
         Assert(Reason(cards with { ValueSchema = new("authoring.cards/v1", cards.ValueSchema!.Schema) }) == GuidedInputSupport.QuantityUnregistered,
             "A structured input with a schema id the provider does not register was accepted.");
         Assert(Reason(cards, "cygnet") == GuidedInputSupport.QuantityUnregistered, "Cards were accepted on a connection that does not serve them.");
-        Assert(GuidedInputSupport.UnsupportedReason("cygnet", "foresite", AdapterReadRules.Find("foresite"), AdapterReadRules.Find("foresite")!.ResourceKind, Input("PumpFillage")) == GuidedInputSupport.AdapterMismatch,
+        Assert(GuidedInputSupport.UnsupportedReason("cygnet", "foresite", ShippedReadRules.Find("foresite"), ShippedReadRules.Find("foresite")!.ResourceKind, Input("PumpFillage")) == GuidedInputSupport.AdapterMismatch,
             "A module pinned to another adapter was not named.");
 
         // ForeSite only ever reports PumpFillage for a rod-lift (RRL) well; an ESP asset must be flagged before run time
         // instead of failing on every read with FORESITE_MEASUREMENT_MISSING (gap P222).
         Assert(GuidedInputSupport.UnsupportedReason(null, "foresite", foresite, foresite.ResourceKind, Input("PumpFillage"), "RRL") is null,
             "A reading valid for the asset's well type was rejected.");
-        Assert(GuidedInputSupport.UnsupportedReason(null, "foresite", foresite, foresite.ResourceKind, Input("PumpFillage"), "ESP") == GuidedInputSupport.WellTypeUnsupported,
+        Assert(GuidedInputSupport.UnsupportedReason(null, "foresite", foresite, foresite.ResourceKind, Input("PumpFillage"), "ESP") == GuidedInputSupport.AssetClassUnsupported,
             "A reading ForeSite never reports for the asset's well type was not flagged before run time.");
         // An asset with no known well type is never judged by this check.
         Assert(GuidedInputSupport.UnsupportedReason(null, "foresite", foresite, foresite.ResourceKind, Input("PumpFillage"), null) is null,

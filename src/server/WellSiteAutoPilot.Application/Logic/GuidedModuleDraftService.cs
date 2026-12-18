@@ -6,7 +6,7 @@ using WellSiteAutoPilot.ModuleSdk;
 
 namespace WellSiteAutoPilot.Application.Logic;
 
-public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts, TimeProvider clock,
+public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts,
     LogicModulePackageService packages, LogicModuleApprovalService approvals, ILogicModuleCatalogRepository catalog,
     GuidedProviderCatalogue providers)
 {
@@ -73,17 +73,6 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
         return candidate;
     }
 
-    public async Task<DeclarativeThresholdEvidence> PreviewAsync(Guid id, int expectedRevision, decimal? value,
-        string parametersJson, AccessSubject subject, GuidedPressureReading? pressure = null,
-        CancellationToken cancellationToken = default)
-    {
-        var draft = await GetAsync(id, subject, cancellationToken);
-        draft.RequireThresholdLogic();
-        var submission = await draft.PrepareSubmissionAsync(expectedRevision,
-            [CreateSample(draft, value, parametersJson, pressure)], cancellationToken);
-        return submission.Evidence.Single();
-    }
-
     public Task<IReadOnlyList<GuidedModuleReviewItem>> ListPendingSubmissionsAsync(AccessSubject subject, int offset, int limit,
         CancellationToken cancellationToken = default)
     {
@@ -143,65 +132,33 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
         return await drafts.SubmitOwnedAsync(draft, submission, subject, actor, cancellationToken);
     }
 
-    public async Task<GuidedModuleSubmissionReceipt> SubmitAsync(Guid id, int expectedRevision,
-        IReadOnlyList<decimal?>? readings, AccessSubject subject, SecurityActorContext actor,
-        IReadOnlyList<GuidedPressureReading?>? pressureReadings = null, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Runs every scenario the author has, saved or not, against the rules and reports each one passed or failed, the
+    /// way submission checks them. With <paramref name="unsaved"/> the rules are the author's unsaved changes, prepared
+    /// as <see cref="ResolveAsync"/> says; otherwise the saved revision. Nothing is read from a well and nothing is saved.
+    /// </summary>
+    public async Task<IReadOnlyList<Rules.RulesCaseCheck>> CheckRulesCasesAsync(Guid id, int expectedRevision,
+        IReadOnlyList<Rules.RulesCase> cases, AccessSubject subject, GuidedModuleDraftContent? unsaved = null,
+        CancellationToken cancellationToken = default)
     {
-        var draft = await GetAsync(id, subject, cancellationToken);
-        await RequireNotInstalledAsync(draft, cancellationToken);
-        draft.RequireThresholdLogic();
-        // Authored cases are the evidence of record. Posted readings remain for drafts saved before cases existed.
-        var stored = draft.Content.SampleCases is { Count: > 0 } authored ? authored : null;
-        if (stored is not null && (readings is not null || pressureReadings is not null))
-            throw new WellSiteAutoPilotException("GUIDED_DRAFT_SCENARIOS_INVALID", FailureKind.Validation,
-                "This draft has saved sample cases; submit without posting readings.");
-        if (stored is null && ((readings is null) == (pressureReadings is null) ||
-            (readings?.Count ?? pressureReadings?.Count) is < 1 or > 50 || pressureReadings?.Any(sample => sample is null) == true))
-            throw new WellSiteAutoPilotException("GUIDED_DRAFT_SCENARIOS_INVALID", FailureKind.Validation,
-                "Provide between one and fifty sample readings.");
-        var samples = stored is not null
-            ? stored.Select(item => draft.Content.Manifest.EntryPoint == DeclarativeThresholdModule.DifferenceEntryPoint
-                ? CreateSample(draft, null, "{}", new GuidedPressureReading(item.CasingPsi, item.TubingPsi))
-                : CreateSample(draft, item.Value, "{}", null)).ToArray()
-            : readings is not null
-                ? readings.Select(value => CreateSample(draft, value, "{}", null)).ToArray()
-                : pressureReadings!.Select(pressure => CreateSample(draft, null, "{}", pressure)).ToArray();
-        var submission = await draft.PrepareSubmissionAsync(expectedRevision, samples, cancellationToken);
-        if (stored is not null) GuidedSampleCases.RequireExpectations(stored, submission.Evidence);
-        return await drafts.SubmitOwnedAsync(draft, submission, subject, actor, cancellationToken);
-    }
-
-    private DeclarativeThresholdSample CreateSample(GuidedModuleDraft draft, decimal? value, string parametersJson,
-        GuidedPressureReading? pressure)
-    {
-        var difference = draft.Content.Manifest.EntryPoint == DeclarativeThresholdModule.DifferenceEntryPoint;
-        if (difference != (pressure is not null) || difference && value is not null)
-            throw new WellSiteAutoPilotException("GUIDED_DRAFT_SCENARIOS_INVALID", FailureKind.Validation,
-                "Provide sample readings for the draft calculation.");
-        var asset = Guid.NewGuid();
-        var run = Guid.NewGuid();
-        var now = clock.GetUtcNow();
-        var requirements = draft.Content.Manifest.DataRequirements;
-        LogicInputValue? Observation(LogicDataRequirement requirement, decimal? reading) => reading is { } number
-            ? new(requirement.Id, asset, requirement.Quantity, number, requirement.CanonicalUnit!, now, "Good", "guided-preview")
-            : null;
-        return difference
-            ? new(run, run.ToString("D"), asset, now, parametersJson, "{}",
-                Observation(requirements.Single(input => input.Id == "casing-pressure"), pressure!.CasingPsi),
-                Observation(requirements.Single(input => input.Id == "tubing-pressure"), pressure.TubingPsi))
-            : new(run, run.ToString("D"), asset, now, parametersJson, "{}", Observation(requirements.Single(), value));
+        var draft = await ResolveAsync(id, expectedRevision, unsaved, subject, cancellationToken);
+        try
+        {
+            return draft.CheckRulesCases(draft.Revision, cases);
+        }
+        catch (Rules.RuleExpressionException ex)
+        {
+            throw new WellSiteAutoPilotException(ex.Code, FailureKind.Validation, ex.Message);
+        }
     }
 
     private static Task ValidateContentAsync(GuidedModuleDraftContent content, GuidedProviderOption provider,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(content);
-        GuidedSampleCases.Validate(content);
         GuidedSourceHints.Validate(content, provider.ExternalSources);
         Rules.GuidedRulesDraft.Validate(content);
-        return content.Definition is { } definition
-            ? DeclarativeThresholdPackageBuilder.BuildAsync(content.Manifest, definition, cancellationToken)
-            : GuidedContractDraft.ValidateAsync(content.Manifest, cancellationToken);
+        return GuidedContractDraft.ValidateAsync(content.Manifest, cancellationToken);
     }
 
     /// <summary>Checks rules text the author is still typing and says where each problem is. Nothing is saved.</summary>
@@ -212,27 +169,66 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
         return Rules.RulesDiagnostics.Analyze(rulesJson, inputs);
     }
 
-    /// <summary>Runs the draft's rules against values the author types. Nothing is read from a well and nothing is saved.</summary>
+    /// <summary>
+    /// Runs the draft's rules against values the author types. Nothing is read from a well and nothing is saved.
+    /// <paramref name="previousState"/> is what the last completed run left, by state name, as a saved scenario gives it;
+    /// without it the run is the first of its day. The result carries the state this run leaves. With
+    /// <paramref name="unsaved"/> the run uses the author's unsaved changes, prepared as <see cref="ResolveAsync"/> says.
+    /// </summary>
     public async Task<Rules.RulesRunResult> PreviewRulesAsync(Guid id, int expectedRevision,
         IReadOnlyDictionary<string, decimal> values, IReadOnlyDictionary<string, decimal> settings,
         AccessSubject subject, IReadOnlyDictionary<string, string>? textValues = null,
         IReadOnlyDictionary<string, string>? textSettings = null, IReadOnlyCollection<string>? emptyHistory = null,
-                DateTimeOffset? evaluationTimeUtc = null, CancellationToken cancellationToken = default)
+        DateTimeOffset? evaluationTimeUtc = null, IReadOnlyDictionary<string, string>? previousState = null,
+        GuidedModuleDraftContent? unsaved = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(values);
         ArgumentNullException.ThrowIfNull(settings);
+        var draft = await ResolveAsync(id, expectedRevision, unsaved, subject, cancellationToken);
+        return PreviewRules(draft, values, settings, textValues, textSettings, emptyHistory, evaluationTimeUtc, previousState);
+    }
+
+    /// <summary>
+    /// The content a try runs against. Without <paramref name="unsaved"/> it is the saved revision. With it, it is what
+    /// saving those changes on top of <paramref name="expectedRevision"/> would store: the same provider checks,
+    /// canonical form and validation as <see cref="EditAsync"/>, so a try refuses exactly what Save refuses and runs
+    /// exactly what Save would keep. Nothing is stored.
+    /// </summary>
+    public async Task<GuidedModuleDraft> ResolveAsync(Guid id, int expectedRevision, GuidedModuleDraftContent? unsaved,
+        AccessSubject subject, CancellationToken cancellationToken = default)
+    {
         var draft = await GetAsync(id, subject, cancellationToken);
-        draft.RequireRevision(expectedRevision);
+        if (unsaved is null)
+        {
+            draft.RequireRevision(expectedRevision);
+            return draft;
+        }
+
+        await RequireNotInstalledAsync(draft, cancellationToken);
+        return await PrepareEditAsync(draft, expectedRevision, unsaved, cancellationToken);
+    }
+
+    /// <summary>Runs a resolved draft's rules; see <see cref="PreviewRulesAsync"/>.</summary>
+    public static Rules.RulesRunResult PreviewRules(GuidedModuleDraft draft,
+        IReadOnlyDictionary<string, decimal> values, IReadOnlyDictionary<string, decimal> settings,
+        IReadOnlyDictionary<string, string>? textValues = null, IReadOnlyDictionary<string, string>? textSettings = null,
+        IReadOnlyCollection<string>? emptyHistory = null, DateTimeOffset? evaluationTimeUtc = null,
+        IReadOnlyDictionary<string, string>? previousState = null)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        ArgumentNullException.ThrowIfNull(values);
+        ArgumentNullException.ThrowIfNull(settings);
         if (draft.Content.RulesJson is not { } json)
             throw new WellSiteAutoPilotException("GUIDED_RULES_MISSING", FailureKind.Validation,
                 "This draft has no rules to try.");
         try
         {
-            return Rules.RulesEngine.Run(Rules.RulesDefinition.Parse(json),
+            var definition = Rules.RulesDefinition.Parse(json);
+            return Rules.RulesEngine.Run(definition,
                 Rules.GuidedRulesCases.InputValues(draft.Content.Manifest.DataRequirements.Where(input => emptyHistory?.Contains(input.Name) != true)
                     .Select(Rules.RulesInput.From).ToArray(), values, textValues),
                 Rules.GuidedRulesCases.SettingValues(settings, textSettings),
-                Rules.GuidedRulesCases.ScenarioContext with
+                Rules.GuidedRulesCases.ContextOf(definition, previousState) with
                 {
                     EvaluationTimeUtc = evaluationTimeUtc ?? Rules.GuidedRulesCases.ScenarioContext.EvaluationTimeUtc,
                     EmptyHistoryInputs = emptyHistory is { Count: > 0 } ? emptyHistory : null
@@ -261,11 +257,19 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
     {
         var draft = await GetAsync(id, subject, cancellationToken);
         await RequireNotInstalledAsync(draft, cancellationToken);
+        var edited = await PrepareEditAsync(draft, expectedRevision, content, cancellationToken);
+        await drafts.UpdateOwnedAsync(edited, expectedRevision, subject, actor, cancellationToken);
+        return edited;
+    }
+
+    /// <summary>The next revision as saving <paramref name="content"/> would store it, checked but not stored.</summary>
+    private async Task<GuidedModuleDraft> PrepareEditAsync(GuidedModuleDraft draft, int expectedRevision,
+        GuidedModuleDraftContent content, CancellationToken cancellationToken)
+    {
         var provider = await providers.RequireAsync(content, cancellationToken);
         content = provider.Canonicalize(content);
         var edited = draft.Edit(expectedRevision, content);
         await ValidateContentAsync(content, provider, cancellationToken);
-        await drafts.UpdateOwnedAsync(edited, expectedRevision, subject, actor, cancellationToken);
         return edited;
     }
 
@@ -299,5 +303,3 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
                 "This version is approved and cannot be changed. Create a new version to make changes.");
     }
 }
-
-public sealed record GuidedPressureReading(decimal? CasingPsi, decimal? TubingPsi);

@@ -1,9 +1,12 @@
 ﻿namespace WellSiteAutoPilot.Integration.Contracts.Providers;
 
 /// <summary>
-/// What an adapter lets the Server read directly from one imported source object: the resource kind its discovery
-/// reports, the scalar current quantities it can serve, any structured current reads and the quantities its history reader serves. The Server asks here instead
-/// of knowing each adapter.
+/// What an adapter lets the Server read directly from one imported source object of one asset type: the resource kind its
+/// discovery reports, the scalar current quantities it can serve, any structured current reads and the quantities its history
+/// reader serves. The Server asks here instead of knowing each adapter. <paramref name="Classification"/> and
+/// <paramref name="Applicability"/> say which classes of the asset type a reading exists for (ForeSite's well types).
+/// <paramref name="QuantityNames"/> are the reading families the adapter serves by name (CygNet's points, ForeSite's daily fields
+/// and alarm types); <paramref name="DailyQuantities"/> and <paramref name="AlarmQuantities"/> its fixed daily and alarm readings.
 /// </summary>
 public sealed record AdapterReadRule(
     string AdapterKey,
@@ -15,48 +18,95 @@ public sealed record AdapterReadRule(
     IReadOnlySet<string>? WellTestQuantities = null,
     bool ServesSetpoints = false,
     bool ServesAlarmCounts = false,
-    bool ServesNamedPoints = false)
+    AdapterAssetClassification? Classification = null,
+    IReadOnlyList<AdapterReadApplicability>? Applicability = null,
+    IReadOnlyList<AdapterQuantityName>? QuantityNames = null,
+    IReadOnlySet<string>? DailyQuantities = null,
+    IReadOnlySet<string>? AlarmQuantities = null)
 {
+    /// <summary>
+    /// False only when the asset's class is known and the adapter declares that this reading (by capability and quantity) exists
+    /// for other classes only: the module would otherwise fail on every read. An unknown class, a reading with no declared
+    /// applicability and an asset type with no classification are not judged here.
+    /// </summary>
+    public bool AppliesToClass(string? capabilityId, string? quantity, string? assetClass)
+    {
+        if (Classification is null || string.IsNullOrWhiteSpace(assetClass) || quantity is null) return true;
+        var entry = Applicability?.FirstOrDefault(item => item.CapabilityId == capabilityId && item.Quantity == quantity);
+        return entry is null || entry.Classes.Contains(assetClass);
+    }
+
     /// <summary>
     /// True when this adapter reads any point the provider names, as the current value of that point. The name is the provider's
     /// own (for CygNet, a UDC); whether the point exists on an asset, its unit and its freshness are found when it is read.
     /// </summary>
     public bool ServesNamedPoint(string? quantity, string? requiredCapability) =>
-        ServesNamedPoints && requiredCapability is null or AdapterReadRules.EngineeringCurrentCapability && AdapterReadRules.IsPointName(quantity);
+        requiredCapability is null or AdapterReadRules.EngineeringCurrentCapability &&
+        AdapterQuantityNames.Serves(QuantityNames, AdapterReadRules.EngineeringCurrentCapability, quantity);
 
-    /// <summary>True when this adapter serves the count of its active alarms, for the whole well or one alarm type.</summary>
+    /// <summary>True when the adapter reads current values of points by their provider names (see <see cref="ServesNamedPoint"/>).</summary>
+    public bool ServesNamedPoints => QuantityNames?.Any(name => name.CapabilityId == AdapterReadRules.EngineeringCurrentCapability) == true;
+
+    /// <summary>True when this adapter serves this count of active alarms (for ForeSite, the whole well or one alarm type).</summary>
     public bool ServesAlarmCount(string? quantity, string? requiredCapability) =>
-        ServesAlarmCounts && requiredCapability == AdapterReadRules.EngineeringAlarmCapability &&
-        ForeSiteAlarmContract.TryParseCount(quantity, out _);
-    /// <summary>True when this adapter's history reader serves this quantity as a window a module may reduce to one number.</summary>
-    /// The rule an adapter's own descriptor implies: what it declares it reads, and no more. Null when it declares no
-    /// current reads on exactly one resource kind, so such an adapter can never be authored against.
+        requiredCapability == AdapterReadRules.EngineeringAlarmCapability && quantity is not null &&
+        (AlarmQuantities?.Contains(quantity) == true || AdapterQuantityNames.Serves(QuantityNames, requiredCapability, quantity));
+    /// <summary>
+    /// The rule an adapter's own descriptor implies for one of its asset types: what it declares it reads from objects of that
+    /// resource kind, and no more. Null when the resource kind is not one of its asset types or nothing can be read from it.
     /// </summary>
-    public static AdapterReadRule? FromDescriptor(AdapterDescriptor? descriptor)
+    public static AdapterReadRule? FromDescriptor(AdapterDescriptor? descriptor, string? resourceKind)
     {
-        var reads = descriptor?.ReadOperations().Where(operation => operation.ResourceKind is not null && operation.Quantity is not null).ToArray() ?? [];
-        var kinds = reads.Where(operation => operation.Capability == ProviderCapabilityKind.CurrentData)
-            .Select(operation => operation.ResourceKind!).Distinct(StringComparer.Ordinal).ToArray();
-        if (kinds.Length != 1) return null;
-        reads = [.. reads.Where(operation => operation.ResourceKind == kinds[0])];
+        if (descriptor is null || resourceKind is null) return null;
+        var type = descriptor.AuthoringAssetTypes().FirstOrDefault(item => item.ResourceKind == resourceKind);
+        var reads = descriptor.ReadOperations().Where(operation => operation.ResourceKind == resourceKind && operation.Quantity is not null).ToArray();
+        if (type is null || reads.Length == 0) return null;
+        // A family's quantity is only its example, so the fixed lists hold named readings and the families are kept apart.
         HashSet<string> Quantities(string capability) => reads
-            .Where(operation => operation.CapabilityId == capability).Select(operation => operation.Quantity!).ToHashSet(StringComparer.Ordinal);
-        return new(descriptor!.Key, kinds[0], Quantities(AdapterReadRules.EngineeringCurrentCapability),
+            .Where(operation => operation.CapabilityId == capability && operation.QuantityPattern is null)
+            .Select(operation => operation.Quantity!).ToHashSet(StringComparer.Ordinal);
+        var applicability = type.Classification is null ? null : reads.Where(operation => operation.AppliesTo is not null)
+            .GroupBy(operation => (operation.CapabilityId, Quantity: operation.Quantity!))
+            .Select(group => new AdapterReadApplicability(group.Key.CapabilityId, group.Key.Quantity,
+                group.First().AppliesTo!.ToHashSet(StringComparer.Ordinal)))
+            .ToArray();
+        return new(descriptor.Key, resourceKind, Quantities(AdapterReadRules.EngineeringCurrentCapability),
             [.. reads.Where(operation => operation.CapabilityId == AdapterReadRules.StructuredCurrentCapability && operation.StructuredSchemaId is not null)
                 .Select(operation => new StructuredCurrentRead(operation.Quantity!, operation.CapabilityId, operation.StructuredSchemaId!))],
             ServesDailyQuantities: reads.Any(operation => operation.CapabilityId == AdapterReadRules.EngineeringDailyCapability),
             HistoryQuantities: Quantities(AdapterReadRules.EngineeringHistoryCapability),
             WellTestQuantities: Quantities(AdapterReadRules.EngineeringWellTestCapability),
             ServesSetpoints: reads.Any(operation => operation.CapabilityId == AdapterReadRules.EngineeringSetpointCapability),
-            ServesAlarmCounts: reads.Any(operation => operation.CapabilityId == AdapterReadRules.EngineeringAlarmCapability));
+            ServesAlarmCounts: reads.Any(operation => operation.CapabilityId == AdapterReadRules.EngineeringAlarmCapability),
+            Classification: type.Classification,
+            Applicability: applicability,
+            QuantityNames: [.. reads.Where(operation => operation.QuantityPattern is not null)
+                .Select(operation => new AdapterQuantityName(operation.CapabilityId, operation.QuantityPattern!)).Distinct()],
+            DailyQuantities: Quantities(AdapterReadRules.EngineeringDailyCapability),
+            AlarmQuantities: Quantities(AdapterReadRules.EngineeringAlarmCapability));
     }
+
+    /// <summary>
+    /// Every asset type of the adapter that something can be read from, with its rule, in the descriptor's order. Authoring offers
+    /// an adapter only when at least one of them has a current read (<see cref="HasCurrentReads"/>).
+    /// </summary>
+    public static IReadOnlyList<AdapterAssetReads> ForAssetTypes(AdapterDescriptor? descriptor) => descriptor is null ? [] :
+        [.. descriptor.AuthoringAssetTypes()
+            .Select(type => FromDescriptor(descriptor, type.ResourceKind) is { } rule ? new AdapterAssetReads(type, rule) : null)
+            .OfType<AdapterAssetReads>()];
+
+    /// <summary>True when the adapter declares a current read of a named quantity on at least one resource kind.</summary>
+    public static bool HasCurrentReads(AdapterDescriptor? descriptor) => descriptor?.ReadOperations()
+        .Any(operation => operation.Capability == ProviderCapabilityKind.CurrentData && operation.ResourceKind is not null && operation.Quantity is not null) == true;
 
     /// <summary>True when this adapter's history reader serves this quantity as a window a module may reduce to one number.</summary>
     public bool AllowsHistoryRead(string? quantity) =>
-        quantity is not null && (HistoryQuantities?.Contains(quantity) == true || ServesNamedPoints && AdapterReadRules.IsPointName(quantity));
+        quantity is not null && (HistoryQuantities?.Contains(quantity) == true ||
+            AdapterQuantityNames.Serves(QuantityNames, AdapterReadRules.EngineeringHistoryCapability, quantity));
 
     /// <summary>True when the adapter serves neither history nor daily quantities, so a module can only read its current values.</summary>
-    public bool CurrentValuesOnly => HistoryQuantities is not { Count: > 0 } && !ServesDailyQuantities && !ServesNamedPoints;
+    public bool CurrentValuesOnly => HistoryQuantities is not { Count: > 0 } && !ServesDailyQuantities &&
+        QuantityNames?.Any(name => name.CapabilityId == AdapterReadRules.EngineeringHistoryCapability) != true;
 
     /// <summary>
     /// A V2 contract declares a scalar current reading as the registry's own <c>engineering.current</c> capability with a
@@ -71,12 +121,12 @@ public sealed record AdapterReadRule(
             ServesSetpoint(quantity, requiredCapability) || ServesAlarmCount(quantity, requiredCapability));
 
     /// <summary>
-    /// True when this adapter serves the provider's own daily field (any identifier-shaped name from its daily record)
-    /// as "the latest completed production day". The field list is the provider's, discovered per well, not registered here.
+    /// True when this adapter serves this field of the provider's daily record as "the latest completed production day": one of its
+    /// fixed daily readings, or a name its daily family matches (ForeSite serves any field its daily record has, found per well).
     /// </summary>
     public bool ServesDaily(string? quantity, string? requiredCapability) =>
-        ServesDailyQuantities && requiredCapability == AdapterReadRules.EngineeringDailyCapability &&
-        ForeSiteDailyAverageContract.IsObservableQuantityName(quantity);
+        requiredCapability == AdapterReadRules.EngineeringDailyCapability && quantity is not null &&
+        (DailyQuantities?.Contains(quantity) == true || AdapterQuantityNames.Serves(QuantityNames, requiredCapability, quantity));
 
     /// <summary>True when this adapter serves this numeric field of the provider's latest reported well test.</summary>
     public bool ServesWellTest(string? quantity, string? requiredCapability) =>
@@ -112,7 +162,15 @@ public sealed record AdapterReadRule(
 /// <summary>A structured (non-scalar) current read an adapter serves: the quantity, the capability it needs and its schema.</summary>
 public sealed record StructuredCurrentRead(string Quantity, string RequiredCapability, string SchemaId);
 
-/// <summary>The adapters that can serve direct current reads for saved connections.</summary>
+/// <summary>The classes of an asset type for which a reading, named by its capability and quantity, exists.</summary>
+public sealed record AdapterReadApplicability(string CapabilityId, string Quantity, IReadOnlySet<string> Classes);
+
+/// <summary>
+/// The reading vocabulary every adapter shares: the registry capabilities, the shipped adapters' keys and resource kinds, and the
+/// quantity names they publish. Which reads an adapter serves is not listed here: each adapter's own descriptor implies its rules
+/// (<see cref="AdapterReadRule.ForAssetTypes"/>), and the Server reads them from the Gateway (<see cref="AdapterReadRuleSet"/>), so
+/// an installed adapter is read from without a change to the Server or the worker.
+/// </summary>
 public static class AdapterReadRules
 {
     public const string StructuredCurrentCapability = "structured.current";
@@ -154,6 +212,9 @@ public static class AdapterReadRules
         capability is EngineeringDailyCapability or EngineeringWellTestCapability or EngineeringWellTestValidCapability or
             EngineeringSetpointCapability or EngineeringAlarmCapability;
 
+    /// <summary><see cref="IsPointName"/> as a whole-name pattern, for an adapter that reads any point by its provider name.</summary>
+    public const string PointNamePattern = "[A-Za-z][A-Za-z0-9_]{0,31}";
+
     /// <summary>True for a name a provider can give a point: letters, digits and underscores, starting with a letter (a CygNet UDC such as RRLPFILAVG).</summary>
     public static bool IsPointName(string? name) =>
         name is { Length: > 0 and <= 32 } && char.IsAsciiLetter(name[0]) &&
@@ -181,20 +242,4 @@ public static class AdapterReadRules
         "CasingPressure", "TubingPressure", "TubingHeadTemperature", "FlowLinePressure", "PumpFillage", "AveragePumpFillage",
         "CurrentSPM", "MotorAmps", "MotorVolts", "RodLoad", "DailyMaximumLoad", "DailyMinimumLoad"
     };
-
-    private static readonly AdapterReadRule[] Rules =
-    [
-        new(ForeSiteKey, "foresite.well", ForeSiteSurveillanceCatalogue.Quantities,
-            [new StructuredCurrentRead(ForeSiteSurfaceCard.Quantity, StructuredCurrentCapability, ForeSiteSurfaceCard.SchemaId)],
-            ServesDailyQuantities: true, HistoryQuantities: ForeSiteSurveillanceCatalogue.Quantities,
-            WellTestQuantities: new HashSet<string>(ForeSiteLatestWellTestContract.QuantityFields, StringComparer.Ordinal),
-            ServesSetpoints: true,
-            ServesAlarmCounts: true),
-        new(CygNetKey, CygNetResourceKind, CygNetQuantities, HistoryQuantities: CygNetQuantities, ServesNamedPoints: true,
-            ServesSetpoints: true),
-        new(SimulatorKey, SimulatorResourceKind, SimulatorQuantities)
-    ];
-
-    public static AdapterReadRule? Find(string? adapterKey) =>
-        Rules.FirstOrDefault(rule => string.Equals(rule.AdapterKey, adapterKey, StringComparison.OrdinalIgnoreCase));
 }

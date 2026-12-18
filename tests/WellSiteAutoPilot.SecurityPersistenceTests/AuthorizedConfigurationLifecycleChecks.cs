@@ -10,6 +10,7 @@ using WellSiteAutoPilot.Persistence;
 using WellSiteAutoPilot.Persistence.Assets;
 using WellSiteAutoPilot.Persistence.ConfiguredLogic;
 using WellSiteAutoPilot.Persistence.Logic;
+using WellSiteAutoPilot.Tests.Shared;
 
 internal static class AuthorizedConfigurationLifecycleChecks
 {
@@ -18,7 +19,7 @@ internal static class AuthorizedConfigurationLifecycleChecks
         Guid typeId, string moduleId)
     {
         await using var setup = new WellSiteAutoPilotDbContext(options);
-        var definition = await new ConfiguredLogicRepository(setup).GetAuthorizedAsync(subject, id) ?? throw new InvalidOperationException();
+        var definition = await new ConfiguredLogicRepository(setup, readRules: FixedReadRuleSource.Shipped).GetAuthorizedAsync(subject, id) ?? throw new InvalidOperationException();
         var first = definition.Revisions.Single(item => item.RevisionNumber == 1);
         var second = definition.Revisions.Single(item => item.RevisionNumber == 2);
         var baseline = await AuditCountAsync();
@@ -46,7 +47,7 @@ internal static class AuthorizedConfigurationLifecycleChecks
         try
         {
             await ExpectAsync(() => WriteAsync(repository => repository.SetRevisionValidatedAuthorizedAsync(second, subject, actor)), FailureKind.Authorization);
-            if (await new ConfiguredLogicRepository(setup).GetAuthorizedAsync(subject, id) is not null)
+            if (await new ConfiguredLogicRepository(setup, readRules: FixedReadRuleSource.Shipped).GetAuthorizedAsync(subject, id) is not null)
                 throw new InvalidOperationException("Lifecycle input scope escaped the authorized reader.");
         }
         finally
@@ -85,7 +86,7 @@ internal static class AuthorizedConfigurationLifecycleChecks
         var pausedOptions = new DbContextOptionsBuilder<WellSiteAutoPilotDbContext>(options).AddInterceptors(pause).Options;
         await using (var writer = new WellSiteAutoPilotDbContext(pausedOptions))
         {
-            var write = new ConfiguredLogicRepository(writer).ActivateRevisionAuthorizedAsync(validatedSecond, first.Id, subject, actor);
+            var write = new ConfiguredLogicRepository(writer, readRules: FixedReadRuleSource.Shipped).ActivateRevisionAuthorizedAsync(validatedSecond, first.Id, subject, actor);
             try
             {
                 await pause.Reached.Task.WaitAsync(TimeSpan.FromSeconds(15));
@@ -146,17 +147,17 @@ internal static class AuthorizedConfigurationLifecycleChecks
         async Task<ConfiguredLogicDefinition> ReadAsync()
         {
             await using var db = new WellSiteAutoPilotDbContext(options);
-            return await new ConfiguredLogicRepository(db).GetAuthorizedAsync(subject, id) ?? throw new InvalidOperationException();
+            return await new ConfiguredLogicRepository(db, readRules: FixedReadRuleSource.Shipped).GetAuthorizedAsync(subject, id) ?? throw new InvalidOperationException();
         }
         async Task WriteAsync(Func<ConfiguredLogicRepository, Task> write)
         {
             await using var db = new WellSiteAutoPilotDbContext(options);
-            await write(new ConfiguredLogicRepository(db));
+            await write(new ConfiguredLogicRepository(db, readRules: FixedReadRuleSource.Shipped));
         }
         async Task ServiceAsync(Func<ConfiguredLogicService, Task> operation)
         {
             await using var db = new WellSiteAutoPilotDbContext(options);
-            await operation(new ConfiguredLogicService(new ConfiguredLogicRepository(db), new AssetRepository(db), new LogicModuleCatalogRepository(db), TimeProvider.System));
+            await operation(new ConfiguredLogicService(new ConfiguredLogicRepository(db, readRules: FixedReadRuleSource.Shipped), new AssetRepository(db), new LogicModuleCatalogRepository(db), TimeProvider.System));
         }
         async Task ExpectSaveRollbackAsync(ConfiguredLogicRevision revision, bool activate, Guid? expectedActive)
         {
@@ -164,7 +165,7 @@ internal static class AuthorizedConfigurationLifecycleChecks
             await using var db = new WellSiteAutoPilotDbContext(failureOptions);
             try
             {
-                var repository = new ConfiguredLogicRepository(db);
+                var repository = new ConfiguredLogicRepository(db, readRules: FixedReadRuleSource.Shipped);
                 if (activate) await repository.ActivateRevisionAuthorizedAsync(revision, expectedActive, subject, actor);
                 else await repository.SetRevisionValidatedAuthorizedAsync(revision, subject, actor);
                 throw new InvalidOperationException("Lifecycle save failure was not observed.");

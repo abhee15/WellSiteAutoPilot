@@ -1,0 +1,140 @@
+# ADR-013: Module authoring describes providers through adapters, allows several decisions, and adds a Flow tab
+
+## Status
+
+Proposed. Needs owner approval before the first implementation branch. Each branch lands with its own tests and may refine the
+details below; a change to a decision here needs a new ADR.
+
+## Context
+
+Module authoring happens in two places: in the app (Workflow and Editor modes over one guided draft) and offline (the starter
+kit in `modules/authoring`, Python and .NET). Four facts shape the next round of work.
+
+1. **A draft is written for one adapter.** `GuidedProviderCatalogue` lists the adapters whose descriptors declare current reads,
+   and a draft keeps its `RequiredAdapterKey` for life. The offline kit predates this and has no notion of the adapter.
+2. **Providers differ, and a new one may share nothing with the ones we have.** ForeSite and CygNet already differ in what they
+   call an asset (well, facility), which readings exist, how readings are named and which readings apply to which asset type. Much of
+   the read path is already descriptor-driven (`AdapterReadRule.FromDescriptor`), but some authoring and runtime code still assumes
+   a known provider:
+   - `GuidedAuthoringGuidance` offers ForeSite's surveillance catalogue and ForeSite well types to every draft.
+   - `GuidedInputSupport` and `GuidedLivePreviewService` reason about ForeSite well-type abbreviations and ForeSite's live
+     applicability read.
+   - `AdapterReadRules` keeps a static table for `foresite`, `cygnet` and `simulator` that persistence, the server's connection
+     mapping and the .NET worker look up by key (`AdapterReadRules.Find`).
+   - `AdapterReadRule.ServesAlarmCount` parses ForeSite's alarm-count names.
+   - `FromDescriptor` returns no rule when an adapter declares current reads on more than one resource kind, so a provider with
+     several asset types cannot be authored against.
+3. **A rules module makes one decision per run.** `wsa.declarative.rules.v1` is first-match-wins with one winning rule, which can
+   recommend a setpoint, run an action group, raise an alarm and set state. Code modules already return lists through
+   `LogicModuleExecutionResult`, so the single-decision limit belongs to the rules format, not the SDK. Real modules need more than
+   one independent decision (for example pump speed and gas interference) from the same inputs.
+4. **The page is hard to read as a whole.** Authors want to see how inputs, settings, checks, calculations and rules connect while
+   they build. `docs/design/module-authoring-data-flow-ux.md` already asks for a dependency view derived from the draft, not a
+   stored or freeform graph.
+
+Drafts are private to their author until submitted (`GuidedModuleDraftRepository` filters on the owner and the
+`GuidedDraftManage` grant; reviewers see only submissions). Nothing here changes that.
+
+## Decision
+
+### Providers are described by their adapters
+
+- An adapter's descriptor is the only source of provider facts used by authoring, the offline kit and execution: the asset types it
+  serves (each with its own noun), the readings it offers for each asset type, units, the capabilities behind each reading, and
+  which readings apply to which asset type. ForeSite's surveillance catalogue and well-type applicability move behind the ForeSite
+  adapter's descriptor; CygNet and the simulator describe themselves the same way.
+- An adapter may serve more than one asset type. A draft still names one adapter, and each module input names the asset type
+  (role) it reads from.
+- Shared code does not branch on an adapter key. The static rule table in `AdapterReadRules` and provider-specific parsing in shared
+  contracts are retired in favour of what the descriptor declares. Each removal keeps today's behaviour for ForeSite, CygNet and the
+  simulator under test.
+- CI carries a made-up test adapter with its own asset types, reading names and applicability. Authoring, preview, package build,
+  offline download and worker execution must all work against it with no product code that names it.
+
+### Rules format v2 allows several decisions
+
+- A new entry point, `wsa.declarative.rules.v2`, holds 1 to 8 named decisions. Each decision has its own ordered rules and its own
+  catch-all; inputs, settings, checks, calculations and state are shared by the module.
+- A setpoint, a state key or an alarm is owned by one decision only, so decisions cannot contradict each other; the alarm intents of
+  all decisions are reported together. Each decision's outcome is reported separately in previews, tests, review and run details.
+  As built (PR 924), alarms joined setpoints and state keys as owned items, since two decisions setting and clearing one alarm in
+  the same run is the same contradiction.
+- The item limit applies per decision. The whole definition may grow to 64 KB, subject to a worker timing check before the limit
+  is raised.
+- v1 packages stay valid and byte-identical. The editor upgrades a v1 draft to v2 only when the author adds a decision: the first
+  one takes the module's rules, and each scenario's outcome, reason code and group status become what it expects of that decision,
+  so the module still does what it did. Removing the only decision turns the draft back into v1 the same way.
+- A v2 scenario expects the run to end with every decision made (`DECISIONS_EVALUATED`) or with an audit's code, and checks each
+  decision's outcome, reason code and group status on its own.
+- A calculation may be a yes or no (`"kind": "bool"`, a condition such as `PumpedOff = Fillage < Low`) as well as a number. Rules,
+  checks, run state and reasons read it by name; it has no unit and is no limit or current value. Runs report conditions apart from
+  numbers (`conditions` beside `calculations`), scenarios check them in `expectedConditions`, and the hosted run's engineering
+  results still carry numbers with units only. A definition with a yes or no calculation needs module SDK 1.3 under either entry
+  point; the worker refuses a package that declares an older SDK, and engines older than 1.3 refuse the unknown `kind` field.
+- A check (audit) may be one yes or no formula (`"check": "MinSpeed < MaxSpeed"`) instead of inputs that must equal a value, so
+  it can test a range, a relationship between inputs or a guarded optional input. Checks run before the calculations, so a formula
+  reads inputs, settings and previous run state, never a calculation. An optional input read without `hasValue` and missing in the
+  run fails the check as `AUDIT_ELEMENT_MISSING`, like a listed input. A formula check needs module SDK 1.3; a module whose checks
+  all list inputs is unchanged.
+- Every step (setting, check, calculation, rule, run state, decision) may carry a `note` of up to 280 characters on why it is
+  there, and `inputNotes` holds one for each input by name, since the manifest's inputs are a contract shared with code modules.
+  Notes are for authors and reviewers: the engine never reads them, validation only bounds them and refuses a note for a name
+  that is not an input, and the package leaves them out, so notes need no newer SDK and an older worker runs the module unchanged.
+- Units are labels the provider and the author give (an input's canonical unit, a setting's, a calculation's or a setpoint's),
+  and a run never converts them. So a formula that adds % to spm, or works out in % where the author declared Hz, is a warning
+  (`RULES_UNIT_MISMATCH`, `RULES_UNIT_DECLARED`) shown under the formula as it is typed and in the Editor tab's problems, never a
+  validation issue: it saves and runs. `+`, `-`, comparisons, `if`'s two values and `min`, `max`, `avg` and `clamp` must agree;
+  `*` and `/` can change the unit (dividing seconds by 3600 gives hours), so their result is not tracked and nothing built on it
+  warns. The web check and the server's `RulesUnits` run the same cases (`tests/fixtures/rules-unit-warnings.json`).
+- The C# rules model remains the single source of truth; the JSON schema, the language catalogue and the web's generated model are
+  produced from it, as for v1 (`modules/authoring/schemas`).
+
+### One module project format for download, import and the CLI
+
+- A downloaded draft is a project folder with a manifest that records the adapter key and the version of the adapter description
+  it was written against, the rules definition (or code), test cases, and a generated adapter stub for offline runs.
+- Offline adapter stubs are generated from the adapter's descriptor, never written by hand per provider. Offline running stays
+  available; testing against a real asset stays in the app.
+- Import always creates a new draft owned by the importer. It never overwrites an existing draft. An import whose adapter is not
+  installed, or whose description version is newer than the installed one, is refused with a precise reason.
+- Download and import live in their own service and endpoint file so they do not collide with the draft service.
+- Rules modules can be generated to .NET (first) and Python code so an author can move from rules to code without retyping.
+
+### The Flow tab is a view, not a second model
+
+- The tabs are Workflow, Flow and Editor, in that order. Flow sits between the guided view and the text view. It draws the draft's references (inputs to checks, calculations, decisions and
+  outputs) from the saved definition. No graph is stored, and no edge exists that is not a reference in the draft.
+- Shared components come first. Before any Flow work, the step editors (input, setting, check, calculation, rule, decision), the
+  outline and the test panel are extracted from today's Workflow mode as shared components with their own tests, and Workflow is
+  moved onto them with no visible change. Flow is then assembled from those components step by step.
+- Selecting a node opens the same step editor below the chart.
+- Test cases and the live well test (an imported asset of the draft's adapter) sit in one shared test panel. On wide screens it is a
+  panel to the right of the work area; on narrower screens it moves below. The switch is a container query on the page's work area,
+  matching how the authoring styles already lay out, not a fixed device width.
+- Building in Flow needs a tablet or larger screen. Phones can review and test. Every drag has a button alternative (Move up,
+  Move down) to meet WCAG 2.5.7.
+- A drawing library is chosen by a spike against our own SVG. Candidates must be free and permissively licensed (React Flow and
+  dagre are MIT; elkjs is EPL-2.0 and heavy, so it is not preferred).
+
+### Rollout order and file ownership
+
+- Order: this design; shared step editors, outline and test panel first (page lane) alongside the project format and generated adapter stubs
+  (offline lane); Workflow gaps and download/import; rules v2 starting with decisions; provider self-description; then the Flow
+  tab and code generators. `docs/design/module-authoring-flow-and-offline-plan.md` lists the branches.
+- One branch per feature. When two lanes need the same file, one branch owns the change and the other waits; `Program.cs` gets
+  one registration line per branch and localization gets new keys only.
+
+## Consequences
+
+- Adding a provider means writing its adapter and descriptor; authoring, the offline kit and the worker need no change. The test
+  adapter in CI proves this on every build.
+- Retiring the static rule table touches persistence, connection mapping and the worker. Those branches must show that ForeSite,
+  CygNet and simulator behaviour is unchanged.
+- Existing v1 modules, packages and approvals are untouched. v2 adds work in the materializer, previews and review screens to show
+  more than one decision per run.
+- The Flow tab adds no dependency: the spike chose our own SVG layout over React Flow with dagre, because Flow's columns and
+  rows carry meaning (the order a run meets steps and the order rules are tried) that a general graph layout would reorder,
+  and keyboard use is one tab stop with arrow keys rather than a tab stop per node.
+- CI gains guards: round-trip equality for download and import, parity between generated .NET and Python code and the rules
+  engine on shared fixtures, and drift checks between the C# rules model, the schema and the web model.
+- Offline authors cannot test against a real asset. That is intentional; they import the project and test in the app.

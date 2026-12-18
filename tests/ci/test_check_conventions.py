@@ -108,6 +108,9 @@ app.Run();"""
         self.assertIn("must require ServiceCaller.ServerPolicy", errors[0])
         unprotected_last = good.replace(".RequireAuthorization(ServiceCaller.DataReadPolicy)", "")
         self.assertIn("/data/current", conventions.validate_gateway_routes(unprotected_last)[0])
+        hosted = good.replace("app.Run();", "return app;\n}\nprivate static bool Helper() => true;")
+        self.assertEqual(conventions.validate_gateway_routes(hosted), [])
+        self.assertIn("no Gateway routes found", conventions.validate_gateway_routes("app.Run();")[0])
 
     def test_the_command_client_never_retries(self):
         plain = """builder.Services.AddHttpClient(SimulatorCommandProvider.ClientName, client =>

@@ -20,7 +20,8 @@ public sealed record RulesParameter(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Kind = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Values = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DefaultValue = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Optional = false)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Optional = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Note = null)
 {
     public const string NumberKind = "number";
     public const string BoolKind = "bool";
@@ -29,8 +30,22 @@ public sealed record RulesParameter(
     [JsonIgnore] public string EffectiveKind => Kind ?? NumberKind;
 }
 
-/// <summary>A value worked out from inputs, settings and earlier calculations.</summary>
-public sealed record RulesCalculation(string Id, string Expression, string? Unit);
+/// <summary>
+/// A value worked out from inputs, settings and earlier calculations. Kind is number (the default) or bool: a yes or no
+/// calculation names a condition once, such as "the pump is pumped off", so several rules, invariants and state updates can
+/// read it by name. A yes or no calculation has no unit.
+/// </summary>
+public sealed record RulesCalculation(string Id, string Expression, string? Unit,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Kind = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Note = null)
+{
+    public const string NumberKind = "number";
+    public const string BoolKind = "bool";
+
+    [JsonIgnore] public string EffectiveKind => Kind ?? NumberKind;
+
+    [JsonIgnore] public bool IsCondition => EffectiveKind == BoolKind;
+}
 
 /// <summary>
 /// A proposal to change a setpoint. A named Command makes it a control request the module declares and the gate can apply; without one it is advice only. The value is worked out by an expression and then held inside the limits:
@@ -68,7 +83,9 @@ public sealed record RulesRule(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RulesAlarm? Alarm = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? Set = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? OncePer = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RulesActionGroup? Group = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RulesActionGroup? Group = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Decision = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Note = null)
 {
     /// <summary>The setpoint changes the rule proposes: the one Recommend, or every member of the Group.</summary>
     [JsonIgnore] public IReadOnlyList<RulesRecommendation> Recommendations => Group?.Members ?? (Recommend is null ? [] : [Recommend]);
@@ -99,6 +116,16 @@ public sealed record RulesActionGroup(
 }
 
 /// <summary>
+/// One decision of a module that makes several (entry point <see cref="RulesDefinition.DecisionsEntryPoint"/>): a name its
+/// rules point to and an optional title for people. Each decision has its own ordered rules, first match wins among them,
+/// and its own outcome; inputs, settings, audits, calculations and state are shared by all of them.
+/// </summary>
+public sealed record RulesDecision(
+    string Id,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Title = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Note = null);
+
+/// <summary>
 /// An alarm a rule or audit asks to raise or clear. It is only an intent shown with the run; nothing is written to the alarm system.
 /// </summary>
 public sealed record RulesAlarm(string Id, string Action)
@@ -108,7 +135,8 @@ public sealed record RulesAlarm(string Id, string Action)
 }
 
 /// <summary>A value the module keeps between runs of the same logic on the same asset. Kind is number, bool or text.</summary>
-public sealed record RulesStateItem(string Name, string Kind)
+public sealed record RulesStateItem(string Name, string Kind,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Note = null)
 {
     public const string NumberKind = "number";
     public const string BoolKind = "bool";
@@ -123,17 +151,26 @@ public sealed record RulesAuditFailure(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RulesAlarm? Alarm = null);
 
 /// <summary>
-/// A check that runs before the rules: every listed input must equal Expected (a number, or one of the values of an enum
-/// input). Mode is "all", the only one today. An input with no value fails the audit with its own code.
+/// A check that runs before the rules, written in one of two ways. Elements and Expected: every listed input must equal
+/// Expected (a number, or one of the values of an enum input); Mode is "all", the only one today. Check: one yes or no
+/// formula over the inputs, settings and previous run state that must be true, such as "Fill >= 0 and Fill <= 100",
+/// "Casing > Tubing" or "hasValue(Pressure)". Checks run before the calculations, so a formula reads no calculation.
+/// An input with no value fails the check with its own code: a listed input, or one the formula reads without testing
+/// hasValue first. The JSON keeps the order id, elements, expected, onFail, mode, check.
 /// </summary>
 public sealed record RulesAudit(
-    string Id,
-    IReadOnlyList<string> Elements,
-    string Expected,
+    [property: JsonPropertyOrder(-2)] string Id,
     RulesAuditFailure OnFail,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Mode = null)
+    [property: JsonPropertyOrder(-1), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Elements = null,
+    [property: JsonPropertyOrder(-1), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Expected = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Mode = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Check = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Note = null)
 {
     public const string AllMode = "all";
+
+    /// <summary>True when the check is a yes or no formula rather than a list of inputs that must equal a value.</summary>
+    [JsonIgnore] public bool IsFormula => Check is not null;
 }
 
 /// <summary>
@@ -141,7 +178,12 @@ public sealed record RulesAudit(
 /// come from the module's declared data requirements. Constraints are true or false expressions over the settings
 /// that every set of settings must satisfy. Audits run before the rules: AuditMode "first" (the default) stops at the
 /// first failed audit and "all" checks every audit and reports each failure. State names the values kept between runs,
-/// and ClearAlarms the alarms every run asks to clear.
+/// and ClearAlarms the alarms every run asks to clear. Decisions, when listed, split the rules into up to eight decisions
+/// that each reach their own outcome in the same run; every rule then names its decision. Without them the module makes
+/// one decision, exactly as before.
+/// Every setting, calculation, rule, audit, state item and decision may carry a Note, and InputNotes holds one per input
+/// by name: plain text that says why the step is there, for the people who write and review the module. A run never reads
+/// a note, and the package a module runs from leaves them out (<see cref="WithoutNotes"/>).
 /// </summary>
 public sealed partial record RulesDefinition(
     IReadOnlyList<RulesParameter> Parameters,
@@ -151,15 +193,58 @@ public sealed partial record RulesDefinition(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<RulesAudit>? Audits = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AuditMode = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<RulesStateItem>? State = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? ClearAlarms = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? ClearAlarms = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<RulesDecision>? Decisions = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? InputNotes = null)
 {
     public const string FirstFailMode = "first";
     public const string ReportAllMode = "all";
     public const string DayGuard = "day";
     public const string EntryPoint = "wsa.declarative.rules.v1";
+    /// <summary>The entry point of a module that lists decisions; one without them keeps <see cref="EntryPoint"/>.</summary>
+    public const string DecisionsEntryPoint = "wsa.declarative.rules.v2";
     public const string NoMatchOutcome = "NO_RULE_MATCHED";
+    /// <summary>The outcome of a run that reached its decisions; each decision reports its own outcome beside it.</summary>
+    public const string DecisionsOutcome = "DECISIONS_EVALUATED";
     public const int MaximumDefinitionBytes = 32768;
+    /// <summary>A definition with decisions may be larger: each decision brings its own rules.</summary>
+    public const int MaximumDecisionsDefinitionBytes = 65536;
     public const int MaximumItems = 32;
+    public const int MaximumDecisions = 8;
+    /// <summary>All the rules of a definition with decisions: up to <see cref="MaximumItems"/> in each decision.</summary>
+    public const int MaximumDecisionRules = MaximumItems * MaximumDecisions;
+
+    /// <summary>True when the module makes several decisions, so it runs and is packaged as <see cref="DecisionsEntryPoint"/>.</summary>
+    [JsonIgnore] public bool HasDecisions => Decisions is not null;
+
+    /// <summary>The entry point this definition runs under.</summary>
+    [JsonIgnore] public string ModuleEntryPoint => HasDecisions ? DecisionsEntryPoint : EntryPoint;
+
+    /// <summary>
+    /// The oldest module SDK whose engine reads everything this definition uses: decisions, yes or no calculations and
+    /// checks written as formulas came with SDK 1.3, so an older worker refuses the package instead of misreading it.
+    /// </summary>
+    [JsonIgnore] public string MinimumSdkVersion =>
+        HasDecisions || Calculations.Any(item => item.IsCondition) || (Audits ?? []).Any(item => item.IsFormula) ? "1.3.0" : "1.1.0";
+
+    /// <summary>
+    /// The definition as a run reads it: the same logic with every note left out. Notes are for the people who write and
+    /// review the module, so the package a module runs from carries none, and a note never makes a module need a newer worker.
+    /// </summary>
+    public RulesDefinition WithoutNotes() => this with
+    {
+        Parameters = Parameters.Select(item => item with { Note = null }).ToArray(),
+        Calculations = Calculations.Select(item => item with { Note = null }).ToArray(),
+        Rules = Rules.Select(item => item with { Note = null }).ToArray(),
+        Audits = Audits?.Select(item => item with { Note = null }).ToArray(),
+        State = State?.Select(item => item with { Note = null }).ToArray(),
+        Decisions = Decisions?.Select(item => item with { Note = null }).ToArray(),
+        InputNotes = null
+    };
+
+    /// <summary>The rules of one decision, in their order.</summary>
+    public IEnumerable<RulesRule> RulesOf(string decision) =>
+        Rules.Where(rule => string.Equals(rule.Decision, decision, StringComparison.Ordinal));
 
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
     {
@@ -170,21 +255,31 @@ public sealed partial record RulesDefinition(
         WriteIndented = false
     };
 
+    /// <summary>How a definition is read and written; the published schema is exported from these.</summary>
+    internal static JsonSerializerOptions SerializerOptions => Options;
+
     public static RulesDefinition Empty { get; } = new([], [], []);
 
     public static RulesDefinition Parse(string json)
     {
-        if (string.IsNullOrWhiteSpace(json) || Encoding.UTF8.GetByteCount(json) > MaximumDefinitionBytes)
+        var bytes = string.IsNullOrWhiteSpace(json) ? 0 : Encoding.UTF8.GetByteCount(json);
+        if (bytes == 0 || bytes > MaximumDecisionsDefinitionBytes)
             throw new RuleExpressionException("RULES_DEFINITION_INVALID", "The definition is empty or too large.");
+        RulesDefinition definition;
         try
         {
-            return JsonSerializer.Deserialize<RulesDefinition>(json, Options)
+            definition = JsonSerializer.Deserialize<RulesDefinition>(json, Options)
                    ?? throw new RuleExpressionException("RULES_DEFINITION_INVALID", "The definition is empty.");
         }
         catch (JsonException ex)
         {
             throw new RuleExpressionException("RULES_DEFINITION_INVALID", Describe(ex));
         }
+
+        // A module that makes one decision keeps the limit it always had; only decisions earn the larger one.
+        if (!definition.HasDecisions && bytes > MaximumDefinitionBytes)
+            throw new RuleExpressionException("RULES_DEFINITION_INVALID", "The definition is empty or too large.");
+        return definition;
     }
 
     // The serializer names the place and the missing property; type names it also reports are internal and left out.

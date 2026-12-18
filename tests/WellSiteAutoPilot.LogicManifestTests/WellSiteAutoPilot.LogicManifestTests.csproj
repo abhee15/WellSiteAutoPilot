@@ -7,4 +7,8 @@
     <ProjectReference Include="../../src/server/WellSiteAutoPilot.Domain/WellSiteAutoPilot.Domain.csproj" />
     <ProjectReference Include="../../src/platform/WellSiteAutoPilot.Failures/WellSiteAutoPilot.Failures.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/integration/WellSiteAutoPilot.IntegrationGateway/WellSiteAutoPilot.IntegrationGateway.csproj" />
+    <Compile Include="../Shared/ShippedReadRules.cs" Link="Shared/ShippedReadRules.cs" />
+  </ItemGroup>
 </Project>

@@ -9,7 +9,8 @@ namespace WellSiteAutoPilot.Application.Logic.Rules;
 
 /// <summary>
 /// Turns an authored contract and its rules into the immutable package that is reviewed, approved and run.
-/// The package is a version 1 declarative module, so it reads scalar numbers only (current readings and, by capability,
+/// The package is a declarative module (one decision, or several under the decisions entry point), so it reads
+/// scalar numbers only (current readings and, by capability,
 /// the latest production-day value); anything else is refused
 /// here, with a reason, instead of being packaged and failing at run time.
 /// </summary>
@@ -25,7 +26,7 @@ public static class RulesPackageBuilder
         Converters = { new JsonStringEnumConverter() }
     };
 
-    public static async Task<DeclarativeThresholdArtifact> BuildAsync(
+    public static async Task<GuidedModuleArtifact> BuildAsync(
         LogicModuleManifest manifest, RulesDefinition definition, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(manifest);
@@ -70,8 +71,10 @@ public static class RulesPackageBuilder
         var executable = manifest with
         {
             ManifestVersion = 1,
-            EntryPoint = RulesDefinition.EntryPoint,
-            MinimumSdkVersion = "1.1.0",
+            // A module that makes several decisions runs as its own entry point and reports each decision; it and a module
+            // with yes or no calculations need SDK 1.3.
+            EntryPoint = definition.ModuleEntryPoint,
+            MinimumSdkVersion = definition.MinimumSdkVersion,
             OutputRequirements = null,
             CommandRequirements = DeclaredCommands(manifest, definition),
             DataRequirements = manifest.DataRequirements
@@ -96,12 +99,13 @@ public static class RulesPackageBuilder
             payload.LastWriteTime = ZipEpoch;
             await using (var destination = payload.Open())
             await using (var writer = new StreamWriter(destination))
-                await writer.WriteAsync(definition.ToJson().AsMemory(), cancellationToken);
+                // Notes are for the people who write and review the module; the run reads the logic without them.
+                await writer.WriteAsync(definition.WithoutNotes().ToJson().AsMemory(), cancellationToken);
         }
 
         buffer.Position = 0;
         var inspected = await LogicModulePackageReader.ReadAsync(buffer, cancellationToken);
-        return new DeclarativeThresholdArtifact(buffer.ToArray(), inspected);
+        return new GuidedModuleArtifact(buffer.ToArray(), inspected);
     }
 
     /// <summary>One declared command per distinct command a rule names, so the gate and a policy can see what the module may ask for.</summary>
