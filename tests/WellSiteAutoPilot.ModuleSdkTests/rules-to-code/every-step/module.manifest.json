@@ -1,0 +1,150 @@
+{
+  "manifestVersion": 2,
+  "moduleId": "parity.every-step",
+  "version": "1.0.0",
+  "displayName": "Every step, written as code",
+  "publisher": "WellSite AutoPilot",
+  "runtime": "DotNet",
+  "executionProfile": "ScheduledOneShot",
+  "entryPoint": "contract.unset",
+  "minimumSdkVersion": "1.2.0",
+  "requiredAdapterKey": "simulator",
+  "assetRequirements": [
+    {
+      "role": "well",
+      "minimumCount": 1,
+      "maximumCount": 1,
+      "requiredAssetTypeKey": null,
+      "requiredTraits": []
+    }
+  ],
+  "dataRequirements": [
+    {
+      "id": "fill",
+      "assetRole": "well",
+      "quantity": "PumpFillage",
+      "access": "Current",
+      "canonicalUnit": "%",
+      "maximumAgeSeconds": 3600,
+      "allowUncertainQuality": true,
+      "alias": "Fillage",
+      "valueSchema": {
+        "schemaId": "authoring.fill.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.current"
+    },
+    {
+      "id": "amps",
+      "assetRole": "well",
+      "quantity": "MotorAmps",
+      "access": "Current",
+      "canonicalUnit": "A",
+      "maximumAgeSeconds": 3600,
+      "allowUncertainQuality": true,
+      "alias": "Amps",
+      "required": false,
+      "valueSchema": {
+        "schemaId": "authoring.amps.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.current"
+    },
+    {
+      "id": "stroke",
+      "assetRole": "well",
+      "quantity": "StrokeLocation",
+      "access": "Current",
+      "canonicalUnit": null,
+      "maximumAgeSeconds": 3600,
+      "allowUncertainQuality": true,
+      "values": [
+        "0-Upstroke",
+        "1-Downstroke"
+      ],
+      "valueSchema": {
+        "schemaId": "authoring.stroke.string/v1",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "requiredCapability": "engineering.current"
+    },
+    {
+      "id": "avg",
+      "assetRole": "well",
+      "quantity": "PumpFillage",
+      "access": "History",
+      "canonicalUnit": "%",
+      "maximumAgeSeconds": 3600,
+      "allowUncertainQuality": true,
+      "alias": "AvgFill",
+      "requiredCapability": "engineering.history",
+      "windowMinutes": 60,
+      "aggregation": "average",
+      "valueSchema": {
+        "schemaId": "authoring.avg.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      }
+    },
+    {
+      "id": "spm",
+      "assetRole": "well",
+      "quantity": "CurrentSPM",
+      "access": "Current",
+      "canonicalUnit": "SPM",
+      "maximumAgeSeconds": 3600,
+      "allowUncertainQuality": true,
+      "alias": "Spm",
+      "valueSchema": {
+        "schemaId": "authoring.spm.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.current"
+    },
+    {
+      "id": "min-now",
+      "assetRole": "well",
+      "quantity": "SetPoints:MinSpm",
+      "access": "Current",
+      "canonicalUnit": "SPM",
+      "allowUncertainQuality": true,
+      "valueSchema": {
+        "schemaId": "authoring.min-now.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.setpoint",
+      "alias": "MinSpmNow"
+    },
+    {
+      "id": "max-now",
+      "assetRole": "well",
+      "quantity": "SetPoints:MaxSpm",
+      "access": "Current",
+      "canonicalUnit": "SPM",
+      "allowUncertainQuality": true,
+      "valueSchema": {
+        "schemaId": "authoring.max-now.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.setpoint",
+      "alias": "MaxSpmNow"
+    }
+  ],
+  "commandRequirements": [],
+  "outputRequirements": [],
+  "parameterSchema": null,
+  "providerDependencies": null
+}

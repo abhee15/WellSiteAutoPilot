@@ -198,7 +198,7 @@ Branches, in order:
    `chore/rules-module-host-in-sdk` follows it: the module's input reading and result building move into the SDK too, and a
    .NET module built for SDK 1.4.0 receives optional, enum and empty-history inputs as a rules module does.
 2. `feature/rules-to-dotnet-generator`: write the C# module (project, manifest, entry point, formulas) from a definition and offer
-   it in the draft download beside the definition. CI builds the generated module for every sample draft and runs each of its
+   it as a second download format. CI builds the generated module for every sample draft and runs each of its
    scenarios through both the engine and the generated code, which must agree on every outcome, value, recommendation, alarm and
    state written (`RulesCodeParityChecks`).
 3. `feature/code-module-drafts`: import a .NET or Python project as a new code module draft, private to the importer, built into
@@ -221,6 +221,21 @@ failed where its rules draft ran. A .NET code module whose manifest needs SDK 1.
 too (`OptionalInputs.ReceivesDeclaredInputs`); a module built for an older SDK keeps the contract it was written against.
 `RulesModuleHostChecks` holds the host to the app's rules module, and `RulesOptionalReadChecks` runs a code package beside the
 rules package in the worker.
+
+`feature/rules-to-dotnet-generator` writes the C# module. Download on the modules list now asks which project to save: a rules
+project, which imports back as a draft, or a .NET project (`GET /guided-module-drafts/{id}/project?format=dotnet`). The .NET
+project is a code project rather than the rules project with code beside it, because a project holds one definition: two that
+could drift apart would leave the author unsure which one runs. A .NET download needs rules that pass the checks a submitted
+draft passes (`RulesPackageBuilder.ExecutableManifestAsync`), since the code is written from the module that would be packed.
+`RuleCSharp` writes each formula as one C# expression that reads the same values in the same order as `RuleEvaluator`, stops
+and/or and `if` as early, divides with `RuleMath.Divide` and compares text ordinally. `RulesCSharpModule` writes the module from
+the bound `RulesProgram` itself, record by record through each record's constructor, so a field added to the program later is
+written without a change here and a type it does not know stops the writing instead of being dropped. The project compiles
+against the SDK it carries in `code/sdk` and leaves it out of its output, because the worker runs every module with its own
+copy. `RulesCodeParityChecks` writes, builds and loads the module for every sample and for two fixtures under
+`tests/WellSiteAutoPilot.ModuleSdkTests/rules-to-code` (every kind of step and field; several decisions), requires the same
+shape as the engine's, runs every scenario through both, and fails when the fixtures stop using some function, operator, kind
+of literal or program field, so the language and the program cannot grow past what is checked.
 
 ## Keeping the lanes apart
 

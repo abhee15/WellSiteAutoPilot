@@ -28,7 +28,7 @@ import { formatTimestamp } from '../format';
 import { t } from '../localization';
 import { hashFor } from '../routing';
 import { ModuleProjectImport, ModuleProjectImported } from './ModuleProjectImport';
-import { downloadModuleProject } from './moduleProjectTransfer';
+import { downloadModuleProject, type ProjectFormat } from './moduleProjectTransfer';
 import { moduleStage, moduleVersionKey } from './moduleStage';
 import type { ModuleStage } from './moduleStage';
 
@@ -84,7 +84,8 @@ export function AuthoringModules() {
   const [importing, setImporting] = useState(false);
   const [imported, setImported] = useState<ModuleProjectImportResponse | null>(null);
   const [downloading, setDownloading] = useState<string | null>(null);
-  const [downloadFailed, setDownloadFailed] = useState<string | null>(null);
+  const [downloadFailed, setDownloadFailed] = useState<{ name: string; problem?: string } | null>(null);
+  const [downloadChoice, setDownloadChoice] = useState<{ draft: GuidedModuleDraftResponse; name: string } | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -186,14 +187,16 @@ export function AuthoringModules() {
     }
   };
 
-  const download = async (target: GuidedModuleDraftResponse, name: string) => {
+  const download = async (target: GuidedModuleDraftResponse, name: string, format: ProjectFormat) => {
     if (!target.id || downloading) return;
+    setDownloadChoice(null);
     setDownloading(target.id);
     setDownloadFailed(null);
     try {
-      if (!(await downloadModuleProject(target.id))) setDownloadFailed(name);
+      const result = await downloadModuleProject(target.id, format);
+      if (!result.saved) setDownloadFailed({ name, problem: result.problem });
     } catch {
-      setDownloadFailed(name);
+      setDownloadFailed({ name });
     } finally {
       setDownloading(null);
     }
@@ -237,7 +240,9 @@ export function AuthoringModules() {
         {imported && <ModuleProjectImported imported={imported} onDismiss={() => setImported(null)} />}
         {downloadFailed && (
           <Notice tone="error" onDismiss={() => setDownloadFailed(null)}>
-            {t('flow.downloadFailed', { name: downloadFailed })}
+            {downloadFailed.problem
+              ? t('flow.downloadRefused', { name: downloadFailed.name, problem: downloadFailed.problem })
+              : t('flow.downloadFailed', { name: downloadFailed.name })}
           </Notice>
         )}
         {failed && (
@@ -323,6 +328,25 @@ export function AuthoringModules() {
                 </FormActions>
               </ConfirmPanel>
             )}
+            {downloadChoice && (
+              <ConfirmPanel title={t('flow.downloadTitle', { name: downloadChoice.name })} focusOnOpen>
+                <p className="ui-section-hint">{t('flow.downloadBody')}</p>
+                <FormActions>
+                  <ActionButton label={t('flow.downloadCancel')} onClick={() => setDownloadChoice(null)} />
+                  <ActionButton
+                    label={t('flow.downloadDotNet')}
+                    icon={Download}
+                    onClick={() => void download(downloadChoice.draft, downloadChoice.name, 'dotnet')}
+                  />
+                  <ActionButton
+                    variant="primary"
+                    label={t('flow.downloadRules')}
+                    icon={Download}
+                    onClick={() => void download(downloadChoice.draft, downloadChoice.name, 'rules')}
+                  />
+                </FormActions>
+              </ConfirmPanel>
+            )}
             <div id={panelId} role="tabpanel" aria-labelledby={`authoring-stage-tab-${stageFilter}`}>
               {visible.length === 0 ? (
                 <Notice>{t('flow.noModulesInView')}</Notice>
@@ -363,7 +387,15 @@ export function AuthoringModules() {
                                 icon={Download}
                                 busy={downloading === draft.id}
                                 disabled={downloading !== null}
-                                onClick={() => void download(draft, manifest.displayName || t('flow.untitled'))}
+                                aria-expanded={downloadChoice?.draft.id === draft.id}
+                                onClick={() => {
+                                  setDownloadFailed(null);
+                                  setDownloadChoice(
+                                    downloadChoice?.draft.id === draft.id
+                                      ? null
+                                      : { draft, name: manifest.displayName || t('flow.untitled') },
+                                  );
+                                }}
                               />
                             )}
                             {(stage === 'inProgress' || stage === 'notStarted') && (

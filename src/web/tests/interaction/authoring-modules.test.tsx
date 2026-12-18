@@ -259,15 +259,19 @@ test('a draft in progress or in review downloads as a project file, and an appro
   await screen.findByRole('link', { name: 'SPM optimizer' });
 
   fireEvent.click(screen.getByRole('button', { name: 'Download SPM optimizer as a project' }));
+  expect(screen.getByRole('heading', { name: 'Download SPM optimizer' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Rules project' }));
   await waitFor(() => expect(clicked).toHaveBeenCalledTimes(1));
   expect(downloadGuidedModuleProject).toHaveBeenCalledWith(
-    expect.objectContaining({ path: { id: 'd1' }, credentials: 'same-origin', parseAs: 'blob' }),
+    expect.objectContaining({ path: { id: 'd1' }, query: undefined, credentials: 'same-origin', parseAs: 'blob' }),
   );
+  expect(screen.queryByRole('heading', { name: 'Download SPM optimizer' })).toBeNull();
   expect(created).toHaveBeenCalledWith(archive);
   expect((clicked.mock.contexts[0] as HTMLAnchorElement).download).toBe('authoring.d1-1.0.0.zip');
   expect(screen.queryByRole('alert')).toBeNull();
 
   fireEvent.click(screen.getByRole('button', { name: 'Download Choke step-down as a project' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Rules project' }));
   expect(
     await screen.findByText('Choke step-down could not be downloaded. Reload the list and try again.'),
   ).toBeTruthy();
@@ -276,6 +280,47 @@ test('a draft in progress or in review downloads as a project file, and an appro
   fireEvent.click(screen.getByRole('tab', { name: 'Approved (1)' }));
   expect(screen.getByRole('link', { name: 'Max-rate cap' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Download Max-rate cap as a project' })).toBeNull();
+  clicked.mockRestore();
+  vi.unstubAllGlobals();
+});
+
+test('a draft downloads as .NET code when its rules pass the checks, and shows why when they do not', async () => {
+  vi.mocked(listGuidedModuleDrafts).mockResolvedValue({ data: [draft('d1', 'SPM optimizer', 'foresite')] } as never);
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:project'), revokeObjectURL: vi.fn() }));
+  const clicked = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+  vi.mocked(downloadGuidedModuleProject)
+    .mockResolvedValueOnce({
+      data: new Blob(['PK'], { type: 'application/zip' }),
+      response: new Response(null, {
+        status: 200,
+        headers: { 'content-disposition': 'attachment; filename=authoring.d1-1.0.0-dotnet.zip' },
+      }),
+    } as never)
+    .mockResolvedValueOnce({
+      error: { status: 400, code: 'RULES_INVALID', detail: 'Rule Slow has no reason.' },
+      response: new Response(null, { status: 400 }),
+    } as never);
+  render(<AuthoringModules />);
+  await screen.findByRole('link', { name: 'SPM optimizer' });
+
+  const open = screen.getByRole('button', { name: 'Download SPM optimizer as a project' });
+  fireEvent.click(open);
+  expect(open.getAttribute('aria-expanded')).toBe('true');
+  fireEvent.click(screen.getByRole('button', { name: '.NET project' }));
+  await waitFor(() => expect(clicked).toHaveBeenCalledTimes(1));
+  expect(downloadGuidedModuleProject).toHaveBeenCalledWith(
+    expect.objectContaining({ path: { id: 'd1' }, query: { format: 'dotnet' } }),
+  );
+  expect((clicked.mock.contexts[0] as HTMLAnchorElement).download).toBe('authoring.d1-1.0.0-dotnet.zip');
+
+  fireEvent.click(open);
+  fireEvent.click(screen.getByRole('button', { name: '.NET project' }));
+  expect(await screen.findByText('SPM optimizer could not be downloaded: Rule Slow has no reason.')).toBeTruthy();
+  expect(clicked).toHaveBeenCalledTimes(1);
+
+  fireEvent.click(open);
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(screen.queryByRole('heading', { name: 'Download SPM optimizer' })).toBeNull();
   clicked.mockRestore();
   vi.unstubAllGlobals();
 });
