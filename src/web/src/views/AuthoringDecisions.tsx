@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { GuidedRulesDecisionResponse } from '../api/generated/v1/types.gen';
 import { Trash2 } from 'lucide-react';
 import { ActionButton } from '../components/ActionButton';
 import { TextField } from '../components/FormFields';
@@ -90,37 +91,25 @@ export function DecisionHead({
   );
 }
 
-/** What one decision of a run did, as a preview reports it. */
-export interface DecisionShown {
-  decisionId: string;
-  outcomeCode: string;
-  ruleId?: string | null;
-  proposal?: {
-    setpoint: string;
-    suggestedValue: number;
-    requestedValue: number;
-    unit?: string | null;
-    limited: boolean;
-  } | null;
-  reason?: string | null;
-  reasonCode?: string | null;
-  groupStatus?: string | null;
-}
-
 const groupWords: Record<string, MessageKey> = { proposed: 'flow.checkGroupProposed', held: 'flow.checkGroupHeld' };
 
 /**
  * What each decision of a run did, one line each: its name, the rule that decided or that none did, the setpoint it
  * proposes, its reason and its group's status. Nothing for a run of a module that makes one decision.
  */
-export function DecisionResults({ decisions }: { decisions: readonly DecisionShown[] | null | undefined }) {
-  if (!decisions || decisions.length === 0) return null;
+export function DecisionResults({
+  decisions,
+}: {
+  decisions: readonly GuidedRulesDecisionResponse[] | null | undefined;
+}) {
+  const made = (decisions ?? []).filter((decision) => decision.decisionId);
+  if (made.length === 0) return null;
   return (
     <ul className="authoring-decision-results">
-      {decisions.map((decision) => {
+      {made.map((decision) => {
         const proposal = decision.proposal;
         const parts = [
-          decision.outcomeCode === 'NO_RULE_MATCHED' ? t('flow.testNoRule') : decision.outcomeCode,
+          decision.outcomeCode === 'NO_RULE_MATCHED' ? t('flow.testNoRule') : (decision.outcomeCode ?? ''),
           proposal
             ? proposal.setpoint +
               ' → ' +

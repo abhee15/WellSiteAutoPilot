@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import type { GuidedRulesPreviewResponse } from '../api/generated/v1/types.gen';
+import type { GuidedRulesDecisionResponse, GuidedRulesPreviewResponse } from '../api/generated/v1/types.gen';
 import { NumberField, SelectField } from '../components/FormFields';
 import { CollapsibleSection } from '../components/Section';
 import { t } from '../localization';
@@ -26,14 +26,6 @@ export interface DecisionExpectation {
   groupStatus?: string;
 }
 
-/** What one decision of a run did, as a preview reports it. */
-interface DecisionRun {
-  decisionId: string;
-  outcomeCode: string;
-  reasonCode?: string | null;
-  groupStatus?: string | null;
-}
-
 const groupStatuses = ['proposed', 'held', 'NONE'] as const;
 
 /**
@@ -41,12 +33,16 @@ const groupStatuses = ['proposed', 'held', 'NONE'] as const;
  * group status when it acted on a group. Undefined for a run of a module that makes one decision.
  */
 export function decisionChecksOf(
-  decisions: readonly DecisionRun[] | null | undefined,
+  decisions:
+    | readonly Pick<GuidedRulesDecisionResponse, 'decisionId' | 'outcomeCode' | 'reasonCode' | 'groupStatus'>[]
+    | null
+    | undefined,
 ): Record<string, DecisionExpectation> | undefined {
-  if (!decisions || decisions.length === 0) return undefined;
+  const made = (decisions ?? []).filter((decision) => decision.decisionId && decision.outcomeCode);
+  if (made.length === 0) return undefined;
   return Object.fromEntries(
-    decisions.map((decision) => [
-      decision.decisionId,
+    made.map((decision) => [
+      decision.decisionId!,
       {
         outcome: decision.outcomeCode === 'NO_RULE_MATCHED' ? 'NONE' : decision.outcomeCode,
         reasonCode: decision.reasonCode ?? 'NONE',
