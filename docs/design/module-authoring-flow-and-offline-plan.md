@@ -203,6 +203,13 @@ Branches, in order:
    a package the same way an uploaded module is.
 4. `feature/rules-to-python-generator`: the Python port and generator, held to the same fixtures as the engine's output.
 
+`chore/rules-runtime-in-sdk` moved the run into `WellSiteAutoPilot.ModuleSdk.Rules`: `RulesRuntime.Run` runs a `RulesProgram`
+whose formulas are `RuleFormula` functions of `RuleValues`, and the functions formulas call (`RuleMath`), the reason template and
+the result records moved with it. `RulesProgramBinder` binds a definition to the interpreter, parsing each formula when it is
+worked out, so the engine fails at the same step as before. A check that reads a value the run lacks now names it from the
+failure itself rather than from its position in the text. `RulesRuntimeChecks` runs a module written in code beside the
+engine on the same logic and requires the same result.
+
 ## Keeping the lanes apart
 
 | File or area | Owner | Others |
