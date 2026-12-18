@@ -195,6 +195,8 @@ Branches, in order:
 
 1. `chore/rules-runtime-in-sdk`: move the run half into the SDK behind formula functions; the engine binds the interpreter. Every
    existing rules, preview and worker test passes unchanged.
+   `chore/rules-module-host-in-sdk` follows it: the module's input reading and result building move into the SDK too, and a
+   .NET module built for SDK 1.4.0 receives optional, enum and empty-history inputs as a rules module does.
 2. `feature/rules-to-dotnet-generator`: write the C# module (project, manifest, entry point, formulas) from a definition and offer
    it in the draft download beside the definition. CI builds the generated module for every sample draft and runs each of its
    scenarios through both the engine and the generated code, which must agree on every outcome, value, recommendation, alarm and
@@ -209,6 +211,16 @@ the result records moved with it. `RulesProgramBinder` binds a definition to the
 worked out, so the engine fails at the same step as before. A check that reads a value the run lacks now names it from the
 failure itself rather than from its position in the text. `RulesRuntimeChecks` runs a module written in code beside the
 engine on the same logic and requires the same result.
+
+`chore/rules-module-host-in-sdk` moved the rest of a rules module's run into the SDK, so a generated module needs nothing of the
+Application: `RulesModuleHost` reads the run's inputs by name (an optional input with no value and a required history window with
+no samples left out, an enum input as its text), reads the settings, runs the program and builds the module result. The app's
+rules module calls it with the app's own input and settings checks; a generated module calls it with none, since the worker has
+checked both. The worker and assignment used to treat only a rules module that way, so a module generated from rules would have
+failed where its rules draft ran. A .NET code module whose manifest needs SDK 1.4.0 or later now receives its inputs as declared
+too (`OptionalInputs.ReceivesDeclaredInputs`); a module built for an older SDK keeps the contract it was written against.
+`RulesModuleHostChecks` holds the host to the app's rules module, and `RulesOptionalReadChecks` runs a code package beside the
+rules package in the worker.
 
 ## Keeping the lanes apart
 
