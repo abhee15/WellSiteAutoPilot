@@ -25,6 +25,8 @@ import { GuidedQuantityDiscovery, type HistoryBounds, type UtcWindow } from './G
 import { GuidedSurfaceCardsPreview } from './GuidedSurfaceCardsPreview';
 import { fetchSearch, SEARCH_PAGE_SIZE, type SearchHit } from './assetBrowseApi';
 import type { Scenario } from './AuthoringTests';
+import { DecisionResults } from './AuthoringDecisions';
+import { decisionChecksOf } from './ScenarioChecks';
 
 type AssetPreview =
   | { kind: 'rules'; data: GuidedRulesLivePreviewResponse; well: string }
@@ -531,8 +533,11 @@ function LiveRulesResult({
           ? outcomeLabel(data.failureCode).text
           : result?.outcomeCode === 'NO_RULE_MATCHED'
             ? t('flow.testNoRule')
-            : result?.outcomeCode}
+            : result?.decisions?.length
+              ? t('flow.testDecisions')
+              : result?.outcomeCode}
       </p>
+      <DecisionResults decisions={result?.decisions} />
       {proposal && (
         <p>
           <strong>{proposal.setpoint}</strong>
@@ -541,7 +546,9 @@ function LiveRulesResult({
           {' — ' + proposal.reason}
         </p>
       )}
-      {result && !proposal && result.outcomeCode !== 'NO_RULE_MATCHED' && <p>{t('flow.liveNoChange')}</p>}
+      {result && !proposal && !result.decisions?.length && result.outcomeCode !== 'NO_RULE_MATCHED' && (
+        <p>{t('flow.liveNoChange')}</p>
+      )}
       <ul>
         {data.readings?.map((reading) => (
           <li key={reading.inputId}>
@@ -575,6 +582,7 @@ function LiveRulesResult({
                 values,
                 settings: [],
                 expectedOutcome: result.outcomeCode === 'NO_RULE_MATCHED' ? 'NONE' : (result.outcomeCode ?? 'NONE'),
+                ...(result.decisions?.length ? { expectedDecisions: decisionChecksOf(result.decisions) } : {}),
               })
             }
           />

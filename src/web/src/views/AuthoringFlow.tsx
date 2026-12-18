@@ -370,6 +370,13 @@ export function AuthoringFlow({
         setScenarios((previous) => forgetInScenarios(previous, kind, name));
         setJustSaved(false);
       },
+      reshape: (change) => {
+        const next = change({ rules, manifest, scenarios });
+        setRules(next.rules);
+        if (next.manifest !== undefined) setManifest(next.manifest);
+        if (next.scenarios !== undefined) setScenarios(next.scenarios);
+        setJustSaved(false);
+      },
     }),
     [rules, manifest, scenarios, inputNames],
   );

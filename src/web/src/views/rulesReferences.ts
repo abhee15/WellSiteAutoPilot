@@ -3,8 +3,10 @@
 // tests/fixtures/rules-expression-names.json hold the two sides to the same answer.
 import { tokenize, type Token } from './expressionCheck';
 import { inputsWindowedBy, renameWindowSetting } from './contractManifest';
+import { addDecision, decisionsOutcome, removeDecision, renameDecision } from './rulesModel';
 import type { RuleAudit, RuleGroup, RuleItem, RuleRecommendation, RulesModel } from './rulesModel';
 import type { Scenario } from './AuthoringTests';
+import type { DecisionExpectation } from './ScenarioChecks';
 
 /** A name an expression reads and where: a run state when it is the whole argument of previous or hasPrevious. */
 export interface ExpressionName {
@@ -249,7 +251,7 @@ export function renameReads(model: RulesModel, kind: NamedItemKind, from: string
 }
 
 /** The items an author renames in place, each at its position in its own list. */
-export type RenameKind = 'setting' | 'calculation' | 'state' | 'rule';
+export type RenameKind = 'setting' | 'calculation' | 'state' | 'rule' | 'decision';
 
 const renameAt = <T>(list: T[], index: number, rename: (item: T) => T) =>
   list.map((item, at) => (at === index ? rename(item) : item));
@@ -257,11 +259,13 @@ const renameAt = <T>(list: T[], index: number, rename: (item: T) => T) =>
 /** How many items of the module answer to this name where the kind's reads look for it. */
 function declared(model: RulesModel, inputNames: string[], kind: RenameKind, name: string): number {
   const names =
-    kind === 'rule'
-      ? model.rules.map((item) => item.id)
-      : kind === 'state'
-        ? (model.state ?? []).map((item) => item.name)
-        : [...inputNames, ...model.parameters.map((item) => item.id), ...model.calculations.map((item) => item.id)];
+    kind === 'decision'
+      ? (model.decisions ?? []).map((item) => item.id)
+      : kind === 'rule'
+        ? model.rules.map((item) => item.id)
+        : kind === 'state'
+          ? (model.state ?? []).map((item) => item.name)
+          : [...inputNames, ...model.parameters.map((item) => item.id), ...model.calculations.map((item) => item.id)];
   return names.filter((item) => item === name).length;
 }
 
@@ -285,9 +289,19 @@ export function renameEverywhere(
         ? rules.calculations[index]?.id
         : kind === 'state'
           ? rules.state?.[index]?.name
-          : rules.rules[index]?.id;
+          : kind === 'decision'
+            ? rules.decisions?.[index]?.id
+            : rules.rules[index]?.id;
   if (from === undefined || from === to) return content;
   const follow = declared(rules, inputNames, kind, from) === 1;
+  if (kind === 'decision')
+    return {
+      ...content,
+      rules: renameDecision(rules, index, to),
+      ...(content.scenarios !== undefined
+        ? { scenarios: follow ? renameInScenarios(content.scenarios, kind, from, to) : content.scenarios }
+        : {}),
+    };
   const read = follow && kind !== 'rule' ? renameReads(rules, kind, from, to) : rules;
   const next: RulesModel =
     kind === 'setting'
@@ -309,7 +323,12 @@ export function renameEverywhere(
 }
 
 /** The input list with every history window read from a renamed setting following it. */
-export function renameInManifest(manifest: string, kind: NamedItemKind | 'rule', from: string, to: string): string {
+export function renameInManifest(
+  manifest: string,
+  kind: NamedItemKind | 'rule' | 'decision',
+  from: string,
+  to: string,
+): string {
   return kind === 'setting' ? renameWindowSetting(manifest, from, to) : manifest;
 }
 
@@ -327,12 +346,16 @@ export const oncePerKey = (ruleId: string) => 'oncePer:' + ruleId;
 /** The scenarios with their recorded values and checks for a renamed item, or rule, under its new name. */
 export function renameInScenarios(
   scenarios: Scenario[],
-  kind: NamedItemKind | 'rule',
+  kind: NamedItemKind | 'rule' | 'decision',
   from: string,
   to: string,
 ): Scenario[] {
   return scenarios.map((scenario) => {
     switch (kind) {
+      case 'decision':
+        return scenario.expectedDecisions
+          ? { ...scenario, expectedDecisions: renameKey(scenario.expectedDecisions, from, to) }
+          : scenario;
       case 'input':
         return {
           ...scenario,
@@ -376,9 +399,19 @@ const dropPairs = <T extends { name: string }>(pairs: T[] | undefined, name: str
  * The scenarios without the values they recorded for a removed item, so Run all still gives a value for each input and
  * setting the module has, and no others. Checks on an item are uses and stop its removal, so none are dropped here.
  */
-export function forgetInScenarios(scenarios: Scenario[], kind: NamedItemKind | 'rule', name: string): Scenario[] {
+export function forgetInScenarios(
+  scenarios: Scenario[],
+  kind: NamedItemKind | 'rule' | 'decision',
+  name: string,
+): Scenario[] {
   return scenarios.map((scenario) => {
     switch (kind) {
+      case 'decision': {
+        if (!scenario.expectedDecisions || !(name in scenario.expectedDecisions)) return scenario;
+        const { expectedDecisions, ...rest } = scenario;
+        const left = dropKey(expectedDecisions, name);
+        return left ? { ...rest, expectedDecisions: left } : rest;
+      }
       case 'input':
         return {
           ...scenario,
@@ -403,4 +436,63 @@ export function forgetInScenarios(scenarios: Scenario[], kind: NamedItemKind | '
         return scenario;
     }
   });
+}
+
+/** Whether a scenario expects an outcome one of the module's rules gives, or none, rather than an audit's hold. */
+const expectsRuleOutcome = (rules: RulesModel, scenario: Scenario) =>
+  scenario.expectedOutcome === 'NONE' || rules.rules.some((rule) => rule.outcomeCode === scenario.expectedOutcome);
+
+/**
+ * Adds a decision to the module. The first one takes the rules the module has, so it decides what the module decided:
+ * each scenario's outcome, reason code and group status become what it expects of that decision, and the run's own
+ * outcome becomes the one a module that makes several decisions gives. A scenario held by an audit stays as it was.
+ */
+export function addDecisionEverywhere(content: NamedContent, id: string): NamedContent {
+  const rules = addDecision(content.rules, id);
+  if (content.rules.decisions || content.scenarios === undefined) return { ...content, rules };
+  const scenarios = content.scenarios.map((scenario): Scenario => {
+    if (!expectsRuleOutcome(content.rules, scenario)) return scenario;
+    const { expectedGroupStatus, expectedReasonCode, ...rest } = scenario;
+    const expected: DecisionExpectation = {
+      outcome: scenario.expectedOutcome,
+      ...(expectedReasonCode !== undefined ? { reasonCode: expectedReasonCode } : {}),
+      ...(expectedGroupStatus !== undefined ? { groupStatus: expectedGroupStatus } : {}),
+    };
+    return {
+      ...rest,
+      expectedOutcome: decisionsOutcome,
+      ...(expectedReasonCode !== undefined ? { expectedReasonCode: 'NONE' } : {}),
+      expectedDecisions: { [id]: expected },
+    };
+  });
+  return { ...content, rules, scenarios };
+}
+
+/**
+ * Removes a decision. Removing the only one makes the module make one decision again, with its rules, so each scenario's
+ * expectations of that decision become its outcome, reason code and group status. Removing an empty decision among
+ * several drops what the scenarios expect of it.
+ */
+export function removeDecisionEverywhere(content: NamedContent, index: number): NamedContent {
+  const decisions = content.rules.decisions ?? [];
+  const id = decisions[index]?.id;
+  const rules = removeDecision(content.rules, index);
+  if (id === undefined || rules === content.rules || content.scenarios === undefined) return { ...content, rules };
+  if (decisions.length > 1)
+    return { ...content, rules, scenarios: forgetInScenarios(content.scenarios, 'decision', id) };
+  const scenarios = content.scenarios.map((scenario): Scenario => {
+    const { expectedDecisions, expectedReasonCode, ...rest } = scenario;
+    if (scenario.expectedOutcome !== decisionsOutcome)
+      return expectedDecisions
+        ? { ...rest, ...(expectedReasonCode !== undefined ? { expectedReasonCode } : {}) }
+        : scenario;
+    const expected = expectedDecisions?.[id];
+    return {
+      ...rest,
+      expectedOutcome: expected?.outcome ?? 'NONE',
+      ...(expected?.reasonCode !== undefined ? { expectedReasonCode: expected.reasonCode } : {}),
+      ...(expected?.groupStatus !== undefined ? { expectedGroupStatus: expected.groupStatus } : {}),
+    };
+  });
+  return { ...content, rules, scenarios };
 }

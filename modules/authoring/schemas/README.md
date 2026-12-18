@@ -16,6 +16,17 @@ The web editor does not hand-type any of this. `npm run generate-rules-contract`
 in `src/web` turns both files into `src/web/src/views/rulesContract.generated.ts`,
 which `rulesModel.ts` and the authoring views import.
 
+## Several decisions
+
+A definition may list `decisions` (1 to 8), and then every rule names its
+`decision`. This is an addition to the same schema file, since every definition
+without decisions keeps its meaning. Such a module is packaged under the
+`wsa.declarative.rules.v2` entry point (module SDK 1.3), may be up to 64 KiB
+(`x-maximumDecisionsBytes`) instead of 32 KiB, and allows 32 rules per decision.
+Each setpoint, state key and alarm belongs to one decision. A run reports each
+decision's outcome under `decisions`, and its own outcome is
+`DECISIONS_EVALUATED` unless an audit stopped it.
+
 ## Regenerate after a rules model change
 
 From the repository root:

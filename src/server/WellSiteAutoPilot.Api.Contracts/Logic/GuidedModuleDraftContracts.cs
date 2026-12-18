@@ -135,14 +135,26 @@ public sealed record GuidedRulesTraceResponse(string Kind, string Id, string Det
 /// audit failure all have one, same as a rule that proposes a setpoint (whose own copy on Proposal is identical).
 /// <paramref name="State"/> is the state this run leaves for the next one, by state name, in the form a saved scenario's
 /// ExpectedState asserts it; it includes the day each once-per rule last decided. <paramref name="Alarms"/> are the alarm
-/// intents of the run (set or clear), in the form a saved scenario's ExpectedAlarms asserts them.
+/// intents of the run (set or clear), in the form a saved scenario's ExpectedAlarms asserts them. <paramref name="Decisions"/>
+/// is what each decision did, in a module that makes several (its outcome is then DECISIONS_EVALUATED, or the audit or
+/// history code that stopped the run before any decision).
 /// </summary>
 public sealed record GuidedRulesPreviewResponse(int Revision, string OutcomeCode, string? RuleId, string? Title,
     GuidedRulesProposalResponse? Proposal, IReadOnlyList<GuidedRuleValue> Calculations,
     IReadOnlyList<GuidedRulesTraceResponse> Trace, string? Reason = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReasonCode = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? State = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<GuidedRulesAlarmResponse>? Alarms = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<GuidedRulesAlarmResponse>? Alarms = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<GuidedRulesDecisionResponse>? Decisions = null);
+
+/// <summary>
+/// One decision of a run: its outcome (NO_RULE_MATCHED when none of its rules decided), the rule that decided, the setpoint
+/// it proposes, its reason, and the status of its action group (proposed or held) when it has one.
+/// </summary>
+public sealed record GuidedRulesDecisionResponse(string DecisionId, string OutcomeCode, string? RuleId, string? Title,
+    GuidedRulesProposalResponse? Proposal, string? Reason = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReasonCode = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? GroupStatus = null);
 
 /// <summary>An alarm a run asks for: its id and set or clear. Nothing is written to the alarm system.</summary>
 public sealed record GuidedRulesAlarmResponse(string Id, string Action);
@@ -151,7 +163,8 @@ public sealed record GuidedRulesAlarmResponse(string Id, string Action);
 /// A saved scenario. PreviousState is what the last run left, by state name; ExpectedGroupStatus (proposed, held or NONE),
 /// ExpectedGroup (the setpoints the group changes and their values), ExpectedState (state the run leaves),
 /// ExpectedCalculations (calculated values by calculation id), ExpectedReasonCode (NONE for none) and ExpectedAlarms (by alarm
-/// id: set, clear, or none for no intent) are optional assertions.
+/// id: set, clear, or none for no intent) are optional assertions. ExpectedDecisions, in a module that makes several
+/// decisions, says what each one should do, by decision id.
 /// </summary>
 public sealed record GuidedRulesCaseRequest(string Name, IReadOnlyList<GuidedRuleValue> Values,
     IReadOnlyList<GuidedRuleValue>? Settings = null, string? ExpectedOutcome = null,
@@ -159,7 +172,11 @@ public sealed record GuidedRulesCaseRequest(string Name, IReadOnlyList<GuidedRul
     IReadOnlyDictionary<string, string>? PreviousState = null, string? ExpectedGroupStatus = null,
     IReadOnlyDictionary<string, decimal>? ExpectedGroup = null, IReadOnlyDictionary<string, string>? ExpectedState = null,
     IReadOnlyDictionary<string, decimal>? ExpectedCalculations = null, string? ExpectedReasonCode = null,
-    IReadOnlyDictionary<string, string>? ExpectedAlarms = null);
+    IReadOnlyDictionary<string, string>? ExpectedAlarms = null,
+    IReadOnlyDictionary<string, GuidedRulesDecisionExpectation>? ExpectedDecisions = null);
+
+/// <summary>What a scenario expects of one decision: its outcome and reason code (NONE for none) and group status (proposed, held or NONE).</summary>
+public sealed record GuidedRulesDecisionExpectation(string? Outcome = null, string? ReasonCode = null, string? GroupStatus = null);
 
 public sealed record SubmitGuidedRulesRequest(int ExpectedRevision, IReadOnlyList<GuidedRulesCaseRequest> Cases);
 

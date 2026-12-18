@@ -7,7 +7,7 @@ import type { MessageKey } from '../localization';
 import { ruleLimits } from './rulesContract.generated';
 import type { NameProblem, RulesModel } from './rulesModel';
 import { renameEverywhere, usesOf } from './rulesReferences';
-import type { NamedItemKind, RenameKind, UsePlace } from './rulesReferences';
+import type { NamedContent, NamedItemKind, RenameKind, UsePlace } from './rulesReferences';
 
 /**
  * What the cards need to rename and remove named items safely. The page that holds the whole draft provides it, so a
@@ -19,7 +19,12 @@ export interface AuthoringNames {
   /** Renames the item at `index` of its list and everything that reads it. */
   rename: (kind: RenameKind, index: number, to: string) => void;
   /** Drops the values the scenarios recorded for an item that was removed. */
-  forget: (kind: NamedItemKind | 'rule', name: string) => void;
+  forget: (kind: NamedItemKind | 'rule' | 'decision', name: string) => void;
+  /**
+   * Changes the logic together with what reads it, for a change that reshapes both, such as the module starting or
+   * stopping to make several decisions, which changes what each scenario expects.
+   */
+  reshape: (change: (content: NamedContent) => NamedContent) => void;
 }
 
 /** The message shown beside a name that can't be used, wherever a name is typed. */
@@ -50,6 +55,7 @@ export function useAuthoringNames(
       usesOf: (kind, name) => usesOf({ rules }, kind, name),
       rename: (kind, index, to) => onChange(renameEverywhere({ rules }, inputNames, kind, index, to).rules),
       forget: () => undefined,
+      reshape: (change) => onChange(change({ rules }).rules),
     }
   );
 }

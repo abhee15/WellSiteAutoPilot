@@ -99,7 +99,7 @@ public static class LogicModulePackageReader
             if (Rules.DeclarativeRulesModule.UsesEntryPoint(parsed.Manifest))
             {
                 var definition = archive.GetEntry(Rules.DeclarativeRulesModule.PayloadPath);
-                if (payloadCount != 1 || definition is null || definition.Length > Rules.RulesDefinition.MaximumDefinitionBytes)
+                if (payloadCount != 1 || definition is null || definition.Length > Rules.RulesDefinition.MaximumDecisionsDefinitionBytes)
                     Fail("The declarative package must contain only a bounded definition.json payload.");
                 await using var definitionStream = definition.Open();
                 rules = await Rules.DeclarativeRulesModule.ReadAsync(parsed.Manifest, definitionStream, cancellationToken);

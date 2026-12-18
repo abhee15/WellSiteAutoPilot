@@ -35,7 +35,8 @@
           "invariants": [
             { "id": "MinWindow", "expression": "VFDMaxSPM - VFDMinSPM >= Window", "reason": "Max {VFDMaxSPM} minus min {VFDMinSPM} must be at least {Window}.", "outcomeCode": "HOLD_SPEED_WINDOW", "reasonCode": "WINDOW_TOO_NARROW" }
           ]
-        }
+        },
+        "decision": "Speeds"
       },
       {
         "id": "Raise",
@@ -46,7 +47,8 @@
         "recommend": { "setpoint": "VFDMaxSPM", "valueExpression": "MaxSpm + 1", "unit": "spm", "currentValue": "MaxSpm", "minimum": 1, "maximum": 12, "maximumChange": 2, "minimumFrom": "Window", "maximumFrom": "Ceiling", "maximumChangeFrom": "Gain", "command": "SetMaxSpeed", "deadband": 0.1, "increment": 0.5 },
         "alarm": { "id": "high-fill", "action": "set" },
         "set": { "LastFill": "Fill", "Raised": "true" },
-        "oncePer": "day"
+        "oncePer": "day",
+        "decision": "Speeds"
       },
       {
         "id": "Otherwise",
@@ -54,7 +56,8 @@
         "reason": "No earlier rule matched; nothing changes.",
         "outcomeCode": "NO_CHANGE",
         "title": null,
-        "recommend": null
+        "recommend": null,
+        "decision": "Watch"
       }
     ],
     "constraints": ["Window <= 10"],
@@ -72,6 +75,7 @@
       { "name": "LastFill", "kind": "number" },
       { "name": "Raised", "kind": "bool" }
     ],
-    "clearAlarms": ["stale-data"]
+    "clearAlarms": ["stale-data"],
+    "decisions": [{ "id": "Speeds", "title": "Pump speeds" }, { "id": "Watch" }]
   }
 }

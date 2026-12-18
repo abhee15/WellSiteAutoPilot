@@ -20,7 +20,6 @@ import {
   maxGroupMembers,
   moveRule,
   namesBefore,
-  logicIncomplete,
   outcomeCodeValid,
   removeCalculation,
   removeInvariant,
@@ -38,6 +37,10 @@ import {
   currentValueMissing,
   updateRule,
   ruleStarters,
+  decisionClashes,
+  ruleIncomplete,
+  rulesOfDecision,
+  setRuleDecision,
 } from './rulesModel';
 import type {
   NameProblem,
@@ -52,6 +55,9 @@ import type { AdapterCommandResponse } from '../api/generated/v1/types.gen';
 import { ruleLimits } from './rulesContract.generated';
 import { checkExpression } from './expressionCheck';
 import { NameField, nameError, useAuthoringNames, useGuardedRemove } from './AuthoringNames';
+import { DecisionHead } from './AuthoringDecisions';
+import { addDecisionEverywhere } from './rulesReferences';
+import type { DecisionClash } from './rulesModel';
 import type { ExpressionIssue, ExpressionKind } from './expressionCheck';
 import type { MessageKey } from '../localization';
 
@@ -223,7 +229,16 @@ const starterLabel: Record<RuleStarterId, MessageKey> = {
 
 /** Adding a rule offers a starter shape (report, hold, a setpoint change, or the usual catch-all), so a new rule
  * never begins as a fully blank card. */
-function AddRule({ rules, onChange }: { rules: RulesModel; onChange: (next: RulesModel) => void }) {
+function AddRule({
+  rules,
+  decision,
+  onChange,
+}: {
+  rules: RulesModel;
+  /** The decision the new rule helps make, in a module that makes several. */
+  decision?: string;
+  onChange: (next: RulesModel) => void;
+}) {
   const [starter, setStarter] = useState<RuleStarterId | ''>('');
   return (
     <AddByName
@@ -231,7 +246,7 @@ function AddRule({ rules, onChange }: { rules: RulesModel; onChange: (next: Rule
       action={t('flow.addRule')}
       problem={(name) => newNameProblem(rules, 'rule', [], name)}
       onAdd={(name) => {
-        onChange(addRule(rules, name, starter || undefined));
+        onChange(addRule(rules, name, starter || undefined, decision));
         setStarter('');
       }}
     >
@@ -250,6 +265,50 @@ function AddRule({ rules, onChange }: { rules: RulesModel; onChange: (next: Rule
     </AddByName>
   );
 }
+
+/**
+ * Adds a decision. The first one names the decision the module's rules already make, so the module does what it did
+ * until another is added; the scenarios' expectations move to that decision with it.
+ */
+function AddDecision({
+  rules,
+  inputNames,
+  onChange,
+}: {
+  rules: RulesModel;
+  inputNames: string[];
+  onChange: (next: RulesModel) => void;
+}) {
+  const named = useAuthoringNames(rules, inputNames, onChange);
+  const first = !rules.decisions;
+  return (
+    <Section
+      title={t('flow.decisionsTitle')}
+      hint={
+        first ? t('flow.decisionsGuide') + (rules.rules.length > 0 ? ' ' + t('flow.decisionFirstHint') : '') : undefined
+      }
+    >
+      {(rules.decisions?.length ?? 0) < ruleLimits.maximumDecisions ? (
+        <AddByName
+          label={t('flow.decisionName')}
+          action={t('flow.addDecision')}
+          problem={(name) => newNameProblem(rules, 'decision', inputNames, name)}
+          onAdd={(name) => named.reshape((content) => addDecisionEverywhere(content, name))}
+        />
+      ) : (
+        <Notice tone="info" announce={false}>
+          {t('flow.decisionsFull', { count: ruleLimits.maximumDecisions })}
+        </Notice>
+      )}
+    </Section>
+  );
+}
+
+const clashCopy: Record<DecisionClash['kind'], MessageKey> = {
+  setpoint: 'flow.decisionClashSetpoint',
+  state: 'flow.decisionClashState',
+  alarm: 'flow.decisionClashAlarm',
+};
 
 /** Values worked out from inputs, settings and the calculations before them. */
 /**
@@ -715,16 +774,24 @@ export function RuleCard({
   const state = stateKindsOf(rules);
   const outcome: 'report' | 'hold' | 'single' | 'group' =
     item.group !== undefined ? 'group' : item.recommend !== null ? 'single' : (intent ?? 'report');
+  // Each decision tries only its own rules, so a rule's place is among the rules of its decision.
+  const mates = rules.decisions
+    ? rules.rules.flatMap((rule, at) => (rule.decision === item.decision ? [{ rule, index: at }] : []))
+    : rulesOfDecision(rules, undefined);
+  const position = mates.findIndex((mate) => mate.index === index);
+  const clash = decisionClashes(rules).get(index);
+  const decisions = rules.decisions ?? [];
+  const known = decisions.some((decision) => decision.id === item.decision);
   return (
     <>
       <CardHead
-        tag={t('flow.tagRule') + ' ' + (index + 1)}
+        tag={t('flow.tagRule') + ' ' + (position + 1)}
         name={item.id}
         meta={[
           ruleKindText(item),
-          rulePositionHint(index, rules.rules.length, item),
+          rulePositionHint(position, mates.length, item),
           item.outcomeCode,
-          logicIncomplete({ ...rules, rules: [item] }, inputNames) && t('flow.ruleNeedsWork'),
+          ruleIncomplete(rules, index, inputNames) && t('flow.ruleNeedsWork'),
         ]}
         actions={
           <>
@@ -733,7 +800,7 @@ export function RuleCard({
               icon={ArrowUp}
               iconOnly
               variant="quiet"
-              disabled={index === 0}
+              disabled={position === 0}
               onClick={() => onChange(moveRule(rules, index, -1))}
             />
             <ActionButton
@@ -741,7 +808,7 @@ export function RuleCard({
               icon={ArrowDown}
               iconOnly
               variant="quiet"
-              disabled={index === rules.rules.length - 1}
+              disabled={position === mates.length - 1}
               onClick={() => onChange(moveRule(rules, index, 1))}
             />
             <ActionButton
@@ -755,6 +822,11 @@ export function RuleCard({
         }
       />
       {guard.notice}
+      {clash && (
+        <Notice tone="warning" announce={false}>
+          {t(clashCopy[clash.kind], { name: clash.name, owner: clash.owner })}
+        </Notice>
+      )}
       <dl className="detail-facts authoring-rule-facts">
         {item.when ? (
           <>
@@ -779,7 +851,7 @@ export function RuleCard({
       </dl>
       <CollapsibleSection
         title={t('flow.ruleEdit')}
-        open={item.when === '' || ruleNameProblem(rules, index) !== undefined}
+        open={item.when === '' || ruleNameProblem(rules, index) !== undefined || (decisions.length > 0 && !known)}
       >
         <NameField
           label={t('flow.parameterName')}
@@ -788,6 +860,22 @@ export function RuleCard({
           check={(name) => renameProblem(rules, 'rule', inputNames, index, name)}
           onRename={(name) => named.rename('rule', index, name)}
         />
+        {decisions.length > 0 && (
+          <SelectField
+            label={t('flow.ruleDecision')}
+            helper={t('flow.ruleDecisionHelp')}
+            error={known ? undefined : t('flow.ruleDecisionMissing')}
+            value={known ? item.decision : ''}
+            onChange={(event) => onChange(setRuleDecision(rules, index, event.target.value))}
+          >
+            {!known && <option value="" />}
+            {decisions.map((decision) => (
+              <option key={decision.id} value={decision.id}>
+                {decision.title || decision.id}
+              </option>
+            ))}
+          </SelectField>
+        )}
         <ExpressionField
           label={t('flow.when')}
           value={item.when}
@@ -944,31 +1032,67 @@ export function RulesEditor({
   // Report and hold both leave recommend/group empty; nothing in the model says which the author meant, so this
   // remembers the choice for the current editing session only, keyed by rule id (not sent to the server).
   const [outcomeIntent, setOutcomeIntent] = useState<Record<string, 'report' | 'hold'>>({});
+  const list = (indexes: number[]) => (
+    <ul className="authoring-flow-inputs">
+      {indexes.map((index) => {
+        const id = rules.rules[index].id;
+        return (
+          <li key={index} className="authoring-flow-input">
+            <RuleCard
+              rules={rules}
+              index={index}
+              inputNames={inputNames}
+              commands={commands}
+              intent={outcomeIntent[id]}
+              onIntent={(intent) => setOutcomeIntent((prev) => ({ ...prev, [id]: intent }))}
+              onChange={onChange}
+            />
+          </li>
+        );
+      })}
+    </ul>
+  );
+  const decisions = rules.decisions;
+  // Rules that name no decision of the module, such as after an edit in the Editor tab, are shown apart until moved.
+  const homeless = decisions
+    ? rules.rules.flatMap((rule, index) => (decisions.some((item) => item.id === rule.decision) ? [] : [index]))
+    : [];
   return (
-    <Section title={t('flow.rulesTitle')}>
-      {rules.rules.length === 0 && (
+    <Section title={t('flow.rulesTitle')} hint={decisions ? t('flow.decisionsRulesHint') : undefined}>
+      {rules.rules.length === 0 && !decisions && (
         <Notice tone="info" announce={false}>
           {inputNames.length === 0 ? t('flow.rulesNeedInputs') : t('flow.rulesGuide')}
         </Notice>
       )}
-      {rules.rules.length > 0 && (
-        <ul className="authoring-flow-inputs">
-          {rules.rules.map((item, index) => (
-            <li key={index} className="authoring-flow-input">
-              <RuleCard
-                rules={rules}
-                index={index}
-                inputNames={inputNames}
-                commands={commands}
-                intent={outcomeIntent[item.id]}
-                onIntent={(intent) => setOutcomeIntent((prev) => ({ ...prev, [item.id]: intent }))}
-                onChange={onChange}
-              />
-            </li>
+      {decisions ? (
+        <>
+          {decisions.map((decision, at) => (
+            <section
+              key={at}
+              className="authoring-decision"
+              aria-label={t('flow.tagDecision') + ' ' + (decision.title || decision.id)}
+            >
+              <DecisionHead rules={rules} index={at} inputNames={inputNames} onChange={onChange} />
+              {list(rulesOfDecision(rules, decision.id).map((mate) => mate.index))}
+              <AddRule rules={rules} decision={decision.id} onChange={onChange} />
+            </section>
           ))}
-        </ul>
+          {homeless.length > 0 && (
+            <section className="authoring-decision" aria-label={t('flow.rulesWithoutDecision')}>
+              <Notice tone="warning" announce={false}>
+                {t('flow.rulesWithoutDecision')}
+              </Notice>
+              {list(homeless)}
+            </section>
+          )}
+        </>
+      ) : (
+        <>
+          {rules.rules.length > 0 && list(rules.rules.map((_, index) => index))}
+          <AddRule rules={rules} onChange={onChange} />
+        </>
       )}
-      <AddRule rules={rules} onChange={onChange} />
+      <AddDecision rules={rules} inputNames={inputNames} onChange={onChange} />
     </Section>
   );
 }

@@ -74,6 +74,21 @@ public sealed record RulesRunResult(
     IReadOnlyList<RulesAuditResult>? Audits = null,
     IReadOnlyList<RulesAlarmIntent>? AlarmIntents = null,
     IReadOnlyDictionary<string, string>? State = null,
+    RulesGroupResult? Group = null,
+    IReadOnlyList<RulesDecisionResult>? Decisions = null);
+
+/// <summary>
+/// What one decision of a module with several reached: its outcome (<see cref="RulesDefinition.NoMatchOutcome"/> when none
+/// of its rules matched), the rule that decided, its proposal or group, and its reason. A held group holds only its own decision.
+/// </summary>
+public sealed record RulesDecisionResult(
+    string DecisionId,
+    string OutcomeCode,
+    string? RuleId,
+    string? Title,
+    RulesProposal? Proposal,
+    string? Reason = null,
+    string? ReasonCode = null,
     RulesGroupResult? Group = null);
 
 /// <summary>Checks a definition against the module's inputs, and runs it. Pure: no I/O, no clock, no randomness.</summary>
@@ -110,12 +125,13 @@ public static class RulesEngine
 
         if (definition.Parameters.Count > RulesDefinition.MaximumItems ||
             definition.Calculations.Count > RulesDefinition.MaximumItems ||
-            definition.Rules.Count > RulesDefinition.MaximumItems ||
+            definition.Rules.Count > (definition.HasDecisions ? RulesDefinition.MaximumDecisionRules : RulesDefinition.MaximumItems) ||
             definition.Constraints?.Count > RulesDefinition.MaximumItems ||
             definition.Audits?.Count > RulesDefinition.MaximumItems ||
             definition.State?.Count > RulesDefinition.MaximumItems ||
             definition.ClearAlarms?.Count > RulesDefinition.MaximumItems)
             issues.Add(new("RULES_TOO_MANY_ITEMS", "", "A module may have at most 32 settings, calculations, rules, constraints, audits, state items and cleared alarms."));
+        ValidateDecisions(definition, issues);
 
         for (var i = 0; i < definition.Parameters.Count; i++)
         {
@@ -209,6 +225,67 @@ public static class RulesEngine
         }
 
         return issues;
+    }
+
+    /// <summary>
+    /// The decisions of a module that makes several: between one and eight, each with its own name, its own rules (at least
+    /// one and at most 32), and every rule naming one of them. A setpoint, a state item or an alarm is changed by the rules of
+    /// one decision only, so two decisions of the same run can never ask for different values of the same thing.
+    /// A module without decisions has rules that name none.
+    /// </summary>
+    private static void ValidateDecisions(RulesDefinition definition, List<RulesIssue> issues)
+    {
+        if (definition.Decisions is not { } decisions)
+        {
+            for (var i = 0; i < definition.Rules.Count; i++)
+                if (definition.Rules[i].Decision is not null)
+                    issues.Add(new("RULES_DECISION_UNKNOWN", $"rules[{i}].decision", "This module makes one decision, so its rules name none."));
+            return;
+        }
+
+        if (decisions.Count is < 1 or > RulesDefinition.MaximumDecisions)
+            issues.Add(new("RULES_DECISIONS_COUNT", "decisions", "A module makes between one and eight decisions."));
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        for (var i = 0; i < decisions.Count; i++)
+        {
+            var decision = decisions[i];
+            var path = $"decisions[{i}]";
+            if (!IsIdentifier(decision.Id) || !ids.Add(decision.Id))
+            {
+                issues.Add(new("RULES_DECISION_ID_INVALID", path + ".id", "A decision needs a unique name of letters, digits and underscores."));
+                continue;
+            }
+            if (decision.Title is { Length: > RulesSyntax.MaximumTitleLength })
+                issues.Add(new("RULES_TITLE_TOO_LONG", path + ".title", "The title is too long."));
+            var count = definition.RulesOf(decision.Id).Count();
+            if (count == 0)
+                issues.Add(new("RULES_DECISION_EMPTY", path, $"Decision '{decision.Id}' needs at least one rule."));
+            else if (count > RulesDefinition.MaximumItems)
+                issues.Add(new("RULES_TOO_MANY_ITEMS", path, $"Decision '{decision.Id}' may have at most 32 rules."));
+        }
+
+        var owners = new Dictionary<(string Kind, string Name), string>();
+        for (var i = 0; i < definition.Rules.Count; i++)
+        {
+            var rule = definition.Rules[i];
+            var path = $"rules[{i}]";
+            if (rule.Decision is not { } owner || !ids.Contains(owner))
+            {
+                issues.Add(new("RULES_DECISION_UNKNOWN", path + ".decision", "Every rule names one of the module's decisions."));
+                continue;
+            }
+
+            var changes = new List<(string Kind, string Name)>();
+            changes.AddRange(rule.Recommendations.Select(item => ("setpoint", item.Setpoint.Trim())));
+            changes.AddRange((rule.Set?.Keys ?? []).Select(name => ("state item", name)));
+            if (rule.Alarm is { } alarm) changes.Add(("alarm", alarm.Id));
+            foreach (var change in changes)
+            {
+                if (!owners.TryAdd(change, owner) && owners[change] != owner)
+                    issues.Add(new("RULES_DECISION_OWNERSHIP", path,
+                        $"The {change.Kind} '{change.Name}' is already changed by decision '{owners[change]}'. Each setpoint, state item and alarm belongs to one decision."));
+            }
+        }
     }
 
     private static void ValidateState(RulesDefinition definition, Dictionary<string, RuleValueKind> stateKinds, List<RulesIssue> issues)
@@ -610,7 +687,45 @@ public static class RulesEngine
             trace.Add(new("calculation", calculation.Id, result.ToString()));
         }
 
-        foreach (var rule in definition.Rules)
+        if (definition.Decisions is { } decisions)
+        {
+            // Each decision reaches its own outcome over the same values; what they change is merged, and the
+            // validation guarantees no two decisions change the same setpoint, state item or alarm.
+            var results = new List<RulesDecisionResult>(decisions.Count);
+            var alarms = new List<RulesAlarmIntent>();
+            var updates = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var item in decisions)
+            {
+                trace.Add(new("decision", item.Id, "evaluating"));
+                var decided = Decide(definition.RulesOf(item.Id), values, context, previous, trace);
+                results.Add(new(item.Id, decided.OutcomeCode, decided.Rule?.Id, decided.Rule?.Title ?? (decided.Rule is null ? null : item.Title),
+                    decided.Proposal, decided.Reason, decided.ReasonCode, decided.Group));
+                trace.Add(new("decision", item.Id, decided.OutcomeCode));
+                alarms.AddRange(decided.Alarms);
+                foreach (var update in decided.Updates) updates[update.Key] = update.Value;
+            }
+
+            return new(RulesDefinition.DecisionsOutcome, null, null, null, calculated, trace, null, null, audits,
+                Intents(definition, alarms), Carry(definition, previous, updates), null, results);
+        }
+
+        var single = Decide(definition.Rules, values, context, previous, trace);
+        return new(single.OutcomeCode, single.Rule?.Id, single.Rule?.Title, single.Proposal, calculated, trace, single.Reason,
+            single.ReasonCode, audits, Intents(definition, single.Alarms), Carry(definition, previous, single.Updates), single.Group);
+    }
+
+    /// <summary>What one ordered list of rules decided: the first rule that matched and was not already decided today, or none.</summary>
+    private sealed record Decided(string OutcomeCode, RulesRule? Rule, RulesProposal? Proposal, string? Reason, string? ReasonCode,
+        IReadOnlyList<RulesAlarmIntent> Alarms, IReadOnlyDictionary<string, string> Updates, RulesGroupResult? Group);
+
+    /// <summary>
+    /// First match wins. A rule guarded once per day is skipped when it already decided today. A rule whose group is held
+    /// decides the outcome but changes nothing: no state, no alarms, and no once-per mark.
+    /// </summary>
+    private static Decided Decide(IEnumerable<RulesRule> rules, Dictionary<string, RuleValue> values, RulesRunContext? context,
+        IReadOnlyDictionary<string, string> previous, List<RulesTraceStep> trace)
+    {
+        foreach (var rule in rules)
         {
             var matched = RuleEvaluator.Evaluate(RuleExpressionParser.Parse(rule.When), values).Boolean;
             trace.Add(new("rule", rule.Id, matched ? "matched" : "not matched"));
@@ -634,11 +749,7 @@ public static class RulesEngine
             var proposal = rule.Recommend is { } recommend ? Propose(recommend, reason, rule.ReasonCode, values, trace) : null;
             var decision = rule.Group is { } actionGroup ? DecideGroup(rule, actionGroup, values, trace) : null;
             if (decision?.Failed is { } breach)
-            {
-                // A held group proposes nothing, so the rule neither decides for the day nor changes state or alarms.
-                return new(breach.OutcomeCode, rule.Id, rule.Title, null, calculated, trace, decision.HoldReason, breach.ReasonCode, audits,
-                    Intents(definition, []), Carry(definition, previous, new Dictionary<string, string>()), decision.Result);
-            }
+                return new(breach.OutcomeCode, rule, null, decision.HoldReason, breach.ReasonCode, [], new Dictionary<string, string>(), decision.Result);
 
             foreach (var (name, expression) in rule.Set ?? new Dictionary<string, string>())
             {
@@ -648,12 +759,10 @@ public static class RulesEngine
             }
 
             var alarms = rule.Alarm is { } alarm ? new[] { new RulesAlarmIntent(alarm.Id, alarm.Action, "rule:" + rule.Id) } : [];
-            return new(rule.OutcomeCode, rule.Id, rule.Title, proposal, calculated, trace, reason, rule.ReasonCode, audits,
-                Intents(definition, alarms), Carry(definition, previous, updates), decision?.Result);
+            return new(rule.OutcomeCode, rule, proposal, reason, rule.ReasonCode, alarms, updates, decision?.Result);
         }
 
-        return new(RulesDefinition.NoMatchOutcome, null, null, null, calculated, trace, null, null, audits,
-            Intents(definition, []), Carry(definition, previous, new Dictionary<string, string>()));
+        return new(RulesDefinition.NoMatchOutcome, null, null, null, null, [], new Dictionary<string, string>(), null);
     }
 
     private sealed record AuditFailureDetail(string Id, string OutcomeCode, string Reason, string? ReasonCode, IReadOnlyList<RulesAlarmIntent> Alarms);
@@ -723,7 +832,7 @@ public static class RulesEngine
 
     /// <summary>The state a run leaves: what was declared and kept from the last completed run, changed by what this run set, plus the day each guarded rule last decided.</summary>
     private static Dictionary<string, string> Carry(RulesDefinition definition, IReadOnlyDictionary<string, string> previous,
-        Dictionary<string, string> updates)
+        IReadOnlyDictionary<string, string> updates)
     {
         var state = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var key in (definition.State ?? []).Select(item => item.Name)

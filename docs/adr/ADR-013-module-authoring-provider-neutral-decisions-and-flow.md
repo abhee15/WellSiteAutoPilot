@@ -55,11 +55,17 @@ Drafts are private to their author until submitted (`GuidedModuleDraftRepository
 
 - A new entry point, `wsa.declarative.rules.v2`, holds 1 to 8 named decisions. Each decision has its own ordered rules and its own
   catch-all; inputs, settings, checks, calculations and state are shared by the module.
-- A setpoint or a state key is owned by one decision only, so decisions cannot contradict each other. Alarms from all decisions are
-  combined. Each decision's outcome is reported separately in previews, tests, recommendations and review.
+- A setpoint, a state key or an alarm is owned by one decision only, so decisions cannot contradict each other; the alarm intents of
+  all decisions are reported together. Each decision's outcome is reported separately in previews, tests, review and run details.
+  As built (PR 924), alarms joined setpoints and state keys as owned items, since two decisions setting and clearing one alarm in
+  the same run is the same contradiction.
 - The item limit applies per decision. The whole definition may grow to 64 KB, subject to a worker timing check before the limit
   is raised.
-- v1 packages stay valid and byte-identical. The editor upgrades a v1 draft to v2 only when the author adds a second decision.
+- v1 packages stay valid and byte-identical. The editor upgrades a v1 draft to v2 only when the author adds a decision: the first
+  one takes the module's rules, and each scenario's outcome, reason code and group status become what it expects of that decision,
+  so the module still does what it did. Removing the only decision turns the draft back into v1 the same way.
+- A v2 scenario expects the run to end with every decision made (`DECISIONS_EVALUATED`) or with an audit's code, and checks each
+  decision's outcome, reason code and group status on its own.
 - The C# rules model remains the single source of truth; the JSON schema, the language catalogue and the web's generated model are
   produced from it, as for v1 (`modules/authoring/schemas`).
 

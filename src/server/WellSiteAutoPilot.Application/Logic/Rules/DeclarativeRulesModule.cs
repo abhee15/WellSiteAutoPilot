@@ -36,8 +36,9 @@ public sealed class DeclarativeRulesModule : ILogicModuleV1
     public RulesDefinition Definition { get; }
     public IReadOnlyCollection<LogicDataRequirement> Inputs => _manifest.DataRequirements;
 
+    /// <summary>The module runs rules: one decision (<see cref="RulesDefinition.EntryPoint"/>) or several (<see cref="RulesDefinition.DecisionsEntryPoint"/>).</summary>
     public static bool UsesEntryPoint(LogicModuleManifest manifest) =>
-        string.Equals(manifest.EntryPoint, RulesDefinition.EntryPoint, StringComparison.Ordinal);
+        manifest.EntryPoint is RulesDefinition.EntryPoint or RulesDefinition.DecisionsEntryPoint;
 
     public static async Task<DeclarativeRulesModule> ReadAsync(LogicModuleManifest manifest, Stream definition,
         CancellationToken cancellationToken)
@@ -76,6 +77,12 @@ public sealed class DeclarativeRulesModule : ILogicModuleV1
         {
             throw new WellSiteAutoPilotException("MODULE_DECLARATIVE_CONTRACT_INVALID", FailureKind.Validation, ex.Message);
         }
+
+        // The entry point says how many decisions the module makes, so a reviewer reading the manifest sees what runs.
+        if (!string.Equals(parsed.ModuleEntryPoint, manifest.EntryPoint, StringComparison.Ordinal))
+            Fail("MODULE_DECLARATIVE_CONTRACT_INVALID", parsed.HasDecisions
+                ? "A definition with decisions runs under the " + RulesDefinition.DecisionsEntryPoint + " entry point."
+                : "A definition without decisions runs under the " + RulesDefinition.EntryPoint + " entry point.");
 
         var issues = RulesEngine.Validate(parsed, manifest.DataRequirements.Select(RulesInput.From).ToArray())
             .Concat(RulesEngine.ValidateRequirements(parsed, manifest.DataRequirements)).ToArray();
@@ -166,32 +173,48 @@ public sealed class DeclarativeRulesModule : ILogicModuleV1
         var results = run.Calculations.Where(pair => units.ContainsKey(pair.Key))
             .Select(pair => new EngineeringResultValue(pair.Key, asset.AssetId, pair.Key, pair.Value, units[pair.Key]))
             .ToArray();
-        var proposedGroup = run.Group is { Status: RulesGroupResult.ProposedStatus } group ? group : null;
-        var control = run.Proposal is { Command: { } command } sent
-            ? new[] { new ControlIntentDraft(run.OutcomeCode, asset.AssetId, command, sent.Setpoint, sent.SuggestedValue, sent.Unit, run.OutcomeCode) }
-            : proposedGroup is null ? []
-            : proposedGroup.Members.Where(member => member is { Changed: true, Command: not null })
-                .Select(member => new ControlIntentDraft(run.OutcomeCode, asset.AssetId, member.Command!, member.Setpoint,
-                    member.SuggestedValue, member.Unit, run.OutcomeCode)).ToArray();
-        var title = run.Title ?? run.RuleId ?? run.OutcomeCode;
-        RecommendationIntentDraft[] recommendations = run.Proposal is { Command: null } proposal
-            ? [new RecommendationIntentDraft(run.OutcomeCode, asset.AssetId, title, proposal.Reason, proposal.Setpoint, proposal.SuggestedValue, proposal.Unit)]
-            : proposedGroup is null ? []
-            : proposedGroup.Members.Where(member => member is { Changed: true, Command: null })
-                .Select(member => new RecommendationIntentDraft(run.OutcomeCode, asset.AssetId, title, run.Reason ?? title,
-                    member.Setpoint, member.SuggestedValue, member.Unit)).ToArray();
+        // Each decision of the run brings its own recommendations, control requests and group evidence, coded by its own outcome.
+        var decided = run.Decisions is { } decisions
+            ? decisions.Select(item => new DecisionDraft(item.OutcomeCode, item.Title ?? item.RuleId ?? item.DecisionId,
+                item.Proposal, item.Group, item.Reason, item.ReasonCode)).ToArray()
+            : [new DecisionDraft(run.OutcomeCode, run.Title ?? run.RuleId ?? run.OutcomeCode, run.Proposal, run.Group, run.Reason, run.ReasonCode)];
+        var control = decided.SelectMany(item => item.ControlIntents(asset.AssetId)).ToArray();
+        var recommendations = decided.SelectMany(item => item.Recommendations(asset.AssetId)).ToArray();
+        var groups = decided.Where(item => item.Group is not null).Select(item => item.ActionGroup()).ToArray();
         return new(run.OutcomeCode, results, recommendations, control, run.State ?? new Dictionary<string, string>())
         {
             AlarmIntents = run.AlarmIntents is { Count: > 0 } intents
                 ? intents.Select(intent => new AlarmIntentDraft(intent.Id, intent.Action, intent.Source)).ToArray()
                 : null,
-            ActionGroups = run.Group is { } evidence
-                ? [new ActionGroupDraft(evidence.RuleId, evidence.Status, run.Reason, run.ReasonCode,
-                    evidence.Members.Select(member => new ActionGroupMemberDraft(member.Setpoint, member.SuggestedValue, member.PreviousValue, member.Unit, member.Changed)).ToArray(),
-                    evidence.Rollback.Select(step => new RollbackStepDraft(step.Setpoint, step.Value, step.Unit)).ToArray(),
-                    evidence.FailedInvariant)]
-                : null
+            ActionGroups = groups.Length > 0 ? groups : null,
+            Decisions = run.Decisions?.Select(item => new DecisionOutcomeDraft(item.DecisionId, item.OutcomeCode, item.RuleId,
+                item.Reason, item.ReasonCode)).ToArray()
         };
+    }
+
+    /// <summary>One decision's outcome turned into what the host materializes: advice, control requests and group evidence.</summary>
+    private sealed record DecisionDraft(string OutcomeCode, string Title, RulesProposal? Proposal, RulesGroupResult? Group,
+        string? Reason, string? ReasonCode)
+    {
+        private RulesGroupResult? Proposed => Group is { Status: RulesGroupResult.ProposedStatus } group ? group : null;
+
+        public IEnumerable<ControlIntentDraft> ControlIntents(Guid assetId) => Proposal is { Command: { } command } sent
+            ? [new ControlIntentDraft(OutcomeCode, assetId, command, sent.Setpoint, sent.SuggestedValue, sent.Unit, OutcomeCode)]
+            : (Proposed?.Members ?? []).Where(member => member is { Changed: true, Command: not null })
+                .Select(member => new ControlIntentDraft(OutcomeCode, assetId, member.Command!, member.Setpoint,
+                    member.SuggestedValue, member.Unit, OutcomeCode));
+
+        public IEnumerable<RecommendationIntentDraft> Recommendations(Guid assetId) => Proposal is { Command: null } proposal
+            ? [new RecommendationIntentDraft(OutcomeCode, assetId, Title, proposal.Reason, proposal.Setpoint, proposal.SuggestedValue, proposal.Unit)]
+            : (Proposed?.Members ?? []).Where(member => member is { Changed: true, Command: null })
+                .Select(member => new RecommendationIntentDraft(OutcomeCode, assetId, Title, Reason ?? Title,
+                    member.Setpoint, member.SuggestedValue, member.Unit));
+
+        public ActionGroupDraft ActionGroup() =>
+            new(Group!.RuleId, Group.Status, Reason, ReasonCode,
+                Group.Members.Select(member => new ActionGroupMemberDraft(member.Setpoint, member.SuggestedValue, member.PreviousValue, member.Unit, member.Changed)).ToArray(),
+                Group.Rollback.Select(step => new RollbackStepDraft(step.Setpoint, step.Value, step.Unit)).ToArray(),
+                Group.FailedInvariant);
     }
 
     private static RuleValue InputValue(LogicInputValue input, LogicDataRequirement requirement)

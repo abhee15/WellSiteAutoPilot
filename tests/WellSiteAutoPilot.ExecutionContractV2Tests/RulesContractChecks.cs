@@ -28,9 +28,22 @@ internal static class RulesContractChecks
         {
             var path = Path.Combine(AppContext.BaseDirectory, "rules-contract", name);
             Expect(File.Exists(path), $"{RulesContract.Folder}/{name} is missing. Run: {RulesContract.RegenerateCommand}");
-            Expect(File.ReadAllText(path).ReplaceLineEndings("\n") == expected,
-                $"{RulesContract.Folder}/{name} is out of date with the C# rules code. Run: {RulesContract.RegenerateCommand}");
+            var actual = File.ReadAllText(path).ReplaceLineEndings("\n");
+            Expect(actual == expected,
+                $"{RulesContract.Folder}/{name} is out of date with the C# rules code. Run: {RulesContract.RegenerateCommand}\n{FirstDifference(actual, expected)}");
         }
+    }
+
+    // Names the first line that differs, with the lines around it, so the change is clear from the log alone.
+    private static string FirstDifference(string actual, string expected)
+    {
+        var have = actual.Split('\n');
+        var want = expected.Split('\n');
+        var line = 0;
+        while (line < have.Length && line < want.Length && have[line] == want[line]) line++;
+        var from = Math.Max(0, line - 3);
+        string Around(string[] lines) => string.Join("\n", lines.Skip(from).Take(line - from + 4).Select((text, i) => $"{from + i + 1,5}: {text}"));
+        return $"First difference at line {line + 1}.\nChecked in:\n{Around(have)}\nGenerated:\n{Around(want)}";
     }
 
     private static void CompleteDefinition()

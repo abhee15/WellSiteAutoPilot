@@ -15,7 +15,12 @@ interface ScenarioEvidence {
   expectedCalculations?: Record<string, number> | null;
   expectedReasonCode?: string | null;
   expectedAlarms?: Record<string, string> | null;
+  expectedDecisions?: Record<string, { outcome?: string; reasonCode?: string; groupStatus?: string }> | null;
+  decisions?:
+    { decisionId: string; outcomeCode: string; reasonCode?: string | null; groupStatus?: string | null }[] | null;
 }
+
+const outcomeText = (code: string) => (code === 'NO_RULE_MATCHED' ? t('flow.testNoRule') : code);
 
 /** What else a scenario held true beyond its outcome; submission refuses one whose checks fail, so these all passed. */
 function checksText(item: ScenarioEvidence) {
@@ -23,6 +28,12 @@ function checksText(item: ScenarioEvidence) {
     ...Object.entries(item.expectedCalculations ?? {}).map(([name, value]) => name + ' = ' + value),
     ...(item.expectedReasonCode ? [t('review.checkedReason', { code: item.expectedReasonCode })] : []),
     ...Object.entries(item.expectedAlarms ?? {}).map(([id, action]) => id + ' ' + action),
+    ...Object.entries(item.expectedDecisions ?? {}).map(([name, expected]) =>
+      t('review.checkedDecision', {
+        name,
+        checks: [expected.outcome, expected.reasonCode, expected.groupStatus].filter(Boolean).join(' '),
+      }),
+    ),
   ].join(', ');
 }
 
@@ -307,7 +318,20 @@ export function RulesReview({
                 {inputNames.map((name) => (
                   <td key={name}>{item.values[name] ?? '—'}</td>
                 ))}
-                <td>{item.outcomeCode === 'NO_RULE_MATCHED' ? t('flow.testNoRule') : item.outcomeCode}</td>
+                <td>
+                  {item.decisions?.length
+                    ? item.decisions
+                        .map(
+                          (decision) =>
+                            decision.decisionId +
+                            ': ' +
+                            outcomeText(decision.outcomeCode) +
+                            (decision.reasonCode ? ' (' + decision.reasonCode + ')' : '') +
+                            (decision.groupStatus ? ' ' + decision.groupStatus : ''),
+                        )
+                        .join('; ')
+                    : outcomeText(item.outcomeCode)}
+                </td>
                 <td>
                   {item.proposal
                     ? item.proposal.setpoint +
