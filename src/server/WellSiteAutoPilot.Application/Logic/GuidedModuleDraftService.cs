@@ -9,7 +9,7 @@ namespace WellSiteAutoPilot.Application.Logic;
 
 public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts,
     LogicModulePackageService packages, LogicModuleApprovalService approvals, ILogicModuleCatalogRepository catalog,
-    GuidedProviderCatalogue providers)
+    GuidedProviderCatalogue providers, GuidedModuleCodeBuilder codeBuilder)
 {
     public async Task<IReadOnlyList<GuidedModuleDraft>> ListAsync(AccessSubject subject, int offset, int limit,
         string? adapterKey = null, CancellationToken cancellationToken = default)
@@ -30,10 +30,31 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
     {
         var provider = await providers.RequireAsync(content, cancellationToken);
         content = provider.Canonicalize(content);
-        await ValidateContentAsync(content, provider, cancellationToken);
+        if (content.Code is null) await ValidateContentAsync(content, provider, cancellationToken);
+        // A code draft is only ever made whole from a project, so it is built once here: code that does not compile is
+        // refused on arrival with the compiler's errors, instead of failing later at submission.
+        else _ = await codeBuilder.BuildAsync(content, cancellationToken);
         var draft = new GuidedModuleDraft(Guid.NewGuid(), subject.UserId, 1, content);
         await drafts.AddOwnedAsync(draft, subject, actor, cancellationToken);
         return draft;
+    }
+
+    /// <summary>
+    /// Replaces a code draft's code with a newer copy of its project, built first so code that doesn't compile is refused
+    /// before anything is saved. See <see cref="GuidedModuleDraft.ReplaceCode"/>.
+    /// </summary>
+    public async Task<GuidedModuleDraft> ReplaceCodeAsync(Guid id, int expectedRevision, GuidedModuleDraftContent content,
+        AccessSubject subject, SecurityActorContext actor, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        var draft = await GetAsync(id, subject, cancellationToken);
+        await RequireNotInstalledAsync(draft, cancellationToken);
+        var provider = await providers.RequireAsync(content, cancellationToken);
+        content = provider.Canonicalize(content);
+        var replaced = draft.ReplaceCode(expectedRevision, content);
+        _ = await codeBuilder.BuildAsync(content, cancellationToken);
+        await drafts.UpdateOwnedAsync(replaced, expectedRevision, subject, actor, cancellationToken);
+        return replaced;
     }
 
     /// <summary>Makes a new draft from a catalogue sample. Each start gets its own module id, so a sample can be started twice.</summary>
@@ -134,6 +155,28 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
     }
 
     /// <summary>
+    /// Builds a code draft's revision into its package and submits it for review; see <see cref="GuidedModuleCodeBuilder"/>.
+    /// A revision the author withdrew is never submitted twice, so its unchanged code goes back as the next revision, as
+    /// the app does for a withdrawn rules draft; the receipt names the revision submitted.
+    /// </summary>
+    public async Task<GuidedModuleSubmissionReceipt> SubmitCodeAsync(Guid id, int expectedRevision, AccessSubject subject,
+        SecurityActorContext actor, CancellationToken cancellationToken = default)
+    {
+        var draft = await GetAsync(id, subject, cancellationToken);
+        await RequireNotInstalledAsync(draft, cancellationToken);
+        if (draft.Content.Code is not null &&
+            draft.LatestReview is { Status: GuidedModuleReviewStatus.Withdrawn } withdrawn && withdrawn.Revision == expectedRevision)
+        {
+            var next = draft.ReplaceCode(expectedRevision, draft.Content);
+            await drafts.UpdateOwnedAsync(next, expectedRevision, subject, actor, cancellationToken);
+            draft = next with { LatestReview = null };
+            expectedRevision = next.Revision;
+        }
+        var submission = await draft.PrepareCodeSubmissionAsync(expectedRevision, codeBuilder, cancellationToken);
+        return await drafts.SubmitOwnedAsync(draft, submission, subject, actor, cancellationToken);
+    }
+
+    /// <summary>
     /// Runs every scenario the author has, saved or not, against the rules and reports each one passed or failed, the
     /// way submission checks them. With <paramref name="unsaved"/> the rules are the author's unsaved changes, prepared
     /// as <see cref="ResolveAsync"/> says; otherwise the saved revision. Nothing is read from a well and nothing is saved.
@@ -166,7 +209,7 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
     public async Task<Rules.RulesDiagnosticsResult> ValidateRulesAsync(Guid id, string? rulesJson,
         IReadOnlyList<Rules.RulesInput> inputs, AccessSubject subject, CancellationToken cancellationToken = default)
     {
-        await GetAsync(id, subject, cancellationToken);
+        (await GetAsync(id, subject, cancellationToken)).RequireRules();
         return Rules.RulesDiagnostics.Analyze(rulesJson, inputs);
     }
 
@@ -205,6 +248,7 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
             return draft;
         }
 
+        draft.RequireRules();
         await RequireNotInstalledAsync(draft, cancellationToken);
         return await PrepareEditAsync(draft, expectedRevision, unsaved, cancellationToken);
     }
@@ -219,6 +263,7 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
         ArgumentNullException.ThrowIfNull(draft);
         ArgumentNullException.ThrowIfNull(values);
         ArgumentNullException.ThrowIfNull(settings);
+        draft.RequireRules();
         if (draft.Content.RulesJson is not { } json)
             throw new WellSiteAutoPilotException("GUIDED_RULES_MISSING", FailureKind.Validation,
                 "This draft has no rules to try.");
@@ -257,6 +302,7 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
         AccessSubject subject, SecurityActorContext actor, CancellationToken cancellationToken = default)
     {
         var draft = await GetAsync(id, subject, cancellationToken);
+        draft.RequireRules();
         await RequireNotInstalledAsync(draft, cancellationToken);
         var edited = await PrepareEditAsync(draft, expectedRevision, content, cancellationToken);
         await drafts.UpdateOwnedAsync(edited, expectedRevision, subject, actor, cancellationToken);
@@ -282,6 +328,8 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
         CancellationToken cancellationToken = default)
     {
         var draft = await GetAsync(id, subject, cancellationToken);
+        // A code module's version is written in its code too, so its next version is made offline and imported.
+        draft.RequireRules();
         var manifest = draft.Content.Manifest;
         if (await catalog.GetAsync(manifest.ModuleId, manifest.Version, cancellationToken) is null)
             throw new WellSiteAutoPilotException("GUIDED_DRAFT_VERSION_NOT_INSTALLED", FailureKind.Conflict,

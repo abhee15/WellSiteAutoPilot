@@ -9,10 +9,20 @@ public sealed record SaveGuidedModuleDraftRequest(string ManifestJson, int? Expe
 /// <summary>Where an author wants an input read from: a preference unless Required. Parameters is a JSON object as text.</summary>
 public sealed record GuidedSourceHintRequest(string InputId, string ExternalSource);
 
+/// <summary>
+/// A draft. A rules draft carries its rules and scenarios; a code draft, written offline and imported, carries
+/// <see cref="CodeRuntime"/> (DotNet or Python) and, when one draft is read, its source in <see cref="CodeFiles"/>.
+/// </summary>
 public sealed record GuidedModuleDraftResponse(Guid Id, int Revision, string ManifestJson,
     IReadOnlyList<GuidedSourceHintRequest>? SourceHints = null,
     string? RulesJson = null, string? ScenariosJson = null, DateTimeOffset? UpdatedAtUtc = null, bool Submitted = false,
-    GuidedModuleReviewSummaryResponse? LatestReview = null);
+    GuidedModuleReviewSummaryResponse? LatestReview = null, string? CodeRuntime = null,
+    IReadOnlyList<GuidedModuleCodeFileResponse>? CodeFiles = null);
+
+/// <summary>One source file of a code draft, by its path inside the project's code folder.</summary>
+public sealed record GuidedModuleCodeFileResponse(string Path, string Text);
+
+public sealed record SubmitGuidedCodeRequest(int ExpectedRevision);
 
 public sealed record GuidedModuleReviewSummaryResponse(int Revision, string Status, DateTimeOffset SubmittedAtUtc,
     DateTimeOffset? DecidedAtUtc = null, string? DecisionBy = null, string? Reason = null);
@@ -28,10 +38,14 @@ public sealed record GuidedModuleSampleResponse(string Id, string Title, string 
 
 public sealed record GuidedModuleReviewItemResponse(Guid DraftId, int Revision, string DisplayName, DateTimeOffset SubmittedAtUtc);
 
-/// <summary>A submitted revision for review: the reviewed manifest and rules, and the author's scenario results as stored.</summary>
+/// <summary>
+/// A submitted revision for review: the reviewed manifest, and either the rules with the author's scenario results as
+/// stored, or, for a code draft, the source the package was built from.
+/// </summary>
 public sealed record GuidedModuleReviewResponse(Guid DraftId, int Revision, string PackageSha256, DateTimeOffset SubmittedAtUtc,
-    string ReviewedManifestJson, string RulesJson, string RulesEvidenceJson, string Status = "InReview",
-    DateTimeOffset? DecidedAtUtc = null, string? DecisionBy = null, string? Reason = null);
+    string ReviewedManifestJson, string? RulesJson, string RulesEvidenceJson, string Status = "InReview",
+    DateTimeOffset? DecidedAtUtc = null, string? DecisionBy = null, string? Reason = null,
+    IReadOnlyList<GuidedModuleCodeFileResponse>? CodeFiles = null);
 
 public sealed record ApproveGuidedModuleSubmissionRequest(string PackageSha256, string Reason);
 

@@ -57,6 +57,7 @@ import { contentKeys, draftBody } from './authoringSavedCopy';
 import type { AuthoringContent } from './authoringSavedCopy';
 import { useAuthoringMode } from './useAuthoringMode';
 import type { AuthoringMode } from './useAuthoringMode';
+import { AuthoringCodeDraft } from './AuthoringCodeDraft';
 import './authoringFlow.css';
 
 // The code editor brings its own libraries, so it loads only when someone opens Editor mode.
@@ -92,6 +93,7 @@ export function AuthoringFlow({
   const [hints, setHints] = useState<GuidedSourceHintRequest[]>([]);
   const [rules, setRules] = useState<RulesModel>(emptyRules);
   const [draft, setDraft] = useState<GuidedModuleDraftResponse | null>(null);
+  const [codeDraft, setCodeDraft] = useState<GuidedModuleDraftResponse | null>(null);
   // The draft as last loaded or saved; null until a draft exists on the server.
   const [saved, setSaved] = useState<AuthoringContent | null>(null);
   const [selected, setSelected] = useState<AuthoringSection>('inputs');
@@ -177,12 +179,18 @@ export function AuthoringFlow({
   useEffect(() => {
     if (!draftId) return;
     setApproved(false);
+    setCodeDraft(null);
     const controller = new AbortController();
     void getGuidedModuleDraft({ path: { id: draftId }, signal: controller.signal })
       .then(({ data }) => {
         if (controller.signal.aborted) return;
         if (!data?.manifestJson) {
           setFailed(t('flow.cannotOpen'));
+          return;
+        }
+        // Code written offline has no rules to edit; it opens on its own page.
+        if (data.codeRuntime) {
+          setCodeDraft(data);
           return;
         }
         const loaded = parseManifest(data.manifestJson) ?? {};
@@ -496,6 +504,8 @@ export function AuthoringFlow({
     setHints((previous) => [...previous.filter((item) => item.inputId !== inputId), ...(next ? [next] : [])]);
     setJustSaved(false);
   }
+
+  if (codeDraft) return <AuthoringCodeDraft key={codeDraft.id} draft={codeDraft} canReview={canReview} />;
 
   if (!draft && draftId) {
     return (

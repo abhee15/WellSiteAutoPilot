@@ -237,6 +237,57 @@ copy. `RulesCodeParityChecks` writes, builds and loads the module for every samp
 shape as the engine's, runs every scenario through both, and fails when the fixtures stop using some function, operator, kind
 of literal or program field, so the language and the program cannot grow past what is checked.
 
+### Code module drafts
+
+`feature/code-module-drafts` lets an author bring code written offline back into the app: importing a code project (a .NET
+project, such as one downloaded from rules, or a Python one) makes a new code module draft, private to the importer like any
+draft, which can be downloaded again, submitted, reviewed and approved. A draft holds rules or code, never both.
+
+- **What a code draft holds:** the project's manifest, which must already be executable, and the text files under `code/`
+  (UTF-8, at most 200 files and 1 MiB). The module SDK a downloaded .NET project carries in `code/sdk` is not kept, because the
+  app always builds and runs against its own copy; a download puts the app's copy back. Any other binary file is refused.
+- **Changing it:** a code draft is changed offline and brought back with **Update from project** on the draft's page, which
+  saves the project as the draft's next revision once it builds. It must be the same module and version in the same runtime,
+  and the draft must not be in review (withdraw it first); after a reviewer asks for changes, the same revision cannot be
+  submitted again, only an updated one. A withdrawn revision can be submitted again as it is: the app saves it unchanged as
+  the next revision, because a revision is submitted once. Importing the project instead makes a separate new draft. The
+  rules editors, scenario checks, preview, live test and the .NET download do not apply to it and refuse it by name; the
+  draft's page shows the source read only. Testing stays in the app for rules; code cannot run before it is reviewed, so a
+  code draft is submitted with no scenario results. A new version is made offline too, because the version is written in the
+  code.
+- **Decision: the app builds the package from the source, with the C# compiler and never with MSBuild.** The package a
+  reviewer approves is built by the app from the very files the reviewer reads, and it carries them: a .NET package holds the
+  module's assembly and its source under `payload/source/`, and a Python package is its source. A package the author built and
+  attached would leave the reviewer unable to tell whether it matches the source. MSBuild runs whatever targets and tasks a
+  project names, so building the way `dotnet build` does would run the author's code on the server before anyone reviewed it.
+  The C# compiler (Roslyn 5.0.0, the compiler of the .NET 10 SDK) reads C# and writes an assembly; the app loads no analyzer,
+  source generator or package from the project. It compiles every `.cs` file beside and below the project's one `.csproj`
+  (outside `bin` and `obj`) against the .NET runtime's own assemblies and the module SDK, which is all the worker gives a
+  module, deterministically, so a revision always builds the same bytes. The project file is read for the settings that
+  change what the compiler makes (target framework, which must be the SDK's; nullable; implicit usings; warnings as errors;
+  assembly name; root namespace; language version) and refused, naming the element, when it holds anything else: package or
+  project references, a reference other than the SDK, targets, imports, tasks or unsafe code. Then a project never builds one
+  way offline and another in the app. A module that needs more is packed offline with the SDK and uploaded under Logic modules,
+  as before.
+- **When it builds:** on import, so a project that does not compile is refused on arrival with the compiler's first errors by
+  file and line, and on submit, which builds the revision being submitted. One build runs at a time and each stops after 30
+  seconds. Python has nothing to compile: the import checks that the entry point's module file is there.
+- The compiler lives in its own project, `WellSiteAutoPilot.ModuleBuild`, behind `IModuleCodeCompiler`, so neither the
+  Application nor the worker carries it. It is a library inside the server: it compiles against reference assemblies shipped
+  as a package (`Basic.Reference.Assemblies.Net100`), so the server needs no .NET SDK, MSBuild, .NET Framework or Windows
+  component, and builds the same on Linux and Windows. It adds about 16 MB to the server's files. Python is not compiled.
+- **On screen:** the module list names a code draft's runtime beside its provider and downloads it straight away, since it has
+  one project to give back; the draft's page shows its facts, its source files, Download, Update from project, Submit and
+  Withdraw; a reviewer reads the same source files from the submitted package.
+
+CI builds the .NET project downloaded from every sample draft through the app's builder, runs the package in the worker's
+package host beside the rules package, and requires the same result; refuses each kind of project file the builder does not
+support; imports, downloads and submits code projects in both runtimes; and updates a code draft from its project through each
+refusal (in review, another user, an old revision, a rules project, another module, a rules draft, a build error) before it
+succeeds, then withdraws and resubmits it (`CodeDraftChecks`). The live HTTP check (`verify_grant_administration.py`) runs
+the same journey against the server and a real database: import, submit, review with the source, request changes, update,
+resubmit, withdraw and resubmit unchanged, with the access and content-type refusals on each route.
+
 ## Keeping the lanes apart
 
 | File or area | Owner | Others |

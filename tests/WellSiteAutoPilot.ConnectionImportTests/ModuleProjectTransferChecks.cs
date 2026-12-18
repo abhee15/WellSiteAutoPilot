@@ -33,7 +33,7 @@ internal static class ModuleProjectTransferChecks
     {
         var providers = new GuidedProviderCatalogue(new AdapterCatalogueChecks.Gateway(new AdapterCatalog(new CygNetApiClient()).List()));
         var repository = new OwnedDrafts();
-        var drafts = new GuidedModuleDraftService(repository, null!, null!, null!, providers);
+        var drafts = new GuidedModuleDraftService(repository, null!, null!, null!, providers, CodeBuild.Builder);
         var transfers = new ModuleProjectTransferService(drafts, providers);
         var author = new AccessSubject(Guid.NewGuid());
         var other = new AccessSubject(Guid.NewGuid());
@@ -83,7 +83,7 @@ internal static class ModuleProjectTransferChecks
     /// <summary>
     /// A draft downloads as a .NET code project written from its rules: named apart from the rules project, the same bytes
     /// each time, as private as the draft, reading back as a code project for the draft's adapter whose manifest names the
-    /// written module, and pointed to package upload rather than imported. That the code does what the rules do is held by
+    /// written module, and imported back as a code draft of the importer's. That the code does what the rules do is held by
     /// the rules-to-code parity checks, which build it.
     /// </summary>
     private static async Task DotNetDownloadAsync(ModuleProjectTransferService transfers, GuidedModuleDraft original,
@@ -114,8 +114,20 @@ internal static class ModuleProjectTransferChecks
                     "code/" + RulesCSharpModule.SdkReferencePath
                 }.Order(StringComparer.Ordinal), StringComparer.Ordinal),
             id + ": the .NET project holds the project file, the module, its formulas, a README and the SDK it builds against.");
-        await RejectAsync(() => transfers.ImportAsync(new MemoryStream(download.Content), other, otherActor),
-            "MODULE_PROJECT_CODE_NOT_IMPORTABLE", id + ": a .NET download is pointed to package upload, not turned into a draft.");
+
+        // Imported, it becomes a code draft of the importer's: built on arrival, kept as source without the SDK, and
+        // downloaded again as exactly the project it came from.
+        var imported = await transfers.ImportAsync(new MemoryStream(download.Content), other, otherActor);
+        var code = imported.Draft.Content.Code;
+        Expect(code is not null && imported.Draft.Content.RulesJson is null && imported.Draft.Content.ScenariosJson is null &&
+               imported.Ignored.Count == 0 && imported.Draft.Id != original.Id,
+            id + ": a .NET download imports as a new code draft with nothing left unread.");
+        Expect(code!.Files.Select(file => "code/" + file.Path).SequenceEqual(project.CodeFiles.Select(file => file.Path)
+                .Where(path => path != "code/" + RulesCSharpModule.SdkReferencePath).Order(StringComparer.Ordinal), StringComparer.Ordinal),
+            id + ": a code draft keeps every source file of the project and leaves the SDK out.");
+        var again = await transfers.DownloadAsync(imported.Draft.Id, other);
+        Expect(again.FileName == $"{manifest.ModuleId}-{manifest.Version}.zip" && again.Content.AsSpan().SequenceEqual(download.Content),
+            id + ": a code draft downloads as exactly the project it was imported from, SDK included.");
         await RejectAsync(() => transfers.DownloadAsync(original.Id, other, ModuleProjectDownloadFormat.DotNet),
             "GUIDED_DRAFT_NOT_FOUND", id + ": a draft cannot be downloaded as .NET by anyone but its author.");
     }
@@ -219,7 +231,7 @@ internal static class ModuleProjectTransferChecks
         var codeProject = ModuleProjectFormat.Write(new ModuleProject(adapter, ModuleProjectDefinitionKind.Code,
             new GuidedModuleDraftContent(code), [new("code/WellInputCheck/EntryPoint.cs", "// entry point\n"u8.ToArray())], []));
         await RejectAsync(() => transfers.ImportAsync(new MemoryStream(Zip(codeProject)), author, actor),
-            "MODULE_PROJECT_CODE_NOT_IMPORTABLE", "A code project is pointed to package upload, not turned into a draft.");
+            "GUIDED_CODE_INVALID", "A .NET code project without its project file is refused before anything is built.");
 
         Expect((await drafts.ListAsync(author, 0, 100)).Count == before, "A refused import saves nothing.");
     }
@@ -243,7 +255,7 @@ internal static class ModuleProjectTransferChecks
         return zip.Entries.Select(entry => entry.FullName).ToArray();
     }
 
-    private static ModuleProjectEntry[] Entries(byte[] archive)
+    internal static ModuleProjectEntry[] Entries(byte[] archive)
     {
         using var zip = new ZipArchive(new MemoryStream(archive), ZipArchiveMode.Read);
         return zip.Entries.Select(entry =>
@@ -255,7 +267,7 @@ internal static class ModuleProjectTransferChecks
         }).ToArray();
     }
 
-    private static byte[] Zip(IReadOnlyList<ModuleProjectEntry> entries)
+    internal static byte[] Zip(IReadOnlyList<ModuleProjectEntry> entries)
     {
         using var buffer = new MemoryStream();
         using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
@@ -278,7 +290,7 @@ internal static class ModuleProjectTransferChecks
             return entry with { Content = Encoding.UTF8.GetBytes(node.ToJsonString()) };
         }).ToArray();
 
-    private static async Task RejectAsync(Func<Task> action, string code, string message)
+    internal static async Task RejectAsync(Func<Task> action, string code, string message)
     {
         try
         {
@@ -292,15 +304,21 @@ internal static class ModuleProjectTransferChecks
         throw new InvalidOperationException(message + " It was accepted.");
     }
 
-    private static void Expect(bool condition, string message)
+    internal static void Expect(bool condition, string message)
     {
         if (!condition) throw new InvalidOperationException(message);
     }
 
-    /// <summary>Drafts kept per owner, as the real repository keeps them: nobody finds or lists another author's draft.</summary>
-    private sealed class OwnedDrafts : IGuidedModuleDraftRepository
+    /// <summary>
+    /// Drafts kept per owner, as the real repository keeps them: nobody finds or lists another author's draft. A submission is
+    /// kept as it was handed over, for the checks to read.
+    /// </summary>
+    internal sealed class OwnedDrafts : IGuidedModuleDraftRepository
     {
         private readonly Dictionary<Guid, (Guid Owner, GuidedModuleDraft Draft)> items = [];
+        private readonly HashSet<Guid> inReview = [];
+
+        public List<GuidedModuleSubmission> Submissions { get; } = [];
 
         public Guid OwnerOf(Guid id) => items[id].Owner;
 
@@ -319,8 +337,19 @@ internal static class ModuleProjectTransferChecks
             Task.FromResult<IReadOnlyList<GuidedModuleDraft>>(items.Values.Where(item => item.Owner == subject.UserId)
                 .Select(item => item.Draft).OrderBy(draft => draft.Id).Skip(offset).Take(limit).ToArray());
 
+        /// <summary>Mirrors the repository's guards: the owner's draft at the expected revision, and not while a revision is in review.</summary>
         public Task UpdateOwnedAsync(GuidedModuleDraft draft, int expectedRevision, AccessSubject subject, SecurityActorContext actor,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+            CancellationToken cancellationToken = default)
+        {
+            if (!items.TryGetValue(draft.Id, out var item) || item.Owner != subject.UserId || item.Draft.Revision != expectedRevision
+                || draft.Revision != expectedRevision + 1)
+                throw new WellSiteAutoPilotException("GUIDED_DRAFT_REVISION_CONFLICT", FailureKind.Conflict, "The guided draft changed.");
+            if (inReview.Contains(draft.Id))
+                throw new WellSiteAutoPilotException("GUIDED_DRAFT_IN_REVIEW", FailureKind.Conflict, "This draft is in review.");
+            items[draft.Id] = (item.Owner, draft);
+            return Task.CompletedTask;
+        }
+
         public Task DeleteOwnedAsync(GuidedModuleDraft draft, int expectedRevision, AccessSubject subject, SecurityActorContext actor,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<GuidedModuleReviewItem>> ListPendingSubmissionsAsync(AccessSubject subject, int offset, int limit,
@@ -330,8 +359,24 @@ internal static class ModuleProjectTransferChecks
         public Task<GuidedModuleReviewSummary> RequestChangesAsync(Guid id, int revision, string reason, AccessSubject subject,
             SecurityActorContext actor, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<GuidedModuleReviewSummary> WithdrawOwnedAsync(Guid id, int revision, AccessSubject subject,
-            SecurityActorContext actor, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+            SecurityActorContext actor, CancellationToken cancellationToken = default)
+        {
+            if (!items.TryGetValue(id, out var item) || item.Owner != subject.UserId || !inReview.Remove(id))
+                throw new InvalidOperationException("Nothing in review to withdraw.");
+            var summary = new GuidedModuleReviewSummary(revision, GuidedModuleReviewStatus.Withdrawn, DateTimeOffset.UnixEpoch);
+            items[id] = (item.Owner, item.Draft with { LatestReview = summary });
+            return Task.FromResult(summary);
+        }
         public Task<GuidedModuleSubmissionReceipt> SubmitOwnedAsync(GuidedModuleDraft draft, GuidedModuleSubmission submission,
-            AccessSubject subject, SecurityActorContext actor, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+            AccessSubject subject, SecurityActorContext actor, CancellationToken cancellationToken = default)
+        {
+            if (!items.TryGetValue(draft.Id, out var item) || item.Owner != subject.UserId) throw new InvalidOperationException("Not the owner.");
+            if (!inReview.Add(draft.Id)) throw new InvalidOperationException("Already in review.");
+            if (Submissions.Any(item => item.DraftId == draft.Id && item.DraftRevision == submission.DraftRevision))
+                throw new InvalidOperationException("A revision is submitted once.");
+            Submissions.Add(submission);
+            return Task.FromResult(new GuidedModuleSubmissionReceipt(draft.Id, submission.DraftRevision,
+                submission.Artifact.Package.Sha256, DateTimeOffset.UnixEpoch));
+        }
     }
 }

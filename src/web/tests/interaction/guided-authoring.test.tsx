@@ -1397,3 +1397,51 @@ it('brings the chosen step into view after a tap or an add, and leaves the page 
   window.localStorage.clear();
   vi.unstubAllGlobals();
 });
+
+it('opens a code draft on its own page, with its source and no rules editor', async () => {
+  vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listLogicModules).mockResolvedValue({ data: [] } as never);
+  vi.mocked(getGuidedModuleDraft).mockResolvedValue({
+    data: {
+      id: 'code-draft',
+      revision: 1,
+      manifestJson: JSON.stringify({ moduleId: 'authoring.code', version: '1.0.0', displayName: 'Offline check' }),
+      rulesJson: null,
+      codeRuntime: 'Python',
+      codeFiles: [{ path: 'module.py', text: 'def run(context):\n    return []' }],
+    },
+  } as never);
+  await atHash('#authoring/draft:code-draft', async () => {
+    render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
+    expect(await screen.findByRole('heading', { name: 'Source files (1)' })).toBeTruthy();
+    expect(screen.getByText('Python code')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Update from project' })).toBeTruthy();
+    expect(screen.queryByLabelText('Module name')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+});
+
+it('shows a reviewer the submitted source of a code module', async () => {
+  vi.mocked(getGuidedModuleSubmission).mockResolvedValue({
+    data: {
+      draftId: 'code-draft',
+      revision: 2,
+      packageSha256: 'b'.repeat(64),
+      reviewedManifestJson: JSON.stringify({
+        moduleId: 'authoring.code',
+        version: '1.0.0',
+        displayName: 'Offline check',
+      }),
+      rulesJson: null,
+      rulesEvidenceJson: '[]',
+      codeFiles: [{ path: 'Module.cs', text: 'public sealed class Module { }' }],
+    },
+  } as never);
+  render(<ModuleReview canApprove initialReviewReference="code-draft/2" onRefresh={async () => {}} />);
+  expect(await screen.findByRole('heading', { name: 'Offline check' })).toBeTruthy();
+  expect(screen.getByRole('region', { name: 'Source of Module.cs' }).textContent).toBe(
+    'public sealed class Module { }',
+  );
+  expect(screen.queryByText('Unavailable')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Approve module' })).toBeTruthy();
+});

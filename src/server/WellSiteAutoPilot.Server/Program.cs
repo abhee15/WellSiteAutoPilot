@@ -22,6 +22,7 @@ using WellSiteAutoPilot.Application.Connections.Importing;
 using WellSiteAutoPilot.Application.Executions;
 using WellSiteAutoPilot.Application.Logic;
 using WellSiteAutoPilot.Application.Logic.Projects;
+using WellSiteAutoPilot.ModuleBuild;
 using WellSiteAutoPilot.Application.ConfiguredLogic;
 using WellSiteAutoPilot.Application.System;
 using WellSiteAutoPilot.Application.Scheduling;
@@ -215,7 +216,7 @@ builder.Services.AddScoped<LogicModuleCatalogService>();
 builder.Services.AddScoped<LogicModulePackageService>();
 builder.Services.AddScoped<GuidedProviderCatalogue>();
 builder.Services.AddSingleton<AdapterReadRuleCache>().AddScoped<IAdapterReadRuleSource, GatewayAdapterReadRuleSource>();
-builder.Services.AddScoped<GuidedModuleDraftService>();
+builder.Services.AddSingleton<IModuleCodeCompiler, RoslynModuleCompiler>().AddSingleton<GuidedModuleCodeBuilder>().AddScoped<GuidedModuleDraftService>();
 builder.Services.AddScoped<ModuleProjectTransferService>();
 builder.Services.AddScoped<GuidedLivePreviewService>();
 builder.Services.AddScoped<IGuidedHistoryGateway>(services =>
@@ -1339,7 +1340,8 @@ v1.MapGet(
 v1.MapGet("/guided-module-drafts",
     async (int? offset, int? limit, string? adapterKey, GuidedModuleDraftService drafts, RequestAccessContext access,
         CancellationToken cancellationToken) =>
-        (await drafts.ListAsync(access.Subject, offset ?? 0, limit ?? 25, adapterKey, cancellationToken)).Select(ToGuidedDraft).ToArray())
+        (await drafts.ListAsync(access.Subject, offset ?? 0, limit ?? 25, adapterKey, cancellationToken))
+            .Select(draft => ToGuidedDraft(draft, withCode: false)).ToArray())
     .WithName("ListGuidedModuleDrafts").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
     .Produces<GuidedModuleDraftResponse[]>();
 
@@ -1402,6 +1404,7 @@ v1.MapDelete("/guided-module-drafts/{id:guid}",
     .Produces(StatusCodes.Status204NoContent);
 
 v1.MapModuleProjectTransfer();
+v1.MapGuidedCodeDrafts();
 
 v1.MapGet("/guided-module-submissions",
     async (int? offset, int? limit, GuidedModuleDraftService drafts, RequestAccessContext access,
@@ -1418,7 +1421,7 @@ v1.MapGet("/guided-module-drafts/{id:guid}/submissions/{revision:int}",
         var reviewed = await drafts.GetSubmissionAsync(id, revision, access.Subject, cancellationToken);
         return new GuidedModuleReviewResponse(id, revision, reviewed.PackageSha256, reviewed.SubmittedAtUtc,
             reviewed.ReviewedManifestJson, reviewed.RulesJson, reviewed.RulesEvidenceJson, reviewed.Status.ToString(),
-            reviewed.DecidedAtUtc, reviewed.DecisionBy, reviewed.Reason);
+            reviewed.DecidedAtUtc, reviewed.DecisionBy, reviewed.Reason, ToGuidedCodeFiles(reviewed.CodeFiles));
     })
     .WithName("GetGuidedModuleSubmission").RequireAuthorization(WellSitePolicies.GuidedDraftReview)
     .Produces<GuidedModuleReviewResponse>();
@@ -2369,11 +2372,16 @@ static GuidedRulesDiagnosticsResponse ToRulesDiagnostics(WellSiteAutoPilot.Appli
 static GuidedSourceHint[]? ToSourceHints(IReadOnlyList<GuidedSourceHintRequest>? hints) =>
     hints?.Select(item => new GuidedSourceHint(item.InputId, item.ExternalSource)).ToArray();
 
-static GuidedModuleDraftResponse ToGuidedDraft(GuidedModuleDraft draft) =>
+// A list leaves a code draft's source out (up to 1 MiB each); reading the one draft gives it.
+static GuidedModuleDraftResponse ToGuidedDraft(GuidedModuleDraft draft, bool withCode = true) =>
     new(draft.Id, draft.Revision, GuidedDraftManifestJson.Serialize(draft.Content.Manifest),
         draft.Content.SourceHints?.Select(item => new GuidedSourceHintRequest(item.InputId, item.ExternalSource)).ToArray(),
         draft.Content.RulesJson, draft.Content.ScenariosJson, draft.UpdatedAtUtc, draft.LatestReview is not null,
-        draft.LatestReview is null ? null : ToGuidedReviewSummary(draft.LatestReview));
+        draft.LatestReview is null ? null : ToGuidedReviewSummary(draft.LatestReview),
+        draft.Content.Code is null ? null : draft.Content.Manifest.Runtime.ToString(),
+        withCode ? ToGuidedCodeFiles(draft.Content.Code?.Files) : null);
+static GuidedModuleCodeFileResponse[]? ToGuidedCodeFiles(IReadOnlyList<GuidedModuleCodeFile>? files) =>
+    files?.Select(file => new GuidedModuleCodeFileResponse(file.Path, file.Text)).ToArray();
 static GuidedModuleReviewSummaryResponse ToGuidedReviewSummary(GuidedModuleReviewSummary review) =>
     new(review.Revision, review.Status.ToString(), review.SubmittedAtUtc, review.DecidedAtUtc, review.DecisionBy, review.Reason);
 static AssetTypeResponse ToAssetTypeResponse(WellSiteAutoPilot.Domain.Assets.AssetTypeDefinition assetType) => new(

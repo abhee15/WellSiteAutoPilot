@@ -20,6 +20,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/integration/WellSiteAutoPilot.IntegrationGateway/WellSiteAutoPilot.IntegrationGateway.csproj" />
+    <ProjectReference Include="../../src/server/WellSiteAutoPilot.ModuleBuild/WellSiteAutoPilot.ModuleBuild.csproj" />
     <Compile Include="../Shared/ShippedReadRules.cs" Link="Shared/ShippedReadRules.cs" />
   </ItemGroup>
 </Project>
