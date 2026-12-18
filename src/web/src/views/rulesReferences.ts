@@ -1,0 +1,406 @@
+// Where a module reads each of its names, and how a rename follows them. The expression names come from the same
+// tokens the server's RuleExpressionParser reads (see tokenize in expressionCheck.ts); the shared cases in
+// tests/fixtures/rules-expression-names.json hold the two sides to the same answer.
+import { tokenize, type Token } from './expressionCheck';
+import { inputsWindowedBy, renameWindowSetting } from './contractManifest';
+import type { RuleAudit, RuleGroup, RuleItem, RuleRecommendation, RulesModel } from './rulesModel';
+import type { Scenario } from './AuthoringTests';
+
+/** A name an expression reads and where: a run state when it is the whole argument of previous or hasPrevious. */
+export interface ExpressionName {
+  name: string;
+  start: number;
+  end: number;
+  state: boolean;
+}
+
+/** A {Name} placeholder in a reason, by the position of the name inside the braces. */
+export interface TemplateName {
+  name: string;
+  start: number;
+  end: number;
+}
+
+const keywords = new Set(['true', 'false', 'and', 'or', 'not']);
+const stateFunctions = new Set(['previous', 'hasprevious']);
+const isSymbol = (token: Token | undefined, symbol: string) => token?.type === 'symbol' && token.text === symbol;
+
+/**
+ * The token index of the one name that is a call's whole first argument, however bracketed, which the server reads as
+ * the state item. An argument that is anything else, such as a sum, names no state. A call still being typed counts up
+ * to the end of the text.
+ */
+function soleName(tokens: Token[], from: number): number | null {
+  let depth = 0;
+  const names: number[] = [];
+  let other = false;
+  for (let index = from; index < tokens.length; index++) {
+    const token = tokens[index];
+    if (token.type === 'end') break;
+    if (isSymbol(token, '(')) depth++;
+    else if (isSymbol(token, ')')) {
+      if (depth === 0) break;
+      depth--;
+    } else if (isSymbol(token, ',') && depth === 0) break;
+    else if (token.type === 'name') names.push(index);
+    else other = true;
+  }
+  return names.length === 1 && !other ? names[0] : null;
+}
+
+/** Every name an expression reads, in order. Keywords and function names are not names; text in quotes is a value. */
+export function expressionNames(expression: string): ExpressionName[] {
+  const tokens = tokenize(expression, true);
+  const states = new Set<number>();
+  tokens.forEach((token, index) => {
+    if (token.type !== 'name' || !stateFunctions.has(token.text.toLowerCase()) || !isSymbol(tokens[index + 1], '('))
+      return;
+    const argument = soleName(tokens, index + 2);
+    if (argument !== null) states.add(argument);
+  });
+  return tokens.flatMap((token, index) =>
+    token.type !== 'name' || keywords.has(token.text.toLowerCase()) || isSymbol(tokens[index + 1], '(')
+      ? []
+      : [
+          {
+            name: token.text,
+            start: token.position,
+            end: token.position + token.text.length,
+            state: states.has(index),
+          },
+        ],
+  );
+}
+
+/** Every {Name} a reason writes, as the server's RuleTemplate reads it; {{ and }} are braces, not placeholders. */
+export function templateNames(template: string): TemplateName[] {
+  const found: TemplateName[] = [];
+  for (let index = 0; index < template.length; index++) {
+    const c = template[index];
+    if ((c === '{' || c === '}') && template[index + 1] === c) {
+      index++;
+      continue;
+    }
+    if (c !== '{') continue;
+    const end = template.indexOf('}', index + 1);
+    if (end < 0) break;
+    const name = template.slice(index + 1, end);
+    if (/^[A-Za-z][A-Za-z0-9_]*$/.test(name)) found.push({ name, start: index + 1, end });
+    index = end;
+  }
+  return found;
+}
+
+/** Replaces the given ranges of a text, which must not overlap. */
+function replaceRanges(text: string, ranges: { start: number; end: number }[], to: string): string {
+  return [...ranges]
+    .sort((a, b) => b.start - a.start)
+    .reduce((result, range) => result.slice(0, range.start) + to + result.slice(range.end), text);
+}
+
+/** The items a module names and other parts read by that name. */
+export type NamedItemKind = 'input' | 'setting' | 'calculation' | 'state';
+
+/** Inputs, settings and calculations share one namespace in expressions; run state is read through previous. */
+const isValue = (kind: NamedItemKind) => kind !== 'state';
+
+/** A part of the module that reads a name. */
+export type UsePlace =
+  | { kind: 'calculation' | 'rule' | 'audit' | 'input' | 'scenario'; name: string }
+  | { kind: 'constraint'; number: number };
+
+/** How a piece of text reads names: an expression, a reason with {Name} placeholders, or a whole field that is one name. */
+type TextRole = 'expression' | 'template' | 'valueName' | 'stateName';
+
+/** Called for each piece of text in a definition that can read a name; returns the text to keep. */
+type Visit = (text: string, role: TextRole, place: UsePlace) => string;
+
+const visitText = <T extends string | null | undefined>(value: T, role: TextRole, place: UsePlace, visit: Visit): T =>
+  (typeof value === 'string' && value !== '' ? visit(value, role, place) : value) as T;
+
+function visitRecommendation(item: RuleRecommendation, place: UsePlace, visit: Visit): RuleRecommendation {
+  return {
+    ...item,
+    valueExpression: visit(item.valueExpression, 'expression', place),
+    currentValue: visitText(item.currentValue, 'valueName', place, visit),
+    minimumFrom: visitText(item.minimumFrom, 'valueName', place, visit),
+    maximumFrom: visitText(item.maximumFrom, 'valueName', place, visit),
+    maximumChangeFrom: visitText(item.maximumChangeFrom, 'valueName', place, visit),
+  };
+}
+
+function visitGroup(group: RuleGroup, place: UsePlace, visit: Visit): RuleGroup {
+  return {
+    ...group,
+    members: group.members.map((member) => visitRecommendation(member, place, visit)),
+    ...(group.invariants
+      ? {
+          invariants: group.invariants.map((invariant) => ({
+            ...invariant,
+            expression: visit(invariant.expression, 'expression', place),
+            reason: visit(invariant.reason, 'template', place),
+          })),
+        }
+      : {}),
+  };
+}
+
+function visitRule(rule: RuleItem, visit: Visit): RuleItem {
+  const place: UsePlace = { kind: 'rule', name: rule.id };
+  const next: RuleItem = {
+    ...rule,
+    when: visit(rule.when, 'expression', place),
+    reason: visit(rule.reason, 'template', place),
+    recommend: rule.recommend ? visitRecommendation(rule.recommend, place, visit) : rule.recommend,
+  };
+  if (rule.group) next.group = visitGroup(rule.group, place, visit);
+  if (rule.set)
+    next.set = Object.fromEntries(
+      Object.entries(rule.set).map(([name, expression]) => [
+        visit(name, 'stateName', place),
+        visit(expression, 'expression', place),
+      ]),
+    );
+  return next;
+}
+
+function visitAudit(audit: RuleAudit, visit: Visit): RuleAudit {
+  const place: UsePlace = { kind: 'audit', name: audit.id };
+  return {
+    ...audit,
+    elements: audit.elements.map((element) => visit(element, 'valueName', place)),
+    onFail:
+      audit.onFail.reason === undefined
+        ? audit.onFail
+        : { ...audit.onFail, reason: visit(audit.onFail.reason, 'template', place) },
+  };
+}
+
+/** Walks every piece of text in the logic that can read a name, in the order a reader meets them. */
+function visitRules(model: RulesModel, visit: Visit): RulesModel {
+  const next: RulesModel = {
+    ...model,
+    calculations: model.calculations.map((item) => ({
+      ...item,
+      expression: visit(item.expression, 'expression', { kind: 'calculation', name: item.id }),
+    })),
+    rules: model.rules.map((rule) => visitRule(rule, visit)),
+  };
+  if (model.constraints)
+    next.constraints = model.constraints.map((item, index) =>
+      visit(item, 'expression', { kind: 'constraint', number: index + 1 }),
+    );
+  if (model.audits) next.audits = model.audits.map((audit) => visitAudit(audit, visit));
+  return next;
+}
+
+/** The ranges of a text that read this name in this namespace. */
+function rangesOf(text: string, role: TextRole, name: string, state: boolean): { start: number; end: number }[] {
+  switch (role) {
+    case 'expression':
+      return expressionNames(text).filter((item) => item.name === name && item.state === state);
+    case 'template':
+      return state ? [] : templateNames(text).filter((item) => item.name === name);
+    case 'valueName':
+      return !state && text === name ? [{ start: 0, end: text.length }] : [];
+    case 'stateName':
+      return state && text === name ? [{ start: 0, end: text.length }] : [];
+  }
+}
+
+const samePlace = (a: UsePlace, b: UsePlace) =>
+  a.kind === b.kind &&
+  (a.kind === 'constraint' ? a.number === (b as typeof a).number : a.name === (b as typeof a).name);
+
+/** What a module holds that can read a name: its logic, and optionally its input list and its scenarios. */
+export interface NamedContent {
+  rules: RulesModel;
+  manifest?: string;
+  scenarios?: Scenario[];
+}
+
+/**
+ * Every part of the module that reads this item, each once. An item in this list can't be removed without breaking
+ * what reads it. A scenario's recorded value is not a use, since removing the item removes the value too; a scenario
+ * that checks a calculation's or a state's result is.
+ */
+export function usesOf(content: NamedContent, kind: NamedItemKind, name: string): UsePlace[] {
+  const found: UsePlace[] = [];
+  const add = (place: UsePlace) => {
+    if (!found.some((item) => samePlace(item, place))) found.push(place);
+  };
+  visitRules(content.rules, (text, role, place) => {
+    if (rangesOf(text, role, name, !isValue(kind)).length > 0) add(place);
+    return text;
+  });
+  if (kind === 'setting' && content.manifest)
+    for (const input of inputsWindowedBy(content.manifest, name)) add({ kind: 'input', name: input });
+  for (const scenario of content.scenarios ?? []) {
+    const checks =
+      kind === 'calculation' ? scenario.expectedCalculations : kind === 'state' ? scenario.expectedState : undefined;
+    if (checks && name in checks) add({ kind: 'scenario', name: scenario.name });
+  }
+  return found;
+}
+
+/** The logic with every read of `from` in this namespace pointed at `to`. The item itself keeps its name. */
+export function renameReads(model: RulesModel, kind: NamedItemKind, from: string, to: string): RulesModel {
+  return visitRules(model, (text, role) => replaceRanges(text, rangesOf(text, role, from, !isValue(kind)), to));
+}
+
+/** The items an author renames in place, each at its position in its own list. */
+export type RenameKind = 'setting' | 'calculation' | 'state' | 'rule';
+
+const renameAt = <T>(list: T[], index: number, rename: (item: T) => T) =>
+  list.map((item, at) => (at === index ? rename(item) : item));
+
+/** How many items of the module answer to this name where the kind's reads look for it. */
+function declared(model: RulesModel, inputNames: string[], kind: RenameKind, name: string): number {
+  const names =
+    kind === 'rule'
+      ? model.rules.map((item) => item.id)
+      : kind === 'state'
+        ? (model.state ?? []).map((item) => item.name)
+        : [...inputNames, ...model.parameters.map((item) => item.id), ...model.calculations.map((item) => item.id)];
+  return names.filter((item) => item === name).length;
+}
+
+/**
+ * Renames the item at `index` of its list and everything that reads it: the logic, the input windows read from a
+ * setting, and the scenarios' recorded values and checks. When another item shares the old name, which the module can't
+ * save, nothing can tell whose reads are whose, so only the item itself is renamed.
+ */
+export function renameEverywhere(
+  content: NamedContent,
+  inputNames: string[],
+  kind: RenameKind,
+  index: number,
+  to: string,
+): NamedContent {
+  const { rules } = content;
+  const from =
+    kind === 'setting'
+      ? rules.parameters[index]?.id
+      : kind === 'calculation'
+        ? rules.calculations[index]?.id
+        : kind === 'state'
+          ? rules.state?.[index]?.name
+          : rules.rules[index]?.id;
+  if (from === undefined || from === to) return content;
+  const follow = declared(rules, inputNames, kind, from) === 1;
+  const read = follow && kind !== 'rule' ? renameReads(rules, kind, from, to) : rules;
+  const next: RulesModel =
+    kind === 'setting'
+      ? { ...read, parameters: renameAt(read.parameters, index, (item) => ({ ...item, id: to })) }
+      : kind === 'calculation'
+        ? { ...read, calculations: renameAt(read.calculations, index, (item) => ({ ...item, id: to })) }
+        : kind === 'state'
+          ? { ...read, state: renameAt(read.state ?? [], index, (item) => ({ ...item, name: to })) }
+          : { ...read, rules: renameAt(read.rules, index, (item) => ({ ...item, id: to })) };
+  return {
+    rules: next,
+    ...(content.manifest !== undefined
+      ? { manifest: follow ? renameInManifest(content.manifest, kind, from, to) : content.manifest }
+      : {}),
+    ...(content.scenarios !== undefined
+      ? { scenarios: follow ? renameInScenarios(content.scenarios, kind, from, to) : content.scenarios }
+      : {}),
+  };
+}
+
+/** The input list with every history window read from a renamed setting following it. */
+export function renameInManifest(manifest: string, kind: NamedItemKind | 'rule', from: string, to: string): string {
+  return kind === 'setting' ? renameWindowSetting(manifest, from, to) : manifest;
+}
+
+const renameKey = <T>(record: Record<string, T> | undefined, from: string, to: string) =>
+  record && from in record
+    ? Object.fromEntries(Object.entries(record).map(([key, value]) => [key === from ? to : key, value]))
+    : record;
+
+const renamePairs = <T extends { name: string }>(pairs: T[] | undefined, from: string, to: string) =>
+  pairs?.map((pair) => (pair.name === from ? { ...pair, name: to } : pair));
+
+/** Where the run state of a rule that runs once per day is kept between runs, as the server names it. */
+export const oncePerKey = (ruleId: string) => 'oncePer:' + ruleId;
+
+/** The scenarios with their recorded values and checks for a renamed item, or rule, under its new name. */
+export function renameInScenarios(
+  scenarios: Scenario[],
+  kind: NamedItemKind | 'rule',
+  from: string,
+  to: string,
+): Scenario[] {
+  return scenarios.map((scenario) => {
+    switch (kind) {
+      case 'input':
+        return {
+          ...scenario,
+          values: renamePairs(scenario.values, from, to) ?? scenario.values,
+          ...(scenario.textValues ? { textValues: renamePairs(scenario.textValues, from, to) } : {}),
+        };
+      case 'setting':
+        return {
+          ...scenario,
+          settings: renamePairs(scenario.settings, from, to) ?? scenario.settings,
+          ...(scenario.textSettings ? { textSettings: renamePairs(scenario.textSettings, from, to) } : {}),
+        };
+      case 'calculation':
+        return scenario.expectedCalculations
+          ? { ...scenario, expectedCalculations: renameKey(scenario.expectedCalculations, from, to) }
+          : scenario;
+      case 'state':
+      case 'rule': {
+        const [old, now] = kind === 'rule' ? [oncePerKey(from), oncePerKey(to)] : [from, to];
+        return {
+          ...scenario,
+          ...(scenario.previousState ? { previousState: renameKey(scenario.previousState, old, now) } : {}),
+          ...(scenario.expectedState ? { expectedState: renameKey(scenario.expectedState, old, now) } : {}),
+        };
+      }
+    }
+  });
+}
+
+/** A record without one key; none at all once nothing is left, which is how a scenario says it has none. */
+function dropKey<T>(record: Record<string, T> | undefined, name: string): Record<string, T> | undefined {
+  if (!record || !(name in record)) return record;
+  const rest = Object.entries(record).filter(([key]) => key !== name);
+  return rest.length === 0 ? undefined : Object.fromEntries(rest);
+}
+
+const dropPairs = <T extends { name: string }>(pairs: T[] | undefined, name: string) =>
+  pairs?.filter((pair) => pair.name !== name);
+
+/**
+ * The scenarios without the values they recorded for a removed item, so Run all still gives a value for each input and
+ * setting the module has, and no others. Checks on an item are uses and stop its removal, so none are dropped here.
+ */
+export function forgetInScenarios(scenarios: Scenario[], kind: NamedItemKind | 'rule', name: string): Scenario[] {
+  return scenarios.map((scenario) => {
+    switch (kind) {
+      case 'input':
+        return {
+          ...scenario,
+          values: dropPairs(scenario.values, name) ?? scenario.values,
+          ...(scenario.textValues ? { textValues: dropPairs(scenario.textValues, name) } : {}),
+        };
+      case 'setting':
+        return {
+          ...scenario,
+          settings: dropPairs(scenario.settings, name) ?? scenario.settings,
+          ...(scenario.textSettings ? { textSettings: dropPairs(scenario.textSettings, name) } : {}),
+        };
+      case 'state':
+      case 'rule': {
+        const key = kind === 'rule' ? oncePerKey(name) : name;
+        if (!scenario.previousState || !(key in scenario.previousState)) return scenario;
+        const { previousState, ...rest } = scenario;
+        const left = dropKey(previousState, key);
+        return left ? { ...rest, previousState: left } : rest;
+      }
+      case 'calculation':
+        return scenario;
+    }
+  });
+}

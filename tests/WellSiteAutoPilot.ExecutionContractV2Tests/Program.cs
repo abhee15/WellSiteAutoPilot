@@ -182,6 +182,7 @@ await WellSiteAutoPilot.ExecutionContractV2Tests.RulesSubmissionChecks.RunAsync(
 WellSiteAutoPilot.ExecutionContractV2Tests.RuleExpressionChecks.Run();
 WellSiteAutoPilot.ExecutionContractV2Tests.RulesEngineChecks.Run();
 WellSiteAutoPilot.ExecutionContractV2Tests.RulesNameFixtureChecks.Run();
+WellSiteAutoPilot.ExecutionContractV2Tests.RulesExpressionNameFixtureChecks.Run();
 WellSiteAutoPilot.ExecutionContractV2Tests.RulesContractChecks.Run();
 WellSiteAutoPilot.ExecutionContractV2Tests.RulesInputKindChecks.Run();
 WellSiteAutoPilot.ExecutionContractV2Tests.RulesEngineGapChecks.Run();

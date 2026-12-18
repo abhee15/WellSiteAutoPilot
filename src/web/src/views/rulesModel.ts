@@ -226,6 +226,32 @@ export const newNameProblem = (
   name: string,
 ): NameProblem | undefined => nameProblem(name, namesInUse(model, kind, inputNames), readByExpressions.has(kind));
 
+/** The module without the item at `index` of its kind's list, so the item's own name is not counted as taken. */
+function withoutItem(model: RulesModel, kind: NamedKind, index: number): RulesModel {
+  const keep = <T>(list: T[]) => list.filter((_, at) => at !== index);
+  switch (kind) {
+    case 'setting':
+      return { ...model, parameters: keep(model.parameters) };
+    case 'calculation':
+      return { ...model, calculations: keep(model.calculations) };
+    case 'state':
+      return { ...model, state: keep(model.state ?? []) };
+    case 'rule':
+      return { ...model, rules: keep(model.rules) };
+    case 'audit':
+      return { ...model, audits: keep(model.audits ?? []) };
+  }
+}
+
+/** Why the item at `index` can't be renamed to `name`: the same check as adding, with the item's own name free. */
+export const renameProblem = (
+  model: RulesModel,
+  kind: NamedKind,
+  inputNames: string[],
+  index: number,
+  name: string,
+): NameProblem | undefined => newNameProblem(withoutItem(model, kind, index), kind, inputNames, name);
+
 /** Why a new invariant in this group can't take `name`: invariant names are unique within their group. */
 export const newInvariantNameProblem = (group: RuleGroup, name: string): NameProblem | undefined =>
   nameProblem(name, new Set((group.invariants ?? []).map((item) => item.id)), false);

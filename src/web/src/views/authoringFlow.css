@@ -242,6 +242,12 @@
 /* Four related fields with a sentence of help under each. They sit two to a line (group with its ordinal, element with
    its unit) and fall back to one column when the panel is narrow, so help text never wraps a word at a time in a
    squeezed column. The button ends the last row, where the eye finishes. */
+/* The parts that still read an item an author tried to remove. */
+.authoring-uses {
+  margin: var(--space-4) 0 0;
+  padding-inline-start: var(--space-16);
+}
+
 .authoring-add {
   container-type: inline-size;
 }

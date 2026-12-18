@@ -1,6 +1,7 @@
 import { Trash2 } from 'lucide-react';
 import { ActionButton } from '../components/ActionButton';
 import { AddByName, nameProblemCopy } from './AuthoringLogic';
+import { NameField, useAuthoringNames, useGuardedRemove } from './AuthoringNames';
 import { CardHead } from './AuthoringCard';
 import { CheckboxField, NumberField, SelectField, TextField } from '../components/FormFields';
 import { Section } from '../components/Section';
@@ -9,13 +10,13 @@ import type { MessageKey } from '../localization';
 import {
   addParameter,
   newNameProblem,
+  renameProblem,
   parameterKinds,
   parameterProblems,
   removeParameter,
   setParameterKind,
   updateParameter,
 } from './rulesModel';
-import { ruleLimits } from './rulesContract.generated';
 import type { ParameterKind, ParameterProblem, RulesModel } from './rulesModel';
 
 const problemCopy: Record<
@@ -60,7 +61,13 @@ export function ParametersEditor({
         <ul className="authoring-flow-inputs">
           {rules.parameters.map((_, index) => (
             <li key={index} className="authoring-flow-input">
-              <ParameterCard rules={rules} index={index} problem={problems.get(index)} onChange={onChange} />
+              <ParameterCard
+                rules={rules}
+                index={index}
+                inputNames={takenNames}
+                problem={problems.get(index)}
+                onChange={onChange}
+              />
             </li>
           ))}
         </ul>
@@ -82,14 +89,19 @@ export function ParametersEditor({
 export function ParameterCard({
   rules,
   index,
+  inputNames,
   problem,
   onChange,
 }: {
   rules: RulesModel;
   index: number;
+  /** The names of the module's inputs, which a setting may not take. */
+  inputNames: string[];
   problem: ParameterProblem | undefined;
   onChange: (next: RulesModel) => void;
 }) {
+  const names = useAuthoringNames(rules, inputNames, onChange);
+  const guard = useGuardedRemove(names);
   const item = rules.parameters[index];
   if (!item) return null;
   return (
@@ -104,17 +116,18 @@ export function ParameterCard({
             icon={Trash2}
             iconOnly
             variant="quiet"
-            onClick={() => onChange(removeParameter(rules, index))}
+            onClick={() => guard.remove('setting', item.id, () => onChange(removeParameter(rules, index)))}
           />
         }
       />
+      {guard.notice}
       <div className="authoring-card-body">
-        <TextField
+        <NameField
           label={t('flow.parameterName')}
-          value={item.id}
-          maxLength={ruleLimits.maximumIdentifierLength}
-          error={problem === 'name' || problem === 'duplicate' ? t(problemCopy[problem]) : undefined}
-          onChange={(event) => onChange(updateParameter(rules, index, { id: event.target.value.trim() }))}
+          name={item.id}
+          problem={problem === 'name' || problem === 'duplicate' ? problem : undefined}
+          check={(name) => renameProblem(rules, 'setting', inputNames, index, name)}
+          onRename={(name) => names.rename('setting', index, name)}
         />
         <SelectField
           label={t('flow.parameterKind')}

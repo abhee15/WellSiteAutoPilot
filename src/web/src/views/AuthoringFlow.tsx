@@ -33,7 +33,9 @@ import { CalculationsEditor, RulesEditor } from './AuthoringLogic';
 import { AuditsEditor, RunStateEditor } from './AuthoringRunState';
 import { InputCard, aggregationLabels, sourceLabels, text } from './AuthoringInputCard';
 import { AuthoringOutline, outline, type AuthoringSection } from './AuthoringOutline';
+import { AuthoringNamesProvider, type AuthoringNames } from './AuthoringNames';
 import { AuthoringTestPanel } from './AuthoringTestPanel';
+import { forgetInScenarios, renameEverywhere, usesOf } from './rulesReferences';
 import { parseScenarios, type Scenario } from './AuthoringTests';
 import { ParametersEditor, hasParameterProblems } from './AuthoringParameters';
 import { emptyRules, logicProblems, parseRules } from './rulesModel';
@@ -353,6 +355,24 @@ export function AuthoringFlow({
   const provider = providers.find((item) => item.adapterKey === providerKey);
   const inputs = useMemo(() => (manifest ? inputsOf(manifest) : []), [manifest]);
   const inputNames = useMemo(() => inputs.map(inputName), [inputs]);
+  // Renames and removals reach the whole draft: the logic, the input list's windows and the scenarios together.
+  const names = useMemo<AuthoringNames>(
+    () => ({
+      usesOf: (kind, name) => usesOf({ rules, manifest, scenarios }, kind, name),
+      rename: (kind, index, to) => {
+        const next = renameEverywhere({ rules, manifest, scenarios }, inputNames, kind, index, to);
+        setRules(next.rules);
+        if (next.manifest !== undefined) setManifest(next.manifest);
+        if (next.scenarios !== undefined) setScenarios(next.scenarios);
+        setJustSaved(false);
+      },
+      forget: (kind, name) => {
+        setScenarios((previous) => forgetInScenarios(previous, kind, name));
+        setJustSaved(false);
+      },
+    }),
+    [rules, manifest, scenarios, inputNames],
+  );
   const counts: Record<AuthoringSection, number> = {
     inputs: inputs.length,
     parameters: rules.parameters.length,
@@ -773,29 +793,33 @@ export function AuthoringFlow({
           <>
             <AuthoringOutline selected={selected} counts={counts} problems={problemSections} onSelect={setSelected} />
             <div className="authoring-workbench-main">
-              <fieldset className="authoring-workbench-editor" disabled={locked}>
-                {selected === 'parameters' && (
-                  <ParametersEditor rules={rules} takenNames={inputNames} onChange={editRules} />
-                )}
-                {selected === 'calculations' && (
-                  <CalculationsEditor rules={rules} inputNames={inputNames} onChange={editRules} />
-                )}
-                {selected === 'audits' && <AuditsEditor rules={rules} inputNames={inputNames} onChange={editRules} />}
-                {selected === 'state' && <RunStateEditor rules={rules} inputNames={inputNames} onChange={editRules} />}
-                {selected === 'rules' && (
-                  <RulesEditor rules={rules} inputNames={inputNames} commands={commands} onChange={editRules} />
-                )}
-                {selected === 'inputs' && (
-                  <InputsEditor
-                    providerKey={providerKey}
-                    externalSources={provider?.externalSources ?? []}
-                    manifest={manifest}
-                    hints={hints}
-                    onEdit={edit}
-                    onHint={changeHint}
-                  />
-                )}
-              </fieldset>
+              <AuthoringNamesProvider value={names}>
+                <fieldset className="authoring-workbench-editor" disabled={locked}>
+                  {selected === 'parameters' && (
+                    <ParametersEditor rules={rules} takenNames={inputNames} onChange={editRules} />
+                  )}
+                  {selected === 'calculations' && (
+                    <CalculationsEditor rules={rules} inputNames={inputNames} onChange={editRules} />
+                  )}
+                  {selected === 'audits' && <AuditsEditor rules={rules} inputNames={inputNames} onChange={editRules} />}
+                  {selected === 'state' && (
+                    <RunStateEditor rules={rules} inputNames={inputNames} onChange={editRules} />
+                  )}
+                  {selected === 'rules' && (
+                    <RulesEditor rules={rules} inputNames={inputNames} commands={commands} onChange={editRules} />
+                  )}
+                  {selected === 'inputs' && (
+                    <InputsEditor
+                      providerKey={providerKey}
+                      externalSources={provider?.externalSources ?? []}
+                      manifest={manifest}
+                      hints={hints}
+                      onEdit={edit}
+                      onHint={changeHint}
+                    />
+                  )}
+                </fieldset>
+              </AuthoringNamesProvider>
             </div>
           </>
         )}
