@@ -27,6 +27,20 @@ public static class AdapterReadEndpoints
             .Produces<EngineeringValue>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status404NotFound);
 
+        // Several current values of one object at once, for the live preview's "current values" source. Any adapter with a
+        // current read answers; one that reads them together registers its own snapshot read.
+        routes.MapPost("/adapters/{adapterKey}/current-snapshot",
+            async (string adapterKey, AdapterCurrentSnapshotRequest request, AdapterCatalog catalog, IServiceProvider services,
+                CancellationToken cancellationToken) =>
+                catalog.FindRegistration(adapterKey) is { } registration &&
+                await AdapterCurrentSnapshotReader.ReadAsync(registration, request, services, cancellationToken) is { } snapshot
+                    ? Results.Ok(snapshot)
+                    : Results.NotFound())
+            .WithName("ReadAuthorizedCurrentSnapshot")
+            .RequireAuthorization(ServiceCaller.ServerPolicy)
+            .Produces<AdapterCurrentSnapshot>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status404NotFound);
+
         routes.MapPost("/adapters/{adapterKey}/history",
             async (string adapterKey, ConnectionHistoryRequest request, AdapterCatalog catalog, IServiceProvider services,
                 CancellationToken cancellationToken) =>

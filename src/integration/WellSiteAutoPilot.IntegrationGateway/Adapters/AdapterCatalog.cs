@@ -132,6 +132,9 @@ public sealed class AdapterCatalog
             services.GetRequiredService<ForeSiteConnectionMeasurements>().ReadHistoryAsync(request, token)) with
         {
             Current = (request, services, token) => new(services.GetRequiredService<ForeSiteConnectionMeasurements>().ReadAsync(request, token)),
+            // One status document carries every catalogued reading, so ForeSite answers a snapshot with one read.
+            CurrentSnapshot = (request, services, token) =>
+                services.GetRequiredService<ForeSiteConnectionMeasurements>().ReadCurrentSnapshotAsync(request, token),
             Test = BuiltInAdapterConnections.TestForeSiteAsync,
             Discover = BuiltInAdapterConnections.DiscoverForeSiteAsync
         };

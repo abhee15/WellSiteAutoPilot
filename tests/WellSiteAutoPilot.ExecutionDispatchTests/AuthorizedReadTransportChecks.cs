@@ -70,7 +70,8 @@ internal static class AuthorizedReadTransportChecks
             }
         }
         await consumer.StopAsync(CancellationToken.None);
-        Console.WriteLine("Authenticated broker read RPC uses durable IDs only, ignores forged routing, returns safe failures and excludes settings from worker replies.");
+        Console.WriteLine("Authenticated broker read RPC uses durable IDs only, ignores forged routing, returns safe failures and excludes settings from worker replies; " +
+                          "a refusal reaches the engine as \"no value\" only when the adapter declares its code so.");
     }
     private sealed class Reads : IExecutionReadRepository
     {

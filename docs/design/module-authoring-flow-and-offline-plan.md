@@ -77,8 +77,9 @@ These run on the first branches of each lane and their results are written back 
    retired the ForeSite-only authoring guidance endpoint: the adapter operations response carries each adapter's asset types,
    their classification and each read's classes (`appliesTo`), and the inputs editor offers the draft adapter's own classes
    (with its own label) and checks a named point against the adapter's own whole-name pattern. The live preview gates a
-   classified reading on the asset type's description, not the ForeSite key. Still ForeSite-specific: the preview's
-   surveillance snapshot, which reads ForeSite's own Gateway route; it moves when that snapshot becomes a described operation.
+   classified reading on the asset type's description, not the ForeSite key. `feature/preview-snapshot-from-adapter` then
+   retired ForeSite's surveillance route: the preview's **Current values** source reads the named current readings of any
+   adapter through the Gateway's neutral current snapshot route (see the adapter capability reference).
 6. Spike the Flow drawing: React Flow with dagre against our own SVG, measured on a 12-step, 3-decision draft at 1440, 1024 and
    768 CSS px, with keyboard navigation.
 

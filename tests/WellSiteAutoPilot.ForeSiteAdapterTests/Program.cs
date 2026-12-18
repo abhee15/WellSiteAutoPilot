@@ -138,7 +138,8 @@ static async Task LiveIfConfigured()
     if (Environment.GetEnvironmentVariable("FORESITE_WELL_ID") is { Length: > 0 } wellId)
     {
         var report = await WellSiteAutoPilot.Integration.ForeSite.ForeSiteSurveillanceSnapshot.DescribeAsync(
-            new WellSiteAutoPilot.Integration.ForeSite.ForeSiteSession(client), wellId, CancellationToken.None);
+            new WellSiteAutoPilot.Integration.ForeSite.ForeSiteSession(client), wellId,
+            ForeSiteSurveillanceCatalogue.All.Select(item => item.Quantity).ToArray(), CancellationToken.None);
         foreach (var group in report.Observations.GroupBy(item => item.Status))
             Console.WriteLine($"Live well {wellId} {group.Key}: {group.Count()} ({string.Join(", ", group.Select(item => item.Quantity))})");
         Expect(report.Observations.All(item => item.Status != "UnitMismatch"),

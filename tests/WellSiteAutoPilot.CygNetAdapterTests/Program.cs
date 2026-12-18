@@ -21,6 +21,7 @@ HostDomainChecks.Run();
 await HistoryChecks.RunAsync();
 await PointCatalogChecks.RunAsync();
 await GenericReadRouteChecks.RunAsync();
+await CurrentSnapshotRouteChecks.RunAsync();
 await HostedAdapterChecks.RunAsync();
 await SimulatedHistoryChecks.RunAsync();
 UnitChecks.Run();
