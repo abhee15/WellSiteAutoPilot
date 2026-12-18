@@ -16,12 +16,13 @@
       { "id": "Enabled", "unit": null, "default": 1, "minimum": null, "maximum": null, "assignable": false, "kind": "bool" }
     ],
     "calculations": [
-      { "id": "Gap", "expression": "Target - MinSpm", "unit": "spm" }
+      { "id": "Gap", "expression": "Target - MinSpm", "unit": "spm" },
+      { "id": "Wide", "expression": "Gap > Window", "unit": null, "kind": "bool" }
     ],
     "rules": [
       {
         "id": "Retune",
-        "when": "Enabled and Gap > Window",
+        "when": "Enabled and Wide",
         "reason": "Retune speeds around {Target}.",
         "outcomeCode": "RETUNE",
         "title": "Retune speeds",

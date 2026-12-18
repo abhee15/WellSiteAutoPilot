@@ -20,7 +20,8 @@ export type RulesCatalogue = {
     defaultValue?: string;
     optional?: boolean;
   }[];
-  calculations: { name: string; unit: string | null; expression: string }[];
+  /** `kind` is number or bool (a yes or no); a server older than yes or no calculations sends none. */
+  calculations: { name: string; unit: string | null; expression: string; kind?: string }[];
   functions: {
     name: string;
     signature: string;

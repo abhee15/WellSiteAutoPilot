@@ -71,9 +71,10 @@ public static class RulesPackageBuilder
         var executable = manifest with
         {
             ManifestVersion = 1,
-            // A module that makes several decisions runs as its own entry point and reports each decision, which needs SDK 1.3.
+            // A module that makes several decisions runs as its own entry point and reports each decision; it and a module
+            // with yes or no calculations need SDK 1.3.
             EntryPoint = definition.ModuleEntryPoint,
-            MinimumSdkVersion = definition.HasDecisions ? "1.3.0" : "1.1.0",
+            MinimumSdkVersion = definition.MinimumSdkVersion,
             OutputRequirements = null,
             CommandRequirements = DeclaredCommands(manifest, definition),
             DataRequirements = manifest.DataRequirements

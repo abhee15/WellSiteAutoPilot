@@ -66,6 +66,11 @@ Drafts are private to their author until submitted (`GuidedModuleDraftRepository
   so the module still does what it did. Removing the only decision turns the draft back into v1 the same way.
 - A v2 scenario expects the run to end with every decision made (`DECISIONS_EVALUATED`) or with an audit's code, and checks each
   decision's outcome, reason code and group status on its own.
+- A calculation may be a yes or no (`"kind": "bool"`, a condition such as `PumpedOff = Fillage < Low`) as well as a number. Rules,
+  checks, run state and reasons read it by name; it has no unit and is no limit or current value. Runs report conditions apart from
+  numbers (`conditions` beside `calculations`), scenarios check them in `expectedConditions`, and the hosted run's engineering
+  results still carry numbers with units only. A definition with a yes or no calculation needs module SDK 1.3 under either entry
+  point; the worker refuses a package that declares an older SDK, and engines older than 1.3 refuse the unknown `kind` field.
 - The C# rules model remains the single source of truth; the JSON schema, the language catalogue and the web's generated model are
   produced from it, as for v1 (`modules/authoring/schemas`).
 

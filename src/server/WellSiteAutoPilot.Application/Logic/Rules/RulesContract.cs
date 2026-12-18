@@ -114,6 +114,7 @@ public static class RulesContract
         ["kinds"] = new JsonObject
         {
             ["parameter"] = Strings(RulesSyntax.ParameterKinds),
+            ["calculation"] = Strings(RulesSyntax.CalculationKinds),
             ["state"] = Strings(RulesSyntax.StateKinds),
             ["alarmAction"] = Strings(RulesSyntax.AlarmActions),
             ["auditMode"] = Strings(RulesSyntax.AuditModes),
@@ -206,6 +207,9 @@ public static class RulesContract
                 break;
             case (nameof(RulesParameter), "kind"):
                 OneOf(node, RulesSyntax.ParameterKinds);
+                break;
+            case (nameof(RulesCalculation), "kind"):
+                OneOf(node, RulesSyntax.CalculationKinds);
                 break;
             case (nameof(RulesParameter), "values"):
                 node["maxItems"] = RulesSyntax.MaximumEnumValues;

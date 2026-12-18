@@ -41,6 +41,9 @@ import {
   ruleIncomplete,
   rulesOfDecision,
   setRuleDecision,
+  isCondition,
+  nameKinds,
+  groupSetpointProblem,
 } from './rulesModel';
 import type {
   NameProblem,
@@ -56,7 +59,7 @@ import { ruleLimits } from './rulesContract.generated';
 import { checkExpression } from './expressionCheck';
 import { NameField, nameError, useAuthoringNames, useGuardedRemove } from './AuthoringNames';
 import { DecisionHead } from './AuthoringDecisions';
-import { addDecisionEverywhere } from './rulesReferences';
+import { addDecisionEverywhere, setCalculationKindEverywhere, updateGroupMember } from './rulesReferences';
 import type { DecisionClash } from './rulesModel';
 import type { ExpressionIssue, ExpressionKind } from './expressionCheck';
 import type { MessageKey } from '../localization';
@@ -65,6 +68,9 @@ const numberOf = (value: string) => (value === '' ? null : Number(value));
 
 type StateKinds = ReturnType<typeof stateKindsOf>;
 const noState: StateKinds = new Map();
+/** The kind of each name a formula may read that is not a number; the rest are numbers. */
+type NameKinds = ReadonlyMap<string, ExpressionKind>;
+const noKinds: NameKinds = new Map();
 
 const kindKey: Record<ExpressionKind, MessageKey> = {
   number: 'flow.exprGivesNumber',
@@ -122,6 +128,7 @@ function ExpressionField({
   value,
   names,
   state = noState,
+  kinds = noKinds,
   expect,
   error,
   required,
@@ -131,13 +138,14 @@ function ExpressionField({
   value: string;
   names: string[];
   state?: StateKinds;
+  kinds?: NameKinds;
   expect: ExpressionKind;
   error?: string;
   required?: boolean;
   onChange: (next: string) => void;
 }) {
   const insert = (word: string) => onChange(value + (value === '' || value.endsWith(' ') ? '' : ' ') + word);
-  const checked = checkExpression(value, names, state);
+  const checked = checkExpression(value, names, state, kinds);
   const problem = checked
     ? 'issue' in checked
       ? issueText(checked.issue, value)
@@ -330,12 +338,13 @@ export function CalculationCard({
   const guard = useGuardedRemove(names);
   const item = rules.calculations[index];
   if (!item) return null;
+  const condition = isCondition(item);
   return (
     <>
       <CardHead
         tag={t('flow.tagDerived')}
         name={item.id}
-        meta={[item.expression && '= ' + item.expression]}
+        meta={[condition && t('flow.calculationYesNo'), item.expression && '= ' + item.expression]}
         actions={
           <ActionButton
             label={t('flow.removeCalculation')}
@@ -355,19 +364,35 @@ export function CalculationCard({
           check={(name) => renameProblem(rules, 'calculation', inputNames, index, name)}
           onRename={(name) => names.rename('calculation', index, name)}
         />
-        <TextField
-          label={t('flow.parameterUnit')}
-          value={item.unit ?? ''}
-          maxLength={32}
-          onChange={(event) => onChange(updateCalculation(rules, index, { unit: event.target.value || null }))}
-        />
+        <SelectField
+          label={t('flow.calculationKind')}
+          helper={condition ? t('flow.calculationYesNoHelp') : undefined}
+          value={condition ? 'bool' : 'number'}
+          onChange={(event) =>
+            names.reshape((content) =>
+              setCalculationKindEverywhere(content, index, event.target.value === 'bool' ? 'bool' : 'number'),
+            )
+          }
+        >
+          <option value="number">{t('flow.calculationNumber')}</option>
+          <option value="bool">{t('flow.calculationYesNo')}</option>
+        </SelectField>
+        {!condition && (
+          <TextField
+            label={t('flow.parameterUnit')}
+            value={item.unit ?? ''}
+            maxLength={32}
+            onChange={(event) => onChange(updateCalculation(rules, index, { unit: event.target.value || null }))}
+          />
+        )}
       </div>
       <ExpressionField
         label={t('flow.expression')}
         value={item.expression}
         names={namesBefore(rules, inputNames, index)}
         state={stateKindsOf(rules)}
-        expect="number"
+        kinds={nameKinds(rules, names.textInputs)}
+        expect={condition ? 'boolean' : 'number'}
         onChange={(next) => onChange(updateCalculation(rules, index, { expression: next }))}
       />
     </>
@@ -408,16 +433,23 @@ function RecommendationFields({
   recommend,
   names,
   state,
+  kinds,
   commands,
+  setpointProblem,
   onChange,
 }: {
   recommend: RuleRecommendation;
   names: string[];
   state: StateKinds;
+  kinds: NameKinds;
   commands: AdapterCommandResponse[];
+  /** In a group, invariants read the setpoint by name, so it is renamed like a name; elsewhere it is plain text. */
+  setpointProblem?: (name: string) => NameProblem | undefined;
   onChange: (next: RuleRecommendation) => void;
 }) {
   const set = (patch: Partial<RuleRecommendation>) => onChange({ ...recommend, ...patch });
+  // A current value and a limit are numbers, so a yes or no or a list value is never offered for them.
+  const numbers = names.filter((name) => !kinds.has(name));
   const sends = recommend.command !== null;
   const known = commands.some((item) => item.name === recommend.command);
   // A command fixes the setpoint and unit, so the control gate and the provider see the same quantity.
@@ -454,13 +486,23 @@ function RecommendationFields({
         {commands.length === 0 && !sends ? t('flow.sendCommandNone') : t('flow.sendCommandHint')}
       </p>
       <div className="authoring-card-body">
-        <TextField
-          label={t('flow.setpoint')}
-          value={recommend.setpoint}
-          maxLength={ruleLimits.maximumSetpointLength}
-          disabled={sends}
-          onChange={(event) => set({ setpoint: event.target.value })}
-        />
+        {setpointProblem && !sends ? (
+          <NameField
+            label={t('flow.setpoint')}
+            name={recommend.setpoint}
+            problem={recommend.setpoint === '' ? undefined : setpointProblem(recommend.setpoint)}
+            check={setpointProblem}
+            onRename={(setpoint) => set({ setpoint })}
+          />
+        ) : (
+          <TextField
+            label={t('flow.setpoint')}
+            value={recommend.setpoint}
+            maxLength={ruleLimits.maximumSetpointLength}
+            disabled={sends}
+            onChange={(event) => set({ setpoint: event.target.value })}
+          />
+        )}
         <TextField
           label={t('flow.parameterUnit')}
           value={recommend.unit ?? ''}
@@ -474,6 +516,7 @@ function RecommendationFields({
         value={recommend.valueExpression}
         names={names}
         state={state}
+        kinds={kinds}
         expect="number"
         onChange={(next) => set({ valueExpression: next })}
       />
@@ -488,7 +531,7 @@ function RecommendationFields({
             onChange={(event) => set({ currentValue: event.target.value || null })}
           >
             <option value="">{t('flow.noneChosen')}</option>
-            {names.map((name) => (
+            {numbers.map((name) => (
               <option key={name} value={name}>
                 {name}
               </option>
@@ -546,7 +589,7 @@ function RecommendationFields({
               onChange={(event) => set({ [key]: event.target.value || null })}
             >
               <option value="">{t('flow.limitFixed')}</option>
-              {names.map((name) => (
+              {numbers.map((name) => (
                 <option key={name} value={name}>
                   {name}
                 </option>
@@ -603,13 +646,18 @@ function GroupFields({
   group,
   names,
   state,
+  kinds,
   commands,
+  onMember,
   onChange,
 }: {
   group: RuleGroup;
   names: string[];
   state: StateKinds;
+  kinds: NameKinds;
   commands: AdapterCommandResponse[];
+  /** One member changed; its setpoint is read by the invariants, so a new name follows into them. */
+  onMember: (index: number, next: RuleRecommendation) => void;
   onChange: (next: RuleGroup) => void;
 }) {
   const invariantNames = groupNames(names, group);
@@ -639,10 +687,10 @@ function GroupFields({
               recommend={member}
               names={names}
               state={state}
+              kinds={kinds}
               commands={commands}
-              onChange={(next) =>
-                onChange({ ...group, members: members.map((item, at) => (at === index ? next : item)) })
-              }
+              setpointProblem={(name) => groupSetpointProblem(names, group, index, name)}
+              onChange={(next) => onMember(index, next)}
             />
           </li>
         ))}
@@ -675,6 +723,7 @@ function GroupFields({
                 value={item.expression}
                 names={invariantNames}
                 state={state}
+                kinds={kinds}
                 expect="boolean"
                 onChange={(next) => onChange(updateInvariant(group, index, { expression: next }))}
               />
@@ -772,6 +821,7 @@ export function RuleCard({
   if (!item) return null;
   const names = namesBefore(rules, inputNames, null);
   const state = stateKindsOf(rules);
+  const kinds = nameKinds(rules, named.textInputs);
   const outcome: 'report' | 'hold' | 'single' | 'group' =
     item.group !== undefined ? 'group' : item.recommend !== null ? 'single' : (intent ?? 'report');
   // Each decision tries only its own rules, so a rule's place is among the rules of its decision.
@@ -881,6 +931,7 @@ export function RuleCard({
           value={item.when}
           names={names}
           state={state}
+          kinds={kinds}
           expect="boolean"
           // A rule saves only with a condition, so an empty one is marked like the other required fields.
           required={item.when.trim() === ''}
@@ -927,7 +978,11 @@ export function RuleCard({
               group={item.group}
               names={names}
               state={state}
+              kinds={kinds}
               commands={commands}
+              onMember={(member, next) =>
+                named.reshape((content) => updateGroupMember(content, index, member, next, names))
+              }
               onChange={(next) => onChange(updateRule(rules, index, { group: next }))}
             />
           )}
@@ -936,6 +991,7 @@ export function RuleCard({
               recommend={item.recommend}
               names={names}
               state={state}
+              kinds={kinds}
               commands={commands}
               onChange={(next) => onChange(updateRule(rules, index, { recommend: next }))}
             />
@@ -948,6 +1004,7 @@ export function RuleCard({
               value={item.set?.[declared.name] ?? ''}
               names={names}
               state={state}
+              kinds={kinds}
               expect={declared.kind === 'bool' ? 'boolean' : 'number'}
               onChange={(next) => onChange(setRuleState(rules, index, declared.name, next))}
             />

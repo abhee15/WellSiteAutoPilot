@@ -45,6 +45,7 @@ export interface RulesCalculation {
   id: string;
   expression: string;
   unit: string | null;
+  kind?: 'number' | 'bool' | null;
 }
 
 export interface RulesDecision {
@@ -238,6 +239,7 @@ export const reservedOutcomeCodes = ['NO_RULE_MATCHED', 'DECISIONS_EVALUATED'] a
 /** The values each kind-like field may take. */
 export const ruleKinds = {
   parameter: ['number', 'bool', 'enum'],
+  calculation: ['number', 'bool'],
   state: ['number', 'bool', 'text'],
   alarmAction: ['set', 'clear'],
   auditMode: ['first', 'all'],

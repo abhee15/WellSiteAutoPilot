@@ -122,9 +122,11 @@ One branch per feature, each a pull request to `develop`. Lanes run side by side
    formulas, reasons, limits, audits, constraints, input history windows and the scenarios' values and checks. A typed name takes
    effect only once it is free and valid, so reads never point at a half-typed or taken name. Removing an input, setting,
    calculation or run state that something still reads is refused with a list of what reads it; otherwise the values the
-   scenarios recorded for it go with it. Renaming a group setpoint is left for the decision-block work, which changes groups.
+   scenarios recorded for it go with it. Renaming a group setpoint follows into its invariants (done in `feature/rules-conditions`).
 5. Rules v2: `feature/rules-decision-blocks` first (PR 924: decisions in the engine, contract, package, editor, scenarios, live
-   preview, review and run details; renaming a group setpoint is still open and moves to the next rules branch), then `feature/rules-conditions`, `feature/rules-formula-checks`,
+   preview, review and run details), then `feature/rules-conditions` (yes or no calculations rules read by name; formulas checked
+   as typed with each setting's and input's kind; renaming a group setpoint follows into its invariants and the scenarios),
+   `feature/rules-formula-checks`,
    `feature/rules-step-notes`, `feature/rules-unit-warnings`.
 6. Two lanes:
    - Page: `spike/flow-rendering`, `feature/authoring-flow-tab`, `feature/authoring-flow-adding`, `feature/authoring-small-screens`.

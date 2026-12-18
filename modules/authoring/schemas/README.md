@@ -27,6 +27,15 @@ Each setpoint, state key and alarm belongs to one decision. A run reports each
 decision's outcome under `decisions`, and its own outcome is
 `DECISIONS_EVALUATED` unless an audit stopped it.
 
+## Yes or no calculations
+
+A calculation may set `"kind": "bool"`: its expression must be true or false,
+it has no unit, and rules, checks, run state and reasons read it by name like
+any other value. `kind` is left out for a number. A definition with a yes or no
+calculation needs module SDK 1.3 whichever entry point it uses; the worker
+refuses a package that declares an older SDK. Runs list them under `conditions`
+and scenarios check them under `expectedConditions`.
+
 ## Regenerate after a rules model change
 
 From the repository root:
