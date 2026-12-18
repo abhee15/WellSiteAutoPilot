@@ -14,7 +14,7 @@ import { Section } from '../components/Section';
 import { t } from '../localization';
 import type { RulesRequestInput } from './rulesDiagnosticsApi';
 import { decisionsOutcome, type RuleStateItem, type RulesModel } from './rulesModel';
-import { checksOf, ScenarioChecksEditor, type ScenarioChecks } from './ScenarioChecks';
+import { checksOf, ConditionsLine, ScenarioChecksEditor, type ScenarioChecks } from './ScenarioChecks';
 import { DecisionResults } from './AuthoringDecisions';
 
 /** A run the author kept: what went in and what it gave, which Run all and submission check again. */
@@ -472,6 +472,7 @@ export function TestsEditor({
                     ? (next) =>
                         onChangeChecks(index, {
                           expectedCalculations: next.expectedCalculations,
+                          expectedConditions: next.expectedConditions,
                           expectedReasonCode: next.expectedReasonCode,
                           expectedAlarms: next.expectedAlarms,
                           expectedDecisions: next.expectedDecisions,
@@ -510,6 +511,7 @@ export function TestsEditor({
               {(result.calculations ?? []).map((item) => item.name + ' = ' + item.value).join(', ')}
             </p>
           )}
+          <ConditionsLine conditions={result.conditions} />
           {(result.alarms ?? []).length > 0 && (
             <p className="authoring-result-line">
               <strong>{t('flow.testAlarms')}</strong>

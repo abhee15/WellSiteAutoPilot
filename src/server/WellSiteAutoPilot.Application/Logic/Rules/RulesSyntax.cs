@@ -34,6 +34,8 @@ public static class RulesSyntax
     public static IReadOnlyList<string> ParameterKinds { get; } =
         [RulesParameter.NumberKind, RulesParameter.BoolKind, RulesParameter.EnumKind];
 
+    public static IReadOnlyList<string> CalculationKinds { get; } = [RulesCalculation.NumberKind, RulesCalculation.BoolKind];
+
     public static IReadOnlyList<string> StateKinds { get; } =
         [RulesStateItem.NumberKind, RulesStateItem.BoolKind, RulesStateItem.TextKind];
 

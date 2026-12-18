@@ -326,10 +326,12 @@ export function checkExpression(
   text: string,
   names: readonly string[],
   state: ReadonlyMap<string, ExpressionKind> = new Map(),
+  /** The kind of each name that is not a number, such as a yes or no setting or a list input; the rest are numbers. */
+  kinds: ReadonlyMap<string, ExpressionKind> = new Map(),
 ): ExpressionCheck | null {
   if (text.trim() === '') return null;
   const known = new Map<string, ExpressionKind>();
-  for (const name of names) known.set(name, 'number');
+  for (const name of names) known.set(name, kinds.get(name) ?? 'number');
   try {
     return { kind: new Checker(tokenize(text), known, new Map(state)).finish() };
   } catch (error) {

@@ -4,7 +4,8 @@ import { t } from '../localization';
 import { aggregationLabels, sourceLabels, sourceOf, text } from './AuthoringInputCard';
 import { historyCapability, inputIsOptional, inputName, inputsOf } from './contractManifest';
 import type { HistoryAggregation } from './contractManifest';
-import { emptyRules, parseRules } from './rulesModel';
+import { emptyRules, isCondition, parseRules } from './rulesModel';
+import { conditionText } from './ScenarioChecks';
 
 interface ScenarioEvidence {
   name: string;
@@ -13,6 +14,7 @@ interface ScenarioEvidence {
   ruleId: string | null;
   proposal: { setpoint: string; suggestedValue: number; unit: string | null; limited: boolean } | null;
   expectedCalculations?: Record<string, number> | null;
+  expectedConditions?: Record<string, boolean> | null;
   expectedReasonCode?: string | null;
   expectedAlarms?: Record<string, string> | null;
   expectedDecisions?: Record<string, { outcome?: string; reasonCode?: string; groupStatus?: string }> | null;
@@ -26,6 +28,7 @@ const outcomeText = (code: string) => (code === 'NO_RULE_MATCHED' ? t('flow.test
 function checksText(item: ScenarioEvidence) {
   return [
     ...Object.entries(item.expectedCalculations ?? {}).map(([name, value]) => name + ' = ' + value),
+    ...Object.entries(item.expectedConditions ?? {}).map(([name, value]) => name + ' ' + conditionText(value)),
     ...(item.expectedReasonCode ? [t('review.checkedReason', { code: item.expectedReasonCode })] : []),
     ...Object.entries(item.expectedAlarms ?? {}).map(([id, action]) => id + ' ' + action),
     ...Object.entries(item.expectedDecisions ?? {}).map(([name, expected]) =>
@@ -191,6 +194,7 @@ export function RulesReview({
                   <th scope="row">{item.id}</th>
                   <td>
                     <code>{item.expression}</code>
+                    {isCondition(item) && ' · ' + t('flow.calculationYesNo')}
                   </td>
                 </tr>
               ))}

@@ -209,6 +209,10 @@
       "bool",
       "enum"
     ],
+    "calculation": [
+      "number",
+      "bool"
+    ],
     "state": [
       "number",
       "bool",

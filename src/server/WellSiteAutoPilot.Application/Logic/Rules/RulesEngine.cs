@@ -62,6 +62,10 @@ public sealed record RulesGroupResult(
 public sealed record RulesRunContext(DateTimeOffset EvaluationTimeUtc, IReadOnlyDictionary<string, string>? PreviousState = null,
     IReadOnlyCollection<string>? EmptyHistoryInputs = null);
 
+/// <summary>
+/// What one run did. Calculations are the number calculations by id; Conditions are the yes or no calculations by id, empty
+/// (or null) when the run stopped before working them out.
+/// </summary>
 public sealed record RulesRunResult(
     string OutcomeCode,
     string? RuleId,
@@ -75,7 +79,8 @@ public sealed record RulesRunResult(
     IReadOnlyList<RulesAlarmIntent>? AlarmIntents = null,
     IReadOnlyDictionary<string, string>? State = null,
     RulesGroupResult? Group = null,
-    IReadOnlyList<RulesDecisionResult>? Decisions = null);
+    IReadOnlyList<RulesDecisionResult>? Decisions = null,
+    IReadOnlyDictionary<string, bool>? Conditions = null);
 
 /// <summary>
 /// What one decision of a module with several reached: its outcome (<see cref="RulesDefinition.NoMatchOutcome"/> when none
@@ -186,9 +191,17 @@ public static class RulesEngine
             var calculation = definition.Calculations[i];
             // A calculation reads only what is declared before it, so order is the order of working.
             var kind = Check(calculation.Expression, scope, path + ".expression", issues);
-            if (kind is { } found && found != RuleValueKind.Number)
-                issues.Add(new("RULE_EXPRESSION_TYPE", path + ".expression", "A calculation must produce a number.", 0, calculation.Expression.Length));
-            Declare(kinds, calculation.Id, path, issues);
+            if (calculation.EffectiveKind is not (RulesCalculation.NumberKind or RulesCalculation.BoolKind))
+                issues.Add(new("RULES_CALCULATION_KIND_INVALID", path + ".kind", "A calculation is a number or a yes or no (bool)."));
+            // A yes or no calculation names a condition once, so rules, invariants and state updates can read it by name.
+            var declared = calculation.IsCondition ? RuleValueKind.Boolean : RuleValueKind.Number;
+            if (kind is { } found && found != declared)
+                issues.Add(new("RULE_EXPRESSION_TYPE", path + ".expression", calculation.IsCondition
+                    ? "A yes or no calculation must be true or false, such as Fillage < 40."
+                    : "A calculation must produce a number.", 0, calculation.Expression.Length));
+            if (calculation.IsCondition && !string.IsNullOrWhiteSpace(calculation.Unit))
+                issues.Add(new("RULES_CALCULATION_UNIT", path + ".unit", "A yes or no calculation has no unit."));
+            Declare(kinds, calculation.Id, path, issues, declared);
         }
 
         var ruleIds = new HashSet<string>(StringComparer.Ordinal);
@@ -641,6 +654,7 @@ public static class RulesEngine
     {
         var trace = new List<RulesTraceStep>();
         var calculated = new Dictionary<string, decimal>(StringComparer.Ordinal);
+        var conditions = new Dictionary<string, bool>(StringComparer.Ordinal);
 
         var values = new Dictionary<string, RuleValue>(StringComparer.Ordinal);
         foreach (var input in inputs)
@@ -683,7 +697,8 @@ public static class RulesEngine
         {
             var result = RuleEvaluator.Evaluate(RuleExpressionParser.Parse(calculation.Expression), values);
             values[calculation.Id] = result;
-            calculated[calculation.Id] = result.Number;
+            if (calculation.IsCondition) conditions[calculation.Id] = result.Boolean;
+            else calculated[calculation.Id] = result.Number;
             trace.Add(new("calculation", calculation.Id, result.ToString()));
         }
 
@@ -706,12 +721,13 @@ public static class RulesEngine
             }
 
             return new(RulesDefinition.DecisionsOutcome, null, null, null, calculated, trace, null, null, audits,
-                Intents(definition, alarms), Carry(definition, previous, updates), null, results);
+                Intents(definition, alarms), Carry(definition, previous, updates), null, results, conditions);
         }
 
         var single = Decide(definition.Rules, values, context, previous, trace);
         return new(single.OutcomeCode, single.Rule?.Id, single.Rule?.Title, single.Proposal, calculated, trace, single.Reason,
-            single.ReasonCode, audits, Intents(definition, single.Alarms), Carry(definition, previous, single.Updates), single.Group);
+            single.ReasonCode, audits, Intents(definition, single.Alarms), Carry(definition, previous, single.Updates), single.Group,
+            Conditions: conditions);
     }
 
     /// <summary>What one ordered list of rules decided: the first rule that matched and was not already decided today, or none.</summary>

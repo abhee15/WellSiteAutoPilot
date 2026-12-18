@@ -42,10 +42,14 @@ interface RuleParameter {
 export type ParameterKind = (typeof ruleKinds.parameter)[number];
 export const parameterKinds: readonly ParameterKind[] = ruleKinds.parameter;
 
+export type CalculationKind = (typeof ruleKinds.calculation)[number];
+
 interface RuleCalculation {
   id: string;
   expression: string;
   unit: string | null;
+  /** Absent for a number; bool is a yes or no calculation, a condition rules read by name. It has no unit. */
+  kind?: CalculationKind;
 }
 
 export interface RuleRecommendation {
@@ -422,6 +426,7 @@ export function parseRules(json: string | null | undefined): RulesModel | null {
         id: textOf(item.id),
         expression: textOf(item.expression),
         unit: textOrNull(item.unit),
+        ...(item.kind === 'bool' ? { kind: 'bool' as const } : {}),
       })),
       rules: listOf(value.rules).map(ruleOf),
       ...(constraints ? { constraints } : {}),
@@ -517,6 +522,19 @@ export function updateCalculation(model: RulesModel, index: number, patch: Parti
     calculations: model.calculations.map((item, at) => (at === index ? { ...item, ...patch } : item)),
   };
 }
+
+/** A yes or no calculation has no unit, so choosing it drops the unit; a number is the default and writes no kind. */
+export function setCalculationKind(model: RulesModel, index: number, kind: CalculationKind): RulesModel {
+  return {
+    ...model,
+    calculations: model.calculations.map((item, at) =>
+      at !== index ? item : kind === 'bool' ? { ...item, kind, unit: null } : omit(item, 'kind'),
+    ),
+  };
+}
+
+/** Whether a calculation is a yes or no (a condition) rather than a number. */
+export const isCondition = (item: Pick<RuleCalculation, 'kind'>) => item.kind === 'bool';
 
 export function removeCalculation(model: RulesModel, index: number): RulesModel {
   return { ...model, calculations: model.calculations.filter((_, at) => at !== index) };
@@ -705,6 +723,22 @@ export const groupNames = (names: string[], group: RuleGroup): string[] => [
   ...group.members.map((member) => member.setpoint).filter((name) => name !== ''),
 ];
 
+/**
+ * Why a member of a group can't take this setpoint name. The group's invariants read each setpoint by name, so it must be
+ * a name no input, setting or calculation in `names` has, and no other member of the group.
+ */
+export function groupSetpointProblem(
+  names: readonly string[],
+  group: RuleGroup,
+  memberIndex: number,
+  name: string,
+): NameProblem | undefined {
+  const others = group.members.flatMap((member, at) =>
+    at !== memberIndex && member.setpoint !== '' ? [member.setpoint] : [],
+  );
+  return nameProblem(name, new Set([...names, ...others]), true);
+}
+
 const updateRuleAt = (model: RulesModel, index: number, rule: RuleItem): RulesModel => ({
   ...model,
   rules: model.rules.map((item, at) => (at === index ? rule : item)),
@@ -883,6 +917,20 @@ export function namesBefore(model: RulesModel, inputNames: string[], calculation
   return [...inputNames, ...model.parameters.map((item) => item.id), ...calculations].filter((name) => name !== '');
 }
 
+/**
+ * The kind of every name an expression may read that is not a number: yes or no settings and calculations, and enum
+ * settings and inputs (`textInputs`), so a formula is checked as it is typed the way the server checks it.
+ */
+export function nameKinds(model: RulesModel, textInputs: readonly string[] = []): Map<string, 'boolean' | 'text'> {
+  const kinds = new Map<string, 'boolean' | 'text'>(textInputs.map((name) => [name, 'text']));
+  for (const item of model.parameters) {
+    if (item.kind === 'bool') kinds.set(item.id, 'boolean');
+    else if (item.kind === 'enum') kinds.set(item.id, 'text');
+  }
+  for (const item of model.calculations) if (isCondition(item)) kinds.set(item.id, 'boolean');
+  return kinds;
+}
+
 /** A change limit or an ignore-small-moves threshold is measured from the current value, so it must be chosen. */
 export function currentValueMissing(recommend: RuleRecommendation): boolean {
   const measured = recommend.maximumChange != null || !!recommend.maximumChangeFrom || recommend.deadband != null;
@@ -963,7 +1011,8 @@ export function logicProblems(
   const names = new Set([...takenNames, ...model.parameters.map((item) => item.id)]);
   const problems = { calculations: false, rules: false, state: false, audits: false };
   for (const item of model.calculations) {
-    if (nameProblem(item.id, names, true) || item.expression.trim() === '') problems.calculations = true;
+    if (nameProblem(item.id, names, true) || item.expression.trim() === '' || (isCondition(item) && item.unit !== null))
+      problems.calculations = true;
     names.add(item.id);
   }
   const ruleIds = new Set<string>();

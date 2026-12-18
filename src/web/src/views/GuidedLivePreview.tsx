@@ -26,7 +26,7 @@ import { GuidedSurfaceCardsPreview } from './GuidedSurfaceCardsPreview';
 import { fetchSearch, SEARCH_PAGE_SIZE, type SearchHit } from './assetBrowseApi';
 import type { Scenario } from './AuthoringTests';
 import { DecisionResults } from './AuthoringDecisions';
-import { decisionChecksOf } from './ScenarioChecks';
+import { ConditionsLine, decisionChecksOf } from './ScenarioChecks';
 
 type AssetPreview =
   | { kind: 'rules'; data: GuidedRulesLivePreviewResponse; well: string }
@@ -570,6 +570,7 @@ function LiveRulesResult({
       {(result?.calculations ?? []).length > 0 && (
         <p>{(result?.calculations ?? []).map((item) => item.name + ' = ' + item.value).join(', ')}</p>
       )}
+      <ConditionsLine conditions={result?.conditions} />
       {result && !data.failureCode && (
         <>
           <p>{t('guided.saveScenarioHint')}</p>

@@ -2320,7 +2320,9 @@ static GuidedRulesPreviewResponse ToRulesPreview(int revision, WellSiteAutoPilot
             : result.AlarmIntents!.Select(alarm => new GuidedRulesAlarmResponse(alarm.Id, alarm.Action)).ToArray(),
         result.Decisions?.Select(decision => new GuidedRulesDecisionResponse(decision.DecisionId, decision.OutcomeCode,
             decision.RuleId, decision.Title, ToRulesProposal(decision.Proposal), decision.Reason, decision.ReasonCode,
-            decision.Group?.Status)).ToArray());
+            decision.Group?.Status)).ToArray(),
+        result.Conditions is { Count: > 0 } conditions
+            ? conditions.Select(item => new GuidedRuleCondition(item.Key, item.Value)).ToArray() : null);
 
 static GuidedRulesProposalResponse? ToRulesProposal(WellSiteAutoPilot.Application.Logic.Rules.RulesProposal? proposal) =>
     proposal is null ? null : new(proposal.Setpoint, proposal.RequestedValue, proposal.SuggestedValue,
@@ -2339,10 +2341,10 @@ static WellSiteAutoPilot.Application.Logic.Rules.RulesCase[] ToRulesCases(IReadO
             item.Settings?.Select(value => value.Name).Distinct(StringComparer.Ordinal).Count() != item.Settings?.Count)
             throw new WellSiteAutoPilotException("GUIDED_RULES_CASES_INVALID", FailureKind.Validation,
                 "Give each value once in a scenario.");
-        if (item.ExpectedCalculations?.Count > 64 || item.ExpectedAlarms?.Count > 64 ||
+        if (item.ExpectedCalculations?.Count > 64 || item.ExpectedConditions?.Count > 64 || item.ExpectedAlarms?.Count > 64 ||
             item.ExpectedDecisions?.Count > WellSiteAutoPilot.Application.Logic.Rules.RulesDefinition.MaximumDecisions)
             throw new WellSiteAutoPilotException("GUIDED_RULES_CASES_INVALID", FailureKind.Validation,
-                "A scenario can check up to 64 calculated values, 64 alarms and 8 decisions.");
+                "A scenario can check up to 64 calculated values, 64 yes or no calculations, 64 alarms and 8 decisions.");
         return new WellSiteAutoPilot.Application.Logic.Rules.RulesCase(item.Name ?? string.Empty,
             item.Values.ToDictionary(value => value.Name, value => value.Value, StringComparer.Ordinal),
             (item.Settings ?? []).ToDictionary(value => value.Name, value => value.Value, StringComparer.Ordinal),
@@ -2350,7 +2352,8 @@ static WellSiteAutoPilot.Application.Logic.Rules.RulesCase[] ToRulesCases(IReadO
             item.ExpectedGroup, item.ExpectedState, item.ExpectedCalculations, item.ExpectedReasonCode, item.ExpectedAlarms,
             item.ExpectedDecisions?.ToDictionary(pair => pair.Key, pair => pair.Value is null ? null!
                 : new WellSiteAutoPilot.Application.Logic.Rules.RulesDecisionExpectation(pair.Value.Outcome, pair.Value.ReasonCode,
-                    pair.Value.GroupStatus), StringComparer.Ordinal));
+                    pair.Value.GroupStatus), StringComparer.Ordinal),
+            item.ExpectedConditions);
     }).ToArray();
 }
 
@@ -2359,7 +2362,7 @@ static GuidedRulesDiagnosticsResponse ToRulesDiagnostics(WellSiteAutoPilot.Appli
         new(result.Catalogue.Inputs.Select(item => new GuidedRulesInputResponse(item.Name, item.Unit, item.Kind, item.Required, item.Values)).ToArray(),
             result.Catalogue.Parameters.Select(item => new GuidedRulesParameterSymbolResponse(item.Id, item.Unit, item.Default, item.Minimum, item.Maximum,
                 item.EffectiveKind, item.Values, item.DefaultValue, item.Optional ? true : null)).ToArray(),
-            result.Catalogue.Calculations.Select(item => new GuidedRulesCalculationSymbolResponse(item.Id, item.Unit, item.Expression)).ToArray(),
+            result.Catalogue.Calculations.Select(item => new GuidedRulesCalculationSymbolResponse(item.Id, item.Unit, item.Expression, item.EffectiveKind)).ToArray(),
             result.Catalogue.Functions.Select(item => new GuidedRulesFunctionResponse(item.Name, item.Signature, item.Summary, item.MinimumArguments, item.MaximumArguments)).ToArray(),
             result.Catalogue.Operators.Select(item => new GuidedRulesOperatorResponse(item.Symbol, item.Summary)).ToArray()));
 

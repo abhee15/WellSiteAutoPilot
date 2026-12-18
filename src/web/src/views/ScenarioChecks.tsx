@@ -3,7 +3,7 @@ import type { GuidedRulesDecisionResponse, GuidedRulesPreviewResponse } from '..
 import { NumberField, SelectField } from '../components/FormFields';
 import { CollapsibleSection } from '../components/Section';
 import { t } from '../localization';
-import { rulesOfDecision, type RulesModel } from './rulesModel';
+import { isCondition, rulesOfDecision, type RulesModel } from './rulesModel';
 
 /**
  * What a scenario checks beyond its outcome: calculated values, the reason code and each alarm the run asks for. An id
@@ -11,6 +11,8 @@ import { rulesOfDecision, type RulesModel } from './rulesModel';
  */
 export interface ScenarioChecks {
   expectedCalculations?: Record<string, number>;
+  /** What each yes or no calculation must come to, by name. */
+  expectedConditions?: Record<string, boolean>;
   /** The reason code the run must give; NONE when it must give none. */
   expectedReasonCode?: string;
   /** Per alarm id: set, clear or none (the run asks nothing of it). */
@@ -27,6 +29,17 @@ export interface DecisionExpectation {
 }
 
 const groupStatuses = ['proposed', 'held', 'NONE'] as const;
+
+/** A yes or no calculation's value as a reader says it. */
+export const conditionText = (value: boolean) => (value ? t('flow.conditionYes') : t('flow.conditionNo'));
+
+/** What a run's yes or no calculations came to, on one line beside its calculated values; nothing when it has none. */
+export function ConditionsLine({ conditions }: { conditions: GuidedRulesPreviewResponse['conditions'] }) {
+  const made = (conditions ?? []).flatMap((item) =>
+    item.name && typeof item.value === 'boolean' ? [item.name + ' ' + conditionText(item.value)] : [],
+  );
+  return made.length > 0 ? <p className="authoring-result-line">{made.join(', ')}</p> : null;
+}
 
 /**
  * What each decision of a run did, as the checks a kept scenario starts with: its outcome and reason code always, and its
@@ -95,12 +108,16 @@ function reasonCodesOf(rules: RulesModel): string[] {
  */
 export function checksOf(result: GuidedRulesPreviewResponse, rules: RulesModel): ScenarioChecks {
   const calculations = result.calculations ?? [];
+  const conditions = result.conditions ?? [];
   const alarms = result.alarms ?? [];
   const ids = alarmIdsOf(rules);
   const decisions = decisionChecksOf(result.decisions);
   return {
     ...(calculations.length > 0
       ? { expectedCalculations: Object.fromEntries(calculations.map((item) => [item.name, item.value])) }
+      : {}),
+    ...(conditions.length > 0
+      ? { expectedConditions: Object.fromEntries(conditions.map((item) => [item.name, item.value])) }
       : {}),
     expectedReasonCode: result.reasonCode ?? 'NONE',
     ...(decisions ? { expectedDecisions: decisions } : {}),
@@ -151,7 +168,9 @@ export function ScenarioChecksEditor({
   rules: RulesModel;
   onChange?: (next: ScenarioChecks) => void;
 }) {
-  const calculationIds = rules.calculations.map((item) => item.id);
+  const calculationIds = rules.calculations.flatMap((item) => (isCondition(item) ? [] : [item.id]));
+  const conditionIds = rules.calculations.flatMap((item) => (isCondition(item) ? [item.id] : []));
+  const shownConditions = [...new Set([...conditionIds, ...Object.keys(checks.expectedConditions ?? {})])];
   const alarmIds = alarmIdsOf(rules);
   const reasonCodes = reasonCodesOf(rules);
   const shownCalculations = [...new Set([...calculationIds, ...Object.keys(checks.expectedCalculations ?? {})])];
@@ -161,6 +180,7 @@ export function ScenarioChecksEditor({
   const shownDecisions = [...new Set([...decisionIds, ...Object.keys(checks.expectedDecisions ?? {})])];
   const count =
     Object.keys(checks.expectedCalculations ?? {}).length +
+    Object.keys(checks.expectedConditions ?? {}).length +
     Object.keys(checks.expectedAlarms ?? {}).length +
     Object.values(checks.expectedDecisions ?? {}).reduce((total, item) => total + Object.keys(item).length, 0) +
     (checks.expectedReasonCode === undefined ? 0 : 1);
@@ -287,6 +307,30 @@ export function ScenarioChecksEditor({
                 })
               }
             />
+          );
+        })}
+        {shownConditions.map((id) => {
+          const value = checks.expectedConditions?.[id];
+          return (
+            <SelectField
+              key={'condition:' + id}
+              label={t('flow.checkCalculation', { name: id }) + gone(conditionIds, id)}
+              value={value === undefined ? '' : String(value)}
+              disabled={!onChange}
+              onChange={(event) =>
+                change({
+                  expectedConditions: filled(
+                    event.target.value === ''
+                      ? without(checks.expectedConditions, id)
+                      : { ...checks.expectedConditions, [id]: event.target.value === 'true' },
+                  ),
+                })
+              }
+            >
+              <option value="">{t('flow.checkNotChecked')}</option>
+              <option value="true">{t('flow.checkYes')}</option>
+              <option value="false">{t('flow.checkNo')}</option>
+            </SelectField>
           );
         })}
         {shownAlarms.map((id) => (

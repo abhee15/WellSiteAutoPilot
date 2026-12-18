@@ -25,6 +25,8 @@ export interface AuthoringNames {
    * stopping to make several decisions, which changes what each scenario expects.
    */
   reshape: (change: (content: NamedContent) => NamedContent) => void;
+  /** The inputs that hold one of a list of words rather than a number, so a formula reading one is checked as text. */
+  textInputs: readonly string[];
 }
 
 /** The message shown beside a name that can't be used, wherever a name is typed. */
@@ -56,6 +58,7 @@ export function useAuthoringNames(
       rename: (kind, index, to) => onChange(renameEverywhere({ rules }, inputNames, kind, index, to).rules),
       forget: () => undefined,
       reshape: (change) => onChange(change({ rules }).rules),
+      textInputs: [],
     }
   );
 }

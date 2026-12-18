@@ -29,8 +29,21 @@ public sealed record RulesParameter(
     [JsonIgnore] public string EffectiveKind => Kind ?? NumberKind;
 }
 
-/// <summary>A value worked out from inputs, settings and earlier calculations.</summary>
-public sealed record RulesCalculation(string Id, string Expression, string? Unit);
+/// <summary>
+/// A value worked out from inputs, settings and earlier calculations. Kind is number (the default) or bool: a yes or no
+/// calculation names a condition once, such as "the pump is pumped off", so several rules, invariants and state updates can
+/// read it by name. A yes or no calculation has no unit.
+/// </summary>
+public sealed record RulesCalculation(string Id, string Expression, string? Unit,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Kind = null)
+{
+    public const string NumberKind = "number";
+    public const string BoolKind = "bool";
+
+    [JsonIgnore] public string EffectiveKind => Kind ?? NumberKind;
+
+    [JsonIgnore] public bool IsCondition => EffectiveKind == BoolKind;
+}
 
 /// <summary>
 /// A proposal to change a setpoint. A named Command makes it a control request the module declares and the gate can apply; without one it is advice only. The value is worked out by an expression and then held inside the limits:
@@ -188,6 +201,12 @@ public sealed partial record RulesDefinition(
 
     /// <summary>The entry point this definition runs under.</summary>
     [JsonIgnore] public string ModuleEntryPoint => HasDecisions ? DecisionsEntryPoint : EntryPoint;
+
+    /// <summary>
+    /// The oldest module SDK whose engine reads everything this definition uses: decisions and yes or no calculations came
+    /// with SDK 1.3, so an older worker refuses the package instead of misreading it.
+    /// </summary>
+    [JsonIgnore] public string MinimumSdkVersion => HasDecisions || Calculations.Any(item => item.IsCondition) ? "1.3.0" : "1.1.0";
 
     /// <summary>The rules of one decision, in their order.</summary>
     public IEnumerable<RulesRule> RulesOf(string decision) =>

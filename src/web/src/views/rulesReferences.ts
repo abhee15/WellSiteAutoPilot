@@ -3,7 +3,9 @@
 // tests/fixtures/rules-expression-names.json hold the two sides to the same answer.
 import { tokenize, type Token } from './expressionCheck';
 import { inputsWindowedBy, renameWindowSetting } from './contractManifest';
-import { addDecision, decisionsOutcome, removeDecision, renameDecision } from './rulesModel';
+import { addDecision, decisionsOutcome, removeDecision, renameDecision, setCalculationKind } from './rulesModel';
+import type { CalculationKind } from './rulesModel';
+import { groupSetpointProblem } from './rulesModel';
 import type { RuleAudit, RuleGroup, RuleItem, RuleRecommendation, RulesModel } from './rulesModel';
 import type { Scenario } from './AuthoringTests';
 import type { DecisionExpectation } from './ScenarioChecks';
@@ -239,7 +241,11 @@ export function usesOf(content: NamedContent, kind: NamedItemKind, name: string)
     for (const input of inputsWindowedBy(content.manifest, name)) add({ kind: 'input', name: input });
   for (const scenario of content.scenarios ?? []) {
     const checks =
-      kind === 'calculation' ? scenario.expectedCalculations : kind === 'state' ? scenario.expectedState : undefined;
+      kind === 'calculation'
+        ? { ...scenario.expectedCalculations, ...scenario.expectedConditions }
+        : kind === 'state'
+          ? scenario.expectedState
+          : undefined;
     if (checks && name in checks) add({ kind: 'scenario', name: scenario.name });
   }
   return found;
@@ -369,9 +375,15 @@ export function renameInScenarios(
           ...(scenario.textSettings ? { textSettings: renamePairs(scenario.textSettings, from, to) } : {}),
         };
       case 'calculation':
-        return scenario.expectedCalculations
-          ? { ...scenario, expectedCalculations: renameKey(scenario.expectedCalculations, from, to) }
-          : scenario;
+        return {
+          ...scenario,
+          ...(scenario.expectedCalculations
+            ? { expectedCalculations: renameKey(scenario.expectedCalculations, from, to) }
+            : {}),
+          ...(scenario.expectedConditions
+            ? { expectedConditions: renameKey(scenario.expectedConditions, from, to) }
+            : {}),
+        };
       case 'state':
       case 'rule': {
         const [old, now] = kind === 'rule' ? [oncePerKey(from), oncePerKey(to)] : [from, to];
@@ -436,6 +448,96 @@ export function forgetInScenarios(
         return scenario;
     }
   });
+}
+
+/** Every setpoint the logic proposes, in single changes and groups alike. */
+const setpointsOf = (model: RulesModel) =>
+  model.rules.flatMap((rule) => [
+    ...(rule.recommend ? [rule.recommend.setpoint] : []),
+    ...(rule.group?.members.map((member) => member.setpoint) ?? []),
+  ]);
+
+/**
+ * Changes one member of the group of the rule at `ruleIndex`. The group's invariants read each member's setpoint by name,
+ * so when the author renames a setpoint, or a command chosen for the member names another, the invariants' conditions and
+ * {Name} reasons read the new name, and so do the values scenarios expect of the group, unless another rule still
+ * proposes the old setpoint. A new name an invariant can't read, such as one an input already has (`names`), is set
+ * without following, so a read never silently turns into a read of something else.
+ */
+export function updateGroupMember(
+  content: NamedContent,
+  ruleIndex: number,
+  memberIndex: number,
+  next: RuleRecommendation,
+  names: readonly string[],
+): NamedContent {
+  const rule = content.rules.rules[ruleIndex];
+  const group = rule?.group;
+  const from = group?.members[memberIndex]?.setpoint;
+  if (!rule || !group || from === undefined) return content;
+  const to = next.setpoint;
+  const follow =
+    from !== '' &&
+    from !== to &&
+    group.members.filter((member) => member.setpoint === from).length === 1 &&
+    groupSetpointProblem(names, group, memberIndex, from) === undefined &&
+    groupSetpointProblem(names, group, memberIndex, to) === undefined;
+  const reads = (text: string, role: TextRole) =>
+    follow ? replaceRanges(text, rangesOf(text, role, from, false), to) : text;
+  const changed: RuleGroup = {
+    ...group,
+    members: group.members.map((member, at) => (at === memberIndex ? next : member)),
+    ...(group.invariants
+      ? {
+          invariants: group.invariants.map((item) => ({
+            ...item,
+            expression: reads(item.expression, 'expression'),
+            reason: reads(item.reason, 'template'),
+          })),
+        }
+      : {}),
+  };
+  const rules: RulesModel = {
+    ...content.rules,
+    rules: content.rules.rules.map((item, at) => (at === ruleIndex ? { ...item, group: changed } : item)),
+  };
+  if (!follow || !content.scenarios || setpointsOf(rules).includes(from)) return { ...content, rules };
+  return {
+    ...content,
+    rules,
+    scenarios: content.scenarios.map((scenario) =>
+      scenario.expectedGroup ? { ...scenario, expectedGroup: renameKey(scenario.expectedGroup, from, to) } : scenario,
+    ),
+  };
+}
+
+/**
+ * Makes the calculation at `index` a number or a yes or no. What a scenario expected of it was a value of the old kind,
+ * which the new kind can't match, so those checks go and the author records new ones; nothing else reads its kind.
+ */
+export function setCalculationKindEverywhere(
+  content: NamedContent,
+  index: number,
+  kind: CalculationKind,
+): NamedContent {
+  const id = content.rules.calculations[index]?.id;
+  if (id === undefined) return content;
+  const rules = setCalculationKind(content.rules, index, kind);
+  if (!content.scenarios) return { ...content, rules };
+  return {
+    ...content,
+    rules,
+    scenarios: content.scenarios.map((scenario) => {
+      const { expectedCalculations, expectedConditions, ...rest } = scenario;
+      const numbers = dropKey(expectedCalculations, id);
+      const conditions = dropKey(expectedConditions, id);
+      return {
+        ...rest,
+        ...(numbers ? { expectedCalculations: numbers } : {}),
+        ...(conditions ? { expectedConditions: conditions } : {}),
+      };
+    }),
+  };
 }
 
 /** Whether a scenario expects an outcome one of the module's rules gives, or none, rather than an audit's hold. */

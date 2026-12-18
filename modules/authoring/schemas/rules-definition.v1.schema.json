@@ -267,6 +267,18 @@
             "string",
             "null"
           ]
+        },
+        "kind": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "enum": [
+            "number",
+            "bool",
+            null
+          ]
         }
       },
       "required": [

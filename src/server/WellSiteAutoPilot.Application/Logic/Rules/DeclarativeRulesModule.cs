@@ -84,6 +84,13 @@ public sealed class DeclarativeRulesModule : ILogicModuleV1
                 ? "A definition with decisions runs under the " + RulesDefinition.DecisionsEntryPoint + " entry point."
                 : "A definition without decisions runs under the " + RulesDefinition.EntryPoint + " entry point.");
 
+        // The package says which SDK it needs, so a worker too old for what the definition uses refuses it before running.
+        if (!LogicModuleSemanticVersion.TryParse(parsed.MinimumSdkVersion, out var needed) ||
+            !LogicModuleSemanticVersion.TryParse(manifest.MinimumSdkVersion, out var declared) ||
+            declared!.CompareTo(needed) < 0)
+            Fail("MODULE_DECLARATIVE_CONTRACT_INVALID",
+                "This definition needs module SDK " + parsed.MinimumSdkVersion + " or later; the package declares " + manifest.MinimumSdkVersion + ".");
+
         var issues = RulesEngine.Validate(parsed, manifest.DataRequirements.Select(RulesInput.From).ToArray())
             .Concat(RulesEngine.ValidateRequirements(parsed, manifest.DataRequirements)).ToArray();
         if (issues.Length != 0)
