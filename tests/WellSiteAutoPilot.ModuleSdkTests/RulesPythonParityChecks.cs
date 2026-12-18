@@ -24,14 +24,14 @@ internal static class RulesPythonParityChecks
 {
     private const string DriverFile = "rules-to-python/rules_parity_driver.py";
     private const int ArithmeticCases = 20000;
-    private static readonly Guid Asset = Guid.Parse("4f0c1f3e-0a59-4c55-9a43-7d2c1b9e6a10");
-    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions Web = RulesParitySources.Web;
 
     public static async Task RunAsync()
     {
         var python = Python();
         var driver = Path.Combine(AppContext.BaseDirectory, DriverFile.Replace('/', Path.DirectorySeparatorChar));
         if (!File.Exists(driver)) throw new InvalidOperationException("The rules-to-Python driver was not copied beside the checks.");
+        var runner = Path.Combine(RulesParitySources.RepositoryRoot(), "modules", "authoring", "python", "run_offline.py");
         var sources = await RulesParitySources.LoadAsync();
         var records = Records();
         var constants = Constants();
@@ -44,9 +44,10 @@ internal static class RulesPythonParityChecks
             var executions = 0;
             foreach (var source in sources)
             {
-                var (definition, manifest, folder) = await WriteAsync(source, root.FullName);
+                var (definition, manifest, project) = await WriteAsync(source, root.FullName);
+                var folder = Path.Combine(project, ModuleProjectFormat.CodeFolder.TrimEnd('/'));
                 var engine = DeclarativeRulesModule.ShapeOf(manifest, definition);
-                var scenarios = Scenarios(source, manifest, definition);
+                var scenarios = RulesParitySources.Scenarios(source, manifest, definition);
                 var contexts = Contexts(source, engine, scenarios).ToArray();
                 var request = new JsonObject
                 {
@@ -62,21 +63,30 @@ internal static class RulesPythonParityChecks
 
                 if ((string?)response["sdkVersion"] != RulesPythonModule.RuntimeSdkVersion)
                     throw new InvalidOperationException(source.Name + ": wsa_rules.py must port the SDK version the writer names.");
-                Same(Describe(engine), response["shape"], source.Name + ": the shape");
+                RulesParitySources.Same(Describe(engine), response["shape"], source.Name + ": the shape");
                 SameClasses(records, response["classes"]!.AsObject(), source.Name);
                 SameConstants(constants, response["constants"]!.AsObject(), source.Name);
 
                 var ran = response["runs"]!.AsArray();
                 for (var index = 0; index < scenarios.Count; index++)
-                    Same(Outcome(() => RulesRuntime.Run(engine.Program, scenarios[index].Inputs, scenarios[index].Settings, scenarios[index].Context)),
+                    RulesParitySources.Same(Outcome(() => RulesRuntime.Run(engine.Program, scenarios[index].Inputs, scenarios[index].Settings, scenarios[index].Context)),
                         ran[index], source.Name + ": '" + scenarios[index].Name + "'");
                 var executed = response["executions"]!.AsArray();
                 for (var index = 0; index < contexts.Length; index++)
                 {
                     var context = JsonSerializer.Deserialize<LogicModuleExecutionContext>(contexts[index].Json, Web)!;
                     var expected = JsonSerializer.SerializeToNode(await RulesModuleHost.ExecuteAsync(engine, context), Web);
-                    Same(expected, executed[index], source.Name + ": module result for " + contexts[index].Name);
+                    RulesParitySources.Same(expected, executed[index], source.Name + ": module result for " + contexts[index].Name);
                 }
+
+                // The kit's offline runner runs the downloaded project as it stands, under its manifest's input policy.
+                var fixture = Path.Combine(project, "fixture.json");
+                await File.WriteAllTextAsync(fixture, RulesParitySources.Envelope(source, engine, scenarios[0]));
+                var offline = RulesParitySources.Run(python, ["-I", "-B", "-X", "utf8", runner, fixture, "--project", project]);
+                var report = offline.Output.Length > 0 ? JsonNode.Parse(offline.Output) : null;
+                if (report?["result"] is not { } offlineResult || offline.ExitCode != (offlineResult["failureCode"] is null ? 0 : 2))
+                    throw new InvalidOperationException(source.Name + ": run_offline.py did not run the project.\n" + offline.Error);
+                RulesParitySources.Same(executed[0], offlineResult, source.Name + ": run_offline.py on the project");
 
                 if (runs == 0)
                 {
@@ -91,7 +101,7 @@ internal static class RulesPythonParityChecks
             }
 
             Console.WriteLine($"Rules-to-Python parity checks passed for {sources.Count} modules: {runs} scenario runs, {executions} module " +
-                              $"executions and {arithmetic.Count} arithmetic cases matched the engine.");
+                              $"executions, {sources.Count} offline runs and {arithmetic.Count} arithmetic cases matched the engine.");
         }
         finally
         {
@@ -122,65 +132,24 @@ internal static class RulesPythonParityChecks
         if (dropped.Count != 0) throw new InvalidOperationException(source.Name + ": a written project holds nothing a run left behind.");
         await GuidedModuleCode.ValidateAsync(new GuidedModuleDraftContent(manifest) with { Code = code });
 
+        // The whole project as the author unzips it: manifest, adapter stub and code.
         var folder = Path.Combine(root, source.Name);
-        foreach (var file in read.CodeFiles)
+        foreach (var entry in ModuleProjectFormat.Write(project))
         {
-            var path = Path.Combine(folder, file.Path.Replace('/', Path.DirectorySeparatorChar));
+            var path = Path.Combine(folder, entry.Path.Replace('/', Path.DirectorySeparatorChar));
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            await File.WriteAllBytesAsync(path, file.Content.ToArray());
+            await File.WriteAllBytesAsync(path, entry.Content.ToArray());
         }
-        return (RulesDefinition.Parse(source.RulesJson), manifest, Path.Combine(folder, "code"));
+        return (RulesDefinition.Parse(source.RulesJson), manifest, folder);
     }
-
-    private sealed record Scenario(string Name, IReadOnlyDictionary<string, RuleValue> Inputs, IReadOnlyDictionary<string, RuleValue> Settings,
-        RulesRunContext Context, JsonObject Request);
-
-    private static List<Scenario> Scenarios(RulesParitySources.Source source, LogicModuleManifest manifest, RulesDefinition definition)
-    {
-        var inputs = manifest.DataRequirements.Select(RulesInput.From).ToArray();
-        var scenarios = new List<Scenario>();
-        foreach (var scenario in JsonNode.Parse(source.ScenariosJson)!.AsArray())
-        {
-            var values = GuidedRulesCases.InputValues(inputs, RulesParitySources.Numbers(scenario!["values"]), RulesParitySources.Texts(scenario["textValues"]));
-            var settings = GuidedRulesCases.SettingValues(RulesParitySources.Numbers(scenario["settings"]), RulesParitySources.Texts(scenario["textSettings"]));
-            var previous = scenario["previousState"]?.AsObject().ToDictionary(item => item.Key, item => (string)item.Value!, StringComparer.Ordinal);
-            var context = GuidedRulesCases.ContextOf(definition, previous);
-            var request = new JsonObject
-            {
-                ["inputs"] = Encode(values),
-                ["settings"] = Encode(settings),
-                ["context"] = new JsonObject
-                {
-                    ["evaluationTimeUtc"] = context.EvaluationTimeUtc.ToString("yyyy-MM-dd'T'HH:mm:ss.ffffffzzz", CultureInfo.InvariantCulture),
-                    ["previousState"] = context.PreviousState is { } state
-                        ? new JsonObject(state.Select(item => KeyValuePair.Create(item.Key, (JsonNode?)item.Value)))
-                        : null,
-                    ["emptyHistoryInputs"] = context.EmptyHistoryInputs is { } empty
-                        ? new JsonArray(empty.Select(name => (JsonNode)name).ToArray())
-                        : null
-                }
-            };
-            scenarios.Add(new((string?)scenario["name"] ?? "scenario", values, settings, context, request));
-        }
-        if (scenarios.Count == 0) throw new InvalidOperationException(source.Name + ": there is no scenario to run.");
-        return scenarios;
-    }
-
-    private static JsonObject Encode(IReadOnlyDictionary<string, RuleValue> values) =>
-        new(values.Select(item => KeyValuePair.Create(item.Key, (JsonNode?)(item.Value.Kind switch
-        {
-            RuleValueKind.Number => new JsonObject { ["kind"] = "Number", ["number"] = item.Value.Number.ToString(CultureInfo.InvariantCulture) },
-            RuleValueKind.Boolean => new JsonObject { ["kind"] = "Boolean", ["boolean"] = item.Value.Boolean },
-            _ => new JsonObject { ["kind"] = "Text", ["text"] = item.Value.Text }
-        }))));
 
     // Each scenario as the execution context a host hands the module, and contexts the host refuses or reads differently.
     private static IEnumerable<(string Name, string Json)> Contexts(RulesParitySources.Source source, RulesModuleShape shape,
-        IReadOnlyList<Scenario> scenarios)
+        List<RulesParitySources.Scenario> scenarios)
     {
-        foreach (var scenario in scenarios) yield return ("'" + scenario.Name + "'", Context(source, shape, scenario).ToJsonString());
+        foreach (var scenario in scenarios) yield return ("'" + scenario.Name + "'", RulesParitySources.Context(source, shape, scenario).ToJsonString());
 
-        var first = Context(source, shape, scenarios[0]);
+        var first = RulesParitySources.Context(source, shape, scenarios[0]);
         JsonObject Changed(Action<JsonObject> change)
         {
             var copy = first.DeepClone().AsObject();
@@ -236,32 +205,6 @@ internal static class RulesPythonParityChecks
                 yield return ($"setting {setting.Id} beyond a decimal", Changed(context =>
                     context["parametersJson"] = $"{{\"{setting.Id}\": 1e40}}").ToJsonString());
         }
-    }
-
-    private static JsonObject Context(RulesParitySources.Source source, RulesModuleShape shape, Scenario scenario)
-    {
-        var time = scenario.Context.EvaluationTimeUtc;
-        var empty = scenario.Context.EmptyHistoryInputs ?? [];
-        var inputs = new List<LogicInputValue>();
-        foreach (var declared in shape.Inputs)
-        {
-            if (!scenario.Inputs.TryGetValue(declared.Name, out var value) || empty.Contains(declared.Name)) continue;
-            var quantity = source.Manifest.DataRequirements.First(item => item.Id == declared.RequirementId).Quantity;
-            inputs.Add(value.Kind == RuleValueKind.Text
-                ? new LogicInputValue(declared.RequirementId, Asset, quantity, 0m, "", time, "Good", "parity", value.Text)
-                : new LogicInputValue(declared.RequirementId, Asset, quantity, value.Number, "", time, "Good", "parity"));
-        }
-        var settings = new JsonObject();
-        foreach (var (name, value) in scenario.Settings)
-            settings[name] = value.Kind switch
-            {
-                RuleValueKind.Number => JsonValue.Create(value.Number),
-                RuleValueKind.Boolean => JsonValue.Create(value.Boolean),
-                _ => JsonValue.Create(value.Text)
-            };
-        var context = new LogicModuleExecutionContext(Guid.Parse("0e6c7a52-37b2-4d4e-8a35-3f5f8d6f2b41"), shape.Identity, "parity", time,
-            settings.ToJsonString(), [new LogicAssetContext(shape.AssetRole, Asset, "{}")], inputs, scenario.Context.PreviousState);
-        return JsonSerializer.SerializeToNode(context, Web)!.AsObject();
     }
 
     private static JsonNode Outcome(Func<RulesRunResult> run)
@@ -328,7 +271,7 @@ internal static class RulesPythonParityChecks
                 ["required"] = !parameter.HasDefaultValue,
                 ["default"] = parameter.HasDefaultValue ? Describe(parameter.DefaultValue) : null
             }).ToArray());
-            Same(expected, classes[type.Name], $"{label}: wsa_rules.{type.Name}, its fields in order and their defaults");
+            RulesParitySources.Same(expected, classes[type.Name], $"{label}: wsa_rules.{type.Name}, its fields in order and their defaults");
         }
     }
 
@@ -343,7 +286,7 @@ internal static class RulesPythonParityChecks
     private static void SameConstants(List<(Type Owner, string Name, object Value)> constants, JsonObject found, string label)
     {
         foreach (var (owner, name, value) in constants)
-            Same(Describe(value), found[owner.Name + "." + name], $"{label}: wsa_rules.{owner.Name}.{name}");
+            RulesParitySources.Same(Describe(value), found[owner.Name + "." + name], $"{label}: wsa_rules.{owner.Name}.{name}");
     }
 
     // LowFillageWhen gives low_fillage_when and PIPLimit pip_limit, as the Python writer names fields.
@@ -368,83 +311,11 @@ internal static class RulesPythonParityChecks
     private static ConstructorInfo Constructor(Type type) =>
         type.GetConstructors().OrderByDescending(item => item.GetParameters().Length).First();
 
-    // Both sides as canonical JSON: object members in name order, numbers exactly as written (70.0 is not 70), text as text.
-    private static void Same(JsonNode? expected, JsonNode? actual, string label)
-    {
-        var want = Canonical(expected);
-        var got = Canonical(actual);
-        if (want != got)
-            throw new InvalidOperationException($"{label} differs between the engine and the Python code.\nEngine: {want}\nPython: {got}");
-    }
-
-    private static string Canonical(JsonNode? node)
-    {
-        var builder = new StringBuilder();
-        Write(node, builder);
-        return builder.ToString();
-    }
-
-    private static void Write(JsonNode? node, StringBuilder builder)
-    {
-        switch (node)
-        {
-            case null:
-                builder.Append("null");
-                break;
-            case JsonObject members:
-                builder.Append('{');
-                var first = true;
-                foreach (var (name, value) in members.OrderBy(item => item.Key, StringComparer.Ordinal))
-                {
-                    if (!first) builder.Append(',');
-                    first = false;
-                    builder.Append(JsonSerializer.Serialize(name)).Append(':');
-                    Write(value, builder);
-                }
-                builder.Append('}');
-                break;
-            case JsonArray items:
-                builder.Append('[');
-                for (var index = 0; index < items.Count; index++)
-                {
-                    if (index > 0) builder.Append(',');
-                    Write(items[index], builder);
-                }
-                builder.Append(']');
-                break;
-            case JsonValue value:
-                builder.Append(value.GetValueKind() switch
-                {
-                    JsonValueKind.String => JsonSerializer.Serialize(value.GetValue<string>()),
-                    JsonValueKind.Number when value.TryGetValue<JsonElement>(out var element) => element.GetRawText(),
-                    _ => value.ToJsonString()
-                });
-                break;
-        }
-    }
-
     private static JsonObject Drive(string python, string driver, string folder, string request, string label)
     {
-        var start = new ProcessStartInfo(python)
-        {
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            StandardInputEncoding = new UTF8Encoding(false),
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8
-        };
-        foreach (var argument in new[] { "-I", "-B", "-X", "utf8", driver, folder }) start.ArgumentList.Add(argument);
-        using var process = Process.Start(start) ?? throw new InvalidOperationException("Python did not start.");
-        var output = process.StandardOutput.ReadToEndAsync();
-        var error = process.StandardError.ReadToEndAsync();
-        process.StandardInput.Write(request);
-        process.StandardInput.Close();
-        process.WaitForExit();
-        if (process.ExitCode != 0)
-            throw new InvalidOperationException($"{label}: the Python module did not run.\n{error.Result}");
-        return JsonNode.Parse(output.Result)!.AsObject();
+        var (exitCode, output, error) = RulesParitySources.Run(python, ["-I", "-B", "-X", "utf8", driver, folder], request);
+        if (exitCode != 0) throw new InvalidOperationException($"{label}: the Python module did not run.\n{error}");
+        return JsonNode.Parse(output)!.AsObject();
     }
 
     // WSA_PYTHON, then python3, then python: the first that is Python 3.10 or later.

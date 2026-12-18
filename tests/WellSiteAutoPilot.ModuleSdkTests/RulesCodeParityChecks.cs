@@ -74,7 +74,8 @@ internal static class RulesCodeParityChecks
 
             CoversLanguage(formulas);
             CoversFields(shapes);
-            Console.WriteLine($"Rules-to-code parity checks passed for {built.Count} modules.");
+            await OfflineRunsAsync(built);
+            Console.WriteLine($"Rules-to-code parity checks passed for {built.Count} modules, each also run by the kit's offline runner.");
         }
         finally
         {
@@ -132,6 +133,34 @@ internal static class RulesCodeParityChecks
         var projectFile = Path.Combine(folder, "code", RulesCSharpModule.ProjectFileOf(manifest.ModuleId));
         var assembly = Path.Combine(folder, "code", "bin", "Release", RulesCSharpModule.TargetFramework, name + ".dll");
         return new(source, RulesDefinition.Parse(source.RulesJson), manifest, project, projectFile, assembly);
+    }
+
+    // The kit's .NET offline runner runs each built project as it stands, under its manifest's input policy, and gives the
+    // result the SDK's rules host gives for the module's first scenario.
+    private static async Task OfflineRunsAsync(IReadOnlyList<Built> built)
+    {
+        var runner = Path.Combine(RulesParitySources.RepositoryRoot(), "modules", "authoring", "dotnet", "OfflineRunner", "bin", "Release",
+            RulesCSharpModule.TargetFramework, "OfflineRunner.dll");
+        if (!File.Exists(runner))
+            throw new InvalidOperationException("Build the kit's offline runner first: dotnet build modules/authoring/dotnet/OfflineRunner -c Release.");
+        var host = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } path ? path : "dotnet";
+        foreach (var module in built)
+        {
+            var project = Path.GetDirectoryName(Path.GetDirectoryName(module.ProjectFile))!;
+            var engine = DeclarativeRulesModule.ShapeOf(module.Manifest, module.Definition);
+            var scenario = RulesParitySources.Scenarios(module.Source, module.Manifest, module.Definition)[0];
+            var envelope = RulesParitySources.Envelope(module.Source, engine, scenario);
+            var fixture = Path.Combine(project, "fixture.json");
+            await File.WriteAllTextAsync(fixture, envelope);
+            var context = JsonSerializer.Deserialize<LogicModuleExecutionContext>(JsonNode.Parse(envelope)!["context"]!.ToJsonString(),
+                RulesParitySources.Web)!;
+            var expected = JsonSerializer.SerializeToNode(await RulesModuleHost.ExecuteAsync(engine, context), RulesParitySources.Web);
+            var offline = RulesParitySources.Run(host, [runner, fixture, "--project", project]);
+            var report = offline.Output.Length > 0 ? JsonNode.Parse(offline.Output) : null;
+            if (report?["result"] is not { } result || offline.ExitCode != (result["failureCode"] is null ? 0 : 2))
+                throw new InvalidOperationException(module.Source.Name + ": the offline runner did not run the project.\n" + offline.Error);
+            RulesParitySources.Same(expected, result, module.Source.Name + ": the offline runner on the project");
+        }
     }
 
     // One build of every project, as an author would build theirs: warnings are errors, and the SDK stays out of the output.
