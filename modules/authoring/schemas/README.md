@@ -36,6 +36,18 @@ calculation needs module SDK 1.3 whichever entry point it uses; the worker
 refuses a package that declares an older SDK. Runs list them under `conditions`
 and scenarios check them under `expectedConditions`.
 
+## Checks written as formulas
+
+An audit either lists `elements` that must all equal `expected`, or sets
+`check`: one formula that must be true, such as
+`Fill >= 0 and Fill <= MaxFill` or `not hasValue(Torque) or Torque < 90`. A
+formula check has no `elements`, `expected` or `mode`. Checks run before the
+calculations, so a formula reads inputs, settings and `previous(...)` state but
+no calculation. An optional input it reads without `hasValue`, and that has no
+value in the run, fails the check with `AUDIT_ELEMENT_MISSING`. Its reason may
+use `{Audit}`, `{Check}` and the required inputs and settings. A definition with
+a formula check needs module SDK 1.3.
+
 ## Regenerate after a rules model change
 
 From the repository root:

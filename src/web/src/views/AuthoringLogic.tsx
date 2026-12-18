@@ -123,7 +123,7 @@ function issueText(issue: ExpressionIssue, text: string): string {
 }
 
 /** An expression with the values and functions it may use, one click away, checked as it is typed. */
-function ExpressionField({
+export function ExpressionField({
   label,
   value,
   names,

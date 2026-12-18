@@ -172,7 +172,8 @@ function visitAudit(audit: RuleAudit, visit: Visit): RuleAudit {
   const place: UsePlace = { kind: 'audit', name: audit.id };
   return {
     ...audit,
-    elements: audit.elements.map((element) => visit(element, 'valueName', place)),
+    ...(audit.elements ? { elements: audit.elements.map((element) => visit(element, 'valueName', place)) } : {}),
+    ...(audit.check !== undefined ? { check: visit(audit.check, 'expression', place) } : {}),
     onFail:
       audit.onFail.reason === undefined
         ? audit.onFail

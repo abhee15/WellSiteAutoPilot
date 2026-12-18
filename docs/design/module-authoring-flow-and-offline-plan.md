@@ -126,7 +126,8 @@ One branch per feature, each a pull request to `develop`. Lanes run side by side
 5. Rules v2: `feature/rules-decision-blocks` first (PR 924: decisions in the engine, contract, package, editor, scenarios, live
    preview, review and run details), then `feature/rules-conditions` (yes or no calculations rules read by name; formulas checked
    as typed with each setting's and input's kind; renaming a group setpoint follows into its invariants and the scenarios),
-   `feature/rules-formula-checks`,
+   `feature/rules-formula-checks` (a check is either inputs that equal a value or one yes or no formula over inputs, settings
+   and previous state; renames follow into it; SDK 1.3 when used),
    `feature/rules-step-notes`, `feature/rules-unit-warnings`.
 6. Two lanes:
    - Page: `spike/flow-rendering`, `feature/authoring-flow-tab`, `feature/authoring-flow-adding`, `feature/authoring-small-screens`.

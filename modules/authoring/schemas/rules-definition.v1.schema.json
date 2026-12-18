@@ -165,16 +165,24 @@
           "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
         },
         "elements": {
-          "type": "array",
+          "type": [
+            "array",
+            "null"
+          ],
           "items": {
             "type": "string"
           },
+          "default": null,
           "minItems": 1,
           "maxItems": 32,
           "uniqueItems": true
         },
         "expected": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         },
         "onFail": {
           "$ref": "#/$defs/RulesAuditFailure"
@@ -189,12 +197,18 @@
             "all",
             null
           ]
+        },
+        "check": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "maxLength": 512
         }
       },
       "required": [
         "id",
-        "elements",
-        "expected",
         "onFail"
       ],
       "additionalProperties": false

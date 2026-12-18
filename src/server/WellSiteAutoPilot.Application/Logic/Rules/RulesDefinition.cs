@@ -146,17 +146,25 @@ public sealed record RulesAuditFailure(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RulesAlarm? Alarm = null);
 
 /// <summary>
-/// A check that runs before the rules: every listed input must equal Expected (a number, or one of the values of an enum
-/// input). Mode is "all", the only one today. An input with no value fails the audit with its own code.
+/// A check that runs before the rules, written in one of two ways. Elements and Expected: every listed input must equal
+/// Expected (a number, or one of the values of an enum input); Mode is "all", the only one today. Check: one yes or no
+/// formula over the inputs, settings and previous run state that must be true, such as "Fill >= 0 and Fill <= 100",
+/// "Casing > Tubing" or "hasValue(Pressure)". Checks run before the calculations, so a formula reads no calculation.
+/// An input with no value fails the check with its own code: a listed input, or one the formula reads without testing
+/// hasValue first. The JSON keeps the order id, elements, expected, onFail, mode, check.
 /// </summary>
 public sealed record RulesAudit(
-    string Id,
-    IReadOnlyList<string> Elements,
-    string Expected,
+    [property: JsonPropertyOrder(-2)] string Id,
     RulesAuditFailure OnFail,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Mode = null)
+    [property: JsonPropertyOrder(-1), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Elements = null,
+    [property: JsonPropertyOrder(-1), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Expected = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Mode = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Check = null)
 {
     public const string AllMode = "all";
+
+    /// <summary>True when the check is a yes or no formula rather than a list of inputs that must equal a value.</summary>
+    [JsonIgnore] public bool IsFormula => Check is not null;
 }
 
 /// <summary>
@@ -203,10 +211,11 @@ public sealed partial record RulesDefinition(
     [JsonIgnore] public string ModuleEntryPoint => HasDecisions ? DecisionsEntryPoint : EntryPoint;
 
     /// <summary>
-    /// The oldest module SDK whose engine reads everything this definition uses: decisions and yes or no calculations came
-    /// with SDK 1.3, so an older worker refuses the package instead of misreading it.
+    /// The oldest module SDK whose engine reads everything this definition uses: decisions, yes or no calculations and
+    /// checks written as formulas came with SDK 1.3, so an older worker refuses the package instead of misreading it.
     /// </summary>
-    [JsonIgnore] public string MinimumSdkVersion => HasDecisions || Calculations.Any(item => item.IsCondition) ? "1.3.0" : "1.1.0";
+    [JsonIgnore] public string MinimumSdkVersion =>
+        HasDecisions || Calculations.Any(item => item.IsCondition) || (Audits ?? []).Any(item => item.IsFormula) ? "1.3.0" : "1.1.0";
 
     /// <summary>The rules of one decision, in their order.</summary>
     public IEnumerable<RulesRule> RulesOf(string decision) =>

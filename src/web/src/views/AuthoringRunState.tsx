@@ -1,7 +1,7 @@
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { ActionButton } from '../components/ActionButton';
-import { AddByName, AlarmFields } from './AuthoringLogic';
+import { AddByName, AlarmFields, ExpressionField } from './AuthoringLogic';
 import { CardHead } from './AuthoringCard';
 import { NameField, useAuthoringNames, useGuardedRemove } from './AuthoringNames';
 import { SelectField, TextField } from '../components/FormFields';
@@ -11,17 +11,22 @@ import { t } from '../localization';
 import type { MessageKey } from '../localization';
 import {
   addAudit,
+  auditFormOf,
+  nameKinds,
+  namesBefore,
   newNameProblem,
   addState,
   removeAudit,
   removeState,
   renameProblem,
+  setAuditForm,
   setClearAlarms,
   stateKinds,
+  stateKindsOf,
   updateAudit,
   updateState,
 } from './rulesModel';
-import type { AuditMode, RulesModel, StateKind } from './rulesModel';
+import type { AuditForm, AuditMode, RulesModel, StateKind } from './rulesModel';
 
 const stateKindLabels: Record<StateKind, MessageKey> = {
   number: 'flow.stateKindNumber',
@@ -64,8 +69,10 @@ function ListField({
 }
 
 /**
- * One check: its card head, the inputs it compares and what happens when it fails. Shared by the Workflow section list
- * and any view that edits a single step. The caller supplies the card's container.
+ * One check: its card head, what it tests and what happens when it fails. A check either lists inputs that must equal
+ * a value or is a yes or no formula over inputs, settings and previous run state; calculations come after the checks,
+ * so a formula can't read them. Shared by the Workflow section list and any view that edits a single step. The caller
+ * supplies the card's container.
  */
 export function AuditCard({
   rules,
@@ -78,14 +85,16 @@ export function AuditCard({
   inputNames: string[];
   onChange: (next: RulesModel) => void;
 }) {
+  const names = useAuthoringNames(rules, inputNames, onChange);
   const item = (rules.audits ?? [])[index];
   if (!item) return null;
+  const form = auditFormOf(item);
   return (
     <>
       <CardHead
         tag={t('flow.tagAudit')}
         name={item.id}
-        meta={[item.expected && '= ' + item.expected]}
+        meta={[form === 'formula' ? item.check : item.expected && '= ' + item.expected]}
         actions={
           <ActionButton
             label={t('flow.removeAudit')}
@@ -97,18 +106,41 @@ export function AuditCard({
         }
       />
       <div className="authoring-card-body">
-        <ListField
-          label={t('flow.auditElements')}
-          helper={inputNames.join(', ')}
-          value={item.elements}
-          onChange={(elements) => onChange(updateAudit(rules, index, { elements }))}
-        />
-        <TextField
-          label={t('flow.auditExpected')}
-          value={item.expected}
-          maxLength={128}
-          onChange={(event) => onChange(updateAudit(rules, index, { expected: event.target.value }))}
-        />
+        <SelectField
+          label={t('flow.auditForm')}
+          value={form}
+          onChange={(event) => onChange(setAuditForm(rules, index, event.target.value as AuditForm))}
+        >
+          <option value="listed">{t('flow.auditFormListed')}</option>
+          <option value="formula">{t('flow.auditFormFormula')}</option>
+        </SelectField>
+        {form === 'listed' ? (
+          <>
+            <ListField
+              label={t('flow.auditElements')}
+              helper={inputNames.join(', ')}
+              value={item.elements ?? []}
+              onChange={(elements) => onChange(updateAudit(rules, index, { elements }))}
+            />
+            <TextField
+              label={t('flow.auditExpected')}
+              value={item.expected ?? ''}
+              maxLength={128}
+              onChange={(event) => onChange(updateAudit(rules, index, { expected: event.target.value }))}
+            />
+          </>
+        ) : (
+          <ExpressionField
+            label={t('flow.auditCheck')}
+            value={item.check ?? ''}
+            names={namesBefore(rules, inputNames, 0)}
+            state={stateKindsOf(rules)}
+            kinds={nameKinds(rules, names.textInputs)}
+            expect="boolean"
+            required
+            onChange={(check) => onChange(updateAudit(rules, index, { check }))}
+          />
+        )}
         <TextField
           label={t('flow.outcomeCode')}
           value={item.onFail.outcomeCode}
@@ -131,7 +163,7 @@ export function AuditCard({
         />
         <TextField
           label={t('flow.reason')}
-          helper={t('flow.auditReasonHelp')}
+          helper={t(form === 'formula' ? 'flow.auditFormulaReasonHelp' : 'flow.auditReasonHelp')}
           value={item.onFail.reason ?? ''}
           maxLength={500}
           onChange={(event) =>

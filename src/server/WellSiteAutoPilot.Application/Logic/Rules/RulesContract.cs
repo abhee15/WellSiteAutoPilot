@@ -220,6 +220,7 @@ public static class RulesContract
             case (nameof(RulesRule), "when"):
             case (nameof(RulesInvariant), "expression"):
             case (nameof(RulesRecommendation), "valueExpression"):
+            case (nameof(RulesAudit), "check"):
                 node["maxLength"] = RuleExpressionParser.MaximumLength;
                 break;
             case (nameof(RulesRule) or nameof(RulesInvariant), "reason"):

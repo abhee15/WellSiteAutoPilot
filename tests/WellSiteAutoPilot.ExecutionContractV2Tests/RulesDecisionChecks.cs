@@ -134,7 +134,7 @@ internal static class RulesDecisionChecks
         // An audit that fails holds the run before any decision is made.
         var audited = definition with
         {
-            Audits = [new RulesAudit("Mode", ["Mode"], "Auto", new RulesAuditFailure("HOLD", "NOT_AUTO"))]
+            Audits = [new RulesAudit("Mode", new RulesAuditFailure("HOLD", "NOT_AUTO"), Elements: ["Mode"], Expected: "Auto")]
         };
         var withMode = Inputs.Append(new RulesInput("Mode", null, RulesInput.EnumKind, true, ["Auto", "Manual"])).ToArray();
         Expect(RulesEngine.Validate(audited, withMode).Count == 0, "An audit validates beside decisions.");
@@ -287,7 +287,7 @@ internal static class RulesDecisionChecks
             "A held decision is kept as held.");
 
         // An audit that stops the run before its decisions fails each decision it expected.
-        var audited = definition with { Audits = [new RulesAudit("Mode", ["Mode"], "Auto", new RulesAuditFailure("HOLD", "NOT_AUTO"))] };
+        var audited = definition with { Audits = [new RulesAudit("Mode", new RulesAuditFailure("HOLD", "NOT_AUTO"), Elements: ["Mode"], Expected: "Auto")] };
         var withMode = Inputs.Append(new RulesInput("Mode", null, RulesInput.EnumKind, true, ["Auto", "Manual"])).ToArray();
         var stopped = passing with { ExpectedOutcome = null, TextValues = new Dictionary<string, string> { ["Mode"] = "Manual" } };
         Fails(audited, withMode, stopped, GuidedRulesCases.ExpectationFailed, "expected decision Speed to be made but the run stopped with HOLD");
