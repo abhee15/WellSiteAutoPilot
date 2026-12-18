@@ -202,6 +202,10 @@ test('a stage is never guessed when the other lists could not be read', () => {
     'inProgress',
   );
   expect(moduleStage(draft('d6', 'x', 'foresite', { rulesJson: null }), {}, null)).toBe('notStarted');
+  // A code module has no rules to start from, yet it is work under way.
+  expect(moduleStage(draft('d7', 'x', 'foresite', { rulesJson: null, codeRuntime: 'DotNet' }), {}, null)).toBe(
+    'inProgress',
+  );
   const installed = new Set(['authoring.d3@1.0.0']);
   expect(moduleStage(draft('d3', 'x', 'foresite'), { moduleId: 'authoring.d3', version: '1.0.0' }, installed)).toBe(
     'approved',
@@ -370,7 +374,7 @@ test('an imported project becomes a new draft, with what the provider cannot rea
 test('a refused import says why in the server words, and an oversized project is never sent', async () => {
   vi.mocked(listGuidedModuleDrafts).mockResolvedValue({ data: [draft('d1', 'SPM optimizer', 'foresite')] } as never);
   vi.mocked(importGuidedModuleProject).mockResolvedValue({
-    error: { code: 'MODULE_PROJECT_CODE_NOT_IMPORTABLE', detail: 'This is a code project.' },
+    error: { code: 'MODULE_CODE_BUILD_FAILED', detail: 'Module.cs(4,1): error CS1002: ; expected' },
     response: new Response(null, { status: 400 }),
   } as never);
   render(<AuthoringModules />);
@@ -387,11 +391,44 @@ test('a refused import says why in the server words, and an oversized project is
     target: { files: [new File(['PK'], 'code.zip')] },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Import' }));
-  expect(await screen.findByText('This is a code project.')).toBeTruthy();
+  expect(await screen.findByText('Module.cs(4,1): error CS1002: ; expected')).toBeTruthy();
   expect(importGuidedModuleProject).toHaveBeenCalledTimes(1);
 
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   expect(screen.queryByLabelText('Module project (.zip)')).toBeNull();
+});
+
+test('a code module shows what it is written in and downloads as the project it came from', async () => {
+  vi.mocked(listGuidedModuleDrafts).mockResolvedValue({
+    data: [
+      draft('c1', 'Offline fillage', 'foresite', { rulesJson: null, codeRuntime: 'DotNet' }),
+      draft('c2', 'Gas lift check', 'simulator', { rulesJson: null, codeRuntime: 'Python' }),
+    ],
+  } as never);
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:project'), revokeObjectURL: vi.fn() }));
+  const clicked = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+  vi.mocked(downloadGuidedModuleProject).mockResolvedValue({
+    data: new Blob(['PK'], { type: 'application/zip' }),
+    response: new Response(null, {
+      status: 200,
+      headers: { 'content-disposition': 'attachment; filename=authoring.c1-1.0.0.zip' },
+    }),
+  } as never);
+  render(<AuthoringModules />);
+  expect(await screen.findByRole('link', { name: 'Offline fillage' })).toBeTruthy();
+  expect(screen.getByText('ForeSite · .NET code')).toBeTruthy();
+  expect(screen.getByText('Simulator · Python code')).toBeTruthy();
+
+  // There is only one project to give back, so no choice is offered.
+  const button = screen.getByRole('button', { name: 'Download Offline fillage as a project' });
+  expect(button.getAttribute('aria-expanded')).toBeNull();
+  fireEvent.click(button);
+  await waitFor(() => expect(clicked).toHaveBeenCalledTimes(1));
+  expect(screen.queryByRole('button', { name: '.NET project' })).toBeNull();
+  expect(downloadGuidedModuleProject).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'c1' } }));
+  expect((clicked.mock.contexts[0] as HTMLAnchorElement).download).toBe('authoring.c1-1.0.0.zip');
+  clicked.mockRestore();
+  vi.unstubAllGlobals();
 });
 
 test('a download keeps the server name only when it is a plain .zip name', () => {

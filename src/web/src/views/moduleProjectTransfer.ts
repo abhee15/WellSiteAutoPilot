@@ -1,5 +1,11 @@
 import { downloadGuidedModuleProject } from '../api/generated/v1';
 
+/** The server's explanation of a refusal (a problem's detail), or an empty string when it gave none. */
+export const problemDetail = (error: unknown): string =>
+  typeof error === 'object' && error !== null && typeof (error as { detail?: unknown }).detail === 'string'
+    ? (error as { detail: string }).detail
+    : '';
+
 /** The largest project the server imports, the same as a module package upload. */
 export const MAXIMUM_PROJECT_BYTES = 16 * 1024 * 1024;
 

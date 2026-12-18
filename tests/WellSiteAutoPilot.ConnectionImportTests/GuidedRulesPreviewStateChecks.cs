@@ -26,7 +26,7 @@ internal static class GuidedRulesPreviewStateChecks
     public static async Task RunAsync()
     {
         var providers = new GuidedProviderCatalogue(new AdapterCatalogueChecks.Gateway(new AdapterCatalog().List()));
-        var service = new GuidedModuleDraftService(new GuidedModuleSampleChecks.MemoryDrafts(), null!, null!, null!, providers);
+        var service = new GuidedModuleDraftService(new GuidedModuleSampleChecks.MemoryDrafts(), null!, null!, null!, providers, CodeBuild.Builder);
         var subject = new AccessSubject(Guid.NewGuid());
         var actor = new SecurityActorContext(subject.UserId, "preview-state-check", null);
         var chained = 0;

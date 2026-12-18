@@ -1,0 +1,27 @@
+.authoring-code-files {
+  display: grid;
+  gap: var(--space-8);
+}
+.authoring-code-files h3 {
+  margin: 0;
+}
+.authoring-code-files summary {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.authoring-code-files pre {
+  overflow-x: auto;
+  margin: var(--space-8) 0 0;
+  padding: var(--space-12);
+  background: var(--color-surface-code);
+}
+.authoring-code-draft {
+  display: grid;
+  gap: var(--space-16);
+}
+.authoring-code-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  align-items: center;
+}

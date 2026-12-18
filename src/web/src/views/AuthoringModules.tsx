@@ -27,6 +27,7 @@ import type { StatusTone } from '../components/Status';
 import { formatTimestamp } from '../format';
 import { t } from '../localization';
 import { hashFor } from '../routing';
+import { codeKindLabel } from './AuthoringCodeFiles';
 import { ModuleProjectImport, ModuleProjectImported } from './ModuleProjectImport';
 import { downloadModuleProject, type ProjectFormat } from './moduleProjectTransfer';
 import { moduleStage, moduleVersionKey } from './moduleStage';
@@ -371,7 +372,14 @@ export function AuthoringModules() {
                             label={manifest.displayName || t('flow.untitled')}
                           />
                         </th>
-                        <td data-label={t('flow.draftColProvider')}>{nameOf(manifest.requiredAdapterKey)}</td>
+                        <td data-label={t('flow.draftColProvider')}>
+                          {codeKindLabel(draft.codeRuntime)
+                            ? t('flow.providerWithKind', {
+                                provider: nameOf(manifest.requiredAdapterKey),
+                                kind: codeKindLabel(draft.codeRuntime) ?? '',
+                              })
+                            : nameOf(manifest.requiredAdapterKey)}
+                        </td>
                         <td data-label={t('flow.draftColStatus')}>
                           <StatusIndicator tone={stageTone[stage]} label={stageLabel[stage]()} />
                         </td>
@@ -387,9 +395,15 @@ export function AuthoringModules() {
                                 icon={Download}
                                 busy={downloading === draft.id}
                                 disabled={downloading !== null}
-                                aria-expanded={downloadChoice?.draft.id === draft.id}
+                                aria-expanded={draft.codeRuntime ? undefined : downloadChoice?.draft.id === draft.id}
                                 onClick={() => {
                                   setDownloadFailed(null);
+                                  // A code draft downloads as the project it is; only rules can be written as .NET.
+                                  if (draft.codeRuntime) {
+                                    setDownloadChoice(null);
+                                    void download(draft, manifest.displayName || t('flow.untitled'), 'rules');
+                                    return;
+                                  }
                                   setDownloadChoice(
                                     downloadChoice?.draft.id === draft.id
                                       ? null

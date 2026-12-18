@@ -1,5 +1,6 @@
 using System.Text;
 using WellSiteAutoPilot.Application.Logic.Rules;
+using WellSiteAutoPilot.Domain.Logic;
 using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.ModuleSdk.Rules;
 
@@ -10,7 +11,8 @@ namespace WellSiteAutoPilot.Application.Logic.Projects;
 /// project builds a class library whose module runs the draft's rules through the module SDK's rules host, with each formula
 /// written as C#; its manifest is the one the rules package runs under, pointed at that class and at the SDK that hands a
 /// code module its declared inputs the way the rules engine gets them. Only a draft that could be submitted can be written:
-/// the same checks run first. A code project is not a draft: it is packed with the module SDK's CLI and uploaded as a module.
+/// the same checks run first. Importing the project makes a code draft, which the app builds from its source
+/// (<see cref="GuidedModuleCodeBuilder"/>); a code draft downloads as its project again (<see cref="FromCodeDraft"/>).
 /// </summary>
 public static class ModuleProjectDotNet
 {
@@ -59,6 +61,31 @@ public static class ModuleProjectDotNet
             ModuleProjectAdapterStub.From(provider).AssetTypes);
     }
 
+    /// <summary>
+    /// The project a code draft downloads as: its manifest and source as imported, and, for a .NET project whose project file
+    /// references it, the module SDK the app builds against, where the project expects it.
+    /// </summary>
+    public static ModuleProject FromCodeDraft(GuidedModuleDraftContent content, GuidedModuleCode code, GuidedProviderOption provider)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(code);
+        ArgumentNullException.ThrowIfNull(provider);
+        var files = code.ToProject(ModuleProjectFormat.CodeFolder).Select(file => new ModuleProjectEntry(file.Path, file.Content));
+        // The SDK was left out on import; it goes back where the project file's reference looks for it.
+        var project = content.Manifest.Runtime == LogicRuntimeKind.DotNet
+            ? code.Files.FirstOrDefault(file => file.Path.EndsWith(GuidedModuleCode.ProjectFileExtension, StringComparison.OrdinalIgnoreCase) &&
+                                                file.Text.Contains(RulesCSharpModule.SdkReferencePath, StringComparison.Ordinal))
+            : null;
+        if (project is not null)
+        {
+            var folder = project.Path.Contains('/') ? project.Path[..(project.Path.LastIndexOf('/') + 1)] : "";
+            files = files.Append(new ModuleProjectEntry(ModuleProjectFormat.CodeFolder + folder + RulesCSharpModule.SdkReferencePath,
+                SdkAssembly.Value));
+        }
+        return new(ModuleProjectAdapter.From(provider), ModuleProjectDefinitionKind.Code, content with { Code = null },
+            files.ToArray(), [], ModuleProjectAdapterStub.From(provider).AssetTypes);
+    }
+
     private static ModuleProjectEntry Text(string path, string content) =>
         new(ModuleProjectFormat.CodeFolder + path, Encoding.UTF8.GetBytes(content));
 
@@ -72,29 +99,30 @@ public static class ModuleProjectDotNet
 
          This module was written from its rules in WellSite AutoPilot. `LogicModule.cs` holds the module: its inputs, settings,
          checks, calculations and rules, run by the module SDK's rules host the same way the app runs rules. `Formulas.cs` holds
-         every formula as C#. Change either as you like; the app does not read this folder back.
+         every formula as C#. Change either as you like.
 
          `sdk/WellSiteAutoPilot.ModuleSdk.dll` is the module SDK the app had when it wrote the project. The project compiles
          against it and leaves it out of the build output, because the worker always runs a module with its own copy.
 
-         ## Build and package
+         ## Check that it builds
 
          With the .NET SDK installed, from the project folder (the one that holds `module.manifest.json`):
 
          ```sh
          dotnet build code/{projectFile}
-         dotnet publish code/{projectFile} -c Release -o payload
          ```
 
-         Then pack the payload with the WellSite AutoPilot CLI, from a checkout of the repository:
+         There is no offline test run; testing against a well stays in the app for rules.
 
-         ```sh
-         dotnet run --project tools/WellSiteAutoPilot.Cli -- module pack <project>/module.manifest.json <project>/payload <module>.wsamodule
-         ```
+         ## Bring it back
 
-         Upload the `.wsamodule` under Logic modules. A code project cannot be imported as a draft, and there is no offline
-         test run. Change the version in `module.manifest.json` before packing a changed module, because a published version
-         never changes.
+         Zip the project folder and import it under Authoring. That makes a code draft, private to you, which the app builds
+         from this source with the C# compiler and submits for review. The project builds against .NET and the module SDK only:
+         a package or project reference, targets, or unsafe code are refused on import. A module that needs more is published
+         and packed with the WellSite AutoPilot CLI (`module pack`) and uploaded under Logic modules instead.
+
+         A published version never changes, so before bringing back a changed module, raise the version in both
+         `module.manifest.json` and the module identity at the start of `Shape` in `LogicModule.cs`.
 
          """;
 }

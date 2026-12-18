@@ -11,6 +11,7 @@ using WellSiteAutoPilot.Application.Logic.Projects;
 using WellSiteAutoPilot.Application.Logic.Rules;
 using WellSiteAutoPilot.Domain.Logic;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
+using WellSiteAutoPilot.ModuleBuild;
 using WellSiteAutoPilot.ModuleSdk;
 using WellSiteAutoPilot.ModuleSdk.Rules;
 
@@ -19,7 +20,8 @@ using WellSiteAutoPilot.ModuleSdk.Rules;
 /// rules-to-code are written as the code project a draft downloads, built with the .NET SDK, loaded, and held to the engine:
 /// the same module shape, field by field, and the same result (or the same failure) for every scenario. The fixtures between
 /// them use every function and operator of the formula language and set every field of every program record, so a new
-/// function, operator or field fails here until the code writer carries it.
+/// function, operator or field fails here until the code writer carries it. Each project is also built the way the app
+/// builds an imported code draft, with its own compiler, and held to the engine the same way.
 /// </summary>
 internal static class RulesCodeParityChecks
 {
@@ -52,27 +54,34 @@ internal static class RulesCodeParityChecks
             var shapes = new List<RulesModuleShape>();
             var formulas = new List<string>();
             var context = new AssemblyLoadContext("rules-to-code", isCollectible: true);
+            var inApp = new AssemblyLoadContext("rules-to-code-in-app", isCollectible: true);
+            using var compiler = new RoslynModuleCompiler();
             try
             {
                 foreach (var module in built)
                 {
-                    var assembly = context.LoadFromAssemblyPath(module.Assembly);
-                    var type = assembly.GetType(module.Manifest.EntryPoint)
-                        ?? throw new InvalidOperationException(module.Source.Name + ": the code has no " + module.Manifest.EntryPoint + ".");
-                    var code = (RulesModuleShape)type.GetProperty("Shape")!.GetValue(null)!;
-                    var engine = DeclarativeRulesModule.ShapeOf(module.Manifest, module.Definition);
-                    Same(engine, code, module.Source.Name + ": shape");
-                    if (Activator.CreateInstance(type) is not ILogicModuleV1 instance ||
-                        instance.Identity != new LogicModuleIdentity(module.Manifest.ModuleId, module.Manifest.Version))
-                        throw new InvalidOperationException(module.Source.Name + ": the module must report the manifest's identity.");
-                    RunScenarios(module, engine.Program, code.Program);
+                    var code = Check(module, context.LoadFromAssemblyPath(module.Assembly), "built offline");
                     shapes.Add(code);
                     formulas.AddRange(FormulaTexts(code.Program));
+
+                    // The same project built the way the app builds an imported code draft does the same.
+                    var files = GuidedModuleCode.FromProject(module.Project.CodeFiles.Select(file => (file.Path, file.Content)),
+                        ModuleProjectFormat.CodeFolder, RulesCSharpModule.SdkAssemblyName + ".dll", out var dropped).Files;
+                    if (dropped.Count != 0)
+                        throw new InvalidOperationException(module.Source.Name + ": a written project holds nothing a build left behind.");
+                    var compiled = await compiler.CompileAsync(files);
+                    var again = await compiler.CompileAsync(files);
+                    if (compiled.FileName != RulesCSharpModule.NamespaceOf(module.Manifest.ModuleId) + ".dll" ||
+                        !compiled.Bytes.Span.SequenceEqual(again.Bytes.Span))
+                        throw new InvalidOperationException(module.Source.Name + ": the app builds the project's assembly, the same bytes each time.");
+                    using var stream = new MemoryStream(compiled.Bytes.ToArray(), writable: false);
+                    Check(module, inApp.LoadFromStream(stream), "built in the app");
                 }
             }
             finally
             {
                 context.Unload();
+                inApp.Unload();
             }
 
             CoversLanguage(formulas);
@@ -90,6 +99,22 @@ internal static class RulesCodeParityChecks
                 // A build server can hold a file for a moment; the folder is under the temp directory either way.
             }
         }
+    }
+
+    // The loaded module has the engine's shape, reports the manifest's identity and gives the engine's result for every scenario.
+    private static RulesModuleShape Check(Built module, Assembly assembly, string how)
+    {
+        var label = module.Source.Name + " (" + how + ")";
+        var type = assembly.GetType(module.Manifest.EntryPoint)
+            ?? throw new InvalidOperationException(label + ": the code has no " + module.Manifest.EntryPoint + ".");
+        var code = (RulesModuleShape)type.GetProperty("Shape")!.GetValue(null)!;
+        var engine = DeclarativeRulesModule.ShapeOf(module.Manifest, module.Definition);
+        Same(engine, code, label + ": shape");
+        if (Activator.CreateInstance(type) is not ILogicModuleV1 instance ||
+            instance.Identity != new LogicModuleIdentity(module.Manifest.ModuleId, module.Manifest.Version))
+            throw new InvalidOperationException(label + ": the module must report the manifest's identity.");
+        RunScenarios(module, engine.Program, code.Program);
+        return code;
     }
 
     private static async Task<LogicModuleManifest> ManifestAsync(string json)
