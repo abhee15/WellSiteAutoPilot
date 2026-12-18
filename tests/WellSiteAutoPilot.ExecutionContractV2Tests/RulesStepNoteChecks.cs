@@ -53,7 +53,9 @@ internal static class RulesStepNoteChecks
         var rule = JsonNode.Parse(json)!["rules"]![1]!.AsObject();
         Expect(!rule.ContainsKey("note") && !JsonNode.Parse(RulesDefinition.Empty.ToJson())!.AsObject().ContainsKey("inputNotes"),
             "A step without a note writes none: " + json);
-        Expect(definition.MinimumSdkVersion == "1.1.0", "A note does not need a newer module SDK.");
+        // The formula check needs SDK 1.3 on its own; with or without it, the notes add nothing to what the module needs.
+        Expect(definition.MinimumSdkVersion == "1.3.0" && (definition with { Audits = null }).MinimumSdkVersion == "1.1.0",
+            "A note does not need a newer module SDK.");
 
         var decisions = RulesDefinition.Parse(Noted.Replace("\"inputNotes\"",
             "\"decisions\": [ { \"id\": \"Watch\", \"note\": \"Watches the fill.\" } ], \"inputNotes\"", StringComparison.Ordinal)
@@ -111,12 +113,13 @@ internal static class RulesStepNoteChecks
         var manifest = new LogicModuleManifest(1, "guided.step.notes", "1.0.0", "Step notes", "Test", LogicRuntimeKind.DotNet,
             ExecutionProfile.ScheduledOneShot, GuidedContractDraft.UnsetEntryPoint, "1.1.0",
             [new("well", 1, 1, null, [])], [new("fill", "well", "Fill", "Current", "%", 3600, false)], []);
-        var built = await RulesPackageBuilder.BuildAsync(manifest, RulesDefinition.Parse(Noted));
+        // Without the formula check, which needs SDK 1.3 by itself, the module asks for the oldest SDK that runs rules.
+        var built = await RulesPackageBuilder.BuildAsync(manifest, RulesDefinition.Parse(Noted) with { Audits = null });
         Expect(built.Package.Manifest is { EntryPoint: RulesDefinition.EntryPoint, MinimumSdkVersion: "1.1.0" },
             "A module with notes is packaged for the same workers as one without.");
         var packaged = built.Package.RulesModule?.Definition ?? throw new InvalidOperationException("A rules package must load a rules module.");
         Expect(packaged.Parameters[0].Note is null && packaged.Rules[0].Note is null && packaged.InputNotes is null &&
-               packaged.Rules.Count == 2 && packaged.Audits!.Count == 1,
+               packaged.Rules.Count == 2 && packaged.Calculations[0].Note is null && packaged.State![0].Note is null,
             "The package carries the logic without its notes.");
         LogicModulePackageCompatibility.ValidateHost(built.Package.Manifest, LogicRuntimeKind.DotNet, "1.1.0");
     }
