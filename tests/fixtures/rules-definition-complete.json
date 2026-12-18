@@ -9,14 +9,14 @@
   ],
   "definition": {
     "parameters": [
-      { "id": "Gain", "unit": "spm", "default": 1.5, "minimum": 0, "maximum": 5, "assignable": true },
+      { "id": "Gain", "unit": "spm", "default": 1.5, "minimum": 0, "maximum": 5, "assignable": true, "note": "How hard a retune pushes past the target." },
       { "id": "Window", "unit": "spm", "default": 2, "minimum": 0, "maximum": 10, "assignable": false },
       { "id": "Ceiling", "unit": "spm", "default": null, "minimum": null, "maximum": null, "assignable": true, "optional": true },
       { "id": "Strategy", "unit": null, "default": null, "minimum": null, "maximum": null, "assignable": true, "kind": "enum", "values": ["Hold", "Push"], "defaultValue": "Hold" },
       { "id": "Enabled", "unit": null, "default": 1, "minimum": null, "maximum": null, "assignable": false, "kind": "bool" }
     ],
     "calculations": [
-      { "id": "Gap", "expression": "Target - MinSpm", "unit": "spm" },
+      { "id": "Gap", "expression": "Target - MinSpm", "unit": "spm", "note": "Room between the target and the lowest speed." },
       { "id": "Wide", "expression": "Gap > Window", "unit": null, "kind": "bool" }
     ],
     "rules": [
@@ -37,7 +37,8 @@
             { "id": "MinWindow", "expression": "VFDMaxSPM - VFDMinSPM >= Window", "reason": "Max {VFDMaxSPM} minus min {VFDMinSPM} must be at least {Window}.", "outcomeCode": "HOLD_SPEED_WINDOW", "reasonCode": "WINDOW_TOO_NARROW" }
           ]
         },
-        "decision": "Speeds"
+        "decision": "Speeds",
+        "note": "Both limits move together so the window never closes."
       },
       {
         "id": "Raise",
@@ -68,7 +69,8 @@
         "elements": ["CommOk"],
         "expected": "1",
         "onFail": { "outcomeCode": "HOLD_COMMS", "reasonCode": "COMMS_DOWN", "reason": "Communication is down.", "alarm": { "id": "comms", "action": "set" } },
-        "mode": "all"
+        "mode": "all",
+        "note": "A pump that can't report must not be tuned."
       },
       {
         "id": "Limits",
@@ -78,10 +80,11 @@
     ],
     "auditMode": "all",
     "state": [
-      { "name": "LastFill", "kind": "number" },
+      { "name": "LastFill", "kind": "number", "note": "The fill seen when the speed last went up." },
       { "name": "Raised", "kind": "bool" }
     ],
     "clearAlarms": ["stale-data"],
-    "decisions": [{ "id": "Speeds", "title": "Pump speeds" }, { "id": "Watch" }]
+    "decisions": [{ "id": "Speeds", "title": "Pump speeds", "note": "Keeps the pump between its speed limits." }, { "id": "Watch" }],
+    "inputNotes": { "Fill": "Pump fillage from the controller card." }
   }
 }

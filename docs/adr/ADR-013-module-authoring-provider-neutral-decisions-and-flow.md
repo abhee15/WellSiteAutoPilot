@@ -76,6 +76,10 @@ Drafts are private to their author until submitted (`GuidedModuleDraftRepository
   reads inputs, settings and previous run state, never a calculation. An optional input read without `hasValue` and missing in the
   run fails the check as `AUDIT_ELEMENT_MISSING`, like a listed input. A formula check needs module SDK 1.3; a module whose checks
   all list inputs is unchanged.
+- Every step (setting, check, calculation, rule, run state, decision) may carry a `note` of up to 280 characters on why it is
+  there, and `inputNotes` holds one for each input by name, since the manifest's inputs are a contract shared with code modules.
+  Notes are for authors and reviewers: the engine never reads them, validation only bounds them and refuses a note for a name
+  that is not an input, and the package leaves them out, so notes need no newer SDK and an older worker runs the module unchanged.
 - The C# rules model remains the single source of truth; the JSON schema, the language catalogue and the web's generated model are
   produced from it, as for v1 (`modules/authoring/schemas`).
 

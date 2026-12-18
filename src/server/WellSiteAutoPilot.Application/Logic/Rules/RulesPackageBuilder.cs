@@ -99,7 +99,8 @@ public static class RulesPackageBuilder
             payload.LastWriteTime = ZipEpoch;
             await using (var destination = payload.Open())
             await using (var writer = new StreamWriter(destination))
-                await writer.WriteAsync(definition.ToJson().AsMemory(), cancellationToken);
+                // Notes are for the people who write and review the module; the run reads the logic without them.
+                await writer.WriteAsync(definition.WithoutNotes().ToJson().AsMemory(), cancellationToken);
         }
 
         buffer.Position = 0;

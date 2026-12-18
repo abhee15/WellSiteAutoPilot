@@ -14,6 +14,7 @@ export interface RulesDefinition {
   state?: RulesStateItem[] | null;
   clearAlarms?: string[] | null;
   decisions?: RulesDecision[] | null;
+  inputNotes?: Record<string, string> | null;
 }
 
 export interface RulesActionGroup {
@@ -33,6 +34,7 @@ export interface RulesAudit {
   onFail: RulesAuditFailure;
   mode?: 'all' | null;
   check?: string | null;
+  note?: string | null;
 }
 
 export interface RulesAuditFailure {
@@ -47,11 +49,13 @@ export interface RulesCalculation {
   expression: string;
   unit: string | null;
   kind?: 'number' | 'bool' | null;
+  note?: string | null;
 }
 
 export interface RulesDecision {
   id: string;
   title?: string | null;
+  note?: string | null;
 }
 
 export interface RulesInvariant {
@@ -73,6 +77,7 @@ export interface RulesParameter {
   values?: string[] | null;
   defaultValue?: string | null;
   optional?: boolean;
+  note?: string | null;
 }
 
 export interface RulesRecommendation {
@@ -104,11 +109,13 @@ export interface RulesRule {
   oncePer?: 'day' | null;
   group?: RulesActionGroup | null;
   decision?: string | null;
+  note?: string | null;
 }
 
 export interface RulesStateItem {
   name: string;
   kind: 'number' | 'bool' | 'text';
+  note?: string | null;
 }
 
 /** The functions an expression may call, with the values each takes. */
@@ -266,6 +273,7 @@ export const ruleLimits = {
   maximumCodeLength: 128,
   maximumAlarmIdLength: 64,
   maximumTitleLength: 160,
+  maximumNoteLength: 280,
   maximumSetpointLength: 128,
   maximumReasonLength: 500,
   maximumStateValueLength: 256,

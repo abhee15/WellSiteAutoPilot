@@ -38,7 +38,7 @@ import { AuthoringTestPanel } from './AuthoringTestPanel';
 import { forgetInScenarios, renameEverywhere, usesOf } from './rulesReferences';
 import { parseScenarios, type Scenario } from './AuthoringTests';
 import { ParametersEditor, hasParameterProblems } from './AuthoringParameters';
-import { emptyRules, logicProblems, parseRules } from './rulesModel';
+import { emptyRules, logicProblems, parseRules, setInputNote } from './rulesModel';
 import type { RulesModel } from './rulesModel';
 import {
   addCurrentInput,
@@ -372,6 +372,8 @@ export function AuthoringFlow({
       },
       forget: (kind, name) => {
         setScenarios((previous) => forgetInScenarios(previous, kind, name));
+        // An input's note goes with the last input of its name.
+        if (kind === 'input') setRules((previous) => setInputNote(previous, name, undefined));
         setJustSaved(false);
       },
       reshape: (change) => {
@@ -828,6 +830,8 @@ export function AuthoringFlow({
                       hints={hints}
                       onEdit={edit}
                       onHint={changeHint}
+                      notes={rules.inputNotes}
+                      onNote={(name, note) => editRules(setInputNote(rules, name, note))}
                     />
                   )}
                 </fieldset>
@@ -864,6 +868,8 @@ export function InputsEditor({
   hints,
   onEdit,
   onHint,
+  notes,
+  onNote,
 }: {
   providerKey: string;
   externalSources: NonNullable<GuidedProviderResponse['externalSources']>;
@@ -871,6 +877,9 @@ export function InputsEditor({
   hints: GuidedSourceHintRequest[];
   onEdit: (next: string) => void;
   onHint: (inputId: string, next: GuidedSourceHintRequest | null) => void;
+  /** The inputs' notes by name, kept with the logic; without `onNote` the cards show none. */
+  notes?: Record<string, string>;
+  onNote?: (name: string, note: string | undefined) => void;
 }) {
   const [options, setOptions] = useState<SourceOption[] | null>(null);
   const [namedPoints, setNamedPoints] = useState(false);
@@ -997,6 +1006,8 @@ export function InputsEditor({
                   hints={hints}
                   onEdit={onEdit}
                   onHint={onHint}
+                  note={notes?.[inputName(input)]}
+                  onNote={onNote && ((note) => onNote(inputName(input), note))}
                 />
               </li>
             );

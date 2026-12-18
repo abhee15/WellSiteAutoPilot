@@ -2,7 +2,7 @@ import { Trash2 } from 'lucide-react';
 import { ActionButton } from '../components/ActionButton';
 import { AddByName, nameProblemCopy } from './AuthoringLogic';
 import { NameField, useAuthoringNames, useGuardedRemove } from './AuthoringNames';
-import { CardHead } from './AuthoringCard';
+import { CardHead, NoteField } from './AuthoringCard';
 import { CheckboxField, NumberField, SelectField, TextField } from '../components/FormFields';
 import { Section } from '../components/Section';
 import { t } from '../localization';
@@ -237,6 +237,7 @@ export function ParameterCard({
           onChange={(event) => onChange(updateParameter(rules, index, { assignable: event.target.checked }))}
         />
       </div>
+      <NoteField note={item.note} onChange={(note) => onChange(updateParameter(rules, index, { note }))} />
     </>
   );
 }

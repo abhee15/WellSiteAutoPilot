@@ -5,10 +5,17 @@ import { ActionButton } from '../components/ActionButton';
 import { TextField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
 import { t, type MessageKey } from '../localization';
-import { CardHead } from './AuthoringCard';
+import { CardHead, NoteField } from './AuthoringCard';
 import { NameField, useAuthoringNames } from './AuthoringNames';
 import { ruleLimits } from './rulesContract.generated';
-import { decisionNameProblem, decisionRemovable, renameProblem, rulesOfDecision, setDecisionTitle } from './rulesModel';
+import {
+  decisionNameProblem,
+  decisionRemovable,
+  renameProblem,
+  rulesOfDecision,
+  setDecisionNote,
+  setDecisionTitle,
+} from './rulesModel';
 import type { RulesModel } from './rulesModel';
 import { removeDecisionEverywhere } from './rulesReferences';
 
@@ -87,6 +94,7 @@ export function DecisionHead({
           onChange={(event) => onChange(setDecisionTitle(rules, index, event.target.value))}
         />
       </div>
+      <NoteField note={decision.note} onChange={(note) => onChange(setDecisionNote(rules, index, note))} />
     </>
   );
 }

@@ -99,6 +99,18 @@
       "default": null,
       "minItems": 1,
       "maxItems": 8
+    },
+    "inputNotes": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 280
+      },
+      "default": null
     }
   },
   "required": [
@@ -205,6 +217,15 @@
           ],
           "default": null,
           "maxLength": 512
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "minLength": 1,
+          "maxLength": 280
         }
       },
       "required": [
@@ -293,6 +314,15 @@
             "bool",
             null
           ]
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "minLength": 1,
+          "maxLength": 280
         }
       },
       "required": [
@@ -316,6 +346,15 @@
           ],
           "default": null,
           "maxLength": 160
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "minLength": 1,
+          "maxLength": 280
         }
       },
       "required": [
@@ -442,6 +481,15 @@
         "optional": {
           "type": "boolean",
           "default": false
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "minLength": 1,
+          "maxLength": 280
         }
       },
       "required": [
@@ -656,6 +704,15 @@
           ],
           "default": null,
           "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "minLength": 1,
+          "maxLength": 280
         }
       },
       "required": [
@@ -681,6 +738,15 @@
             "bool",
             "text"
           ]
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "minLength": 1,
+          "maxLength": 280
         }
       },
       "required": [

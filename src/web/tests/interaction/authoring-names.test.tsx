@@ -256,9 +256,9 @@ it('on the draft page a rename reaches the input windows and the scenarios too, 
   window.history.replaceState(null, '', window.location.pathname);
 });
 
-it('on the draft page a removal drops the values scenarios recorded for it, and a checked result blocks it', async () => {
+it('on the draft page a removal drops the values scenarios recorded for it and its note, and a checked result blocks it', async () => {
   vi.mocked(editGuidedModuleDraft).mockClear();
-  await openDraft({ ...module, constraints: [] });
+  await openDraft({ ...module, constraints: [], inputNotes: { Fill: 'From the card.', Speed: 'An hour average.' } });
   fireEvent.click(screen.getByRole('button', { name: /^Settings/ }));
   fireEvent.click(screen.getAllByRole('button', { name: 'Remove setting' })[1]);
   fireEvent.click(screen.getByRole('button', { name: /^Run state/ }));
@@ -269,6 +269,8 @@ it('on the draft page a removal drops the values scenarios recorded for it, and 
   expect(manifest.dataRequirements.map((item: { quantity: string }) => item.quantity)).toEqual(['Fill']);
   expect(rules?.parameters.map((item) => item.id)).toEqual(['Limit']);
   expect(rules?.state?.map((item) => item.name)).toEqual(['Count']);
+  // A removed input's note goes with it; the kept input's stays.
+  expect(rules?.inputNotes).toEqual({ Fill: 'From the card.' });
   expect(scenarios[0]).toMatchObject({
     values: [{ name: 'Fill', value: 40 }],
     settings: [{ name: 'Limit', value: 70 }],

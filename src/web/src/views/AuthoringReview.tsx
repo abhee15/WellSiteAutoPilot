@@ -4,7 +4,7 @@ import { t } from '../localization';
 import { aggregationLabels, sourceLabels, sourceOf, text } from './AuthoringInputCard';
 import { historyCapability, inputIsOptional, inputName, inputsOf } from './contractManifest';
 import type { HistoryAggregation } from './contractManifest';
-import { auditFormOf, emptyRules, isCondition, parseRules } from './rulesModel';
+import { auditFormOf, emptyRules, isCondition, parseRules, rulesOfDecision } from './rulesModel';
 import { conditionText } from './ScenarioChecks';
 
 interface ScenarioEvidence {
@@ -48,6 +48,16 @@ function evidenceOf(json: string | null | undefined): ScenarioEvidence[] {
   } catch {
     return [];
   }
+}
+
+/** A step's name in a review table, with the author's note on why the step is there under it. */
+function StepName({ name, note }: { name: string; note?: string }) {
+  return (
+    <th scope="row">
+      {name}
+      {note && <small className="review-step-note">{note}</small>}
+    </th>
+  );
 }
 
 /** What a reviewer reads before approving a rules module: its rules, then what the author's scenarios did. */
@@ -100,7 +110,7 @@ export function RulesReview({
             <tbody>
               {inputs.map((input) => (
                 <tr key={String(input.id)}>
-                  <th scope="row">{inputName(input)}</th>
+                  <StepName name={inputName(input)} note={rules.inputNotes?.[inputName(input)]} />
                   <td>{sourceOfInput(input)}</td>
                   <td>{text(input.canonicalUnit)}</td>
                   <td>{typeof input.maximumAgeSeconds === 'number' ? input.maximumAgeSeconds : '—'}</td>
@@ -127,7 +137,7 @@ export function RulesReview({
             <tbody>
               {rules.parameters.map((item) => (
                 <tr key={item.id}>
-                  <th scope="row">{item.id}</th>
+                  <StepName name={item.id} note={item.note} />
                   <td>{item.kind ?? 'number'}</td>
                   <td>
                     {item.kind === 'enum'
@@ -166,7 +176,7 @@ export function RulesReview({
             <tbody>
               {(rules.audits ?? []).map((item) => (
                 <tr key={item.id}>
-                  <th scope="row">{item.id}</th>
+                  <StepName name={item.id} note={item.note} />
                   <td>
                     {auditFormOf(item) === 'formula'
                       ? item.check
@@ -193,7 +203,7 @@ export function RulesReview({
             <tbody>
               {rules.calculations.map((item) => (
                 <tr key={item.id}>
-                  <th scope="row">{item.id}</th>
+                  <StepName name={item.id} note={item.note} />
                   <td>
                     <code>{item.expression}</code>
                     {isCondition(item) && ' · ' + t('flow.calculationYesNo')}
@@ -204,39 +214,52 @@ export function RulesReview({
           </DataTable>
         </Section>
       )}
-      <Section title={t('review.rules')} hint={t('review.rulesHint')}>
-        <DataTable label={t('review.rules')} variant="embedded">
-          <thead>
-            <tr>
-              <th scope="col">{t('review.order')}</th>
-              <th scope="col">{t('review.name')}</th>
-              <th scope="col">{t('review.when')}</th>
-              <th scope="col">{t('review.then')}</th>
-              <th scope="col">{t('review.why')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rules.rules.map((rule, index) => (
-              <tr key={rule.id}>
-                <td>{index + 1}</td>
-                <th scope="row">{rule.id}</th>
-                <td>
-                  <code>{rule.when}</code>
-                </td>
-                <td>
-                  {rule.outcomeCode}
-                  {[rule.recommend, ...(rule.group?.members ?? [])]
-                    .map((recommend) => recommend?.command)
-                    .filter((command): command is string => Boolean(command))
-                    .map((command) => (
-                      <strong key={command}>{' · ' + t('review.sendsCommand', { command })}</strong>
-                    ))}
-                </td>
-                <td>{rule.reason}</td>
-              </tr>
-            ))}
-          </tbody>
-        </DataTable>
+      <Section
+        title={t('review.rules')}
+        hint={rules.decisions?.length ? t('flow.decisionsRulesHint') : t('review.rulesHint')}
+      >
+        {(rules.decisions ?? [undefined]).map((decision) => (
+          <div key={decision?.id ?? ''} className="review-rules">
+            {decision && (
+              <h5>
+                {decision.title ? decision.id + ' · ' + decision.title : decision.id}
+                {decision.note && <small className="review-step-note">{decision.note}</small>}
+              </h5>
+            )}
+            <DataTable label={decision ? decision.id : t('review.rules')} variant="embedded">
+              <thead>
+                <tr>
+                  <th scope="col">{t('review.order')}</th>
+                  <th scope="col">{t('review.name')}</th>
+                  <th scope="col">{t('review.when')}</th>
+                  <th scope="col">{t('review.then')}</th>
+                  <th scope="col">{t('review.why')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rulesOfDecision(rules, decision?.id).map(({ rule }, place) => (
+                  <tr key={rule.id}>
+                    <td>{place + 1}</td>
+                    <StepName name={rule.id} note={rule.note} />
+                    <td>
+                      <code>{rule.when}</code>
+                    </td>
+                    <td>
+                      {rule.outcomeCode}
+                      {[rule.recommend, ...(rule.group?.members ?? [])]
+                        .map((recommend) => recommend?.command)
+                        .filter((command): command is string => Boolean(command))
+                        .map((command) => (
+                          <strong key={command}>{' · ' + t('review.sendsCommand', { command })}</strong>
+                        ))}
+                    </td>
+                    <td>{rule.reason}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </DataTable>
+          </div>
+        ))}
       </Section>
       <Section title={t('review.runState')} hint={t('review.runStateHint')}>
         {(rules.state ?? []).length === 0 &&
@@ -256,7 +279,7 @@ export function RulesReview({
                 <tbody>
                   {(rules.state ?? []).map((item) => (
                     <tr key={item.name}>
-                      <th scope="row">{item.name}</th>
+                      <StepName name={item.name} note={item.note} />
                       <td>{item.kind}</td>
                     </tr>
                   ))}

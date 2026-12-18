@@ -137,6 +137,7 @@ public static class RulesEngine
             definition.ClearAlarms?.Count > RulesDefinition.MaximumItems)
             issues.Add(new("RULES_TOO_MANY_ITEMS", "", "A module may have at most 32 settings, calculations, rules, constraints, audits, state items and cleared alarms."));
         ValidateDecisions(definition, issues);
+        ValidateNotes(definition, inputs, issues);
 
         for (var i = 0; i < definition.Parameters.Count; i++)
         {
@@ -298,6 +299,41 @@ public static class RulesEngine
                     issues.Add(new("RULES_DECISION_OWNERSHIP", path,
                         $"The {change.Kind} '{change.Name}' is already changed by decision '{owners[change]}'. Each setpoint, state item and alarm belongs to one decision."));
             }
+        }
+    }
+
+    /// <summary>
+    /// The notes of a definition: each is plain text of up to <see cref="RulesSyntax.MaximumNoteLength"/> characters that
+    /// is not blank, and an input's note names one of the module's inputs. A run never reads a note, so nothing else is checked.
+    /// </summary>
+    private static void ValidateNotes(RulesDefinition definition, IReadOnlyCollection<RulesInput> inputs, List<RulesIssue> issues)
+    {
+        void Check(string? note, string path)
+        {
+            if (note is not null && (string.IsNullOrWhiteSpace(note) || note.Length > RulesSyntax.MaximumNoteLength))
+                issues.Add(new("RULES_NOTE_INVALID", path, $"A note has between 1 and {RulesSyntax.MaximumNoteLength} characters."));
+        }
+
+        void CheckAll<T>(IReadOnlyList<T>? items, string list, Func<T, string?> note)
+        {
+            for (var i = 0; i < (items?.Count ?? 0); i++)
+                Check(note(items![i]), $"{list}[{i}].note");
+        }
+
+        CheckAll(definition.Parameters, "parameters", item => item.Note);
+        CheckAll(definition.Calculations, "calculations", item => item.Note);
+        CheckAll(definition.Rules, "rules", item => item.Note);
+        CheckAll(definition.Audits, "audits", item => item.Note);
+        CheckAll(definition.State, "state", item => item.Note);
+        CheckAll(definition.Decisions, "decisions", item => item.Note);
+        if (definition.InputNotes is not { } notes) return;
+        var names = inputs.Select(input => input.Name).ToHashSet(StringComparer.Ordinal);
+        foreach (var (name, note) in notes)
+        {
+            if (names.Contains(name))
+                Check(note, "inputNotes." + name);
+            else
+                issues.Add(new("RULES_NOTE_INPUT_UNKNOWN", "inputNotes." + name, $"The note is for '{name}', which is not an input of the module."));
         }
     }
 

@@ -12,6 +12,8 @@ public static class RulesSyntax
     public const int MaximumCodeLength = 128;
     public const int MaximumAlarmIdLength = 64;
     public const int MaximumTitleLength = 160;
+    /// <summary>The longest note a step may carry: a sentence or two on why it is there.</summary>
+    public const int MaximumNoteLength = 280;
     public const int MaximumSetpointLength = 128;
     public const int MaximumEnumValues = 32;
     public const int MaximumEnumValueLength = 64;

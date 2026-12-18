@@ -1,4 +1,7 @@
 import type { ReactNode } from 'react';
+import { TextAreaField } from '../components/FormFields';
+import { t } from '../localization';
+import { ruleLimits } from './rulesContract.generated';
 
 /** The head of an authoring card: a tag and name, actions that stay at the end, and one quiet line of facts below. */
 export function CardHead({
@@ -45,5 +48,29 @@ export function PlaceholderText({ text }: { text: string }) {
         ),
       )}
     </>
+  );
+}
+
+/**
+ * The note of a step: a sentence or two on why it is there, for the people who write and review the module. A run never
+ * reads it. A blank note is no note, so the step writes none.
+ */
+export function NoteField({
+  note,
+  onChange,
+}: {
+  note: string | undefined;
+  onChange: (next: string | undefined) => void;
+}) {
+  return (
+    <TextAreaField
+      label={t('flow.note')}
+      helper={t('flow.noteHelp')}
+      optional
+      rows={2}
+      maxLength={ruleLimits.maximumNoteLength}
+      value={note ?? ''}
+      onChange={(event) => onChange(event.target.value.trim() === '' ? undefined : event.target.value)}
+    />
   );
 }

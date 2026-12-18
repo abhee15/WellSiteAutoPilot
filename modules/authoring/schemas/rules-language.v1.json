@@ -243,6 +243,7 @@
     "maximumCodeLength": 128,
     "maximumAlarmIdLength": 64,
     "maximumTitleLength": 160,
+    "maximumNoteLength": 280,
     "maximumSetpointLength": 128,
     "maximumReasonLength": 500,
     "maximumStateValueLength": 256,

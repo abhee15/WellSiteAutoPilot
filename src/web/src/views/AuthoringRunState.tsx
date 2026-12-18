@@ -2,7 +2,7 @@ import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { ActionButton } from '../components/ActionButton';
 import { AddByName, AlarmFields, ExpressionField } from './AuthoringLogic';
-import { CardHead } from './AuthoringCard';
+import { CardHead, NoteField } from './AuthoringCard';
 import { NameField, useAuthoringNames, useGuardedRemove } from './AuthoringNames';
 import { SelectField, TextField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
@@ -179,6 +179,7 @@ export function AuditCard({
         alarm={item.onFail.alarm}
         onChange={(alarm) => onChange(updateAudit(rules, index, { onFail: { ...item.onFail, alarm } }))}
       />
+      <NoteField note={item.note} onChange={(note) => onChange(updateAudit(rules, index, { note }))} />
     </>
   );
 }
@@ -284,6 +285,7 @@ export function StateCard({
           ))}
         </SelectField>
       </div>
+      <NoteField note={item.note} onChange={(note) => onChange(updateState(rules, index, { note }))} />
     </>
   );
 }
