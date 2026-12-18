@@ -351,7 +351,7 @@ export function AuthoringModules() {
               {visible.length === 0 ? (
                 <Notice>{t('flow.noModulesInView')}</Notice>
               ) : (
-                <DataTable label={t('flow.modulesTitle')}>
+                <DataTable label={t('flow.modulesTitle')} stack="wide">
                   <thead>
                     <tr>
                       <th scope="col">{t('flow.draftColName')}</th>
@@ -371,12 +371,12 @@ export function AuthoringModules() {
                             label={manifest.displayName || t('flow.untitled')}
                           />
                         </th>
-                        <td>{nameOf(manifest.requiredAdapterKey)}</td>
-                        <td>
+                        <td data-label={t('flow.draftColProvider')}>{nameOf(manifest.requiredAdapterKey)}</td>
+                        <td data-label={t('flow.draftColStatus')}>
                           <StatusIndicator tone={stageTone[stage]} label={stageLabel[stage]()} />
                         </td>
-                        <td>{formatTimestamp(draft.updatedAtUtc)}</td>
-                        <td>
+                        <td data-label={t('flow.draftColUpdated')}>{formatTimestamp(draft.updatedAtUtc)}</td>
+                        <td data-stack="full">
                           <div className="row-actions">
                             {downloadable.has(stage) && (
                               <ActionButton
