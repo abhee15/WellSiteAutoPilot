@@ -81,7 +81,18 @@ These run on the first branches of each lane and their results are written back 
    retired ForeSite's surveillance route: the preview's **Current values** source reads the named current readings of any
    adapter through the Gateway's neutral current snapshot route (see the adapter capability reference).
 6. Spike the Flow drawing: React Flow with dagre against our own SVG, measured on a 12-step, 3-decision draft at 1440, 1024 and
-   768 CSS px, with keyboard navigation.
+   768 CSS px, with keyboard navigation. Result (`spike/flow-rendering`): our own layout. The graph (`flowGraph.ts`) is built
+   from the same reads a rename follows (`logicReads`), and the layout (`flowLayout.ts`) puts steps in the columns a run meets
+   them (sources, checks, calculations by how deep they read, rules in one lane per decision, decisions) and keeps the logic's
+   own order in each column, so a decision's rules read top to bottom in the order they are tried. dagre orders rows to cross
+   fewer lines, which would hide that order, and React Flow (MIT, 87 KB gzipped, plus 17 KB for dagre; CodeMirror is 116 KB)
+   makes every node a tab stop and moves selected nodes with the arrow keys, while Flow stores no positions. The spike's draft
+   is six columns: 1344 px wide at full size (184 px steps) and 1004 px compact (144 px), 460 px tall. With a 15rem navigation
+   rail the work area is about 1150 px at 1440, about 900 px at 1024 (rail collapsed) and about 650 px at 768. So the chart
+   scrolls sideways inside its own region below full width, its column headings stay in view, and the test panel sits below
+   the chart in Flow until the work area is wider than the chart plus the panel. The chart is one tab stop; arrow keys move
+   between steps along columns and rows, Home and End go to the first and last (`flowNeighbor`). Tested in
+   `flow-layout.test.tsx`.
 
 ## Shared components first
 

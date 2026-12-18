@@ -132,7 +132,9 @@ Drafts are private to their author until submitted (`GuidedModuleDraftRepository
   CygNet and simulator behaviour is unchanged.
 - Existing v1 modules, packages and approvals are untouched. v2 adds work in the materializer, previews and review screens to show
   more than one decision per run.
-- The Flow tab adds a dependency, chosen after the spike. If the spike fails, Flow ships on our own SVG layout.
+- The Flow tab adds no dependency: the spike chose our own SVG layout over React Flow with dagre, because Flow's columns and
+  rows carry meaning (the order a run meets steps and the order rules are tried) that a general graph layout would reorder,
+  and keyboard use is one tab stop with arrow keys rather than a tab stop per node.
 - CI gains guards: round-trip equality for download and import, parity between generated .NET and Python code and the rules
   engine on shared fixtures, and drift checks between the C# rules model, the schema and the web model.
 - Offline authors cannot test against a real asset. That is intentional; they import the project and test in the app.
