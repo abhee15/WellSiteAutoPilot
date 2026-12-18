@@ -311,6 +311,13 @@
   cursor: pointer;
 }
 
+/* The outline's parts are buttons with their own height, so the shared touch-screen minimum needs restating here. */
+@media (pointer: coarse) {
+  .authoring-outline-item {
+    min-height: var(--size-touch-target);
+  }
+}
+
 .authoring-outline-item:hover {
   background: var(--color-surface-control-hover);
 }

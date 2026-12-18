@@ -89,7 +89,8 @@ export function AuthoringFlowChart({
   titles: ReadonlyMap<string, string>;
   /** The chosen step's key, or null when none is chosen. */
   selected: string | null;
-  onSelect: (node: FlowNode) => void;
+  /** Called with the step chosen, and whether a tap or click chose it or the arrow keys moved to it. */
+  onSelect: (node: FlowNode, how: 'pointer' | 'keys') => void;
 }) {
   const id = useId();
   const region = useRef<HTMLDivElement>(null);
@@ -116,7 +117,7 @@ export function AuthoringFlowChart({
     const from = selected ?? layout.boxes[0].node.key;
     const to = selected === null ? from : flowNeighbor(layout, from, direction);
     const node = graph.nodes.find((item) => item.key === to);
-    if (node) onSelect(node);
+    if (node) onSelect(node, 'keys');
   }
 
   const linked = (from: string, to: string) => selected !== null && (from === selected || to === selected);
@@ -189,7 +190,7 @@ export function AuthoringFlowChart({
               role="option"
               aria-selected={node.key === selected}
               aria-label={tag + ' ' + label}
-              onClick={() => onSelect(node)}
+              onClick={() => onSelect(node, 'pointer')}
             >
               <title>{label}</title>
               <rect x={x} y={y} width={metrics.nodeWidth} height={metrics.nodeHeight} rx="8" />

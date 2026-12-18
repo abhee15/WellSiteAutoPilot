@@ -1352,3 +1352,48 @@ it('adds steps from the Flow tab and chooses each new step in the chart', async 
   window.localStorage.clear();
   vi.unstubAllGlobals();
 });
+
+it('brings the chosen step into view after a tap or an add, and leaves the page still for the arrow keys', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+  vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listLogicModules).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listGuidedModuleDrafts).mockResolvedValue({ data: [] } as never);
+  vi.mocked(getGuidedModuleDraft).mockResolvedValue({
+    data: {
+      id: 'd62',
+      revision: 1,
+      manifestJson: JSON.stringify({ displayName: 'Reaching', inputs: [] }),
+      rulesJson: serializeRules(updateRule(addRule(emptyRules, 'r1'), 0, { when: 'a > 1' })),
+    },
+  } as never);
+  // jsdom draws nothing, so record which elements were asked to scroll into view.
+  const revealed: string[] = [];
+  const scrollIntoView = vi.fn(function (this: Element) {
+    revealed.push(this.getAttribute('aria-label') ?? '');
+  });
+  Element.prototype.scrollIntoView = scrollIntoView;
+  const chosen = () => revealed.filter((label) => !label.includes(' '));
+  await atHash('#authoring/draft:d62', async () => {
+    render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Flow' }));
+
+    fireEvent.click(screen.getByRole('option', { name: 'Rule r1' }));
+    expect(chosen()).toEqual(['r1']);
+    // Choosing the same step again leaves the page where it is.
+    fireEvent.click(screen.getByRole('option', { name: 'Rule r1' }));
+    expect(chosen()).toEqual(['r1']);
+
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'ArrowRight' });
+    expect(screen.getByRole('option', { name: 'Rule r1' }).getAttribute('aria-selected')).toBe('false');
+    expect(chosen()).toEqual(['r1']);
+
+    const add = within(screen.getByRole('group', { name: 'Add a step' }));
+    fireEvent.change(add.getByLabelText('Kind of step'), { target: { value: 'calculation' } });
+    fireEvent.change(add.getByLabelText('Name'), { target: { value: 'meanFill' } });
+    fireEvent.click(add.getByRole('button', { name: 'Add calculation' }));
+    expect(chosen()).toEqual(['r1', 'meanFill']);
+  });
+  delete (Element.prototype as Partial<Element>).scrollIntoView;
+  window.localStorage.clear();
+  vi.unstubAllGlobals();
+});

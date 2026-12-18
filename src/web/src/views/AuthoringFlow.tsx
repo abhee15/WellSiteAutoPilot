@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   createGuidedModuleDraft,
   createGuidedModuleDraftVersion,
@@ -304,6 +304,16 @@ export function AuthoringFlow({
   const flowNode = flowStep
     ? (graph.nodes.find((node) => node.kind === flowStep.kind && node.index === flowStep.index) ?? null)
     : null;
+  // A step chosen with a tap or just added is brought into view, since on a narrow screen its editor opens below the
+  // chart. Arrow keys leave the page where it is, so the chart they move through stays in sight.
+  const chosenStep = useRef<HTMLElement>(null);
+  const revealChosen = useRef(false);
+  const flowKey = flowNode?.key ?? null;
+  useEffect(() => {
+    if (!revealChosen.current || flowKey === null) return;
+    revealChosen.current = false;
+    chosenStep.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [flowKey]);
   const logicIssues = logicProblems(rules, inputNames);
   const inReview = submitted !== null;
   const locked = approved || inReview;
@@ -723,35 +733,18 @@ export function AuthoringFlow({
               graph={graph}
               titles={decisionTitles}
               selected={flowNode?.key ?? null}
-              onSelect={(node) => setFlowStep({ kind: node.kind, index: node.index })}
+              onSelect={(node, how) => {
+                revealChosen.current = how === 'pointer' && node.key !== flowKey;
+                setFlowStep({ kind: node.kind, index: node.index });
+              }}
             />
             <HelpText>{t('flow.flowKeys')}</HelpText>
-            <AuthoringNamesProvider value={names}>
-              <fieldset className="authoring-workbench-editor" disabled={locked}>
-                <AuthoringAddStep
-                  rules={rules}
-                  inputNames={inputNames}
-                  inputs={{
-                    providerKey,
-                    externalSources: provider?.externalSources ?? [],
-                    manifest,
-                    onEdit: edit,
-                    onHint: changeHint,
-                  }}
-                  preferredDecision={
-                    flowNode?.kind === 'decision'
-                      ? flowNode.name
-                      : flowNode?.kind === 'rule'
-                        ? rules.rules[flowNode.index]?.decision
-                        : undefined
-                  }
-                  onChange={editRules}
-                  onAdded={setJustAdded}
-                />
-              </fieldset>
-            </AuthoringNamesProvider>
             {flowNode && (
-              <section className="authoring-flow-selected" aria-label={flowNodeLabel(flowNode, decisionTitles)}>
+              <section
+                ref={chosenStep}
+                className="authoring-flow-selected"
+                aria-label={flowNodeLabel(flowNode, decisionTitles)}
+              >
                 <ul className="authoring-flow-links">
                   {flowLinks(graph, flowNode.key, decisionTitles).map((line) => (
                     <li key={line}>{line}</li>
@@ -785,6 +778,33 @@ export function AuthoringFlow({
                 )}
               </section>
             )}
+            <AuthoringNamesProvider value={names}>
+              <fieldset className="authoring-workbench-editor" disabled={locked}>
+                <AuthoringAddStep
+                  rules={rules}
+                  inputNames={inputNames}
+                  inputs={{
+                    providerKey,
+                    externalSources: provider?.externalSources ?? [],
+                    manifest,
+                    onEdit: edit,
+                    onHint: changeHint,
+                  }}
+                  preferredDecision={
+                    flowNode?.kind === 'decision'
+                      ? flowNode.name
+                      : flowNode?.kind === 'rule'
+                        ? rules.rules[flowNode.index]?.decision
+                        : undefined
+                  }
+                  onChange={editRules}
+                  onAdded={(key) => {
+                    revealChosen.current = true;
+                    setJustAdded(key);
+                  }}
+                />
+              </fieldset>
+            </AuthoringNamesProvider>
           </div>
         ) : mode === 'editor' ? (
           <div className="authoring-code-pane">

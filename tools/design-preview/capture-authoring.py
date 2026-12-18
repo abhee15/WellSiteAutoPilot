@@ -2,7 +2,9 @@
 
 Opens the drafts list and the mock's sample draft (tools/design-preview/mock-server.mjs) and screenshots the
 Workflow tab at its inputs and rules parts, the Flow tab with a rule chosen and the Editor tab, at wide, laptop, tablet
-and phone widths. No provider,
+(landscape and portrait) and phone widths. Tablet and phone widths use a touch screen, where every control in the page's
+main area must be at least the design system's touch target tall (and as wide when it has no words), and a rule tapped in
+the Flow chart must bring its editor into view. No provider,
 server, database or authentication secret is used. The base revision may not serve the draft yet, so only the head
 revision is held to the checks: the Workflow outline must show, the page must never scroll sideways, and the test
 panel must sit to the right of the work area once the workbench is wider than 64em (sticky there) and below it otherwise.
@@ -38,7 +40,9 @@ PANEL_BESIDE_EM = 64
 FLOW_PANEL_BESIDE_EM = 92
 # Each page opens in Workflow: the tab last chosen is remembered in the browser, and the states share one context.
 FORGET_MODE = "try { localStorage.removeItem('wsa.authoring.mode') } catch (error) { /* nothing remembered */ }"
-WIDTHS = [(1920, 1080), (1440, 900), (900, 820), (420, 850)]
+WIDTHS = [(1920, 1080), (1440, 900), (1024, 768), (900, 820), (768, 1024), (420, 850)]
+# Tablets and phones: the browser reports a touch screen, so the page's (pointer: coarse) rules apply.
+TOUCH_MAX_WIDTH = 1024
 AUDIT = """() => ({
   documentWidth: document.documentElement.scrollWidth,
   viewportWidth: innerWidth,
@@ -75,6 +79,42 @@ AUDIT = """() => ({
       chosen: region.querySelector('[aria-selected="true"]')?.getAttribute('aria-label') ?? null,
     };
   })(),
+  // Whether the page sees a touch screen, and every visible control in the main area that is smaller than a touch target.
+  // Links inside a sentence are left out (WCAG 2.5.8 excepts them), and so is the code editor's own text surface.
+  touch: (() => {
+    const coarse = matchMedia('(pointer: coarse)').matches;
+    const probe = document.createElement('span');
+    probe.style.cssText = 'position:absolute;visibility:hidden;height:var(--size-touch-target)';
+    document.body.append(probe);
+    const target = parseFloat(getComputedStyle(probe).height);
+    probe.remove();
+    const scope = document.querySelector('main') ?? document.body;
+    const controls = Array.from(scope.querySelectorAll(
+      'button, a[href], select, textarea, summary, [role="tab"], [role="option"], input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"])'))
+      .filter(el => !el.closest('.cm-editor'))
+      .filter(el => !(el.tagName === 'A' && getComputedStyle(el).display === 'inline'));
+    const small = controls.flatMap(el => {
+      const box = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      // Not drawn, or hidden from sight the visually-hidden way (a one-pixel clip) for screen readers only.
+      if (box.width <= 1 || box.height <= 1 || style.visibility === 'hidden' || el.closest('[aria-hidden="true"]')) return [];
+      const wordless = !(el.textContent || '').trim() && el.tagName !== 'INPUT' && el.tagName !== 'SELECT' && el.tagName !== 'TEXTAREA';
+      if (box.height >= target - 0.5 && (!wordless || box.width >= target - 0.5)) return [];
+      return [{
+        element: (el.tagName.toLowerCase() + '.' + String(el.className?.baseVal ?? el.className).split(' ').filter(Boolean).slice(0, 3).join('.')).slice(0, 80),
+        label: (el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 40),
+        width: Math.round(box.width), height: Math.round(box.height),
+      }];
+    });
+    return { coarse, target, controls: controls.length, small: small.slice(0, 12), smallCount: small.length };
+  })(),
+  // Whether the Flow tab's chosen step shows on screen after the chart was tapped.
+  chosenInView: (() => {
+    const chosen = document.querySelector('.authoring-flow-selected');
+    if (!chosen) return null;
+    const box = chosen.getBoundingClientRect();
+    return box.top < innerHeight && box.bottom > 0;
+  })(),
   // The outermost elements that reach past the right edge, so a sideways scroll names its cause.
   overflowing: Array.from(document.querySelectorAll('body *'))
     .filter(el => el.getBoundingClientRect().right > innerWidth + 1
@@ -94,7 +134,8 @@ with sync_playwright() as p:
     browser = p.chromium.launch(headless=True, executable_path=os.environ.get("WSA_CHROMIUM_PATH"))
     for revision, base in [("before", BEFORE), ("after", AFTER)]:
         for width, height in WIDTHS:
-            context = browser.new_context(viewport={"width": width, "height": height},
+            touch = width <= TOUCH_MAX_WIDTH
+            context = browser.new_context(viewport={"width": width, "height": height}, has_touch=touch,
                                           device_scale_factor=1, reduced_motion="reduce")
             context.add_cookies([{"name": "persona", "value": "Admin", "url": base}])
             context.add_init_script(FORGET_MODE)
@@ -113,7 +154,9 @@ with sync_playwright() as p:
                         elif part and part[1] == "Flow":
                             page.get_by_role("tab", name="Flow", exact=True).click()
                             page.locator(".authoring-flow-chart").wait_for(timeout=15000)
-                            page.locator('.authoring-flow-node[data-kind="rule"]').first.click()
+                            rule = page.locator('.authoring-flow-node[data-kind="rule"]').first
+                            # A touch screen taps the step, as a person would; a mouse clicks it.
+                            (rule.tap if touch else rule.click)()
                             page.locator(".authoring-flow-selected").wait_for(timeout=15000)
                         elif part:
                             page.get_by_role("tab", name=part[1], exact=True).click()
@@ -122,11 +165,24 @@ with sync_playwright() as p:
                     page.mouse.move(0, 0)
                     page.evaluate("document.fonts.ready")
                     page.wait_for_timeout(400)
+                    # Audit the page as the person sees it, before the full-page screenshot resizes the browser to
+                    # the page's height; whether the pointer is still coarse afterwards is kept as evidence.
+                    audit = page.evaluate(AUDIT)
                     filename = OUT / f"{revision}-{width}-{state}.png"
                     page.screenshot(path=str(filename), full_page=True, animations="disabled")
-                    audit = page.evaluate(AUDIT)
+                    audit["coarseAfterScreenshot"] = page.evaluate("matchMedia('(pointer: coarse)').matches")
                     report.append({"revision": revision, "viewport": f"{width}x{height}", "state": state,
-                                   "screenshot": filename.name, **audit})
+                                   "touchScreen": touch, "screenshot": filename.name, **audit})
+                    if revision == "after" and touch:
+                        print(f"after {width} {state}: touch screen, pointer coarse {audit['touch']['coarse']} "
+                              f"(after the screenshot {audit['coarseAfterScreenshot']}), {audit['touch']['controls']} "
+                              f"controls, {audit['touch']['smallCount']} under {audit['touch']['target']}px")
+                        if not audit["touch"]["coarse"]:
+                            raise AssertionError("the touch screen did not make the page's pointer coarse")
+                        if audit["touch"]["smallCount"]:
+                            raise AssertionError(f"{audit['touch']['smallCount']} controls are under the "
+                                                 f"{audit['touch']['target']}px touch target: "
+                                                 f"{json.dumps(audit['touch']['small'])}")
                     if revision == "after" and audit["documentWidth"] > audit["viewportWidth"]:
                         raise AssertionError(f"page scrolls sideways ({audit['documentWidth']} > {audit['viewportWidth']}): "
                                              f"{json.dumps(audit['overflowing'])}")
@@ -144,6 +200,8 @@ with sync_playwright() as p:
                                                  f"{expected[0]}/{expected[1]} at {panel['workbenchEm']}em")
                         if flow and not (audit["chart"] and audit["chart"]["chosen"]):
                             raise AssertionError(f"the Flow chart did not draw or choose a rule: {audit['chart']}")
+                        if flow and not audit["chosenInView"]:
+                            raise AssertionError("the chosen rule's editor is not on screen after choosing it in the chart")
                         print(f"after {width} {state}: test panel {panel['placement']} ({panel['width']}px beside "
                               f"{panel['workWidth']}px of work, workbench {panel['workbenchEm']}em)")
                 except Exception as exc:
