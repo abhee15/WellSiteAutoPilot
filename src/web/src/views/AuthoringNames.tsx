@@ -27,6 +27,8 @@ export interface AuthoringNames {
   reshape: (change: (content: NamedContent) => NamedContent) => void;
   /** The inputs that hold one of a list of words rather than a number, so a formula reading one is checked as text. */
   textInputs: readonly string[];
+  /** The unit of each number input that has one, so a formula that mixes units is pointed out as it is typed. */
+  inputUnits: ReadonlyMap<string, string>;
 }
 
 /** The message shown beside a name that can't be used, wherever a name is typed. */
@@ -37,6 +39,8 @@ export const nameProblemCopy: Record<NameProblem, 'flow.problemName' | 'flow.pro
 
 /** The message for a name problem, or nothing when the name is fine. */
 export const nameError = (problem: NameProblem | undefined) => problem && t(nameProblemCopy[problem]);
+
+const noInputUnits: ReadonlyMap<string, string> = new Map();
 
 const AuthoringNamesContext = createContext<AuthoringNames | null>(null);
 
@@ -59,6 +63,7 @@ export function useAuthoringNames(
       forget: () => undefined,
       reshape: (change) => onChange(change({ rules }).rules),
       textInputs: [],
+      inputUnits: noInputUnits,
     }
   );
 }

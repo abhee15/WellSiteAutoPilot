@@ -1010,6 +1010,33 @@ export function nameKinds(model: RulesModel, textInputs: readonly string[] = [])
   return kinds;
 }
 
+/**
+ * The unit of every number an expression may read that has one: number inputs (`inputUnits`), then number settings, then
+ * number calculations, the first declaration of a name winning, the way the server's RulesUnits reads them. Units are
+ * labels, so a blank one is none and two are the same only when they are written the same.
+ */
+export function nameUnits(model: RulesModel, inputUnits: ReadonlyMap<string, string> = new Map()): Map<string, string> {
+  const units = new Map<string, string>();
+  const declare = (name: string, unit: string | null | undefined) => {
+    if (unit && unit.trim() !== '' && !units.has(name)) units.set(name, unit);
+  };
+  for (const [name, unit] of inputUnits) declare(name, unit);
+  for (const item of model.parameters) if ((item.kind ?? 'number') === 'number') declare(item.id, item.unit);
+  for (const item of model.calculations) if (!isCondition(item)) declare(item.id, item.unit);
+  return units;
+}
+
+/** The units an action group's invariants read: the module's, and each member's setpoint in that member's unit. */
+export function groupUnits(units: ReadonlyMap<string, string>, group: RuleGroup): Map<string, string> {
+  const proposed = new Map(units);
+  for (const member of group.members) {
+    const setpoint = member.setpoint.trim();
+    if (setpoint !== '' && !units.has(setpoint) && member.unit && member.unit.trim() !== '' && !proposed.has(setpoint))
+      proposed.set(setpoint, member.unit);
+  }
+  return proposed;
+}
+
 /** A change limit or an ignore-small-moves threshold is measured from the current value, so it must be chosen. */
 export function currentValueMissing(recommend: RuleRecommendation): boolean {
   const measured = recommend.maximumChange != null || !!recommend.maximumChangeFrom || recommend.deadband != null;

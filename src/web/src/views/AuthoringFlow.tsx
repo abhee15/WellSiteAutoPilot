@@ -359,6 +359,15 @@ export function AuthoringFlow({
     () => inputs.map(rulesInputOf).flatMap((input) => (input.kind === 'enum' ? [input.name] : [])),
     [inputs],
   );
+  const inputUnits = useMemo(
+    () =>
+      new Map(
+        inputs
+          .map(rulesInputOf)
+          .flatMap((input) => (input.kind !== 'enum' && input.unit ? [[input.name, input.unit] as const] : [])),
+      ),
+    [inputs],
+  );
   // Renames and removals reach the whole draft: the logic, the input list's windows and the scenarios together.
   const names = useMemo<AuthoringNames>(
     () => ({
@@ -384,8 +393,9 @@ export function AuthoringFlow({
         setJustSaved(false);
       },
       textInputs,
+      inputUnits,
     }),
-    [rules, manifest, scenarios, inputNames, textInputs],
+    [rules, manifest, scenarios, inputNames, textInputs, inputUnits],
   );
   const counts: Record<AuthoringSection, number> = {
     inputs: inputs.length,

@@ -80,6 +80,12 @@ Drafts are private to their author until submitted (`GuidedModuleDraftRepository
   there, and `inputNotes` holds one for each input by name, since the manifest's inputs are a contract shared with code modules.
   Notes are for authors and reviewers: the engine never reads them, validation only bounds them and refuses a note for a name
   that is not an input, and the package leaves them out, so notes need no newer SDK and an older worker runs the module unchanged.
+- Units are labels the provider and the author give (an input's canonical unit, a setting's, a calculation's or a setpoint's),
+  and a run never converts them. So a formula that adds % to spm, or works out in % where the author declared Hz, is a warning
+  (`RULES_UNIT_MISMATCH`, `RULES_UNIT_DECLARED`) shown under the formula as it is typed and in the Editor tab's problems, never a
+  validation issue: it saves and runs. `+`, `-`, comparisons, `if`'s two values and `min`, `max`, `avg` and `clamp` must agree;
+  `*` and `/` can change the unit (dividing seconds by 3600 gives hours), so their result is not tracked and nothing built on it
+  warns. The web check and the server's `RulesUnits` run the same cases (`tests/fixtures/rules-unit-warnings.json`).
 - The C# rules model remains the single source of truth; the JSON schema, the language catalogue and the web's generated model are
   produced from it, as for v1 (`modules/authoring/schemas`).
 

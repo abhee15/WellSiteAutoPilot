@@ -34,11 +34,14 @@ public sealed record RulesDiagnosticsResult(IReadOnlyList<RulesDiagnostic> Diagn
 
 /// <summary>
 /// Checks rules text as it is typed and says where each problem is. It runs the same checks a saved draft and a
-/// submission run, so an editor can never accept what the server will refuse.
+/// submission run, so an editor can never accept what the server will refuse, and adds warnings that never block a save,
+/// such as a formula that mixes units (<see cref="RulesUnits"/>).
 /// </summary>
 public static class RulesDiagnostics
 {
     public const string Error = "error";
+    /// <summary>Something that runs but may not be what the author meant, such as a formula that mixes units.</summary>
+    public const string Warning = "warning";
 
     public static RulesDiagnosticsResult Analyze(string? rulesJson, IReadOnlyList<RulesInput> inputs)
     {
@@ -57,6 +60,8 @@ public static class RulesDiagnostics
         var diagnostics = issues
             .Select(issue => new RulesDiagnostic(issue.Code, Error, issue.Message, issue.Path,
                 issue.Start < 0 ? null : issue.Start, issue.Start < 0 ? null : issue.End))
+            .Concat(RulesUnits.Warnings(definition, inputs)
+                .Select(issue => new RulesDiagnostic(issue.Code, Warning, issue.Message, issue.Path, issue.Start, issue.End)))
             .ToArray();
         return new(diagnostics, Catalogue(definition, inputs));
     }
