@@ -160,8 +160,48 @@ One branch per feature, each a pull request to `develop`. Lanes run side by side
    units, or works out in another unit than its own, is warned about as typed and in the Editor tab; never refused).
 6. Two lanes:
    - Page: `spike/flow-rendering`, `feature/authoring-flow-tab`, `feature/authoring-flow-adding`, `feature/authoring-small-screens`.
-   - Offline: `feature/rules-to-dotnet-generator`, `feature/code-module-drafts`, `feature/rules-to-python-generator`.
+   - Offline: `chore/rules-runtime-in-sdk`, `feature/rules-to-dotnet-generator`, `feature/code-module-drafts`,
+     `feature/rules-to-python-generator` (see Rules to code).
 7. Which tab opens by default is decided after Flow has been used.
+
+## Rules to code
+
+An author can turn a rules draft into a .NET or Python module and keep building in code. The generated module must give the
+same result as the rules engine, today and after every later change to either.
+
+**Decision: one rules runtime, two ways in.** The run half of `RulesEngine` (settings and their limits, constraints, previous
+state, audits, calculations, rules in order per decision, recommendation limits, deadband and increment, groups with invariants
+and rollback, alarms, once-per, state written, and the module result) moves into the module SDK as
+`WellSiteAutoPilot.ModuleSdk.Rules`. It takes each formula as a function of the run's named values instead of as text. The
+engine binds each formula to the interpreter, so preview and the worker behave as today; generated code binds each formula to a
+C# method written from it. Validation, the definition's JSON model, units and authoring checks stay in the Application.
+
+- Why not write everything out as plain code: the run mechanics (groups, rollback, alarms, once-per, state) would then exist
+  twice, and a fix to one would silently miss the other. With one runtime, parity rests only on the formulas, which a fixed
+  translation from five kinds of expression node (value, name, unary, binary, call) covers and CI checks.
+- Why not embed the definition and call the engine: the author would get JSON, not code, so nothing would be easier to change.
+- What the author edits: each calculation, condition, check, rule test, recommended value, state written and invariant is a
+  named method; the module's shape (settings, steps, rules and decisions) is one readable C# object. Replacing a method body, or
+  the whole `ExecuteAsync`, is ordinary code.
+- The SDK grows from contracts to contracts plus the rules runtime. Its version rises to 1.4.0; generated modules declare it, and
+  older rules packages keep their own minimum. The runtime has no provider, transport or storage code.
+- Python has no production runtime (the Python worker is a scaffold), so the Python generator writes the same shape against a
+  Python port of the runtime shipped in the offline kit (`wsa_rules.py`, standard library only). It is held to the engine by
+  the same fixtures.
+- A rules draft generates code; code does not turn back into rules. Code is imported as a code module draft
+  (`feature/code-module-drafts`).
+
+Branches, in order:
+
+1. `chore/rules-runtime-in-sdk`: move the run half into the SDK behind formula functions; the engine binds the interpreter. Every
+   existing rules, preview and worker test passes unchanged.
+2. `feature/rules-to-dotnet-generator`: write the C# module (project, manifest, entry point, formulas) from a definition and offer
+   it in the draft download beside the definition. CI builds the generated module for every sample draft and runs each of its
+   scenarios through both the engine and the generated code, which must agree on every outcome, value, recommendation, alarm and
+   state written (`RulesCodeParityChecks`).
+3. `feature/code-module-drafts`: import a .NET or Python project as a new code module draft, private to the importer, built into
+   a package the same way an uploaded module is.
+4. `feature/rules-to-python-generator`: the Python port and generator, held to the same fixtures as the engine's output.
 
 ## Keeping the lanes apart
 
