@@ -257,6 +257,16 @@ result or failure for every scenario, the SDK host's module result for every sce
 .NET's answer on 20,000 seeded arithmetic cases. The Python manifest is scalar and needs every declared input, like any
 non-.NET runtime (`OptionalInputs`); the runtime itself handles optional, enum and empty-history inputs as the SDK host does.
 
+`feature/offline-starter-kit-refresh` fits the offline kit (`modules/authoring`) to the round trip. Its guide starts from a
+draft downloaded from the app (the three projects, the pinned adapter, import as a new private draft, Update from project) as
+well as from the starters, and no longer reads as ForeSite-only. Both local runners take `--project <folder>` and run a
+project as the author unzipped it under its own manifest's input policy: the .NET runner loads the project's last build with
+its own copy of the SDK, as the worker does, and the Python runner imports the manifest's `module:function` from `code/`,
+reading numbers as exact decimals for a module on `wsa_rules.py`. The Python runner's policy now gives the worker's codes in the
+worker's order (history inputs accepted, a unit mismatch named apart from a quantity mismatch, a missing time refused).
+`RulesCodeParityChecks` and `RulesPythonParityChecks` run each runner on every sample's written project and require the SDK
+host's result. A runner is not a test against a well: that, and checking saved scenarios, stays in the app.
+
 ### Code module drafts
 
 `feature/code-module-drafts` lets an author bring code written offline back into the app: importing a code project (a .NET
