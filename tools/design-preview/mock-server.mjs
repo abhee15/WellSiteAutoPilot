@@ -393,6 +393,13 @@ http.createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify(Array.isArray(body) ? body.map(shape) : shape(body))); return;
   }
+  // The authoring page asks for the installed versions of its own module; answering with every module would mark a draft
+  // whose version another module happens to share as approved, and lock it.
+  if (url.pathname === '/api/v1/logic-modules' && url.searchParams.has('moduleId') && req.method === 'GET') {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify(responses['/api/v1/logic-modules'].filter(item => item.moduleId === url.searchParams.get('moduleId'))));
+    return;
+  }
   if (url.pathname === '/api/v1/executions' && req.method === 'GET') {
     const items = executions.filter(item => (!url.searchParams.has('assetId') || item.assetId === url.searchParams.get('assetId')) &&
       (!url.searchParams.has('configuredLogicId') || item.logicInstanceId === url.searchParams.get('configuredLogicId')));
