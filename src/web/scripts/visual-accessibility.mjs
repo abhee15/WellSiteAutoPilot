@@ -223,6 +223,20 @@ try {
                 problems.push(`${key}: unexpected authoring layout ${JSON.stringify(layout)}`);
             }
         }
+        if (page === 'record-tables' && query === '?page=runs') {
+            // The group heading names the connection once; a row that repeats it after an asset name is the regression.
+            const repeated = await evaluate(`(() => {
+        const headings = [...document.querySelectorAll('.run-group-heading > span:first-child')].map(span => span.textContent);
+        const labels = [...document.querySelectorAll('.row-link strong')].map(cell => cell.textContent);
+        if (!headings.length || !labels.length) return ['no grouped runs rendered'];
+        return labels.filter(label => headings.some(heading => heading && label.includes(heading)));
+      })()`);
+            if (!Array.isArray(repeated) || repeated.length)
+                problems.push(`${key}: asset names repeat the group's connection ${JSON.stringify(repeated)}`);
+            await evaluate('document.fonts.ready');
+            const screenshot = await channel.send('Page.captureScreenshot', { format: 'png' });
+            writeFileSync(join(output, `runs-${width}.png`), Buffer.from(screenshot.data, 'base64'));
+        }
         if (page === 'guided-authoring') {
             await evaluate('document.fonts.ready');
             const screenshot = await channel.send('Page.captureScreenshot', { format: 'png' });
