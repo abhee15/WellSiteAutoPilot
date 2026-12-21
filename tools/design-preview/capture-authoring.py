@@ -1,15 +1,16 @@
 """Capture before/after real-browser evidence for module authoring.
 
 Opens the drafts list and the mock's sample draft (tools/design-preview/mock-server.mjs) and screenshots the
-Workflow tab at its inputs and rules parts, the Flow tab with a rule chosen and the Editor tab, at wide, laptop, tablet
-(landscape and portrait) and phone widths. Tablet and phone widths use a touch screen, where every control in the page's
-main area must be at least the design system's touch target tall (and as wide when it has no words), and a rule tapped in
-the Flow chart must bring its editor into view. No provider,
-server, database or authentication secret is used. The base revision may not serve the draft yet, so only the head
-revision is held to the checks: the Workflow outline must show, the page must never scroll sideways, and the test
-panel must sit to the right of the work area once the workbench is wider than 64em (sticky there) and below it otherwise.
-In the Flow tab the chart is wider than most work areas, so the panel sits below until the workbench is wider than 92em,
-and the chart scrolls sideways inside its own region rather than the page.
+Workflow tab at its inputs and rules parts, the Flow tab with a rule chosen, the Flow tab of a module just started (no
+steps yet) and the Editor tab, at desktop, the common laptop, tablet (landscape and portrait) and phone widths. Tablet and
+phone widths use a touch screen, where every control in the page's main area must be at least the design system's touch
+target tall (and as wide when it has no words), and a rule tapped in the Flow chart must bring its editor into view. No
+provider, server, database or authentication secret is used. The base revision may not serve the drafts yet, so only the
+head revision is held to the checks: the Workflow outline must show, the page must never scroll sideways, and the side
+panel (the tests, and in the Flow tab the chosen step as a second tab) must sit to the right of the work area once the
+workbench is 56em wide (sticky there) and below it otherwise. The Workflow outline must be a row above the editor below
+80em and a column beside it from 80em. In the Flow tab the chosen rule's editor must be in the side panel when there is
+one, and a module with no steps must show where its first steps go and open on adding an input.
 """
 import json
 import os
@@ -27,20 +28,28 @@ for base in (BEFORE, AFTER):
     assert urlparse(base).hostname in ("127.0.0.1", "localhost"), "Use local mocks only"
 
 DRAFT = "#authoring/draft%3A00000000-0000-4000-8000-000000001200"
+# A module just started, with a name and a provider but no inputs or logic: where every author begins in the Flow tab.
+EMPTY = "#authoring/draft%3A00000000-0000-4000-8000-000000001201"
+DRAFTS = (DRAFT, EMPTY)
 # (state, address, what to open: None for the page as it opens, ("outline", part) or ("tab", name))
 STATES = [
     ("drafts", "#authoring", None),
     ("workflow-inputs", DRAFT, None),
     ("workflow-rules", DRAFT, ("outline", "Rules")),
     ("flow", DRAFT, ("tab", "Flow")),
+    ("flow-empty", EMPTY, ("tab", "Flow")),
     ("editor", DRAFT, ("tab", "Editor")),
 ]
-# Mirrors the container query in src/web/src/views/authoringFlow.css that moves the test panel to the right.
-PANEL_BESIDE_EM = 64
-FLOW_PANEL_BESIDE_EM = 92
+# Mirror sidePanelEm and outlineColumnEm in src/web/src/views/authoringLayout.ts (and the container queries in
+# authoringFlow.css): from 56em the tests, and in Flow the chosen step, sit in a side panel on the right in every tab;
+# from 80em the Workflow outline is a column on the left, and below it a row above the work area.
+PANEL_BESIDE_EM = 56
+OUTLINE_COLUMN_EM = 80
 # Each page opens in Workflow: the tab last chosen is remembered in the browser, and the states share one context.
 FORGET_MODE = "try { localStorage.removeItem('wsa.authoring.mode') } catch (error) { /* nothing remembered */ }"
-WIDTHS = [(1920, 1080), (1440, 900), (1024, 768), (900, 820), (768, 1024), (420, 850)]
+# Desktop and the common laptop sizes (1536, 1440, 1366, 1280), then tablets and a phone.
+WIDTHS = [(1920, 1080), (1536, 864), (1440, 900), (1366, 768), (1280, 800), (1024, 768), (900, 820), (768, 1024),
+          (420, 850)]
 # Tablets and phones: the browser reports a touch screen, so the page's (pointer: coarse) rules apply.
 TOUCH_MAX_WIDTH = 1024
 AUDIT = """() => ({
@@ -49,9 +58,10 @@ AUDIT = """() => ({
   outline: Boolean(document.querySelector('.authoring-outline')),
   selected: document.querySelector('.authoring-outline [aria-pressed="true"]')?.textContent?.trim() ?? null,
   tabs: Array.from(document.querySelectorAll('[role="tab"]')).map(tab => tab.textContent?.trim()),
-  // Where the shared test panel sits against the work area, and how wide the workbench's content box is in its em.
+  // Where the side panel (the tests, and in Flow the chosen step) sits against the work area, how wide each is, and how
+  // wide the workbench's content box is in its em.
   panel: (() => {
-    const panel = document.querySelector('.authoring-test-panel');
+    const panel = document.querySelector('.authoring-workbench-side');
     const work = document.querySelector('.authoring-workbench-main, .authoring-code-pane, .authoring-flow-pane');
     const bench = document.querySelector('.authoring-workbench');
     if (!panel || !work || !bench) return null;
@@ -59,12 +69,37 @@ AUDIT = """() => ({
     const w = work.getBoundingClientRect();
     const style = getComputedStyle(bench);
     const inner = bench.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const tabs = Array.from(panel.querySelectorAll('[role="tab"]')).map(tab => tab.textContent?.trim());
     return {
       placement: p.left >= w.right - 1 ? 'right' : p.top >= w.bottom - 1 ? 'below' : 'overlapping',
       position: getComputedStyle(panel).position,
       width: Math.round(p.width),
       workWidth: Math.round(w.width),
       workbenchEm: Math.round(inner / parseFloat(style.fontSize) * 10) / 10,
+      tabs,
+      testsVisible: Boolean(panel.querySelector('.authoring-test-panel')?.checkVisibility?.()),
+    };
+  })(),
+  // Where the Workflow outline sits against the editor: a row above it or a column beside it.
+  outlinePlacement: (() => {
+    const outline = document.querySelector('.authoring-outline');
+    const main = document.querySelector('.authoring-workbench-main');
+    if (!outline || !main) return null;
+    const o = outline.getBoundingClientRect();
+    const m = main.getBoundingClientRect();
+    return o.right <= m.left + 1 ? 'column' : o.bottom <= m.top + 1 ? 'row' : 'overlapping';
+  })(),
+  // In Flow: whether the chosen step is in the side panel, and whether a new module shows where its first steps go and
+  // opens on adding an input.
+  flowStep: (() => {
+    const chosen = document.querySelector('.authoring-flow-selected');
+    const start = document.querySelector('.authoring-flow-start');
+    const adding = Array.from(document.querySelectorAll('[role="group"][aria-label]'))
+      .map(group => group.getAttribute('aria-label')).filter(label => label === 'Add an input');
+    return {
+      chosenInSide: Boolean(chosen?.closest('.authoring-workbench-side')),
+      start: Boolean(start),
+      addingInput: adding.length > 0,
     };
   })(),
   // The Flow chart's drawn width against its region's, and the step chosen in it.
@@ -146,7 +181,7 @@ with sync_playwright() as p:
                     response = page.goto(target, wait_until="networkidle", timeout=30000)
                     if not response or response.status >= 400:
                         raise AssertionError(f"HTTP {response.status if response else 'none'} for {target}")
-                    if fragment == DRAFT:
+                    if fragment in DRAFTS:
                         outline = page.locator(".authoring-outline")
                         outline.wait_for(timeout=15000)
                         if part and part[0] == "outline":
@@ -154,10 +189,12 @@ with sync_playwright() as p:
                         elif part and part[1] == "Flow":
                             page.get_by_role("tab", name="Flow", exact=True).click()
                             page.locator(".authoring-flow-chart").wait_for(timeout=15000)
-                            rule = page.locator('.authoring-flow-node[data-kind="rule"]').first
-                            # A touch screen taps the step, as a person would; a mouse clicks it.
-                            (rule.tap if touch else rule.click)()
-                            page.locator(".authoring-flow-selected").wait_for(timeout=15000)
+                            # The sample draft has rules to choose; a module just started has none yet.
+                            if fragment == DRAFT:
+                                rule = page.locator('.authoring-flow-node[data-kind="rule"]').first
+                                # A touch screen taps the step, as a person would; a mouse clicks it.
+                                (rule.tap if touch else rule.click)()
+                                page.locator(".authoring-flow-selected").wait_for(timeout=15000)
                         elif part:
                             page.get_by_role("tab", name=part[1], exact=True).click()
                             page.locator(".authoring-code-pane").wait_for(timeout=15000)
@@ -188,21 +225,42 @@ with sync_playwright() as p:
                                              f"{json.dumps(audit['overflowing'])}")
                     if revision == "after" and part and part[0] == "outline" and not (audit["selected"] or "").startswith(part[1]):
                         raise AssertionError(f"outline shows {audit['selected']!r}, expected {part[1]!r}")
-                    if revision == "after" and fragment == DRAFT:
+                    if revision == "after" and fragment in DRAFTS:
                         panel = audit["panel"]
                         if not panel:
                             raise AssertionError("the test panel or the work area is missing")
                         flow = part is not None and part[1] == "Flow"
-                        beside = panel["workbenchEm"] > (FLOW_PANEL_BESIDE_EM if flow else PANEL_BESIDE_EM)
+                        beside = panel["workbenchEm"] >= PANEL_BESIDE_EM
                         expected = ("right", "sticky") if beside else ("below", "static")
                         if (panel["placement"], panel["position"]) != expected:
-                            raise AssertionError(f"test panel is {panel['placement']}/{panel['position']}, expected "
+                            raise AssertionError(f"side panel is {panel['placement']}/{panel['position']}, expected "
                                                  f"{expected[0]}/{expected[1]} at {panel['workbenchEm']}em")
-                        if flow and not (audit["chart"] and audit["chart"]["chosen"]):
-                            raise AssertionError(f"the Flow chart did not draw or choose a rule: {audit['chart']}")
-                        if flow and not audit["chosenInView"]:
-                            raise AssertionError("the chosen rule's editor is not on screen after choosing it in the chart")
-                        print(f"after {width} {state}: test panel {panel['placement']} ({panel['width']}px beside "
+                        tabs_ok = (len(panel["tabs"]) == 2 and panel["tabs"][0] == "Step"
+                                   and panel["tabs"][1].startswith("Tests")) if beside else not panel["tabs"]
+                        if flow and not tabs_ok:
+                            raise AssertionError(f"the Flow side panel's tabs are {panel['tabs']} at {panel['workbenchEm']}em")
+                        if not flow and panel["tabs"]:
+                            raise AssertionError(f"only the Flow tab has side panel tabs, found {panel['tabs']}")
+                        if not flow and not panel["testsVisible"]:
+                            raise AssertionError("the tests are not shown beside the Workflow or Editor tab")
+                        if state.startswith("workflow"):
+                            want = "column" if panel["workbenchEm"] >= OUTLINE_COLUMN_EM else "row"
+                            if audit["outlinePlacement"] != want:
+                                raise AssertionError(f"the outline is a {audit['outlinePlacement']}, expected a {want} "
+                                                     f"at {panel['workbenchEm']}em")
+                        if flow and fragment == DRAFT:
+                            if not (audit["chart"] and audit["chart"]["chosen"]):
+                                raise AssertionError(f"the Flow chart did not draw or choose a rule: {audit['chart']}")
+                            if not audit["chosenInView"]:
+                                raise AssertionError("the chosen rule's editor is not on screen after choosing it in the chart")
+                            if audit["flowStep"]["chosenInSide"] != beside:
+                                raise AssertionError(f"the chosen rule's editor is {'' if beside else 'not '}expected in "
+                                                     f"the side panel at {panel['workbenchEm']}em")
+                        if flow and fragment == EMPTY:
+                            if not audit["flowStep"]["start"] or not audit["flowStep"]["addingInput"]:
+                                raise AssertionError(f"a new module should show where its first steps go and open on "
+                                                     f"adding an input: {audit['flowStep']}")
+                        print(f"after {width} {state}: side panel {panel['placement']} ({panel['width']}px beside "
                               f"{panel['workWidth']}px of work, workbench {panel['workbenchEm']}em)")
                 except Exception as exc:
                     message = f"{revision} {width} {state}: {type(exc).__name__}: {exc}"

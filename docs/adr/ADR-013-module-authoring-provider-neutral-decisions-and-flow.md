@@ -111,10 +111,23 @@ Drafts are private to their author until submitted (`GuidedModuleDraftRepository
 - Shared components come first. Before any Flow work, the step editors (input, setting, check, calculation, rule, decision), the
   outline and the test panel are extracted from today's Workflow mode as shared components with their own tests, and Workflow is
   moved onto them with no visible change. Flow is then assembled from those components step by step.
-- Selecting a node opens the same step editor below the chart.
+- Selecting a node opens the same step editor. On a laptop or larger screen it opens in the side panel beside the chart (below);
+  on a narrower screen it opens below the chart.
 - Test cases and the live well test (an imported asset of the draft's adapter) sit in one shared test panel. On wide screens it is a
   panel to the right of the work area; on narrower screens it moves below. The switch is a container query on the page's work area,
   matching how the authoring styles already lay out, not a fixed device width.
+- Amended 2026-12-21, after the Flow tab was used on a laptop. "Wide" is every laptop: from 56em of workbench (about a 1200 px
+  window with the menu open) the side panel is on the right in all three tabs, a third of the width and never narrower than the
+  narrowest screen the editors are built for. Before, it moved right at 64em in Workflow and Editor and only at 92em in Flow, so
+  at 1280 and 1366 it was below in every tab and on every laptop below the chart in Flow. In Flow the side panel holds the
+  chosen step and the tests as two tabs (Step, Tests), so a step chosen low in a tall chart opens beside it, not a screen below;
+  the tests stay mounted while hidden, so a run's results and a chosen well survive moving between tabs and steps. Steps are
+  added with one button per kind above the chart, which opens that kind's form where the editor goes. A module with no steps
+  shows where its first steps go and opens on adding an input, with three steps to follow until it has a rule. The Workflow
+  outline is a row above the editor below 80em and a column beside it from 80em, so the editor keeps its width on a laptop. A
+  side panel taller than the page area scrolls with the page until its end is in view, then sticks, so all of it can be
+  reached without a scroller inside the page's. The widths live in `authoringLayout.ts` and the real-browser review checks them
+  at 1280, 1366, 1440, 1536 and 1920 and for a module with no steps.
 - Building in Flow needs a tablet or larger screen. Phones can review and test. Every drag has a button alternative (Move up,
   Move down) to meet WCAG 2.5.7.
 - A drawing library is chosen by a spike against our own SVG. Candidates must be free and permissively licensed (React Flow and

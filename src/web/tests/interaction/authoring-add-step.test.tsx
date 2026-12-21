@@ -1,7 +1,8 @@
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { AuthoringAddStep } from '../../src/views/AuthoringAddStep';
-import type { AddStepInputs } from '../../src/views/AuthoringAddStep';
+import { AuthoringAddBar, AuthoringAddStep } from '../../src/views/AuthoringAddStep';
+import type { AddKind, AddStepInputs } from '../../src/views/AuthoringAddStep';
 import { loadAdapterOperations } from '../../src/views/adapterOperations';
 import { inputName, inputsOf } from '../../src/views/contractManifest';
 import { addRule, emptyRules } from '../../src/views/rulesModel';
@@ -23,22 +24,65 @@ function inputsWith(onEdit = vi.fn()): AddStepInputs {
   };
 }
 
+// The bar above the chart opens one kind's form at a time, as the Flow tab does.
+function Adding({
+  rules,
+  inputs,
+  preferredDecision,
+  onChange,
+  onAdded,
+}: {
+  rules: RulesModel;
+  inputs: AddStepInputs;
+  preferredDecision?: string;
+  onChange: (next: RulesModel) => void;
+  onAdded: (key: string) => void;
+}) {
+  const [kind, setKind] = useState<AddKind | null>('input');
+  return (
+    <>
+      <AuthoringAddBar idPrefix="t" open={kind} onOpen={setKind} />
+      {kind && (
+        <AuthoringAddStep
+          kind={kind}
+          rules={rules}
+          inputNames={[]}
+          inputs={inputs}
+          preferredDecision={preferredDecision}
+          onChange={onChange}
+          onAdded={onAdded}
+          onCancel={() => setKind(null)}
+        />
+      )}
+    </>
+  );
+}
+
+const barNames: Record<AddKind, string> = {
+  input: 'Add an input',
+  setting: 'Add a setting',
+  state: 'Add a run state',
+  audit: 'Add an audit',
+  calculation: 'Add a calculation',
+  rule: 'Add a rule',
+  decision: 'Add a decision',
+};
+
 function renderAdd(rules: RulesModel, extra: { preferredDecision?: string; onEdit?: ReturnType<typeof vi.fn> } = {}) {
   const onChange = vi.fn();
   const onAdded = vi.fn();
   render(
-    <AuthoringAddStep
+    <Adding
       rules={rules}
-      inputNames={[]}
       inputs={inputsWith(extra.onEdit)}
       preferredDecision={extra.preferredDecision}
       onChange={onChange}
       onAdded={onAdded}
     />,
   );
-  const kind = screen.getByLabelText('Kind of step');
-  const choose = (value: string) => fireEvent.change(kind, { target: { value } });
-  return { onChange, onAdded, kind, choose };
+  const bar = screen.getByRole('group', { name: 'Add a step' });
+  const choose = (kind: AddKind) => fireEvent.click(within(bar).getByRole('button', { name: barNames[kind] }));
+  return { onChange, onAdded, bar, choose };
 }
 
 const twoDecisions: RulesModel = {
@@ -47,14 +91,41 @@ const twoDecisions: RulesModel = {
 };
 
 describe('adding a step from the Flow tab', () => {
-  it('offers every kind of step in the order the chart reads', () => {
+  it('offers every kind of step in the order the chart reads, and shows which form is open', () => {
     vi.mocked(loadAdapterOperations).mockResolvedValue([] as never);
-    const { kind } = renderAdd(emptyRules);
+    const { bar, choose } = renderAdd(emptyRules);
+    const buttons = within(bar).getAllByRole('button');
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      'Input',
+      'Setting',
+      'State',
+      'Audit',
+      'Calculation',
+      'Rule',
+      'Decision',
+    ]);
+    expect(buttons.map((button) => button.getAttribute('aria-pressed'))).toEqual([
+      'true',
+      'false',
+      'false',
+      'false',
+      'false',
+      'false',
+      'false',
+    ]);
+    expect(screen.getByRole('heading', { name: 'Add an input' })).toBeTruthy();
+
+    choose('calculation');
+    expect(screen.getByRole('heading', { name: 'Add a calculation' })).toBeTruthy();
+    expect(within(bar).getByRole('button', { name: 'Add a calculation' }).getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('heading', { name: 'Add a calculation' })).toBeNull();
     expect(
-      within(kind)
-        .getAllByRole('option')
-        .map((option) => option.textContent),
-    ).toEqual(['Input', 'Setting', 'State', 'Audit', 'Calculation', 'Rule', 'Decision']);
+      within(bar)
+        .getAllByRole('button')
+        .every((button) => button.getAttribute('aria-pressed') === 'false'),
+    ).toBe(true);
   });
 
   it('adds an input with the Workflow picker and passes on its chart key', async () => {

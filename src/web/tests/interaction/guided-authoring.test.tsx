@@ -1323,26 +1323,32 @@ it('adds steps from the Flow tab and chooses each new step in the chart', async 
   await atHash('#authoring/draft:d61', async () => {
     render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
     fireEvent.click(await screen.findByRole('tab', { name: 'Flow' }));
-    const add = within(screen.getByRole('group', { name: 'Add a step' }));
-    const kind = add.getByLabelText('Kind of step');
+    const bar = within(screen.getByRole('group', { name: 'Add a step' }));
+    const form = (title: string) => {
+      fireEvent.click(bar.getByRole('button', { name: title }));
+      return within(screen.getByRole('group', { name: title }));
+    };
 
-    fireEvent.change(kind, { target: { value: 'calculation' } });
+    let add = form('Add a calculation');
     fireEvent.change(add.getByLabelText('Name'), { target: { value: 'meanFill' } });
     fireEvent.click(add.getByRole('button', { name: 'Add calculation' }));
     expect(screen.getByRole('option', { name: 'Derived meanFill' }).getAttribute('aria-selected')).toBe('true');
     expect(
       within(screen.getByRole('region', { name: 'meanFill' })).getByText('Not linked to any other step yet'),
     ).toBeTruthy();
+    // Adding closes the form: the new step's editor is what shows.
+    expect(screen.queryByRole('group', { name: 'Add a calculation' })).toBeNull();
 
     // The first decision names the one the module already makes, so the existing rule goes with it.
-    fireEvent.change(kind, { target: { value: 'decision' } });
+    add = form('Add a decision');
     fireEvent.change(add.getByLabelText('Decision name'), { target: { value: 'pump' } });
     fireEvent.click(add.getByRole('button', { name: 'Add decision' }));
     expect(screen.getByRole('option', { name: 'Decision pump' }).getAttribute('aria-selected')).toBe('true');
+    add = form('Add a decision');
     fireEvent.change(add.getByLabelText('Decision name'), { target: { value: 'choke' } });
     fireEvent.click(add.getByRole('button', { name: 'Add decision' }));
 
-    fireEvent.change(kind, { target: { value: 'rule' } });
+    add = form('Add a rule');
     expect(add.getByLabelText<HTMLSelectElement>('Decision').value).toBe('choke');
     fireEvent.change(add.getByLabelText('Name'), { target: { value: 'r2' } });
     fireEvent.click(add.getByRole('button', { name: 'Add rule' }));
@@ -1387,8 +1393,10 @@ it('brings the chosen step into view after a tap or an add, and leaves the page 
     expect(screen.getByRole('option', { name: 'Rule r1' }).getAttribute('aria-selected')).toBe('false');
     expect(chosen()).toEqual(['r1']);
 
-    const add = within(screen.getByRole('group', { name: 'Add a step' }));
-    fireEvent.change(add.getByLabelText('Kind of step'), { target: { value: 'calculation' } });
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Add a step' })).getByRole('button', { name: 'Add a calculation' }),
+    );
+    const add = within(screen.getByRole('group', { name: 'Add a calculation' }));
     fireEvent.change(add.getByLabelText('Name'), { target: { value: 'meanFill' } });
     fireEvent.click(add.getByRole('button', { name: 'Add calculation' }));
     expect(chosen()).toEqual(['r1', 'meanFill']);
