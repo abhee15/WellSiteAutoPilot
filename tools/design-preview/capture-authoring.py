@@ -1,7 +1,8 @@
 """Capture before/after real-browser evidence for module authoring.
 
 Opens the drafts list and the mock's sample draft (tools/design-preview/mock-server.mjs) and screenshots the
-Workflow tab at its inputs and rules parts, the Flow tab with a rule chosen and the Editor tab, at wide, laptop, tablet
+Workflow tab at its inputs and rules parts, the Flow tab with a rule chosen, the Flow tab of a module just started (no
+steps yet) and the Editor tab, at desktop, the common laptop, tablet
 (landscape and portrait) and phone widths. Tablet and phone widths use a touch screen, where every control in the page's
 main area must be at least the design system's touch target tall (and as wide when it has no words), and a rule tapped in
 the Flow chart must bring its editor into view. No provider,
@@ -27,12 +28,16 @@ for base in (BEFORE, AFTER):
     assert urlparse(base).hostname in ("127.0.0.1", "localhost"), "Use local mocks only"
 
 DRAFT = "#authoring/draft%3A00000000-0000-4000-8000-000000001200"
+# A module just started, with a name and a provider but no inputs or logic: where every author begins in the Flow tab.
+EMPTY = "#authoring/draft%3A00000000-0000-4000-8000-000000001201"
+DRAFTS = (DRAFT, EMPTY)
 # (state, address, what to open: None for the page as it opens, ("outline", part) or ("tab", name))
 STATES = [
     ("drafts", "#authoring", None),
     ("workflow-inputs", DRAFT, None),
     ("workflow-rules", DRAFT, ("outline", "Rules")),
     ("flow", DRAFT, ("tab", "Flow")),
+    ("flow-empty", EMPTY, ("tab", "Flow")),
     ("editor", DRAFT, ("tab", "Editor")),
 ]
 # Mirrors the container query in src/web/src/views/authoringFlow.css that moves the test panel to the right.
@@ -40,7 +45,9 @@ PANEL_BESIDE_EM = 64
 FLOW_PANEL_BESIDE_EM = 92
 # Each page opens in Workflow: the tab last chosen is remembered in the browser, and the states share one context.
 FORGET_MODE = "try { localStorage.removeItem('wsa.authoring.mode') } catch (error) { /* nothing remembered */ }"
-WIDTHS = [(1920, 1080), (1440, 900), (1024, 768), (900, 820), (768, 1024), (420, 850)]
+# Desktop and the common laptop sizes (1536, 1440, 1366, 1280), then tablets and a phone.
+WIDTHS = [(1920, 1080), (1536, 864), (1440, 900), (1366, 768), (1280, 800), (1024, 768), (900, 820), (768, 1024),
+          (420, 850)]
 # Tablets and phones: the browser reports a touch screen, so the page's (pointer: coarse) rules apply.
 TOUCH_MAX_WIDTH = 1024
 AUDIT = """() => ({
@@ -146,7 +153,7 @@ with sync_playwright() as p:
                     response = page.goto(target, wait_until="networkidle", timeout=30000)
                     if not response or response.status >= 400:
                         raise AssertionError(f"HTTP {response.status if response else 'none'} for {target}")
-                    if fragment == DRAFT:
+                    if fragment in DRAFTS:
                         outline = page.locator(".authoring-outline")
                         outline.wait_for(timeout=15000)
                         if part and part[0] == "outline":
@@ -154,10 +161,12 @@ with sync_playwright() as p:
                         elif part and part[1] == "Flow":
                             page.get_by_role("tab", name="Flow", exact=True).click()
                             page.locator(".authoring-flow-chart").wait_for(timeout=15000)
-                            rule = page.locator('.authoring-flow-node[data-kind="rule"]').first
-                            # A touch screen taps the step, as a person would; a mouse clicks it.
-                            (rule.tap if touch else rule.click)()
-                            page.locator(".authoring-flow-selected").wait_for(timeout=15000)
+                            # The sample draft has rules to choose; a module just started has none yet.
+                            if fragment == DRAFT:
+                                rule = page.locator('.authoring-flow-node[data-kind="rule"]').first
+                                # A touch screen taps the step, as a person would; a mouse clicks it.
+                                (rule.tap if touch else rule.click)()
+                                page.locator(".authoring-flow-selected").wait_for(timeout=15000)
                         elif part:
                             page.get_by_role("tab", name=part[1], exact=True).click()
                             page.locator(".authoring-code-pane").wait_for(timeout=15000)
@@ -188,7 +197,7 @@ with sync_playwright() as p:
                                              f"{json.dumps(audit['overflowing'])}")
                     if revision == "after" and part and part[0] == "outline" and not (audit["selected"] or "").startswith(part[1]):
                         raise AssertionError(f"outline shows {audit['selected']!r}, expected {part[1]!r}")
-                    if revision == "after" and fragment == DRAFT:
+                    if revision == "after" and fragment in DRAFTS:
                         panel = audit["panel"]
                         if not panel:
                             raise AssertionError("the test panel or the work area is missing")
@@ -198,9 +207,11 @@ with sync_playwright() as p:
                         if (panel["placement"], panel["position"]) != expected:
                             raise AssertionError(f"test panel is {panel['placement']}/{panel['position']}, expected "
                                                  f"{expected[0]}/{expected[1]} at {panel['workbenchEm']}em")
-                        if flow and not (audit["chart"] and audit["chart"]["chosen"]):
+                        if flow and fragment == EMPTY and not audit["chart"]:
+                            raise AssertionError("the Flow chart did not draw for a module with no steps yet")
+                        if flow and fragment == DRAFT and not (audit["chart"] and audit["chart"]["chosen"]):
                             raise AssertionError(f"the Flow chart did not draw or choose a rule: {audit['chart']}")
-                        if flow and not audit["chosenInView"]:
+                        if flow and fragment == DRAFT and not audit["chosenInView"]:
                             raise AssertionError("the chosen rule's editor is not on screen after choosing it in the chart")
                         print(f"after {width} {state}: test panel {panel['placement']} ({panel['width']}px beside "
                               f"{panel['workWidth']}px of work, workbench {panel['workbenchEm']}em)")

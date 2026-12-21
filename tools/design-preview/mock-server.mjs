@@ -127,9 +127,20 @@ const sampleInfo = JSON.parse(sampleFile('sample.json'));
 const authoringDraft = { id: id(1200), revision: 3, manifestJson: sampleFile('module.manifest.json'), sourceHints: [],
   rulesJson: sampleFile('module.rules.json'), scenariosJson: sampleFile('scenarios.json'), updatedAtUtc: iso(45),
   submitted: false, latestReview: null };
+// A module just started: a name and a provider, saved with no inputs and no logic, as the page's own blank contract
+// (blankContractManifest in src/web/src/views/contractManifest.ts) has it. This is where an author begins, so the Flow
+// tab's first screen is reviewed against it.
+const emptyDraft = { id: id(1201), revision: 1, sourceHints: [], rulesJson: null, scenariosJson: null,
+  updatedAtUtc: iso(5), submitted: false, latestReview: null,
+  manifestJson: JSON.stringify({ requiredAdapterKey: sampleInfo.adapterKey, manifestVersion: 2,
+    moduleId: 'authoring.00000000-0000-4000-8000-000000001201', version: '1.0.0', displayName: 'Reading unavailable',
+    publisher: 'WellSite AutoPilot', runtime: 'DotNet', executionProfile: 'ScheduledOneShot', entryPoint: 'contract.unset',
+    minimumSdkVersion: '1.2.0', assetRequirements: [{ role: 'asset', minimumCount: 1, maximumCount: 1, requiredTraits: [] }],
+    dataRequirements: [], commandRequirements: [], outputRequirements: [] }) };
 Object.assign(responses, {
-  '/api/v1/guided-module-drafts': [authoringDraft],
+  '/api/v1/guided-module-drafts': [emptyDraft, authoringDraft],
   ['/api/v1/guided-module-drafts/' + authoringDraft.id]: authoringDraft,
+  ['/api/v1/guided-module-drafts/' + emptyDraft.id]: emptyDraft,
   '/api/v1/guided-module-drafts/providers': [{ adapterKey: sampleInfo.adapterKey, displayName: 'ForeSite', currentValuesOnly: false, externalSources: [] }],
   '/api/v1/guided-module-samples': [{ id: sampleInfo.id, title: sampleInfo.title, summary: sampleInfo.summary, adapterKey: sampleInfo.adapterKey,
     category: sampleInfo.category, tags: sampleInfo.tags, showcases: sampleInfo.showcases, limitations: sampleInfo.limitations }],
