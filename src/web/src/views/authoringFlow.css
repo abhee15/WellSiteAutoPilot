@@ -120,10 +120,17 @@
   max-width: 100%;
 }
 
-/* The outline sits beside the selected part once the workbench is wider than a phone; on a phone it stacks above,
-   so the editor keeps the full width and the page never scrolls sideways. The test panel follows the work area until
-   the workbench has room for a third column; then it sits on the right and stays in view while the page scrolls. It
-   is sticky rather than a scroll area of its own, because a scroller inside the page's scroller is not allowed. */
+/* The workbench's layout, by the width of its content box. The widths are in authoringLayout.ts (sidePanelEm and
+   outlineColumnEm), which the Flow tab and the real-browser review in capture-authoring.py read too.
+   - Below 56em everything stacks: the work area, then the tests.
+   - From 56em (every laptop with the menu open) the tests sit in a side panel on the right in every tab, and in the Flow
+     tab the chosen step shares that panel with them as a second tab. The panel takes about a third of the width, never
+     less than the narrowest screen the editors are built for (--layout-page-min) nor more than a form. It stays in view
+     while the page scrolls: sticky rather than a scroll area of its own, because a scroller inside the page's scroller
+     is not allowed, and a panel taller than the page area scrolls with it until its end is in view
+     (useStickyPanelTop).
+   - The Workflow outline is a row above the work area until 80em, so the editor keeps its width on a laptop; from 80em
+     it is a column on the left. */
 .authoring-workbench-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -131,32 +138,55 @@
   align-items: start;
 }
 
-@container (width > 40em) {
-  .authoring-workbench-body {
-    grid-template-columns: var(--layout-column-min) minmax(0, 1fr);
-  }
-}
-
 .authoring-code-pane,
-.authoring-test-panel {
+.authoring-workbench-side {
   min-width: 0;
-  grid-column: 1 / -1;
 }
 
-@container (width > 64em) {
+.authoring-workbench-side {
+  /* Where the panel sticks; useStickyPanelTop measures a panel taller than the page area and sets a lower one. */
+  --authoring-panel-top: var(--inset-sticky-top, var(--space-16));
+  display: grid;
+  gap: var(--space-12);
+}
+
+@container (width >= 56em) {
   .authoring-workbench-body {
-    grid-template-columns: var(--layout-column-min) minmax(0, 1fr) minmax(var(--layout-panel-min), var(--layout-form));
+    grid-template-columns: minmax(0, 1fr) clamp(var(--layout-page-min), 32%, var(--layout-form));
   }
 
-  .authoring-code-pane {
-    grid-column: 1 / 3;
+  .authoring-workbench-body > :not(.authoring-workbench-side) {
+    grid-column: 1;
   }
 
-  .authoring-test-panel {
-    grid-column: 3;
-    grid-row: 1;
+  .authoring-workbench-side {
+    grid-column: 2;
+    grid-row: 1 / span 2;
     position: sticky;
-    top: var(--inset-sticky-top, var(--space-16));
+    top: var(--authoring-panel-top);
+  }
+}
+
+@container (width >= 80em) {
+  .authoring-workbench-body-workflow {
+    grid-template-columns:
+      var(--layout-column-min) minmax(0, 1fr)
+      clamp(var(--layout-page-min), 32%, var(--layout-form));
+  }
+
+  .authoring-workbench-body-workflow > .authoring-outline {
+    display: grid;
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+
+  .authoring-workbench-body-workflow > .authoring-workbench-main {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .authoring-workbench-body-workflow > .authoring-workbench-side {
+    grid-column: 3;
   }
 }
 
@@ -199,8 +229,11 @@
   padding: 0;
 }
 
+/* A row of the module's parts above the work area, wrapping as needed; from 80em a column beside it (see the layout
+   above). */
 .authoring-outline {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-4);
   padding: var(--space-8);
   border: var(--border-width-thin) solid var(--color-border-subtle);
@@ -521,37 +554,152 @@
   border-inline-start: var(--border-width-thick) solid var(--color-border-subtle);
 }
 
-/* The Flow tab: the chart across the whole work area, the chosen step's links and editor below it. The chart is wider
-   than most work areas, so the test panel sits below it until the workbench has room for the compact chart and the
-   panel side by side (92em); then it is on the right and stays in view as in the other tabs. */
+/* The Flow tab: the add buttons and the chart across the work area. Below 56em the chosen step's links and editor
+   follow the chart here; from 56em they are in the side panel's Step tab. */
 .authoring-flow-pane {
   display: grid;
   gap: var(--space-12);
   min-width: 0;
-  grid-column: 1 / -1;
 }
 
-.authoring-workbench-body-flow .authoring-test-panel {
-  grid-column: 1 / -1;
-  grid-row: auto;
-  position: static;
+/* One button for each kind of step, wrapping on a narrow screen; the kind whose form is open reads as chosen. */
+.authoring-add-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
 }
 
-@container (width > 92em) {
-  .authoring-workbench-body-flow {
-    grid-template-columns: minmax(0, 1fr) minmax(var(--layout-panel-min), var(--layout-form));
-  }
+/* Drawn as the run quick filters draw a chosen filter, the app's one look for a pressed choice among buttons. */
+.authoring-add-kind[aria-pressed='true'] {
+  background: var(--color-surface-status-info);
+  border-color: var(--color-border-selected);
+  box-shadow: inset 0 0 0 var(--border-width-thin) var(--color-border-selected);
+}
 
-  .authoring-workbench-body-flow .authoring-flow-pane {
-    grid-column: 1;
-  }
+/* In the side panel the chosen step sits on a card like the tests beside it. */
+.authoring-side-step {
+  padding: var(--space-16);
+  border: var(--border-width-thin) solid var(--color-border-subtle);
+  border-radius: var(--radius-8);
+  background: var(--color-surface-panel);
+}
 
-  .authoring-workbench-body-flow .authoring-test-panel {
-    grid-column: 2;
-    grid-row: 1;
-    position: sticky;
-    top: var(--inset-sticky-top, var(--space-16));
-  }
+.authoring-flow-step {
+  display: grid;
+  gap: var(--space-12);
+  min-width: 0;
+}
+
+.authoring-flow-step:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.authoring-flow-add-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.authoring-flow-idle {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-body-small);
+}
+
+/* A module with no steps yet: the chart's own columns, each with a button where its first step goes. */
+.authoring-flow-start {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--layout-fact-min), 1fr));
+  gap: var(--space-16);
+  align-items: start;
+}
+
+.authoring-flow-start-column {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.authoring-flow-start-heading {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-medium);
+}
+
+.authoring-flow-slot,
+.authoring-flow-start-result {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-12);
+  border-radius: var(--radius-6);
+  text-align: start;
+  font: inherit;
+}
+
+.authoring-flow-slot {
+  min-height: var(--size-touch-target);
+  border: var(--border-width-thin) dashed var(--color-border-control);
+  background: transparent;
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.authoring-flow-slot:hover {
+  background: var(--color-surface-row-hover);
+}
+
+.authoring-flow-slot:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.authoring-flow-slot:disabled {
+  cursor: not-allowed;
+  color: var(--color-text-secondary);
+}
+
+.authoring-flow-start-result {
+  border: var(--border-width-thin) solid var(--color-border-control);
+  background: var(--color-surface-canvas);
+}
+
+.authoring-flow-slot-name {
+  font-weight: var(--font-weight-medium);
+}
+
+.authoring-flow-slot-hint {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+}
+
+/* The three steps to a module that can be tried; a step the module has is ticked. */
+.authoring-flow-start-steps {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.authoring-flow-start-title {
+  margin: 0;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-medium);
+}
+
+.authoring-flow-start-steps > ol {
+  display: grid;
+  gap: var(--space-6);
+  margin: 0;
+  padding-inline-start: var(--space-20);
+  color: var(--color-text-secondary);
+}
+
+.authoring-flow-start-steps li.is-done {
+  color: var(--color-text-primary);
+}
+
+.authoring-flow-start-steps li > svg {
+  margin-inline-end: var(--space-6);
+  vertical-align: text-bottom;
+  color: var(--color-text-status-success);
 }
 
 /* The chart scrolls sideways inside its own region when it is wider than the work area, so the page never does. */

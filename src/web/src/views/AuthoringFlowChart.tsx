@@ -74,15 +74,16 @@ function useRegionWidth(region: RefObject<HTMLDivElement | null>): number | null
 /**
  * The Flow tab's chart: every step of the draft in the columns a run meets them, with a line for every read. It is one
  * tab stop, a list of steps whose choice follows the arrow keys, so it works without a pointer and a screen reader hears
- * each step's kind and name. Choosing a step only reports it; the page opens its editor. The chart draws at full size
- * when its region is wide enough and at the compact size otherwise, and scrolls sideways inside its region when even
- * that is too wide, so the page itself never scrolls sideways.
+ * each step's kind and name. Choosing a step only reports it; the page opens its editor, and Enter takes focus there.
+ * The chart draws at full size when its region is wide enough and at the compact size otherwise, and scrolls sideways
+ * inside its region when even that is too wide, so the page itself never scrolls sideways.
  */
 export function AuthoringFlowChart({
   graph,
   titles,
   selected,
   onSelect,
+  onOpen,
 }: {
   graph: FlowGraph;
   /** Each decision's title by its name, drawn in place of the name when it has one. */
@@ -91,6 +92,8 @@ export function AuthoringFlowChart({
   selected: string | null;
   /** Called with the step chosen, and whether a tap or click chose it or the arrow keys moved to it. */
   onSelect: (node: FlowNode, how: 'pointer' | 'keys') => void;
+  /** Enter on the chosen step: the page moves focus to its editor, so the keyboard goes from choosing to changing. */
+  onOpen?: (node: FlowNode) => void;
 }) {
   const id = useId();
   const region = useRef<HTMLDivElement>(null);
@@ -111,6 +114,14 @@ export function AuthoringFlowChart({
   }, [id, selected]);
 
   function move(event: KeyboardEvent<SVGSVGElement>) {
+    if (event.key === 'Enter' && selected !== null && onOpen) {
+      const node = graph.nodes.find((item) => item.key === selected);
+      if (node) {
+        event.preventDefault();
+        onOpen(node);
+      }
+      return;
+    }
     const direction = keyDirections[event.key];
     if (!direction || layout.boxes.length === 0) return;
     event.preventDefault();

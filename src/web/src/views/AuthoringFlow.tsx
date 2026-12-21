@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   createGuidedModuleDraft,
   createGuidedModuleDraftVersion,
@@ -34,9 +34,8 @@ import { InputsEditor } from './AuthoringInputs';
 import { AuthoringOutline, outline, type AuthoringSection } from './AuthoringOutline';
 import { AuthoringNamesProvider, type AuthoringNames } from './AuthoringNames';
 import { AuthoringTestPanel } from './AuthoringTestPanel';
-import { AuthoringFlowChart, flowLinks, flowNodeLabel } from './AuthoringFlowChart';
-import { AuthoringStepEditor } from './AuthoringStepEditor';
-import { AuthoringAddStep } from './AuthoringAddStep';
+import { AuthoringFlowChartArea, AuthoringFlowStep, flowIsEmpty, useFlowPanel } from './AuthoringFlowView';
+import { sidePanelEm, useStickyPanelTop, useWidthInEm } from './authoringLayout';
 import type { AuthoringStep } from './AuthoringStepEditor';
 import { flowGraph } from './flowGraph';
 import type { FlowNode, FlowNodeKind } from './flowGraph';
@@ -322,9 +321,18 @@ export function AuthoringFlow({
     revealChosen.current = false;
     chosenStep.current?.scrollIntoView?.({ block: 'nearest' });
   }, [flowKey]);
+  // From sidePanelEm the Flow tab's chosen step and the tests share a panel on the right, as two tabs.
+  const [body, setBody] = useState<HTMLElement | null>(null);
+  const [side, setSide] = useState<HTMLElement | null>(null);
+  const bodyEm = useWidthInEm(body);
+  const flowBeside = mode === 'flow' && bodyEm !== null && bodyEm >= sidePanelEm;
+  useStickyPanelTop(side);
+  const sideId = useId();
+  const flowEmpty = flowIsEmpty(graph, rules);
   const logicIssues = logicProblems(rules, inputNames);
   const inReview = submitted !== null;
   const locked = approved || inReview;
+  const flowPanel = useFlowPanel({ empty: flowEmpty, hasRules: rules.rules.length > 0, locked });
   // A returned or withdrawn review closes the revision it was for; submitting again always takes a newer revision.
   const closedReview =
     draft?.latestReview && (draft.revision ?? 0) <= (draft.latestReview.revision ?? 0) ? draft.latestReview : null;
@@ -572,6 +580,63 @@ export function AuthoringFlow({
   }
 
   const flowEditing = flowNode ? stepOf(flowNode) : null;
+  const flowStepArea = (
+    <AuthoringFlowStep
+      graph={graph}
+      titles={decisionTitles}
+      chosen={flowNode}
+      editing={flowEditing}
+      chosenRef={(element) => {
+        chosenStep.current = element;
+      }}
+      empty={flowEmpty}
+      beside={flowBeside}
+      rules={rules}
+      inputNames={inputNames}
+      commands={commands}
+      names={names}
+      locked={locked}
+      stepInputs={{
+        manifest,
+        externalSources: provider?.externalSources ?? [],
+        hints,
+        onEdit: edit,
+        onHint: changeHint,
+      }}
+      addInputs={{
+        providerKey,
+        externalSources: provider?.externalSources ?? [],
+        manifest,
+        onEdit: edit,
+        onHint: changeHint,
+      }}
+      panel={flowPanel}
+      onChangeRules={editRules}
+      onAdded={(key) => {
+        revealChosen.current = true;
+        setJustAdded(key);
+      }}
+    />
+  );
+  const testPanel = (
+    <AuthoringTestPanel
+      draft={draft ? { id: draft.id ?? '', revision: draft.revision ?? 0 } : null}
+      saved={!dirty}
+      scenariosSaved={!scenariosChanged}
+      unsaved={dirty ? definition : null}
+      blocked={testBlocker}
+      locked={locked}
+      inputs={inputs.map(rulesInputOf)}
+      liveInputs={inputs.map((input) => ({
+        id: text(input.id),
+        quantity: text(input.quantity),
+        name: inputName(input),
+      }))}
+      rules={rules}
+      scenarios={scenarios}
+      onChangeScenarios={editScenarios}
+    />
+  );
   return (
     <div className="authoring-workbench">
       <header className="authoring-workbench-header">
@@ -732,89 +797,27 @@ export function AuthoringFlow({
         <Notice tone="error">{t('flow.editorStay', { problem: editorProblem })}</Notice>
       )}
       <div
-        className={'authoring-workbench-body' + (mode === 'flow' ? ' authoring-workbench-body-flow' : '')}
+        ref={setBody}
+        className={'authoring-workbench-body authoring-workbench-body-' + mode}
         role="tabpanel"
         id="authoring-mode-panel"
         aria-labelledby={'authoring-mode-tab-' + mode}
       >
         {mode === 'flow' ? (
           <div className="authoring-flow-pane">
-            <AuthoringFlowChart
+            <AuthoringFlowChartArea
               graph={graph}
               titles={decisionTitles}
-              selected={flowNode?.key ?? null}
-              onSelect={(node, how) => {
+              chosen={flowNode}
+              empty={flowEmpty}
+              locked={locked}
+              panel={flowPanel}
+              onChoose={(node, how) => {
                 revealChosen.current = how === 'pointer' && node.key !== flowKey;
                 setFlowStep({ kind: node.kind, index: node.index });
               }}
             />
-            <HelpText>{t('flow.flowKeys')}</HelpText>
-            {flowNode && (
-              <section
-                ref={chosenStep}
-                className="authoring-flow-selected"
-                aria-label={flowNodeLabel(flowNode, decisionTitles)}
-              >
-                <ul className="authoring-flow-links">
-                  {flowLinks(graph, flowNode.key, decisionTitles).map((line) => (
-                    <li key={line}>{line}</li>
-                  ))}
-                </ul>
-                {flowEditing ? (
-                  <AuthoringNamesProvider value={names}>
-                    <fieldset className="authoring-workbench-editor" disabled={locked}>
-                      <div className="authoring-flow-input">
-                        <AuthoringStepEditor
-                          step={flowEditing}
-                          rules={rules}
-                          inputNames={inputNames}
-                          commands={commands}
-                          inputs={{
-                            manifest,
-                            externalSources: provider?.externalSources ?? [],
-                            hints,
-                            onEdit: edit,
-                            onHint: changeHint,
-                          }}
-                          onChange={editRules}
-                        />
-                      </div>
-                    </fieldset>
-                  </AuthoringNamesProvider>
-                ) : (
-                  <Notice tone="info" announce={false}>
-                    {t('flow.flowOneDecision')}
-                  </Notice>
-                )}
-              </section>
-            )}
-            <AuthoringNamesProvider value={names}>
-              <fieldset className="authoring-workbench-editor" disabled={locked}>
-                <AuthoringAddStep
-                  rules={rules}
-                  inputNames={inputNames}
-                  inputs={{
-                    providerKey,
-                    externalSources: provider?.externalSources ?? [],
-                    manifest,
-                    onEdit: edit,
-                    onHint: changeHint,
-                  }}
-                  preferredDecision={
-                    flowNode?.kind === 'decision'
-                      ? flowNode.name
-                      : flowNode?.kind === 'rule'
-                        ? rules.rules[flowNode.index]?.decision
-                        : undefined
-                  }
-                  onChange={editRules}
-                  onAdded={(key) => {
-                    revealChosen.current = true;
-                    setJustAdded(key);
-                  }}
-                />
-              </fieldset>
-            </AuthoringNamesProvider>
+            {!flowBeside && flowStepArea}
           </div>
         ) : mode === 'editor' ? (
           <div className="authoring-code-pane">
@@ -866,23 +869,52 @@ export function AuthoringFlow({
             </div>
           </>
         )}
-        <AuthoringTestPanel
-          draft={draft ? { id: draft.id ?? '', revision: draft.revision ?? 0 } : null}
-          saved={!dirty}
-          scenariosSaved={!scenariosChanged}
-          unsaved={dirty ? definition : null}
-          blocked={testBlocker}
-          locked={locked}
-          inputs={inputs.map(rulesInputOf)}
-          liveInputs={inputs.map((input) => ({
-            id: text(input.id),
-            quantity: text(input.quantity),
-            name: inputName(input),
-          }))}
-          rules={rules}
-          scenarios={scenarios}
-          onChangeScenarios={editScenarios}
-        />
+        <div
+          ref={setSide}
+          className="authoring-workbench-side"
+          role={flowBeside ? 'region' : undefined}
+          aria-label={flowBeside ? t('flow.flowSidePanel') : undefined}
+        >
+          {flowBeside && (
+            <SectionTabs
+              prefix={sideId}
+              label={t('flow.flowSidePanel')}
+              selected={flowPanel.tab}
+              tabs={[
+                { id: 'step', label: t('flow.flowTabStep') },
+                {
+                  id: 'tests',
+                  label:
+                    scenarios.length > 0
+                      ? t('flow.flowTabTestsCount', { count: scenarios.length })
+                      : t('flow.flowTabTests'),
+                },
+              ]}
+              onSelect={flowPanel.setTab}
+            />
+          )}
+          {flowBeside && (
+            <div
+              role="tabpanel"
+              className="authoring-side-step"
+              id={sideId + '-step'}
+              aria-labelledby={sideId + '-tab-step'}
+              hidden={flowPanel.tab !== 'step'}
+            >
+              {flowStepArea}
+            </div>
+          )}
+          {/* The tests stay in one place in the page whatever the tab or layout, so a run's results and the well chosen
+              for a live try are kept while the author moves between tabs and steps. */}
+          <div
+            role={flowBeside ? 'tabpanel' : undefined}
+            id={sideId + '-tests'}
+            aria-labelledby={flowBeside ? sideId + '-tab-tests' : undefined}
+            hidden={flowBeside && flowPanel.tab !== 'tests'}
+          >
+            {testPanel}
+          </div>
+        </div>
       </div>
     </div>
   );

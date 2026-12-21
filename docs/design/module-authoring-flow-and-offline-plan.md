@@ -41,10 +41,12 @@ Selected step editor (the same component Workflow mode uses)    │ Result per d
 ────────────────────────────────────────────────────────────────┴─────────────────────────
 ```
 
-On narrower screens the test panel moves below the step editor.
+On narrower screens the test panel moves below the step editor. Since 2026-12-21 (see "Laptop layout" below) the right side of
+Flow is one panel with two tabs, Step and Tests, from 56em of workbench, which is every laptop.
 
 - **Tab order:** Workflow, Flow, Editor. **Workflow** keeps its section-by-section editing. **Flow** draws the draft's references
-  and opens the selected step's editor below the chart. **Editor** keeps the text view.
+  and opens the selected step's editor in the side panel on a laptop or larger screen, below the chart on a narrower one.
+  **Editor** keeps the text view.
 - **Test panel** is shared by all three tabs: test cases and the live well test against an imported asset of the draft's adapter,
   read-only. On wide screens it is a panel to the right of the work area and stays in view while the page body scrolls (sticky,
   not a scroll area of its own, because the UI conventions forbid a scroller inside a scroller); on narrower screens it moves below.
@@ -55,6 +57,41 @@ On narrower screens the test panel moves below the step editor.
 - **Screen sizes:** build on tablet and larger; review and test on phones. Every drag has Move up and Move down buttons.
 - **Provider words:** the page uses the adapter's own nouns and reading names (a well in ForeSite, a facility in CygNet) and offers
   only readings the adapter declares for the chosen asset type.
+
+
+### Laptop layout
+
+Measured in a real browser on 2026-12-21, before this change (workbench width in its em, where the test panel sat):
+
+| Window | Workbench | Workflow and Editor | Flow |
+| --- | --- | --- | --- |
+| 1920 | 98.6em | right | right |
+| 1536 | 74.6em | right | below the chart |
+| 1440 | 68.6em | right, beside a 405 px editor | below the chart |
+| 1366 | 63.9em | below | below the chart |
+| 1280 | 58.6em | below | below the chart |
+
+What the review of the whole page found, and what changed:
+
+- **Tests never on the right on a laptop in Flow, and not at 1366 or 1280 in any tab.** The side panel is on the right from 56em in
+  every tab: `clamp(--layout-page-min, 32%, --layout-form)` wide, sticky, with the work area taking the rest.
+- **Workflow's editor narrower than the tests at 1440** (outline 240 px, editor 405 px, tests 420 px). The outline is a wrapping
+  row above the editor below 80em and a column from 80em, so at 1280 the editor is about 600 px instead of 380.
+- **A tall chart pushes the chosen step's editor out of sight** (the fillage sample has 21 inputs and settings and 17 rules). In
+  Flow the side panel holds the step and the tests as two tabs; choosing a step or pressing an add button shows Step, and Enter
+  on the chosen step moves focus to its editor. The tests stay mounted while hidden, so results and a chosen well are kept.
+- **Adding was a full-width form under the chart behind a "Kind of step" list.** One button per kind sits above the chart, the
+  open kind reads as pressed, its form opens where the editor goes, Close gives focus back to its button, and adding a step
+  closes the form and opens the new step's editor.
+- **A new module showed a thin, nearly empty chart with no next step.** It shows the chart's columns with a button where each
+  first step goes, opens on adding an input, and keeps three steps in view (add an input, add a rule, try it) until it has a
+  rule.
+- **A side panel taller than the page area could not be scrolled to its end while sticky.** `useStickyPanelTop` lets it scroll
+  with the page until its end is in view and then stick.
+
+The widths are in `authoringLayout.ts` (`sidePanelEm`, `outlineColumnEm`) and the stylesheet's container queries;
+`capture-authoring.py` checks them at 1920, 1536, 1440, 1366, 1280, 1024, 900, 768 and 420 wide, for the sample draft and a
+module with no steps, and fails if the side panel, the outline or the Flow step is not where these rules put it.
 
 ## Checks before code
 
@@ -109,6 +146,7 @@ These run on the first branches of each lane and their results are written back 
    portrait) and, at those and phone widths, uses a touch screen and fails when any control in the page's main area is under
    `--size-touch-target` (as wide too when it has no words) or when a tapped rule's editor is off screen. The outline's parts
    restate the touch-screen minimum, since their own height outranks the shared `(pointer: coarse)` rule.
+   `design/flow-laptop-layout` (after Abhi used Flow on a laptop, 2026-12-21) is described under "Laptop layout".
 
 ## Shared components first
 
@@ -159,7 +197,8 @@ One branch per feature, each a pull request to `develop`. Lanes run side by side
    each decision's rules in their own table; packages leave notes out), `feature/rules-unit-warnings` (a formula that mixes
    units, or works out in another unit than its own, is warned about as typed and in the Editor tab; never refused).
 6. Two lanes:
-   - Page: `spike/flow-rendering`, `feature/authoring-flow-tab`, `feature/authoring-flow-adding`, `feature/authoring-small-screens`.
+   - Page: `spike/flow-rendering`, `feature/authoring-flow-tab`, `feature/authoring-flow-adding`, `feature/authoring-small-screens`,
+     `design/flow-laptop-layout`.
    - Offline: `chore/rules-runtime-in-sdk`, `feature/rules-to-dotnet-generator`, `feature/code-module-drafts`,
      `feature/rules-to-python-generator` (see Rules to code).
 7. Which tab opens by default is decided after Flow has been used.
