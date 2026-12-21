@@ -12,6 +12,7 @@ import { Status, StatusIndicator } from '../components/Status';
 import { formatTimestamp } from '../format';
 import { outcomeLabel } from '../words';
 import { assetShortLabel, describeRunContext, executionAssetLabel, shortId } from './runContext';
+import type { AssetLabelScope } from './runContext';
 import { groupRuns } from './runGroups';
 import type { RunFold } from './runGroups';
 import { relativeTime } from './auditPresentation';
@@ -94,8 +95,10 @@ function RecentOperationsPage({
       const owner = assetOwnerById.get(id);
       return owner ? [owner] : [];
     }))];
-    return { names: [context.logicName, ...context.assetLabels], assetIds: context.assetIds, connectionIds };
-  }, [configuredLogic, assetDirectory.assets, assetDirectory.owners, assetOwnerById]);
+    // Rows name assets without their connection, so search reads the connection's name on its own.
+    const ownerNames = connectionIds.map(id => connectionName.get(id));
+    return { names: [context.logicName, ...context.assetLabels, ...ownerNames], assetIds: context.assetIds, connectionIds };
+  }, [configuredLogic, assetDirectory.assets, assetDirectory.owners, assetOwnerById, connectionName]);
   // Only offer the connections/assets/configurations actually present among the recent runs, not the whole workspace.
   const filterOptions = useMemo(() => {
     const connections = new Map<string, string>();
@@ -104,8 +107,9 @@ function RecentOperationsPage({
     for (const execution of executions) {
       const context = describeRunContext(execution, configuredLogic, assetDirectory.assets, assetDirectory.owners);
       if (execution.logicInstanceId) configurationOptions.set(execution.logicInstanceId, context.logicName || shortId(execution.logicInstanceId));
-      context.assetIds.forEach((id, index) => {
-        if (!assetOptions.has(id)) assetOptions.set(id, context.assetLabels[index] ?? shortId(id));
+      context.assetIds.forEach(id => {
+        // The connection is a filter of its own, so an asset choice names its connection only to tell namesakes apart.
+        if (!assetOptions.has(id)) assetOptions.set(id, assetShortLabel(id, assetDirectory.assets, assetDirectory.owners));
         const owner = assetOwnerById.get(id);
         if (owner) connections.set(owner, connectionName.get(owner) ?? shortId(owner));
       });
@@ -138,12 +142,10 @@ function RecentOperationsPage({
   const nowMs = Date.now();
 
   const renderRun = (execution: ExecutionResponse, fold: { fold: RunFold; open: boolean; earlier: number } | null,
-    isEarlier: boolean) => {
+    isEarlier: boolean, scope: AssetLabelScope) => {
     const context = describeRunContext(execution, configuredLogic, assetDirectory.assets, assetDirectory.owners);
-    // The connection is the group heading, so the asset keeps only its own name unless another asset shares it.
-    const assetLabel = execution.assetExternalId ? execution.assetExternalId
-      : context.assetIds.length === 1 ? assetShortLabel(context.assetIds[0], assetDirectory.assets, assetDirectory.owners)
-      : executionAssetLabel(execution, context);
+    // The group heading names the connection, so each asset carries only what tells it apart within that group.
+    const assetLabel = executionAssetLabel(execution, context, assetDirectory.assets, assetDirectory.owners, scope);
     const awaiting = awaitingRun(execution);
     return (
     <tr key={execution.executionId} className={isEarlier ? 'run-earlier-row' : undefined}
@@ -253,7 +255,7 @@ function RecentOperationsPage({
                   const earlier = fold.runs.length - 1;
                   const shown = open ? fold.runs : [fold.latest];
                   return shown.map((execution, index) => renderRun(execution, index === 0 && earlier > 0 ? {
-                    fold, open, earlier } : null, index > 0));
+                    fold, open, earlier } : null, index > 0, { shownConnectionId: group.connectionId }));
                 })}
               </tbody>
             ))}

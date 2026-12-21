@@ -2,6 +2,8 @@
 
 The operator-facing identifier is the **Asset name** and, when authorized and known, the **owning Connection name**: `RPOC_00002 (ForeSite Production)`. The immutable Asset ID remains the identifier in persisted bindings, commands, links, scope checks, provenance and audit records. Do not derive identity by searching for a same-named well.
 
+Detail views, decision panes and editors show that full identity (`assetIdentityLabel`). Lists and tables state each fact once and put the Connection beside a name only to resolve ambiguity (the shared table rules in `overview-redesign-plan.md`): `assetShortLabel` for one asset and `executionAssetLabel` for a run's assets, given the Connection the view already names, such as a group heading. Under a heading for the asset's own Connection, a namesake in another Connection needs nothing added and a namesake in the same Connection adds the short ID; an asset of another Connection than the heading's names its own. Search and filters still match the Connection name.
+
 ## Reviewed UI surfaces
 
 | Surface | Decision | Implementation or follow-up |
