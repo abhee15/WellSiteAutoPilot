@@ -7,7 +7,10 @@ export type RunContext = {
   /** The customer's name for the logic, when the configuration is in the loaded list. */
   logicName: string | null;
   revisionNumber: number | null;
-  /** Names of the assets the run covered (falls back to short ids for assets not loaded). */
+  /**
+   * Full identity of each asset the run covered: name and owning connection (falls back to short ids for assets not
+   * loaded). For detail views and search; a list or table names the asset with `executionAssetLabel` instead.
+   */
   assetLabels: string[];
   /** The same assets by id, in the same order, so a page can link to them. */
   assetIds: string[];
@@ -79,13 +82,22 @@ export function summarizeAssetLabels(labels: readonly string[], maximum = 2): st
   return `${labels.slice(0, maximum).join(', ')} +${labels.length - maximum} more`;
 }
 
-/** Consistent asset labeling for both Overview and Operations, including configured multi-asset runs. */
+/**
+ * The asset cell of a run in a list or table (Runs, Overview), for single-asset and configured multi-asset runs
+ * alike. Each asset is named as `assetShortLabel` names it, so the connection appears only where the view does not
+ * already show it and a name is ambiguous.
+ */
 export function executionAssetLabel(
   execution: Pick<ExecutionResponse, 'assetExternalId' | 'assetId'>,
-  context: Pick<RunContext, 'assetLabels'>,
+  context: Pick<RunContext, 'assetIds'>,
+  assets: readonly AssetResponse[],
+  owners: readonly OwnerGroup[],
+  scope: AssetLabelScope = {},
 ): string {
   if (execution.assetExternalId) return execution.assetExternalId;
-  if (context.assetLabels.length > 0) return summarizeAssetLabels(context.assetLabels);
+  if (context.assetIds.length > 0) {
+    return summarizeAssetLabels(context.assetIds.map(id => assetShortLabel(id, assets, owners, scope)));
+  }
   return execution.assetId ? shortId(execution.assetId) : '—';
 }
 
@@ -127,17 +139,34 @@ export function assetIdentityLabel(id: string | null | undefined,
   return ambiguous ? `${label} · ${shortId(id)}` : label;
 }
 
+/** What the surrounding view already says about the assets it lists. */
+export type AssetLabelScope = {
+  /** The connection the view already names for this row, such as a group heading. */
+  shownConnectionId?: string | null;
+};
+
 /**
- * The asset's own name. The owning connection is added only when another loaded asset has the same name, so tables
- * that already sit under a connection filter do not repeat it on every row.
+ * How a list or table names an asset. Each fact appears once and the connection sits beside a name only to resolve
+ * ambiguity (the shared table rules in docs/design/overview-redesign-plan.md); detail views use `assetIdentityLabel`.
+ *
+ * - The asset's own name, when no other loaded asset could be mistaken for it.
+ * - Under a heading that names the asset's connection, same-named assets of other connections are already told apart
+ *   by their own headings; a same-named asset in this connection adds the short ID.
+ * - Under a heading that names another connection, the asset's own connection is news, so it is named.
+ * - With no connection shown, a shared name adds the connection, and the short ID if that still collides.
  */
 export function assetShortLabel(id: string | null | undefined,
-  assets: readonly AssetResponse[], owners: readonly OwnerGroup[]): string {
+  assets: readonly AssetResponse[], owners: readonly OwnerGroup[], scope: AssetLabelScope = {}): string {
   if (!id) return '—';
   const asset = assets.find(item => item.id === id);
   if (!asset?.name) return shortId(id);
-  const shared = assets.some(other => other.id !== id && other.name === asset.name);
-  return shared ? assetIdentityLabel(id, assets, owners) : asset.name;
+  const shown = scope.shownConnectionId ?? null;
+  const owner = asset.ownerConnectionId ?? null;
+  if (shown && owner && owner !== shown) return assetIdentityLabel(id, assets, owners);
+  const namesakes = assets.filter(other => other.id !== id && other.name === asset.name);
+  if (namesakes.length === 0) return asset.name;
+  if (!shown) return assetIdentityLabel(id, assets, owners);
+  return namesakes.some(other => (other.ownerConnectionId ?? null) === owner) ? `${asset.name} · ${shortId(id)}` : asset.name;
 }
 
 /** Use the same label and truncation in Logic, Schedules and revision details. */

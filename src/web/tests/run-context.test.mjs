@@ -36,15 +36,15 @@ test('asset labels resolve configured runs with no single asset ID, without losi
   const configured = { logicInstanceId: 'cfg', configurationRevisionId: 'rev2',
     assetId: null, assetExternalId: null };
   const context = ctx.describeRunContext(configured, [configuration], assets);
-  assert.equal(ctx.executionAssetLabel(configured, context), 'North Well, South Well');
+  assert.equal(ctx.executionAssetLabel(configured, context, assets, []), 'North Well, South Well');
 
   const legacy = { ...configured, assetId: 'a1', assetExternalId: 'source-well-01' };
-  assert.equal(ctx.executionAssetLabel(legacy, ctx.describeRunContext(legacy, [configuration], assets)), 'source-well-01');
+  assert.equal(ctx.executionAssetLabel(legacy, ctx.describeRunContext(legacy, [configuration], assets), assets, []), 'source-well-01');
 
   const missing = { ...configured, logicInstanceId: 'unknown', configurationRevisionId: 'unknown' };
-  assert.equal(ctx.executionAssetLabel(missing, ctx.describeRunContext(missing, [], assets)), '—');
+  assert.equal(ctx.executionAssetLabel(missing, ctx.describeRunContext(missing, [], assets), assets, []), '—');
   const unlisted = { ...missing, assetId: '123456789abcdef' };
-  assert.equal(ctx.executionAssetLabel(unlisted, ctx.describeRunContext(unlisted, [], [])), '12345678…');
+  assert.equal(ctx.executionAssetLabel(unlisted, ctx.describeRunContext(unlisted, [], []), [], []), '12345678…');
 });
 
 // Runtime TS modules must be loaded through Vite in this Node test.
@@ -99,16 +99,17 @@ test('latest run per configuration ignores undated or unlinked runs', () => {
   assert.equal(map.get('c1').status, 'Failed');
 });
 
-test('configured execution target labels include owning connections and preserve legacy source IDs', () => {
+test('a run keeps its full identity for detail views, while its list cell names the asset alone', () => {
   const asset = { id: 'a1', name: 'RPOC_0002', ownerConnectionId: 'c1' };
   const owners = [{ connectionId: 'c1', name: 'ForeSite Production' }];
   const run = { logicInstanceId: 'cfg', configurationRevisionId: 'rev1', assetId: null, assetExternalId: null };
   const context = ctx.describeRunContext(run, [configuration], [asset], owners);
   assert.deepEqual(context.assetLabels, ['RPOC_0002 (ForeSite Production)']);
-  assert.equal(ctx.executionAssetLabel(run, context), 'RPOC_0002 (ForeSite Production)');
-  assert.equal(ctx.executionAssetLabel({ ...run, assetExternalId: 'external-123' }, context), 'external-123');
-  assert.equal(ctx.executionAssetLabel({ assetId: null }, { assetLabels: [] }), '—');
-  assert.equal(ctx.executionAssetLabel({ assetId: '123456789abcdef' }, { assetLabels: [] }), '12345678…');
+  assert.equal(ctx.executionAssetLabel(run, context, [asset], owners), 'RPOC_0002');
+  assert.equal(ctx.executionAssetLabel(run, context, [asset], owners, { shownConnectionId: 'c1' }), 'RPOC_0002');
+  assert.equal(ctx.executionAssetLabel({ ...run, assetExternalId: 'external-123' }, context, [asset], owners), 'external-123');
+  assert.equal(ctx.executionAssetLabel({ assetId: null }, { assetIds: [] }, [], []), '—');
+  assert.equal(ctx.executionAssetLabel({ assetId: '123456789abcdef' }, { assetIds: [] }, [], []), '12345678…');
 });
 
 test('configured multi-asset executions keep the full target count with owner-qualified names', () => {
@@ -121,5 +122,60 @@ test('configured multi-asset executions keep the full target count with owner-qu
   const config = { id: 'cfg', revisions: [{ id: 'rev', assetBindings: named.map(asset => ({ assetId: asset.id })) }] };
   const run = { logicInstanceId: 'cfg', configurationRevisionId: 'rev', assetId: null };
   const context = ctx.describeRunContext(run, [config], named, owners);
-  assert.equal(ctx.executionAssetLabel(run, context), 'North (CygNet), North (ForeSite) +1 more');
+  // With no connection shown, namesakes are told apart by their connections; a unique name stays plain.
+  assert.equal(ctx.executionAssetLabel(run, context, named, owners), 'North (CygNet), North (ForeSite) +1 more');
+  const two = { ...context, assetIds: ['a2', 'a3'] };
+  assert.equal(ctx.executionAssetLabel(run, two, named, owners), 'North (ForeSite), South');
+  // Under the ForeSite heading its own assets need no connection; the CygNet namesake is the one that differs.
+  assert.equal(ctx.executionAssetLabel(run, two, named, owners, { shownConnectionId: 'c2' }), 'North, South');
+  assert.equal(ctx.executionAssetLabel(run, context, named, owners, { shownConnectionId: 'c2' }),
+    'North (CygNet), North +1 more');
+});
+
+// Runs and Overview group rows under a connection heading. The heading names the connection once, so a row repeating
+// it after every asset ("RPOC-00007 (ForeSite - HOST (Kerberos, https)), RPOC-00009 (…)") states one fact many times.
+test('rows under a connection heading never repeat that connection after an asset name', () => {
+  const connection = 'ForeSite - HOST (Kerberos, https)';
+  const owners = [{ connectionId: 'fs', name: connection }, { connectionId: 'other', name: 'Second source' }];
+  const named = [
+    { id: 'r7', name: 'RPOC-00007', ownerConnectionId: 'fs' },
+    { id: 'r9', name: 'RPOC-00009', ownerConnectionId: 'fs' },
+    // The same wells imported through another connection must not pull the heading's name back into the row.
+    { id: 'r7-other', name: 'RPOC-00007', ownerConnectionId: 'other' },
+    { id: 'r9-other', name: 'RPOC-00009', ownerConnectionId: 'other' },
+  ];
+  const run = { assetId: null, assetExternalId: null };
+  const label = ctx.executionAssetLabel(run, { assetIds: ['r7', 'r9'] }, named, owners, { shownConnectionId: 'fs' });
+  assert.equal(label, 'RPOC-00007, RPOC-00009');
+  assert.ok(!label.includes(connection));
+  assert.equal(ctx.executionAssetLabel(run, { assetIds: ['r7'] }, named, owners, { shownConnectionId: 'fs' }), 'RPOC-00007');
+});
+
+test('a short label adds only what tells an asset apart where it is shown', () => {
+  const owners = [{ connectionId: 'c1', name: 'Source one' }, { connectionId: 'c2', name: 'Source two' }];
+  const named = [
+    { id: 'well-a-0000000001', name: 'Well A', ownerConnectionId: 'c1' },
+    { id: 'well-a-0000000002', name: 'Well A', ownerConnectionId: 'c1' },
+    { id: 'well-b', name: 'Well B', ownerConnectionId: 'c1' },
+    { id: 'well-b-two', name: 'Well B', ownerConnectionId: 'c2' },
+    { id: 'well-c', name: 'Well C', ownerConnectionId: 'c2' },
+    { id: 'well-d', name: 'Well D', ownerConnectionId: null },
+  ];
+  const short = (id, shownConnectionId) => ctx.assetShortLabel(id, named, owners, { shownConnectionId });
+  // A unique name is the whole label, whatever heading it sits under.
+  assert.equal(short('well-c'), 'Well C');
+  assert.equal(short('well-c', 'c2'), 'Well C');
+  // Namesakes in the shown connection are told apart by short ID, not by repeating the heading.
+  assert.equal(short('well-a-0000000001', 'c1'), 'Well A · well-a-0…');
+  // A namesake in another connection is already told apart by its own heading.
+  assert.equal(short('well-b', 'c1'), 'Well B');
+  // An asset of another connection than the heading's names its own connection.
+  assert.equal(short('well-b-two', 'c1'), 'Well B (Source two)');
+  // With no connection shown, a shared name adds the connection (and the short ID if that still collides).
+  assert.equal(short('well-b'), 'Well B (Source one)');
+  assert.equal(short('well-a-0000000002'), 'Well A (Source one) · well-a-0…');
+  // An asset with no known owner keeps its name; unknown ids stay short.
+  assert.equal(short('well-d', 'c1'), 'Well D');
+  assert.equal(short('missing-identifier-12345', 'c1'), 'missing-…');
+  assert.equal(ctx.assetShortLabel(null, named, owners), '—');
 });

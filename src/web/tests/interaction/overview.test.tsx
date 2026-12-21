@@ -589,3 +589,53 @@ it('keeps the plain 24-hour note when the loaded runs stop at their limit', asyn
   const glance = within(await screen.findByRole('region', { name: 'At a glance' }));
   expect(glance.getByText('In the last 24 hours')).toBeTruthy();
 });
+
+it('names every well of a failed multi-well run without repeating the connection its group already names', async () => {
+  const wells = ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa7', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa9'];
+  const owner = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const elsewhere = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const heading = 'ForeSite - HOST (Kerberos, https)';
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) =>
+      url === '/api/v1/assets/owners'
+        ? response([
+            { connectionId: owner, connectionName: heading, assetCount: 2 },
+            { connectionId: elsewhere, connectionName: 'Second source', assetCount: 1 },
+          ])
+        : response([]),
+    ),
+  );
+  render(
+    <OverviewPage
+      {...(props as never)}
+      assets={
+        [
+          { id: wells[0], name: 'RPOC-00007', ownerConnectionId: owner },
+          { id: wells[1], name: 'RPOC-00009', ownerConnectionId: owner },
+          // The same well imported through another connection must not pull the heading's name back into the row.
+          { id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', name: 'RPOC-00007', ownerConnectionId: elsewhere },
+        ] as never
+      }
+      userId="11111111-1111-4111-8111-111111111111"
+      configuredLogic={
+        [{ id: 'cfg', revisions: [{ id: 'rev', assetBindings: wells.map((assetId) => ({ assetId })) }] }] as never
+      }
+      executions={
+        [
+          run('e1', {
+            status: 'Failed',
+            assetId: null,
+            assetExternalId: null,
+            logicInstanceId: 'cfg',
+            configurationRevisionId: 'rev',
+          }),
+        ] as never
+      }
+    />,
+  );
+  const failed = await screen.findByRole('region', { name: /Failed runs/ });
+  expect(await within(failed).findByText(heading)).toBeTruthy();
+  expect(failed.textContent).toContain('RPOC-00007, RPOC-00009');
+  expect(failed.textContent?.split(heading)).toHaveLength(2);
+});

@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { OperationsPage } from '../../src/views/OperationsPage';
@@ -103,4 +103,59 @@ it('offers no connection/asset/configuration dropdowns when nothing is loaded to
   expect(screen.queryByLabelText('Connection')).toBeNull();
   expect(screen.queryByLabelText('Asset')).toBeNull();
   expect(screen.queryByLabelText('Configuration')).toBeNull();
+});
+
+// A configured run over several wells sits under its connection's heading. The heading names the connection once, so
+// the asset cell must not repeat it after every well, even when the same wells were also imported through another
+// connection.
+describe('a run over several wells of one connection', () => {
+  const rpoc7 = '11111111-1111-4111-8111-111111111111';
+  const rpoc9 = '22222222-2222-4222-8222-222222222222';
+  const rpoc7Elsewhere = '33333333-3333-4333-8333-333333333333';
+  const heading = 'ForeSite - HOST (Kerberos, https)';
+  const wells = [
+    { id: rpoc7, name: 'RPOC-00007', ownerConnectionId: connectionNorth },
+    { id: rpoc9, name: 'RPOC-00009', ownerConnectionId: connectionNorth },
+    { id: rpoc7Elsewhere, name: 'RPOC-00007', ownerConnectionId: connectionSouth },
+  ];
+  const speedWatch = [{ id: 'cfg-speed', name: 'Speed watch', revisions: [
+    { id: 'rev-speed', revisionNumber: 1, assetBindings: [{ assetId: rpoc7 }, { assetId: rpoc9 }] }] }];
+  const speedRun = { ...base, executionId: 'e-speed', logicInstanceId: 'cfg-speed', configurationRevisionId: 'rev-speed',
+    assetId: null, requestedAtUtc: '2026-10-28T03:00:00Z' };
+  const renderSpeed = () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === '/api/v1/assets/owners') return new Response(JSON.stringify([
+        { connectionId: connectionNorth, connectionName: heading, assetCount: 2 },
+        { connectionId: connectionSouth, connectionName: 'Second source', assetCount: 1 },
+      ]));
+      return new Response('{}', { status: 404 });
+    }));
+    return render(<OperationsPage executions={[speedRun] as never} configuredLogic={speedWatch as never}
+      assets={wells as never} userId="u1" canReadAssets />);
+  };
+
+  it('names each well once, under the heading that names the connection', async () => {
+    const { container } = renderSpeed();
+    const asset = await screen.findByRole('button', { name: /^RPOC-00007, RPOC-00009: inspect run/ });
+    expect(asset.textContent).toBe('RPOC-00007, RPOC-00009');
+    expect(container.querySelector('.run-group-heading')?.textContent).toContain(heading);
+    expect(shown(container).split(heading)).toHaveLength(2);
+  });
+
+  it('still finds the run by its connection name and offers the wells by name', async () => {
+    const user = userEvent.setup();
+    const { container } = renderSpeed();
+    await screen.findByRole('button', { name: /RPOC-00009/ });
+    await user.type(screen.getByRole('searchbox', { name: 'Search' }), 'Kerberos');
+    expect(shown(container)).toContain('RPOC-00009');
+    await user.clear(screen.getByRole('searchbox', { name: 'Search' }));
+    await user.type(screen.getByRole('searchbox', { name: 'Search' }), 'no such connection');
+    expect(shown(container)).not.toContain('RPOC-00009');
+    await user.clear(screen.getByRole('searchbox', { name: 'Search' }));
+    await openFilters(user);
+    const options = [...(screen.getByLabelText('Asset') as HTMLSelectElement).options].map(option => option.textContent);
+    // The connection is a filter of its own; a choice names it only to tell the RPOC-00007 namesakes apart.
+    expect(options).toContain('RPOC-00009');
+    expect(options).toContain(`RPOC-00007 (${heading})`);
+  });
 });
