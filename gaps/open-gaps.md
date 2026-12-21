@@ -1,6 +1,6 @@
 # Open gaps
 
-**Open now: 41** (High 6, Medium 24, Low 11). Last updated 2026-12-17, after the Perforce mirror reached upstream `1ecbf8a3` and the fresh test round.
+**Open now: 48** (High 7, Medium 28, Low 13). Last updated 2026-12-17, after the Perforce mirror reached upstream `1ecbf8a3` and the fresh test round.
 
 ## How this list works
 
@@ -88,6 +88,19 @@ Found on a new database (`wsa_test_1217`) against both Kerberos ForeSite connect
 | 40 | live | L | After a revision is validated, the configuration header still says "1 saved draft awaiting review". |
 | 41 | live | L | The activation dialog says "This supersedes the current active revision" when there is none. |
 
+## Found in the LM port test 2026-12-21 (7)
+
+Found by rebuilding the original ForeSite Edge script `tgt_fillage_phaseone` (SPM) from scratch through the authoring API and checking it against a line-for-line port of the original logic. Full write-up: `lm-port-test-2026-12-21.md`.
+
+| # | Ref | Sev | Gap |
+|---|---|---|---|
+| 42 | lm | H | Every setpoint input fails live on all three imported wells (RPOC-00007, RPOC-00009, AEPOC2) with `FORESITE_SETPOINTS_ERROR`, so no module that reads or bounds a setpoint (all five originals) can be previewed live. Probably the same unit-side cause as gap 14; not confirmed. The ForeSite error text is cut off and is not shown to the author, so the cause cannot be told from the screen. |
+| 43 | lm | M | The shipped samples hard-code the group name `SetPoints` (for example `SetPoints:VFDMinSPM`), and that group is the one that fails in gap 42. A starter kit should let the author pick the group, element and unit before first use. |
+| 44 | lm | M | `windowMinutesFrom` reads a setting in minutes, but the originals keep the averaging window in hours (`hoursAvgCalc`). A port needs an extra minutes setting or a calculation. A unit on the window setting would remove the conversion. |
+| 45 | lm | M | Alarms and the autonomous setpoint write (MINPFA) in the originals are intents only in the app, so a port covers recommendation mode only. Needs a decision on how a port states what it cannot do. |
+| 46 | lm | M | Four originals cannot be authored yet: Rotaflex phase 2 (lookup table, alarm input, device-type attribute input, STA setpoints, watch-and-revert loop), UNICO (UMIN/UMAX/TPMPFIL group, Gibbs analysis method), Rod buckling (enum setpoints, Lufkin speed-config group), VSD Hz (Hz setpoints, sheave-ratio math). Needs one entry per missing capability once each is confirmed. |
+| 47 | lm | L | AEPOC2's PumpFillage history is empty (`EXECUTION_INPUT_HISTORY_EMPTY`), so only the two MEIN wells can exercise the fillage inputs. Test data, not a defect. |
+| 48 | lm | L | The earlier port analyses (`lm-ports\*`) and the "12 fixed setpoint ids" note are out of date after #849. They need a refresh or a note saying they are history. |
 ## Completed
 
 | Ref | What was fixed | PR |
