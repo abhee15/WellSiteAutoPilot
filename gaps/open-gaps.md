@@ -1,6 +1,6 @@
 # Open gaps
 
-**Open now: 48** (High 7, Medium 28, Low 13). Last updated 2026-12-17, after the Perforce mirror reached upstream `1ecbf8a3` and the fresh test round.
+**Open now: 55** (High 7, Medium 34, Low 14). Last updated 2026-12-17, after the Perforce mirror reached upstream `1ecbf8a3` and the fresh test round.
 
 ## How this list works
 
@@ -88,7 +88,7 @@ Found on a new database (`wsa_test_1217`) against both Kerberos ForeSite connect
 | 40 | live | L | After a revision is validated, the configuration header still says "1 saved draft awaiting review". |
 | 41 | live | L | The activation dialog says "This supersedes the current active revision" when there is none. |
 
-## Found in the LM port test 2026-12-21 (7)
+## Found in the LM port test 2026-12-21 (14)
 
 Found by rebuilding the original ForeSite Edge script `tgt_fillage_phaseone` (SPM) from scratch through the authoring API and checking it against a line-for-line port of the original logic. Full write-up: `lm-port-test-2026-12-21.md`.
 
@@ -98,9 +98,17 @@ Found by rebuilding the original ForeSite Edge script `tgt_fillage_phaseone` (SP
 | 43 | lm | M | The shipped samples hard-code the group name `SetPoints` (for example `SetPoints:VFDMinSPM`), and that group is the one that fails in gap 42. A starter kit should let the author pick the group, element and unit before first use. |
 | 44 | lm | M | `windowMinutesFrom` reads a setting in minutes, but the originals keep the averaging window in hours (`hoursAvgCalc`). A port needs an extra minutes setting or a calculation. A unit on the window setting would remove the conversion. |
 | 45 | lm | M | Alarms and the autonomous setpoint write (MINPFA) in the originals are intents only in the app, so a port covers recommendation mode only. Needs a decision on how a port states what it cannot do. |
-| 46 | lm | M | Four originals cannot be authored yet: Rotaflex phase 2 (lookup table, alarm input, device-type attribute input, STA setpoints, watch-and-revert loop), UNICO (UMIN/UMAX/TPMPFIL group, Gibbs analysis method), Rod buckling (enum setpoints, Lufkin speed-config group), VSD Hz (Hz setpoints, sheave-ratio math). Needs one entry per missing capability once each is confirmed. |
+| 46 | lm | M | All five originals now have a rebuild that passes its scenarios (SPM and VSD Hz built from scratch, Rotaflex phase 2 built from scratch with substitutes, UNICO and Rod buckling checked through the shipped samples). None can run live yet (gap 42). Each rebuild leaves out what gaps 49 to 55 describe. |
 | 47 | lm | L | AEPOC2's PumpFillage history is empty (`EXECUTION_INPUT_HISTORY_EMPTY`), so only the two MEIN wells can exercise the fillage inputs. Test data, not a defect. |
 | 48 | lm | L | The earlier port analyses (`lm-ports\*`) and the "12 fixed setpoint ids" note are out of date after #849. They need a refresh or a note saying they are history. |
+| 49 | lm | M | No fallback element names. The originals read the first element that exists (`getfirst(["VFDMinFrq","SloSpeed"])`, `["IdealPF","PmpFillPer"]`); a rebuild must pick one name, so it fails on the other controller type. |
+| 50 | lm | M | No lookup table input. Rotaflex phase 2 reads the pumping unit speed table (maximum speed, corner speed for a speed); the rebuild enters the maximum and corner speeds as settings and approximates the lookup with a four-point interpolation, which is not the real table. |
+| 51 | lm | M | No input for active intelligent alarms. Rotaflex phase 2 stops and reverts on them; the rebuild uses a count entered as a setting, so it is only correct if someone keeps it up to date. |
+| 52 | lm | M | No device-type or controller attribute input. Rotaflex phase 2 branches on WellPilot versus other controllers and UNICO needs the Gibbs analysis method; both are entered as settings in a rebuild. |
+| 53 | lm | M | A run cannot read data the original persisted itself (yesterday's mean speed and fillage). The rebuild keeps them in run state, which works only after a first run of this module; the first run cannot confirm the mean and holds. |
+| 54 | lm | M | No in-run watch loop. Rotaflex phase 2 waits after a raise, checks every 5 minutes for manual changes and alarms, and reverts. The rebuild reverts on the next run (a day later), a different behaviour. |
+| 55 | lm | L | Reason text cannot name a state value (`{PrevMaxSpm}` is refused) and expressions nest only a few levels deep, so a lookup needs several chained calculations. Works, but awkward. |
+
 ## Completed
 
 | Ref | What was fixed | PR |

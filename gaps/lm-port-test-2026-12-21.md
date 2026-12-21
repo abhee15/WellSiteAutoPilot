@@ -36,10 +36,23 @@ Original behaviours a port has to decide on: a missing history average or missin
 
 ## Not done
 
-- Done: `rules-cases-check` on the SPM draft with 6 scenarios (no change, max-speed reduction, cycles hold, cycles reduce-max, short run-time hold, low-fillage min-speed reduction); all pass. `rules-submit` was not run.
-- The four other originals.
+- `rules-submit` was not run on any draft, and no live preview succeeded (gap 42).
+- A differential test against the original logic exists only for SPM. VSD Hz, Rotaflex phase 2 and the others have scenario checks only.
 - The test harness (generator, comparer) stays outside the repo because it re-implements customer script logic.
 
+## The other four originals (update)
+
+All five originals are ForeSite Edge scripts; none targets CygNet.
+
+| Original | Rebuild | Scenarios | Notes |
+|---|---|---|---|
+| SPM (`tgt_fillage_phaseone`) | from scratch | 6 of 6, 3,000-case differential | See above. |
+| VSD Hz (`vsd_tgt_fillage_phaseone`) | from scratch | 8 of 8 | Same precedence bug as SPM. Sheave math as calculations (`PuMaxSpeed`, `AvgFreq`). Element names `VFDMinFrq`/`VFDMaxFrq`/`IdealPF` picked from the original's fallback lists (gap 49). |
+| UNICO | shipped sample `unico-target-fillage` | 33 of 33 | Multi-setpoint action groups with invariants. Gibbs method is a text setting (gap 52). Not rebuilt from scratch. |
+| Rod buckling | shipped sample `rod-buckling-downstroke-speed` | 20 of 20 | Original not yet compared line by line against the sample. |
+| Rotaflex phase 2 | from scratch | 12 of 12 | Substitutes: unit speed table (gap 50), active alarm count (gap 51), controller type (gap 52) as settings; yesterday's mean speed in run state (gap 53); the in-run watch loop becomes a revert on the next run (gap 54). 7-member action group for the STA write. |
+
+Live preview of SPM, VSD Hz, UNICO and Rod buckling: every one stops at the setpoint inputs (gap 42). History and current reads work.
 ## Corrections to earlier notes
 
 Setpoints are no longer a fixed catalogue. Since #849 a setpoint is declared as `Group:Element` (or `Group#Ordinal:Element`) with a unit, and a missing group or element fails with `EXECUTION_INPUT_SETPOINT_MISSING`. A blank unit fails with `FORESITE_SETPOINT_UNIT_MISSING`. Values are always quality `Uncertain`, timestamped at retrieval.
