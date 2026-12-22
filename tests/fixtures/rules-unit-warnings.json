@@ -1,5 +1,5 @@
 {
-  "about": "Shared unit cases. The web expression check (expressionCheck.ts) and the server's RulesUnits must give each expression the same unit and the same mismatches. A position is the 0-based offset of the operator or function name where two units meet.",
+  "about": "Shared unit cases. The web expression check (expressionCheck.ts) and the server's RulesUnits must give each expression the same unit and the same mismatches. A position is the 0-based offset of the operator or function name where two units meet. Tables give each table the unit of its key column (null for text or none) and of each value column; lookup works out in its column's unit, and its key, like inTable's, meets the key column's unit at the function name.",
   "units": {
     "Fill": "%",
     "MaxFill": "%",
@@ -234,6 +234,72 @@
       "expression": "Fill + Speed * 2",
       "unit": "%",
       "mismatches": []
+    },
+    {
+      "expression": "lookup(UnitSpeeds, CornerSpeed, Speed)",
+      "unit": "rpm",
+      "mismatches": []
+    },
+    {
+      "expression": "lookup(UnitSpeeds, MaxSpeed, Fill)",
+      "unit": "spm",
+      "mismatches": [
+        {
+          "position": 0,
+          "left": "%",
+          "right": "spm"
+        }
+      ]
+    },
+    {
+      "expression": "lookup(UnitSpeeds, MaxSpeed, Speed) + Fill",
+      "unit": "spm",
+      "mismatches": [
+        {
+          "position": 36,
+          "left": "spm",
+          "right": "%"
+        }
+      ]
+    },
+    {
+      "expression": "lookup(UnitSpeeds, Factor, Speed) + Fill",
+      "unit": "%",
+      "mismatches": []
+    },
+    {
+      "expression": "inTable(UnitSpeeds, Rate)",
+      "unit": null,
+      "mismatches": [
+        {
+          "position": 0,
+          "left": "Hz",
+          "right": "spm"
+        }
+      ]
+    },
+    {
+      "expression": "lookup(Models, MaxSpm, Mode) - Speed",
+      "unit": "spm",
+      "mismatches": []
     }
-  ]
+  ],
+  "tables": {
+    "UnitSpeeds": {
+      "key": "spm",
+      "textKeys": false,
+      "columns": {
+        "MaxSpeed": "spm",
+        "CornerSpeed": "rpm",
+        "Factor": null
+      }
+    },
+    "Models": {
+      "key": null,
+      "textKeys": true,
+      "columns": {
+        "MaxSpm": "spm"
+      }
+    }
+  }
 }

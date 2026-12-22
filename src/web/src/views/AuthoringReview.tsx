@@ -1,4 +1,5 @@
 import { DataTable } from '../components/DataTable';
+import { TableRows, matchText } from './AuthoringTables';
 import { Section } from '../components/Section';
 import { t } from '../localization';
 import { aggregationLabels, sourceLabels, sourceOf, text } from './AuthoringInputCard';
@@ -159,6 +160,19 @@ export function RulesReview({
               ))}
             </tbody>
           </DataTable>
+        </Section>
+      )}
+      {(rules.tables ?? []).length > 0 && (
+        <Section title={t('flow.tablesTitle')} hint={t('review.tablesHint')}>
+          {(rules.tables ?? []).map((table) => (
+            <div key={table.id} className="review-rules">
+              <h5>
+                {table.id + ' · ' + matchText(table)}
+                {table.note && <small className="review-step-note">{table.note}</small>}
+              </h5>
+              <TableRows table={table} />
+            </div>
+          ))}
         </Section>
       )}
       {(rules.audits ?? []).length > 0 && (

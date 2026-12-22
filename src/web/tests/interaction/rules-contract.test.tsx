@@ -33,7 +33,13 @@ describe('the editor model follows the published rules contract', () => {
     const model = parseRules(JSON.stringify(complete.definition))!;
     const inputs = complete.inputs.map((input) => input.name);
     expect(parameterProblems(model, inputs).size).toBe(0);
-    expect(logicProblems(model, inputs)).toEqual({ calculations: false, rules: false, state: false, audits: false });
+    expect(logicProblems(model, inputs)).toEqual({
+      calculations: false,
+      rules: false,
+      state: false,
+      audits: false,
+      tables: false,
+    });
   });
 
   it('offers exactly the functions the server evaluates and reserves them and the keywords as names', () => {

@@ -10,12 +10,24 @@ import type { RuleAudit, RuleGroup, RuleItem, RuleRecommendation, RulesModel } f
 import type { Scenario } from './AuthoringTests';
 import type { DecisionExpectation } from './ScenarioChecks';
 
-/** A name an expression reads and where: a run state when it is the whole argument of previous or hasPrevious. */
+/**
+ * A name an expression reads and where: a run state when it is the whole argument of previous or hasPrevious, a table
+ * when it is the first argument of lookup or inTable.
+ */
 export interface ExpressionName {
   name: string;
   start: number;
   end: number;
   state: boolean;
+  table: boolean;
+}
+
+/** A column of a table that a lookup names, and where; a column is no name of the module, only of its table. */
+export interface ColumnName {
+  table: string;
+  column: string;
+  start: number;
+  end: number;
 }
 
 /** A {Name} placeholder in a reason, by the position of the name inside the braces. */
@@ -27,6 +39,7 @@ export interface TemplateName {
 
 const keywords = new Set(['true', 'false', 'and', 'or', 'not']);
 const stateFunctions = new Set(['previous', 'hasprevious']);
+const tableFunctions = new Set(['lookup', 'intable']);
 const isSymbol = (token: Token | undefined, symbol: string) => token?.type === 'symbol' && token.text === symbol;
 
 /**
@@ -52,18 +65,56 @@ function soleName(tokens: Token[], from: number): number | null {
   return names.length === 1 && !other ? names[0] : null;
 }
 
-/** Every name an expression reads, in order. Keywords and function names are not names; text in quotes is a value. */
+/** The token index where the argument after the next top-level comma starts, or null when the call ends first. */
+function nextArgument(tokens: Token[], from: number): number | null {
+  let depth = 0;
+  for (let index = from; index < tokens.length; index++) {
+    const token = tokens[index];
+    if (token.type === 'end') return null;
+    if (isSymbol(token, '(')) depth++;
+    else if (isSymbol(token, ')')) {
+      if (depth === 0) return null;
+      depth--;
+    } else if (isSymbol(token, ',') && depth === 0) return index + 1;
+  }
+  return null;
+}
+
+/** The token indexes of the run states, tables and lookup columns an expression names by its calls. */
+function calledNames(tokens: Token[]): { states: Set<number>; tables: Set<number>; columns: Map<number, number> } {
+  const states = new Set<number>();
+  const tables = new Set<number>();
+  const columns = new Map<number, number>();
+  tokens.forEach((token, index) => {
+    if (token.type !== 'name' || !isSymbol(tokens[index + 1], '(')) return;
+    const fn = token.text.toLowerCase();
+    if (!stateFunctions.has(fn) && !tableFunctions.has(fn)) return;
+    const argument = soleName(tokens, index + 2);
+    if (stateFunctions.has(fn)) {
+      if (argument !== null) states.add(argument);
+      return;
+    }
+    if (argument !== null) tables.add(argument);
+    if (fn !== 'lookup') return;
+    const second = nextArgument(tokens, index + 2);
+    const column = second === null ? null : soleName(tokens, second);
+    if (column !== null) columns.set(column, argument ?? -1);
+  });
+  return { states, tables, columns };
+}
+
+/**
+ * Every name an expression reads, in order. Keywords and function names are not names, text in quotes is a value, and
+ * the column a lookup names belongs to its table, not to the module.
+ */
 export function expressionNames(expression: string): ExpressionName[] {
   const tokens = tokenize(expression, true);
-  const states = new Set<number>();
-  tokens.forEach((token, index) => {
-    if (token.type !== 'name' || !stateFunctions.has(token.text.toLowerCase()) || !isSymbol(tokens[index + 1], '('))
-      return;
-    const argument = soleName(tokens, index + 2);
-    if (argument !== null) states.add(argument);
-  });
+  const { states, tables, columns } = calledNames(tokens);
   return tokens.flatMap((token, index) =>
-    token.type !== 'name' || keywords.has(token.text.toLowerCase()) || isSymbol(tokens[index + 1], '(')
+    token.type !== 'name' ||
+    keywords.has(token.text.toLowerCase()) ||
+    isSymbol(tokens[index + 1], '(') ||
+    columns.has(index)
       ? []
       : [
           {
@@ -71,6 +122,25 @@ export function expressionNames(expression: string): ExpressionName[] {
             start: token.position,
             end: token.position + token.text.length,
             state: states.has(index),
+            table: tables.has(index),
+          },
+        ],
+  );
+}
+
+/** Every column a lookup in the expression names, with the table it names beside it. */
+export function columnNames(expression: string): ColumnName[] {
+  const tokens = tokenize(expression, true);
+  const { columns } = calledNames(tokens);
+  return [...columns].flatMap(([column, table]) =>
+    table < 0
+      ? []
+      : [
+          {
+            table: tokens[table].text,
+            column: tokens[column].text,
+            start: tokens[column].position,
+            end: tokens[column].position + tokens[column].text.length,
           },
         ],
   );
@@ -103,10 +173,18 @@ function replaceRanges(text: string, ranges: { start: number; end: number }[], t
 }
 
 /** The items a module names and other parts read by that name. */
-export type NamedItemKind = 'input' | 'setting' | 'calculation' | 'state';
+export type NamedItemKind = 'input' | 'setting' | 'calculation' | 'state' | 'table';
 
-/** Inputs, settings and calculations share one namespace in expressions; run state is read through previous. */
-const isValue = (kind: NamedItemKind) => kind !== 'state';
+/**
+ * Where a name is looked for: inputs, settings and calculations share one namespace in expressions, run state is read
+ * through previous, and a table through lookup and inTable.
+ */
+type Namespace = 'value' | 'state' | 'table';
+
+const namespaceOf = (kind: NamedItemKind): Namespace =>
+  kind === 'state' ? 'state' : kind === 'table' ? 'table' : 'value';
+
+const namespaceOfName = (item: ExpressionName): Namespace => (item.state ? 'state' : item.table ? 'table' : 'value');
 
 /** A part of the module that reads a name. */
 export type UsePlace =
@@ -200,16 +278,16 @@ function visitRules(model: RulesModel, visit: Visit): RulesModel {
 }
 
 /** The ranges of a text that read this name in this namespace. */
-function rangesOf(text: string, role: TextRole, name: string, state: boolean): { start: number; end: number }[] {
+function rangesOf(text: string, role: TextRole, name: string, space: Namespace): { start: number; end: number }[] {
   switch (role) {
     case 'expression':
-      return expressionNames(text).filter((item) => item.name === name && item.state === state);
+      return expressionNames(text).filter((item) => item.name === name && namespaceOfName(item) === space);
     case 'template':
-      return state ? [] : templateNames(text).filter((item) => item.name === name);
+      return space === 'value' ? templateNames(text).filter((item) => item.name === name) : [];
     case 'valueName':
-      return !state && text === name ? [{ start: 0, end: text.length }] : [];
+      return space === 'value' && text === name ? [{ start: 0, end: text.length }] : [];
     case 'stateName':
-      return state && text === name ? [{ start: 0, end: text.length }] : [];
+      return space === 'state' && text === name ? [{ start: 0, end: text.length }] : [];
   }
 }
 
@@ -235,7 +313,7 @@ export function usesOf(content: NamedContent, kind: NamedItemKind, name: string)
     if (!found.some((item) => samePlace(item, place))) found.push(place);
   };
   visitRules(content.rules, (text, role, place) => {
-    if (rangesOf(text, role, name, !isValue(kind)).length > 0) add(place);
+    if (rangesOf(text, role, name, namespaceOf(kind)).length > 0) add(place);
     return text;
   });
   if (kind === 'setting' && content.manifest)
@@ -259,6 +337,8 @@ export interface LogicRead {
   /** The name is a run state: read through previous or hasPrevious, or written by a rule's state update. */
   state: boolean;
   writes: boolean;
+  /** The name is a table, read through lookup or inTable. */
+  table?: boolean;
 }
 
 /**
@@ -275,7 +355,8 @@ export function logicReads(model: RulesModel): LogicRead[] {
           samePlace(item.place, read.place) &&
           item.name === read.name &&
           item.state === read.state &&
-          item.writes === read.writes,
+          item.writes === read.writes &&
+          !!item.table === !!read.table,
       )
     )
       found.push(read);
@@ -283,7 +364,8 @@ export function logicReads(model: RulesModel): LogicRead[] {
   visitRules(model, (text, role, place) => {
     switch (role) {
       case 'expression':
-        for (const item of expressionNames(text)) add({ place, name: item.name, state: item.state, writes: false });
+        for (const item of expressionNames(text))
+          add({ place, name: item.name, state: item.state, writes: false, ...(item.table ? { table: true } : {}) });
         break;
       case 'template':
         for (const item of templateNames(text)) add({ place, name: item.name, state: false, writes: false });
@@ -302,7 +384,58 @@ export function logicReads(model: RulesModel): LogicRead[] {
 
 /** The logic with every read of `from` in this namespace pointed at `to`. The item itself keeps its name. */
 export function renameReads(model: RulesModel, kind: NamedItemKind, from: string, to: string): RulesModel {
-  return visitRules(model, (text, role) => replaceRanges(text, rangesOf(text, role, from, !isValue(kind)), to));
+  return visitRules(model, (text, role) => replaceRanges(text, rangesOf(text, role, from, namespaceOf(kind)), to));
+}
+
+/**
+ * Renames the table at `index` and every lookup and inTable that reads it. When another table or value shares the old
+ * name, which the module can't save, only the table itself is renamed.
+ */
+export function renameTable(model: RulesModel, inputNames: string[], index: number, to: string): RulesModel {
+  const tables = model.tables ?? [];
+  const from = tables[index]?.id;
+  if (from === undefined || from === to) return model;
+  const shared = tables.filter((item) => item.id === from).length > 1 || declared(model, inputNames, 'setting', from) > 0;
+  const read = shared ? model : renameReads(model, 'table', from, to);
+  return { ...read, tables: renameAt(read.tables ?? [], index, (item) => ({ ...item, id: to })) };
+}
+
+/** Renames a value column of a table and every lookup that names it. */
+export function renameTableColumn(model: RulesModel, tableIndex: number, columnIndex: number, to: string): RulesModel {
+  const table = model.tables?.[tableIndex];
+  const from = table?.columns[columnIndex]?.id;
+  if (!table || from === undefined || from === to) return model;
+  const read = visitRules(model, (text, role) =>
+    role === 'expression'
+      ? replaceRanges(
+          text,
+          columnNames(text).filter((item) => item.table === table.id && item.column === from),
+          to,
+        )
+      : text,
+  );
+  return {
+    ...read,
+    tables: renameAt(read.tables ?? [], tableIndex, (item) => ({
+      ...item,
+      columns: renameAt(item.columns, columnIndex, (column) => ({ ...column, id: to })),
+    })),
+  };
+}
+
+/** The lookups that read a value column of a table, so it can't be removed while any do. */
+export function columnUses(model: RulesModel, table: string, column: string): UsePlace[] {
+  const found: UsePlace[] = [];
+  visitRules(model, (text, role, place) => {
+    if (
+      role === 'expression' &&
+      columnNames(text).some((item) => item.table === table && item.column === column) &&
+      !found.some((item) => samePlace(item, place))
+    )
+      found.push(place);
+    return text;
+  });
+  return found;
 }
 
 /** The items an author renames in place, each at its position in its own list. */
@@ -433,6 +566,8 @@ export function renameInScenarios(
             ? { expectedConditions: renameKey(scenario.expectedConditions, from, to) }
             : {}),
         };
+      case 'table':
+        return scenario;
       case 'state':
       case 'rule': {
         const [old, now] = kind === 'rule' ? [oncePerKey(from), oncePerKey(to)] : [from, to];
@@ -494,6 +629,7 @@ export function forgetInScenarios(
         return left ? { ...rest, previousState: left } : rest;
       }
       case 'calculation':
+      case 'table':
         return scenario;
     }
   });

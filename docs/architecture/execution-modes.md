@@ -113,7 +113,7 @@ Ambiguous actions keep counting against the configuration's rate limit.
 
 ## Run state, audits and alarm intents
 
-Declarative rules (`calculations` and `rules`) can carry three more capabilities. None of them writes to a controller.
+Declarative rules (`calculations` and `rules`) can carry more capabilities. None of them writes to a controller.
 
 - **Audits.** `audits: [{id, elements, expected, onFail: {outcomeCode, reasonCode?, reason?, alarm?}}]` run before any
   calculation: every listed input must equal `expected` (an enum string or a number). A missing element is the distinct
@@ -126,6 +126,11 @@ Declarative rules (`calculations` and `rules`) can carry three more capabilities
   in-flight runs never contribute, and nothing is committed until the run completes. A missing value fails the run closed
   unless the expression is guarded by `hasPrevious`. State is single-asset, needs no schema change, and is advanced by every
   completed run in every mode, including manual and Shadow runs.
+- **Lookup tables.** `tables: [{id, keyColumn: {id, unit?, kind?}, columns: [{id, unit?}], match?, rows: [{key | keyText, values}]}]`
+  holds engineering data the logic reads, such as a pumping unit's speed table (ADR-014). `lookup(Table, Column, key)` reads
+  a value by the table's match (`exact`, `below` or `interpolate`) and `inTable(Table, key)` tests that a row is there. A key
+  with no row fails the run closed with `RULES_TABLE_NO_ROW`. Tables are part of the reviewed revision; an assignment cannot
+  change them, and a definition with tables needs module SDK 1.5.
 - **Once per day.** A rule with `oncePer: "day"` decides at most once per UTC day for that asset (assets and revisions carry no
   time zone). A later run the same day skips the rule, with a `guard` step in the trace, and evaluates the rules after it.
 - **Alarms.** The input capability `engineering.alarm` reads the count of active ForeSite alarms (`ActiveAlarmCount`, or

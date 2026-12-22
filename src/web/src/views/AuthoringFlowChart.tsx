@@ -8,6 +8,7 @@ import type { FlowDirection, FlowMetrics } from './flowLayout';
 const kindTags: Record<FlowNodeKind, MessageKey> = {
   input: 'flow.flowTagInput',
   setting: 'flow.tagSetting',
+  table: 'flow.tagTable',
   state: 'flow.tagState',
   check: 'flow.tagAudit',
   calculation: 'flow.tagDerived',

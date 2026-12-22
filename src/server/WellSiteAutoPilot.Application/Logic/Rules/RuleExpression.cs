@@ -84,7 +84,7 @@ public static class RuleExpressionParser
         return Math.Clamp(end, position, text.Length);
     }
 
-    /// <summary>The names an expression reads, in the order they first appear.</summary>
+    /// <summary>The names an expression reads, in the order they first appear: values, state items and tables, never a table's column.</summary>
     public static IReadOnlyList<string> References(RuleNode node)
     {
         var names = new List<string>();
@@ -107,7 +107,9 @@ public static class RuleExpressionParser
                 Collect(binary.Right, names);
                 break;
             case RuleCall call:
-                foreach (var argument in call.Arguments) Collect(argument, names);
+                // The second value of lookup names a column of the table, which is no value of the module.
+                for (var index = 0; index < call.Arguments.Count; index++)
+                    if (!(call.Name == "lookup" && index == 1 && call.Arguments[index] is RuleReference)) Collect(call.Arguments[index], names);
                 break;
         }
     }

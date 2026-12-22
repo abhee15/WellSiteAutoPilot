@@ -4,7 +4,7 @@
 import type { RulesModel } from './rulesModel';
 import { logicReads } from './rulesReferences';
 
-export type FlowNodeKind = 'input' | 'setting' | 'state' | 'check' | 'calculation' | 'rule' | 'decision';
+export type FlowNodeKind = 'input' | 'setting' | 'table' | 'state' | 'check' | 'calculation' | 'rule' | 'decision';
 
 /** The columns, left to right, in the order a run meets them. Calculations take one column for each level of reads. */
 export type FlowColumnKind = 'sources' | 'checks' | 'calculations' | 'rules' | 'decisions';
@@ -65,7 +65,7 @@ function calculationLevels(model: RulesModel, reads: ReturnType<typeof logicRead
   return levels;
 }
 
-/** The graph of a draft: its inputs, settings, run state, checks, calculations, rules and decisions, and their reads. */
+/** The graph of a draft: its inputs, settings, tables, run state, checks, calculations, rules and decisions, and their reads. */
 export function flowGraph(model: RulesModel, inputNames: readonly string[]): FlowGraph {
   const reads = logicReads(model);
   const levels = calculationLevels(model, reads);
@@ -102,6 +102,9 @@ export function flowGraph(model: RulesModel, inputNames: readonly string[]): Flo
   model.parameters.forEach((item, index) =>
     place({ key: flowNodeKey('setting', item.id), kind: 'setting', name: item.id, index, column: 0, lane: 0 }),
   );
+  (model.tables ?? []).forEach((item, index) =>
+    place({ key: flowNodeKey('table', item.id), kind: 'table', name: item.id, index, column: 0, lane: 0 }),
+  );
   (model.state ?? []).forEach((item, index) =>
     place({ key: flowNodeKey('state', item.name), kind: 'state', name: item.name, index, column: 0, lane: 0 }),
   );
@@ -136,6 +139,7 @@ export function flowGraph(model: RulesModel, inputNames: readonly string[]): Flo
   for (const item of model.parameters) values.set(item.id, flowNodeKey('setting', item.id));
   for (const item of model.calculations) values.set(item.id, flowNodeKey('calculation', item.id));
   const states = new Set((model.state ?? []).map((item) => item.name));
+  const tables = new Set((model.tables ?? []).map((item) => item.id));
   const keys = new Set(nodes.map((node) => node.key));
 
   const edges: FlowEdge[] = [];
@@ -159,6 +163,10 @@ export function flowGraph(model: RulesModel, inputNames: readonly string[]): Flo
       const state = flowNodeKey('state', read.name);
       if (read.writes) link({ from: target, to: state, kind: 'writes' });
       else link({ from: state, to: target, kind: 'reads' });
+      continue;
+    }
+    if (read.table) {
+      if (tables.has(read.name)) link({ from: flowNodeKey('table', read.name), to: target, kind: 'reads' });
       continue;
     }
     const source = values.get(read.name);

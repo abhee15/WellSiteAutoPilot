@@ -23,11 +23,11 @@ internal static class RulesExpressionNameFixtureChecks
             var text = item.GetProperty("expression").GetString() ?? string.Empty;
             var expected = item.GetProperty("names").EnumerateArray()
                 .Select(name => Describe(name.GetProperty("name").GetString() ?? string.Empty, name.GetProperty("start").GetInt32(),
-                    name.GetProperty("state").GetBoolean()))
+                    name.GetProperty("state").GetBoolean(), name.TryGetProperty("table", out var table) && table.GetBoolean()))
                 .ToArray();
-            var found = new List<(string Name, int Start, bool State)>();
-            Collect(RuleExpressionParser.Parse(text), false, found);
-            var actual = found.OrderBy(name => name.Start).Select(name => Describe(name.Name, name.Start, name.State)).ToArray();
+            var found = new List<(string Name, int Start, bool State, bool Table)>();
+            Collect(RuleExpressionParser.Parse(text), false, false, found);
+            var actual = found.OrderBy(name => name.Start).Select(name => Describe(name.Name, name.Start, name.State, name.Table)).ToArray();
             Expect(expected.SequenceEqual(actual, StringComparer.Ordinal),
                 $"'{text}' reads [{string.Join(", ", actual)}], but the fixture says [{string.Join(", ", expected)}].");
         }
@@ -44,27 +44,33 @@ internal static class RulesExpressionNameFixtureChecks
         Console.WriteLine($"Rules expression name fixture checks passed: {expressions.Length} expressions and {templates.Length} reasons.");
     }
 
-    private static string Describe(string name, int start, bool state) => $"{name}@{start}{(state ? " (state)" : string.Empty)}";
+    private static string Describe(string name, int start, bool state, bool table) =>
+        $"{name}@{start}{(state ? " (state)" : string.Empty)}{(table ? " (table)" : string.Empty)}";
 
-    // A name is a run state when it is the whole first argument of previous or hasPrevious; brackets add no node, so
-    // previous((Count)) still reads the state Count.
-    private static void Collect(RuleNode node, bool state, List<(string Name, int Start, bool State)> found)
+    // A name is a run state when it is the whole first argument of previous or hasPrevious, and a table when it is the first
+    // argument of lookup or inTable; brackets add no node, so previous((Count)) still reads the state Count. The second
+    // argument of lookup names a column of the table, which is no name of the module.
+    private static void Collect(RuleNode node, bool state, bool table, List<(string Name, int Start, bool State, bool Table)> found)
     {
         switch (node)
         {
             case RuleReference reference:
-                found.Add((reference.Name, reference.Position, state));
+                found.Add((reference.Name, reference.Position, state, table));
                 break;
             case RuleUnary unary:
-                Collect(unary.Operand, false, found);
+                Collect(unary.Operand, false, false, found);
                 break;
             case RuleBinary binary:
-                Collect(binary.Left, false, found);
-                Collect(binary.Right, false, found);
+                Collect(binary.Left, false, false, found);
+                Collect(binary.Right, false, false, found);
                 break;
             case RuleCall call:
                 for (var i = 0; i < call.Arguments.Count; i++)
-                    Collect(call.Arguments[i], i == 0 && (call.Name is "previous" or "hasprevious"), found);
+                {
+                    if (call.Name == "lookup" && i == 1 && call.Arguments[i] is RuleReference) continue;
+                    Collect(call.Arguments[i], i == 0 && (call.Name is "previous" or "hasprevious"),
+                        i == 0 && (call.Name is "lookup" or "intable"), found);
+                }
                 break;
         }
     }
