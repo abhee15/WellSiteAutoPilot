@@ -1,0 +1,64 @@
+{
+  "parameters": [],
+  "audits": [
+    {
+      "id": "Jump",
+      "check": "not hasPrevious(LastPeak) or Fillage <= previous(LastPeak) + 50",
+      "onFail": {
+        "outcomeCode": "AUDIT_JUMP",
+        "reason": "{Audit}: {Fillage} jumped from {previous(LastPeak)}."
+      }
+    }
+  ],
+  "state": [
+    {
+      "name": "LastPeak",
+      "kind": "number"
+    },
+    {
+      "name": "LastMode",
+      "kind": "text"
+    },
+    {
+      "name": "WasHigh",
+      "kind": "bool"
+    }
+  ],
+  "calculations": [
+    {
+      "id": "Speed",
+      "expression": "if(Fillage < 10, 4, if(Fillage < 20, 5, if(Fillage < 30, 6, if(Fillage < 40, 7, if(Fillage < 50, 8, if(Fillage < 60, 9, if(Fillage < 70, 10, if(Fillage < 80, 11, 12))))))))",
+      "unit": "SPM"
+    },
+    {
+      "id": "Offset",
+      "expression": "round(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs(abs((Fillage - 50))))))))))))))))))))))))))))))), 1)",
+      "unit": "%"
+    }
+  ],
+  "rules": [
+    {
+      "id": "Climb",
+      "when": "hasPrevious(LastPeak) and Fillage > previous(LastPeak)",
+      "reason": "Fill {Fillage} passed the last peak of {previous(LastPeak)} (was {previous(LastMode)}, high {previous(WasHigh)}); speed {Speed}.",
+      "outcomeCode": "CLIMB",
+      "title": null,
+      "set": {
+        "LastPeak": "Fillage",
+        "LastMode": "\"Climb\"",
+        "WasHigh": "true"
+      }
+    },
+    {
+      "id": "Steady",
+      "when": "true",
+      "reason": "Steady below {Previous(LastPeak)} {{peak}}, offset {Offset}.",
+      "outcomeCode": "STEADY",
+      "title": null,
+      "set": {
+        "LastMode": "\"Steady\"",
+        "WasHigh": "false"
+      }
+    }
+  ]
+}

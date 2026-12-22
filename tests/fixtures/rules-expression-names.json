@@ -1,5 +1,5 @@
 {
-  "about": "Expressions and reasons with the names each reads. The server (RuleExpressionParser and RuleTemplate) and the web app (rulesReferences expressionNames and templateNames) both run these cases in CI, so a rename in the editor follows the same names the server reads. A name is a run state when it is the whole argument of previous or hasPrevious. Add a case here when the expression grammar changes.",
+  "about": "Expressions and reasons with the names each reads. The server (RuleExpressionParser and RuleTemplate) and the web app (rulesReferences expressionNames and templateNames) both run these cases in CI, so a rename in the editor follows the same names the server reads. A name is a run state when it is the whole argument of previous or hasPrevious, and in a reason when it is written {previous(Name)}. Add a case here when the expression grammar changes.",
   "expressions": [
     {
       "expression": "Fill > 80",
@@ -251,14 +251,23 @@
     {
       "template": "Fill is {Fill} of {Limit_2}.",
       "names": [
-        "Fill",
-        "Limit_2"
+        {
+          "name": "Fill",
+          "state": false
+        },
+        {
+          "name": "Limit_2",
+          "state": false
+        }
       ]
     },
     {
       "template": "Write {{Fill}} for a brace and {Fill} for a value.",
       "names": [
-        "Fill"
+        {
+          "name": "Fill",
+          "state": false
+        }
       ]
     },
     {
@@ -268,8 +277,40 @@
     {
       "template": "{Rate}{Rate}",
       "names": [
-        "Rate",
-        "Rate"
+        {
+          "name": "Rate",
+          "state": false
+        },
+        {
+          "name": "Rate",
+          "state": false
+        }
+      ]
+    },
+    {
+      "template": "Below {previous(Peak)} at {Fill}.",
+      "names": [
+        {
+          "name": "Peak",
+          "state": true
+        },
+        {
+          "name": "Fill",
+          "state": false
+        }
+      ]
+    },
+    {
+      "template": "{Peak} now, {PREVIOUS(Peak)} before, {{previous(Fill)}} is text.",
+      "names": [
+        {
+          "name": "Peak",
+          "state": false
+        },
+        {
+          "name": "Peak",
+          "state": true
+        }
       ]
     }
   ]

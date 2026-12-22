@@ -48,6 +48,28 @@ value in the run, fails the check with `AUDIT_ELEMENT_MISSING`. Its reason may
 use `{Audit}`, `{Check}` and the required inputs and settings. A definition with
 a formula check needs module SDK 1.3.
 
+## Remembered values in reasons
+
+A reason writes a value with `{Name}`: an input, a setting or a calculation,
+and in an audit's reason the names listed for it. It writes the value a state
+item had after the last completed run with `{previous(Name)}`, as
+`previous(Name)` reads it in a formula; `previous` is written in any case, and
+nothing else may stand inside the brackets. This works in a rule's reason, an
+invariant's reason and an audit's reason. A state item written as `{Name}` is
+refused with a hint to write `{previous(Name)}`, and a name that is no state
+item is refused (`RULES_REASON_UNKNOWN_NAME`). A run with no previous value
+for the item fails with `RULES_STATE_NO_PREVIOUS` when the reason is written,
+so a rule that names one tests `hasPrevious(Name)` in its condition. A
+definition whose reasons write a remembered value needs module SDK 1.5.
+
+## How deep formulas nest
+
+`maximumExpressionDepth` (32) counts how deep brackets and function calls
+nest: `round(max(min(a, b), c), 1)` is three deep. Operators and their
+precedence add no depth, so a sum or a comparison is as deep as the brackets
+and calls inside it. Length (512 characters) and size (128 values, operators
+and calls) are limited separately.
+
 ## Notes on steps
 
 A parameter, audit, calculation, rule, state item or decision may have a

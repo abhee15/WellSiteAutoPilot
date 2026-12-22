@@ -29,6 +29,7 @@ from wsa_rules import (  # noqa: E402
     RulesRuntime,
     RuleTemplate,
     RuleValue,
+    RuleValues,
     dumps,
     loads,
 )
@@ -83,6 +84,21 @@ class Arithmetic(unittest.TestCase):
     def test_reasons_round_to_two_decimals(self):
         values = {"a": RuleValue.of_number(Num("2.345")), "b": RuleValue.of_number(Num("-0.001"))}
         self.assertEqual(RuleTemplate.render("{a} and {b}, {{braces}}", values, 500), "2.35 and 0, {braces}")
+
+    def test_reasons_write_remembered_values(self):
+        values = {"Fill": RuleValue.of_number(Num("40")), RuleValues.previous_key("Peak"): RuleValue.of_number(Num("61.256")),
+                  RuleValues.previous_key("Mode"): RuleValue.of_text("Climb")}
+        self.assertEqual(RuleTemplate.render("{Fill} below {previous(Peak)}, was {PREVIOUS(Mode)}", values, 500),
+                         "40 below 61.26, was Climb")
+        self.assertEqual([(item.name, item.previous) for item in RuleTemplate.placeholders("{Fill}{previous(Peak)}")],
+                         [("Fill", False), ("Peak", True)])
+        with self.assertRaises(RuleExpressionException) as raised:
+            RuleTemplate.render("Peak {previous(Fill)}", values, 500)
+        self.assertEqual(raised.exception.code, RuleValues.NO_PREVIOUS_CODE)
+        for text in ("{previous( Peak)}", "{previous(Peak}", "{prev(Peak)}", "{previous()}", "{(Peak)}", "{previous(1)}"):
+            with self.assertRaises(RuleExpressionException) as raised:
+                RuleTemplate.placeholders(text)
+            self.assertEqual(raised.exception.code, RuleTemplate.INVALID_CODE, text)
 
 
 def shape() -> RulesModuleShape:

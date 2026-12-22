@@ -129,7 +129,7 @@ public static class RulesEngine
             if (string.IsNullOrWhiteSpace(rule.Reason) || rule.Reason.Length > MaximumReasonLength)
                 issues.Add(new("RULES_REASON_REQUIRED", path + ".reason", "Every rule needs a reason of up to 500 characters."));
             else
-                ValidateTemplate(rule.Reason, kinds, path + ".reason", issues);
+                ValidateTemplate(rule.Reason, kinds, scope, path + ".reason", issues);
             if (rule.ReasonCode is not null && !IsOutcomeCode(rule.ReasonCode))
                 issues.Add(new("RULES_REASON_CODE_INVALID", path + ".reasonCode", "The reason code is upper case letters, digits and underscores."));
             if (!IsOutcomeCode(rule.OutcomeCode))
@@ -351,7 +351,7 @@ public static class RulesEngine
                 if (reason.Length is 0 or > MaximumReasonLength)
                     issues.Add(new("RULES_REASON_REQUIRED", failPath + ".reason", "An audit reason is up to 500 characters."));
                 else
-                    ValidateTemplate(reason, audit.IsFormula ? formulaTemplateNames : listedTemplateNames, failPath + ".reason", issues);
+                    ValidateTemplate(reason, audit.IsFormula ? formulaTemplateNames : listedTemplateNames, scope, failPath + ".reason", issues);
             }
 
             if (failure.Alarm is { } alarm) ValidateAlarm(alarm, failPath + ".alarm", issues);
@@ -509,19 +509,32 @@ public static class RulesEngine
         }
     }
 
-    private static void ValidateTemplate(string reason, Dictionary<string, RuleValueKind> kinds, string path, List<RulesIssue> issues) =>
-        ValidateTemplate(reason, kinds.ContainsKey, path, issues);
+    private static void ValidateTemplate(string reason, Dictionary<string, RuleValueKind> kinds, RuleScope scope, string path,
+        List<RulesIssue> issues) =>
+        ValidateTemplate(reason, kinds.ContainsKey, scope, path, issues);
 
-    private static void ValidateTemplate(string reason, ISet<string> names, string path, List<RulesIssue> issues) =>
-        ValidateTemplate(reason, names.Contains, path, issues);
+    private static void ValidateTemplate(string reason, ISet<string> names, RuleScope scope, string path, List<RulesIssue> issues) =>
+        ValidateTemplate(reason, names.Contains, scope, path, issues);
 
-    private static void ValidateTemplate(string reason, Func<string, bool> isKnown, string path, List<RulesIssue> issues)
+    // {Name} writes a value the reason's step can read, and {previous(Name)} the value a state item had after the last
+    // completed run. A state item written as {Name} is pointed at previous, since that is what the author means.
+    private static void ValidateTemplate(string reason, Func<string, bool> isKnown, RuleScope scope, string path, List<RulesIssue> issues)
     {
         try
         {
-            foreach (var name in RuleTemplate.Names(reason))
-                if (!isKnown(name))
-                    issues.Add(new("RULES_REASON_UNKNOWN_NAME", path, $"'{{{name}}}' is not an input, setting or calculation of this module."));
+            foreach (var placeholder in RuleTemplate.Placeholders(reason))
+            {
+                var name = placeholder.Name;
+                if (placeholder.Previous)
+                {
+                    if (!scope.State.ContainsKey(name))
+                        issues.Add(new("RULES_REASON_UNKNOWN_NAME", path, $"'{{previous({name})}}' names '{name}', which is not a state item of this module."));
+                }
+                else if (!isKnown(name))
+                    issues.Add(new("RULES_REASON_UNKNOWN_NAME", path, scope.State.ContainsKey(name)
+                        ? $"'{name}' is a state item, so a reason writes the value the last run left as {{previous({name})}}."
+                        : $"'{{{name}}}' is not an input, setting or calculation of this module."));
+            }
         }
         catch (RuleExpressionException ex)
         {
@@ -585,7 +598,7 @@ public static class RulesEngine
             if (string.IsNullOrWhiteSpace(invariant.Reason) || invariant.Reason.Length > MaximumReasonLength)
                 issues.Add(new("RULES_REASON_REQUIRED", invariantPath + ".reason", "Every invariant needs a reason of up to 500 characters."));
             else
-                ValidateTemplate(invariant.Reason, proposed, invariantPath + ".reason", issues);
+                ValidateTemplate(invariant.Reason, proposed, invariantScope, invariantPath + ".reason", issues);
             if (invariant.ReasonCode is not null && !IsOutcomeCode(invariant.ReasonCode))
                 issues.Add(new("RULES_REASON_CODE_INVALID", invariantPath + ".reasonCode", "The reason code is upper case letters, digits and underscores."));
             if (!IsOutcomeCode(invariant.OutcomeCode))

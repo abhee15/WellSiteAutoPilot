@@ -1,6 +1,6 @@
 """WellSite AutoPilot rules runtime for Python modules written from rules.
 
-A port of the module SDK's rules runtime (``WellSiteAutoPilot.ModuleSdk.Rules``, SDK 1.4.0) and of its rules host, so a
+A port of the module SDK's rules runtime (``WellSiteAutoPilot.ModuleSdk.Rules``, SDK 1.5.0) and of its rules host, so a
 module written from rules in Python runs its rules the way the app runs them: settings held to their limits, constraints,
 the previous state, audits, calculations, then the rules in order per decision with their limits, groups, alarms and
 state, and the module result built from the run. The app holds this file to its own runtime on shared fixtures in CI.
@@ -22,11 +22,12 @@ import re
 from typing import Any, Callable, Iterable, Mapping, Sequence
 import uuid
 
-SDK_VERSION = "1.4.0"
+SDK_VERSION = "1.5.0"
 
 __all__ = [
     "SDK_VERSION", "Num", "RuleValueKind", "RuleValue", "RuleExpressionException", "RuleValues", "RuleMath",
-    "RuleTemplate", "RuleFormula", "RulesProgramSetting", "RulesProgramCalculation", "RulesProgramAlarm",
+    "RuleTemplatePlaceholder", "RuleTemplate", "RuleFormula", "RulesProgramSetting", "RulesProgramCalculation",
+    "RulesProgramAlarm",
     "RulesProgramState", "RulesProgramAuditFailure", "RulesProgramAudit", "RulesProgramRecommendation",
     "RulesProgramInvariant", "RulesProgramGroup", "RulesProgramStateUpdate", "RulesProgramRule", "RulesProgramDecision",
     "RulesProgram", "RulesTraceStep", "RulesProposal", "RulesAuditResult", "RulesAlarmIntent", "RulesGroupMember",
@@ -487,28 +488,51 @@ class RuleMath:
         return RuleMath._integral(Num(value) * factor, rounding) / factor
 
 
+@dataclass(frozen=True)
+class RuleTemplatePlaceholder:
+    """One placeholder of a reason: {Name} writes an input, setting or calculation of the run, and {previous(Name)} the
+    value a state item had after the last completed run, as previous(Name) reads it in a formula."""
+
+    name: str
+    previous: bool = False
+
+    @property
+    def key(self) -> str:
+        return RuleValues.previous_key(self.name) if self.previous else self.name
+
+
 class RuleTemplate:
-    """The text of a rule reason with {Name} placeholders; "{{" and "}}" write a brace. Numbers are rounded to two
+    """The text of a rule reason with placeholders: {Name} for an input, setting or calculation, and {previous(Name)} for
+    the value a state item had after the last completed run. "{{" and "}}" write a brace. Numbers are rounded to two
     decimals and written without trailing zeros."""
 
+    INVALID_CODE = "RULES_REASON_TEMPLATE_INVALID"
+    _PREVIOUS_FUNCTION = "previous"
+
     @staticmethod
-    def names(template: str) -> list[str]:
-        names: list[str] = []
-        RuleTemplate._walk(template, lambda _: None, names.append)
-        return names
+    def placeholders(template: str) -> list[RuleTemplatePlaceholder]:
+        found: list[RuleTemplatePlaceholder] = []
+        RuleTemplate._walk(template, lambda _: None, found.append)
+        return found
 
     @staticmethod
     def render(template: str, values: Mapping[str, RuleValue], maximum_length: int) -> str:
         parts: list[str] = []
 
-        def name(placeholder: str) -> None:
-            value = values.get(placeholder)
-            if value is None:
+        def write(placeholder: RuleTemplatePlaceholder) -> None:
+            value = values.get(placeholder.key)
+            if value is not None:
+                parts.append(RuleTemplate._format(value))
+            elif placeholder.previous:
                 raise RuleExpressionException(
-                    "RULES_VALUE_MISSING", f"'{placeholder}' has no value in this run, so the reason cannot be written.")
-            parts.append(RuleTemplate._format(value))
+                    RuleValues.NO_PREVIOUS_CODE,
+                    f"'{placeholder.name}' has no value from a previous run, so the reason cannot be written. "
+                    f"Name previous({placeholder.name}) in a reason only where hasPrevious({placeholder.name}) is true.")
+            else:
+                raise RuleExpressionException(
+                    "RULES_VALUE_MISSING", f"'{placeholder.name}' has no value in this run, so the reason cannot be written.")
 
-        RuleTemplate._walk(template, parts.append, name)
+        RuleTemplate._walk(template, parts.append, write)
         return _utf16_cut("".join(parts), maximum_length)
 
     @staticmethod
@@ -524,9 +548,14 @@ class RuleTemplate:
         return value.text
 
     @staticmethod
-    def _walk(template: str, literal: Callable[[str], Any], name: Callable[[str], Any]) -> None:
-        invalid = RuleExpressionException("RULES_REASON_TEMPLATE_INVALID",
-                                          "A reason uses {Name} for a value; write {{ or }} for a brace.")
+    def _invalid() -> RuleExpressionException:
+        return RuleExpressionException(
+            RuleTemplate.INVALID_CODE,
+            "A reason uses {Name} for a value and {previous(Name)} for a remembered one; write {{ or }} for a brace.")
+
+    @staticmethod
+    def _walk(template: str, literal: Callable[[str], Any],
+              placeholder: Callable[[RuleTemplatePlaceholder], Any]) -> None:
         index = 0
         while index < len(template):
             character = template[index]
@@ -539,17 +568,31 @@ class RuleTemplate:
                 index += 1
             elif character == "{":
                 end = template.find("}", index + 1)
-                placeholder = "" if end < 0 else template[index + 1:end]
-                if (not placeholder or not _ascii_letter(placeholder[0])
-                        or not all(_ascii_letter(item) or "0" <= item <= "9" or item == "_" for item in placeholder)):
-                    raise invalid
-                name(placeholder)
+                placeholder(RuleTemplate._read("" if end < 0 else template[index + 1:end]))
                 index = end
             elif character == "}":
-                raise invalid
+                raise RuleTemplate._invalid()
             else:
                 literal(character)
             index += 1
+
+    @staticmethod
+    def _read(text: str) -> RuleTemplatePlaceholder:
+        """A name, or previous(Name) with nothing else inside the brackets; "previous" is written in any case of its ASCII
+        letters, as a formula's function names are."""
+        if _is_name(text):
+            return RuleTemplatePlaceholder(text)
+        opening = text.find("(")
+        function = text[:opening] if opening > 0 else ""
+        if (_is_name(function) and function.lower() == RuleTemplate._PREVIOUS_FUNCTION and text.endswith(")")
+                and _is_name(text[opening + 1:-1])):
+            return RuleTemplatePlaceholder(text[opening + 1:-1], True)
+        raise RuleTemplate._invalid()
+
+
+def _is_name(text: str) -> bool:
+    return (bool(text) and _ascii_letter(text[0])
+            and all(_ascii_letter(item) or "0" <= item <= "9" or item == "_" for item in text))
 
 
 def _ascii_letter(character: str) -> bool:
