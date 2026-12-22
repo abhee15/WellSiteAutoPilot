@@ -57,15 +57,19 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
         return replaced;
     }
 
-    /// <summary>Makes a new draft from a catalogue sample. Each start gets its own module id, so a sample can be started twice.</summary>
+    /// <summary>
+    /// Makes a new draft from a catalogue sample. Each start gets its own module id, so a sample can be started twice.
+    /// <paramref name="setpoints"/> are where the author's controller keeps the setpoints the sample reads; any left out keep
+    /// the sample's suggestion (see <see cref="GuidedSampleSetpoints"/>).
+    /// </summary>
     public async Task<GuidedModuleDraft> StartSampleAsync(string sampleId, AccessSubject subject, SecurityActorContext actor,
-        CancellationToken cancellationToken = default)
+        IReadOnlyList<GuidedSampleSetpointChoice>? setpoints = null, CancellationToken cancellationToken = default)
     {
         var sample = GuidedModuleSamples.Find(sampleId);
         LogicModuleManifest manifest;
         using (var source = new MemoryStream(global::System.Text.Encoding.UTF8.GetBytes(sample.ManifestJson)))
             manifest = await LogicModuleManifestReader.ReadDraftAsync(source, cancellationToken);
-        var unique = manifest with
+        var unique = GuidedSampleSetpoints.Apply(manifest, setpoints) with
         {
             ModuleId = manifest.ModuleId + "-" + Guid.NewGuid().ToString("N")[..6],
             DisplayName = await NextAvailableNameAsync(manifest.DisplayName, subject, cancellationToken),

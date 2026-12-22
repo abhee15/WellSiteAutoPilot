@@ -6,6 +6,7 @@ import { t } from '../localization';
 import type { MessageKey } from '../localization';
 import { CardHead, NoteField } from './AuthoringCard';
 import { useGuardedRemove, useSharedAuthoringNames } from './AuthoringNames';
+import { SetpointLocationFields } from './AuthoringSetpointFields';
 import {
   alarmCapability,
   dailyCapability,
@@ -16,6 +17,7 @@ import {
   removeInput,
   setInputMaximumAge,
   setInputOptional,
+  setSetpointLocation,
   setpointCapability,
   wellTestCapability,
   wellTestValidCapability,
@@ -59,7 +61,8 @@ export const text = (value: unknown) => (typeof value === 'string' ? value : '')
 
 /**
  * One input already on the draft: its card head (where it reads from and how), the settings an author can change
- * after adding it and its note. Shared by the Workflow section list and any view that edits a single step. The caller
+ * after adding it and its note. A setpoint can be pointed at another group, ordinal, element or unit here, since group and
+ * element names differ between controllers (a draft started from a sample reads the sample's suggestion until then). Shared by the Workflow section list and any view that edits a single step. The caller
  * supplies the card's container. The note is kept with the logic, by the input's name, so it is shown only when the
  * caller passes `onNote`.
  */
@@ -85,6 +88,7 @@ export function InputCard({
   const id = text(input.id);
   const guard = useGuardedRemove(useSharedAuthoringNames());
   const name = inputName(input);
+  const setpoint = input.requiredCapability === setpointCapability;
   // Another input under the same name still answers every read of it, so removing this one breaks nothing.
   const sharesName = inputsOf(manifest).filter((item) => inputName(item) === name).length > 1;
   const remove = () => {
@@ -132,16 +136,25 @@ export function InputCard({
       />
       {guard.notice}
       <div className="authoring-card-body">
-        <NumberField
-          label={t('flow.maximumAge')}
-          helper={t('flow.maximumAgeHelp')}
-          min={1}
-          step={1}
-          value={typeof input.maximumAgeSeconds === 'number' ? input.maximumAgeSeconds : ''}
-          onChange={(event) =>
-            onEdit(setInputMaximumAge(manifest, id, event.target.value === '' ? null : Number(event.target.value)))
-          }
-        />
+        {setpoint ? (
+          <SetpointLocationFields
+            quantity={text(input.quantity)}
+            unit={text(input.canonicalUnit)}
+            onChange={(quantity, unit) => onEdit(setSetpointLocation(manifest, id, quantity, unit))}
+          />
+        ) : (
+          // A setpoint is stamped when read, so the server refuses an age limit on one; other inputs may set one.
+          <NumberField
+            label={t('flow.maximumAge')}
+            helper={t('flow.maximumAgeHelp')}
+            min={1}
+            step={1}
+            value={typeof input.maximumAgeSeconds === 'number' ? input.maximumAgeSeconds : ''}
+            onChange={(event) =>
+              onEdit(setInputMaximumAge(manifest, id, event.target.value === '' ? null : Number(event.target.value)))
+            }
+          />
+        )}
         {externalSource && (
           <SelectField
             label={t('flow.inputReadFrom')}
