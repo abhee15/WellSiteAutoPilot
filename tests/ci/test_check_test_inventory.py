@@ -61,7 +61,27 @@ class TestInventoryTests(unittest.TestCase):
         write(self.root, "tests/Orphan.Tests/Orphan.Tests.csproj", "<Project />")
         write(self.root, "WellSiteAutoPilot.slnx", (self.root / "WellSiteAutoPilot.slnx").read_text().replace(
             "</Solution>", '<Project Path="tests/Orphan.Tests/Orphan.Tests.csproj" /></Solution>'))
-        self.assertTrue(any("tests/Orphan.Tests is run by no workflow" in e for e in inventory.check(self.root)))
+        self.assertTrue(any("tests/Orphan.Tests is run by no step of .github/workflows/ci.yml" in e for e in inventory.check(self.root)))
+
+    def test_test_project_named_only_by_a_path_filter_or_side_workflow_fails(self):
+        ci = CI.replace('      - run: dotnet-coverage connect --nologo wsa-ci "dotnet run --project tests/App.Tests/App.Tests.csproj"\n', "")
+        write(self.root, ".github/workflows/ci.yml", ci)
+        write(self.root, ".github/workflows/side.yml",
+              "on:\n  pull_request:\n    paths:\n      - 'tests/App.Tests/**'\n"
+              "jobs:\n  side:\n    steps:\n      - run: dotnet run --project tests/App.Tests\n")
+        self.assertTrue(any("tests/App.Tests is run by no step of .github/workflows/ci.yml" in e
+                            for e in inventory.check(self.root)))
+
+    def test_commented_out_run_does_not_count(self):
+        ci = CI.replace('      - run: dotnet-coverage connect', '      # - run: dotnet-coverage connect')
+        write(self.root, ".github/workflows/ci.yml", ci)
+        self.assertTrue(any("tests/App.Tests is run by no step" in e for e in inventory.check(self.root)))
+
+    def test_live_only_project_that_a_side_workflow_runs_fails(self):
+        write(self.root, ".github/workflows/side.yml",
+              "jobs:\n  side:\n    steps:\n      - run: dotnet run --project tests/Live.Validation\n")
+        self.assertTrue(any("tests/Live.Validation is declared live-only but a workflow runs it" in e
+                            for e in inventory.check(self.root)))
 
     def test_live_only_project_needs_a_reason_and_must_exist(self):
         write(self.root, "tools/ci/test-inventory.json", json.dumps({"liveOnly": {"Live.Validation": " ", "Gone": "x"}}))

@@ -3,8 +3,10 @@
 
 Dependency-free. Rules, each with the drift it prevents:
 1. Every .csproj is in a solution, so CI compiles it (live-only projects included).
-2. Every test project under tests/ is run by a workflow, or is declared live-only in
-   tools/ci/test-inventory.json with a reason (and then must not also be run).
+2. Every test project under tests/ is run by a step of ci.yml (`dotnet run --project tests/<name>`), or is
+   declared live-only in tools/ci/test-inventory.json with a reason (and then no workflow may run it). A
+   path filter or a path-filtered side workflow naming the project does not count: only ci.yml runs on
+   every change and is measured.
 3. Every `dotnet run` in ci.yml connects to the coverage session, so it is measured, and does so while
    its job's session is open (between `dotnet-coverage collect` and `dotnet-coverage shutdown`).
 4. Every frontend test file is matched by a runner's glob.
@@ -58,20 +60,27 @@ def validate_solution_membership(root: Path) -> list[str]:
             for project in projects(root) if project not in listed]
 
 
+def runs_test_project(text: str, name: str) -> bool:
+    """A step that runs the project, not merely a mention (a path filter, a comment or a log name)."""
+    pattern = rf"(?m)^(?!\s*#).*\bdotnet (?:run|test)\b.*--project\s+tests/{re.escape(name)}(?=[/\s\"']|$)"
+    return re.search(pattern, text) is not None
+
+
 def validate_test_projects(root: Path, inventory: dict, flows: dict[str, str]) -> list[str]:
     live_only = inventory.get("liveOnly", {})
     errors = []
     names = sorted(path.parent.name for path in (root / "tests").glob("*/*.csproj"))
-    corpus = "\n".join(flows.values())
+    ci = flows[CI_WORKFLOW]
     for name in names:
-        run = re.search(rf"tests/{re.escape(name)}/", corpus) is not None
         if name in live_only:
             if not str(live_only[name]).strip():
                 errors.append(f"tests/{name} is live-only but gives no reason in test-inventory.json.")
-            if run:
+            if any(runs_test_project(text, name) for text in flows.values()):
                 errors.append(f"tests/{name} is declared live-only but a workflow runs it; remove the declaration.")
-        elif not run:
-            errors.append(f"tests/{name} is run by no workflow. Add a CI step, or declare it live-only with a reason.")
+        elif not runs_test_project(ci, name):
+            errors.append(f"tests/{name} is run by no step of {CI_WORKFLOW}, so it gates no merge and is not measured. "
+                          "Add a measured CI step, or declare it live-only with a reason. "
+                          "A path filter or a side workflow does not count.")
     for name in sorted(set(live_only) - set(names)):
         errors.append(f"test-inventory.json declares {name} live-only, but tests/{name} does not exist.")
     return errors
