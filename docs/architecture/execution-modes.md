@@ -127,7 +127,7 @@ Declarative rules (`calculations` and `rules`) can carry more capabilities. None
   unless the expression is guarded by `hasPrevious`. State is single-asset, needs no schema change, and is advanced by every
   completed run in every mode, including manual and Shadow runs.
 - **Lookup tables.** `tables: [{id, keyColumn: {id, unit?, kind?}, columns: [{id, unit?}], match?, rows: [{key | keyText, values}]}]`
-  holds engineering data the logic reads, such as a pumping unit's speed table (ADR-014). `lookup(Table, Column, key)` reads
+  holds engineering data the logic reads, such as a pumping unit's speed table (ADR-015). `lookup(Table, Column, key)` reads
   a value by the table's match (`exact`, `below` or `interpolate`) and `inTable(Table, key)` tests that a row is there. A key
   with no row fails the run closed with `RULES_TABLE_NO_ROW`. Tables are part of the reviewed revision; an assignment cannot
   change them, and a definition with tables needs module SDK 1.5.

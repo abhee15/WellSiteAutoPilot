@@ -8,7 +8,7 @@ using WellSiteAutoPilot.ModuleSdk.Rules;
 namespace WellSiteAutoPilot.ExecutionContractV2Tests;
 
 /// <summary>
-/// Lookup tables (ADR-014): engineering data a module holds, such as a pumping unit's speed table, read with
+/// Lookup tables (ADR-015): engineering data a module holds, such as a pumping unit's speed table, read with
 /// lookup(Table, Column, key) and inTable(Table, key). A table is checked as strictly as any other step, read the same way by
 /// every match, fails a run closed on a key it has no row for, warns on units like the other functions, and needs module SDK
 /// 1.5, so an older worker refuses the package instead of misreading it.

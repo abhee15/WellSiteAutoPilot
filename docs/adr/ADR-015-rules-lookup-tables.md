@@ -1,4 +1,4 @@
-# ADR-014: A rules module can hold lookup tables, read with lookup and inTable
+# ADR-015: A rules module can hold lookup tables, read with lookup and inTable
 
 ## Status
 
