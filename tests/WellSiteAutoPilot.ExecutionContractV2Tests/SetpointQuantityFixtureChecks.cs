@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
 
@@ -27,7 +28,7 @@ internal static class SetpointQuantityFixtureChecks
             var expected = item.GetProperty("quantity").GetString();
             var built = SetpointQuantity.TryFrom(group, ordinal, element, out var quantity);
             Expect(built == (expected is not null) && quantity?.ToString() == expected,
-                $"Setpoint parts '{group}', {ordinal?.ToString() ?? "no ordinal"}, '{element}' should give {expected ?? "nothing"}, not {quantity?.ToString() ?? "nothing"}.");
+                $"Setpoint parts '{group}', {ordinal?.ToString(CultureInfo.InvariantCulture) ?? "no ordinal"}, '{element}' should give {expected ?? "nothing"}, not {quantity?.ToString() ?? "nothing"}.");
             if (expected is null) continue;
             // Every accepted declaration reads back into the same parts, which is how an editor shows an existing input.
             Expect(SetpointQuantity.TryParse(expected, out var parsed) && parsed == quantity, $"'{expected}' should read back into its parts.");

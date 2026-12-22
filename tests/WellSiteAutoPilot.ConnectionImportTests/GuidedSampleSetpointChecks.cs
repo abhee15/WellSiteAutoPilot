@@ -20,6 +20,8 @@ internal static class GuidedSampleSetpointChecks
 
     private sealed record Text(string Name, string Value);
 
+    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
+
     public static async Task RunAsync()
     {
         CatalogueListsEverySetpoint();
@@ -60,7 +62,7 @@ internal static class GuidedSampleSetpointChecks
             "Moving a setpoint changes nothing in the rules or the saved scenarios.");
 
         // Its rules read the same names, so every saved scenario still gives its outcome.
-        var saved = JsonSerializer.Deserialize<List<Saved>>(sample.ScenariosJson, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        var saved = JsonSerializer.Deserialize<List<Saved>>(sample.ScenariosJson, Web)!;
         foreach (var scenario in saved.Where(item => item.PreviousState is null))
         {
             var preview = await service.PreviewRulesAsync(started.Id, started.Revision, scenario.Values.ToDictionary(v => v.Name, v => v.Value),
