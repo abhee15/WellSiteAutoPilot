@@ -1,5 +1,5 @@
 {
-  "about": "Expressions and reasons with the names each reads. The server (RuleExpressionParser and RuleTemplate) and the web app (rulesReferences expressionNames and templateNames) both run these cases in CI, so a rename in the editor follows the same names the server reads. A name is a run state when it is the whole argument of previous or hasPrevious. Add a case here when the expression grammar changes.",
+  "about": "Expressions and reasons with the names each reads. The server (RuleExpressionParser and RuleTemplate) and the web app (rulesReferences expressionNames and templateNames) both run these cases in CI, so a rename in the editor follows the same names the server reads. A name is a run state when it is the whole argument of previous or hasPrevious, and a table when it is the first argument of lookup or inTable; the second argument of lookup names a column of the table and is no name of the module. Add a case here when the expression grammar changes.",
   "expressions": [
     {
       "expression": "Fill > 80",
@@ -242,6 +242,59 @@
         {
           "name": "Target",
           "start": 29,
+          "state": false
+        }
+      ]
+    },
+    {
+      "expression": "lookup(UnitSpeeds, CornerSpeed, Spm) + Corner",
+      "names": [
+        {
+          "name": "UnitSpeeds",
+          "start": 7,
+          "state": false,
+          "table": true
+        },
+        {
+          "name": "Spm",
+          "start": 32,
+          "state": false
+        },
+        {
+          "name": "Corner",
+          "start": 39,
+          "state": false
+        }
+      ]
+    },
+    {
+      "expression": "inTable(Models, UnitModel) and lookup((Models), MaxSpm, UnitModel) > Cap",
+      "names": [
+        {
+          "name": "Models",
+          "start": 8,
+          "state": false,
+          "table": true
+        },
+        {
+          "name": "UnitModel",
+          "start": 16,
+          "state": false
+        },
+        {
+          "name": "Models",
+          "start": 39,
+          "state": false,
+          "table": true
+        },
+        {
+          "name": "UnitModel",
+          "start": 56,
+          "state": false
+        },
+        {
+          "name": "Cap",
+          "start": 69,
           "state": false
         }
       ]

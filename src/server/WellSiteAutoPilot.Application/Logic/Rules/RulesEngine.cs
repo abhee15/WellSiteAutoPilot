@@ -36,7 +36,8 @@ public static class RulesEngine
         }
         var stateKinds = new Dictionary<string, RuleValueKind>(StringComparer.Ordinal);
         ValidateState(definition, stateKinds, issues);
-        var scope = new RuleScope(kindMap, optional, enums, stateKinds);
+        var tables = ValidateTables(definition, issues);
+        var scope = new RuleScope(kindMap, optional, enums, stateKinds, tables);
         var kinds = kindMap;
 
         if (definition.Parameters.Count > RulesDefinition.MaximumItems ||
@@ -149,8 +150,131 @@ public static class RulesEngine
             ValidateSet(rule.Set, scope, path + ".set", issues);
         }
 
+        // A table's name is a name of the module like any other, though it is no value: no input, setting, calculation or
+        // state item may share it. Every value is declared by now, so the check runs once, here.
+        for (var i = 0; i < (definition.Tables?.Count ?? 0); i++)
+        {
+            var id = definition.Tables![i].Id;
+            if (tables.ContainsKey(id) && (kinds.ContainsKey(id) || stateKinds.ContainsKey(id)))
+                issues.Add(new("RULES_ID_INVALID", $"tables[{i}].id", $"'{id}' already names another step of the module; a table needs a name of its own."));
+        }
+
         return issues;
     }
+
+    /// <summary>
+    /// The lookup tables of a definition: at most eight, each with its own name, a key column that is a number or text, one to
+    /// eight value columns (numbers) named once in the table, a match the runtime knows ("below" and "interpolate" need number
+    /// keys), and one to 128 rows, each with the key its table needs and one value for each column. Number keys rise strictly
+    /// from row to row, so "below" and "interpolate" find one place for every key; text keys are unique. Returns the tables
+    /// whose name and columns can be read, so formulas that read them are checked even when a row is wrong.
+    /// </summary>
+    private static Dictionary<string, RulesProgramTable> ValidateTables(RulesDefinition definition, List<RulesIssue> issues)
+    {
+        var tables = new Dictionary<string, RulesProgramTable>(StringComparer.Ordinal);
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        if (definition.Tables is not { } list) return tables;
+        if (list.Count > RulesDefinition.MaximumTables)
+            issues.Add(new("RULES_TOO_MANY_ITEMS", "tables", $"A module may have at most {RulesDefinition.MaximumTables} tables."));
+
+        for (var i = 0; i < list.Count; i++)
+        {
+            var table = list[i];
+            var path = $"tables[{i}]";
+            var readable = true;
+            if (!IsName(table.Id) || !ids.Add(table.Id))
+            {
+                issues.Add(new("RULES_ID_INVALID", path + ".id", "A table needs a name of letters, digits and underscores, used once."));
+                readable = false;
+            }
+
+            var key = table.KeyColumn;
+            if (!IsName(key.Id))
+            {
+                issues.Add(new("RULES_TABLE_COLUMN_INVALID", path + ".keyColumn.id", "The key column needs a name of letters, digits and underscores."));
+                readable = false;
+            }
+            if (key.EffectiveKind is not (RulesTableColumn.NumberKind or RulesTableColumn.TextKind))
+            {
+                issues.Add(new("RULES_TABLE_KEY_KIND_INVALID", path + ".keyColumn.kind", "A table is keyed by a number or by text."));
+                readable = false;
+            }
+
+            if (table.Columns.Count is < 1 or > RulesTable.MaximumColumns)
+            {
+                issues.Add(new("RULES_TABLE_COLUMNS", path + ".columns", $"A table has between 1 and {RulesTable.MaximumColumns} value columns."));
+                readable = false;
+            }
+            var columnNames = new HashSet<string>(StringComparer.Ordinal) { key.Id };
+            for (var c = 0; c < table.Columns.Count; c++)
+            {
+                var column = table.Columns[c];
+                if (!IsName(column.Id) || !columnNames.Add(column.Id))
+                {
+                    issues.Add(new("RULES_TABLE_COLUMN_INVALID", $"{path}.columns[{c}].id",
+                        "A column needs a name of letters, digits and underscores, used once in its table."));
+                    readable = false;
+                }
+                if (column.EffectiveKind != RulesTableColumn.NumberKind)
+                {
+                    issues.Add(new("RULES_TABLE_COLUMN_INVALID", $"{path}.columns[{c}].kind", "A value column holds numbers."));
+                    readable = false;
+                }
+            }
+
+            var textKeys = table.HasTextKeys;
+            if (table.EffectiveMatch is not (RulesTable.ExactMatch or RulesTable.BelowMatch or RulesTable.InterpolateMatch))
+            {
+                issues.Add(new("RULES_TABLE_MATCH_INVALID", path + ".match", "A table matches a key \"exact\", \"below\" or \"interpolate\"."));
+                readable = false;
+            }
+            else if (textKeys && table.EffectiveMatch != RulesTable.ExactMatch)
+                issues.Add(new("RULES_TABLE_MATCH_INVALID", path + ".match", "A table keyed by text matches a key exactly."));
+
+            ValidateRows(table, path, textKeys, issues);
+            if (readable)
+                tables[table.Id] = new RulesProgramTable(table.Id, table.Columns.Select(column => column.Id).ToArray(), [], table.EffectiveMatch, textKeys);
+        }
+
+        return tables;
+    }
+
+    private static void ValidateRows(RulesTable table, string path, bool textKeys, List<RulesIssue> issues)
+    {
+        if (table.Rows.Count is < 1 or > RulesTable.MaximumRows)
+            issues.Add(new("RULES_TABLE_ROWS", path + ".rows", $"A table has between 1 and {RulesTable.MaximumRows} rows."));
+        decimal? last = null;
+        var texts = new HashSet<string>(StringComparer.Ordinal);
+        for (var r = 0; r < table.Rows.Count; r++)
+        {
+            var row = table.Rows[r];
+            var rowPath = $"{path}.rows[{r}]";
+            if (row.Values.Count != table.Columns.Count)
+                issues.Add(new("RULES_TABLE_ROW_VALUES", rowPath + ".values", $"A row has one value for each of the table's {table.Columns.Count} columns."));
+            if (textKeys)
+            {
+                if (row.Key is not null || row.KeyText is not { Length: > 0 and <= RulesSyntax.MaximumEnumValueLength } text ||
+                    string.IsNullOrWhiteSpace(text))
+                    issues.Add(new("RULES_TABLE_ROW_KEY", rowPath, $"A row of a table keyed by text has a keyText of 1 to {RulesSyntax.MaximumEnumValueLength} characters and no key."));
+                else if (!texts.Add(text))
+                    issues.Add(new("RULES_TABLE_KEYS_ORDER", rowPath + ".keyText", $"\"{text}\" is the key of an earlier row; each key is used once."));
+                continue;
+            }
+
+            if (row.KeyText is not null || row.Key is not { } number)
+            {
+                issues.Add(new("RULES_TABLE_ROW_KEY", rowPath, "A row of a table keyed by a number has a key and no keyText."));
+                continue;
+            }
+            if (last is { } before && number <= before)
+                issues.Add(new("RULES_TABLE_KEYS_ORDER", rowPath + ".key", "Number keys rise from row to row, each above the one before."));
+            last = number;
+        }
+    }
+
+    // A name a module declares: letters, digits and underscores, never a function's name or a keyword.
+    private static bool IsName(string? id) =>
+        IsIdentifier(id) && !RuleEvaluator.FunctionNames.Contains(id!, StringComparer.OrdinalIgnoreCase) && !RulesSyntax.IsKeyword(id!);
 
     /// <summary>
     /// The decisions of a module that makes several: between one and eight, each with its own name, its own rules (at least
@@ -237,6 +361,7 @@ public static class RulesEngine
         CheckAll(definition.Audits, "audits", item => item.Note);
         CheckAll(definition.State, "state", item => item.Note);
         CheckAll(definition.Decisions, "decisions", item => item.Note);
+        CheckAll(definition.Tables, "tables", item => item.Note);
         if (definition.InputNotes is not { } notes) return;
         var names = inputs.Select(input => input.Name).ToHashSet(StringComparer.Ordinal);
         foreach (var (name, note) in notes)
@@ -614,7 +739,7 @@ public static class RulesEngine
             issues.Add(new("RULES_TOO_MANY_ITEMS", path + ".invariants", "A group may have at most 32 invariants."));
         var proposed = new Dictionary<string, RuleValueKind>(scope.Kinds, StringComparer.Ordinal);
         foreach (var name in names) proposed.TryAdd(name, RuleValueKind.Number);
-        var invariantScope = new RuleScope(proposed, scope.Optional, scope.Enums, scope.State);
+        var invariantScope = new RuleScope(proposed, scope.Optional, scope.Enums, scope.State, scope.Tables);
         var ids = new HashSet<string>(StringComparer.Ordinal);
         for (var i = 0; i < invariants.Count; i++)
         {

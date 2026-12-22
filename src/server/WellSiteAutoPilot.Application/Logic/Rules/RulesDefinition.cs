@@ -175,6 +175,57 @@ public sealed record RulesAudit(
 }
 
 /// <summary>
+/// A column of a lookup table: a name, unique in its table and read only inside lookup, and an optional unit. The key column
+/// is a number (the default) or text; the value columns are numbers.
+/// </summary>
+public sealed record RulesTableColumn(
+    string Id,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Unit = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Kind = null)
+{
+    public const string NumberKind = "number";
+    public const string TextKind = "text";
+
+    [JsonIgnore] public string EffectiveKind => Kind ?? NumberKind;
+}
+
+/// <summary>
+/// One row of a lookup table: its key, Key for a number key or KeyText for a text key, and one number for each value column,
+/// in the columns' order.
+/// </summary>
+public sealed record RulesTableRow(
+    IReadOnlyList<decimal> Values,
+    [property: JsonPropertyOrder(-1), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? Key = null,
+    [property: JsonPropertyOrder(-1), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? KeyText = null);
+
+/// <summary>
+/// A lookup table the formulas read with lookup(Table, Column, key) and inTable(Table, key): engineering data that belongs to
+/// the logic, such as a pumping unit's speed table, the same for every asset the module runs on and reviewed with it.
+/// Match says how a key finds a row: "exact" (the default) the row with that key, "below" the last row whose key is at or
+/// below it, "interpolate" the straight line between the rows on either side. Number keys rise strictly from row to row,
+/// text keys are unique, and "below" and "interpolate" need number keys. The JSON keeps the order id, keyColumn, columns,
+/// match, rows, note.
+/// </summary>
+public sealed record RulesTable(
+    string Id,
+    RulesTableColumn KeyColumn,
+    IReadOnlyList<RulesTableColumn> Columns,
+    [property: JsonPropertyOrder(1)] IReadOnlyList<RulesTableRow> Rows,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Match = null,
+    [property: JsonPropertyOrder(2), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Note = null)
+{
+    public const string ExactMatch = RulesProgramTable.ExactMatch;
+    public const string BelowMatch = RulesProgramTable.BelowMatch;
+    public const string InterpolateMatch = RulesProgramTable.InterpolateMatch;
+    public const int MaximumColumns = 8;
+    public const int MaximumRows = 128;
+
+    [JsonIgnore] public string EffectiveMatch => Match ?? ExactMatch;
+
+    [JsonIgnore] public bool HasTextKeys => KeyColumn.EffectiveKind == RulesTableColumn.TextKind;
+}
+
+/// <summary>
 /// The whole logic of a rules module: settings, calculations and ordered rules. Inputs are not listed here; they
 /// come from the module's declared data requirements. Constraints are true or false expressions over the settings
 /// that every set of settings must satisfy. Audits run before the rules: AuditMode "first" (the default) stops at the
@@ -184,7 +235,8 @@ public sealed record RulesAudit(
 /// one decision, exactly as before.
 /// Every setting, calculation, rule, audit, state item and decision may carry a Note, and InputNotes holds one per input
 /// by name: plain text that says why the step is there, for the people who write and review the module. A run never reads
-/// a note, and the package a module runs from leaves them out (<see cref="WithoutNotes"/>).
+/// a note, and the package a module runs from leaves them out (<see cref="WithoutNotes"/>). Tables holds the lookup tables the
+/// formulas read.
 /// </summary>
 public sealed partial record RulesDefinition(
     IReadOnlyList<RulesParameter> Parameters,
@@ -196,7 +248,8 @@ public sealed partial record RulesDefinition(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<RulesStateItem>? State = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? ClearAlarms = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<RulesDecision>? Decisions = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? InputNotes = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? InputNotes = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<RulesTable>? Tables = null)
 {
     public const string FirstFailMode = "first";
     public const string ReportAllMode = "all";
@@ -212,6 +265,7 @@ public sealed partial record RulesDefinition(
     public const int MaximumDecisionsDefinitionBytes = 65536;
     public const int MaximumItems = 32;
     public const int MaximumDecisions = 8;
+    public const int MaximumTables = 8;
     /// <summary>All the rules of a definition with decisions: up to <see cref="MaximumItems"/> in each decision.</summary>
     public const int MaximumDecisionRules = MaximumItems * MaximumDecisions;
 
@@ -223,10 +277,15 @@ public sealed partial record RulesDefinition(
 
     /// <summary>
     /// The oldest module SDK whose engine reads everything this definition uses: decisions, yes or no calculations and
-    /// checks written as formulas came with SDK 1.3, so an older worker refuses the package instead of misreading it.
+    /// checks written as formulas came with SDK 1.3 and lookup tables with SDK 1.5, so an older worker refuses the package
+    /// instead of misreading it.
     /// </summary>
     [JsonIgnore] public string MinimumSdkVersion =>
-        HasDecisions || Calculations.Any(item => item.IsCondition) || (Audits ?? []).Any(item => item.IsFormula) ? "1.3.0" : "1.1.0";
+        Tables is { Count: > 0 } ? TablesSdkVersion
+        : HasDecisions || Calculations.Any(item => item.IsCondition) || (Audits ?? []).Any(item => item.IsFormula) ? "1.3.0" : "1.1.0";
+
+    /// <summary>The module SDK that first reads lookup tables.</summary>
+    public const string TablesSdkVersion = "1.5.0";
 
     /// <summary>
     /// The definition as a run reads it: the same logic with every note left out. Notes are for the people who write and
@@ -240,7 +299,8 @@ public sealed partial record RulesDefinition(
         Audits = Audits?.Select(item => item with { Note = null }).ToArray(),
         State = State?.Select(item => item with { Note = null }).ToArray(),
         Decisions = Decisions?.Select(item => item with { Note = null }).ToArray(),
-        InputNotes = null
+        InputNotes = null,
+        Tables = Tables?.Select(item => item with { Note = null }).ToArray()
     };
 
     /// <summary>The rules of one decision, in their order.</summary>

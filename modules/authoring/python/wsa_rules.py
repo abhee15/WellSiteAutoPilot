@@ -1,6 +1,6 @@
 """WellSite AutoPilot rules runtime for Python modules written from rules.
 
-A port of the module SDK's rules runtime (``WellSiteAutoPilot.ModuleSdk.Rules``, SDK 1.4.0) and of its rules host, so a
+A port of the module SDK's rules runtime (``WellSiteAutoPilot.ModuleSdk.Rules``, SDK 1.5.0) and of its rules host, so a
 module written from rules in Python runs its rules the way the app runs them: settings held to their limits, constraints,
 the previous state, audits, calculations, then the rules in order per decision with their limits, groups, alarms and
 state, and the module result built from the run. The app holds this file to its own runtime on shared fixtures in CI.
@@ -22,14 +22,14 @@ import re
 from typing import Any, Callable, Iterable, Mapping, Sequence
 import uuid
 
-SDK_VERSION = "1.4.0"
+SDK_VERSION = "1.5.0"
 
 __all__ = [
     "SDK_VERSION", "Num", "RuleValueKind", "RuleValue", "RuleExpressionException", "RuleValues", "RuleMath",
     "RuleTemplate", "RuleFormula", "RulesProgramSetting", "RulesProgramCalculation", "RulesProgramAlarm",
     "RulesProgramState", "RulesProgramAuditFailure", "RulesProgramAudit", "RulesProgramRecommendation",
     "RulesProgramInvariant", "RulesProgramGroup", "RulesProgramStateUpdate", "RulesProgramRule", "RulesProgramDecision",
-    "RulesProgram", "RulesTraceStep", "RulesProposal", "RulesAuditResult", "RulesAlarmIntent", "RulesGroupMember",
+    "RulesProgramTable", "RulesProgramTableRow", "RuleTables", "RulesProgram", "RulesTraceStep", "RulesProposal", "RulesAuditResult", "RulesAlarmIntent", "RulesGroupMember",
     "RulesRollbackStep", "RulesGroupResult", "RulesRunContext", "RulesRunResult", "RulesDecisionResult", "RulesRuntime",
     "LogicModuleIdentity", "RulesModuleInput", "RulesModuleShape", "RulesModuleException", "RulesModuleHost", "loads",
     "dumps",
@@ -351,13 +351,15 @@ class RuleExpressionException(Exception):
 
 
 class RuleValues:
-    """The named values a formula reads in one run: inputs, settings, calculations so far and the previous state."""
+    """The named values a formula reads in one run: inputs, settings, calculations so far and the previous state; and the
+    module's lookup tables, which lookup and in_table read."""
 
     MISSING_VALUE_CODE = "RULE_EXPRESSION_MISSING_VALUE"
     NO_PREVIOUS_CODE = "RULES_STATE_NO_PREVIOUS"
 
-    def __init__(self, values: Mapping[str, RuleValue]) -> None:
+    def __init__(self, values: Mapping[str, RuleValue], tables: Mapping[str, "RulesProgramTable"] | None = None) -> None:
         self.all = values
+        self.tables: Mapping[str, RulesProgramTable] = tables if tables is not None else {}
 
     @staticmethod
     def previous_key(name: str) -> str:
@@ -390,6 +392,20 @@ class RuleValues:
 
     def has_previous(self, name: str) -> bool:
         return RuleValues.previous_key(name) in self.all
+
+    def lookup(self, table: str, column: str, key: "Num | str") -> Num:
+        """The value of a column of a lookup table for a key, as lookup(Table, Column, key) reads it."""
+        return RuleTables.lookup(self._table(table), column, key)
+
+    def in_table(self, table: str, key: "Num | str") -> bool:
+        """True when lookup finds a value for the key, as inTable(Table, key) tests it."""
+        return RuleTables.in_table(self._table(table), key)
+
+    def _table(self, name: str) -> "RulesProgramTable":
+        found = self.tables.get(name)
+        if found is None:
+            raise RuleExpressionException(RuleTables.UNKNOWN_CODE, f"'{name}' is not a table of this module.")
+        return found
 
     @staticmethod
     def missing_value(name: str, position: int = -1) -> RuleExpressionException:
@@ -761,6 +777,134 @@ class RulesProgramDecision:
 
 
 @dataclass(frozen=True)
+class RulesProgramTableRow:
+    """One row of a lookup table: its key (key for a number, key_text for text) and one value for each column."""
+
+    values: Sequence[Num]
+    key: Num | None = None
+    key_text: str | None = None
+
+
+@dataclass(frozen=True)
+class RulesProgramTable:
+    """A lookup table of a rules module: engineering data the logic reads, the same for every asset it runs on. match says
+    how a key finds a row: "exact" the row with that key, "below" the last row whose key is at or below it, "interpolate"
+    the straight line between the rows on either side. Number keys rise strictly from row to row."""
+
+    EXACT_MATCH = "exact"
+    BELOW_MATCH = "below"
+    INTERPOLATE_MATCH = "interpolate"
+
+    id: str
+    columns: Sequence[str]
+    rows: Sequence[RulesProgramTableRow]
+    match: str = "exact"
+    text_keys: bool = False
+
+
+class RuleTables:
+    """How a rules formula reads a lookup table, as the module SDK's RuleTables does: the same row, the same value to the
+    last digit, the same failure codes."""
+
+    NO_ROW_CODE = "RULES_TABLE_NO_ROW"
+    UNKNOWN_CODE = "RULES_TABLE_UNKNOWN"
+
+    @staticmethod
+    def lookup(table: RulesProgramTable, column: str, key: "Num | str") -> Num:
+        at = RuleTables._column(table, column)
+        if isinstance(key, str):
+            RuleTables._require_text(table)
+            for row in table.rows:
+                if row.key_text == key:
+                    return row.values[at]
+            raise RuleTables._no_text_row(table, key)
+        RuleTables._require_numbers(table)
+        rows = table.rows
+        index = RuleTables._last_at_or_below(rows, key)
+        if table.match == RulesProgramTable.EXACT_MATCH:
+            if index < 0 or rows[index].key != key:
+                raise RuleTables._no_row(table, key)
+            return rows[index].values[at]
+        if table.match == RulesProgramTable.BELOW_MATCH:
+            if index < 0:
+                raise RuleTables._no_row(table, key)
+            return rows[index].values[at]
+        if table.match == RulesProgramTable.INTERPOLATE_MATCH:
+            if index < 0:
+                raise RuleTables._no_row(table, key)
+            low = rows[index]
+            if low.key == key:
+                return low.values[at]
+            if index + 1 >= len(rows):
+                raise RuleTables._no_row(table, key)
+            high = rows[index + 1]
+            v0 = low.values[at]
+            # v0 + (v1 - v0) * (key - k0) / (k1 - k0), in this order, so every runner rounds the same way.
+            return v0 + RuleMath.divide((high.values[at] - v0) * (key - low.key), high.key - low.key)
+        raise RuleExpressionException(
+            RuleTables.UNKNOWN_CODE, f"The table '{table.id}' has a match the runtime does not know: '{table.match}'.")
+
+    @staticmethod
+    def in_table(table: RulesProgramTable, key: "Num | str") -> bool:
+        if isinstance(key, str):
+            RuleTables._require_text(table)
+            return any(row.key_text == key for row in table.rows)
+        RuleTables._require_numbers(table)
+        rows = table.rows
+        index = RuleTables._last_at_or_below(rows, key)
+        if table.match == RulesProgramTable.EXACT_MATCH:
+            return index >= 0 and rows[index].key == key
+        if table.match == RulesProgramTable.BELOW_MATCH:
+            return index >= 0
+        if table.match == RulesProgramTable.INTERPOLATE_MATCH:
+            return index >= 0 and (rows[index].key == key or index + 1 < len(rows))
+        raise RuleExpressionException(
+            RuleTables.UNKNOWN_CODE, f"The table '{table.id}' has a match the runtime does not know: '{table.match}'.")
+
+    @staticmethod
+    def _column(table: RulesProgramTable, column: str) -> int:
+        for index, name in enumerate(table.columns):
+            if name == column:
+                return index
+        raise RuleExpressionException(RuleTables.UNKNOWN_CODE, f"The table '{table.id}' has no column '{column}'.")
+
+    @staticmethod
+    def _require_numbers(table: RulesProgramTable) -> None:
+        if table.text_keys:
+            raise RuleExpressionException(RuleTables.UNKNOWN_CODE, f"The table '{table.id}' is keyed by text, not by a number.")
+
+    @staticmethod
+    def _require_text(table: RulesProgramTable) -> None:
+        if not table.text_keys:
+            raise RuleExpressionException(RuleTables.UNKNOWN_CODE, f"The table '{table.id}' is keyed by a number, not by text.")
+
+    @staticmethod
+    def _last_at_or_below(rows: Sequence[RulesProgramTableRow], key: Num) -> int:
+        low, high, found = 0, len(rows) - 1, -1
+        while low <= high:
+            middle = low + (high - low) // 2
+            if rows[middle].key <= key:
+                found = middle
+                low = middle + 1
+            else:
+                high = middle - 1
+        return found
+
+    @staticmethod
+    def _no_row(table: RulesProgramTable, key: Num) -> RuleExpressionException:
+        where = "." if table.match == RulesProgramTable.EXACT_MATCH else " in its range."
+        return RuleExpressionException(
+            RuleTables.NO_ROW_CODE,
+            f"The table '{table.id}' has no row for {key}{where} Test inTable({table.id}, ...) before reading it.")
+
+    @staticmethod
+    def _no_text_row(table: RulesProgramTable, key: str) -> RuleExpressionException:
+        return RuleExpressionException(
+            RuleTables.NO_ROW_CODE,
+            f"The table '{table.id}' has no row for \"{key}\". Test inTable({table.id}, ...) before reading it.")
+
+
+@dataclass(frozen=True)
 class RulesProgram:
     """The logic of a rules module, ready to run."""
 
@@ -773,6 +917,11 @@ class RulesProgram:
     state: Sequence[RulesProgramState] | None = None
     clear_alarms: Sequence[str] | None = None
     decisions: Sequence[RulesProgramDecision] | None = None
+    tables: Sequence[RulesProgramTable] | None = None
+
+    def tables_by_id(self) -> dict[str, RulesProgramTable]:
+        """The lookup tables by id, as a run's formulas read them."""
+        return {table.id: table for table in self.tables or []}
 
     def rules_of(self, decision: str) -> list[RulesProgramRule]:
         """The rules of one decision, in their order."""
@@ -969,7 +1118,7 @@ class RulesRuntime:
         calculated: dict[str, Num] = {}
         conditions: dict[str, bool] = {}
         values: dict[str, RuleValue] = {}
-        scope = RuleValues(values)
+        scope = RuleValues(values, program.tables_by_id())
         for name, value in inputs.items():
             values[name] = value
             trace.append(RulesTraceStep("input", name, str(value)))
@@ -1304,7 +1453,7 @@ class RulesRuntime:
             return _GroupDecision(None, None, None)
 
         failed: RulesProgramInvariant | None = None
-        proposed_values = RuleValues(proposed)
+        proposed_values = RuleValues(proposed, values.tables)
         for invariant in group.invariants or []:
             holds = invariant.condition.evaluate(proposed_values).boolean
             trace.append(RulesTraceStep("invariant", invariant.id, "holds" if holds else "violated"))

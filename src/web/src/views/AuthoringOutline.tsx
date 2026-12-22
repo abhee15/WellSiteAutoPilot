@@ -2,12 +2,13 @@ import { CircleAlert } from 'lucide-react';
 import { t } from '../localization';
 
 /** The parts of a module an author works through, in the order the outline lists them. */
-export type AuthoringSection = 'inputs' | 'parameters' | 'audits' | 'calculations' | 'rules' | 'state';
+export type AuthoringSection = 'inputs' | 'parameters' | 'tables' | 'audits' | 'calculations' | 'rules' | 'state';
 export const outline: {
   id: AuthoringSection;
   label:
     | 'flow.outlineInputs'
     | 'flow.outlineParameters'
+    | 'flow.outlineTables'
     | 'flow.outlineAudits'
     | 'flow.outlineCalculations'
     | 'flow.outlineRules'
@@ -15,6 +16,7 @@ export const outline: {
 }[] = [
   { id: 'inputs', label: 'flow.outlineInputs' },
   { id: 'parameters', label: 'flow.outlineParameters' },
+  { id: 'tables', label: 'flow.outlineTables' },
   { id: 'audits', label: 'flow.outlineAudits' },
   { id: 'calculations', label: 'flow.outlineCalculations' },
   { id: 'rules', label: 'flow.outlineRules' },

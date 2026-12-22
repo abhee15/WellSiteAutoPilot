@@ -138,6 +138,29 @@
       "maximumArguments": 1,
       "signature": "hasPrevious(state)",
       "summary": "True when the last completed run of this logic on this asset left a value for the state item."
+    },
+    {
+      "name": "lookup",
+      "parameters": [
+        "table",
+        "column",
+        "key"
+      ],
+      "minimumArguments": 3,
+      "maximumArguments": 3,
+      "signature": "lookup(table, column, key)",
+      "summary": "The value of a column of a lookup table for a key, found the way the table matches: the row with the key, the last row at or below it, or the straight line between the rows around it. Fails the run when the table has no row for the key; test inTable first."
+    },
+    {
+      "name": "inTable",
+      "parameters": [
+        "table",
+        "key"
+      ],
+      "minimumArguments": 2,
+      "maximumArguments": 2,
+      "signature": "inTable(table, key)",
+      "summary": "True when lookup finds a value in the table for the key."
     }
   ],
   "operators": [
@@ -231,6 +254,15 @@
     ],
     "oncePer": [
       "day"
+    ],
+    "tableMatch": [
+      "exact",
+      "below",
+      "interpolate"
+    ],
+    "tableKey": [
+      "number",
+      "text"
     ]
   },
   "limits": {
@@ -239,6 +271,9 @@
     "maximumItems": 32,
     "maximumDecisions": 8,
     "maximumDecisionRules": 256,
+    "maximumTables": 8,
+    "maximumTableColumns": 8,
+    "maximumTableRows": 128,
     "maximumIdentifierLength": 64,
     "maximumCodeLength": 128,
     "maximumAlarmIdLength": 64,

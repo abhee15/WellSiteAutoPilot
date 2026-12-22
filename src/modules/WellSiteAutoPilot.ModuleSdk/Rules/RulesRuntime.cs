@@ -35,7 +35,7 @@ public static class RulesRuntime
         var conditions = new Dictionary<string, bool>(StringComparer.Ordinal);
 
         var values = new Dictionary<string, RuleValue>(StringComparer.Ordinal);
-        var scope = new RuleValues(values);
+        var scope = new RuleValues(values, program.TablesById());
         foreach (var input in inputs)
         {
             values[input.Key] = input.Value;
@@ -382,7 +382,7 @@ public static class RulesRuntime
         }
 
         RulesProgramInvariant? failed = null;
-        var proposedValues = new RuleValues(proposed);
+        var proposedValues = new RuleValues(proposed, values.Tables);
         foreach (var invariant in group.Invariants ?? [])
         {
             var holds = invariant.Condition.Evaluate(proposedValues).Boolean;

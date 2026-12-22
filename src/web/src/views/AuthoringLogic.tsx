@@ -15,6 +15,7 @@ import {
   addParameter,
   addRule,
   addState,
+  addTable,
   blankGroup,
   blankRecommendation,
   functionNames,
@@ -47,6 +48,7 @@ import {
   isCondition,
   nameKinds,
   nameUnits,
+  expressionTables,
   groupUnits,
   groupSetpointProblem,
 } from './rulesModel';
@@ -66,7 +68,7 @@ import { NameField, nameError, useAuthoringNames, useGuardedRemove } from './Aut
 import { DecisionHead } from './AuthoringDecisions';
 import { addDecisionEverywhere, setCalculationKindEverywhere, updateGroupMember } from './rulesReferences';
 import type { DecisionClash } from './rulesModel';
-import type { ExpressionCheck, ExpressionIssue, ExpressionKind } from './expressionCheck';
+import type { ExpressionCheck, ExpressionIssue, ExpressionKind, ExpressionTable } from './expressionCheck';
 import type { MessageKey } from '../localization';
 
 const numberOf = (value: string) => (value === '' ? null : Number(value));
@@ -79,6 +81,9 @@ const noKinds: NameKinds = new Map();
 /** The unit of each number a formula may read that has one. */
 type NameUnits = ReadonlyMap<string, string>;
 const noUnits: NameUnits = new Map();
+/** The module's lookup tables, which a formula reads with lookup and inTable. */
+type NameTables = ReadonlyMap<string, ExpressionTable>;
+const noTables: NameTables = new Map();
 
 const kindKey: Record<ExpressionKind, MessageKey> = {
   number: 'flow.exprGivesNumber',
@@ -142,6 +147,17 @@ function issueText(issue: ExpressionIssue, text: string): string {
         return t('flow.exprChain');
       case 'sameKind':
         return t('flow.exprSameKind');
+      case 'unknownTable':
+        return t('flow.exprUnknownTable', { name: first });
+      case 'unknownColumn':
+        return t('flow.exprUnknownColumn', { table: first, columns: second });
+      case 'tableKey':
+        return t('flow.exprTableKey', {
+          table: first,
+          kind: second === 'text' ? t('flow.kindText') : t('flow.kindNumber'),
+        });
+      case 'tableValue':
+        return t('flow.exprTableValue', { name: first });
       default:
         return t('flow.exprIfKind');
     }
@@ -157,6 +173,7 @@ export function ExpressionField({
   state = noState,
   kinds = noKinds,
   units = noUnits,
+  tables = noTables,
   unit,
   expect,
   error,
@@ -169,6 +186,7 @@ export function ExpressionField({
   state?: StateKinds;
   kinds?: NameKinds;
   units?: NameUnits;
+  tables?: NameTables;
   /** The unit declared for what the formula works out, such as a calculation's or a suggested value's. */
   unit?: string | null;
   expect: ExpressionKind;
@@ -177,7 +195,7 @@ export function ExpressionField({
   onChange: (next: string) => void;
 }) {
   const insert = (word: string) => onChange(value + (value === '' || value.endsWith(' ') ? '' : ' ') + word);
-  const checked = checkExpression(value, names, state, kinds, units);
+  const checked = checkExpression(value, names, state, kinds, units, tables);
   const problem = checked
     ? 'issue' in checked
       ? issueText(checked.issue, value)
@@ -212,6 +230,20 @@ export function ExpressionField({
             {name}()
           </button>
         ))}
+        {[...tables].flatMap(([table, shape]) =>
+          shape.columns.map((column) => (
+            <button
+              key={table + '.' + column}
+              type="button"
+              className="authoring-chip"
+              data-function
+              aria-label={t('flow.tableChip', { table, column })}
+              onClick={() => insert('lookup(' + table + ', ' + column + ', ')}
+            >
+              {table}.{column}
+            </button>
+          )),
+        )}
       </div>
     </div>
   );
@@ -373,13 +405,14 @@ export function AddDecisionForm({
 }
 
 /** A step that is added by its name alone. */
-export type NamedStepKind = 'setting' | 'audit' | 'calculation' | 'state';
+export type NamedStepKind = 'setting' | 'table' | 'audit' | 'calculation' | 'state';
 
 const namedStepAdd: Record<
   NamedStepKind,
   { action: MessageKey; add: (rules: RulesModel, name: string) => RulesModel }
 > = {
   setting: { action: 'flow.addParameter', add: addParameter },
+  table: { action: 'flow.addTable', add: addTable },
   audit: { action: 'flow.addAudit', add: addAudit },
   calculation: { action: 'flow.addCalculation', add: addCalculation },
   state: { action: 'flow.addState', add: addState },
@@ -498,6 +531,7 @@ export function CalculationCard({
         state={stateKindsOf(rules)}
         kinds={nameKinds(rules, names.textInputs)}
         units={nameUnits(rules, names.inputUnits)}
+        tables={expressionTables(rules)}
         unit={condition ? null : item.unit}
         expect={condition ? 'boolean' : 'number'}
         onChange={(next) => onChange(updateCalculation(rules, index, { expression: next }))}
@@ -538,6 +572,7 @@ function RecommendationFields({
   state,
   kinds,
   units,
+  tables,
   commands,
   setpointProblem,
   onChange,
@@ -547,6 +582,7 @@ function RecommendationFields({
   state: StateKinds;
   kinds: NameKinds;
   units: NameUnits;
+  tables: NameTables;
   commands: AdapterCommandResponse[];
   /** In a group, invariants read the setpoint by name, so it is renamed like a name; elsewhere it is plain text. */
   setpointProblem?: (name: string) => NameProblem | undefined;
@@ -623,6 +659,7 @@ function RecommendationFields({
         state={state}
         kinds={kinds}
         units={units}
+        tables={tables}
         unit={recommend.unit}
         expect="number"
         onChange={(next) => set({ valueExpression: next })}
@@ -755,6 +792,7 @@ function GroupFields({
   state,
   kinds,
   units,
+  tables,
   commands,
   onMember,
   onChange,
@@ -764,6 +802,7 @@ function GroupFields({
   state: StateKinds;
   kinds: NameKinds;
   units: NameUnits;
+  tables: NameTables;
   commands: AdapterCommandResponse[];
   /** One member changed; its setpoint is read by the invariants, so a new name follows into them. */
   onMember: (index: number, next: RuleRecommendation) => void;
@@ -799,6 +838,7 @@ function GroupFields({
               state={state}
               kinds={kinds}
               units={units}
+              tables={tables}
               commands={commands}
               setpointProblem={(name) => groupSetpointProblem(names, group, index, name)}
               onChange={(next) => onMember(index, next)}
@@ -836,6 +876,7 @@ function GroupFields({
                 state={state}
                 kinds={kinds}
                 units={invariantUnits}
+                tables={tables}
                 expect="boolean"
                 onChange={(next) => onChange(updateInvariant(group, index, { expression: next }))}
               />
@@ -935,6 +976,7 @@ export function RuleCard({
   const state = stateKindsOf(rules);
   const kinds = nameKinds(rules, named.textInputs);
   const units = nameUnits(rules, named.inputUnits);
+  const tables = expressionTables(rules);
   const outcome: 'report' | 'hold' | 'single' | 'group' =
     item.group !== undefined ? 'group' : item.recommend !== null ? 'single' : (intent ?? 'report');
   // Each decision tries only its own rules, so a rule's place is among the rules of its decision.
@@ -1046,6 +1088,7 @@ export function RuleCard({
           state={state}
           kinds={kinds}
           units={units}
+          tables={tables}
           expect="boolean"
           // A rule saves only with a condition, so an empty one is marked like the other required fields.
           required={item.when.trim() === ''}
@@ -1094,6 +1137,7 @@ export function RuleCard({
               state={state}
               kinds={kinds}
               units={units}
+              tables={tables}
               commands={commands}
               onMember={(member, next) =>
                 named.reshape((content) => updateGroupMember(content, index, member, next, names))
@@ -1108,6 +1152,7 @@ export function RuleCard({
               state={state}
               kinds={kinds}
               units={units}
+              tables={tables}
               commands={commands}
               onChange={(next) => onChange(updateRule(rules, index, { recommend: next }))}
             />
@@ -1122,6 +1167,7 @@ export function RuleCard({
               state={state}
               kinds={kinds}
               units={units}
+              tables={tables}
               expect={declared.kind === 'bool' ? 'boolean' : 'number'}
               onChange={(next) => onChange(setRuleState(rules, index, declared.name, next))}
             />

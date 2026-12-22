@@ -196,6 +196,7 @@ await WellSiteAutoPilot.ExecutionContractV2Tests.RulesDecisionChecks.RunAsync();
 await WellSiteAutoPilot.ExecutionContractV2Tests.RulesConditionChecks.RunAsync();
 await WellSiteAutoPilot.ExecutionContractV2Tests.RulesFormulaCheckChecks.RunAsync();
 await WellSiteAutoPilot.ExecutionContractV2Tests.RulesStepNoteChecks.RunAsync();
+await WellSiteAutoPilot.ExecutionContractV2Tests.RulesTableChecks.RunAsync();
 WellSiteAutoPilot.ExecutionContractV2Tests.RulesUnitChecks.Run();
 await WellSiteAutoPilot.ExecutionContractV2Tests.PackageHostChecks.RunAsync();
 await WellSiteAutoPilot.ExecutionContractV2Tests.DeclarativePackageChecks.RunAsync(request, now);
