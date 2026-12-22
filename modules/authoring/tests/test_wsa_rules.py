@@ -13,9 +13,24 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 from wsa_rules import (  # noqa: E402
-    LogicModuleIdentity, Num, RuleExpressionException, RuleFormula, RuleMath, RuleTemplate, RuleValue, RulesModuleHost,
-    RulesModuleInput, RulesModuleShape, RulesProgram, RulesProgramCalculation, RulesProgramRule, RulesProgramSetting,
-    RulesRunContext, RulesRuntime, dumps, loads,
+    LogicModuleIdentity,
+    Num,
+    RuleExpressionException,
+    RuleFormula,
+    RuleMath,
+    RulesModuleHost,
+    RulesModuleInput,
+    RulesModuleShape,
+    RulesProgram,
+    RulesProgramCalculation,
+    RulesProgramRule,
+    RulesProgramSetting,
+    RulesRunContext,
+    RulesRuntime,
+    RuleTemplate,
+    RuleValue,
+    dumps,
+    loads,
 )
 
 ASSET = "4f0c1f3e-0a59-4c55-9a43-7d2c1b9e6a10"
