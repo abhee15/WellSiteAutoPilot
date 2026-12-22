@@ -32,7 +32,17 @@ internal static class AdapterOperationChecks
                 if (operation.Key == ForeSiteWellTestReference.Latest.Key)
                     Check(JsonSerializer.Deserialize<LatestWellTestResult>(docs.ResponseExampleJson, json)?.Test?.Validation
                         .ClassificationDescription == "RejectedTest", "Latest test example must retain provider validation.");
-                if (operation.Capability == ProviderCapabilityKind.ConfigurationData)
+                // An asset attribute is configuration answered on the current-value route, as text; any other configuration read
+                // answers with the configuration result.
+                if (operation.CapabilityId == AdapterReadRules.AssetAttributeCapability)
+                {
+                    var value = JsonSerializer.Deserialize<EngineeringValue>(docs.ResponseExampleJson, json)!;
+                    Check(value.Quantity == operation.Quantity && value.Text is { Length: > 0 } && value.Value is null &&
+                        MeasurementPayloadLimits.IsValid(value), "Attribute example type mismatch");
+                    Check(ShippedReadRules.Find(adapter.Key)?.ServesAttribute(operation.Quantity, operation.CapabilityId) == true,
+                        "Descriptor disagrees with executable attribute read rules.");
+                }
+                else if (operation.Capability == ProviderCapabilityKind.ConfigurationData)
                     Check(JsonSerializer.Deserialize<AssetConfigurationResult>(docs.ResponseExampleJson, json)?.AssetExternalId == "101", "Configuration example type mismatch");
                 if (operation.Capability == ProviderCapabilityKind.HistoricalData)
                 {

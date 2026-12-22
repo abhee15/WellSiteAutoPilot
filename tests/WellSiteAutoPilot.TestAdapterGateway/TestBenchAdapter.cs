@@ -89,7 +89,10 @@ public static class TestBenchAdapter
                 ProviderCapabilityKind.ConfigurationData, AdapterReadRules.AssetAttributeCapability, "1.0",
                 EngineeringOperationSchemas.CurrentRequest, EngineeringOperationSchemas.CurrentResponse, TimestampSemantics,
                 QualitySemantics, new(1, MeasurementPayloadLimits.MaximumValueBytes, MeasurementPayloadLimits.MaximumReplyBytes,
-                    ReadTimeoutSeconds), PanelAttribute, CompressorKind, ValueExamples: ["PLC-A", "PLC-B"]),
+                    ReadTimeoutSeconds), PanelAttribute, CompressorKind, ValueExamples: ["PLC-A", "PLC-B"])
+            {
+                Documentation = AdapterReferenceExamples.Attribute("CMP-1", PanelAttribute, "PLC-A", "testbench:CMP-1", "Good", null)
+            },
             HistoricalReadLimits.Operation("history.suctionpressure", "SuctionPressure", CompressorKind, ReadTimeoutSeconds,
                 TimestampSemantics, QualitySemantics) with
             { Documentation = AdapterReferenceExamples.History("CMP-1", "SuctionPressure", "psi", "testbench:CMP-1", "Good") }

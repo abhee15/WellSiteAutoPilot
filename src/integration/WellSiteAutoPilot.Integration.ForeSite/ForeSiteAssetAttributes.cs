@@ -66,7 +66,11 @@ internal static class ForeSiteAssetAttributeOperations
         "Read time: the well record has a change date but no observation time.",
         "Configuration has no quality code; values are Uncertain. A well whose device type ForeSite does not know has no value.",
         new(1, MeasurementPayloadLimits.MaximumValueBytes, MeasurementPayloadLimits.MaximumReplyBytes, MeasurementReadBudgets.GatewayMaximumSeconds),
-        ForeSiteAssetAttributes.DeviceType, ForeSiteAdapter.WellResourceKind, ValueExamples: DeviceTypeExamples);
+        ForeSiteAssetAttributes.DeviceType, ForeSiteAdapter.WellResourceKind, ValueExamples: DeviceTypeExamples) with
+    {
+        Documentation = Example(ForeSiteAssetAttributes.DeviceType, "WellPilotRPOC",
+            "GET Wells/Well/{wellId}; then POST WellConfig/GetWellAutonomousControlGroupData with the well's asset, falling back to PrincipalDeviceType.")
+    };
 
     public static AdapterOperationDescriptor WellTypeRead { get; } = DeviceTypeRead with
     {
@@ -75,8 +79,13 @@ internal static class ForeSiteAssetAttributeOperations
         QualitySemantics = "Configuration has no quality code; values are Uncertain. A well type ForeSite reports with an unknown id has no value.",
         Limits = new(1, MeasurementPayloadLimits.MaximumValueBytes, MeasurementPayloadLimits.MaximumReplyBytes, ForeSiteAdapter.DefaultReadTimeoutSeconds),
         Quantity = ForeSiteAssetAttributes.WellType,
+        Documentation = Example(ForeSiteAssetAttributes.WellType, "RRL", "GET Wells/Well/{wellId}; WellType shown as its abbreviation."),
         ValueExamples = [.. ForeSiteWellTypes.Classification.Classes.Select(item => item.Key)]
     };
 
     public static IReadOnlyList<AdapterOperationDescriptor> All { get; } = [DeviceTypeRead, WellTypeRead];
+
+    private static AdapterOperationDocumentation Example(string quantity, string text, string providerReference) =>
+        AdapterReferenceExamples.Attribute("101", quantity, text, ForeSiteAssetAttributes.Source, "Uncertain",
+            ForeSiteAssetAttributes.TimestampKind) with { ProviderReference = providerReference };
 }
