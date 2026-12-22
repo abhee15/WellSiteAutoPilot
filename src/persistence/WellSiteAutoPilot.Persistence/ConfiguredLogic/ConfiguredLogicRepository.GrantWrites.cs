@@ -1,4 +1,3 @@
-using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using WellSiteAutoPilot.Application.Security;
@@ -159,13 +158,12 @@ public sealed partial class ConfiguredLogicRepository
             actor.IdentityName.Length > 256 || actor.IdentityName.Any(char.IsControl)) throw DraftDenied();
         try
         {
-            await using var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
-            await stage();
-            await dbContext.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
+            // A write PostgreSQL could not serialize against concurrent background work runs again from the start, so only
+            // a change that still conflicts after it (or a duplicate) reaches the user as a conflict.
+            await SerializableWrite.RunAsync(dbContext, stage, cancellationToken);
         }
-        catch (Exception exception) when (exception.GetBaseException() is PostgresException postgres &&
-            postgres.SqlState is PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected or PostgresErrorCodes.UniqueViolation)
+        catch (Exception exception) when (SerializableWrite.IsRetryable(exception) ||
+            exception.GetBaseException() is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             throw new WellSiteAutoPilotException("CONFIGURED_LOGIC_REVISION_CONFLICT", FailureKind.Conflict,
                 "Configuration or access changed concurrently. Reload before retrying.", innerException: exception);
