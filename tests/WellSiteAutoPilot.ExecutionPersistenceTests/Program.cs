@@ -385,5 +385,26 @@ if (await repository.ApplyFailedWithDiagnosticsAsync(diagnosticMessage, "ci-diag
     startedAt, completedAt, "EXECUTION_INPUT_STALE", diagnosticJson) != ExecutionResultDisposition.AlreadyProcessed)
     throw new InvalidOperationException("Failure diagnostics changed Inbox replay semantics.");
 
+// ADR-014: a provider message is stored only as normalized text; anything else loses the message, never the row.
+foreach (var (offset, said, stored) in new[] {
+    (2, "Failed to execute UIS command GETSPDATA on well 10.", "Failed to execute UIS command GETSPDATA on well 10."),
+    (3, "two\nlines\u202E", (string?)null) })
+{
+    var messageRequest = await service.RequestConfiguredShadowAsync(configuredCommand with
+    { ConfiguredLogicId = Guid.NewGuid(), ConfigurationRevisionId = Guid.NewGuid(), ScheduledForUtc = scheduledForUtc.AddHours(offset) },
+        "provider-message-persistence-" + offset);
+    var messageJson = JsonSerializer.Serialize(new[] {
+        new ExecutionInputDiagnosticV1(diagnosticInput.RequirementId, diagnosticInput.AssetId, null, diagnosticInput.Quantity,
+            null, null, null, null, null, "Unknown", "FORESITE_SETPOINTS_ERROR", said) }, messageJsonOptions);
+    await repository.ApplyFailedWithDiagnosticsAsync(Guid.NewGuid(), "ci-diagnostic-consumer", messageRequest.Id,
+        startedAt, completedAt, "FORESITE_SETPOINTS_ERROR", messageJson);
+    using var messageEvidence = JsonDocument.Parse((await service.GetRequiredAsync(messageRequest.Id)).OutputJson!);
+    var row = messageEvidence.RootElement.GetProperty("inputDiagnostics");
+    var kept = row.GetArrayLength() == 1 && row[0].TryGetProperty("providerMessage", out var value) &&
+        value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+    if (row.GetArrayLength() != 1 || kept != stored)
+        throw new InvalidOperationException("Failure persistence must keep a normalized provider message and drop any other, keeping the row.");
+}
+
 Console.WriteLine("Execution V1/V2 persistence, atomic terminal disposition, conflict auditing, durable outbox, Inbox, and activity checks passed.");
 return 0;

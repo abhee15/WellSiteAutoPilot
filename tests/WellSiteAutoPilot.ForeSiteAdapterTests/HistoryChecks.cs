@@ -100,7 +100,9 @@ internal static class HistoryChecks
         {
             handler.Payload = payload;
             try { await provider.ReadHistoryAsync(request); throw new InvalidOperationException("Invalid history payload accepted."); }
-            catch (ForeSiteMeasurementException error) when (error.Code == code && !error.Message.Contains("SECRET", StringComparison.Ordinal)) { }
+            catch (ForeSiteMeasurementException error) when (error.Code == code && !error.Message.Contains("SECRET", StringComparison.Ordinal) &&
+                // ForeSite's own status for a refused trend is passed on as its provider message (ADR-014); nothing else is.
+                error.ProviderMessage == (code == "FORESITE_TREND_FAILED" ? "unknown SECRET" : null)) { }
         }
         handler.Payload = new string(' ', HistoricalReadLimits.MaximumSourceBytes + 1);
         handler.Chunked = true;

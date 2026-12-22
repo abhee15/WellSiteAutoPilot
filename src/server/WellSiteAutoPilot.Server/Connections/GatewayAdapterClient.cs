@@ -107,12 +107,13 @@ public sealed class GatewayAdapterClient(HttpClient client, IConfiguration confi
         {
             if (!response.IsSuccessStatusCode)
             {
-                // Keep provider text and connection settings within the Server/Gateway boundary.
+                // Keep upstream body text and connection settings within the Server/Gateway boundary. Only the stable code and
+                // the provider-reported message (normalized again here, ADR-014) cross it; the problem's detail does not.
                 var problem = await response.Content.ReadFromJsonAsync<WellSiteAutoPilot.Http.WellSiteProblemDetails>(cancellationToken);
                 var code = problem?.Code;
-                throw ReadFailure(code is { Length: > 0 and <= 128 } && char.IsAsciiLetterUpper(code[0]) &&
-                    code.All(c => char.IsAsciiLetterUpper(c) || char.IsAsciiDigit(c) || c == '_')
-                    ? code : "EXECUTION_READ_GATEWAY_FAILED");
+                var typed = code is { Length: > 0 and <= 128 } && char.IsAsciiLetterUpper(code[0]) &&
+                    code.All(c => char.IsAsciiLetterUpper(c) || char.IsAsciiDigit(c) || c == '_');
+                throw ReadFailure(typed ? code! : "EXECUTION_READ_GATEWAY_FAILED", typed ? problem!.ProviderMessage : null);
             }
             return await response.Content.ReadFromJsonAsync<T>(cancellationToken)
                 ?? throw ReadFailure("EXECUTION_READ_GATEWAY_INVALID");
@@ -203,8 +204,9 @@ public sealed class GatewayAdapterClient(HttpClient client, IConfiguration confi
         }
     }
 
-    private static WellSiteAutoPilotException ReadFailure(string code) =>
-        new(code, FailureKind.DependencyUnavailable, "The authorized measurement could not be acquired.");
+    private static WellSiteAutoPilotException ReadFailure(string code, string? providerMessage = null) =>
+        new(code, FailureKind.DependencyUnavailable, "The authorized measurement could not be acquired.")
+        { ProviderMessage = providerMessage };
 
     private HttpRequestMessage Authorized(HttpMethod method, string path, IReadOnlyDictionary<string, string?>? settings = null)
     {

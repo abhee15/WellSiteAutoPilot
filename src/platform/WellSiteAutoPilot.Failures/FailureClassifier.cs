@@ -13,7 +13,8 @@ public static class FailureClassifier
                 known.Kind,
                 TitleFor(known.Kind),
                 known.SafeDetail,
-                known.Retryable),
+                known.Retryable,
+                known.ProviderMessage),
 
             UnauthorizedAccessException => new FailureDescriptor(
                 FailureCodes.AuthorizationDenied,

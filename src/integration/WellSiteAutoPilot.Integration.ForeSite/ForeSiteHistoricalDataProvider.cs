@@ -52,9 +52,10 @@ public sealed class ForeSiteHistoricalDataProvider(ForeSiteSession session) : IB
                 // The point is not trended for this well. That is an empty series, not a provider failure.
                 return new HistoricalReadResult(request.Quantity, "foresite:trends", Text(item, "PointUDC"), "Raw",
                     request.StartUtc.ToUniversalTime(), request.EndUtc.ToUniversalTime(), [], false, ["NO_TREND_DATA"]);
-            if (item.ValueKind != JsonValueKind.Object || Text(item, "ErrorMessage") is not { } status ||
-                !string.Equals(status, "Success", StringComparison.OrdinalIgnoreCase))
+            if (item.ValueKind != JsonValueKind.Object || Text(item, "ErrorMessage") is not { } status)
                 throw new ForeSiteMeasurementException("FORESITE_TREND_FAILED");
+            if (!string.Equals(status, "Success", StringComparison.OrdinalIgnoreCase))
+                throw ForeSiteMeasurementException.Reported("FORESITE_TREND_FAILED", status);
             var reported = Text(item, "Units");
             if (reported is { Length: > 64 }) throw new ForeSiteMeasurementException("FORESITE_UNIT_MISSING");
             var (unit, scale) = ReconcileUnit(catalogued, reported);

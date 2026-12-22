@@ -116,7 +116,8 @@ Failed V2/V3 executions retain at most 64 input diagnostics in the existing
 execution OutputJson envelope (`inputDiagnostics`). The engine preserves the
 original typed exception and collects values/UTC times/known quality/outcome
 codes; it excludes provider response text, mapping JSON, settings and failed
-module outputs. Persistence admits only observations matching a snapshotted
+module outputs. The one provider text it keeps is a refused read's normalized
+provider message (ADR-014), at most 4,096 characters per run. Persistence admits only observations matching a snapshotted
 requirement/Asset/quantity/connection, bounds JSON at 32 KiB, and retains the
 existing atomic terminal/Inbox/conflict-audit behavior. Old failure messages and
 repository implementations keep their previous behavior. ExecutionDetailPanel
@@ -158,6 +159,8 @@ caller cancellation propagates. Malformed/empty error responses become
 `EXECUTION_READ_PLAN_INVALID`, which is reserved for request/reference validation.
 Valid bounded uppercase provider codes remain available for diagnostics, while
 upstream body text and service caller credentials stay outside worker replies.
+Beside a typed code, the Gateway problem's `providerMessage` crosses, normalized
+again (ADR-014); its `detail` never does.
 API contract regressions cover HTML/login responses, absent bodies, typed errors,
 invalid codes, malformed success, transport failure, timeout and cancellation.
 
