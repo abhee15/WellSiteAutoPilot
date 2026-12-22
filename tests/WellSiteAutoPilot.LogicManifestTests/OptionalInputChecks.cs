@@ -4,8 +4,9 @@ using WellSiteAutoPilot.Domain.Logic;
 
 /// <summary>
 /// P241: the shared rule behind assignment, live preview and the worker. An optional input is waived only when the
-/// runtime leaves missing optional inputs out (a rules module) and the provider never reports it for the well; every
-/// other support problem still blocks, and every other runtime still needs every input.
+/// runtime leaves missing optional inputs out (a rules module, or a .NET code module built for SDK 1.4.0 or later) and the
+/// provider never reports it for the well; every other support problem still blocks, and every other runtime still needs
+/// every input.
 /// </summary>
 internal static class OptionalInputChecks
 {
@@ -30,6 +31,25 @@ internal static class OptionalInputChecks
         foreach (var entryPoint in new[] { "wsa.declarative.threshold.v1", "wsa.declarative.difference.v1", "main:run", "WSA.DECLARATIVE.RULES.V1", "wsa.declarative.rules.v3" })
             if (OptionalInputs.HonouredBy(Manifest(entryPoint)))
                 throw new InvalidOperationException($"Entry point '{entryPoint}' needs every input, so it must not honour optional.");
+
+        // A .NET code module built for the SDK that hands a module its inputs as declared (one written from rules, for
+        // example) honours optional inputs too; a module built for an older SDK, a structured module and the platform's other
+        // declarative modules keep the contract they were written against.
+        LogicModuleManifest Code(string sdk, int manifestVersion = 1) =>
+            Manifest("Acme.Module") with { MinimumSdkVersion = sdk, ManifestVersion = manifestVersion };
+        foreach (var honouring in new[] { Code(OptionalInputs.DeclaredInputsSdkVersion), Code("1.10.0"), Code("2.0.0"), Code("1.4.0", 3) })
+            if (!OptionalInputs.HonouredBy(honouring) || !OptionalInputs.ReceivesDeclaredInputs(honouring))
+                throw new InvalidOperationException($"A code module needing SDK {honouring.MinimumSdkVersion} must receive its inputs as declared.");
+        foreach (var older in new[]
+                 {
+                     Code("1.3.9"), Code("1.4.0-beta.1"), Code("1.0.0"), Code("1.4.0", 2), Code("1.4"),
+                     Manifest(DeclarativeThresholdModule.EntryPoint) with { MinimumSdkVersion = "1.4.0" },
+                     Code("1.4.0") with { Runtime = LogicRuntimeKind.Python }
+                 })
+            if (OptionalInputs.HonouredBy(older) || OptionalInputs.ReceivesDeclaredInputs(older))
+                throw new InvalidOperationException($"{older.EntryPoint} needing SDK {older.MinimumSdkVersion} ({older.Runtime}, manifest {older.ManifestVersion}) must need every input.");
+        if (OptionalInputs.ReceivesDeclaredInputs(Manifest("wsa.declarative.rules.v1") with { MinimumSdkVersion = "1.4.0" }))
+            throw new InvalidOperationException("A rules module honours optional inputs through its own entry point, not as a code module.");
 
         foreach (var honoured in new[] { true, false })
         {

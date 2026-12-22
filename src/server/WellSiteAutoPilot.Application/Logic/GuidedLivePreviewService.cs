@@ -8,6 +8,7 @@ using WellSiteAutoPilot.Domain.Logic;
 using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
 using WellSiteAutoPilot.ModuleSdk;
+using WellSiteAutoPilot.ModuleSdk.Rules;
 
 namespace WellSiteAutoPilot.Application.Logic;
 
@@ -26,7 +27,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
     public async Task<GuidedRulesLivePreview> PreviewRulesAsync(Guid draftId, int expectedRevision, Guid assetId,
         AccessSubject subject, CancellationToken cancellationToken = default)
     {
-        var draft = await drafts.GetAsync(draftId, subject, cancellationToken);
+        var draft = await RulesDraftAsync(draftId, subject, cancellationToken);
         draft.RequireRevision(expectedRevision);
         var manifest = draft.Content.Manifest;
         if (draft.Content.RulesJson is null)
@@ -103,7 +104,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
     public async Task<IReadOnlyList<GuidedInputCompatibility>> CheckCompatibilityAsync(Guid draftId, int expectedRevision,
         Guid assetId, AccessSubject subject, CancellationToken cancellationToken = default)
     {
-        var draft = await drafts.GetAsync(draftId, subject, cancellationToken);
+        var draft = await RulesDraftAsync(draftId, subject, cancellationToken);
         draft.RequireRevision(expectedRevision);
         var manifest = draft.Content.Manifest;
         var source = await ReadContextAsync(subject, assetId, cancellationToken);
@@ -267,7 +268,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         DateTimeOffset? start, DateTimeOffset? end, int maximumSamples, AccessSubject subject,
         GuidedSiteHistoryWindow? siteWindow = null, CancellationToken cancellationToken = default)
     {
-        var draft = await drafts.GetAsync(draftId, subject, cancellationToken);
+        var draft = await RulesDraftAsync(draftId, subject, cancellationToken);
         draft.RequireRevision(expectedRevision);
         var input = draft.Content.Manifest.DataRequirements.SingleOrDefault(item => item.Id == inputId);
         // Authoring declares every input with a value schema, so a plain numeric schema is still a scalar series.
@@ -319,7 +320,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         Guid assetId, DateTimeOffset startUtc, DateTimeOffset endUtc, AccessSubject subject, string? quantity = null,
         CancellationToken cancellationToken = default)
     {
-        var draft = await drafts.GetAsync(draftId, subject, cancellationToken);
+        var draft = await RulesDraftAsync(draftId, subject, cancellationToken);
         draft.RequireRevision(expectedRevision);
         if (quantity is not null && !ForeSiteDailyAverageContract.IsObservableQuantityName(quantity))
             throw new WellSiteAutoPilotException("GUIDED_PRODUCTION_DAYS_QUANTITY_INVALID", FailureKind.Validation,
@@ -378,7 +379,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
             throw new WellSiteAutoPilotException("GUIDED_QUANTITY_DISCOVERY_REQUEST_INVALID", FailureKind.Validation,
                 "Choose a supported quantity source and an ordered whole-second window.");
 
-        var draft = await drafts.GetAsync(draftId, subject, cancellationToken);
+        var draft = await RulesDraftAsync(draftId, subject, cancellationToken);
         draft.RequireRevision(expectedRevision);
         var initial = await ReadContextAsync(subject, assetId, cancellationToken);
         await RequireMatchingAssetAsync(draft.Content.Manifest, initial, subject, cancellationToken);
@@ -413,7 +414,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
     public async Task<IReadOnlyList<string>> ListQuantitySourcesAsync(Guid draftId, int expectedRevision, Guid assetId,
         AccessSubject subject, CancellationToken cancellationToken = default)
     {
-        var draft = await drafts.GetAsync(draftId, subject, cancellationToken);
+        var draft = await RulesDraftAsync(draftId, subject, cancellationToken);
         draft.RequireRevision(expectedRevision);
         var initial = await ReadContextAsync(subject, assetId, cancellationToken);
         await RequireMatchingAssetAsync(draft.Content.Manifest, initial, subject, cancellationToken);
@@ -621,7 +622,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
     public async Task<GuidedSurfaceCards> ReadSurfaceCardsAsync(Guid draftId, int expectedRevision, Guid assetId,
         AccessSubject subject, CancellationToken cancellationToken = default)
     {
-        var draft = await drafts.GetAsync(draftId, subject, cancellationToken);
+        var draft = await RulesDraftAsync(draftId, subject, cancellationToken);
         draft.RequireRevision(expectedRevision);
         var initial = await ReadContextAsync(subject, assetId, cancellationToken);
         await RequireMatchingAssetAsync(draft.Content.Manifest, initial, subject, cancellationToken);
@@ -689,7 +690,15 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         if (!SameSource(initial, current))
             throw new WellSiteAutoPilotException("GUIDED_LIVE_SOURCE_CHANGED", FailureKind.Conflict,
                 "The sample asset or connection changed. Select it again.");
-        (await drafts.GetAsync(draftId, subject, cancellationToken)).RequireRevision(expectedRevision);
+        (await RulesDraftAsync(draftId, subject, cancellationToken)).RequireRevision(expectedRevision);
+    }
+
+    // Trying a draft against a live asset is for drafts authored in the app. A code draft is tested where it was written.
+    private async Task<GuidedModuleDraft> RulesDraftAsync(Guid draftId, AccessSubject subject, CancellationToken cancellationToken)
+    {
+        var draft = await drafts.GetAsync(draftId, subject, cancellationToken);
+        draft.RequireRules();
+        return draft;
     }
 
     private async Task RequireMatchingAssetAsync(LogicModuleManifest manifest, PreviewSource source,
@@ -750,7 +759,7 @@ public sealed record GuidedDiscoveredQuantity(string Quantity, string? Unit, str
 public sealed record GuidedInputCompatibility(string InputId, string Quantity, string Status, string? ReasonCode,
     long? AgeSeconds = null, int? MaximumAgeSeconds = null);
 
-public sealed record GuidedRulesLivePreview(Rules.RulesRunResult? Result, string? FailureCode, IReadOnlyList<GuidedLiveReading> Readings);
+public sealed record GuidedRulesLivePreview(RulesRunResult? Result, string? FailureCode, IReadOnlyList<GuidedLiveReading> Readings);
 public sealed record GuidedLiveReading(string InputId, string Quantity, decimal? Value, string Unit,
     DateTimeOffset TimestampUtc, string Quality, string? TimestampKind)
 {

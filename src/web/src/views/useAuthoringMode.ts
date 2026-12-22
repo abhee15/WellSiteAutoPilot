@@ -1,12 +1,15 @@
 import { useState } from 'react';
 
-export type AuthoringMode = 'workflow' | 'editor';
+export type AuthoringMode = 'workflow' | 'flow' | 'editor';
+
+const modes: readonly AuthoringMode[] = ['workflow', 'flow', 'editor'];
 
 const STORAGE_KEY = 'wsa.authoring.mode';
 
 function readStored(): AuthoringMode {
   try {
-    return window.localStorage.getItem(STORAGE_KEY) === 'editor' ? 'editor' : 'workflow';
+    const stored = window.localStorage.getItem(STORAGE_KEY);
+    return modes.find((mode) => mode === stored) ?? 'workflow';
   } catch {
     return 'workflow';
   }

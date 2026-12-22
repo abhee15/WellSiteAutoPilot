@@ -9,6 +9,7 @@
     <Project Path="src/server/WellSiteAutoPilot.Domain/WellSiteAutoPilot.Domain.csproj" />
     <Project Path="src/server/WellSiteAutoPilot.Application/WellSiteAutoPilot.Application.csproj" />
     <Project Path="src/server/WellSiteAutoPilot.Infrastructure/WellSiteAutoPilot.Infrastructure.csproj" />
+    <Project Path="src/server/WellSiteAutoPilot.ModuleBuild/WellSiteAutoPilot.ModuleBuild.csproj" />
     <Project Path="src/server/WellSiteAutoPilot.Server/WellSiteAutoPilot.Server.csproj" />
   </Folder>
   <Folder Name="/src/persistence/">

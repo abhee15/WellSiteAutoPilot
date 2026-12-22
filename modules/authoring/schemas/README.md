@@ -143,6 +143,20 @@ the adapter stub for the draft's pinned adapter, the manifest, the rules and the
 scenarios. Only the draft's author can download it, and the same draft always
 downloads to the same bytes.
 
+With `?format=dotnet` the draft downloads instead as a .NET code project written
+from its rules (`<module>-<version>-dotnet.zip`): `wsa-project.json`, the adapter
+stub, the manifest naming the written module as its entry point, and under
+`code/` the C# project, `LogicModule.cs` (the module's shape), `Formulas.cs`
+(every formula as a method), a README, and the module SDK it compiles against
+in `code/sdk`. It gives the same result as the rules on every input; CI builds it
+for every sample and runs each scenario through both. Rules that do not yet pass
+the checks of a submitted draft are refused with the failing check (a draft with
+no rules with `GUIDED_RULES_MISSING`), and any other format with
+`MODULE_PROJECT_FORMAT_UNKNOWN`. Build it with `dotnet publish code/<project>.csproj
+-c Release -o payload` and pack the payload with `module pack`, or import it back
+as a code draft (below). A code draft downloads as the code project it holds,
+whatever the format asked for.
+
 **Import project** on the same list (`POST /api/v1/guided-module-drafts/import`,
 the `.zip` sent as `application/octet-stream`) always makes a new draft owned by
 whoever imports it; no existing draft is changed. The archive may hold the project
@@ -150,9 +164,17 @@ inside one folder, as most tools zip a folder, and macOS resource forks are
 skipped. The import is saved through the same checks as a draft saved in the app,
 so a project the app accepts imports and downloads again unchanged. Inputs the
 installed adapter cannot read do not stop an import: they come back with the new
-draft, with the live test's reason, as do files nothing reads. A code project is
-refused with `MODULE_PROJECT_CODE_NOT_IMPORTABLE` (pack it with the module SDK
-and upload the package under Logic modules); a file that is not a readable zip,
+draft, with the live test's reason, as do files nothing reads. A code project (a
+.NET or Python one) becomes a code draft: the app builds it from its source on
+import and again on submit, and refuses a project that does not compile with
+`MODULE_CODE_BUILD_FAILED` (the compiler's first errors by file and line) and a
+project file the app does not build with `MODULE_CODE_PROJECT_UNSUPPORTED`. A code
+draft is changed by sending the changed project to `PUT
+/api/v1/guided-module-drafts/{id}/project?expectedRevision=`, which saves it as the
+next revision; it must be the same module, version, runtime and provider, and the draft must
+not be in review. A rules project sent there is refused with
+`MODULE_PROJECT_NOT_CODE`. A code draft is submitted with `POST
+/api/v1/guided-module-drafts/{id}/code-submit`. A file that is not a readable zip,
 or holds no `wsa-project.json`, with `MODULE_PROJECT_INVALID`; an archive over
 16 MiB with `MODULE_PROJECT_TOO_LARGE`.
 

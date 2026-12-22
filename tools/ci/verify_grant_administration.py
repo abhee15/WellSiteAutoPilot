@@ -302,6 +302,106 @@ assert request("POST", second_review_url + "/approve", body=approve_guided)["pac
 assert request("GET", queue_url, OTHER) == []
 assert request("GET", second_review_url, OTHER)["status"] == "Approved"
 
+# A code draft: a .NET project written from a draft's rules comes back through import as the importer's own draft, which
+# the server builds from its source. It is submitted as code, reviewed as source, and after a request for changes it takes
+# the next revision only from a newer copy of its project, never from the rules editor.
+def project_zip(entries):
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, content in entries.items():
+            archive.writestr(name, content)
+    return buffer.getvalue()
+
+def project_entries(archive_bytes):
+    with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:
+        return {name: archive.read(name) for name in archive.namelist()}
+
+code_source_manifest = dict(guided_manifest, moduleId="ci.guided-code-" + uuid.uuid4().hex, displayName="Code draft journey")
+code_source = request("POST", "/guided-module-drafts", OPERATOR, dict(guided_content, manifestJson=json.dumps(code_source_manifest)))
+code_source_url = "/guided-module-drafts/" + code_source["id"]
+request("GET", code_source_url + "/project?format=dotnet", OTHER, expected=404)
+request("GET", code_source_url + "/project?format=nonesuch", OPERATOR, expected=400)
+dotnet_project = urllib.request.urlopen(urllib.request.Request(BASE_URL + "/api/v1" + code_source_url + "/project?format=dotnet",
+    headers={"X-WSA-Test-Identity": OPERATOR}), timeout=20).read()
+code_entries = project_entries(dotnet_project)
+code_project_file = next(name for name in code_entries if name.startswith("code/") and name.endswith(".csproj"))
+code_namespace = code_project_file.rsplit("/", 1)[1][:-len(".csproj")]
+# The same draft as a Python project: the module, its formulas and the rules runtime it runs on, importing as a Python code draft.
+request("GET", code_source_url + "/project?format=python", OTHER, expected=404)
+python_response = urllib.request.urlopen(urllib.request.Request(BASE_URL + "/api/v1" + code_source_url + "/project?format=python",
+    headers={"X-WSA-Test-Identity": OPERATOR}), timeout=20)
+assert python_response.headers.get_filename().endswith("-python.zip"), python_response.headers
+python_project = python_response.read()
+python_entries = project_entries(python_project)
+assert {"code/logic_module.py", "code/logic_formulas.py", "code/wsa_rules.py", "code/README.md"} <= set(python_entries), sorted(python_entries)
+assert json.loads(python_entries["module.manifest.json"])["entryPoint"] == "logic_module:execute", python_entries["module.manifest.json"]
+imported_python = request("POST", "/guided-module-drafts/import", OPERATOR, python_project, expected=201)
+assert imported_python["ignoredFiles"] == [], imported_python
+python_draft = request("GET", "/guided-module-drafts/" + imported_python["draftId"], OPERATOR)
+assert python_draft["codeRuntime"] == "Python" and sorted(item["path"] for item in python_draft["codeFiles"]) == sorted(
+    name[len("code/"):] for name in python_entries if name.startswith("code/")), python_draft
+request("DELETE", "/guided-module-drafts/" + imported_python["draftId"] + "?expectedRevision=1", OPERATOR, expected=204)
+request("DELETE", code_source_url + "?expectedRevision=1", OPERATOR, expected=204)
+request("POST", "/guided-module-drafts/import", GROUP_ONLY, dotnet_project, expected=403)
+request("POST", "/guided-module-drafts/import", OPERATOR, {"not": "a zip"}, expected=415)
+imported_code = request("POST", "/guided-module-drafts/import", OPERATOR, dotnet_project, expected=201)
+assert imported_code["revision"] == 1 and imported_code["ignoredFiles"] == [], imported_code
+code_url = "/guided-module-drafts/" + imported_code["draftId"]
+code_draft = request("GET", code_url, OPERATOR)
+assert code_draft["codeRuntime"] == "DotNet" and code_draft["rulesJson"] is None, code_draft
+assert sorted(item["path"] for item in code_draft["codeFiles"]) == sorted(
+    name[len("code/"):] for name in code_entries if name.startswith("code/") and not name.startswith("code/sdk/")), code_draft
+listed_code = [item for item in request("GET", "/guided-module-drafts?limit=100", OPERATOR) if item["id"] == imported_code["draftId"]]
+assert len(listed_code) == 1 and listed_code[0]["codeRuntime"] == "DotNet" and listed_code[0]["codeFiles"] is None, listed_code
+request("GET", code_url, OTHER, expected=404)
+# The rules editor and the rules submission refuse a code draft by name.
+assert "GUIDED_DRAFT_IS_CODE" in json.dumps(request("POST", code_url + "/rules-submit", OPERATOR,
+    {"expectedRevision":1,"cases":guided_cases}, expected=400))
+broken_entries = dict(code_entries)
+broken_entries[code_project_file.rsplit("/", 1)[0] + "/Broken.cs"] = b"this is not C#"
+assert "MODULE_CODE_BUILD_FAILED" in json.dumps(request("POST", "/guided-module-drafts/import", OPERATOR,
+    project_zip(broken_entries), expected=400))
+
+request("POST", code_url + "/code-submit", OTHER, {"expectedRevision":1}, expected=404)
+request("POST", code_url + "/code-submit", OPERATOR, {"expectedRevision":2}, expected=409)
+code_receipt = request("POST", code_url + "/code-submit", OPERATOR, {"expectedRevision":1})
+assert code_receipt["revision"] == 1 and len(code_receipt["packageSha256"]) == 64, code_receipt
+code_review_url = code_url + "/submissions/1"
+code_reviewed = request("GET", code_review_url, OTHER)
+assert code_reviewed["packageSha256"] == code_receipt["packageSha256"] and code_reviewed["rulesJson"] is None
+assert code_reviewed["codeFiles"] == code_draft["codeFiles"], code_reviewed
+assert json.loads(code_reviewed["rulesEvidenceJson"]) == []
+
+extra_entries = dict(code_entries)
+extra_entries[code_project_file.rsplit("/", 1)[0] + "/Extra.cs"] = (
+    "namespace " + code_namespace + ";\n\ninternal static class Extra\n{\n"
+    "    public static decimal Twice(decimal value) => value * 2;\n}\n").encode()
+extra_project = project_zip(extra_entries)
+# Code in review waits for the reviewer, as rules do; a reviewer's request for changes opens the next revision.
+assert "GUIDED_DRAFT_IN_REVIEW" in json.dumps(request("PUT", code_url + "/project?expectedRevision=1", OPERATOR,
+    extra_project, expected=409))
+request("POST", code_review_url + "/request-changes", OTHER, {"reason":"Add the helper."})
+request("PUT", code_url + "/project?expectedRevision=1", GROUP_ONLY, extra_project, expected=403)
+request("PUT", code_url + "/project?expectedRevision=1", OTHER, extra_project, expected=404)
+request("PUT", code_url + "/project?expectedRevision=1", OPERATOR, {"not": "a zip"}, expected=415)
+request("PUT", code_url + "/project?expectedRevision=7", OPERATOR, extra_project, expected=409)
+rules_project = urllib.request.urlopen(urllib.request.Request(BASE_URL + "/api/v1" + guided_url + "/project",
+    headers={"X-WSA-Test-Identity": OPERATOR}), timeout=20).read()
+assert "MODULE_PROJECT_NOT_CODE" in json.dumps(request("PUT", code_url + "/project?expectedRevision=1", OPERATOR,
+    rules_project, expected=400))
+updated_code = request("PUT", code_url + "/project?expectedRevision=1", OPERATOR, extra_project)
+assert updated_code["draftId"] == imported_code["draftId"] and updated_code["revision"] == 2, updated_code
+assert any(item["path"] == "Extra.cs" for item in request("GET", code_url, OPERATOR)["codeFiles"])
+second_code_receipt = request("POST", code_url + "/code-submit", OPERATOR, {"expectedRevision":2})
+assert second_code_receipt["packageSha256"] != code_receipt["packageSha256"]
+assert any(item["path"] == "Extra.cs" for item in request("GET", code_url + "/submissions/2", OTHER)["codeFiles"])
+# A withdrawn revision is never submitted twice: submitting it again sends the unchanged code as the next revision.
+request("POST", code_url + "/submissions/2/withdraw", OPERATOR)
+third_code_receipt = request("POST", code_url + "/code-submit", OPERATOR, {"expectedRevision":2})
+assert third_code_receipt["revision"] == 3 and request("GET", code_url, OPERATOR)["revision"] == 3, third_code_receipt
+assert third_code_receipt["packageSha256"] == second_code_receipt["packageSha256"], third_code_receipt
+request("POST", code_url + "/submissions/3/request-changes", OTHER, {"reason":"Journey complete."})
+
 # Approval and request-changes are competing review decisions. Start both against a fresh PostgreSQL-backed
 # submission; the serializable boundary must allow exactly one winner and return a conflict for the other.
 race_manifest = dict(guided_manifest, moduleId="ci.guided-race-" + uuid.uuid4().hex,

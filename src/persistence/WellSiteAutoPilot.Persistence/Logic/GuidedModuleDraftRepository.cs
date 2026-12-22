@@ -165,8 +165,10 @@ public sealed class GuidedModuleDraftRepository(WellSiteAutoPilotDbContext db, T
     {
         using var source = new MemoryStream(bytes);
         var inspected = await LogicModulePackageReader.ReadAsync(source, cancellationToken);
-        // Guided authoring only submits rules packages, so anything else was not produced by this workflow.
-        if (inspected.Sha256 != packageSha256 || inspected.RulesModule is null)
+        // Guided authoring submits rules packages and code packages that carry their source; anything else was not
+        // produced by this workflow.
+        if (inspected.Sha256 != packageSha256 ||
+            (inspected.RulesModule is null && GuidedModuleCodeBuilder.SourceOf(inspected, bytes) is null))
             throw new WellSiteAutoPilotException("GUIDED_SUBMISSION_INVALID", FailureKind.Conflict, "The reviewed package could not be verified.");
         return inspected;
     }
@@ -181,7 +183,8 @@ public sealed class GuidedModuleDraftRepository(WellSiteAutoPilotDbContext db, T
             module.TrustStatus != nameof(LogicModuleTrustStatus.Untrusted), cancellationToken);
         var inspected = await InspectSubmissionAsync(entity.PackageBytes, entity.PackageSha256, cancellationToken);
         return new(id, revision, entity.PackageSha256, entity.SubmittedAtUtc, entity.PackageBytes, inspected.ManifestJson,
-            inspected.RulesModule!.Definition.ToJson(), entity.EvidenceJson)
+            inspected.RulesModule?.Definition.ToJson(), entity.EvidenceJson,
+            inspected.RulesModule is null ? GuidedModuleCodeBuilder.SourceOf(inspected, entity.PackageBytes) : null)
         {
             Status = ReviewStatus(entity.ReviewDecision, approved), DecidedAtUtc = entity.DecisionAtUtc,
             DecisionBy = entity.DecisionByIdentity, Reason = entity.DecisionReason

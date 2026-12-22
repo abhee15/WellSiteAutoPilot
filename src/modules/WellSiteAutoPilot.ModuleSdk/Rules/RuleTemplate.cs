@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace WellSiteAutoPilot.Application.Logic.Rules;
+namespace WellSiteAutoPilot.ModuleSdk.Rules;
 
 /// <summary>
 /// The text of a rule reason with {Name} placeholders. A placeholder names an input, setting or calculation; "{{" and "}}"

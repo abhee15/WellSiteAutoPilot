@@ -1,0 +1,85 @@
+{
+  "parameters": [
+    {
+      "id": "Low",
+      "unit": "%",
+      "default": 70,
+      "minimum": 0,
+      "maximum": 100,
+      "assignable": true
+    }
+  ],
+  "audits": [
+    {
+      "id": "Positive",
+      "check": "Spm >= 0",
+      "onFail": {
+        "outcomeCode": "AUDIT_SPM",
+        "reason": "Speed {Spm} is negative."
+      }
+    }
+  ],
+  "decisions": [
+    {
+      "id": "Speed",
+      "title": "Pump speed"
+    },
+    {
+      "id": "Alerts"
+    }
+  ],
+  "calculations": [
+    {
+      "id": "Gap",
+      "expression": "Fillage - Low",
+      "unit": "%"
+    }
+  ],
+  "rules": [
+    {
+      "id": "Faster",
+      "decision": "Speed",
+      "when": "Gap > 0",
+      "reason": "Room of {Gap}.",
+      "outcomeCode": "SPEED_UP",
+      "title": null,
+      "recommend": {
+        "setpoint": "TargetSpm",
+        "valueExpression": "Spm + 1",
+        "unit": "SPM",
+        "currentValue": "Spm",
+        "minimum": 0,
+        "maximum": 30,
+        "maximumChange": 2
+      }
+    },
+    {
+      "id": "Hold",
+      "decision": "Speed",
+      "when": "true",
+      "reason": "Hold.",
+      "outcomeCode": "HOLD",
+      "title": null
+    },
+    {
+      "id": "Warn",
+      "decision": "Alerts",
+      "when": "Fillage < 20",
+      "reason": "Very low.",
+      "outcomeCode": "WARN",
+      "title": null,
+      "alarm": {
+        "id": "VeryLow",
+        "action": "set"
+      }
+    },
+    {
+      "id": "Quiet",
+      "decision": "Alerts",
+      "when": "Fillage >= 20",
+      "reason": "Fine.",
+      "outcomeCode": "QUIET",
+      "title": null
+    }
+  ]
+}

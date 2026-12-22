@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using WellSiteAutoPilot.Application.Logic;
 using WellSiteAutoPilot.Application.Logic.Projects;
+using WellSiteAutoPilot.Application.Logic.Rules;
 using WellSiteAutoPilot.Application.Security;
 using WellSiteAutoPilot.Domain.Logic;
 using WellSiteAutoPilot.Failures;
@@ -32,7 +33,7 @@ internal static class ModuleProjectTransferChecks
     {
         var providers = new GuidedProviderCatalogue(new AdapterCatalogueChecks.Gateway(new AdapterCatalog(new CygNetApiClient()).List()));
         var repository = new OwnedDrafts();
-        var drafts = new GuidedModuleDraftService(repository, null!, null!, null!, providers);
+        var drafts = new GuidedModuleDraftService(repository, null!, null!, null!, providers, CodeBuild.Builder);
         var transfers = new ModuleProjectTransferService(drafts, providers);
         var author = new AccessSubject(Guid.NewGuid());
         var other = new AccessSubject(Guid.NewGuid());
@@ -66,8 +67,11 @@ internal static class ModuleProjectTransferChecks
 
             await RejectAsync(() => transfers.DownloadAsync(original.Id, other), "GUIDED_DRAFT_NOT_FOUND",
                 id + ": a draft cannot be downloaded by anyone but its author.");
+            await DotNetDownloadAsync(transfers, original, author, other, otherActor);
+            await PythonDownloadAsync(transfers, original, author, other, otherActor);
         }
 
+        await DotNetRefusalsAsync(transfers, drafts, author, authorActor);
         await FoldersAndExtrasAsync(transfers, drafts, author, authorActor);
         await UnservedInputsAsync(transfers, drafts, author, authorActor);
         await RefusalsAsync(transfers, drafts, providers, author, authorActor);
@@ -75,6 +79,136 @@ internal static class ModuleProjectTransferChecks
                ModuleProjectTransferService.FileNameOf("..", "") == "module.zip",
             "A download's file name keeps only characters every file system takes.");
         Console.WriteLine("Module project transfer checks passed.");
+    }
+
+    /// <summary>
+    /// A draft downloads as a .NET code project written from its rules: named apart from the rules project, the same bytes
+    /// each time, as private as the draft, reading back as a code project for the draft's adapter whose manifest names the
+    /// written module, and imported back as a code draft of the importer's. That the code does what the rules do is held by
+    /// the rules-to-code parity checks, which build it.
+    /// </summary>
+    private static async Task DotNetDownloadAsync(ModuleProjectTransferService transfers, GuidedModuleDraft original,
+        AccessSubject author, AccessSubject other, SecurityActorContext otherActor)
+    {
+        var manifest = original.Content.Manifest;
+        var id = manifest.ModuleId;
+        var download = await transfers.DownloadAsync(original.Id, author, ModuleProjectDownloadFormat.DotNet);
+        Expect(download.FileName == $"{manifest.ModuleId}-{manifest.Version}-dotnet.zip",
+            id + ": a .NET download is named apart from the rules project.");
+        Expect((await transfers.DownloadAsync(original.Id, author, ModuleProjectDownloadFormat.DotNet)).Content.AsSpan()
+                .SequenceEqual(download.Content),
+            id + ": downloading the same draft as .NET twice gives the same bytes.");
+        var project = await ModuleProjectFormat.ReadAsync(Entries(download.Content));
+        var @namespace = RulesCSharpModule.NamespaceOf(manifest.ModuleId);
+        Expect(project.Definition == ModuleProjectDefinitionKind.Code && project.Adapter.Key == manifest.RequiredAdapterKey &&
+               project.Ignored.Count == 0 && project.Content.RulesJson is null && project.Content.ScenariosJson is null,
+            id + ": a .NET download reads back as a code project for the draft's adapter, with nothing left unread.");
+        Expect(project.Content.Manifest.EntryPoint == @namespace + "." + RulesCSharpModule.ModuleClass &&
+               project.Content.Manifest.ModuleId == manifest.ModuleId && project.Content.Manifest.Version == manifest.Version &&
+               OptionalInputs.ReceivesDeclaredInputs(project.Content.Manifest),
+            id + ": the .NET project's manifest names the written module and gets inputs the way the rules module does.");
+        Expect(project.CodeFiles.Select(file => file.Path).Order(StringComparer.Ordinal).SequenceEqual(
+                new[]
+                {
+                    "code/" + RulesCSharpModule.FormulasClass + ".cs", "code/" + RulesCSharpModule.ModuleClass + ".cs",
+                    "code/" + RulesCSharpModule.ProjectFileOf(manifest.ModuleId), "code/README.md",
+                    "code/" + RulesCSharpModule.SdkReferencePath
+                }.Order(StringComparer.Ordinal), StringComparer.Ordinal),
+            id + ": the .NET project holds the project file, the module, its formulas, a README and the SDK it builds against.");
+
+        // Imported, it becomes a code draft of the importer's: built on arrival, kept as source without the SDK, and
+        // downloaded again as exactly the project it came from.
+        var imported = await transfers.ImportAsync(new MemoryStream(download.Content), other, otherActor);
+        var code = imported.Draft.Content.Code;
+        Expect(code is not null && imported.Draft.Content.RulesJson is null && imported.Draft.Content.ScenariosJson is null &&
+               imported.Ignored.Count == 0 && imported.Draft.Id != original.Id,
+            id + ": a .NET download imports as a new code draft with nothing left unread.");
+        Expect(code!.Files.Select(file => "code/" + file.Path).SequenceEqual(project.CodeFiles.Select(file => file.Path)
+                .Where(path => path != "code/" + RulesCSharpModule.SdkReferencePath).Order(StringComparer.Ordinal), StringComparer.Ordinal),
+            id + ": a code draft keeps every source file of the project and leaves the SDK out.");
+        var again = await transfers.DownloadAsync(imported.Draft.Id, other);
+        Expect(again.FileName == $"{manifest.ModuleId}-{manifest.Version}.zip" && again.Content.AsSpan().SequenceEqual(download.Content),
+            id + ": a code draft downloads as exactly the project it was imported from, SDK included.");
+        await RejectAsync(() => transfers.DownloadAsync(original.Id, other, ModuleProjectDownloadFormat.DotNet),
+            "GUIDED_DRAFT_NOT_FOUND", id + ": a draft cannot be downloaded as .NET by anyone but its author.");
+    }
+
+    /// <summary>
+    /// A draft downloads as a Python code project written from its rules: named apart from the others, the same bytes each
+    /// time, as private as the draft, reading back as a code project whose manifest names the written module and carrying the
+    /// rules runtime it imports, and imported back as a code draft of the importer's. That the code does what the rules do is
+    /// held by the rules-to-Python parity checks, which run it.
+    /// </summary>
+    private static async Task PythonDownloadAsync(ModuleProjectTransferService transfers, GuidedModuleDraft original,
+        AccessSubject author, AccessSubject other, SecurityActorContext otherActor)
+    {
+        var manifest = original.Content.Manifest;
+        var id = manifest.ModuleId;
+        var download = await transfers.DownloadAsync(original.Id, author, ModuleProjectDownloadFormat.Python);
+        Expect(download.FileName == $"{manifest.ModuleId}-{manifest.Version}-python.zip",
+            id + ": a Python download is named apart from the rules and .NET projects.");
+        Expect((await transfers.DownloadAsync(original.Id, author, ModuleProjectDownloadFormat.Python)).Content.AsSpan()
+                .SequenceEqual(download.Content),
+            id + ": downloading the same draft as Python twice gives the same bytes.");
+        var project = await ModuleProjectFormat.ReadAsync(Entries(download.Content));
+        Expect(project.Definition == ModuleProjectDefinitionKind.Code && project.Adapter.Key == manifest.RequiredAdapterKey &&
+               project.Ignored.Count == 0 && project.Content.RulesJson is null && project.Content.ScenariosJson is null,
+            id + ": a Python download reads back as a code project for the draft's adapter, with nothing left unread.");
+        var written = project.Content.Manifest;
+        Expect(written.Runtime == LogicRuntimeKind.Python && written.EntryPoint == RulesPythonModule.EntryPoint &&
+               written.ModuleId == manifest.ModuleId && written.Version == manifest.Version &&
+               written.DataRequirements.Select(input => input.Id).SequenceEqual(manifest.DataRequirements.Select(input => input.Id)),
+            id + ": the Python project's manifest names the written module and keeps the draft's inputs.");
+        Expect(project.CodeFiles.Select(file => file.Path).Order(StringComparer.Ordinal).SequenceEqual(
+                new[]
+                {
+                    "code/" + RulesPythonModule.FormulasModule + ".py", "code/" + RulesPythonModule.ModuleName + ".py",
+                    "code/" + RulesPythonModule.RuntimeModule + ".py", "code/README.md"
+                }.Order(StringComparer.Ordinal), StringComparer.Ordinal),
+            id + ": the Python project holds the module, its formulas, the rules runtime and a README.");
+        Expect(Encoding.UTF8.GetString(project.CodeFiles.Single(file => file.Path == "code/" + RulesPythonModule.RuntimeModule + ".py")
+                .Content.Span) == RulesPythonModule.RuntimeSource,
+            id + ": the Python project carries the rules runtime the app ships.");
+
+        // Imported, it becomes a code draft of the importer's, kept as source, runtime included, and downloaded again as
+        // exactly the project it came from.
+        var imported = await transfers.ImportAsync(new MemoryStream(download.Content), other, otherActor);
+        var code = imported.Draft.Content.Code;
+        Expect(code is not null && imported.Draft.Content.RulesJson is null && imported.Ignored.Count == 0 &&
+               imported.Draft.Id != original.Id && imported.Draft.Content.Manifest.Runtime == LogicRuntimeKind.Python,
+            id + ": a Python download imports as a new Python code draft with nothing left unread.");
+        Expect(code!.Files.Select(file => "code/" + file.Path).SequenceEqual(project.CodeFiles.Select(file => file.Path)
+                .Order(StringComparer.Ordinal), StringComparer.Ordinal),
+            id + ": a Python code draft keeps every source file of the project, the rules runtime included.");
+        var again = await transfers.DownloadAsync(imported.Draft.Id, other);
+        Expect(again.Content.AsSpan().SequenceEqual(download.Content),
+            id + ": a Python code draft downloads as exactly the project it was imported from.");
+        await RejectAsync(() => transfers.DownloadAsync(original.Id, other, ModuleProjectDownloadFormat.Python),
+            "GUIDED_DRAFT_NOT_FOUND", id + ": a draft cannot be downloaded as Python by anyone but its author.");
+    }
+
+    /// <summary>A code download needs rules that pass the checks a submitted draft passes; a request names a known format.</summary>
+    private static async Task DotNetRefusalsAsync(ModuleProjectTransferService transfers, GuidedModuleDraftService drafts,
+        AccessSubject author, SecurityActorContext actor)
+    {
+        var sample = await drafts.StartSampleAsync("vsd-target-fillage", author, actor);
+        var noRules = await drafts.CreateAsync(sample.Content with { RulesJson = null, ScenariosJson = null }, author, actor);
+        await RejectAsync(() => transfers.DownloadAsync(noRules.Id, author, ModuleProjectDownloadFormat.DotNet),
+            "GUIDED_RULES_MISSING", "A draft with no rules has nothing to write as .NET code.");
+        await RejectAsync(() => transfers.DownloadAsync(noRules.Id, author, ModuleProjectDownloadFormat.Python),
+            "GUIDED_RULES_MISSING", "A draft with no rules has nothing to write as Python code.");
+        Expect((await transfers.DownloadAsync(noRules.Id, author)).FileName.EndsWith(".zip", StringComparison.Ordinal),
+            "A draft with no rules still downloads as a rules project, to carry on offline.");
+
+        Expect(ModuleProjectDownloadFormats.Parse(null) == ModuleProjectDownloadFormat.Rules &&
+               ModuleProjectDownloadFormats.Parse("") == ModuleProjectDownloadFormat.Rules &&
+               ModuleProjectDownloadFormats.Parse("rules") == ModuleProjectDownloadFormat.Rules &&
+               ModuleProjectDownloadFormats.Parse("dotnet") == ModuleProjectDownloadFormat.DotNet &&
+               ModuleProjectDownloadFormats.Parse("python") == ModuleProjectDownloadFormat.Python,
+            "A download is a rules project unless the request names .NET or Python.");
+        foreach (var unknown in new[] { "DotNet", "Python", "py", "csharp" })
+            await RejectAsync(() => Task.FromResult(ModuleProjectDownloadFormats.Parse(unknown)), "MODULE_PROJECT_FORMAT_UNKNOWN",
+                $"An unknown download format '{unknown}' is refused rather than guessed at.");
     }
 
     /// <summary>A project zipped with its folder, with a README and macOS resource forks, imports the same way.</summary>
@@ -155,7 +289,7 @@ internal static class ModuleProjectTransferChecks
         var codeProject = ModuleProjectFormat.Write(new ModuleProject(adapter, ModuleProjectDefinitionKind.Code,
             new GuidedModuleDraftContent(code), [new("code/WellInputCheck/EntryPoint.cs", "// entry point\n"u8.ToArray())], []));
         await RejectAsync(() => transfers.ImportAsync(new MemoryStream(Zip(codeProject)), author, actor),
-            "MODULE_PROJECT_CODE_NOT_IMPORTABLE", "A code project is pointed to package upload, not turned into a draft.");
+            "GUIDED_CODE_INVALID", "A .NET code project without its project file is refused before anything is built.");
 
         Expect((await drafts.ListAsync(author, 0, 100)).Count == before, "A refused import saves nothing.");
     }
@@ -179,7 +313,7 @@ internal static class ModuleProjectTransferChecks
         return zip.Entries.Select(entry => entry.FullName).ToArray();
     }
 
-    private static ModuleProjectEntry[] Entries(byte[] archive)
+    internal static ModuleProjectEntry[] Entries(byte[] archive)
     {
         using var zip = new ZipArchive(new MemoryStream(archive), ZipArchiveMode.Read);
         return zip.Entries.Select(entry =>
@@ -191,7 +325,7 @@ internal static class ModuleProjectTransferChecks
         }).ToArray();
     }
 
-    private static byte[] Zip(IReadOnlyList<ModuleProjectEntry> entries)
+    internal static byte[] Zip(IReadOnlyList<ModuleProjectEntry> entries)
     {
         using var buffer = new MemoryStream();
         using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
@@ -214,7 +348,7 @@ internal static class ModuleProjectTransferChecks
             return entry with { Content = Encoding.UTF8.GetBytes(node.ToJsonString()) };
         }).ToArray();
 
-    private static async Task RejectAsync(Func<Task> action, string code, string message)
+    internal static async Task RejectAsync(Func<Task> action, string code, string message)
     {
         try
         {
@@ -228,15 +362,21 @@ internal static class ModuleProjectTransferChecks
         throw new InvalidOperationException(message + " It was accepted.");
     }
 
-    private static void Expect(bool condition, string message)
+    internal static void Expect(bool condition, string message)
     {
         if (!condition) throw new InvalidOperationException(message);
     }
 
-    /// <summary>Drafts kept per owner, as the real repository keeps them: nobody finds or lists another author's draft.</summary>
-    private sealed class OwnedDrafts : IGuidedModuleDraftRepository
+    /// <summary>
+    /// Drafts kept per owner, as the real repository keeps them: nobody finds or lists another author's draft. A submission is
+    /// kept as it was handed over, for the checks to read.
+    /// </summary>
+    internal sealed class OwnedDrafts : IGuidedModuleDraftRepository
     {
         private readonly Dictionary<Guid, (Guid Owner, GuidedModuleDraft Draft)> items = [];
+        private readonly HashSet<Guid> inReview = [];
+
+        public List<GuidedModuleSubmission> Submissions { get; } = [];
 
         public Guid OwnerOf(Guid id) => items[id].Owner;
 
@@ -255,8 +395,19 @@ internal static class ModuleProjectTransferChecks
             Task.FromResult<IReadOnlyList<GuidedModuleDraft>>(items.Values.Where(item => item.Owner == subject.UserId)
                 .Select(item => item.Draft).OrderBy(draft => draft.Id).Skip(offset).Take(limit).ToArray());
 
+        /// <summary>Mirrors the repository's guards: the owner's draft at the expected revision, and not while a revision is in review.</summary>
         public Task UpdateOwnedAsync(GuidedModuleDraft draft, int expectedRevision, AccessSubject subject, SecurityActorContext actor,
-            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+            CancellationToken cancellationToken = default)
+        {
+            if (!items.TryGetValue(draft.Id, out var item) || item.Owner != subject.UserId || item.Draft.Revision != expectedRevision
+                || draft.Revision != expectedRevision + 1)
+                throw new WellSiteAutoPilotException("GUIDED_DRAFT_REVISION_CONFLICT", FailureKind.Conflict, "The guided draft changed.");
+            if (inReview.Contains(draft.Id))
+                throw new WellSiteAutoPilotException("GUIDED_DRAFT_IN_REVIEW", FailureKind.Conflict, "This draft is in review.");
+            items[draft.Id] = (item.Owner, draft);
+            return Task.CompletedTask;
+        }
+
         public Task DeleteOwnedAsync(GuidedModuleDraft draft, int expectedRevision, AccessSubject subject, SecurityActorContext actor,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<GuidedModuleReviewItem>> ListPendingSubmissionsAsync(AccessSubject subject, int offset, int limit,
@@ -266,8 +417,24 @@ internal static class ModuleProjectTransferChecks
         public Task<GuidedModuleReviewSummary> RequestChangesAsync(Guid id, int revision, string reason, AccessSubject subject,
             SecurityActorContext actor, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<GuidedModuleReviewSummary> WithdrawOwnedAsync(Guid id, int revision, AccessSubject subject,
-            SecurityActorContext actor, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+            SecurityActorContext actor, CancellationToken cancellationToken = default)
+        {
+            if (!items.TryGetValue(id, out var item) || item.Owner != subject.UserId || !inReview.Remove(id))
+                throw new InvalidOperationException("Nothing in review to withdraw.");
+            var summary = new GuidedModuleReviewSummary(revision, GuidedModuleReviewStatus.Withdrawn, DateTimeOffset.UnixEpoch);
+            items[id] = (item.Owner, item.Draft with { LatestReview = summary });
+            return Task.FromResult(summary);
+        }
         public Task<GuidedModuleSubmissionReceipt> SubmitOwnedAsync(GuidedModuleDraft draft, GuidedModuleSubmission submission,
-            AccessSubject subject, SecurityActorContext actor, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+            AccessSubject subject, SecurityActorContext actor, CancellationToken cancellationToken = default)
+        {
+            if (!items.TryGetValue(draft.Id, out var item) || item.Owner != subject.UserId) throw new InvalidOperationException("Not the owner.");
+            if (!inReview.Add(draft.Id)) throw new InvalidOperationException("Already in review.");
+            if (Submissions.Any(item => item.DraftId == draft.Id && item.DraftRevision == submission.DraftRevision))
+                throw new InvalidOperationException("A revision is submitted once.");
+            Submissions.Add(submission);
+            return Task.FromResult(new GuidedModuleSubmissionReceipt(draft.Id, submission.DraftRevision,
+                submission.Artifact.Package.Sha256, DateTimeOffset.UnixEpoch));
+        }
     }
 }

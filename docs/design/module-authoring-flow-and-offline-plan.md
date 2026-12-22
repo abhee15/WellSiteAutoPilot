@@ -41,10 +41,12 @@ Selected step editor (the same component Workflow mode uses)    │ Result per d
 ────────────────────────────────────────────────────────────────┴─────────────────────────
 ```
 
-On narrower screens the test panel moves below the step editor.
+On narrower screens the test panel moves below the step editor. Since 2026-12-21 (see "Laptop layout" below) the right side of
+Flow is one panel with two tabs, Step and Tests, from 56em of workbench, which is every laptop.
 
 - **Tab order:** Workflow, Flow, Editor. **Workflow** keeps its section-by-section editing. **Flow** draws the draft's references
-  and opens the selected step's editor below the chart. **Editor** keeps the text view.
+  and opens the selected step's editor in the side panel on a laptop or larger screen, below the chart on a narrower one.
+  **Editor** keeps the text view.
 - **Test panel** is shared by all three tabs: test cases and the live well test against an imported asset of the draft's adapter,
   read-only. On wide screens it is a panel to the right of the work area and stays in view while the page body scrolls (sticky,
   not a scroll area of its own, because the UI conventions forbid a scroller inside a scroller); on narrower screens it moves below.
@@ -55,6 +57,41 @@ On narrower screens the test panel moves below the step editor.
 - **Screen sizes:** build on tablet and larger; review and test on phones. Every drag has Move up and Move down buttons.
 - **Provider words:** the page uses the adapter's own nouns and reading names (a well in ForeSite, a facility in CygNet) and offers
   only readings the adapter declares for the chosen asset type.
+
+
+### Laptop layout
+
+Measured in a real browser on 2026-12-21, before this change (workbench width in its em, where the test panel sat):
+
+| Window | Workbench | Workflow and Editor | Flow |
+| --- | --- | --- | --- |
+| 1920 | 98.6em | right | right |
+| 1536 | 74.6em | right | below the chart |
+| 1440 | 68.6em | right, beside a 405 px editor | below the chart |
+| 1366 | 63.9em | below | below the chart |
+| 1280 | 58.6em | below | below the chart |
+
+What the review of the whole page found, and what changed:
+
+- **Tests never on the right on a laptop in Flow, and not at 1366 or 1280 in any tab.** The side panel is on the right from 56em in
+  every tab: `clamp(--layout-page-min, 32%, --layout-form)` wide, sticky, with the work area taking the rest.
+- **Workflow's editor narrower than the tests at 1440** (outline 240 px, editor 405 px, tests 420 px). The outline is a wrapping
+  row above the editor below 80em and a column from 80em, so at 1280 the editor is about 600 px instead of 380.
+- **A tall chart pushes the chosen step's editor out of sight** (the fillage sample has 21 inputs and settings and 17 rules). In
+  Flow the side panel holds the step and the tests as two tabs; choosing a step or pressing an add button shows Step, and Enter
+  on the chosen step moves focus to its editor. The tests stay mounted while hidden, so results and a chosen well are kept.
+- **Adding was a full-width form under the chart behind a "Kind of step" list.** One button per kind sits above the chart, the
+  open kind reads as pressed, its form opens where the editor goes, Close gives focus back to its button, and adding a step
+  closes the form and opens the new step's editor.
+- **A new module showed a thin, nearly empty chart with no next step.** It shows the chart's columns with a button where each
+  first step goes, opens on adding an input, and keeps three steps in view (add an input, add a rule, try it) until it has a
+  rule.
+- **A side panel taller than the page area could not be scrolled to its end while sticky.** `useStickyPanelTop` lets it scroll
+  with the page until its end is in view and then stick.
+
+The widths are in `authoringLayout.ts` (`sidePanelEm`, `outlineColumnEm`) and the stylesheet's container queries;
+`capture-authoring.py` checks them at 1920, 1536, 1440, 1366, 1280, 1024, 900, 768 and 420 wide, for the sample draft and a
+module with no steps, and fails if the side panel, the outline or the Flow step is not where these rules put it.
 
 ## Checks before code
 
@@ -89,10 +126,27 @@ These run on the first branches of each lane and their results are written back 
    makes every node a tab stop and moves selected nodes with the arrow keys, while Flow stores no positions. The spike's draft
    is six columns: 1344 px wide at full size (184 px steps) and 1004 px compact (144 px), 460 px tall. With a 15rem navigation
    rail the work area is about 1150 px at 1440, about 900 px at 1024 (rail collapsed) and about 650 px at 768. So the chart
-   scrolls sideways inside its own region below full width, its column headings stay in view, and the test panel sits below
-   the chart in Flow until the work area is wider than the chart plus the panel. The chart is one tab stop; arrow keys move
-   between steps along columns and rows, Home and End go to the first and last (`flowNeighbor`). Tested in
-   `flow-layout.test.tsx`.
+   scrolls sideways inside its own region below full width, with its column headings drawn above the columns, and the test
+   panel sits below the chart in Flow until the work area is wider than the chart plus the panel. The chart is one tab stop;
+   arrow keys move between steps along columns and rows, Home and End go to the first and last (`flowNeighbor`). Tested in
+   `flow-layout.test.tsx`. `feature/authoring-flow-tab` then added the tab: the chart draws at full size when its region is
+   wide enough and compact otherwise (names cut short keep their full name as a tooltip and in the step's accessible name),
+   it is a list of steps whose choice follows the arrow keys, the chosen step's lines are highlighted and its links are
+   also written out in words, and its editor (`AuthoringStepEditor`, decisions included) opens below the chart. In Flow the
+   test panel moves to the right once the workbench is wider than 92em, where the compact chart and the panel fit side by
+   side; `capture-authoring.py` checks both placements and that the page never scrolls sideways.
+   `feature/authoring-flow-adding` added **Add a step** under the chart: one list of every kind of step, then the same form
+   the Workflow tab uses for that kind (the input picker `AddInput` in `AuthoringInputs.tsx`, `AddNamedStep` for settings,
+   state, audits and calculations, `AddRule` with its starters, and `AddDecisionForm` with its limit), so a name, a starter
+   or a reading is checked the same way wherever it is added. A rule goes to the decision chosen in the chart unless another
+   is picked. Once the chart draws the new step, it is chosen and its editor opens.
+   `feature/authoring-small-screens` moved **Add a step** below the chosen step, so the step's editor sits right under the
+   chart at every width, and a step chosen with a tap or just added is scrolled into view (the arrow keys leave the page
+   still, so the chart stays in sight). `capture-authoring.py` now also runs at 1024 and 768 CSS px (tablet landscape and
+   portrait) and, at those and phone widths, uses a touch screen and fails when any control in the page's main area is under
+   `--size-touch-target` (as wide too when it has no words) or when a tapped rule's editor is off screen. The outline's parts
+   restate the touch-screen minimum, since their own height outranks the shared `(pointer: coarse)` rule.
+   `design/flow-laptop-layout` (after Abhi used Flow on a laptop, 2026-12-21) is described under "Laptop layout".
 
 ## Shared components first
 
@@ -143,9 +197,165 @@ One branch per feature, each a pull request to `develop`. Lanes run side by side
    each decision's rules in their own table; packages leave notes out), `feature/rules-unit-warnings` (a formula that mixes
    units, or works out in another unit than its own, is warned about as typed and in the Editor tab; never refused).
 6. Two lanes:
-   - Page: `spike/flow-rendering`, `feature/authoring-flow-tab`, `feature/authoring-flow-adding`, `feature/authoring-small-screens`.
-   - Offline: `feature/rules-to-dotnet-generator`, `feature/code-module-drafts`, `feature/rules-to-python-generator`.
+   - Page: `spike/flow-rendering`, `feature/authoring-flow-tab`, `feature/authoring-flow-adding`, `feature/authoring-small-screens`,
+     `design/flow-laptop-layout`.
+   - Offline: `chore/rules-runtime-in-sdk`, `feature/rules-to-dotnet-generator`, `feature/code-module-drafts`,
+     `feature/rules-to-python-generator` (see Rules to code).
 7. Which tab opens by default is decided after Flow has been used.
+
+## Rules to code
+
+An author can turn a rules draft into a .NET or Python module and keep building in code. The generated module must give the
+same result as the rules engine, today and after every later change to either.
+
+**Decision: one rules runtime, two ways in.** The run half of `RulesEngine` (settings and their limits, constraints, previous
+state, audits, calculations, rules in order per decision, recommendation limits, deadband and increment, groups with invariants
+and rollback, alarms, once-per, state written, and the module result) moves into the module SDK as
+`WellSiteAutoPilot.ModuleSdk.Rules`. It takes each formula as a function of the run's named values instead of as text. The
+engine binds each formula to the interpreter, so preview and the worker behave as today; generated code binds each formula to a
+C# method written from it. Validation, the definition's JSON model, units and authoring checks stay in the Application.
+
+- Why not write everything out as plain code: the run mechanics (groups, rollback, alarms, once-per, state) would then exist
+  twice, and a fix to one would silently miss the other. With one runtime, parity rests only on the formulas, which a fixed
+  translation from five kinds of expression node (value, name, unary, binary, call) covers and CI checks.
+- Why not embed the definition and call the engine: the author would get JSON, not code, so nothing would be easier to change.
+- What the author edits: each calculation, condition, check, rule test, recommended value, state written and invariant is a
+  named method; the module's shape (settings, steps, rules and decisions) is one readable C# object. Replacing a method body, or
+  the whole `ExecuteAsync`, is ordinary code.
+- The SDK grows from contracts to contracts plus the rules runtime. Its version rises to 1.4.0; generated modules declare it, and
+  older rules packages keep their own minimum. The runtime has no provider, transport or storage code.
+- Python has no production runtime (the Python worker is a scaffold), so the Python generator writes the same shape against a
+  Python port of the runtime shipped in the offline kit (`wsa_rules.py`, standard library only). It is held to the engine by
+  the same fixtures.
+- A rules draft generates code; code does not turn back into rules. Code is imported as a code module draft
+  (`feature/code-module-drafts`).
+
+Branches, in order:
+
+1. `chore/rules-runtime-in-sdk`: move the run half into the SDK behind formula functions; the engine binds the interpreter. Every
+   existing rules, preview and worker test passes unchanged.
+   `chore/rules-module-host-in-sdk` follows it: the module's input reading and result building move into the SDK too, and a
+   .NET module built for SDK 1.4.0 receives optional, enum and empty-history inputs as a rules module does.
+2. `feature/rules-to-dotnet-generator`: write the C# module (project, manifest, entry point, formulas) from a definition and offer
+   it as a second download format. CI builds the generated module for every sample draft and runs each of its
+   scenarios through both the engine and the generated code, which must agree on every outcome, value, recommendation, alarm and
+   state written (`RulesCodeParityChecks`).
+3. `feature/code-module-drafts`: import a .NET or Python project as a new code module draft, private to the importer, built into
+   a package the same way an uploaded module is.
+4. `feature/rules-to-python-generator`: the Python port and generator, held to the same fixtures as the engine's output.
+
+`chore/rules-runtime-in-sdk` moved the run into `WellSiteAutoPilot.ModuleSdk.Rules`: `RulesRuntime.Run` runs a `RulesProgram`
+whose formulas are `RuleFormula` functions of `RuleValues`, and the functions formulas call (`RuleMath`), the reason template and
+the result records moved with it. `RulesProgramBinder` binds a definition to the interpreter, parsing each formula when it is
+worked out, so the engine fails at the same step as before. A check that reads a value the run lacks now names it from the
+failure itself rather than from its position in the text. `RulesRuntimeChecks` runs a module written in code beside the
+engine on the same logic and requires the same result.
+
+`chore/rules-module-host-in-sdk` moved the rest of a rules module's run into the SDK, so a generated module needs nothing of the
+Application: `RulesModuleHost` reads the run's inputs by name (an optional input with no value and a required history window with
+no samples left out, an enum input as its text), reads the settings, runs the program and builds the module result. The app's
+rules module calls it with the app's own input and settings checks; a generated module calls it with none, since the worker has
+checked both. The worker and assignment used to treat only a rules module that way, so a module generated from rules would have
+failed where its rules draft ran. A .NET code module whose manifest needs SDK 1.4.0 or later now receives its inputs as declared
+too (`OptionalInputs.ReceivesDeclaredInputs`); a module built for an older SDK keeps the contract it was written against.
+`RulesModuleHostChecks` holds the host to the app's rules module, and `RulesOptionalReadChecks` runs a code package beside the
+rules package in the worker.
+
+`feature/rules-to-dotnet-generator` writes the C# module. Download on the modules list now asks which project to save: a rules
+project, which imports back as a draft, or a .NET project (`GET /guided-module-drafts/{id}/project?format=dotnet`). The .NET
+project is a code project rather than the rules project with code beside it, because a project holds one definition: two that
+could drift apart would leave the author unsure which one runs. A .NET download needs rules that pass the checks a submitted
+draft passes (`RulesPackageBuilder.ExecutableManifestAsync`), since the code is written from the module that would be packed.
+`RuleCSharp` writes each formula as one C# expression that reads the same values in the same order as `RuleEvaluator`, stops
+and/or and `if` as early, divides with `RuleMath.Divide` and compares text ordinally. `RulesCSharpModule` writes the module from
+the bound `RulesProgram` itself, record by record through each record's constructor, so a field added to the program later is
+written without a change here and a type it does not know stops the writing instead of being dropped. The project compiles
+against the SDK it carries in `code/sdk` and leaves it out of its output, because the worker runs every module with its own
+copy. `RulesCodeParityChecks` writes, builds and loads the module for every sample and for two fixtures under
+`tests/WellSiteAutoPilot.ModuleSdkTests/rules-to-code` (every kind of step and field; several decisions), requires the same
+shape as the engine's, runs every scenario through both, and fails when the fixtures stop using some function, operator, kind
+of literal or program field, so the language and the program cannot grow past what is checked.
+
+`feature/rules-to-python-generator` writes the Python module, the third choice under Download
+(`GET /guided-module-drafts/{id}/project?format=python`). Python has no production runtime, so the project carries the rules
+runtime it runs on: `wsa_rules.py`, a port of `WellSiteAutoPilot.ModuleSdk.Rules` (the program, run and result records, the
+runtime and the rules host) with the standard library only, kept once in the offline kit (`modules/authoring/python`) and
+embedded in the app, which writes it into every Python project. Its numbers are `Num`, a decimal that works every operation
+out the way .NET's decimal does: 28 decimals and a 96-bit coefficient at most, halves rounded to even, a quotient exact at its
+natural scale or as long as it fits with its trailing zeros dropped, the scale .NET gives a zero product, and overflow failing
+with the engine's code. A float would round 0.1 and a Python `Decimal` keeps scales .NET does not, so either would give an
+author a result the app never would. The module is `logic_module.py` (its shape as one `SHAPE` value and `execute(context)`,
+the entry point `logic_module:execute`) and `logic_formulas.py` (each formula as a function). `RulePython` writes each formula
+as one Python expression with the same order of reading and early stops as `RuleEvaluator`, brackets every comparison operand
+that is not arithmetic (Python chains comparisons) and every `not` operand, and writes text with escapes so the string Python
+reads is the text. `RulesPythonModule` writes the shape through the same record walk as the C# writer (`RulesShapeWriter`, one
+walker with a C# and a Python language), so a field added to the program reaches both. `RulesPythonParityChecks` writes the
+project for every sample and both fixtures, runs it with Python 3.10 or later (it fails, never skips, without one), and
+requires the engine's shape record by record, the SDK's record fields, defaults and constants in `wsa_rules.py`, the engine's
+result or failure for every scenario, the SDK host's module result for every scenario and for contexts the host refuses, and
+.NET's answer on 20,000 seeded arithmetic cases. The Python manifest is scalar and needs every declared input, like any
+non-.NET runtime (`OptionalInputs`); the runtime itself handles optional, enum and empty-history inputs as the SDK host does.
+
+`feature/offline-starter-kit-refresh` fits the offline kit (`modules/authoring`) to the round trip. Its guide starts from a
+draft downloaded from the app (the three projects, the pinned adapter, import as a new private draft, Update from project) as
+well as from the starters, and no longer reads as ForeSite-only. Both local runners take `--project <folder>` and run a
+project as the author unzipped it under its own manifest's input policy: the .NET runner loads the project's last build with
+its own copy of the SDK, as the worker does, and the Python runner imports the manifest's `module:function` from `code/`,
+reading numbers as exact decimals for a module on `wsa_rules.py`. The Python runner's policy now gives the worker's codes in the
+worker's order (history inputs accepted, a unit mismatch named apart from a quantity mismatch, a missing time refused).
+`RulesCodeParityChecks` and `RulesPythonParityChecks` run each runner on every sample's written project and require the SDK
+host's result. A runner is not a test against a well: that, and checking saved scenarios, stays in the app.
+
+### Code module drafts
+
+`feature/code-module-drafts` lets an author bring code written offline back into the app: importing a code project (a .NET
+project, such as one downloaded from rules, or a Python one) makes a new code module draft, private to the importer like any
+draft, which can be downloaded again, submitted, reviewed and approved. A draft holds rules or code, never both.
+
+- **What a code draft holds:** the project's manifest, which must already be executable, and the text files under `code/`
+  (UTF-8, at most 200 files and 1 MiB). The module SDK a downloaded .NET project carries in `code/sdk` is not kept, because the
+  app always builds and runs against its own copy; a download puts the app's copy back. Any other binary file is refused.
+- **Changing it:** a code draft is changed offline and brought back with **Update from project** on the draft's page, which
+  saves the project as the draft's next revision once it builds. It must be the same module and version in the same runtime,
+  and the draft must not be in review (withdraw it first); after a reviewer asks for changes, the same revision cannot be
+  submitted again, only an updated one. A withdrawn revision can be submitted again as it is: the app saves it unchanged as
+  the next revision, because a revision is submitted once. Importing the project instead makes a separate new draft. The
+  rules editors, scenario checks, preview, live test and the .NET download do not apply to it and refuse it by name; the
+  draft's page shows the source read only. Testing stays in the app for rules; code cannot run before it is reviewed, so a
+  code draft is submitted with no scenario results. A new version is made offline too, because the version is written in the
+  code.
+- **Decision: the app builds the package from the source, with the C# compiler and never with MSBuild.** The package a
+  reviewer approves is built by the app from the very files the reviewer reads, and it carries them: a .NET package holds the
+  module's assembly and its source under `payload/source/`, and a Python package is its source. A package the author built and
+  attached would leave the reviewer unable to tell whether it matches the source. MSBuild runs whatever targets and tasks a
+  project names, so building the way `dotnet build` does would run the author's code on the server before anyone reviewed it.
+  The C# compiler (Roslyn 5.0.0, the compiler of the .NET 10 SDK) reads C# and writes an assembly; the app loads no analyzer,
+  source generator or package from the project. It compiles every `.cs` file beside and below the project's one `.csproj`
+  (outside `bin` and `obj`) against the .NET runtime's own assemblies and the module SDK, which is all the worker gives a
+  module, deterministically, so a revision always builds the same bytes. The project file is read for the settings that
+  change what the compiler makes (target framework, which must be the SDK's; nullable; implicit usings; warnings as errors;
+  assembly name; root namespace; language version) and refused, naming the element, when it holds anything else: package or
+  project references, a reference other than the SDK, targets, imports, tasks or unsafe code. Then a project never builds one
+  way offline and another in the app. A module that needs more is packed offline with the SDK and uploaded under Logic modules,
+  as before.
+- **When it builds:** on import, so a project that does not compile is refused on arrival with the compiler's first errors by
+  file and line, and on submit, which builds the revision being submitted. One build runs at a time and each stops after 30
+  seconds. Python has nothing to compile: the import checks that the entry point's module file is there.
+- The compiler lives in its own project, `WellSiteAutoPilot.ModuleBuild`, behind `IModuleCodeCompiler`, so neither the
+  Application nor the worker carries it. It is a library inside the server: it compiles against reference assemblies shipped
+  as a package (`Basic.Reference.Assemblies.Net100`), so the server needs no .NET SDK, MSBuild, .NET Framework or Windows
+  component, and builds the same on Linux and Windows. It adds about 16 MB to the server's files. Python is not compiled.
+- **On screen:** the module list names a code draft's runtime beside its provider and downloads it straight away, since it has
+  one project to give back; the draft's page shows its facts, its source files, Download, Update from project, Submit and
+  Withdraw; a reviewer reads the same source files from the submitted package.
+
+CI builds the .NET project downloaded from every sample draft through the app's builder, runs the package in the worker's
+package host beside the rules package, and requires the same result; refuses each kind of project file the builder does not
+support; imports, downloads and submits code projects in both runtimes; and updates a code draft from its project through each
+refusal (in review, another user, an old revision, a rules project, another module, a rules draft, a build error) before it
+succeeds, then withdraws and resubmits it (`CodeDraftChecks`). The live HTTP check (`verify_grant_administration.py`) runs
+the same journey against the server and a real database: import, submit, review with the source, request changes, update,
+resubmit, withdraw and resubmit unchanged, with the access and content-type refusals on each route.
 
 ## Keeping the lanes apart
 

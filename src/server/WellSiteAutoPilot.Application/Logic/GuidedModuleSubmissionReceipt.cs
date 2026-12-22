@@ -19,8 +19,13 @@ public sealed record GuidedModuleSubmissionReceipt(Guid DraftId, int Revision, s
 public sealed record GuidedModuleReviewItem(Guid DraftId, int Revision, string DisplayName, DateTimeOffset SubmittedAtUtc);
 
 /// <summary>A submitted revision as its reviewer sees it: the exact package, its rules and the author's scenario results, as stored.</summary>
+/// <summary>
+/// A submitted revision as a reviewer reads it. A rules draft's revision carries its rules and the author's scenario
+/// results; a code draft's carries the source the package was built from, in <see cref="CodeFiles"/>, and no rules.
+/// </summary>
 public sealed record GuidedModuleReviewSnapshot(Guid DraftId, int Revision, string PackageSha256, DateTimeOffset SubmittedAtUtc,
-    ReadOnlyMemory<byte> PackageBytes, string ReviewedManifestJson, string RulesJson, string RulesEvidenceJson)
+    ReadOnlyMemory<byte> PackageBytes, string ReviewedManifestJson, string? RulesJson, string RulesEvidenceJson,
+    IReadOnlyList<GuidedModuleCodeFile>? CodeFiles = null)
 {
     public required GuidedModuleReviewStatus Status { get; init; }
     public DateTimeOffset? DecidedAtUtc { get; init; }

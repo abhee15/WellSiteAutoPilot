@@ -1,6 +1,7 @@
 using WellSiteAutoPilot.Application.Logic;
 using WellSiteAutoPilot.Application.Logic.Rules;
 using WellSiteAutoPilot.Domain.Logic;
+using WellSiteAutoPilot.ModuleSdk.Rules;
 
 namespace WellSiteAutoPilot.ExecutionContractV2Tests;
 

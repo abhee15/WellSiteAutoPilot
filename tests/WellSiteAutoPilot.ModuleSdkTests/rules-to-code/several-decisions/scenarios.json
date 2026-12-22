@@ -1,0 +1,44 @@
+[
+  {
+    "name": "Room to speed up",
+    "values": [
+      {
+        "name": "Fillage",
+        "value": 90
+      },
+      {
+        "name": "Spm",
+        "value": 5
+      }
+    ],
+    "settings": []
+  },
+  {
+    "name": "Very low",
+    "values": [
+      {
+        "name": "Fillage",
+        "value": 10
+      },
+      {
+        "name": "Spm",
+        "value": 5
+      }
+    ],
+    "settings": []
+  },
+  {
+    "name": "Negative speed",
+    "values": [
+      {
+        "name": "Fillage",
+        "value": 50
+      },
+      {
+        "name": "Spm",
+        "value": -1
+      }
+    ],
+    "settings": []
+  }
+]

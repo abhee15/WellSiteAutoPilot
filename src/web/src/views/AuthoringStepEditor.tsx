@@ -4,6 +4,7 @@ import type {
   GuidedProviderResponse,
   GuidedSourceHintRequest,
 } from '../api/generated/v1/types.gen';
+import { DecisionHead } from './AuthoringDecisions';
 import { AuditCard, StateCard } from './AuthoringRunState';
 import { CalculationCard, RuleCard } from './AuthoringLogic';
 import { InputCard, text } from './AuthoringInputCard';
@@ -18,7 +19,7 @@ import type { RulesModel } from './rulesModel';
  * which is how the rules model addresses them.
  */
 type InputStep = { kind: 'input'; id: string };
-type ListStep = { kind: 'parameter' | 'audit' | 'calculation' | 'rule' | 'state'; index: number };
+type ListStep = { kind: 'parameter' | 'audit' | 'calculation' | 'rule' | 'state' | 'decision'; index: number };
 export type AuthoringStep = InputStep | ListStep;
 
 /** What the input card needs: the draft's contract, the provider's external sources and where each input reads. Its
@@ -101,5 +102,7 @@ export function AuthoringStepEditor({
     }
     case 'state':
       return <StateCard rules={rules} index={step.index} inputNames={inputNames} onChange={onChange} />;
+    case 'decision':
+      return <DecisionHead rules={rules} index={step.index} inputNames={inputNames} onChange={onChange} />;
   }
 }

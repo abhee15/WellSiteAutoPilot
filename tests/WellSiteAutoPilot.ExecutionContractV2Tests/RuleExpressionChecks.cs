@@ -1,4 +1,5 @@
 using WellSiteAutoPilot.Application.Logic.Rules;
+using WellSiteAutoPilot.ModuleSdk.Rules;
 
 namespace WellSiteAutoPilot.ExecutionContractV2Tests;
 

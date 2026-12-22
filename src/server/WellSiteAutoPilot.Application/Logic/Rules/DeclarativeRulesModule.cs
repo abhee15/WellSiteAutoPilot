@@ -3,6 +3,7 @@ using System.Text.Json;
 using WellSiteAutoPilot.Domain.Logic;
 using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.ModuleSdk;
+using WellSiteAutoPilot.ModuleSdk.Rules;
 
 namespace WellSiteAutoPilot.Application.Logic.Rules;
 
@@ -22,18 +23,20 @@ public sealed class DeclarativeRulesModule : ILogicModuleV1
     public const int MaximumBatchAssetCount = 500;
 
     private readonly LogicModuleManifest _manifest;
-    private readonly string _assetRole;
 
     private DeclarativeRulesModule(LogicModuleManifest manifest, RulesDefinition definition)
     {
         _manifest = manifest;
         Definition = definition;
         Identity = new(manifest.ModuleId, manifest.Version);
-        _assetRole = manifest.DataRequirements.First().AssetRole;
+        Shape = ShapeOf(manifest, definition);
     }
 
     public LogicModuleIdentity Identity { get; }
     public RulesDefinition Definition { get; }
+
+    /// <summary>The module as the SDK's rules host runs it: the definition bound to the interpreter, and the manifest's inputs.</summary>
+    public RulesModuleShape Shape { get; }
     public IReadOnlyCollection<LogicDataRequirement> Inputs => _manifest.DataRequirements;
 
     /// <summary>The module runs rules: one decision (<see cref="RulesDefinition.EntryPoint"/>) or several (<see cref="RulesDefinition.DecisionsEntryPoint"/>).</summary>
@@ -109,131 +112,50 @@ public sealed class DeclarativeRulesModule : ILogicModuleV1
         LogicModuleExecutionContext context, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(context);
-        cancellationToken.ThrowIfCancellationRequested();
-        if (context.ModuleIdentity != Identity || context.Assets.Count != 1 ||
-            context.Assets.Single().AssetId == Guid.Empty ||
-            !string.Equals(context.Assets.Single().Role, _assetRole, StringComparison.OrdinalIgnoreCase))
-            Fail("MODULE_DECLARATIVE_CONTEXT_INVALID", "The execution does not match the reviewed asset role and module identity.");
-
-        var asset = context.Assets.Single();
-        var values = new Dictionary<string, RuleValue>(StringComparer.Ordinal);
-        var emptyHistory = new List<string>();
-        foreach (var requirement in _manifest.DataRequirements)
+        try
         {
-            var matches = context.Inputs.Where(input => input.AssetId == asset.AssetId &&
-                string.Equals(input.RequirementId, requirement.Id, StringComparison.OrdinalIgnoreCase)).ToArray();
-            // An optional input the run could not read is simply absent, so only hasValue may refer to it.
-            if (matches.Length == 0 && !requirement.IsRequired) continue;
-            // The host leaves out a required History input only when its window held no samples; the run is then held, not failed.
-            if (matches.Length == 0 && requirement.Access == "History")
-            {
-                emptyHistory.Add(requirement.Name);
-                continue;
-            }
-            if (matches.Length != 1)
-                Fail("MODULE_DECLARATIVE_INPUT_UNAVAILABLE", "A required input is unavailable.");
-            LogicModuleInputValidation.Validate(matches[0], requirement, context.EvaluationTimeUtc);
-            values[requirement.Name] = InputValue(matches[0], requirement);
+            var run = await RulesModuleHost.RunAsync(Shape, context, new Checks(_manifest), cancellationToken);
+            return RulesModuleHost.Result(Shape, run, context.Assets.Single().AssetId);
         }
-
-        var settings = new Dictionary<string, RuleValue>(StringComparer.Ordinal);
-        foreach (var json in new[] { context.ParametersJson, asset.ParameterOverridesJson })
+        catch (RulesModuleException failure)
         {
-            await LogicModuleManifestValidator.ValidateParametersAsync(_manifest, json, cancellationToken);
-            using var document = JsonDocument.Parse(json);
+            throw new WellSiteAutoPilotException(failure.Code, FailureKind.Validation, failure.Message);
+        }
+    }
+
+    /// <summary>The shape a manifest and definition give a rules module, as the app and a module written from rules both run it.</summary>
+    public static RulesModuleShape ShapeOf(LogicModuleManifest manifest, RulesDefinition definition)
+    {
+        ArgumentNullException.ThrowIfNull(manifest);
+        ArgumentNullException.ThrowIfNull(definition);
+        return new(new(manifest.ModuleId, manifest.Version), manifest.DataRequirements.First().AssetRole,
+            manifest.DataRequirements.Select(input => new RulesModuleInput(input.Id, input.Name, input.Access, input.IsRequired, input.Values))
+                .ToArray(),
+            RulesProgramBinder.Bind(definition),
+            definition.Calculations.Where(calculation => !string.IsNullOrWhiteSpace(calculation.Unit))
+                .ToDictionary(calculation => calculation.Id, calculation => calculation.Unit!, StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// What the app checks beyond the module itself: each input against its declared requirement, and the settings against
+    /// the module's schema with no name given twice.
+    /// </summary>
+    private sealed class Checks(LogicModuleManifest manifest) : IRulesModuleChecks
+    {
+        public void CheckInput(LogicInputValue input, RulesModuleInput declared, DateTimeOffset evaluationTimeUtc) =>
+            LogicModuleInputValidation.Validate(input,
+                manifest.DataRequirements.First(requirement => requirement.Id == declared.RequirementId), evaluationTimeUtc);
+
+        public async ValueTask CheckSettingsAsync(string settingsJson, CancellationToken cancellationToken)
+        {
+            await LogicModuleManifestValidator.ValidateParametersAsync(manifest, settingsJson, cancellationToken);
+            using var document = JsonDocument.Parse(settingsJson);
             try { LogicModuleManifestReader.ValidateUniqueFields(document.RootElement); }
             catch (JsonException)
             {
-                Fail("CONFIGURED_LOGIC_PARAMETERS_INVALID", "The settings contain duplicate names.");
-            }
-
-            foreach (var parameter in Definition.Parameters)
-            {
-                if (!document.RootElement.TryGetProperty(parameter.Id, out var value)) continue;
-                settings[parameter.Id] = parameter.EffectiveKind switch
-                {
-                    RulesParameter.BoolKind when value.ValueKind is JsonValueKind.True or JsonValueKind.False => RuleValue.OfBoolean(value.GetBoolean()),
-                    RulesParameter.EnumKind when value.ValueKind == JsonValueKind.String => RuleValue.OfText(value.GetString()!),
-                    RulesParameter.NumberKind when value.TryGetDecimal(out var number) => RuleValue.OfNumber(number),
-                    _ => throw new WellSiteAutoPilotException("CONFIGURED_LOGIC_PARAMETERS_INVALID", FailureKind.Validation,
-                        "A setting is outside the supported range.")
-                };
+                Fail(RulesModuleHost.SettingsInvalid, "The settings contain duplicate names.");
             }
         }
-
-        RulesRunResult run;
-        try
-        {
-            run = RulesEngine.Run(Definition, values, settings,
-                new RulesRunContext(context.EvaluationTimeUtc, context.PreviousState, emptyHistory));
-        }
-        catch (RuleExpressionException ex)
-        {
-            throw new WellSiteAutoPilotException(
-                ex.Code is "RULES_SETTING_OUT_OF_RANGE" or "RULES_CONSTRAINT_VIOLATED"
-                    ? "CONFIGURED_LOGIC_PARAMETERS_INVALID" : "MODULE_RULES_EVALUATION_FAILED",
-                FailureKind.Validation, ex.Message);
-        }
-
-        var units = Definition.Calculations.Where(calculation => !string.IsNullOrWhiteSpace(calculation.Unit))
-            .ToDictionary(calculation => calculation.Id, calculation => calculation.Unit!, StringComparer.Ordinal);
-        var results = run.Calculations.Where(pair => units.ContainsKey(pair.Key))
-            .Select(pair => new EngineeringResultValue(pair.Key, asset.AssetId, pair.Key, pair.Value, units[pair.Key]))
-            .ToArray();
-        // Each decision of the run brings its own recommendations, control requests and group evidence, coded by its own outcome.
-        var decided = run.Decisions is { } decisions
-            ? decisions.Select(item => new DecisionDraft(item.OutcomeCode, item.Title ?? item.RuleId ?? item.DecisionId,
-                item.Proposal, item.Group, item.Reason, item.ReasonCode)).ToArray()
-            : [new DecisionDraft(run.OutcomeCode, run.Title ?? run.RuleId ?? run.OutcomeCode, run.Proposal, run.Group, run.Reason, run.ReasonCode)];
-        var control = decided.SelectMany(item => item.ControlIntents(asset.AssetId)).ToArray();
-        var recommendations = decided.SelectMany(item => item.Recommendations(asset.AssetId)).ToArray();
-        var groups = decided.Where(item => item.Group is not null).Select(item => item.ActionGroup()).ToArray();
-        return new(run.OutcomeCode, results, recommendations, control, run.State ?? new Dictionary<string, string>())
-        {
-            AlarmIntents = run.AlarmIntents is { Count: > 0 } intents
-                ? intents.Select(intent => new AlarmIntentDraft(intent.Id, intent.Action, intent.Source)).ToArray()
-                : null,
-            ActionGroups = groups.Length > 0 ? groups : null,
-            Decisions = run.Decisions?.Select(item => new DecisionOutcomeDraft(item.DecisionId, item.OutcomeCode, item.RuleId,
-                item.Reason, item.ReasonCode)).ToArray()
-        };
-    }
-
-    /// <summary>One decision's outcome turned into what the host materializes: advice, control requests and group evidence.</summary>
-    private sealed record DecisionDraft(string OutcomeCode, string Title, RulesProposal? Proposal, RulesGroupResult? Group,
-        string? Reason, string? ReasonCode)
-    {
-        private RulesGroupResult? Proposed => Group is { Status: RulesGroupResult.ProposedStatus } group ? group : null;
-
-        public IEnumerable<ControlIntentDraft> ControlIntents(Guid assetId) => Proposal is { Command: { } command } sent
-            ? [new ControlIntentDraft(OutcomeCode, assetId, command, sent.Setpoint, sent.SuggestedValue, sent.Unit, OutcomeCode)]
-            : (Proposed?.Members ?? []).Where(member => member is { Changed: true, Command: not null })
-                .Select(member => new ControlIntentDraft(OutcomeCode, assetId, member.Command!, member.Setpoint,
-                    member.SuggestedValue, member.Unit, OutcomeCode));
-
-        public IEnumerable<RecommendationIntentDraft> Recommendations(Guid assetId) => Proposal is { Command: null } proposal
-            ? [new RecommendationIntentDraft(OutcomeCode, assetId, Title, proposal.Reason, proposal.Setpoint, proposal.SuggestedValue, proposal.Unit)]
-            : (Proposed?.Members ?? []).Where(member => member is { Changed: true, Command: null })
-                .Select(member => new RecommendationIntentDraft(OutcomeCode, assetId, Title, Reason ?? Title,
-                    member.Setpoint, member.SuggestedValue, member.Unit));
-
-        public ActionGroupDraft ActionGroup() =>
-            new(Group!.RuleId, Group.Status, Reason, ReasonCode,
-                Group.Members.Select(member => new ActionGroupMemberDraft(member.Setpoint, member.SuggestedValue, member.PreviousValue, member.Unit, member.Changed)).ToArray(),
-                Group.Rollback.Select(step => new RollbackStepDraft(step.Setpoint, step.Value, step.Unit)).ToArray(),
-                Group.FailedInvariant);
-    }
-
-    private static RuleValue InputValue(LogicInputValue input, LogicDataRequirement requirement)
-    {
-        if (!requirement.IsEnum)
-            return input.Text is null ? RuleValue.OfNumber(input.Value)
-                : throw new WellSiteAutoPilotException("EXECUTION_INPUT_SHAPE_UNSUPPORTED", FailureKind.Validation,
-                    "A number input was given text.");
-        return input.Text is { } text && requirement.Values!.Contains(text, StringComparer.Ordinal)
-            ? RuleValue.OfText(text)
-            : throw new WellSiteAutoPilotException("EXECUTION_INPUT_ENUM_VALUE_UNKNOWN", FailureKind.Validation,
-                "An enum input was not one of its declared values.");
     }
 
     /// <summary>The settings schema a module manifest needs for this definition: one optional number, bool or enum per setting.</summary>

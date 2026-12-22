@@ -1,0 +1,602 @@
+[
+  {
+    "name": "Low fillage slows down",
+    "values": [
+      {
+        "name": "Fillage",
+        "value": 55
+      },
+      {
+        "name": "AvgFill",
+        "value": 60
+      },
+      {
+        "name": "Spm",
+        "value": 6
+      },
+      {
+        "name": "MinSpmNow",
+        "value": 4
+      },
+      {
+        "name": "MaxSpmNow",
+        "value": 12
+      }
+    ],
+    "settings": [],
+    "textValues": [
+      {
+        "name": "StrokeLocation",
+        "value": "1-Downstroke"
+      }
+    ]
+  },
+  {
+    "name": "Low fillage with amps and bonus",
+    "values": [
+      {
+        "name": "Fillage",
+        "value": 55
+      },
+      {
+        "name": "AvgFill",
+        "value": 60
+      },
+      {
+        "name": "Spm",
+        "value": 6
+      },
+      {
+        "name": "Amps",
+        "value": 41.5
+      },
+      {
+        "name": "MinSpmNow",
+        "value": 4
+      },
+      {
+        "name": "MaxSpmNow",
+        "value": 12
+      }
+    ],
+    "settings": [
+      {
+        "name": "Bonus",
+        "value": 5
+      }
+    ],
+    "textValues": [
+      {
+        "name": "StrokeLocation",
+        "value": "1-Downstroke"
+      }
+    ]
+  },
+  {
+    "name": "Upstroke audit fails",
+    "values": [
+      {
+        "name": "Fillage",
+        "value": 55
+      },
+      {
+        "name": "AvgFill",
+        "value": 60
+      },
+      {
+        "name": "Spm",
+        "value": 6
+      },
+      {
+        "name": "MinSpmNow",
+        "value": 4
+      },
+      {
+        "name": "MaxSpmNow",
+        "value": 12
+      }
+    ],
+    "settings": [],
+    "textValues": [
+      {
+        "name": "StrokeLocation",
+        "value": "0-Upstroke"
+      }
+    ]
+  },
+  {
+    "name": "Fillage out of range fails both audits",
+    "values": [
+      {
+        "name": "Fillage",
+        "value": 120
+      },
+      {
+        "name": "AvgFill",
+        "value": 60
+      },
+      {
+        "name": "Spm",
+        "value": 6
+      },
+      {
+        "name": "MinSpmNow",
+        "value": 4
+      },
+      {
+        "name": "MaxSpmNow",
+        "value": 12
+      }
+    ],
+    "settings": [],
+    "textValues": [
+      {
+        "name": "StrokeLocation",
+        "value": "0-Upstroke"
+      }
+    ]
+  },
+  {
+    "name": "Full raises both",
+    "values": [
+      {
+        "name": "Fillage",
+        "value": 97
+      },
+      {
+        "name": "AvgFill",
+        "value": 60
+      },
+      {
+        "name": "Spm",
+        "value": 6
+      },
+      {
+        "name": "MinSpmNow",
+        "value": 4
+      },
+      {
+        "name": "MaxSpmNow",
+        "value": 12
+      }
+    ],
+    "settings": [],
+    "textValues": [
+      {
+        "name": "StrokeLocation",
+        "value": "1-Downstroke"
+      }
+    ]
+  },
+  {
+    "name": "Full but ordered wrong",
+    "values": [
+      {
+        "name": "Fillage",
+        "value": 97
+      },
+      {
+        "name": "AvgFill",
+        "value": 60
+      },
+      {
+        "name": "Spm",
+        "value": 6
+      },
+      {
+        "name": "MinSpmNow",
+        "value": 10
+      },
+      {
+        "name": "MaxSpmNow",
+        "value": 12
+      }
+    ],
+    "settings": [
+      {
+        "name": "SpmFloor",
+        "value": 11
+      },
+      {
+        "name": "SpmCeiling",
+        "value": 11.5
+      }
+    ],
+    "textValues": [
+      {
+        "name": "StrokeLocation",
+        "value": "1-Downstroke"
+      }
+    ]
+  },
+  {
+    "name": "Steady when not low",
+    "values": [
+      {
+        "name": "Fillage",
+        "value": 80
+      },
+      {
+        "name": "AvgFill",
+        "value": 60
+      },
+      {
+        "name": "Spm",
+        "value": 6
+      },
+      {
+        "name": "MinSpmNow",
+        "value": 4
+      },
+      {
+        "name": "MaxSpmNow",
+        "value": 12
+      }
+    ],
+    "settings": [
+      {
+        "name": "Enabled",
+        "value": 0
+      }
+    ],
+    "textValues": [
+      {
+        "name": "StrokeLocation",
+        "value": "1-Downstroke"
+      }
+    ]
+  },
+  {
+    "name": "Gibbs makes it low",
+    "values": [
+      {
+        "name": "Fillage",
+        "value": 80
+      },
+      {
+        "name": "AvgFill",
+        "value": 60
+      },
+      {
+        "name": "Spm",
+        "value": 6
+      },
+      {
+        "name": "MinSpmNow",
+        "value": 4
+      },
+      {
+        "name": "MaxSpmNow",
+        "value": 12
+      }
+    ],
+    "settings": [],
+    "textValues": [
+      {
+        "name": "StrokeLocation",
+        "value": "1-Downstroke"
+      }
+    ],
+    "textSettings": [
+      {
+        "name": "Method",
+        "value": "Gibbs"
+      }
+    ]
+  },
+  {
+    "name": "Was low before",
+    "values": [
+      {
+        "name": "Fillage",
+        "value": 55
+      },
+      {
+        "name": "AvgFill",
+        "value": 60
+      },
+      {
+        "name": "Spm",
+        "value": 6
+      },
+      {
+        "name": "MinSpmNow",
+        "value": 4
+      },
+      {
+        "name": "MaxSpmNow",
+        "value": 12
+      }
+    ],
+    "settings": [],
+    "textValues": [
+      {
+        "name": "StrokeLocation",
+        "value": "1-Downstroke"
+      }
+    ],
+    "previousState": {
+      "LastFill": "40",
+      "WasLow": "true",
+      "LastMethod": "Other"
+    }
+  },
+  {
+    "name": "Recover reads previous",
+    "values": [
+      {
+        "name": "Fillage",
+        "value": 3
+      },
+      {
+        "name": "AvgFill",
+        "value": 60
+      },
+      {
+        "name": "Spm",
+        "value": 6
+      },
+      {
+        "name": "MinSpmNow",
+        "value": 4
+      },
+      {
+        "name": "MaxSpmNow",
+        "value": 12
+      }
+    ],
+    "settings": [],
+    "textValues": [
+      {
+        "name": "StrokeLocation",
+        "value": "1-Downstroke"
+      }
+    ],
+    "previousState": {
+      "LastFill": "60",
+      "WasLow": "false",
+      "LastMethod": "Gibbs"
+    }
+  },
+  {
+    "name": "No previous fails the run",
+    "values": [
+      {
+        "name": "Fillage",
+        "value": 3
+      },
+      {
+        "name": "AvgFill",
+        "value": 60
+      },
+      {
+        "name": "Spm",
+        "value": 6
+      },
+      {
+        "name": "MinSpmNow",
+        "value": 4
+      },
+      {
+        "name": "MaxSpmNow",
+        "value": 12
+      }
+    ],
+    "settings": [],
+    "textValues": [
+      {
+        "name": "StrokeLocation",
+        "value": "1-Downstroke"
+      }
+    ]
+  },
+  {
+    "name": "Divide by zero fails the run",
+    "values": [
+      {
+        "name": "Fillage",
+        "value": 55
+      },
+      {
+        "name": "AvgFill",
+        "value": 60
+      },
+      {
+        "name": "Spm",
+        "value": 0
+      },
+      {
+        "name": "MinSpmNow",
+        "value": 4
+      },
+      {
+        "name": "MaxSpmNow",
+        "value": 12
+      }
+    ],
+    "settings": [],
+    "textValues": [
+      {
+        "name": "StrokeLocation",
+        "value": "1-Downstroke"
+      }
+    ]
+  },
+  {
+    "name": "Overflow fails the run",
+    "values": [
+      {
+        "name": "Fillage",
+        "value": 55
+      },
+      {
+        "name": "AvgFill",
+        "value": 60
+      },
+      {
+        "name": "Spm",
+        "value": 10000000000
+      },
+      {
+        "name": "MinSpmNow",
+        "value": 4
+      },
+      {
+        "name": "MaxSpmNow",
+        "value": 12
+      }
+    ],
+    "settings": [],
+    "textValues": [
+      {
+        "name": "StrokeLocation",
+        "value": "1-Downstroke"
+      }
+    ]
+  },
+  {
+    "name": "Constraint fails",
+    "values": [
+      {
+        "name": "Fillage",
+        "value": 55
+      },
+      {
+        "name": "AvgFill",
+        "value": 60
+      },
+      {
+        "name": "Spm",
+        "value": 6
+      },
+      {
+        "name": "MinSpmNow",
+        "value": 4
+      },
+      {
+        "name": "MaxSpmNow",
+        "value": 12
+      }
+    ],
+    "settings": [
+      {
+        "name": "SpmFloor",
+        "value": 12
+      },
+      {
+        "name": "SpmCeiling",
+        "value": 12
+      }
+    ],
+    "textValues": [
+      {
+        "name": "StrokeLocation",
+        "value": "1-Downstroke"
+      }
+    ]
+  },
+  {
+    "name": "Setting out of range",
+    "values": [
+      {
+        "name": "Fillage",
+        "value": 55
+      },
+      {
+        "name": "AvgFill",
+        "value": 60
+      },
+      {
+        "name": "Spm",
+        "value": 6
+      },
+      {
+        "name": "MinSpmNow",
+        "value": 4
+      },
+      {
+        "name": "MaxSpmNow",
+        "value": 12
+      }
+    ],
+    "settings": [
+      {
+        "name": "Low",
+        "value": 150
+      }
+    ],
+    "textValues": [
+      {
+        "name": "StrokeLocation",
+        "value": "1-Downstroke"
+      }
+    ]
+  },
+  {
+    "name": "High fillage rule already ran today",
+    "values": [
+      {
+        "name": "Fillage",
+        "value": 90
+      },
+      {
+        "name": "AvgFill",
+        "value": 60
+      },
+      {
+        "name": "Spm",
+        "value": 6
+      },
+      {
+        "name": "MinSpmNow",
+        "value": 4
+      },
+      {
+        "name": "MaxSpmNow",
+        "value": 12
+      }
+    ],
+    "settings": [],
+    "textValues": [
+      {
+        "name": "StrokeLocation",
+        "value": "1-Downstroke"
+      }
+    ],
+    "previousState": {
+      "oncePer:Upstroke": "2000-01-01"
+    }
+  },
+  {
+    "name": "High fillage decides once a day",
+    "values": [
+      {
+        "name": "Fillage",
+        "value": 90
+      },
+      {
+        "name": "AvgFill",
+        "value": 60
+      },
+      {
+        "name": "Spm",
+        "value": 6
+      },
+      {
+        "name": "MinSpmNow",
+        "value": 4
+      },
+      {
+        "name": "MaxSpmNow",
+        "value": 12
+      }
+    ],
+    "settings": [],
+    "textValues": [
+      {
+        "name": "StrokeLocation",
+        "value": "1-Downstroke"
+      }
+    ]
+  }
+]

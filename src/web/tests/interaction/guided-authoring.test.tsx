@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ModuleAuthoringWorkspace, ModuleReview } from '../../src/views/GuidedAuthoringPage';
 import { GuidedLivePreview } from '../../src/views/GuidedLivePreview';
@@ -1263,4 +1263,193 @@ it('switches between Workflow and Editor on the same draft, and will not leave u
   });
   window.localStorage.clear();
   vi.unstubAllGlobals();
+});
+
+it('draws the draft in the Flow tab and opens the chosen step’s editor below the chart', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+  vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listLogicModules).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listGuidedModuleDrafts).mockResolvedValue({ data: [] } as never);
+  vi.mocked(getGuidedModuleDraft).mockResolvedValue({
+    data: {
+      id: 'd60',
+      revision: 1,
+      manifestJson: JSON.stringify({ displayName: 'Charted', inputs: [] }),
+      rulesJson: serializeRules(updateRule(addRule(emptyRules, 'r1'), 0, { when: 'a > 1' })),
+    },
+  } as never);
+  await atHash('#authoring/draft:d60', async () => {
+    render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
+    const tabs = await screen.findAllByRole('tab', { name: /^(Workflow|Flow|Editor)$/ });
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Workflow', 'Flow', 'Editor']);
+    fireEvent.click(screen.getByRole('tab', { name: 'Flow' }));
+    expect(window.localStorage.getItem('wsa.authoring.mode')).toBe('flow');
+    expect(screen.getByRole('tabpanel').className).toContain('authoring-workbench-body-flow');
+    expect(screen.queryByRole('navigation', { name: 'Module outline' })).toBeNull();
+    fireEvent.click(screen.getByRole('option', { name: 'Rule r1' }));
+    const step = screen.getByRole('region', { name: 'r1' });
+    expect(within(step).getByText('Feeds Result')).toBeTruthy();
+    expect(within(step).getByText('Rule 1')).toBeTruthy();
+    fireEvent.click(screen.getByRole('option', { name: 'Decision Result' }));
+    expect(
+      within(screen.getByRole('region', { name: 'Result' })).getByText(/This module makes one decision/),
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Editor' }));
+    const text = await screen.findByLabelText('Rules text');
+    const editor = EditorView.findFromDOM(text.closest<HTMLElement>('.cm-editor')!)!;
+    act(() => editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: '{"rules": [' } }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Flow' }));
+    expect(await screen.findByText(/Stay in the editor until this is fixed/)).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Editor' }).getAttribute('aria-selected')).toBe('true');
+  });
+  window.localStorage.clear();
+  vi.unstubAllGlobals();
+});
+
+it('adds steps from the Flow tab and chooses each new step in the chart', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+  vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listLogicModules).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listGuidedModuleDrafts).mockResolvedValue({ data: [] } as never);
+  vi.mocked(getGuidedModuleDraft).mockResolvedValue({
+    data: {
+      id: 'd61',
+      revision: 1,
+      manifestJson: JSON.stringify({ displayName: 'Growing', inputs: [] }),
+      rulesJson: serializeRules(updateRule(addRule(emptyRules, 'r1'), 0, { when: 'a > 1' })),
+    },
+  } as never);
+  await atHash('#authoring/draft:d61', async () => {
+    render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Flow' }));
+    const bar = within(screen.getByRole('group', { name: 'Add a step' }));
+    const form = (title: string) => {
+      fireEvent.click(bar.getByRole('button', { name: title }));
+      return within(screen.getByRole('group', { name: title }));
+    };
+
+    let add = form('Add a calculation');
+    fireEvent.change(add.getByLabelText('Name'), { target: { value: 'meanFill' } });
+    fireEvent.click(add.getByRole('button', { name: 'Add calculation' }));
+    expect(screen.getByRole('option', { name: 'Derived meanFill' }).getAttribute('aria-selected')).toBe('true');
+    expect(
+      within(screen.getByRole('region', { name: 'meanFill' })).getByText('Not linked to any other step yet'),
+    ).toBeTruthy();
+    // Adding closes the form: the new step's editor is what shows.
+    expect(screen.queryByRole('group', { name: 'Add a calculation' })).toBeNull();
+
+    // The first decision names the one the module already makes, so the existing rule goes with it.
+    add = form('Add a decision');
+    fireEvent.change(add.getByLabelText('Decision name'), { target: { value: 'pump' } });
+    fireEvent.click(add.getByRole('button', { name: 'Add decision' }));
+    expect(screen.getByRole('option', { name: 'Decision pump' }).getAttribute('aria-selected')).toBe('true');
+    add = form('Add a decision');
+    fireEvent.change(add.getByLabelText('Decision name'), { target: { value: 'choke' } });
+    fireEvent.click(add.getByRole('button', { name: 'Add decision' }));
+
+    add = form('Add a rule');
+    expect(add.getByLabelText<HTMLSelectElement>('Decision').value).toBe('choke');
+    fireEvent.change(add.getByLabelText('Name'), { target: { value: 'r2' } });
+    fireEvent.click(add.getByRole('button', { name: 'Add rule' }));
+    expect(screen.getByRole('option', { name: 'Rule r2' }).getAttribute('aria-selected')).toBe('true');
+    expect(within(screen.getByRole('region', { name: 'r2' })).getByText('Feeds choke')).toBeTruthy();
+  });
+  window.localStorage.clear();
+  vi.unstubAllGlobals();
+});
+
+it('brings the chosen step into view after a tap or an add, and leaves the page still for the arrow keys', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+  vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listLogicModules).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listGuidedModuleDrafts).mockResolvedValue({ data: [] } as never);
+  vi.mocked(getGuidedModuleDraft).mockResolvedValue({
+    data: {
+      id: 'd62',
+      revision: 1,
+      manifestJson: JSON.stringify({ displayName: 'Reaching', inputs: [] }),
+      rulesJson: serializeRules(updateRule(addRule(emptyRules, 'r1'), 0, { when: 'a > 1' })),
+    },
+  } as never);
+  // jsdom draws nothing, so record which elements were asked to scroll into view.
+  const revealed: string[] = [];
+  const scrollIntoView = vi.fn(function (this: Element) {
+    revealed.push(this.getAttribute('aria-label') ?? '');
+  });
+  Element.prototype.scrollIntoView = scrollIntoView;
+  const chosen = () => revealed.filter((label) => !label.includes(' '));
+  await atHash('#authoring/draft:d62', async () => {
+    render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Flow' }));
+
+    fireEvent.click(screen.getByRole('option', { name: 'Rule r1' }));
+    expect(chosen()).toEqual(['r1']);
+    // Choosing the same step again leaves the page where it is.
+    fireEvent.click(screen.getByRole('option', { name: 'Rule r1' }));
+    expect(chosen()).toEqual(['r1']);
+
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'ArrowRight' });
+    expect(screen.getByRole('option', { name: 'Rule r1' }).getAttribute('aria-selected')).toBe('false');
+    expect(chosen()).toEqual(['r1']);
+
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Add a step' })).getByRole('button', { name: 'Add a calculation' }),
+    );
+    const add = within(screen.getByRole('group', { name: 'Add a calculation' }));
+    fireEvent.change(add.getByLabelText('Name'), { target: { value: 'meanFill' } });
+    fireEvent.click(add.getByRole('button', { name: 'Add calculation' }));
+    expect(chosen()).toEqual(['r1', 'meanFill']);
+  });
+  delete (Element.prototype as Partial<Element>).scrollIntoView;
+  window.localStorage.clear();
+  vi.unstubAllGlobals();
+});
+
+it('opens a code draft on its own page, with its source and no rules editor', async () => {
+  vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listLogicModules).mockResolvedValue({ data: [] } as never);
+  vi.mocked(getGuidedModuleDraft).mockResolvedValue({
+    data: {
+      id: 'code-draft',
+      revision: 1,
+      manifestJson: JSON.stringify({ moduleId: 'authoring.code', version: '1.0.0', displayName: 'Offline check' }),
+      rulesJson: null,
+      codeRuntime: 'Python',
+      codeFiles: [{ path: 'module.py', text: 'def run(context):\n    return []' }],
+    },
+  } as never);
+  await atHash('#authoring/draft:code-draft', async () => {
+    render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
+    expect(await screen.findByRole('heading', { name: 'Source files (1)' })).toBeTruthy();
+    expect(screen.getByText('Python code')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Update from project' })).toBeTruthy();
+    expect(screen.queryByLabelText('Module name')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+});
+
+it('shows a reviewer the submitted source of a code module', async () => {
+  vi.mocked(getGuidedModuleSubmission).mockResolvedValue({
+    data: {
+      draftId: 'code-draft',
+      revision: 2,
+      packageSha256: 'b'.repeat(64),
+      reviewedManifestJson: JSON.stringify({
+        moduleId: 'authoring.code',
+        version: '1.0.0',
+        displayName: 'Offline check',
+      }),
+      rulesJson: null,
+      rulesEvidenceJson: '[]',
+      codeFiles: [{ path: 'Module.cs', text: 'public sealed class Module { }' }],
+    },
+  } as never);
+  render(<ModuleReview canApprove initialReviewReference="code-draft/2" onRefresh={async () => {}} />);
+  expect(await screen.findByRole('heading', { name: 'Offline check' })).toBeTruthy();
+  expect(screen.getByRole('region', { name: 'Source of Module.cs' }).textContent).toBe(
+    'public sealed class Module { }',
+  );
+  expect(screen.queryByText('Unavailable')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Approve module' })).toBeTruthy();
 });

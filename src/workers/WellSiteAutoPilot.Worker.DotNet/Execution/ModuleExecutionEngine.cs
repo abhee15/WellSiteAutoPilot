@@ -91,7 +91,8 @@ public sealed class ModuleExecutionEngine(
             request.ModuleId,
             request.ModuleVersion);
 
-        return await ExecuteObservedCoreAsync(request, logicModule, correlationId, evaluationTimeUtc, cancellationToken);
+        return await ExecuteObservedCoreAsync(request, logicModule, DeclaredInputsOf(logicModule, null), correlationId,
+            evaluationTimeUtc, cancellationToken);
     }
 
     public async Task<ObservedExecutionResult> ExecuteObservedAsync(ExecutionRequestedV3 request,
@@ -111,7 +112,8 @@ public sealed class ModuleExecutionEngine(
             request.Package.Sha256, request.Package.ReviewedManifestJson, cancellationToken);
         if (loaded.StructuredModule is { } structured)
             return await ExecuteStructuredAsync(request, structured, correlationId, evaluationTimeUtc, cancellationToken);
-        return await ExecuteObservedCoreAsync(request.Execution, loaded.Module, correlationId, evaluationTimeUtc, cancellationToken);
+        return await ExecuteObservedCoreAsync(request.Execution, loaded.Module, DeclaredInputsOf(loaded.Module, loaded.Manifest),
+            correlationId, evaluationTimeUtc, cancellationToken);
     }
 
     private async Task<ObservedExecutionResult> ExecuteStructuredAsync(ExecutionRequestedV3 hosted,
@@ -184,8 +186,18 @@ public sealed class ModuleExecutionEngine(
         }
     }
 
+    /// <summary>
+    /// The inputs a module receives as declared (OptionalInputs): a rules module's, or those of a package whose manifest
+    /// asks for the SDK contract that hands them over that way. Null when the module needs every input as a number.
+    /// </summary>
+    private static IReadOnlyCollection<LogicDataRequirement>? DeclaredInputsOf(ILogicModuleV1 module, LogicModuleManifest? manifest) =>
+        module is WellSiteAutoPilot.Application.Logic.Rules.DeclarativeRulesModule rules ? rules.Inputs
+        : manifest is not null && OptionalInputs.ReceivesDeclaredInputs(manifest) ? manifest.DataRequirements
+        : null;
+
     private async Task<ObservedExecutionResult> ExecuteObservedCoreAsync(ExecutionRequestedV2 request,
-        ILogicModuleV1 logicModule, string correlationId, DateTimeOffset evaluationTimeUtc, CancellationToken cancellationToken)
+        ILogicModuleV1 logicModule, IReadOnlyCollection<LogicDataRequirement>? declaredInputs, string correlationId,
+        DateTimeOffset evaluationTimeUtc, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(correlationId);
         if (request.Assets.Count == 0) throw new InvalidOperationException("Execution request must contain at least one Asset binding.");
@@ -211,10 +223,11 @@ public sealed class ModuleExecutionEngine(
         }
 
         var diagnostics = new ExecutionFailureDiagnostics();
-        // A missing value of an optional input leaves it out of the run; any other failure still stops it. Only a rules
-        // module honours optional inputs, by the same rule assignment and live preview apply (OptionalInputs).
-        var rules = logicModule as WellSiteAutoPilot.Application.Logic.Rules.DeclarativeRulesModule;
-        var optional = rules?.Inputs.Where(input => WellSiteAutoPilot.Application.Logic.OptionalInputs.MayBeAbsent(input, optionalHonoured: true))
+        // A missing value of an optional input leaves it out of the run; any other failure still stops it. Only a module
+        // that receives its inputs as declared honours optional inputs, by the same rule assignment and live preview apply
+        // (OptionalInputs).
+        var declared = declaredInputs is not null;
+        var optional = declaredInputs?.Where(input => OptionalInputs.MayBeAbsent(input, optionalHonoured: true))
             .Select(input => input.Id).ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
         using var readLimiter = new SemaphoreSlim(_maximumConcurrentInputReads);
         var inputTasks = request.Inputs
@@ -225,7 +238,7 @@ public sealed class ModuleExecutionEngine(
                 try
                 {
                     var input = await ReadInputAsync(request.ExecutionId, binding, evaluationTimeUtc,
-                        value => measurement = value, rules is not null, cancellationToken);
+                        value => measurement = value, declared, cancellationToken);
                     diagnostics.Record(binding, measurement, "ACCEPTED");
                     return (Input: (LogicInputValue?)input, History: measurement?.History is { } window
                         ? new InputHistoryObservation(binding.RequirementId, binding.AssetId, window) : null);
@@ -236,10 +249,10 @@ public sealed class ModuleExecutionEngine(
                     diagnostics.Record(binding, measurement, error.Code);
                     return (Input: null, History: null);
                 }
-                catch (WellSiteAutoPilotException error) when (rules is not null && binding.Access == "History" &&
+                catch (WellSiteAutoPilotException error) when (declared && binding.Access == "History" &&
                     error.Code == "EXECUTION_INPUT_HISTORY_EMPTY")
                 {
-                    // The rules hold the run with a named outcome rather than fail it.
+                    // The module holds the run with a named outcome rather than fail it (rules see the window as empty).
                     diagnostics.Record(binding, measurement, error.Code);
                     return (Input: null, History: null);
                 }
@@ -303,7 +316,7 @@ public sealed class ModuleExecutionEngine(
         var value = await inputReader.GetCurrentAsync(executionId, binding, cancellationToken);
         observe(value);
         if (value.TimestampKind == "UnverifiedScan") throw InputFailure("EXECUTION_INPUT_TIMESTAMP_UNVERIFIED");
-        // Only declarative rules read enum text; every other module still needs a number.
+        // Only a module that receives its inputs as declared reads enum text; every other module still needs a number.
         var number = allowText && value.Text is not null ? 0m : value.Value ?? throw InputFailure("EXECUTION_INPUT_SHAPE_UNSUPPORTED");
         var input = new LogicInputValue(binding.RequirementId, binding.AssetId, value.Quantity, number,
             value.Unit, value.TimestampUtc, value.Quality, value.Source, allowText ? value.Text : null);

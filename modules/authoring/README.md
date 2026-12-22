@@ -1,15 +1,71 @@
-# ForeSite well input check authoring kit
+# Logic module authoring kit
 
-This kit supplies equivalent .NET and Python calculations, fixtures and local
-test hosts. Approved .NET packages can run through the production V3 Shadow host.
-Python remains offline-only. Live ForeSite success requires confirmed measurement
-time and quality semantics; see the owner checklist below. Author in your usual
-editor; no new authoring application is needed.
+This kit is for writing logic modules outside the app, in .NET or Python, for any
+installed adapter. There are two ways to start:
 
-The sample observes one numeric pump-fillage input and returns that value. It
+- **From a draft in the app:** Authoring, Download on one of your drafts, gives a
+  project for the draft's adapter as rules, as .NET code written from the rules,
+  or as Python code written from the rules. See [Carry on a draft
+  offline](#carry-on-a-draft-offline).
+- **From a starter:** the ForeSite well input check below, in .NET and Python,
+  with fixtures and local runners.
+
+Author in your usual editor; no new authoring application is needed. Approved .NET
+packages can run through the production V3 Shadow host. Python has no production
+host yet, so a Python module runs offline only.
+
+The starter observes one numeric pump-fillage input and returns that value. It
 does not optimize the well, call ForeSite, save optimization data or send
 setpoints. PumpFillage is the existing SDK sample quantity, not a verified
-ForeSite API field. The fixture is synthetic and its source says so.
+ForeSite API field. The fixture is synthetic and its source says so. Live
+ForeSite success requires confirmed measurement time and quality semantics; see
+the owner checklist below.
+
+## Carry on a draft offline
+
+A downloaded project is a folder with its project file (`wsa-project.json`, which
+names the adapter), the module's manifest (`module.manifest.json`), the adapter it
+is written for (`adapter.json`, a stub of that adapter's description; see
+[adapters](adapters/README.md)) and either the
+rules (`module.rules.json` and `scenarios.json`) or the code under `code/`. The
+adapter is the draft's pinned adapter: offer only what it can read, because an
+import is checked against the adapter installed in the app, never against the
+stub the project carries.
+
+- **Rules project:** edit the rules and import it back. Testing the rules against
+  a well stays in the app.
+- **.NET project:** C# written from the rules (`code/LogicModule.cs` holds the
+  module's shape, `code/Formulas.cs` each formula), built against the module SDK
+  in `code/sdk`. Build it with `dotnet build code/<Name>.csproj`.
+- **Python project:** Python written from the rules (`code/logic_module.py` and
+  `code/logic_formulas.py`) on the kit's rules runtime, which the project carries
+  as `code/wsa_rules.py`.
+
+The code does what the rules do; CI holds every sample's .NET and Python code to
+the rules engine. Change the code as you like. Code does not turn back into rules.
+
+Run a project on a recorded context, here `context.json` in the fixture envelope
+of [contract-v1.md](contract-v1.md), with the runner for its language; the
+project's own manifest is the reviewed input policy:
+
+```sh
+python modules/authoring/python/run_offline.py context.json --project path/to/project
+dotnet run --project modules/authoring/dotnet/OfflineRunner -- context.json --project path/to/project
+```
+
+The .NET runner runs the project's last build (Release or Debug), with its own
+copy of the module SDK, as the worker does. Neither runner is a test against a
+well: that, and checking saved scenarios, stays in the app.
+
+To bring the module back, zip the project folder and import it under Authoring.
+An import never changes an existing draft: it makes a new draft, private to you
+until you submit it. A code project becomes a code draft, which the app builds
+from its source (C# with its own compiler; Python is checked for its entry
+point's module) and which you submit without scenario results, because code
+cannot run before it is reviewed. To change a code draft, use **Update from
+project** on its page; it must be the same module and version. A published
+version never changes, so raise the version in the manifest and in the code's
+module identity before bringing back a changed module.
 
 ## Quick start (from the repository root)
 
@@ -60,6 +116,14 @@ The 1.0.2 templates require SDK 1.1.0 and an updated .NET worker that handles
 `outcomeCode` alone does not determine success. Existing modules that omit the
 property retain their prior behavior. Rebuild/repackage with the new versions;
 do not overwrite a published 1.0.0 archive with different bytes.
+
+A rules draft downloaded as a Python project is written against
+`python/wsa_rules.py`, the kit's port of the module SDK's rules runtime and rules
+host (standard library only). Its numbers are `Num`, decimals
+that work every operation out the way the app's .NET decimal does, so a module
+written from rules gives the app's result to the last digit; write a number as
+`Num("1.5")`, never as a float. The app carries a copy of this file and writes it
+into every Python project; CI runs each written project against the rules engine.
 
 1. Choose a new stable module ID and version in the implementation, manifest
    and fixtures. Python and .NET variants use separate IDs to avoid colliding
