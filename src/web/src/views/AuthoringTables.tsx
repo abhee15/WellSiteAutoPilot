@@ -46,7 +46,9 @@ const matchLabels: Record<TableMatch, MessageKey> = {
 /** The rows as the author types them: one to a line, the key then each value, separated by tabs. */
 export function rowsText(table: RuleTable): string {
   return table.rows
-    .map((row) => [tableKeyedByText(table) ? (row.keyText ?? '') : String(row.key ?? ''), ...row.values.map(String)].join('\t'))
+    .map((row) =>
+      [tableKeyedByText(table) ? (row.keyText ?? '') : String(row.key ?? ''), ...row.values.map(String)].join('\t'),
+    )
     .join('\n');
 }
 
@@ -196,7 +198,10 @@ export function TableCard({
                 check={(name) =>
                   nameProblem(
                     name,
-                    new Set([table.keyColumn.id, ...table.columns.filter((_, other) => other !== at).map((item) => item.id)]),
+                    new Set([
+                      table.keyColumn.id,
+                      ...table.columns.filter((_, other) => other !== at).map((item) => item.id),
+                    ]),
                     true,
                   )
                 }
@@ -274,7 +279,9 @@ export function TableCard({
       </Section>
       <Section title={t('flow.tableRowsTitle')}>
         <TextAreaField
-          label={t('flow.tableRowsText', { columns: [table.keyColumn.id, ...table.columns.map((column) => column.id)].join(', ') })}
+          label={t('flow.tableRowsText', {
+            columns: [table.keyColumn.id, ...table.columns.map((column) => column.id)].join(', '),
+          })}
           helper={pasted && pasted.unread.length > 0 ? undefined : t('flow.tableRowsHelp')}
           error={
             pasted && pasted.unread.length > 0

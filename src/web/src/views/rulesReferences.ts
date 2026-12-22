@@ -395,7 +395,8 @@ export function renameTable(model: RulesModel, inputNames: string[], index: numb
   const tables = model.tables ?? [];
   const from = tables[index]?.id;
   if (from === undefined || from === to) return model;
-  const shared = tables.filter((item) => item.id === from).length > 1 || declared(model, inputNames, 'setting', from) > 0;
+  const shared =
+    tables.filter((item) => item.id === from).length > 1 || declared(model, inputNames, 'setting', from) > 0;
   const read = shared ? model : renameReads(model, 'table', from, to);
   return { ...read, tables: renameAt(read.tables ?? [], index, (item) => ({ ...item, id: to })) };
 }

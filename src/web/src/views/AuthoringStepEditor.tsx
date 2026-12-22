@@ -20,7 +20,10 @@ import type { RulesModel } from './rulesModel';
  * which is how the rules model addresses them.
  */
 type InputStep = { kind: 'input'; id: string };
-type ListStep = { kind: 'parameter' | 'table' | 'audit' | 'calculation' | 'rule' | 'state' | 'decision'; index: number };
+type ListStep = {
+  kind: 'parameter' | 'table' | 'audit' | 'calculation' | 'rule' | 'state' | 'decision';
+  index: number;
+};
 export type AuthoringStep = InputStep | ListStep;
 
 /** What the input card needs: the draft's contract, the provider's external sources and where each input reads. Its

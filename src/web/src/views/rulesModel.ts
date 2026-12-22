@@ -1236,7 +1236,12 @@ export function logicIncomplete(model: RulesModel, takenNames: string[]): boolea
 
 /** A new table: keyed by a number, with one value column and one row to fill in. */
 export function addTable(model: RulesModel, id: string): RulesModel {
-  const table: RuleTable = { id, keyColumn: { id: 'Key' }, columns: [{ id: 'Value' }], rows: [{ key: 0, values: [0] }] };
+  const table: RuleTable = {
+    id,
+    keyColumn: { id: 'Key' },
+    columns: [{ id: 'Value' }],
+    rows: [{ key: 0, values: [0] }],
+  };
   return { ...model, tables: [...(model.tables ?? []), table] };
 }
 
@@ -1273,7 +1278,11 @@ export function setTableKeyKind(table: RuleTable, kind: TableKeyKind): RuleTable
 
 /** Adds a value column at the end, with a value of 0 in every row. */
 export function addTableColumn(table: RuleTable, id: string): RuleTable {
-  return { ...table, columns: [...table.columns, { id }], rows: table.rows.map((row) => ({ ...row, values: [...row.values, 0] })) };
+  return {
+    ...table,
+    columns: [...table.columns, { id }],
+    rows: table.rows.map((row) => ({ ...row, values: [...row.values, 0] })),
+  };
 }
 
 /** Removes a value column and its value from every row. */
@@ -1330,7 +1339,12 @@ export function readPastedRows(table: RuleTable, text: string): PastedRows {
       key !== null &&
       key !== '' &&
       values.every((value): value is number => value !== null);
-    if (read) rows.push(textKeys ? { keyText: key as string, values: values as number[] } : { key: key as number, values: values as number[] });
+    if (read)
+      rows.push(
+        textKeys
+          ? { keyText: key as string, values: values as number[] }
+          : { key: key as number, values: values as number[] },
+      );
     else if (!(at === 0 && rows.length === 0)) unread.push(at + 1);
   });
   return { rows, unread };
@@ -1366,18 +1380,32 @@ export function tableProblems(model: RulesModel, takenNames: string[]): Map<numb
     const text = tableKeyedByText(table);
     if (text && (table.match ?? 'exact') !== 'exact') return problems.set(index, 'match');
     if (table.rows.length < 1 || table.rows.length > ruleLimits.maximumTableRows) return problems.set(index, 'rows');
-    if (table.rows.some((row) => row.values.length !== table.columns.length || row.values.some((value) => !Number.isFinite(value))))
+    if (
+      table.rows.some(
+        (row) => row.values.length !== table.columns.length || row.values.some((value) => !Number.isFinite(value)),
+      )
+    )
       return problems.set(index, 'values');
     const texts = new Set<string>();
     let last: number | null = null;
     for (const row of table.rows) {
       if (text) {
         const key = row.keyText ?? '';
-        if (row.key !== undefined || key.trim() === '' || key.length > ruleLimits.maximumEnumValueLength || texts.has(key))
+        if (
+          row.key !== undefined ||
+          key.trim() === '' ||
+          key.length > ruleLimits.maximumEnumValueLength ||
+          texts.has(key)
+        )
           return problems.set(index, 'keys');
         texts.add(key);
       } else {
-        if (row.keyText !== undefined || row.key === undefined || !Number.isFinite(row.key) || (last !== null && row.key <= last))
+        if (
+          row.keyText !== undefined ||
+          row.key === undefined ||
+          !Number.isFinite(row.key) ||
+          (last !== null && row.key <= last)
+        )
           return problems.set(index, 'keys');
         last = row.key;
       }
