@@ -58,7 +58,7 @@ internal static class ForeSiteAssetAttributeOperations
     private static readonly string[] DeviceTypeExamples =
         ["AEBEAM", "EmersonFB107", "EProd8800", "LufkinSam", "SAMIWC", "WellPilotRPOC", "WFordKS", "WFTA1K"];
 
-    public static AdapterOperationDescriptor DeviceTypeRead { get; } = new(
+    public static AdapterOperationDescriptor DeviceTypeRead { get; } = new AdapterOperationDescriptor(
         "attribute.device-type", "Controller device type",
         "The device type of the well's controller, for example WellPilotRPOC: from ForeSite's autonomous-control data for the well's asset, else the well's principal device type, as discovery records it. A module lists the device types it handles.",
         ProviderCapabilityKind.ConfigurationData, AdapterReadRules.AssetAttributeCapability, "1.0",
