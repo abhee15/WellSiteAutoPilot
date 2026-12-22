@@ -95,7 +95,7 @@ Reviewed again on 2026-12-22 with a large port (a Rotaflex module) at 1280, wher
   chart the width; the choice is remembered in the browser (`wsa.authoring.flowPanel`). Clicking a step, an add button or a
   strip button, or Enter on a step, opens it again; the arrow keys walk a folded chart without opening it. The view bar above
   the chart zooms from 40% to 150% (plus, minus and 0 while the chart has focus), and Fit width scales it to its region, never
-  above 100%.
+  above 100%. On a touch screen the chart zooms out only as far as keeps each step a touch target tall (`--size-touch-target`).
 - **A widely read input fanned lines across the chart.** "Linked steps only" draws only the chosen step's chain (what it reads,
   what reads it, transitively), closing up empty columns; a state value's writer and reader are kept but not followed.
 - **Left out:** drag to pan, a minimap and wheel zoom. The page already scrolls, wheel zoom fights it, and at Fit width a

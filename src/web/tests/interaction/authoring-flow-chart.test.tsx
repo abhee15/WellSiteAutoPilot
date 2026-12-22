@@ -192,6 +192,24 @@ describe('the chart’s view', () => {
     expect(width()).toBe(1004);
   });
 
+  it('keeps a step a touch target tall on a touch screen, so zooming and Fit stop there', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(pointer: coarse)',
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    regionOf(300);
+    render(<Chart />);
+    // jsdom has no stylesheet, so the touch target falls back to 44 px; the compact steps are 52 px tall.
+    const smallest = 44 / 52;
+    fireEvent.click(screen.getByRole('button', { name: 'Fit width' }));
+    expect(width()).toBe(Math.round(1004 * smallest));
+    fireEvent.keyDown(chart(), { key: '0' });
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }));
+    expect(width()).toBe(Math.round(1004 * smallest));
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Zoom out' }).disabled).toBe(true);
+  });
+
   it('fits the whole width in the region, never below 40%, and at full size when the chart already fits', () => {
     regionOf(700);
     render(<Chart />);

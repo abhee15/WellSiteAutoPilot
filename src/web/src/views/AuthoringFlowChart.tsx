@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { KeyboardEvent, RefObject } from 'react';
 import { Scan, ZoomIn, ZoomOut } from 'lucide-react';
 import { ActionButton } from '../components/ActionButton';
@@ -21,6 +21,34 @@ const kindTags: Record<FlowNodeKind, MessageKey> = {
 
 /** The zoom steps, smallest first. Below 40% a step's name is too small to read, so neither the buttons nor Fit go lower. */
 const zoomLevels = [0.4, 0.5, 0.67, 0.8, 1, 1.25, 1.5];
+
+/** The step's height a touch screen needs: the design system's touch target (`--size-touch-target`), in px. */
+function touchTargetPx(): number {
+  const root = getComputedStyle(document.documentElement);
+  const token = root.getPropertyValue('--size-touch-target').trim();
+  const size = parseFloat(token);
+  if (!Number.isFinite(size)) return 44;
+  return token.endsWith('rem') ? size * (parseFloat(root.fontSize) || 16) : size;
+}
+
+const coarseQuery = '(pointer: coarse)';
+
+function coarseList(): MediaQueryList | null {
+  return typeof window.matchMedia === 'function' ? window.matchMedia(coarseQuery) : null;
+}
+
+/** Whether the page is used with a touch screen, kept current if the pointer changes. */
+function useCoarsePointer(): boolean {
+  return useSyncExternalStore(
+    (changed) => {
+      const list = coarseList();
+      list?.addEventListener('change', changed);
+      return () => list?.removeEventListener('change', changed);
+    },
+    () => coarseList()?.matches ?? false,
+    () => false,
+  );
+}
 
 const zoomKeys: Record<string, 'in' | 'out' | 'reset'> = { '+': 'in', '=': 'in', '-': 'out', _: 'out', '0': 'reset' };
 
@@ -123,18 +151,20 @@ export function AuthoringFlowChart({
   const fits = regionWidth === null || regionWidth >= full.width;
   const layout = fits ? full : compact;
   const metrics: FlowMetrics = fits ? flowMetrics : compactFlowMetrics;
+  // On a touch screen a step stays a touch target tall, so the chart zooms out no further than that; a mouse goes to 40%.
+  const coarse = useCoarsePointer();
+  const smallest = coarse ? Math.min(1, Math.max(zoomLevels[0], touchTargetPx() / metrics.nodeHeight)) : zoomLevels[0];
   // Fit draws the whole width in the region, which is what hides columns; the page already scrolls the height.
-  const scale =
-    zoom === 'fit'
-      ? fits || regionWidth === null
-        ? 1
-        : Math.min(1, Math.max(zoomLevels[0], regionWidth / compact.width))
-      : zoom;
+  const scale = Math.max(
+    smallest,
+    zoom === 'fit' ? (fits || regionWidth === null ? 1 : Math.min(1, regionWidth / compact.width)) : zoom,
+  );
   const depth = shown.columns.filter((column) => column.kind === 'calculations').length;
   const decided = shown.nodes.some((node) => node.kind === 'decision' && node.name !== '');
   const optionId = (key: string) => optionIdOf(id, key);
   const zoomIn = () => setZoom(zoomLevels.find((level) => level > scale + 0.001) ?? zoomLevels[zoomLevels.length - 1]);
-  const zoomOut = () => setZoom([...zoomLevels].reverse().find((level) => level < scale - 0.001) ?? zoomLevels[0]);
+  const zoomOut = () =>
+    setZoom(Math.max(smallest, [...zoomLevels].reverse().find((level) => level < scale - 0.001) ?? zoomLevels[0]));
 
   // A selected step is kept in view when the arrow keys move it out of the region's sideways scroll.
   useEffect(() => {
@@ -178,7 +208,7 @@ export function AuthoringFlowChart({
           icon={ZoomOut}
           iconOnly
           label={t('flow.flowZoomOut')}
-          disabled={scale <= zoomLevels[0] + 0.001}
+          disabled={scale <= smallest + 0.001}
           onClick={zoomOut}
         />
         <ActionButton

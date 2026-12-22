@@ -12,7 +12,8 @@ workbench is 56em wide (sticky there) and below it otherwise. The Workflow outli
 80em and a column beside it from 80em. In the Flow tab the chosen rule's editor must be in the side panel when there is
 one, and a module with no steps must show where its first steps go and open on adding an input. The Flow tab is also
 captured with the chart fitted to its width and, where the side panel sits beside the work, with that panel folded to a
-strip: the whole chart must then show without scrolling inside its region, and folding must widen the work area.
+strip: with a mouse the whole chart must then show without scrolling inside its region (a touch screen keeps each step a
+touch target tall instead), and folding must widen the work area.
 """
 import json
 import os
@@ -253,7 +254,10 @@ with sync_playwright() as p:
                         fit = state == "flow-fit"
                         if fit:
                             chart = audit["chart"]
-                            if not chart or not chart["fitted"] or chart["scrolls"] or chart["drawn"] > chart["region"]:
+                            # A touch screen keeps each step a touch target tall (the touch check above holds it to
+                            # that), so there Fit may stop short of the region and the chart scrolls sideways.
+                            if not chart or not chart["fitted"] or (not touch and (chart["scrolls"]
+                                                                                   or chart["drawn"] > chart["region"])):
                                 raise AssertionError(f"Fit width did not fit the chart to its region: {chart}")
                             if beside and not (panel["folded"] and panel["workWidth"] > before["workWidth"]):
                                 raise AssertionError(f"folding the side panel did not widen the work ({before['workWidth']}"

@@ -135,7 +135,7 @@ Drafts are private to their author until submitted (`GuidedModuleDraftRepository
   on a step, opens it again. The arrow keys move through a folded chart without opening it, so a long chart can be read
   first. The tests stay mounted while folded. The chart has a view bar: zoom out and in (40% to 150%), the zoom level as a
   button back to 100%, and Fit width, which scales the chart to its region (never above 100%); plus and minus zoom while the
-  chart has focus. "Linked steps only" redraws the chart with just the chosen step's chain, every step it reads from and
+  chart has focus. On a touch screen it zooms out only as far as keeps each step a touch target tall. "Linked steps only" redraws the chart with just the chosen step's chain, every step it reads from and
   every step that reads it, with empty columns closed up; a state value's writer and reader are kept but not followed
   further, so a state value does not pull in the whole module. Drag to pan, a minimap and wheel zoom were left out: the page
   already scrolls, wheel zoom would fight the page's scroll, and at Fit width a minimap repeats the chart. The real-browser
