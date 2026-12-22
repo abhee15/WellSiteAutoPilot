@@ -58,13 +58,21 @@ describe('asset attribute inputs (gap 52)', () => {
       { adapterKey: 'b', displayName: 'B', operations: [{ ...deviceType, valueExamples: ['LufkinSam', 'AEBEAM'] }] },
     ] as never;
     expect(attributeOptionsFrom(adapters)).toEqual([
-      { quantity: 'DeviceType', displayName: 'Controller device type', valueExamples: ['WellPilotRPOC', 'LufkinSam', 'AEBEAM'] },
+      {
+        quantity: 'DeviceType',
+        displayName: 'Controller device type',
+        valueExamples: ['WellPilotRPOC', 'LufkinSam', 'AEBEAM'],
+      },
     ]);
     expect(sourceOptionsFrom(adapters).map((option) => option.quantity)).toEqual(['PumpFillage']);
   });
 
   it('reads typed values one per line or comma separated, and refuses an empty, oversized or too long list', () => {
-    expect(attributeValuesFrom(' WellPilotRPOC, LufkinSam\nAEBEAM,,LufkinSam ')).toEqual(['WellPilotRPOC', 'LufkinSam', 'AEBEAM']);
+    expect(attributeValuesFrom(' WellPilotRPOC, LufkinSam\nAEBEAM,,LufkinSam ')).toEqual([
+      'WellPilotRPOC',
+      'LufkinSam',
+      'AEBEAM',
+    ]);
     expect(attributeValuesFrom(' , \n')).toBeNull();
     expect(attributeValuesFrom('x'.repeat(65))).toBeNull();
     expect(attributeValuesFrom(Array.from({ length: 33 }, (_, index) => 'V' + index).join(','))).toBeNull();
@@ -110,7 +118,9 @@ describe('asset attribute inputs (gap 52)', () => {
     expect((add as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText('Attribute'), { target: { value: 'DeviceType' } });
     expect(screen.getByText(/Known values: WellPilotRPOC, LufkinSam/)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText(/^Values this module handles/), { target: { value: 'WellPilotRPOC, AEBEAM' } });
+    fireEvent.change(screen.getByLabelText(/^Values this module handles/), {
+      target: { value: 'WellPilotRPOC, AEBEAM' },
+    });
     fireEvent.click(add);
     expect(onEdit).toHaveBeenCalledTimes(1);
     const manifest = JSON.parse(onEdit.mock.calls[0][0] as string) as { dataRequirements: Record<string, unknown>[] };

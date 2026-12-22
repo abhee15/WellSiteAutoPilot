@@ -89,7 +89,7 @@ const OUTCOME_LABELS: Record<string, string> = {
   EXECUTION_INPUT_HISTORY_SPARSE: 'An input’s history window had too few usable samples',
   EXECUTION_INPUT_HISTORY_COVERAGE_LOW: 'An input’s history samples covered too little of its window',
   EXECUTION_INPUT_HISTORY_TRUNCATED: 'An input’s history window was larger than could be read',
-  EXECUTION_INPUT_ENUM_VALUE_UNKNOWN: 'An input had a value the module does not list, such as an unlisted controller type',
+  EXECUTION_INPUT_ENUM_VALUE_UNKNOWN: 'An input had a value the module does not list, such as an unknown controller',
   FORESITE_ATTRIBUTE_MISSING: 'ForeSite does not know this attribute for the well',
   EXECUTION_ASSET_OVERLAP: 'Another run was already using one of the assets',
   MODULE_NOT_AVAILABLE: 'The logic module is not available (disabled or not installed)',
