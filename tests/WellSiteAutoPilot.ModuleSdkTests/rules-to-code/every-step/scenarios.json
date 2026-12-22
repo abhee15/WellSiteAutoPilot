@@ -598,5 +598,77 @@
         "value": "1-Downstroke"
       }
     ]
+  },
+  {
+    "name": "A Lufkin controller holds",
+    "values": [
+      {
+        "name": "Fillage",
+        "value": 80
+      },
+      {
+        "name": "AvgFill",
+        "value": 60
+      },
+      {
+        "name": "Spm",
+        "value": 6
+      },
+      {
+        "name": "MinSpmNow",
+        "value": 4
+      },
+      {
+        "name": "MaxSpmNow",
+        "value": 12
+      }
+    ],
+    "settings": [],
+    "textValues": [
+      {
+        "name": "StrokeLocation",
+        "value": "1-Downstroke"
+      },
+      {
+        "name": "Controller",
+        "value": "LufkinSam"
+      }
+    ]
+  },
+  {
+    "name": "A WellPilot controller stays steady",
+    "values": [
+      {
+        "name": "Fillage",
+        "value": 80
+      },
+      {
+        "name": "AvgFill",
+        "value": 60
+      },
+      {
+        "name": "Spm",
+        "value": 6
+      },
+      {
+        "name": "MinSpmNow",
+        "value": 4
+      },
+      {
+        "name": "MaxSpmNow",
+        "value": 12
+      }
+    ],
+    "settings": [],
+    "textValues": [
+      {
+        "name": "StrokeLocation",
+        "value": "1-Downstroke"
+      },
+      {
+        "name": "Controller",
+        "value": "WellPilotRPOC"
+      }
+    ]
   }
 ]

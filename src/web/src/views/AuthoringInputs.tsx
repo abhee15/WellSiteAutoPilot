@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { GuidedProviderResponse, GuidedSourceHintRequest } from '../api/generated/v1/types.gen';
 import { ActionButton } from '../components/ActionButton';
-import { NumberField, SelectField, TextField } from '../components/FormFields';
+import { NumberField, SelectField, TextAreaField, TextField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
 import { Section } from '../components/Section';
 import { t } from '../localization';
 import { loadAdapterOperations } from './adapterOperations';
 import { InputCard, aggregationLabels, sourceLabels, text } from './AuthoringInputCard';
 import {
+  addAttributeInput,
   addCurrentInput,
   addDailyInput,
   addHistoryInput,
@@ -20,17 +21,21 @@ import {
   alarmCapability,
   alarmCountUnit,
   alarmQuantity,
+  attributeCapability,
+  attributeOptionsFrom,
+  attributeValuesFrom,
   wellTestCapability,
   wellTestValidCapability,
   inputsOf,
   peekNextInputId,
   sourceOptionsFrom,
 } from './contractManifest';
-import type { HistoryAggregation, SourceOption } from './contractManifest';
+import type { AttributeOption, HistoryAggregation, SourceOption } from './contractManifest';
 import { classGuidanceFrom, implausibleForClass, namedReadingMatcher } from './adapterGuidance';
 import type { AssetClassGuidance } from './adapterGuidance';
 
-// Where a reading can come from. Each kind is added here once its readings can be listed and run.
+// Where a reading can come from. Each kind is added here once its readings can be listed and run; alarm counts, asset
+// attributes and external sources are added below only when the provider offers them.
 const inputSources = ['current', 'daily', 'wellTest', 'wellTestValid', 'setpoint', 'history'] as const;
 const otherField = '__other';
 // A point on an external source, as the server accepts it (see AdapterReadRules.IsPointName). A point read from the draft's own
@@ -162,6 +167,9 @@ export function AddInput({
   const [isNamedReading, setIsNamedReading] = useState<(name: string) => boolean>(() => () => false);
   const [setpoints, setSetpoints] = useState(false);
   const [alarmCounts, setAlarmCounts] = useState(false);
+  const [attributes, setAttributes] = useState<AttributeOption[]>([]);
+  const [attributeQuantity, setAttributeQuantity] = useState('');
+  const [attributeValues, setAttributeValues] = useState('');
   const [externalSourceKey, setExternalSourceKey] = useState('');
   const [pointName, setPointName] = useState('');
   const [pointUnit, setPointUnit] = useState('');
@@ -179,13 +187,14 @@ export function AddInput({
   const [historyWindow, setHistoryWindow] = useState(String(defaultWindowMinutes));
   const [historyAggregation, setHistoryAggregation] = useState<HistoryAggregation>('average');
   const inputs = useMemo(() => inputsOf(manifest), [manifest]);
-  // "External source" and "Active alarms" are only meaningful choices when the provider actually offers them
-  // (see GuidedProviderCatalogue and AdapterReadRules.ServesAlarmCounts).
+  // "External source", "Active alarms" and "Asset attribute" are only meaningful choices when the provider offers them
+  // (see GuidedProviderCatalogue, AdapterReadRules.ServesAlarmCounts and AdapterReadRules.ServesAttribute).
   const availableSources = useMemo(() => {
     const kinds: (typeof inputSources)[number][] = [...inputSources];
     const withAlarm = alarmCounts ? [...kinds, 'alarm' as const] : kinds;
-    return externalSources.length > 0 ? [...withAlarm, 'external' as const] : withAlarm;
-  }, [externalSources, alarmCounts]);
+    const withAttribute = attributes.length > 0 ? [...withAlarm, 'attribute' as const] : withAlarm;
+    return externalSources.length > 0 ? [...withAttribute, 'external' as const] : withAttribute;
+  }, [externalSources, alarmCounts, attributes]);
   // Advisory only (P222/P226): no asset exists yet, so this is what the draft's adapter publishes, never a live check.
   const chosenClasses = classGuidance.flatMap((type) => {
     const key = expectedClass[type.resourceKind];
@@ -229,6 +238,13 @@ export function AddInput({
   );
   const enteredSetpointQuantity = setpointQuantity(setpointGroup, setpointOrdinal, setpointElement);
   const enteredAlarmQuantity = alarmQuantity(alarmTypeId.trim());
+  const attributeInputs = inputs.filter((input) => input.requiredCapability === attributeCapability);
+  const takenAttributes = new Set(attributeInputs.map((input) => input.quantity));
+  const offeredAttributes = attributes.filter((option) => !takenAttributes.has(option.quantity));
+  const chosenAttribute = offeredAttributes.find((option) => option.quantity === attributeQuantity);
+  const enteredAttributeValues = attributeValuesFrom(attributeValues);
+  const noReadings = options !== null && options.length === 0 && !namedPoints;
+  const nothingOffered = noReadings && !setpoints && !alarmCounts && attributes.length === 0;
   const optionLabel = (option: SourceOption) => {
     const implausible = implausibleFor(option);
     return (
@@ -246,6 +262,7 @@ export function AddInput({
         setNamedPoints(own.some((adapter) => adapter.servesNamedPoints));
         setSetpoints(own.some((adapter) => adapter.servesSetpoints));
         setAlarmCounts(own.some((adapter) => adapter.servesAlarmCounts));
+        setAttributes(attributeOptionsFrom(own));
         setOptions(sourceOptionsFrom(own));
         setClassGuidance(classGuidanceFrom(own));
         const matcher = namedReadingMatcher(own, 'engineering.current');
@@ -261,7 +278,7 @@ export function AddInput({
 
   return (
     <>
-      {options !== null && options.length === 0 && !namedPoints && !setpoints && !alarmCounts ? (
+      {nothingOffered ? (
         <Notice tone="info" announce={false}>
           {t('flow.noInputsOffered')}
         </Notice>
@@ -280,6 +297,8 @@ export function AddInput({
               setSetpointElement('');
               setSetpointUnit('');
               setAlarmTypeId('');
+              setAttributeQuantity('');
+              setAttributeValues('');
               setExternalSourceKey('');
             }}
           >
@@ -462,6 +481,49 @@ export function AddInput({
                 onChange={(event) => setAlarmTypeId(event.target.value)}
               />
               <ActionButton type="submit" label={t('flow.add')} disabled={!enteredAlarmQuantity} />
+            </form>
+          )}
+          {sourceKind === 'attribute' && (
+            <form
+              className="authoring-flow-reported"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!chosenAttribute || !enteredAttributeValues) return;
+                onEdit(addAttributeInput(manifest, chosenAttribute.quantity, enteredAttributeValues));
+                setAttributeQuantity('');
+                setAttributeValues('');
+                setSourceKind('');
+              }}
+            >
+              <SelectField
+                label={t('flow.attributeReading')}
+                value={attributeQuantity}
+                onChange={(event) => setAttributeQuantity(event.target.value)}
+              >
+                <option value="">{t('flow.chooseInput')}</option>
+                {offeredAttributes.map((option) => (
+                  <option key={option.quantity} value={option.quantity}>
+                    {option.displayName}
+                  </option>
+                ))}
+              </SelectField>
+              <TextAreaField
+                label={t('flow.attributeValues')}
+                helper={
+                  chosenAttribute && chosenAttribute.valueExamples.length > 0
+                    ? t('flow.attributeValuesHelpExamples', { values: chosenAttribute.valueExamples.join(', ') })
+                    : t('flow.attributeValuesHelp')
+                }
+                value={attributeValues}
+                rows={3}
+                maxLength={2400}
+                onChange={(event) => setAttributeValues(event.target.value)}
+              />
+              <ActionButton
+                type="submit"
+                label={t('flow.add')}
+                disabled={!chosenAttribute || !enteredAttributeValues}
+              />
             </form>
           )}
           {sourceKind === 'history' && (

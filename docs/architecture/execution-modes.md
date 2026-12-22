@@ -133,6 +133,12 @@ Declarative rules (`calculations` and `rules`) can carry three more capabilities
   `alarm: {id, action: "set" | "clear"}` and a definition may list `clearAlarms`. These are recorded as `alarmIntents` in the
   run output and shown on the run as "Not sent - alarm writes are not enabled": the command seam carries setpoints only, so no
   alarm is ever written to ForeSite, whatever the mode.
+- **Asset attributes.** The input capability `asset.attribute` reads a fact the adapter records about the asset as text,
+  such as the controller's device type, from the attributes its descriptor declares (ForeSite: `DeviceType`, `WellType`).
+  The input is an enum of the values the module handles (`values`), with no unit and no maximum age, since it is stamped when
+  read. A value the module does not list fails the run with `EXECUTION_INPUT_ENUM_VALUE_UNKNOWN`, so a module never takes a
+  branch meant for another controller; a value the provider does not know is the adapter's no-value code, which leaves an
+  optional input out.
 - **Action groups.** A rule may use group: {members, invariants} instead of 
 ecommend to recommend 2-8 setpoints that are applied
   together. Each member is a recommendation (with currentValue required) and its setpoint is a name that invariants read as the

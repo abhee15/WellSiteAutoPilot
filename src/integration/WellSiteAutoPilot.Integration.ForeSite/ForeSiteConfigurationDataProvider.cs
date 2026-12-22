@@ -11,7 +11,24 @@ public sealed class ForeSiteConfigurationDataProvider(ForeSiteSession session) :
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (request.AssetExternalId is not { Length: > 0 and <= 20 } || !long.TryParse(request.AssetExternalId, NumberStyles.None, CultureInfo.InvariantCulture, out var id) || id <= 0)
+        var well = await ReadWellAsync(session, request.AssetExternalId, cancellationToken);
+        var result = new AssetConfigurationResult(well.Id.ToString(CultureInfo.InvariantCulture), well.Name, ForeSiteAdapter.WellResourceKind,
+            new(well.WellType, well.FacilityId, well.Field, well.Lease, well.PrincipalDeviceType),
+            well.ChangedAtUtc, DateTimeOffset.UtcNow, "foresite:well-details");
+        if (JsonSerializer.SerializeToUtf8Bytes(result).Length > MeasurementPayloadLimits.MaximumReplyBytes)
+            throw Failure("FORESITE_PAYLOAD_TOO_LARGE");
+        return result;
+    }
+
+    /// <summary>
+    /// The one well's own record (<c>Wells/Well/{id}</c>), refused unless it is exactly that well and every field read is plain.
+    /// Shared by the configuration read and the asset attribute reads, so both parse ForeSite's well record the same way.
+    /// </summary>
+    internal static async Task<ForeSiteWellDetails> ReadWellAsync(ForeSiteSession session, string? externalId,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if (externalId is not { Length: > 0 and <= 20 } || !long.TryParse(externalId, NumberStyles.None, CultureInfo.InvariantCulture, out var id) || id <= 0)
             throw Failure("FORESITE_WELL_ID_INVALID");
         using var response = await session.GetAsync("Wells/Well/" + id.ToString(CultureInfo.InvariantCulture), cancellationToken,
             HttpCompletionOption.ResponseHeadersRead);
@@ -48,12 +65,12 @@ public sealed class ForeSiteConfigurationDataProvider(ForeSiteSession session) :
                     throw Failure("FORESITE_CONFIGURATION_TIMESTAMP_INVALID");
                 changed = timestamp.ToUniversalTime();
             }
-            var result = new AssetConfigurationResult(id.ToString(CultureInfo.InvariantCulture), name, ForeSiteAdapter.WellResourceKind,
-                new(Text("WellType"), Text("FacilityId"), Text("Field"), Text("Lease"), Text("PrincipalDeviceType")),
-                changed, DateTimeOffset.UtcNow, "foresite:well-details");
-            if (JsonSerializer.SerializeToUtf8Bytes(result).Length > MeasurementPayloadLimits.MaximumReplyBytes)
-                throw Failure("FORESITE_PAYLOAD_TOO_LARGE");
-            return result;
+            // A well with no asset is ForeSite's "Not Mapped" pseudo-asset 0, as discovery treats it.
+            long assetId = 0;
+            if (root.TryGetProperty("AssetId", out var asset) && asset.ValueKind != JsonValueKind.Null &&
+                (asset.ValueKind != JsonValueKind.Number || !asset.TryGetInt64(out assetId) || assetId < 0))
+                throw Failure("FORESITE_CONFIGURATION_INVALID");
+            return new(id, name, assetId, Text("WellType"), Text("FacilityId"), Text("Field"), Text("Lease"), Text("PrincipalDeviceType"), changed);
 
             string? Text(string field)
             {
@@ -70,5 +87,10 @@ public sealed class ForeSiteConfigurationDataProvider(ForeSiteSession session) :
         }
         catch (JsonException) { throw Failure("FORESITE_CONFIGURATION_INVALID"); }
     }
+
     private static ForeSiteMeasurementException Failure(string code) => new(code);
 }
+
+/// <summary>The fields of ForeSite's well record that the adapter reads; <paramref name="AssetId"/> is 0 for a well with no asset.</summary>
+internal sealed record ForeSiteWellDetails(long Id, string Name, long AssetId, string? WellType, string? FacilityId, string? Field,
+    string? Lease, string? PrincipalDeviceType, DateTimeOffset? ChangedAtUtc);

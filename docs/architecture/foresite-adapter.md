@@ -92,3 +92,26 @@ If the Gateway account's unit-system preference is ever changed in ForeSite, wel
 start arriving in a different unit with no error raised; there is no proactive detection of that change today,
 and no validation safety net for well test units specifically (tracked separately, see
 `gap-foresite-unit-metadata` / `gap-foresite-unit-system-churn`).
+
+## Asset attributes
+
+The well's controller device type (`DeviceType`) and its well type (`WellType`) are declared as asset attributes
+(`attribute.device-type`, `attribute.well-type`; capability `asset.attribute`, description version 4), so a module can
+branch on the controller, for example WellPilot against other controllers, without the operator keeping a setting in step.
+Both read the well's own record (`Wells/Well/{id}`) through the same session and Gateway account as every other read.
+
+- `DeviceType` is resolved exactly as discovery records the `deviceType` attribute: the row for the well in
+  `WellConfig/GetWellAutonomousControlGroupData`, posted with the well's own asset (`AssetId`, or `0` for an unmapped
+  well), else the well's `PrincipalDeviceType`. A blank value is not known. A failed or unreadable device-type call
+  fails the read (`FORESITE_DEVICE_TYPE_READ_FAILED`, `FORESITE_DEVICE_TYPE_INVALID`); it never falls back silently.
+- `WellType` is the abbreviation the well's classification uses (`RRL`, `ESP` and so on, `ForeSiteWellTypes`).
+- A value ForeSite does not know fails with `FORESITE_ATTRIBUTE_MISSING`, which the descriptor declares as no value, so an
+  optional attribute input is left out of the run.
+- The value is text with no unit, quality Uncertain, stamped at the read (`RetrievalTime`); the record's change date is not
+  an observation time.
+
+The device type examples the descriptor offers to authors are the device types seen on the test server in
+[foresite-discovery-contracts.md](foresite-discovery-contracts.md); they are suggestions, never a limit. Not yet verified
+live: the cost of the device-type call on a server with many wells per asset (the call answers for the whole asset), and
+whether `PrincipalDeviceType` is filled by the single-well read on a real server. The UNICO originals also need the Gibbs
+analysis method, which no ForeSite read here serves yet, so it stays a module setting.

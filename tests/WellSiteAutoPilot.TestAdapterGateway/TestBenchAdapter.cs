@@ -7,8 +7,8 @@ namespace WellSiteAutoPilot.TestAdapterGateway;
 /// <summary>
 /// A made-up provider for CI: a test bench of compressors and tanks. It shares nothing with the shipped adapters on purpose:
 /// its own key, settings, asset types and nouns, a classification (how a compressor is driven) with a reading that applies to
-/// one class only, a family of readings named by tag, a history read, and its own codes for a reading it has no value for or
-/// does not serve, declared with their meaning. Every answer is fixed, so a check can say exactly
+/// one class only, a family of readings named by tag, a history read, an attribute of its own (the compressor's control panel
+/// model, read as text), and its own codes for a reading it has no value for or does not serve, declared with their meaning. Every answer is fixed, so a check can say exactly
 /// what authoring, preview, packaging and execution must report. CI only; it is never installed.
 /// </summary>
 public static class TestBenchAdapter
@@ -18,6 +18,7 @@ public static class TestBenchAdapter
     public const string CompressorKind = "testbench.compressor";
     public const string TankKind = "testbench.tank";
     public const string DriveAttribute = "drive";
+    public const string PanelAttribute = "PanelModel";
     public const string ActingAs = "testbench-reader";
 
     /// <summary>The bench a connection names when it should not answer, so CI sees an unreachable test too.</summary>
@@ -53,6 +54,9 @@ public static class TestBenchAdapter
         [("CMP-2", "RUN_HOURS")] = (300m, "h")
     };
 
+    /// <summary>The control panel model of each compressor, served as the bench's own asset attribute.</summary>
+    private static readonly Dictionary<string, string> Panels = new() { ["CMP-1"] = "PLC-A", ["CMP-2"] = "PLC-B" };
+
     /// <summary>Readings the bench serves for an object but has no value for: the electric compressor's discharge gauge is out.</summary>
     private static readonly HashSet<(string Id, string Quantity)> Empty = [("CMP-2", "DischargePressure")];
 
@@ -65,7 +69,8 @@ public static class TestBenchAdapter
         [
             new ProviderCapability(ProviderCapabilityKind.AssetDiscovery, "Bench equipment"),
             new ProviderCapability(ProviderCapabilityKind.CurrentData, "Current bench readings"),
-            new ProviderCapability(ProviderCapabilityKind.HistoricalData, "Bench reading history")
+            new ProviderCapability(ProviderCapabilityKind.HistoricalData, "Bench reading history"),
+            new ProviderCapability(ProviderCapabilityKind.ConfigurationData, "Bench equipment details")
         ],
         [new DiscoveryField("area", "Area", "No area"), new DiscoveryField(DriveAttribute, "Drive", "No drive")],
         Operations:
@@ -79,6 +84,12 @@ public static class TestBenchAdapter
             Current("current.tanklevel", "Tank level", "Liquid level in the tank.", "TankLevel", TankKind, "ft"),
             Current("current.tag", "Any bench tag", "Current value of any tag the compressor names.", "RUN_HOURS", CompressorKind, null)
                 with { QuantityPattern = AdapterReadRules.PointNamePattern },
+            new AdapterOperationDescriptor("attribute.panelmodel", "Control panel model",
+                "The model of the panel that controls the compressor; a module lists the models it handles.",
+                ProviderCapabilityKind.ConfigurationData, AdapterReadRules.AssetAttributeCapability, "1.0",
+                EngineeringOperationSchemas.CurrentRequest, EngineeringOperationSchemas.CurrentResponse, TimestampSemantics,
+                QualitySemantics, new(1, MeasurementPayloadLimits.MaximumValueBytes, MeasurementPayloadLimits.MaximumReplyBytes,
+                    ReadTimeoutSeconds), PanelAttribute, CompressorKind, ValueExamples: ["PLC-A", "PLC-B"]),
             HistoricalReadLimits.Operation("history.suctionpressure", "SuctionPressure", CompressorKind, ReadTimeoutSeconds,
                 TimestampSemantics, QualitySemantics) with
             { Documentation = AdapterReferenceExamples.History("CMP-1", "SuctionPressure", "psi", "testbench:CMP-1", "Good") }
@@ -87,7 +98,8 @@ public static class TestBenchAdapter
         [
             new("bench-readings", "Bench readings", "Current values the bench reports for its equipment.", "1.0",
                 ["current.suctionpressure", "current.dischargepressure", "current.motortemperature", "current.tanklevel", "current.tag"]),
-            new("bench-trends", "Bench trends", "Raw history of compressor suction pressure.", "1.0", ["history.suctionpressure"])
+            new("bench-trends", "Bench trends", "Raw history of compressor suction pressure.", "1.0", ["history.suctionpressure"]),
+            new("bench-details", "Bench equipment details", "Facts the bench records about its compressors.", "1.0", ["attribute.panelmodel"])
         ],
         AssetNoun: new AdapterAssetNoun("unit", "units"),
         AssetTypes:
@@ -133,6 +145,14 @@ public static class TestBenchAdapter
 
     private static EngineeringValue Read(ConnectionMeasurementRequest request)
     {
+        if (request.Capability == AdapterReadRules.AssetAttributeCapability)
+        {
+            if (request.Quantity != PanelAttribute || !Panels.TryGetValue(request.ExternalId, out var panel))
+                throw new WellSiteAutoPilotException(UnknownCode, FailureKind.DependencyUnavailable,
+                    $"The bench has no {request.Quantity} attribute for {request.ExternalId}.");
+            var read = DateTimeOffset.UtcNow;
+            return new(request.Quantity, null, string.Empty, read, "Good", "testbench:" + request.ExternalId, read) { Text = panel };
+        }
         if (Empty.Contains((request.ExternalId, request.Quantity)))
             throw new WellSiteAutoPilotException(EmptyCode, FailureKind.DependencyUnavailable,
                 $"The bench has no {request.Quantity} value for {request.ExternalId} right now.");

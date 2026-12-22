@@ -17,6 +17,9 @@ public static class GuidedInputSupport
     public const string ValueTypeUnsupported = "GUIDED_LIVE_VALUE_TYPE_UNSUPPORTED";
     public const string QuantityUnregistered = "GUIDED_LIVE_QUANTITY_UNREGISTERED";
 
+    /// <summary>An asset attribute is text, so the input must be an enum that lists the values the module handles.</summary>
+    public const string AttributeValuesRequired = "GUIDED_LIVE_ATTRIBUTE_VALUES_REQUIRED";
+
     /// <summary>
     /// The adapter serves the reading, but declares that it exists only for other classes of the asset's type than the class the
     /// asset was imported with (a ForeSite well type): the module would otherwise fail at run time on every read. The code value
@@ -61,6 +64,12 @@ public static class GuidedInputSupport
                 input.Aggregation, input.MinimumSamples, input.MinimumCoveragePercent, input.WindowMinutesFrom, input.Where))
                 return QuantityUnregistered;
             return Applies(rule, AdapterReadRules.EngineeringHistoryCapability, input, assetClass);
+        }
+        if (input.RequiredCapability == AdapterReadRules.AssetAttributeCapability)
+        {
+            if (!input.IsEnum || input.ValueSchema is { } declared && RootType(declared) != "string") return AttributeValuesRequired;
+            return rule.ServesAttribute(input.Quantity, input.RequiredCapability)
+                ? Applies(rule, input.RequiredCapability, input, assetClass) : QuantityUnregistered;
         }
         if (input.ValueSchema is null)
             return rule.AllowsCurrentRead(input.Quantity, input.RequiredCapability, null)

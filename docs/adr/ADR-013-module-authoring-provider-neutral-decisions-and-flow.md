@@ -48,6 +48,11 @@ Drafts are private to their author until submitted (`GuidedModuleDraftRepository
 - Shared code does not branch on an adapter key. The static rule table in `AdapterReadRules` and provider-specific parsing in shared
   contracts are retired in favour of what the descriptor declares. Each removal keeps today's behaviour for ForeSite, CygNet and the
   simulator under test.
+- Added 2026-12-22 (gap 52): facts an adapter records about an asset, such as a controller's device type, are reads like any
+  other. The adapter declares each one as an asset attribute (capability `asset.attribute`, configuration data, a name, no
+  unit, optional value examples that only suggest), and a module reads it as an enum input that lists the values it handles,
+  so a module branches on the controller without naming a provider and fails a run on a value it does not list. ForeSite
+  declares the device type and well type; the test adapter declares one of its own.
 - CI carries a made-up test adapter with its own asset types, reading names and applicability. Authoring, preview, package build,
   offline download and worker execution must all work against it with no product code that names it.
 
