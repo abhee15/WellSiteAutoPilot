@@ -173,3 +173,62 @@ export function flowGraph(model: RulesModel, inputNames: readonly string[]): Flo
   );
   return { nodes, edges, columns, lanes: Math.max(1, decisions.length) };
 }
+
+/**
+ * The part of the graph that bears on one step: the step, every step it reads from however far back, and every step that
+ * reads it however far on, through to the decisions. A rule's write to a run state feeds the next run rather than this
+ * one, so it is followed only from or to the chosen step itself. Empty columns and lanes close up, the rules and decisions
+ * columns stay so the chart keeps its shape, and each column keeps the logic's own order. Keys and list places are
+ * unchanged, so choosing a step and opening its editor work the same on the part as on the whole.
+ */
+export function flowLineage(graph: FlowGraph, key: string): FlowGraph {
+  if (!graph.nodes.some((node) => node.key === key)) return graph;
+  const follow = (forward: boolean) => {
+    const seen = new Set([key]);
+    const queue = [key];
+    while (queue.length > 0) {
+      const at = queue.shift()!;
+      for (const edge of graph.edges) {
+        if (edge.kind === 'writes' && at !== key) continue;
+        const [from, to] = forward ? [edge.from, edge.to] : [edge.to, edge.from];
+        if (from === at && !seen.has(to)) {
+          seen.add(to);
+          // A run state the chosen step writes or is written by is shown, but its own links belong to other runs.
+          if (edge.kind !== 'writes') queue.push(to);
+        }
+      }
+    }
+    return seen;
+  };
+  const kept = new Set([...follow(true), ...follow(false)]);
+  const ruleColumn = graph.columns.findIndex((column) => column.kind === 'rules');
+  const nodes = graph.nodes.filter((node) => kept.has(node.key));
+  const columnsKept = graph.columns
+    .map((column, index) => ({ column, index }))
+    .filter(
+      ({ column, index }) =>
+        column.kind === 'rules' || column.kind === 'decisions' || nodes.some((node) => node.column === index),
+    );
+  const columnOf = new Map(columnsKept.map(({ index }, at) => [index, at]));
+  const lanesKept = [...new Set(nodes.filter((node) => node.column >= ruleColumn).map((node) => node.lane))].sort(
+    (a, b) => a - b,
+  );
+  const laneOf = new Map(lanesKept.map((lane, at) => [lane, at]));
+  const rows = new Map<string, number>();
+  const placed = [...nodes]
+    .sort((a, b) => a.column - b.column || a.lane - b.lane || a.row - b.row)
+    .map((node) => {
+      const column = columnOf.get(node.column) ?? 0;
+      const lane = node.column >= ruleColumn ? (laneOf.get(node.lane) ?? 0) : 0;
+      const slot = column + '/' + lane;
+      const row = rows.get(slot) ?? 0;
+      rows.set(slot, row + 1);
+      return { ...node, column, lane, row };
+    });
+  return {
+    nodes: placed,
+    edges: graph.edges.filter((edge) => kept.has(edge.from) && kept.has(edge.to)),
+    columns: columnsKept.map(({ column }) => column),
+    lanes: Math.max(1, lanesKept.length),
+  };
+}
