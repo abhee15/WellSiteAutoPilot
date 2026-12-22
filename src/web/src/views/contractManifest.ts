@@ -1,5 +1,6 @@
 import type { AdapterOperationsResponse } from '../api/generated/v1/types.gen';
 import type { RulesRequestInput } from './rulesDiagnosticsApi';
+import { historyWindow } from './rulesContract.generated';
 
 /**
  * Edits for the portable typed contract of a module (roles are preserved, inputs are edited) as the same saved
@@ -47,6 +48,34 @@ export const alarmCapability = 'engineering.alarm';
 export const historyCapability = 'engineering.history';
 export const historyAggregations = ['last', 'min', 'max', 'average', 'sum', 'count'] as const;
 export type HistoryAggregation = (typeof historyAggregations)[number];
+
+/** A unit a history window may be given in (min or h), from the server's rules contract. */
+export type WindowUnit = keyof typeof historyWindow.settingUnits;
+export const windowUnits = Object.keys(historyWindow.settingUnits) as WindowUnit[];
+
+/** A window as an author gives it: an amount in minutes or hours. */
+export type WindowEntry = { amount: number; unit: WindowUnit };
+
+/** The whole number of minutes in a window, or null when it is not whole minutes or is outside what the server reads. */
+export function windowMinutes({ amount, unit }: WindowEntry): number | null {
+  const minutes = amount * minutesPer(unit);
+  return Number.isInteger(minutes) && minutes >= historyWindow.minimumMinutes && minutes <= historyWindow.maximumMinutes
+    ? minutes
+    : null;
+}
+
+/** The minutes in one of a window unit. */
+export const minutesPer = (unit: WindowUnit): number => historyWindow.settingUnits[unit];
+
+/** The whole amounts a window may be given as in a unit, for a number field's bounds. */
+export function windowBounds(unit: WindowUnit): { min: number; max: number } {
+  const factor = minutesPer(unit);
+  return {
+    min: Math.ceil(historyWindow.minimumMinutes / factor),
+    max: Math.floor(historyWindow.maximumMinutes / factor),
+  };
+}
+
 // A finished production day closes within a day and the record can post late, so two days is the default bound.
 const dailyMaximumAgeSeconds = 172800;
 
@@ -298,27 +327,32 @@ export function rulesInputOf(port: Record<string, unknown>): RulesRequestInput {
   };
 }
 
-/** Adds a window of a registered reading, reduced to one number, as an input. The same reading, window and reduction is added once. */
+/**
+ * Adds a window of a registered reading, reduced to one number, as an input. The window is given in minutes or hours and
+ * saved in minutes; the input's name says it the way it was given (PumpFillageAverage6h). The same reading, window and
+ * reduction is added once.
+ */
 export function addHistoryInput(
   manifestJson: string,
   option: SourceOption,
-  windowMinutes: number,
+  window: WindowEntry,
   aggregation: HistoryAggregation,
 ): string {
   const manifest = parseManifest(manifestJson);
-  if (!manifest || !identifier.test(option.quantity) || !Number.isInteger(windowMinutes) || windowMinutes < 1)
-    return manifestJson;
+  const minutes = windowMinutes(window);
+  if (!manifest || !identifier.test(option.quantity) || minutes === null) return manifestJson;
   const ports = inputPorts(manifest);
   if (
     ports.some(
       (port) =>
         port.quantity === option.quantity &&
         port.requiredCapability === historyCapability &&
-        port.windowMinutes === windowMinutes &&
+        port.windowMinutes === minutes &&
         port.aggregation === aggregation,
     )
   )
     return manifestJson;
+  const windowName = window.amount + (window.unit === 'h' ? 'h' : 'm');
   const port: Json = {
     ...newInput(manifest, ports),
     quantity: option.quantity,
@@ -327,9 +361,9 @@ export function addHistoryInput(
     // Trend samples carry no verified quality, so a module reading them must accept uncertain data.
     allowUncertainQuality: true,
     requiredCapability: historyCapability,
-    windowMinutes,
+    windowMinutes: minutes,
     aggregation,
-    alias: option.quantity + aggregation[0].toUpperCase() + aggregation.slice(1) + windowMinutes + 'm',
+    alias: option.quantity + aggregation[0].toUpperCase() + aggregation.slice(1) + windowName,
   };
   return JSON.stringify(withInputs(manifest, [...ports, port]));
 }

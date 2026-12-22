@@ -23,13 +23,51 @@ public static class HistoryAggregation
         new Dictionary<string, RuleValueKind>(StringComparer.Ordinal) { ["value"] = RuleValueKind.Number };
 
     /// <summary>
+    /// The units a setting that chooses a history window may be declared in, and the minutes in one of each. A run converts
+    /// the setting's value with them, so unlike other units these are not just labels. A window setting declared with no
+    /// unit is in minutes, as every window setting was before hours were allowed.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, int> WindowSettingUnits =
+        new Dictionary<string, int>(StringComparer.Ordinal) { ["min"] = 1, ["h"] = 60 };
+
+    /// <summary>The unit a window setting's value is in: its own when it is one of <see cref="WindowSettingUnits"/>, minutes when it has none, and null otherwise.</summary>
+    public static string? WindowSettingUnit(string? declared) =>
+        string.IsNullOrWhiteSpace(declared) ? "min" : WindowSettingUnits.ContainsKey(declared) ? declared : null;
+
+    /// <summary>
+    /// The window a window setting's value gives: the value in its unit (minutes when none is named), as a whole number of
+    /// minutes within the supported window. False when the unit is not a window unit, or the window is out of range or not whole minutes.
+    /// </summary>
+    public static bool TryWindowMinutes(decimal value, string? unit, out int minutes)
+    {
+        minutes = 0;
+        if (WindowSettingUnit(unit) is not { } known) return false;
+        decimal total;
+        try
+        {
+            total = value * WindowSettingUnits[known];
+        }
+        catch (OverflowException)
+        {
+            return false;
+        }
+        if (total != decimal.Truncate(total) || total is < MinimumWindowMinutes or > MaximumWindowMinutes) return false;
+        minutes = (int)total;
+        return true;
+    }
+
+    /// <summary>
     /// A declaration names its window in minutes, or the setting that chooses it (WindowMinutesFrom, resolved before a run),
-    /// and an aggregation. A Where filter keeps the samples it is true for, and applies to min, max and average only.
+    /// and an aggregation. With a setting, WindowMinutes, when given, is the window used when no value is set for it (an
+    /// executable manifest states the setting's default there), and WindowSettingUnit names the unit the setting is in.
+    /// A Where filter keeps the samples it is true for, and applies to min, max and average only.
     /// </summary>
     public static bool IsValidDeclaration(int? windowMinutes, string? aggregation, int? minimumSamples = null,
-        int? minimumCoveragePercent = null, string? windowMinutesFrom = null, string? where = null) =>
-        (windowMinutes is >= MinimumWindowMinutes and <= MaximumWindowMinutes && windowMinutesFrom is null ||
-         windowMinutes is null && !string.IsNullOrWhiteSpace(windowMinutesFrom)) &&
+        int? minimumCoveragePercent = null, string? windowMinutesFrom = null, string? where = null, string? windowSettingUnit = null) =>
+        (windowMinutesFrom is null
+            ? windowMinutes is >= MinimumWindowMinutes and <= MaximumWindowMinutes && windowSettingUnit is null
+            : !string.IsNullOrWhiteSpace(windowMinutesFrom) && windowMinutes is null or >= MinimumWindowMinutes and <= MaximumWindowMinutes &&
+              (windowSettingUnit is null || WindowSettingUnits.ContainsKey(windowSettingUnit))) &&
         aggregation is not null && Aggregations.Contains(aggregation, StringComparer.Ordinal) &&
         minimumSamples is null or >= 1 and <= HistoryPaging.MaximumSamples &&
         minimumCoveragePercent is null or >= 1 and <= 100 &&

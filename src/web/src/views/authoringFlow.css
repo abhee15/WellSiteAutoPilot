@@ -166,6 +166,35 @@
     position: sticky;
     top: var(--authoring-panel-top);
   }
+
+  /* Folded away in the Flow tab: the panel is a strip of buttons and the chart takes the rest. */
+  .authoring-workbench-body.is-side-folded {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .authoring-workbench-body-flow {
+    transition: grid-template-columns var(--duration-appear) ease;
+  }
+}
+
+.authoring-side-head {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+
+.authoring-side-head > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.authoring-side-rail {
+  display: grid;
+  gap: var(--space-8);
+  justify-items: center;
 }
 
 @container (width >= 80em) {
@@ -571,7 +600,8 @@
 }
 
 /* Drawn as the run quick filters draw a chosen filter, the app's one look for a pressed choice among buttons. */
-.authoring-add-kind[aria-pressed='true'] {
+.authoring-add-kind[aria-pressed='true'],
+.authoring-flow-fit[aria-pressed='true'] {
   background: var(--color-surface-status-info);
   border-color: var(--color-border-selected);
   box-shadow: inset 0 0 0 var(--border-width-thin) var(--color-border-selected);
@@ -701,6 +731,23 @@
   margin-inline-end: var(--space-6);
   vertical-align: text-bottom;
   color: var(--color-text-status-success);
+}
+
+/* The chart's view: zoom, fit to width and the chosen step's lineage, in one wrapping row above the chart. */
+.authoring-flow-view-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.authoring-flow-zoom-level {
+  min-width: calc(var(--size-control) * 1.75);
+  font-variant-numeric: tabular-nums;
+}
+
+.authoring-flow-view-bar > .ui-toggle {
+  margin-inline-start: var(--space-8);
 }
 
 /* The chart scrolls sideways inside its own region when it is wider than the work area, so the page never does. */

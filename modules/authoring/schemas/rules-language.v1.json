@@ -289,5 +289,13 @@
     "maximumExpressionLength": 512,
     "maximumExpressionNodes": 128,
     "maximumExpressionDepth": 32
+  },
+  "historyWindow": {
+    "minimumMinutes": 5,
+    "maximumMinutes": 10080,
+    "settingUnits": {
+      "min": 1,
+      "h": 60
+    }
   }
 }

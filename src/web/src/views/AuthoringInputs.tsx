@@ -5,6 +5,7 @@ import { NumberField, SelectField, TextField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
 import { Section } from '../components/Section';
 import { t } from '../localization';
+import type { MessageKey } from '../localization';
 import { loadAdapterOperations } from './adapterOperations';
 import { InputCard, aggregationLabels, sourceLabels, text } from './AuthoringInputCard';
 import {
@@ -23,10 +24,14 @@ import {
   wellTestCapability,
   wellTestValidCapability,
   inputsOf,
+  minutesPer,
   peekNextInputId,
   sourceOptionsFrom,
+  windowBounds,
+  windowMinutes,
+  windowUnits,
 } from './contractManifest';
-import type { HistoryAggregation, SourceOption } from './contractManifest';
+import type { HistoryAggregation, SourceOption, WindowUnit } from './contractManifest';
 import { classGuidanceFrom, implausibleForClass, namedReadingMatcher } from './adapterGuidance';
 import type { AssetClassGuidance } from './adapterGuidance';
 
@@ -134,6 +139,10 @@ function SetpointFields({
   );
 }
 const defaultWindowMinutes = 60;
+const windowUnitLabels = { min: 'flow.windowUnitMinutes', h: 'flow.windowUnitHours' } as const satisfies Record<
+  WindowUnit,
+  MessageKey
+>;
 
 /**
  * Adds one input: the source it is read from (a reading of the draft's own adapter, a daily value, a well test, a setpoint,
@@ -177,6 +186,7 @@ export function AddInput({
   const [alarmTypeId, setAlarmTypeId] = useState('');
   const [historyQuantity, setHistoryQuantity] = useState('');
   const [historyWindow, setHistoryWindow] = useState(String(defaultWindowMinutes));
+  const [historyWindowUnit, setHistoryWindowUnit] = useState<WindowUnit>('min');
   const [historyAggregation, setHistoryAggregation] = useState<HistoryAggregation>('average');
   const inputs = useMemo(() => inputsOf(manifest), [manifest]);
   // "External source" and "Active alarms" are only meaningful choices when the provider actually offers them
@@ -479,9 +489,9 @@ export function AddInput({
                       }
                     : undefined
                   : offeredHistory.find((item) => item.quantity === historyQuantity);
-                const minutes = Number(historyWindow);
-                if (!option || !Number.isInteger(minutes) || minutes < 1) return;
-                onEdit(addHistoryInput(manifest, option, minutes, historyAggregation));
+                const window = { amount: Number(historyWindow), unit: historyWindowUnit };
+                if (!option || windowMinutes(window) === null) return;
+                onEdit(addHistoryInput(manifest, option, window, historyAggregation));
                 setHistoryQuantity('');
                 setPointName('');
                 setPointUnit('');
@@ -512,12 +522,29 @@ export function AddInput({
               )}
               <NumberField
                 label={t('flow.historyWindow')}
-                min={5}
-                max={10080}
+                {...windowBounds(historyWindowUnit)}
                 step={1}
                 value={historyWindow}
                 onChange={(event) => setHistoryWindow(event.target.value)}
               />
+              <SelectField
+                label={t('flow.historyWindowUnit')}
+                value={historyWindowUnit}
+                onChange={(event) => {
+                  const unit = event.target.value as WindowUnit;
+                  // Keep the same window when it can be given in the new unit, so 60 minutes becomes 1 hour.
+                  const minutes = windowMinutes({ amount: Number(historyWindow), unit: historyWindowUnit });
+                  if (minutes !== null && Number.isInteger(minutes / minutesPer(unit)))
+                    setHistoryWindow(String(minutes / minutesPer(unit)));
+                  setHistoryWindowUnit(unit);
+                }}
+              >
+                {windowUnits.map((unit) => (
+                  <option key={unit} value={unit}>
+                    {t(windowUnitLabels[unit])}
+                  </option>
+                ))}
+              </SelectField>
               <SelectField
                 label={t('flow.historyAggregation')}
                 value={historyAggregation}

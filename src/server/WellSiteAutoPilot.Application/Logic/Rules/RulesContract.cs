@@ -149,6 +149,15 @@ public static class RulesContract
             ["maximumExpressionLength"] = RuleExpressionParser.MaximumLength,
             ["maximumExpressionNodes"] = RuleExpressionParser.MaximumNodes,
             ["maximumExpressionDepth"] = RuleExpressionParser.MaximumDepth
+        },
+        // A History input's window, fixed or chosen by a setting: its bounds in minutes, and the units a window setting
+        // may be in with the minutes in one of each, which a run converts with.
+        ["historyWindow"] = new JsonObject
+        {
+            ["minimumMinutes"] = HistoryAggregation.MinimumWindowMinutes,
+            ["maximumMinutes"] = HistoryAggregation.MaximumWindowMinutes,
+            ["settingUnits"] = new JsonObject(HistoryAggregation.WindowSettingUnits
+                .Select(unit => KeyValuePair.Create(unit.Key, (JsonNode?)unit.Value)))
         }
     };
 
