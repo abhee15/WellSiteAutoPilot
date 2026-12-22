@@ -10,6 +10,9 @@ import {
   inputName,
   peekNextInputId,
   sourceOptionsFrom,
+  windowBounds,
+  windowMinutes,
+  windowUnits,
 } from '../../src/views/contractManifest';
 
 function operation(capabilityId: string, quantity: string, unit: string | null) {
@@ -46,7 +49,7 @@ it('adds a discovered production-day field as an uncertain-quality daily input, 
 
 it('adds a window of a reading as an uncertain-quality history input, once per window and reduction', () => {
   const option = { capabilityId: 'engineering.current', quantity: 'PumpFillage', unit: '%' } as never;
-  const added = addHistoryInput(blankContractManifest('Trend'), option, 60, 'average');
+  const added = addHistoryInput(blankContractManifest('Trend'), option, { amount: 60, unit: 'min' }, 'average');
   const input = (JSON.parse(added) as { dataRequirements: Record<string, unknown>[] }).dataRequirements.at(0);
   expect(input).toMatchObject({
     quantity: 'PumpFillage',
@@ -58,10 +61,41 @@ it('adds a window of a reading as an uncertain-quality history input, once per w
     aggregation: 'average',
     alias: 'PumpFillageAverage60m',
   });
-  expect(addHistoryInput(added, option, 60, 'average')).toBe(added);
-  expect(addHistoryInput(added, option, 0, 'average')).toBe(added);
-  const more = JSON.parse(addHistoryInput(added, option, 60, 'min')) as { dataRequirements: Record<string, unknown>[] };
+  expect(addHistoryInput(added, option, { amount: 60, unit: 'min' }, 'average')).toBe(added);
+  expect(addHistoryInput(added, option, { amount: 1, unit: 'h' }, 'average')).toBe(added);
+  expect(addHistoryInput(added, option, { amount: 0, unit: 'min' }, 'average')).toBe(added);
+  const more = JSON.parse(addHistoryInput(added, option, { amount: 60, unit: 'min' }, 'min')) as {
+    dataRequirements: Record<string, unknown>[];
+  };
   expect(more.dataRequirements.map(inputName)).toEqual(['PumpFillageAverage60m', 'PumpFillageMin60m']);
+});
+
+it('takes a history window in hours, saves it in minutes and names it the way it was given', () => {
+  const option = { capabilityId: 'engineering.current', quantity: 'PumpFillage', unit: '%' } as never;
+  const added = addHistoryInput(blankContractManifest('Trend'), option, { amount: 6, unit: 'h' }, 'average');
+  expect((JSON.parse(added) as { dataRequirements: Record<string, unknown>[] }).dataRequirements.at(0)).toMatchObject({
+    windowMinutes: 360,
+    alias: 'PumpFillageAverage6h',
+  });
+  const blank = blankContractManifest('Trend');
+  for (const window of [
+    { amount: 169, unit: 'h' },
+    { amount: 4, unit: 'min' },
+    { amount: 10081, unit: 'min' },
+    { amount: 1.5, unit: 'min' },
+    { amount: Number.NaN, unit: 'h' },
+  ] as const)
+    expect(addHistoryInput(blank, option, window, 'average')).toBe(blank);
+});
+
+it('works a window out in minutes with the bounds and units the server publishes', () => {
+  expect(windowUnits).toEqual(['min', 'h']);
+  expect(windowMinutes({ amount: 1.5, unit: 'h' })).toBe(90);
+  expect(windowMinutes({ amount: 168, unit: 'h' })).toBe(10080);
+  expect(windowMinutes({ amount: 5, unit: 'min' })).toBe(5);
+  expect(windowMinutes({ amount: 1 / 7, unit: 'h' })).toBeNull();
+  expect(windowBounds('min')).toEqual({ min: 5, max: 10080 });
+  expect(windowBounds('h')).toEqual({ min: 1, max: 168 });
 });
 
 it('adds a latest well test field with no pinned unit, trusting the provider, once; a setpoint still requires one', () => {

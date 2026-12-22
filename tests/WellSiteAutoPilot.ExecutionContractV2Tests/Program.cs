@@ -185,6 +185,7 @@ WellSiteAutoPilot.ExecutionContractV2Tests.RulesNameFixtureChecks.Run();
 WellSiteAutoPilot.ExecutionContractV2Tests.RulesExpressionNameFixtureChecks.Run();
 WellSiteAutoPilot.ExecutionContractV2Tests.RulesContractChecks.Run();
 WellSiteAutoPilot.ExecutionContractV2Tests.RulesInputKindChecks.Run();
+await WellSiteAutoPilot.ExecutionContractV2Tests.HistoryWindowSettingChecks.RunAsync();
 WellSiteAutoPilot.ExecutionContractV2Tests.RulesEngineGapChecks.Run();
 WellSiteAutoPilot.ExecutionContractV2Tests.ScenarioAssertionChecks.Run();
 WellSiteAutoPilot.ExecutionContractV2Tests.RulesAuditStateAlarmChecks.Run();

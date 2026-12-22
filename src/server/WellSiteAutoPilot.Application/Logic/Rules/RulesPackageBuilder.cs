@@ -82,8 +82,10 @@ public static class RulesPackageBuilder
             MinimumSdkVersion = definition.MinimumSdkVersion,
             OutputRequirements = null,
             CommandRequirements = DeclaredCommands(manifest, definition),
+            // A window a setting chooses is stated in full (the setting's unit, and its default as the window), so a run
+            // resolves it from the manifest alone.
             DataRequirements = manifest.DataRequirements
-                .Select(input => input with
+                .Select(input => RulesEngine.WithWindowSetting(definition, input) with
                 {
                     ValueSchema = null,
                     RequiredCapability = AdapterReadRules.IsSchemalessScalarCapability(input.RequiredCapability) ? input.RequiredCapability : null
