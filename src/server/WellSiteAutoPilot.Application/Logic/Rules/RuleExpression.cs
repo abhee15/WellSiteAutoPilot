@@ -27,6 +27,8 @@ public static class RuleExpressionParser
 {
     public const int MaximumLength = 512;
     public const int MaximumNodes = 128;
+
+    /// <summary>How deep brackets and function calls may nest, such as round(max(min(a, b), c), 1), which is three deep.</summary>
     public const int MaximumDepth = 32;
 
     public static RuleNode Parse(string? text)
@@ -37,7 +39,7 @@ public static class RuleExpressionParser
             throw new RuleExpressionException("RULE_EXPRESSION_TOO_LONG", "The expression is too long.");
 
         var parser = new Parser(Tokenize(text));
-        var node = parser.ParseOr(0);
+        var node = parser.ParseOr();
         parser.ExpectEnd();
         return node;
     }
@@ -205,63 +207,72 @@ public static class RuleExpressionParser
         private bool IsWord(string word) =>
             Current.Kind == TokenKind.Name && string.Equals(Current.Text, word, StringComparison.OrdinalIgnoreCase);
 
-        private static void CheckDepth(int depth)
+        // Depth is how deep brackets and function calls nest, which is what an author sees as nesting. The grammar's
+        // precedence levels and prefix operators add none, so min(max(a, b), c) is two deep however many levels the
+        // grammar walks through to read it. Only a bracket or a call recurses, and each is counted, so the parser's own
+        // recursion stays within a fixed bound whatever the text.
+        private int _depth;
+
+        private T Nested<T>(Func<T> parse)
         {
-            if (depth > MaximumDepth)
-                throw new RuleExpressionException("RULE_EXPRESSION_TOO_COMPLEX", "The expression is nested too deeply.");
+            if (++_depth > MaximumDepth)
+                throw new RuleExpressionException("RULE_EXPRESSION_TOO_COMPLEX",
+                    $"Brackets and function calls nest at most {MaximumDepth} deep.", Current.Position);
+            var node = parse();
+            _depth--;
+            return node;
         }
 
-        public RuleNode ParseOr(int depth)
+        public RuleNode ParseOr()
         {
-            CheckDepth(depth);
-            var left = ParseAnd(depth + 1);
+            var left = ParseAnd();
             while (IsWord("or") || IsSymbol("||"))
             {
                 var position = Current.Position;
                 _index++;
-                left = Count(new RuleBinary("or", left, ParseAnd(depth + 1), position));
+                left = Count(new RuleBinary("or", left, ParseAnd(), position));
             }
 
             return left;
         }
 
-        private RuleNode ParseAnd(int depth)
+        private RuleNode ParseAnd()
         {
-            CheckDepth(depth);
-            var left = ParseNot(depth + 1);
+            var left = ParseNot();
             while (IsWord("and") || IsSymbol("&&"))
             {
                 var position = Current.Position;
                 _index++;
-                left = Count(new RuleBinary("and", left, ParseNot(depth + 1), position));
+                left = Count(new RuleBinary("and", left, ParseNot(), position));
             }
 
             return left;
         }
 
-        private RuleNode ParseNot(int depth)
+        // A run of prefix operators is read in a loop, not by recursion, and applied innermost first.
+        private RuleNode ParseNot()
         {
-            CheckDepth(depth);
-            if (IsWord("not") || IsSymbol("!"))
+            var prefixes = new List<int>();
+            while (IsWord("not") || IsSymbol("!"))
             {
-                var position = Current.Position;
+                prefixes.Add(Current.Position);
                 _index++;
-                return Count(new RuleUnary("not", ParseNot(depth + 1), position));
             }
 
-            return ParseComparison(depth + 1);
+            var node = ParseComparison();
+            for (var i = prefixes.Count - 1; i >= 0; i--) node = Count(new RuleUnary("not", node, prefixes[i]));
+            return node;
         }
 
-        private RuleNode ParseComparison(int depth)
+        private RuleNode ParseComparison()
         {
-            CheckDepth(depth);
-            var left = ParseAdditive(depth + 1);
+            var left = ParseAdditive();
             if (Current.Kind == TokenKind.Symbol && Current.Text is "<" or "<=" or ">" or ">=" or "==" or "!=")
             {
                 var op = Current.Text;
                 var position = Current.Position;
                 _index++;
-                var right = ParseAdditive(depth + 1);
+                var right = ParseAdditive();
                 if (Current.Kind == TokenKind.Symbol && Current.Text is "<" or "<=" or ">" or ">=" or "==" or "!=")
                     throw new RuleExpressionException("RULE_EXPRESSION_SYNTAX",
                         "Compare two values at a time; combine comparisons with and / or.", Current.Position);
@@ -271,52 +282,50 @@ public static class RuleExpressionParser
             return left;
         }
 
-        private RuleNode ParseAdditive(int depth)
+        private RuleNode ParseAdditive()
         {
-            CheckDepth(depth);
-            var left = ParseMultiplicative(depth + 1);
+            var left = ParseMultiplicative();
             while (IsSymbol("+") || IsSymbol("-"))
             {
                 var op = Current.Text;
                 var position = Current.Position;
                 _index++;
-                left = Count(new RuleBinary(op, left, ParseMultiplicative(depth + 1), position));
+                left = Count(new RuleBinary(op, left, ParseMultiplicative(), position));
             }
 
             return left;
         }
 
-        private RuleNode ParseMultiplicative(int depth)
+        private RuleNode ParseMultiplicative()
         {
-            CheckDepth(depth);
-            var left = ParseUnary(depth + 1);
+            var left = ParseUnary();
             while (IsSymbol("*") || IsSymbol("/"))
             {
                 var op = Current.Text;
                 var position = Current.Position;
                 _index++;
-                left = Count(new RuleBinary(op, left, ParseUnary(depth + 1), position));
+                left = Count(new RuleBinary(op, left, ParseUnary(), position));
             }
 
             return left;
         }
 
-        private RuleNode ParseUnary(int depth)
+        private RuleNode ParseUnary()
         {
-            CheckDepth(depth);
-            if (IsSymbol("-"))
+            var prefixes = new List<int>();
+            while (IsSymbol("-"))
             {
-                var position = Current.Position;
+                prefixes.Add(Current.Position);
                 _index++;
-                return Count(new RuleUnary("-", ParseUnary(depth + 1), position));
             }
 
-            return ParsePrimary(depth + 1);
+            var node = ParsePrimary();
+            for (var i = prefixes.Count - 1; i >= 0; i--) node = Count(new RuleUnary("-", node, prefixes[i]));
+            return node;
         }
 
-        private RuleNode ParsePrimary(int depth)
+        private RuleNode ParsePrimary()
         {
-            CheckDepth(depth);
             var token = Current;
             switch (token.Kind)
             {
@@ -335,15 +344,18 @@ public static class RuleExpressionParser
                     if (string.Equals(token.Text, "false", StringComparison.OrdinalIgnoreCase))
                         return Count(new RuleLiteral(RuleValue.OfBoolean(false)));
                     if (IsSymbol("("))
-                        return ParseCall(token, depth + 1);
+                        return Nested(() => ParseCall(token));
                     return Count(new RuleReference(token.Text, token.Position));
                 case TokenKind.Symbol when token.Text == "(":
-                    _index++;
-                    var inner = ParseOr(depth + 1);
-                    if (!IsSymbol(")"))
-                        throw new RuleExpressionException("RULE_EXPRESSION_SYNTAX", "A bracket is not closed.", Current.Position);
-                    _index++;
-                    return inner;
+                    return Nested(() =>
+                    {
+                        _index++;
+                        var inner = ParseOr();
+                        if (!IsSymbol(")"))
+                            throw new RuleExpressionException("RULE_EXPRESSION_SYNTAX", "A bracket is not closed.", Current.Position);
+                        _index++;
+                        return inner;
+                    });
                 default:
                     throw new RuleExpressionException("RULE_EXPRESSION_SYNTAX",
                         token.Kind == TokenKind.End ? "The expression ends too soon." : $"Unexpected '{token.Text}'.",
@@ -351,18 +363,17 @@ public static class RuleExpressionParser
             }
         }
 
-        private RuleCall ParseCall(Token name, int depth)
+        private RuleCall ParseCall(Token name)
         {
-            CheckDepth(depth);
             _index++;
             var arguments = new List<RuleNode>();
             if (!IsSymbol(")"))
             {
-                arguments.Add(ParseOr(depth + 1));
+                arguments.Add(ParseOr());
                 while (IsSymbol(","))
                 {
                     _index++;
-                    arguments.Add(ParseOr(depth + 1));
+                    arguments.Add(ParseOr());
                 }
             }
 

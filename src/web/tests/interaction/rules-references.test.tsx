@@ -21,7 +21,7 @@ const fixture = JSON.parse(
   readFileSync(resolve(__dirname, '../../../../tests/fixtures/rules-expression-names.json'), 'utf8'),
 ) as {
   expressions: { expression: string; names: { name: string; start: number; state: boolean }[] }[];
-  templates: { template: string; names: string[] }[];
+  templates: { template: string; names: { name: string; state: boolean }[] }[];
 };
 
 describe('the name finder reads what the server reads', () => {
@@ -31,7 +31,7 @@ describe('the name finder reads what the server reads', () => {
 
   it.each(fixture.templates)('$template', ({ template, names }) => {
     const found = templateNames(template);
-    expect(found.map((item) => item.name)).toEqual(names);
+    expect(found.map(({ name, state }) => ({ name, state }))).toEqual(names);
     for (const item of found) expect(template.slice(item.start, item.end)).toBe(item.name);
   });
 
@@ -41,6 +41,7 @@ describe('the name finder reads what the server reads', () => {
     expect(expressionNames('previous(Cou')).toEqual([{ name: 'Cou', start: 9, end: 12, state: true }]);
     expect(expressionNames('previous(Count + 1)').map((item) => item.state)).toEqual([false]);
     expect(templateNames('Open {Fill and {Rate}')).toEqual([]);
+    expect(templateNames('{previous( Peak)} {previous(Peak} {prev(Peak)} {previous()}')).toEqual([]);
   });
 });
 
@@ -152,6 +153,28 @@ describe('a rename follows every read of the name', () => {
     const setting = rename(shared, 'setting', 2, 'Step');
     expect(setting.calculations[0].expression).toBe('previous(Count) + Step');
     expect(setting.rules[0].set).toEqual({ Count: 'previous(Count) + Limit' });
+  });
+
+  it('follows a run state into the reasons that write its previous value, and leaves a value of the same name', () => {
+    const remembered: RulesModel = {
+      ...everywhere,
+      parameters: [
+        ...everywhere.parameters,
+        { id: 'Count', unit: null, default: 1, minimum: null, maximum: null, assignable: false },
+      ],
+      rules: [{ ...everywhere.rules[0], reason: 'Was {previous(Count)}, now {Count}; {PREVIOUS(Count)} again.' }],
+      audits: [{ ...everywhere.audits![0], onFail: { outcomeCode: 'OFFLINE', reason: 'Last {previous(Count)}.' } }],
+    };
+    expect(usesOf({ rules: remembered }, 'state', 'Count')).toEqual([
+      { kind: 'rule', name: 'Low' },
+      { kind: 'audit', name: 'Online' },
+    ]);
+    const state = rename(remembered, 'state', 0, 'Runs');
+    expect(state.rules[0].reason).toBe('Was {previous(Runs)}, now {Count}; {PREVIOUS(Runs)} again.');
+    expect(state.audits?.[0].onFail.reason).toBe('Last {previous(Runs)}.');
+    const setting = rename(remembered, 'setting', 2, 'Step');
+    expect(setting.rules[0].reason).toBe('Was {previous(Count)}, now {Step}; {PREVIOUS(Count)} again.');
+    expect(setting.audits?.[0].onFail.reason).toBe('Last {previous(Count)}.');
   });
 
   it('renames an input in the audits and limits that name it', () => {
