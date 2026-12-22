@@ -96,14 +96,32 @@ internal static class HistoryInputChecks
         try { HistoryAggregation.Reduce(Window(wide), "PumpFillage", "average", Now, where: "value > 100"); throw new InvalidOperationException("A filter that keeps nothing was accepted."); }
         catch (WellSiteAutoPilotException failure) when (failure.Code == "EXECUTION_INPUT_HISTORY_EMPTY") { }
         if (!HistoryAggregation.IsValidDeclaration(null, "average", windowMinutesFrom: "lookback", where: "value > 0") ||
-            HistoryAggregation.IsValidDeclaration(60, "average", windowMinutesFrom: "lookback") || HistoryAggregation.IsValidDeclaration(null, "average") ||
+            !HistoryAggregation.IsValidDeclaration(60, "average", windowMinutesFrom: "lookback", windowSettingUnit: "h") ||
+            HistoryAggregation.IsValidDeclaration(4, "average", windowMinutesFrom: "lookback") || HistoryAggregation.IsValidDeclaration(null, "average") ||
+            HistoryAggregation.IsValidDeclaration(60, "average", windowSettingUnit: "min") ||
             HistoryAggregation.IsValidDeclaration(60, "last", where: "value > 0") || HistoryAggregation.IsValidDeclaration(60, "average", where: "value + 1") ||
             HistoryAggregation.IsValidDeclaration(60, "average", where: "other > 0"))
-            throw new InvalidOperationException("History declarations must accept a window setting and a filter only where defined.");
+            throw new InvalidOperationException("History declarations must accept a window setting, its unit and a filter only where defined.");
         LogicModuleManifestValidator.Validate(manifest with
         {
             DataRequirements = [input with { WindowMinutes = null, WindowMinutesFrom = "lookback", Where = "value > 0" }]
         });
+        // An executable manifest states a window setting's unit and its default as the window (gap 44).
+        LogicModuleManifestValidator.Validate(manifest with
+        {
+            DataRequirements = [input with { WindowMinutes = 360, WindowMinutesFrom = "lookback", WindowSettingUnit = "h" }]
+        });
+        foreach (var invalid in new[]
+        {
+            input with { WindowMinutesFrom = "lookback", WindowSettingUnit = "d" },
+            input with { WindowSettingUnit = "h" },
+            input with { Access = "Current", WindowMinutes = null, Aggregation = null, WindowSettingUnit = "h" }
+        })
+        {
+            try { LogicModuleManifestValidator.Validate(manifest with { DataRequirements = [invalid] }); }
+            catch (WellSiteAutoPilotException failure) when (failure.Code == "MODULE_DATA_HISTORY_INVALID") { continue; }
+            throw new InvalidOperationException("A window setting unit was accepted where it does not apply.");
+        }
         LogicModuleManifestValidator.Validate(manifest with
         {
             DataRequirements = [input with { Access = "Current", WindowMinutes = null, Aggregation = null, Quantity = "UNICO:UMINSPM", RequiredCapability = "engineering.setpoint", MaximumAgeSeconds = null, Required = false }]
