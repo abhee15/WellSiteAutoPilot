@@ -44,8 +44,10 @@ job succeeded, and the conventions guard fails if a new job is not added to its 
 
 - **Every project is built.** Every `.csproj` must be in `WellSiteAutoPilot.slnx` or
   `dev/WellSiteAutoPilot.Dev.slnx`, live-only validations included, so they cannot rot.
-- **Every test is run.** A test project under `tests/` needs a CI step, or an entry in
-  `tools/ci/test-inventory.json` that says why it can only run against live providers.
+- **Every test is run.** A test project under `tests/` needs a step in `ci.yml` that runs it
+  (`dotnet run --project tests/<name>`), or an entry in `tools/ci/test-inventory.json` that
+  says why it can only run against live providers. A path filter or a path-filtered side
+  workflow that names the project does not count.
   Frontend test files must match a runner glob, and Python test folders must be discovered
   by a workflow. `tools/ci/check_test_inventory.py` enforces all of this.
 - **Every .NET run is measured.** Each .NET job starts a `dotnet-coverage` session; every
