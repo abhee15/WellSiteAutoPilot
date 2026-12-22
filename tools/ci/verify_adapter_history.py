@@ -1,7 +1,7 @@
 """Provider Simulator -> authenticated Gateway history checks. CygNet has no simulator: without a CygNet build it must report unavailable."""
+from datetime import datetime
 import json
 import os
-from datetime import datetime
 import urllib.error
 import urllib.request
 

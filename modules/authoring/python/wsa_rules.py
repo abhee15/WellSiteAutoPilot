@@ -14,13 +14,13 @@ Standard library only; Python 3.10 or later. No I/O, no clock, no randomness: th
 
 from __future__ import annotations
 
-import json
-import re
-import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP, Context, Decimal, InvalidOperation
+import json
+import re
 from typing import Any, Callable, Iterable, Mapping, Sequence
+import uuid
 
 SDK_VERSION = "1.4.0"
 
@@ -288,7 +288,7 @@ def _same_ignoring_case(left: str, right: str) -> bool:
     """.NET's OrdinalIgnoreCase: each character compared by its simple upper-case mapping."""
     if len(left) != len(right):
         return False
-    for one, two in zip(left, right):
+    for one, two in zip(left, right, strict=True):
         if one != two and _upper(one) != _upper(two):
             return False
     return True
@@ -1562,8 +1562,9 @@ class RulesModuleHost:
         no value, so only hasValue may read it."""
         try:
             read = _read_context(context)
-        except (KeyError, IndexError, TypeError, ValueError, AttributeError, RuleExpressionException):
-            raise RulesModuleException(RulesModuleHost.CONTEXT_INVALID, "The execution context is not a valid context.")
+        except (KeyError, IndexError, TypeError, ValueError, AttributeError, RuleExpressionException) as error:
+            raise RulesModuleException(RulesModuleHost.CONTEXT_INVALID,
+                                       "The execution context is not a valid context.") from error
         identity = shape.identity
         if read.identity != {"moduleId": identity.module_id, "version": identity.version} or len(read.assets) != 1 or \
                 read.assets[0].asset_id.int == 0 or not _same_ignoring_case(read.assets[0].role, shape.asset_role):

@@ -10,9 +10,9 @@ every one to the app. Nothing here judges a result: the checks compare.
 from __future__ import annotations
 
 import dataclasses
-import sys
 from datetime import datetime
 from decimal import Decimal
+import sys
 
 
 def main() -> int:

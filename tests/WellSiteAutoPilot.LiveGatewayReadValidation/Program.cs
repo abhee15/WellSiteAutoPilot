@@ -214,7 +214,7 @@ try
     }
 
     var execution = await dbContext.Executions.AsNoTracking().SingleAsync(item => item.Id == executionId);
-    var request = JsonSerializer.Deserialize<ExecutionRequestedV3>(execution.RequestPayloadJson!, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+    var request = JsonSerializer.Deserialize<ExecutionRequestedV3>(execution.RequestPayloadJson!, JsonSerializerOptions.Web)
         ?? throw new InvalidOperationException("Dispatched execution did not persist a V3 request payload.");
     var input = request.Execution.Inputs.Single();
     var readPlanId = input.Source?.ReadPlanId ?? throw new InvalidOperationException("Dispatched execution did not pin a read plan (Gateway mode should still pin one).");
