@@ -117,7 +117,7 @@ describe('asset attribute inputs (gap 52)', () => {
     const add = screen.getByRole('button', { name: 'Add' });
     expect((add as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText('Attribute'), { target: { value: 'DeviceType' } });
-    expect(screen.getByText(/Known values: WellPilotRPOC, LufkinSam/)).toBeTruthy();
+    expect(screen.getByText(/Known: WellPilotRPOC, LufkinSam/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/^Values this module handles/), {
       target: { value: 'WellPilotRPOC, AEBEAM' },
     });
