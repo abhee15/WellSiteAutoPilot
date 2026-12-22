@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
 using WellSiteAutoPilot.Integration.ForeSite;
+using WellSiteAutoPilot.IntegrationGateway.Providers;
 using WellSiteAutoPilot.Tests.Shared;
 
 /// <summary>
@@ -64,14 +65,20 @@ internal static class SetpointChecks
 
         var error = Recorded.Replace("\"ErrorMessage\":\"success\"", "\"ErrorMessage\":\"Controller not reachable\"", StringComparison.Ordinal);
         var failure = await Capture(error);
-        if (failure is not { Code: "FORESITE_SETPOINTS_ERROR", Message: "Controller not reachable" })
+        if (failure is not { Code: "FORESITE_SETPOINTS_ERROR", ProviderMessage: "Controller not reachable" })
             throw new InvalidOperationException("A provider error message must surface as FORESITE_SETPOINTS_ERROR carrying it.");
         // Recorded from a live server whose unit could not answer: HTTP 200, no well, no list, only the message.
         const string unitFailure = """
             {"WellId":0,"DataGroupType":null,"DataGroupName":null,"DataGroupOrdinal":null,"SetPointsList":null,"TransactionTimeStamp":null,"ErrorMessage":"Failed to execute UIS command GETSPDATA on well 776 (UNIT05.UIS::AEPOC_00001).","IsWritable":false,"DeviceType":null}
             """;
-        if (await Capture(unitFailure) is not { Code: "FORESITE_SETPOINTS_ERROR", Message: { } text } || !text.StartsWith("Failed to execute UIS command GETSPDATA", StringComparison.Ordinal))
+        if (await Capture(unitFailure) is not { Code: "FORESITE_SETPOINTS_ERROR", ProviderMessage: { } text } || !text.StartsWith("Failed to execute UIS command GETSPDATA", StringComparison.Ordinal))
             throw new InvalidOperationException("A failed read with no well or list must surface the provider message, not a malformed response.");
+        // Gap 42: the message is never cut here; the Gateway normalizes and bounds it once, at its boundary (ADR-014).
+        var longStatus = "Failed to execute UIS command GETSPDATA on well 776 (UNIT05.UIS::AEPOC_00001). " + new string('d', 300) + " controller link is down";
+        if (await Capture(Recorded.Replace("\"ErrorMessage\":\"success\"", "\"ErrorMessage\":\"" + longStatus + "\"", StringComparison.Ordinal))
+            is not { ProviderMessage: { } whole } || whole != longStatus)
+            throw new InvalidOperationException("ForeSite's whole message must reach the Gateway, not the first 200 characters.");
+        await GatewayCarriesProviderMessageAsync(unitFailure);
 
         var rule = ShippedReadRules.Find("foresite")!;
         if (!rule.ServesSetpoint("SetPoints:POLoadSP", AdapterReadRules.EngineeringSetpointCapability) ||
@@ -80,6 +87,49 @@ internal static class SetpointChecks
             rule.ServesSetpoint("SetPoints:POLoadSP", AdapterReadRules.EngineeringCurrentCapability))
             throw new InvalidOperationException("Setpoints must be served by any syntactically valid group-qualified quantity, under their own capability only.");
         Console.WriteLine("ForeSite setpoints: typed group/ordinal/element declarations, units, non-numeric and hidden elements, provider errors and response limits passed.");
+    }
+
+    /// <summary>
+    /// At the Gateway boundary a refused read keeps its stable code, gains ForeSite's own words normalized and bounded, and
+    /// never gains diagnostic text: the problem a caller receives has exactly the provider message, and the safe detail.
+    /// </summary>
+    private static async Task GatewayCarriesProviderMessageAsync(string unitFailure)
+    {
+        var hostile = unitFailure.Replace("(UNIT05.UIS::AEPOC_00001).", "(UNIT05.UIS::AEPOC_00001).\\r\\n\\u202E  " + new string('z', 700),
+            StringComparison.Ordinal);
+        using var pool = new ForeSiteConnectionMeasurements(new GatewayFactory(hostile), TimeProvider.System);
+        var request = new ConnectionMeasurementRequest(Guid.NewGuid(), 1, new() { ["baseUrl"] = "http://foresite.test/prefix" }, "776",
+            "SetPoints:POLoadSP", AdapterReadRules.EngineeringSetpointCapability);
+        WellSiteAutoPilot.Failures.WellSiteAutoPilotException? refused = null;
+        try { await pool.ReadAsync(request, CancellationToken.None); }
+        catch (WellSiteAutoPilot.Failures.WellSiteAutoPilotException error) { refused = error; }
+        if (refused is not { Code: "FORESITE_SETPOINTS_ERROR", ProviderMessage: { } message } ||
+            !message.StartsWith("Failed to execute UIS command GETSPDATA on well 776 (UNIT05.UIS::AEPOC_00001). zzz", StringComparison.Ordinal) ||
+            message.Length != WellSiteAutoPilot.Failures.ProviderMessages.MaximumLength || !message.EndsWith('\u2026') ||
+            message.Any(c => char.IsControl(c) || c == '\u202E') || refused.SafeDetail.Contains("UIS", StringComparison.Ordinal))
+            throw new InvalidOperationException("The Gateway must pass ForeSite's message on normalized and bounded, beside the stable code.");
+
+        // A refusal that only has diagnostics (an HTTP failure explained for logs) carries no provider message.
+        using var failing = new ForeSiteConnectionMeasurements(new GatewayFactory(unitFailure, HttpStatusCode.InternalServerError), TimeProvider.System);
+        try { await failing.ReadAsync(request, CancellationToken.None); throw new InvalidOperationException("A failed read was accepted."); }
+        catch (WellSiteAutoPilot.Failures.WellSiteAutoPilotException error) when (error.Code == "FORESITE_SETPOINTS_READ_FAILED" && error.ProviderMessage is null) { }
+
+        var problem = WellSiteAutoPilot.Http.GlobalExceptionHandler.Classify(refused);
+        if (problem.ProviderMessage != message || problem.Detail != refused.SafeDetail)
+            throw new InvalidOperationException("The Gateway's problem must carry the provider message beside its safe detail.");
+    }
+
+    private sealed class GatewayFactory(string json, HttpStatusCode status = HttpStatusCode.OK) : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => new(new GatewayHandler(json, status));
+    }
+
+    private sealed class GatewayHandler(string json, HttpStatusCode status) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(request.RequestUri!.AbsolutePath.EndsWith("CreateToken", StringComparison.Ordinal)
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}") }
+                : new HttpResponseMessage(status) { Content = new StringContent(json, Encoding.UTF8, "application/json") });
     }
 
     private static async Task RefusesWithoutRequest(string quantity, string code)

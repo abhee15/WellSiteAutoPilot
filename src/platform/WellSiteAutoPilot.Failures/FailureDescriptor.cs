@@ -5,4 +5,5 @@ public sealed record FailureDescriptor(
     FailureKind Kind,
     string Title,
     string Detail,
-    bool Retryable);
+    bool Retryable,
+    string? ProviderMessage = null);

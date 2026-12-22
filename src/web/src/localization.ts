@@ -315,6 +315,7 @@ export const englishMessages = {
     'Python authoring is available offline. Production Python package hosting is not implemented, so this version cannot be selected for execution.',
 
   'execution.inputOutcome': 'Input outcome',
+  'execution.providerMessage': "Provider's message",
   'execution.retrieved': 'Retrieved at',
   'execution.unverifiedScan': 'Unverified scan time; measurement freshness is unknown',
   'execution.historyWindow': 'History window',
@@ -2204,6 +2205,8 @@ export const englishMessages = {
     '(reading is {age} old; the module accepts {limit}. To accept it, allow at least {seconds} seconds.)',
   'guided.recheckAsset': 'Check again',
   'guided.liveAsOf': 'Data as of {time}, {well}',
+  'guided.liveStoppedAt': 'Stopped at {input}.',
+  'guided.providerSaid': 'The provider said: {message}',
   'guided.saveScenario': 'Save as test scenario',
   'guided.saveScenarioHint':
     'Adds this run to Tests with the observed result as the expected result, for you to confirm.',

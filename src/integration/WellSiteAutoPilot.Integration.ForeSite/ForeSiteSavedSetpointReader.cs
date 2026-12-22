@@ -94,8 +94,11 @@ public sealed class ForeSiteSavedSetpointReader(ForeSiteSession session)
             if (!group.TryGetProperty("WellId", out var identity) || identity.ValueKind != JsonValueKind.Number ||
                 !identity.TryGetInt64(out var returnedWell) || returnedWell != wellId)
                 throw new ForeSiteMeasurementException("FORESITE_SETPOINT_WELL_MISMATCH");
-            if (!string.Equals(Text(group, "ErrorMessage", 128), "success", StringComparison.OrdinalIgnoreCase))
-                throw new ForeSiteMeasurementException("FORESITE_SETPOINT_GROUP_FAILED");
+            // A refused group's status is ForeSite's own explanation; it is passed on (normalized at the Gateway), not validated as data.
+            var status = !group.TryGetProperty("ErrorMessage", out var reported) || reported.ValueKind == JsonValueKind.Null ? null
+                : reported.ValueKind == JsonValueKind.String ? reported.GetString() : throw InvalidResponse();
+            if (!string.Equals(status, "success", StringComparison.OrdinalIgnoreCase))
+                throw ForeSiteMeasurementException.Reported("FORESITE_SETPOINT_GROUP_FAILED", status);
             if (!group.TryGetProperty("SetPointsList", out var elements) || elements.ValueKind != JsonValueKind.Array)
                 throw InvalidResponse();
 

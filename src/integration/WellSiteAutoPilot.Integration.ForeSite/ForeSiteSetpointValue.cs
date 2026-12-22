@@ -11,7 +11,6 @@ public static class ForeSiteSetpointValue
     public const string TimestampKind = "RetrievalTime";
 
     private const int MaximumSourceBytes = 1048576;
-    private const int MaximumErrorLength = 200;
 
     /// <summary>
     /// Reads the group and element the quantity declares ("Group:Element" or "Group#Ordinal:Element"). There is no fixed
@@ -53,8 +52,7 @@ public static class ForeSiteSetpointValue
         if (root.ValueKind != JsonValueKind.Object || Text(root, "ErrorMessage") is not { } status) throw InvalidResponse();
         // A failed read carries only its message: no well, no list. Report that message, not a malformed response.
         if (!string.Equals(status, "success", StringComparison.OrdinalIgnoreCase))
-            throw new ForeSiteMeasurementException("FORESITE_SETPOINTS_ERROR",
-                new string([.. status.Where(c => !char.IsControl(c)).Take(MaximumErrorLength)]));
+            throw ForeSiteMeasurementException.Reported("FORESITE_SETPOINTS_ERROR", status);
         if (!root.TryGetProperty("WellId", out var identity) || !identity.TryGetInt64(out var returnedWell) ||
             !root.TryGetProperty("SetPointsList", out var elements) || elements.ValueKind != JsonValueKind.Array)
             throw InvalidResponse();

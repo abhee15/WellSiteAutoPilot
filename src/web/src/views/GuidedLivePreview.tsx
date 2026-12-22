@@ -374,6 +374,9 @@ export function GuidedLivePreview({
                   {input.status !== 'Satisfied' && input.status !== 'External' && input.reasonCode && (
                     <> · {outcomeLabel(input.reasonCode).text}</>
                   )}
+                  {input.status !== 'Satisfied' && input.providerMessage && (
+                    <> · {t('guided.providerSaid', { message: input.providerMessage })}</>
+                  )}
                   {input.reasonCode === 'EXECUTION_INPUT_STALE' && input.ageSeconds != null && (
                     <>
                       {' '}
@@ -525,6 +528,10 @@ function LiveRulesResult({
     return reading?.value == null ? [] : [{ name: input.name, value: reading.value }];
   });
   const date = (asOf || new Date().toISOString()).slice(0, 10);
+  // Which reading stopped the preview, and what its provider said about it (gap 42), so the cause shows on screen.
+  const stoppedAt = data.failureInputId
+    ? (inputs.find((input) => input.id === data.failureInputId)?.name ?? data.failureInputId)
+    : undefined;
   return (
     <Notice tone={data.failureCode ? 'warning' : 'info'}>
       {asOf && <p>{t('guided.liveAsOf', { time: formatTimestamp(asOf), well })}</p>}
@@ -537,6 +544,10 @@ function LiveRulesResult({
               ? t('flow.testDecisions')
               : result?.outcomeCode}
       </p>
+      {data.failureCode && stoppedAt && <p>{t('guided.liveStoppedAt', { input: stoppedAt })}</p>}
+      {data.failureCode && data.failureProviderMessage && (
+        <p>{t('guided.providerSaid', { message: data.failureProviderMessage })}</p>
+      )}
       <DecisionResults decisions={result?.decisions} />
       {proposal && (
         <p>

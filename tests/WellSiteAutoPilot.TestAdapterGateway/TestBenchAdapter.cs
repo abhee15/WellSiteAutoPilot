@@ -56,6 +56,15 @@ public static class TestBenchAdapter
     /// <summary>Readings the bench serves for an object but has no value for: the electric compressor's discharge gauge is out.</summary>
     private static readonly HashSet<(string Id, string Quantity)> Empty = [("CMP-2", "DischargePressure")];
 
+    /// <summary>
+    /// What the bench itself says when it has no value, so CI sees a provider's own words reach the author beside the code
+    /// (ADR-014). The line break and the bidirectional override are there on purpose: the platform must clean them out.
+    /// </summary>
+    public const string EmptyMessage = "Discharge gauge on CMP-2 is out of service.\r\nReplace the transmitter.\u202E";
+
+    /// <summary>The message as the author must see it: one line, nothing invisible.</summary>
+    public const string EmptyMessageShown = "Discharge gauge on CMP-2 is out of service. Replace the transmitter.";
+
     public static AdapterDescriptor Descriptor { get; } = new(
         Key, "Test bench",
         "A made-up provider that CI uses to prove a new adapter works end to end. It holds two compressors and a tank.",
@@ -135,7 +144,7 @@ public static class TestBenchAdapter
     {
         if (Empty.Contains((request.ExternalId, request.Quantity)))
             throw new WellSiteAutoPilotException(EmptyCode, FailureKind.DependencyUnavailable,
-                $"The bench has no {request.Quantity} value for {request.ExternalId} right now.");
+                $"The bench has no {request.Quantity} value for {request.ExternalId} right now.") { ProviderMessage = EmptyMessage };
         if (!Values.TryGetValue((request.ExternalId, request.Quantity), out var reading))
             throw new WellSiteAutoPilotException(UnknownCode, FailureKind.DependencyUnavailable,
                 $"The bench has no {request.Quantity} reading for {request.ExternalId}.");

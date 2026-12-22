@@ -57,11 +57,19 @@ public sealed record GuidedLivePreviewRequest(int ExpectedRevision, Guid AssetId
 
 public sealed record GuidedAssetCompatibilityResponse(IReadOnlyList<GuidedInputCompatibilityResponse> Inputs);
 
+/// <summary><paramref name="ProviderMessage"/> is what the provider said when it refused the read (ADR-014), shown beside the code.</summary>
 public sealed record GuidedInputCompatibilityResponse(string InputId, string Quantity, string Status, string? ReasonCode,
-    long? AgeSeconds = null, int? MaximumAgeSeconds = null);
+    long? AgeSeconds = null, int? MaximumAgeSeconds = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ProviderMessage = null);
 
+/// <summary>
+/// <paramref name="FailureInputId"/> names the input whose reading stopped the preview, and <paramref name="FailureProviderMessage"/>
+/// carries what its provider said when it refused the read (ADR-014); both are absent when nothing stopped it.
+/// </summary>
 public sealed record GuidedRulesLivePreviewResponse(int Revision, string? FailureCode, GuidedRulesPreviewResponse? Result,
-    IReadOnlyList<GuidedLiveReadingResponse> Readings);
+    IReadOnlyList<GuidedLiveReadingResponse> Readings,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FailureInputId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FailureProviderMessage = null);
 
 public sealed record GuidedLiveReadingResponse(string InputId, string Quantity, decimal? Value, string Unit,
     DateTimeOffset TimestampUtc, string Quality, string? TimestampKind, GuidedLiveHistoryResponse? History = null,

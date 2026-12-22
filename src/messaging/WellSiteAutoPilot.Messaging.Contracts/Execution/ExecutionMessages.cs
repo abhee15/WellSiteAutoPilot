@@ -75,9 +75,14 @@ public sealed record ExecutionFailedV2(
     bool RequiresAttention,
     IReadOnlyCollection<ExecutionInputDiagnosticV1>? InputDiagnostics = null);
 
+/// <summary>
+/// One input's evidence on a failed run. <paramref name="ProviderMessage"/> is what the provider said when it refused the read
+/// (ADR-014); additive, so older workers and stored rows simply have none.
+/// </summary>
 public sealed record ExecutionInputDiagnosticV1(string RequirementId, Guid AssetId, Guid? ConnectionId,
     string Quantity, string? Unit, decimal? Value, DateTimeOffset? TimestampUtc,
-    DateTimeOffset? RetrievedAtUtc, string? TimestampKind, string Quality, string OutcomeCode);
+    DateTimeOffset? RetrievedAtUtc, string? TimestampKind, string Quality, string OutcomeCode,
+    string? ProviderMessage = null);
 
 public sealed record ExecutionStartedV2(Guid ExecutionId, DateTimeOffset StartedAtUtc);
 

@@ -260,7 +260,11 @@ export type HistoryWindow = { windowStartUtc: string; windowEndUtc: string; samp
   excludedSampleCount: number; coveredSeconds: number; firstSampleUtc: string; lastSampleUtc: string };
 type InputObservation = { requirementId: string; assetId: string; quantity: string;
   value: number | null; unit: string | null; timestampUtc: string | null; quality: string; source: string;
-  outcomeCode?: string; retrievedAtUtc?: string | null; timestampKind?: string | null; history?: HistoryWindow };
+  outcomeCode?: string; retrievedAtUtc?: string | null; timestampKind?: string | null; history?: HistoryWindow;
+  providerMessage?: string };
+
+/** The longest provider message the platform keeps (ADR-014); anything longer, or not one line of text, is not shown. */
+export const PROVIDER_MESSAGE_MAXIMUM = 500;
 
 /** One line saying how much of the window a history value rests on. */
 export function historySummary(history: Partial<HistoryWindow>): string {
@@ -284,6 +288,14 @@ function inputHistoryWindows(value: unknown): Map<string, HistoryWindow> {
   }
   return windows;
 }
+/**
+ * What the provider said about the read that failed the run: the message on the input whose outcome is the run's own failure
+ * code, so a down controller reads as such and not as a stale feed (gap 28).
+ */
+export function failureProviderMessage(failureCode: string | null | undefined, observations: readonly InputObservation[]) {
+  return failureCode ? observations.find(o => o.outcomeCode === failureCode && o.providerMessage)?.providerMessage ?? null : null;
+}
+
 /** Bounded, defensive view of worker telemetry; never render arbitrary output as HTML. */
 export function executionInputObservations(output?: string | null): InputObservation[] {
   if (!output || output.length > 1048576) return [];
@@ -305,7 +317,9 @@ export function executionInputObservations(output?: string | null): InputObserva
         .map(o => ({ requirementId: o.requirementId, assetId: o.assetId, quantity: o.quantity,
           value: o.value, unit: o.unit, timestampUtc: o.timestampUtc, quality: o.quality,
           source: o.connectionId ?? '—', outcomeCode: o.outcomeCode,
-          retrievedAtUtc: o.retrievedAtUtc, timestampKind: o.timestampKind }));
+          retrievedAtUtc: o.retrievedAtUtc, timestampKind: o.timestampKind,
+          // What the provider itself said about a refused read: shown as text, only when it is one bounded line.
+          ...(boundedText(o.providerMessage, PROVIDER_MESSAGE_MAXIMUM) ? { providerMessage: o.providerMessage } : {}) }));
     }
     if (!Array.isArray(value.inputObservations)) return [];
     const windows = inputHistoryWindows(value.inputHistory);
