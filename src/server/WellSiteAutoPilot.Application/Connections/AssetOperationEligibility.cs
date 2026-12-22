@@ -43,6 +43,8 @@ public static class AssetOperationEligibilityEvaluator
                 return rule?.ServesSetpoint(operation.Quantity, operation.CapabilityId) == true;
             if (operation.CapabilityId == AdapterReadRules.EngineeringAlarmCapability)
                 return rule?.ServesAlarmCount(operation.Quantity, operation.CapabilityId) == true;
+            if (operation.CapabilityId == AdapterReadRules.AssetAttributeCapability)
+                return rule?.ServesAttribute(operation.Quantity, operation.CapabilityId) == true;
             return rule?.AllowsCurrentRead(operation.Quantity,
                 operation.StructuredSchemaId is null ? null : operation.CapabilityId, operation.StructuredSchemaId) == true;
         }
@@ -58,8 +60,9 @@ public static class AssetOperationEligibilityEvaluator
             if (string.IsNullOrWhiteSpace(binding.ExternalId)) return (AssetOperationEligibilityState.Unmapped, "The imported source identity is missing.");
             if (operation.ResourceKind is null || operation.ResourceKind != binding.ResourceKind)
                 return (AssetOperationEligibilityState.ResourceUnsupported, "This operation does not declare support for the imported resource kind.");
-            if (operation.Capability == ProviderCapabilityKind.CurrentData &&
-                !AllowsRead(operation))
+            // An asset attribute is configuration read through the same current-value route, so it is judged the same way.
+            if ((operation.Capability == ProviderCapabilityKind.CurrentData ||
+                 operation.CapabilityId == AdapterReadRules.AssetAttributeCapability) && !AllowsRead(operation))
                 return (AssetOperationEligibilityState.Unsupported, "The operation does not match this adapter's executable read contracts.");
             if (readiness.State == "Unknown") return (AssetOperationEligibilityState.ConnectionTestRequired, "Test the current Connection revision before checking this source.");
             if (readiness.State != "ConnectionReady") return (AssetOperationEligibilityState.ConnectionUnavailable, "The latest connection test did not establish readiness.");

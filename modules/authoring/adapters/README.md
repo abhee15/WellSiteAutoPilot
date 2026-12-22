@@ -5,8 +5,9 @@ and the provider simulator today). Each is the `adapter.json` a module project
 carries: the adapter's key, description version, name and external sources, and
 its asset types. Each asset type has its resource kind, the words for it, how the
 provider classifies such objects (ForeSite's well type, or `null`) and what can be
-read from it: current, history, well-test, daily and alarm quantities, structured
-reads, its reading families, whether it serves daily values, setpoints and alarm
+read from it: current, history, well-test, daily and alarm quantities, asset
+attributes (facts it records about the asset, read as text, such as a
+controller's device type), structured reads, its reading families, whether it serves daily values, setpoints and alarm
 counts at all, and the classes a reading exists for when it does not exist for
 every class.
 

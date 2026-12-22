@@ -29,7 +29,8 @@ A .NET module whose manifest needs SDK 1.4.0 or later receives its inputs as its
 manifest declares them: an optional input (`required: false`) the provider has
 no value for is left out, a required history input whose window held no samples
 is left out, and an enum input (`values`) arrives with its `text` and a value of
-0. A module built for an older SDK gets every declared input or the run fails.
+0. An asset attribute (capability `asset.attribute`, for example the
+controller's device type) is such an enum input. A module built for an older SDK gets every declared input or the run fails.
 `WellSiteAutoPilot.ModuleSdk.Rules.RulesModuleHost` reads a run on that contract
 for a module written from rules.
 

@@ -1631,6 +1631,12 @@ export const englishMessages = {
   'flow.sourceAlarm': 'Active alarms',
   'flow.alarmTypeId': 'Alarm type id',
   'flow.alarmTypeIdHelp': 'Counts only this provider alarm type. Empty counts every active alarm on the well.',
+  'flow.sourceAttribute': 'Asset attribute',
+  'flow.attributeReading': 'Attribute',
+  'flow.attributeValues': 'Values this module handles',
+  'flow.attributeValuesHelp': 'One per line or separated by commas. An unlisted value stops the run.',
+  'flow.attributeValuesHelpExamples':
+    'One per line or separated by commas. An unlisted value stops the run. Known: {values}.',
   'flow.sourceExternal': 'External source',
   'flow.historyReading': 'Reading',
   'flow.historyWindow': 'Window (minutes)',

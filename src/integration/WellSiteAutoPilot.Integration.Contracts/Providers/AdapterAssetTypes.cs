@@ -52,6 +52,7 @@ public static class AdapterDescriptionCheck
             if (operation.ResourceKind is not null && !byKind.ContainsKey(operation.ResourceKind))
                 problems.Add($"Read '{operation.Key}' is on resource kind '{operation.ResourceKind}', which is not one of the declared asset types.");
             if (operation.QuantityPattern is { } pattern) problems.AddRange(PatternProblems(operation, pattern));
+            problems.AddRange(AttributeProblems(operation));
             if (operation.AppliesTo is not { } classes) continue;
             var classification = operation.ResourceKind is not null && byKind.TryGetValue(operation.ResourceKind, out var type) ? type.Classification : null;
             if (classification is null)
@@ -93,6 +94,32 @@ public static class AdapterDescriptionCheck
             yield return $"Read '{operation.Key}' has a quantity pattern, which only a scalar current, daily, well test, alarm or history read may have.";
         if (operation.AppliesTo is not null)
             yield return $"Read '{operation.Key}' has a quantity pattern and names classes; classes apply to one named reading only.";
+    }
+
+    public const int MaximumValueExamples = 64;
+
+    /// <summary>
+    /// An asset attribute is one named fact read as text: it is configuration, has a name a module can read it by, carries no unit,
+    /// schema or pattern, and its value examples are short, distinct and plain. Value examples belong to attributes only.
+    /// </summary>
+    private static IEnumerable<string> AttributeProblems(AdapterOperationDescriptor operation)
+    {
+        if (operation.CapabilityId != AdapterReadRules.AssetAttributeCapability)
+        {
+            if (operation.ValueExamples is not null)
+                yield return $"Read '{operation.Key}' lists value examples, which only an asset attribute read may have.";
+            yield break;
+        }
+        if (operation.Capability != ProviderCapabilityKind.ConfigurationData)
+            yield return $"Read '{operation.Key}' is an asset attribute, so it must be declared as configuration data.";
+        if (!AdapterReadRules.IsPointName(operation.Quantity))
+            yield return $"Read '{operation.Key}' is an asset attribute and needs a name of letters, digits and underscores, starting with a letter.";
+        if (operation.Unit is not null || operation.StructuredSchemaId is not null)
+            yield return $"Read '{operation.Key}' is an asset attribute, which is text with no unit or schema.";
+        if (operation.ValueExamples is { } examples && (examples.Count is 0 or > MaximumValueExamples ||
+            examples.Any(value => value is not { Length: > 0 and <= 64 } || value.Trim() != value || value.Any(char.IsControl)) ||
+            examples.Distinct(StringComparer.Ordinal).Count() != examples.Count))
+            yield return $"Read '{operation.Key}' must list 1 to {MaximumValueExamples} different value examples of 1 to 64 plain characters.";
     }
 
     private static IEnumerable<string> ClassificationProblems(AdapterDescriptor descriptor, string kind, AdapterAssetClassification classification)

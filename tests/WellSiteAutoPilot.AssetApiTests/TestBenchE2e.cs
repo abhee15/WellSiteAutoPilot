@@ -23,8 +23,9 @@ internal static class TestBenchE2e
     private static readonly string[] BenchSuggestions = ["north", "south"];
     private static readonly string[] CompressorClasses = ["gas", "electric"];
     private static readonly string[] ElectricOnly = ["electric"];
-    private static readonly string[] ScenarioOutcomes = ["MOTOR_HOT", "SERVICE_DUE", "COMPRESSOR_NORMAL", "DISCHARGE_HIGH"];
+    private static readonly string[] ScenarioOutcomes = ["MOTOR_HOT", "SERVICE_DUE", "COMPRESSOR_NORMAL", "DISCHARGE_HIGH", "COMPRESSOR_NORMAL"];
     private static readonly decimal[] ElectricReadings = [40m, 210m, 300m];
+    private const string ElectricPanel = "PLC-B";
 
     public static async Task RunAsync()
     {
@@ -114,13 +115,17 @@ internal static class TestBenchE2e
         var preview = await Read(await client.PostAsJsonAsync(draftPath + "/rules-preview", new
         {
             expectedRevision = revision,
-            values = new[] { new { name = "Suction", value = 40m }, new { name = "Motor", value = 210m }, new { name = "Hours", value = 300m } }
+            values = new[] { new { name = "Suction", value = 40m }, new { name = "Motor", value = 210m }, new { name = "Hours", value = 300m } },
+            textValues = new[] { new { name = "Panel", value = ElectricPanel } }
         }), HttpStatusCode.OK);
         var live = await LivePreviewAsync(client, draftPath, revision, electric);
         if (preview.GetProperty("outcomeCode").GetString() != "MOTOR_HOT" || live.GetProperty("failureCode").ValueKind != JsonValueKind.Null ||
             live.GetProperty("result").GetProperty("outcomeCode").GetString() != "MOTOR_HOT" ||
-            !live.GetProperty("readings").EnumerateArray().Select(item => item.GetProperty("value").GetDecimal()).Order()
-                .SequenceEqual(ElectricReadings))
+            !live.GetProperty("readings").EnumerateArray().Where(item => item.GetProperty("value").ValueKind == JsonValueKind.Number)
+                .Select(item => item.GetProperty("value").GetDecimal()).Order().SequenceEqual(ElectricReadings) ||
+            // The control panel model is the bench's own attribute, read as text through the same route as every reading.
+            live.GetProperty("readings").EnumerateArray().Single(item => item.GetProperty("inputId").GetString() == "panel")
+                .GetProperty("text").GetString() != ElectricPanel)
             throw new InvalidOperationException("Typed and live previews disagree on the electric compressor: " + preview + " " + live);
 
         // A gas compressor has no motor: the adapter says the reading exists for electric compressors only, so the module cannot
@@ -129,7 +134,7 @@ internal static class TestBenchE2e
         var onTank = await CompatibilityAsync(client, draftPath, revision, tank);
         var gasLive = await LivePreviewAsync(client, draftPath, revision, gas);
         if (onGas["suction"] != ("Satisfied", null) || onGas["hours"] != ("Satisfied", null) || onGas["discharge"] != ("Satisfied", null) ||
-            onGas["motor"] != ("Unsupported", ClassUnsupported) ||
+            onGas["motor"] != ("Unsupported", ClassUnsupported) || onGas["panel"] != ("Satisfied", null) ||
             onTank.Values.Any(item => item != ("Unsupported", "GUIDED_LIVE_QUANTITY_UNREGISTERED")) ||
             gasLive.GetProperty("failureCode").GetString() != ClassUnsupported ||
             gasLive.GetProperty("result").ValueKind != JsonValueKind.Null)
@@ -180,10 +185,11 @@ internal static class TestBenchE2e
 
         object[] cases =
         [
-            Case("Electric compressor 2", ("Suction", 40), ("Motor", 210), ("Hours", 300)),
-            Case("Service due", ("Suction", 85), ("Motor", 150), ("Hours", 1500)),
-            Case("Healthy", ("Suction", 85), ("Motor", 150), ("Hours", 300)),
-            Case("Discharge high", ("Suction", 85), ("Motor", 150), ("Hours", 300), ("Discharge", 450))
+            PanelCase("Electric compressor 2", ElectricPanel, ("Suction", 40), ("Motor", 210), ("Hours", 300)),
+            PanelCase("Service due", "PLC-A", ("Suction", 85), ("Motor", 150), ("Hours", 1500)),
+            PanelCase("Healthy", "PLC-A", ("Suction", 85), ("Motor", 150), ("Hours", 300)),
+            PanelCase("Discharge high", "PLC-A", ("Suction", 85), ("Motor", 150), ("Hours", 300), ("Discharge", 450)),
+            PanelCase("Hot motor on a panel that cannot report it", "PLC-A", ("Suction", 85), ("Motor", 210), ("Hours", 300))
         ];
         var submission = await Read(await client.PostAsJsonAsync(draftPath + "/rules-submit", new { expectedRevision = revision, cases }),
             HttpStatusCode.OK);
@@ -227,9 +233,12 @@ internal static class TestBenchE2e
             throw new InvalidOperationException("The worker's run on the test bench diverged from the preview: " + result);
         using var output = JsonDocument.Parse(result.GetProperty("outputJson").GetString()!);
         var observations = output.RootElement.GetProperty("inputObservations").EnumerateArray().ToArray();
+        static bool IsText(JsonElement item) => item.TryGetProperty("text", out var text) && text.ValueKind == JsonValueKind.String;
         if (observations.Any(item => item.GetProperty("assetId").GetGuid() != electric ||
                 item.GetProperty("source").GetString() != "testbench:CMP-2") ||
-            !observations.Select(item => item.GetProperty("value").GetDecimal()).Order().SequenceEqual(ElectricReadings) ||
+            !observations.Where(item => !IsText(item)).Select(item => item.GetProperty("value").GetDecimal()).Order().SequenceEqual(ElectricReadings) ||
+            // The worker read the attribute through the Server and Gateway like any input, as text.
+            observations.Where(IsText).Select(item => item.GetProperty("text").GetString()).SingleOrDefault() != ElectricPanel ||
             output.RootElement.GetProperty("controlIntents").GetArrayLength() != 0)
             throw new InvalidOperationException("The test bench run lost input provenance or emitted a control intent: " + output.RootElement);
     }
@@ -313,10 +322,23 @@ internal static class TestBenchE2e
             Input("suction", "SuctionPressure", "psi", "Suction"),
             Input("motor", "MotorTemperature", "degF", "Motor"),
             Input("hours", "RUN_HOURS", "h", "Hours"),
-            Input("discharge", "DischargePressure", "psi", "Discharge", required: false)
+            Input("discharge", "DischargePressure", "psi", "Discharge", required: false),
+            PanelInput
         },
         commandRequirements = Array.Empty<object>(), outputRequirements = Array.Empty<object>()
     });
+
+    /// <summary>The bench's own attribute: the compressor's control panel model, an enum of the models the module handles.</summary>
+    private static readonly object PanelInput = new
+    {
+        id = "panel", assetRole = Role, quantity = "PanelModel", access = "Current", canonicalUnit = (string?)null,
+        maximumAgeSeconds = (int?)null, allowUncertainQuality = false, values = new[] { "PLC-A", ElectricPanel },
+        valueSchema = new { schemaId = "authoring.panel.string/v1", schema = new { type = "string" } },
+        requiredCapability = "asset.attribute", alias = "Panel"
+    };
+
+    private static object PanelCase(string name, string panel, params (string Name, decimal Value)[] values) =>
+        new { name, values = values.Select(item => new { name = item.Name, value = item.Value }), textValues = new[] { new { name = "Panel", value = panel } } };
 
     private static object Input(string id, string quantity, string unit, string alias, bool required = true) => new
     {
@@ -336,7 +358,7 @@ internal static class TestBenchE2e
           "constraints": [],
           "calculations": [],
           "rules": [
-            { "id": "Hot", "when": "Motor > HotMotor", "reason": "The motor is at {Motor} degF, above {HotMotor} degF.",
+            { "id": "Hot", "when": "Panel == \"PLC-B\" and Motor > HotMotor", "reason": "The motor is at {Motor} degF, above {HotMotor} degF.",
               "reasonCode": "MOTOR_ABOVE_LIMIT", "outcomeCode": "MOTOR_HOT", "title": "Motor running hot", "recommend": null },
             { "id": "HighDischargeCheck", "when": "hasValue(Discharge) and Discharge > HighDischarge",
               "reason": "Discharge pressure is {Discharge} psi, above {HighDischarge} psi.",

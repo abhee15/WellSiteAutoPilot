@@ -112,10 +112,11 @@ public static partial class LogicModuleManifestValidator
     {
         if (manifest.ManifestVersion == 1)
         {
-            // A rules module may read a daily, well-test or setpoint value by capability alone; every other declaration is structured.
+            // A rules module may read a daily, well-test, setpoint, alarm or attribute value by capability alone; every other
+            // declaration is structured.
             if (manifest.OutputRequirements is not null || manifest.DataRequirements.Any(r =>
                 r.ValueSchema is not null ||
-                r.RequiredCapability is not null && !AdapterReadRules.IsSchemalessScalarCapability(r.RequiredCapability)))
+                r.RequiredCapability is not null && !AdapterReadRules.IsDeclaredByCapability(r.RequiredCapability)))
                 Fail("MODULE_CONTRACT_INVALID", "Structured declarations require manifest version 2.");
             return;
         }
@@ -386,6 +387,17 @@ public static partial class LogicModuleManifestValidator
                 Fail(
                     "MODULE_DATA_MAX_AGE_UNVERIFIABLE",
                     $"Data requirement '{requirement.Id}' reads a setpoint, which has no source time, so it cannot declare a maximum age.");
+            }
+
+            // An asset attribute is text the provider records about the asset: the module lists the values it handles, and it has
+            // neither a unit nor a source time of its own, so an age limit would always pass.
+            if (requirement.RequiredCapability == AdapterReadRules.AssetAttributeCapability &&
+                (requirement.Values is null || requirement.Access != "Current" || requirement.CanonicalUnit is not null ||
+                 requirement.MaximumAgeSeconds is not null))
+            {
+                Fail(
+                    "MODULE_DATA_ATTRIBUTE_INVALID",
+                    $"Data requirement '{requirement.Id}' reads an asset attribute, so it is read as Current, lists the values the module handles, and declares no unit or maximum age.");
             }
 
             // A setpoint has no catalogue unit to fall back on: ForeSite states the unit with the element itself.

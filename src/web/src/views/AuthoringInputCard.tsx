@@ -8,6 +8,7 @@ import { CardHead, NoteField } from './AuthoringCard';
 import { useGuardedRemove, useSharedAuthoringNames } from './AuthoringNames';
 import {
   alarmCapability,
+  attributeCapability,
   dailyCapability,
   historyCapability,
   inputIsOptional,
@@ -31,6 +32,7 @@ export const sourceLabels = {
   wellTestValid: 'flow.sourceWellTestValid',
   setpoint: 'flow.sourceSetpoint',
   alarm: 'flow.sourceAlarm',
+  attribute: 'flow.sourceAttribute',
   history: 'flow.sourceHistory',
   external: 'flow.sourceExternal',
 } as const;
@@ -45,7 +47,9 @@ export const sourceOf = (capability: unknown): keyof typeof sourceLabels =>
           ? 'setpoint'
           : capability === alarmCapability
             ? 'alarm'
-            : 'current';
+            : capability === attributeCapability
+              ? 'attribute'
+              : 'current';
 export const aggregationLabels: Record<HistoryAggregation, MessageKey> = {
   last: 'flow.aggregationLast',
   min: 'flow.aggregationMin',
