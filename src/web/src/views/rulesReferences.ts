@@ -668,7 +668,7 @@ export function updateGroupMember(
     groupSetpointProblem(names, group, memberIndex, from) === undefined &&
     groupSetpointProblem(names, group, memberIndex, to) === undefined;
   const reads = (text: string, role: TextRole) =>
-    follow ? replaceRanges(text, rangesOf(text, role, from, false), to) : text;
+    follow ? replaceRanges(text, rangesOf(text, role, from, 'value'), to) : text;
   const changed: RuleGroup = {
     ...group,
     members: group.members.map((member, at) => (at === memberIndex ? next : member)),
