@@ -10,7 +10,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings 0",
     "format:check": "node --test tests/format-guard.test.mjs",
     "format": "prettier --write",
     "test:ui": "node --test tests/*.test.mjs",

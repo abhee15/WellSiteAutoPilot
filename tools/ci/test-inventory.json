@@ -1,0 +1,6 @@
+{
+  "liveOnly": {
+    "WellSiteAutoPilot.LiveGatewayReadValidation": "Reads a real CygNet well through the Gateway (gap P235); CI has no licensed CygNet host, so CI only compiles it.",
+    "WellSiteAutoPilot.LiveMaFanoutValidation": "Reads real ForeSite and CygNet wells for multi-asset fan-out; CI cannot reach live providers, so CI only compiles it."
+  }
+}

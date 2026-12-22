@@ -1,0 +1,15 @@
+# Lint for the Python that ships or gates CI: workers, the module authoring kit, CI tools and
+# their tests. Run in CI by the Engineering conventions job.
+target-version = "py312"
+line-length = 120
+# Local screenshot and layout audit scripts: run by hand against a preview server (one by the
+# path-filtered Tab visual review workflow), not product or gate code.
+extend-exclude = ["tools/design-preview"]
+
+[lint]
+# Errors, pyflakes, bugbear (late-binding closures, mutable defaults) and import order.
+select = ["E4", "E7", "E9", "F", "B", "I"]
+
+[lint.isort]
+# House style: plain and `from` imports sorted together by module name.
+force-sort-within-sections = true

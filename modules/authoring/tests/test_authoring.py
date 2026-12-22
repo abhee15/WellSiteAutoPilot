@@ -12,8 +12,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python"))
-from run_offline import evaluate
-from well_input_check import execute, SUCCESS  # noqa: E402
+from run_offline import evaluate  # noqa: E402
+from well_input_check import SUCCESS, execute  # noqa: E402
 
 GOOD = json.loads((ROOT / "fixtures/python-good.json").read_text())
 MANIFEST = json.loads((ROOT / "python/manifest.json").read_text())
