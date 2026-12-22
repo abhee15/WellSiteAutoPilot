@@ -1801,8 +1801,7 @@ export const englishMessages = {
   'flow.exprIfKind': 'Both results of "if" must be the same kind.',
   'flow.when': 'When',
   'flow.reason': 'Reason',
-  'flow.reasonHelp':
-    'Put a name in curly brackets to include its value, for example a calculation or an input. Write {previous(Name)} for the value a run state kept from the last run.',
+  'flow.reasonHelp': 'Write {Name} for a value, like an input or calculation, and {previous(Name)} for a run state.',
   'flow.reasonCode': 'Reason code',
   'flow.reasonCodeHelp': 'Why the rule fired, for reports and filters. Optional.',
   'flow.outcomeCode': 'Outcome code',
@@ -1963,10 +1962,10 @@ export const englishMessages = {
   'flow.auditFormFormula': 'A yes or no formula is true',
   'flow.auditCheck': 'Formula that must be true',
   'flow.auditFormulaReasonHelp':
-    'May use {Audit}, {Check} and {previous(Name)} for a run state. Calculations run after audits, so a formula can’t read them.',
+    'May use {Audit}, {Check} and {previous(Name)}. Audits run before calculations, so a formula can’t read them.',
   'flow.stateTitle': 'Run state and alarms',
   'flow.stateGuide':
-    'Keeps a value from the last completed run on the same asset. Read it with previous(Name) and hasPrevious(Name), write it in a reason as {previous(Name)}, and change it with a rule.',
+    'Keeps a value from the last completed run on the same asset. Read it with previous(Name) and hasPrevious(Name); change it with a rule.',
   'flow.tagState': 'State',
   'flow.removeState': 'Remove state',
   'flow.addState': 'Add state',
