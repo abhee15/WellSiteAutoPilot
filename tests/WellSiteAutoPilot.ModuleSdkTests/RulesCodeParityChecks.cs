@@ -127,12 +127,16 @@ internal static class RulesCodeParityChecks
 
         var manifest = read.Content.Manifest;
         var name = RulesCSharpModule.NamespaceOf(manifest.ModuleId);
-        if (manifest.EntryPoint != name + "." + RulesCSharpModule.ModuleClass || manifest.MinimumSdkVersion != OptionalInputs.DeclaredInputsSdkVersion ||
+        var definition = RulesDefinition.Parse(source.RulesJson);
+        // The code needs the SDK that hands it declared inputs, or the later one its rules need (tables need 1.5.0).
+        var sdk = Version.Parse(definition.MinimumSdkVersion) > Version.Parse(OptionalInputs.DeclaredInputsSdkVersion)
+            ? definition.MinimumSdkVersion : OptionalInputs.DeclaredInputsSdkVersion;
+        if (manifest.EntryPoint != name + "." + RulesCSharpModule.ModuleClass || manifest.MinimumSdkVersion != sdk ||
             !OptionalInputs.ReceivesDeclaredInputs(manifest))
-            throw new InvalidOperationException(source.Name + ": the code's manifest must name its module class and the SDK that hands it declared inputs.");
+            throw new InvalidOperationException(source.Name + ": the code's manifest must name its module class and the SDK its rules need.");
         var projectFile = Path.Combine(folder, "code", RulesCSharpModule.ProjectFileOf(manifest.ModuleId));
         var assembly = Path.Combine(folder, "code", "bin", "Release", RulesCSharpModule.TargetFramework, name + ".dll");
-        return new(source, RulesDefinition.Parse(source.RulesJson), manifest, project, projectFile, assembly);
+        return new(source, definition, manifest, project, projectFile, assembly);
     }
 
     // The kit's .NET offline runner runs each built project as it stands, under its manifest's input policy, and gives the
