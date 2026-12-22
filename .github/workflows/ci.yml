@@ -364,6 +364,7 @@ jobs:
             src/web/artifacts/visual-adapter-operations/*.png
             src/web/artifacts/visual-adapter-operations/*.log
             src/web/artifacts/visual-accessibility/guided-authoring-*.png
+            src/web/artifacts/visual-accessibility/runs-*.png
           if-no-files-found: ignore
           retention-days: 7
 

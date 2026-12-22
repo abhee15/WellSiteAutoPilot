@@ -10,6 +10,7 @@ on:
       - 'tools/WellSiteAutoPilot.Cli/**'
       - 'src/server/WellSiteAutoPilot.Application/Logic/**'
       - 'src/server/WellSiteAutoPilot.Application/Assets/AssetAttributeSchemaValidator.cs'
+      - 'src/server/WellSiteAutoPilot.Application/WellSiteAutoPilot.Application.csproj'
       - 'src/server/WellSiteAutoPilot.Domain/Logic/**'
       - 'src/workers/WellSiteAutoPilot.Worker.DotNet/Execution/ModuleExecutionEngine.cs'
       - 'src/workers/WellSiteAutoPilot.Worker.DotNet/Execution/DotNetModulePackageHost.cs'

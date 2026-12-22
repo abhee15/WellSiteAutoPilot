@@ -36,9 +36,9 @@ public sealed class DotNetModulePackageHost(IModulePackageSource source, string 
         LogicModulePackageCompatibility.ValidateCatalog(inspected, moduleId, version, sha256, reviewedManifestJson);
 
         if (inspected.DeclarativeModule is { } declarative)
-            return new LoadedLogicModule(declarative, null, null);
+            return new LoadedLogicModule(declarative, null, null) { Manifest = inspected.Manifest };
         if (inspected.RulesModule is { } rules)
-            return new LoadedLogicModule(rules, null, null);
+            return new LoadedLogicModule(rules, null, null) { Manifest = inspected.Manifest };
 
         var lease = _directories.Acquire();
         var directory = lease.DirectoryPath;
@@ -82,7 +82,7 @@ public sealed class DotNetModulePackageHost(IModulePackageSource source, string 
                         else if (structured is IDisposable disposable) disposable.Dispose();
                         throw Failure("MODULE_PACKAGE_IDENTITY_MISMATCH");
                     }
-                    return new LoadedLogicModule(structured, context, directory, lease);
+                    return new LoadedLogicModule(structured, context, directory, lease) { Manifest = inspected.Manifest };
                 }
                 if (type is not null && inspected.Manifest.ManifestVersion == 2)
                     throw Failure("MODULE_CONTRACT_UNSUPPORTED");
@@ -94,7 +94,7 @@ public sealed class DotNetModulePackageHost(IModulePackageSource source, string 
                     else if (module is IDisposable disposable) disposable.Dispose();
                     throw Failure("MODULE_PACKAGE_IDENTITY_MISMATCH");
                 }
-                return new LoadedLogicModule(module, context, directory, lease);
+                return new LoadedLogicModule(module, context, directory, lease) { Manifest = inspected.Manifest };
             }
             throw Failure("MODULE_ENTRY_POINT_INVALID");
         }
@@ -160,6 +160,9 @@ public sealed class LoadedLogicModule(object module, AssemblyLoadContext? contex
     private object? _module = module;
     public ILogicModuleV1 Module => _module as ILogicModuleV1 ?? throw new ObjectDisposedException(nameof(LoadedLogicModule));
     public ILogicModuleV2? StructuredModule => _module as ILogicModuleV2;
+
+    /// <summary>The package's own manifest, already checked against the reviewed catalog entry.</summary>
+    public LogicModuleManifest? Manifest { get; init; }
 
     public async ValueTask DisposeAsync()
     {

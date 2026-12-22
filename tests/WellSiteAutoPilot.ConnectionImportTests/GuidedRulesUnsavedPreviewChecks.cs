@@ -6,6 +6,7 @@ using WellSiteAutoPilot.Application.Security;
 using WellSiteAutoPilot.Domain.Logic;
 using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.IntegrationGateway.Adapters;
+using WellSiteAutoPilot.ModuleSdk.Rules;
 
 /// <summary>
 /// An author can try changes before saving them, and a try on unsaved changes gives exactly what the same try gives once
@@ -27,7 +28,7 @@ internal static class GuidedRulesUnsavedPreviewChecks
     {
         var providers = new GuidedProviderCatalogue(new AdapterCatalogueChecks.Gateway(new AdapterCatalog().List()));
         var catalog = new Catalog();
-        var service = new GuidedModuleDraftService(new GuidedModuleSampleChecks.MemoryDrafts(), null!, null!, catalog, providers);
+        var service = new GuidedModuleDraftService(new GuidedModuleSampleChecks.MemoryDrafts(), null!, null!, catalog, providers, CodeBuild.Builder);
         var subject = new AccessSubject(Guid.NewGuid());
         var actor = new SecurityActorContext(subject.UserId, "unsaved-preview-check", null);
         var runs = 0;
@@ -185,7 +186,7 @@ internal static class GuidedRulesUnsavedPreviewChecks
     }
 
     /// <summary>A catalogue with nothing approved, or one approved version when a check needs it.</summary>
-    private sealed class Catalog : ILogicModuleCatalogRepository
+    internal sealed class Catalog : ILogicModuleCatalogRepository
     {
         public (string ModuleId, string Version)? Installed { get; set; }
 

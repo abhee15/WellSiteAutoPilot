@@ -1,4 +1,5 @@
 using WellSiteAutoPilot.Domain.Logic;
+using WellSiteAutoPilot.ModuleSdk.Rules;
 
 namespace WellSiteAutoPilot.Application.Logic.Rules;
 

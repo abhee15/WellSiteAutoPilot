@@ -42,6 +42,9 @@ window.fetch = async (resource) => {
   if (url.pathname === '/api/v1/security/roles') return response(roles);
   if (url.pathname === '/api/v1/security/role-permissions')
     return response([{ key: 'assets.read', category: 'Assets', scopeKind: 'ResourceScoped', isPrivileged: false }]);
+  // Runs reads each asset's owning connection to group runs under it.
+  if (url.pathname === '/api/v1/assets/owners')
+    return response([{ connectionId: id(50), connectionName: runsConnection, assetCount: 3 }]);
   if (url.pathname === `/api/v1/executions/${id(41)}`)
     return response({
       executionId: id(41),
@@ -55,6 +58,19 @@ window.fetch = async (resource) => {
   return response([]);
 };
 const permissions = ['assets.read', 'logic.read', 'executions.read', 'asset-types.manage'];
+// A long connection name, as Windows-authenticated sources are named, heads the group of runs that read from it.
+const runsConnection = 'ForeSite - PERMIANWKS06 (Kerberos, https)';
+const runAssets = [
+  { id: id(40), name: 'Well 7-12H Permian North', isActive: true, ownerConnectionId: id(50) },
+  { id: id(43), name: 'RPOC-00007', isActive: true, ownerConnectionId: id(50) },
+  { id: id(44), name: 'RPOC-00009', isActive: true, ownerConnectionId: id(50) },
+];
+// A configured run over two wells records no single asset; its revision names them.
+const speedWatch = {
+  id: id(45),
+  name: 'RT Speed watch',
+  revisions: [{ id: id(46), revisionNumber: 1, assetBindings: [{ assetId: id(43) }, { assetId: id(44) }] }],
+};
 const name = new URLSearchParams(window.location.search).get('page') ?? 'runs';
 if (name === 'asset-types') window.location.hash = 'assets/types';
 // `open=1` shows a record's detail pane, where heading levels and region names can go wrong.
@@ -112,16 +128,32 @@ function Page() {
   return (
     <OperationsPage
       userId={id(99)}
-      assets={[{ id: id(40), name: 'Well 7-12H Permian North', isActive: true }]}
-      executions={[41, 42].map((n) => ({
-        executionId: id(n),
-        assetId: id(40),
-        moduleId: 'permian.esp-frequency-optimizer',
-        moduleVersion: '2.4.1',
-        mode: 'Recommendation',
-        status: 'Completed',
-        requestedAtUtc: now,
-      }))}
+      assets={runAssets}
+      configuredLogic={[speedWatch] as ComponentProps<typeof OperationsPage>['configuredLogic']}
+      executions={
+        [
+          ...[41, 42].map((n) => ({
+            executionId: id(n),
+            assetId: id(40),
+            moduleId: 'permian.esp-frequency-optimizer',
+            moduleVersion: '2.4.1',
+            mode: 'Recommendation',
+            status: 'Completed',
+            requestedAtUtc: now,
+          })),
+          {
+            executionId: id(47),
+            assetId: null,
+            logicInstanceId: speedWatch.id,
+            configurationRevisionId: id(46),
+            moduleId: 'rt.speed-watch',
+            moduleVersion: '1.0.0',
+            mode: 'Shadow',
+            status: 'Completed',
+            requestedAtUtc: now,
+          },
+        ] as ComponentProps<typeof OperationsPage>['executions']
+      }
       isLoaded
     />
   );

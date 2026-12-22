@@ -4,6 +4,7 @@ using WellSiteAutoPilot.Application.Logic.Rules;
 using WellSiteAutoPilot.Application.Security;
 using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.IntegrationGateway.Adapters;
+using WellSiteAutoPilot.ModuleSdk.Rules;
 
 
 
@@ -71,7 +72,7 @@ internal static class GuidedModuleSampleChecks
 
             // Starting twice gives two independent drafts; the saved content is the bundle's and runs through the rules preview.
             var repository = new MemoryDrafts();
-            var service = new GuidedModuleDraftService(repository, null!, null!, null!, providers);
+            var service = new GuidedModuleDraftService(repository, null!, null!, null!, providers, CodeBuild.Builder);
             var subject = new AccessSubject(Guid.NewGuid());
             var actor = new SecurityActorContext(subject.UserId, "sample-check", null);
             var first = await service.StartSampleAsync(id, subject, actor);

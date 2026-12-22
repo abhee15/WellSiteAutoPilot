@@ -6,10 +6,11 @@ namespace WellSiteAutoPilot.Application.Logic;
 /// <summary>
 /// Saved authoring content: a portable typed contract (roles, inputs, outputs, parameters) and, once the author has
 /// written them, the rules that make it runnable and the scenarios that test them. Only drafts with rules can be
-/// tried or submitted.
+/// tried. A code draft, imported from a code project written offline, holds the project's executable manifest and its
+/// source (<see cref="GuidedModuleCode"/>) instead of rules; it is changed offline and submitted as the app builds it.
 /// </summary>
 public sealed record GuidedModuleDraftContent(LogicModuleManifest Manifest, IReadOnlyList<GuidedSourceHint>? SourceHints = null,
-    string? RulesJson = null, string? ScenariosJson = null);
+    string? RulesJson = null, string? ScenariosJson = null, GuidedModuleCode? Code = null);
 
 /// <summary>Editable authoring state. Submission captures an artifact from an exact draft revision.</summary>
 public sealed record GuidedModuleDraft(
@@ -23,7 +24,11 @@ public sealed record GuidedModuleDraft(
     public GuidedModuleDraft Edit(int expectedRevision, GuidedModuleDraftContent content)
     {
         ArgumentNullException.ThrowIfNull(content);
+        RequireRules();
         RequireRevision(expectedRevision);
+        if (content.Code is not null)
+            throw new WellSiteAutoPilotException("GUIDED_DRAFT_IS_CODE", FailureKind.Validation,
+                "Code comes into a draft only by importing a code project, which makes a new draft.");
         if (!string.Equals(Content.Manifest.RequiredAdapterKey, content.Manifest.RequiredAdapterKey, StringComparison.Ordinal))
             throw new WellSiteAutoPilotException("GUIDED_DRAFT_PROVIDER_IMMUTABLE", FailureKind.Validation,
                 "A guided draft keeps the provider it was created for. Copy the contract into a new draft to target another provider.");
@@ -35,11 +40,38 @@ public sealed record GuidedModuleDraft(
         return this with { Content = content, Revision = checked(Revision + 1) };
     }
 
+    /// <summary>
+    /// The next revision of a code draft, from a newer copy of its project: the code is written offline, so a change, such as
+    /// one a reviewer asked for, comes back by importing the project again into the same draft. It stays the same module
+    /// (identity, version, runtime and provider); its code and entry point may change.
+    /// </summary>
+    public GuidedModuleDraft ReplaceCode(int expectedRevision, GuidedModuleDraftContent content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        if (Content.Code is null)
+            throw new WellSiteAutoPilotException("GUIDED_DRAFT_IS_RULES", FailureKind.Validation,
+                "This draft is built in the app. Import the project as a new draft instead.");
+        RequireRevision(expectedRevision);
+        if (content.Code is null)
+            throw new WellSiteAutoPilotException("GUIDED_DRAFT_IS_CODE", FailureKind.Validation,
+                "This draft is code. Import a code project to update it.");
+        if (!string.Equals(Content.Manifest.RequiredAdapterKey, content.Manifest.RequiredAdapterKey, StringComparison.Ordinal))
+            throw new WellSiteAutoPilotException("GUIDED_DRAFT_PROVIDER_IMMUTABLE", FailureKind.Validation,
+                "The project is for another provider than this draft.");
+        if (!string.Equals(Content.Manifest.ModuleId, content.Manifest.ModuleId, StringComparison.Ordinal) ||
+            !string.Equals(Content.Manifest.Version, content.Manifest.Version, StringComparison.Ordinal) ||
+            Content.Manifest.Runtime != content.Manifest.Runtime)
+            throw new WellSiteAutoPilotException("GUIDED_DRAFT_IDENTITY_IMMUTABLE", FailureKind.Validation,
+                "The project is another module, version or runtime than this draft. Import it as a new draft instead.");
+        return this with { Content = content, Revision = checked(Revision + 1) };
+    }
+
     /// <summary>Packages the draft's rules and runs the author's scenarios against them as review evidence.</summary>
     public async Task<GuidedModuleSubmission> PrepareRulesSubmissionAsync(
         int expectedRevision, IReadOnlyList<Rules.RulesCase> cases, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(cases);
+        RequireRules();
         RequireRevision(expectedRevision);
         if (Content.RulesJson is not { } json)
             throw new WellSiteAutoPilotException("GUIDED_RULES_MISSING", FailureKind.Validation,
@@ -55,12 +87,39 @@ public sealed record GuidedModuleDraft(
     public IReadOnlyList<Rules.RulesCaseCheck> CheckRulesCases(int expectedRevision, IReadOnlyList<Rules.RulesCase> cases)
     {
         ArgumentNullException.ThrowIfNull(cases);
+        RequireRules();
         RequireRevision(expectedRevision);
         if (Content.RulesJson is not { } json)
             throw new WellSiteAutoPilotException("GUIDED_RULES_MISSING", FailureKind.Validation,
                 "This draft has no rules to try.");
         return Rules.GuidedRulesCases.Check(Rules.RulesDefinition.Parse(json),
             Content.Manifest.DataRequirements.Select(Rules.RulesInput.From).ToArray(), cases);
+    }
+
+    /// <summary>
+    /// Builds this revision's code into its package. A code draft is submitted with no scenario results: its code cannot run
+    /// before it is reviewed, so testing it is the reviewer's reading and the author's own tests offline.
+    /// </summary>
+    public async Task<GuidedModuleSubmission> PrepareCodeSubmissionAsync(int expectedRevision, GuidedModuleCodeBuilder builder,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        if (Content.Code is null)
+            throw new WellSiteAutoPilotException("GUIDED_CODE_MISSING", FailureKind.Validation,
+                "This draft has rules, which are submitted with their scenarios.");
+        RequireRevision(expectedRevision);
+        return new(Id, Revision, await builder.BuildAsync(Content, cancellationToken), "[]");
+    }
+
+    /// <summary>
+    /// Refuses what only a rules draft can do (editing in the app, scenarios, preview, a .NET download): a code draft is
+    /// changed offline and imported again.
+    /// </summary>
+    public void RequireRules()
+    {
+        if (Content.Code is not null)
+            throw new WellSiteAutoPilotException("GUIDED_DRAFT_IS_CODE", FailureKind.Validation,
+                "This draft is code written offline. Change it offline and import the project again.");
     }
 
     internal void RequireRevision(int expectedRevision)

@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   createGuidedModuleDraft,
   createGuidedModuleDraftVersion,
@@ -18,167 +18,49 @@ import type {
   GuidedSourceHintRequest,
 } from '../api/generated/v1/types.gen';
 import { ActionButton, ActionLink } from '../components/ActionButton';
-import { ConfirmPanel, FormActions, NumberField, SelectField, TextField } from '../components/FormFields';
+import { ConfirmPanel, FormActions, SelectField, TextField } from '../components/FormFields';
 import { PanelLoading } from '../components/LoadingIndicator';
 import { HelpText } from '../components/HelpText';
 import { Notice } from '../components/Notice';
-import { Section } from '../components/Section';
 import { useUnsavedChangesGuard } from '../navigationGuard';
 import { PanelHeader } from '../components/common';
 import { SectionTabs } from '../components/SectionTabs';
 import { t } from '../localization';
 import { hashFor } from '../routing';
-import { loadAdapterOperations } from './adapterOperations';
 import { CalculationsEditor, RulesEditor } from './AuthoringLogic';
 import { AuditsEditor, RunStateEditor } from './AuthoringRunState';
-import { InputCard, aggregationLabels, sourceLabels, text } from './AuthoringInputCard';
+import { text } from './AuthoringInputCard';
+import { InputsEditor } from './AuthoringInputs';
 import { AuthoringOutline, outline, type AuthoringSection } from './AuthoringOutline';
 import { AuthoringNamesProvider, type AuthoringNames } from './AuthoringNames';
 import { AuthoringTestPanel } from './AuthoringTestPanel';
+import { AuthoringFlowChartArea, AuthoringFlowStep, flowIsEmpty, useFlowPanel } from './AuthoringFlowView';
+import { sidePanelEm, useStickyPanelTop, useWidthInEm } from './authoringLayout';
+import type { AuthoringStep } from './AuthoringStepEditor';
+import { flowGraph } from './flowGraph';
+import type { FlowNode, FlowNodeKind } from './flowGraph';
 import { forgetInScenarios, renameEverywhere, usesOf } from './rulesReferences';
 import { parseScenarios, type Scenario } from './AuthoringTests';
 import { ParametersEditor, hasParameterProblems } from './AuthoringParameters';
 import { emptyRules, logicProblems, parseRules, setInputNote } from './rulesModel';
 import type { RulesModel } from './rulesModel';
 import {
-  addCurrentInput,
-  addDailyInput,
-  addHistoryInput,
-  addReportedInput,
   inputName,
-  dailyCapability,
-  historyAggregations,
   rulesInputOf,
-  setpointCapability,
-  setpointQuantity,
-  alarmCapability,
-  alarmCountUnit,
-  alarmQuantity,
-  wellTestCapability,
-  wellTestValidCapability,
   blankContractManifest,
   contractIsComplete,
   inputsOf,
   parseManifest,
-  peekNextInputId,
-  sourceOptionsFrom,
 } from './contractManifest';
-import type { HistoryAggregation, SourceOption } from './contractManifest';
-import { classGuidanceFrom, implausibleForClass, namedReadingMatcher } from './adapterGuidance';
-import type { AssetClassGuidance } from './adapterGuidance';
 import { contentKeys, draftBody } from './authoringSavedCopy';
 import type { AuthoringContent } from './authoringSavedCopy';
 import { useAuthoringMode } from './useAuthoringMode';
 import type { AuthoringMode } from './useAuthoringMode';
+import { AuthoringCodeDraft } from './AuthoringCodeDraft';
 import './authoringFlow.css';
 
 // The code editor brings its own libraries, so it loads only when someone opens Editor mode.
 const RulesCodeEditor = lazy(() => import('./RulesCodeEditor'));
-
-// Where a reading can come from. Each kind is added here once its readings can be listed and run.
-const inputSources = ['current', 'daily', 'wellTest', 'wellTestValid', 'setpoint', 'history'] as const;
-const otherField = '__other';
-// A point on an external source, as the server accepts it (see AdapterReadRules.IsPointName). A point read from the draft's own
-// adapter is checked against that adapter's own whole-name pattern instead (see namedReadingMatcher).
-const externalPointPattern = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
-
-/** The provider's own point name and an optional unit, with the registered readings offered as suggestions only. */
-function PointFields({
-  name,
-  unit,
-  suggestions,
-  onName,
-  onUnit,
-}: {
-  name: string;
-  unit: string;
-  suggestions: readonly SourceOption[];
-  onName: (name: string) => void;
-  onUnit: (unit: string) => void;
-}) {
-  return (
-    <>
-      <TextField
-        label={t('flow.pointName')}
-        helper={t('flow.pointNameHelp')}
-        list="flow-point-suggestions"
-        value={name}
-        maxLength={32}
-        onChange={(event) => onName(event.target.value.trim())}
-      />
-      <datalist id="flow-point-suggestions">
-        {suggestions.map((option) => (
-          <option key={option.quantity} value={option.quantity} />
-        ))}
-      </datalist>
-      <TextField
-        label={t('flow.dailyUnit')}
-        helper={t('flow.pointUnitHelp')}
-        value={unit}
-        maxLength={32}
-        onChange={(event) => onUnit(event.target.value)}
-      />
-    </>
-  );
-}
-
-/** A controller setpoint, typed directly: there is no catalogue to pick from, so the module author names the data
- * group, an optional ordinal distinguishing repeated groups, the element within it, and the unit it is stored in. */
-function SetpointFields({
-  group,
-  ordinal,
-  elementId,
-  unit,
-  onGroup,
-  onOrdinal,
-  onElement,
-  onUnit,
-}: {
-  group: string;
-  ordinal: string;
-  elementId: string;
-  unit: string;
-  onGroup: (group: string) => void;
-  onOrdinal: (ordinal: string) => void;
-  onElement: (elementId: string) => void;
-  onUnit: (unit: string) => void;
-}) {
-  return (
-    <>
-      <TextField
-        label={t('flow.setpointGroup')}
-        helper={t('flow.setpointGroupHelp')}
-        value={group}
-        maxLength={64}
-        onChange={(event) => onGroup(event.target.value.trim())}
-      />
-      <NumberField
-        label={t('flow.setpointOrdinal')}
-        optional
-        helper={t('flow.setpointOrdinalHelp')}
-        min={0}
-        step={1}
-        value={ordinal}
-        onChange={(event) => onOrdinal(event.target.value)}
-      />
-      <TextField
-        label={t('flow.setpointElement')}
-        helper={t('flow.setpointElementHelp')}
-        value={elementId}
-        maxLength={64}
-        onChange={(event) => onElement(event.target.value.trim())}
-      />
-      <TextField
-        label={t('flow.dailyUnit')}
-        helper={t('flow.setpointUnitHelp')}
-        value={unit}
-        maxLength={64}
-        onChange={(event) => onUnit(event.target.value)}
-      />
-    </>
-  );
-}
-const defaultWindowMinutes = 60;
 
 // The server explains why it refused a save (an unknown name in an expression, say); show that, not a generic line.
 const detailOf = (error: unknown) =>
@@ -210,9 +92,12 @@ export function AuthoringFlow({
   const [hints, setHints] = useState<GuidedSourceHintRequest[]>([]);
   const [rules, setRules] = useState<RulesModel>(emptyRules);
   const [draft, setDraft] = useState<GuidedModuleDraftResponse | null>(null);
+  const [codeDraft, setCodeDraft] = useState<GuidedModuleDraftResponse | null>(null);
   // The draft as last loaded or saved; null until a draft exists on the server.
   const [saved, setSaved] = useState<AuthoringContent | null>(null);
   const [selected, setSelected] = useState<AuthoringSection>('inputs');
+  // The step chosen in the Flow tab, by its kind and its place in its list, so it stays chosen while it is renamed.
+  const [flowStep, setFlowStep] = useState<{ kind: FlowNodeKind; index: number } | null>(null);
   const [justSaved, setJustSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -293,12 +178,18 @@ export function AuthoringFlow({
   useEffect(() => {
     if (!draftId) return;
     setApproved(false);
+    setCodeDraft(null);
     const controller = new AbortController();
     void getGuidedModuleDraft({ path: { id: draftId }, signal: controller.signal })
       .then(({ data }) => {
         if (controller.signal.aborted) return;
         if (!data?.manifestJson) {
           setFailed(t('flow.cannotOpen'));
+          return;
+        }
+        // Code written offline has no rules to edit; it opens on its own page.
+        if (data.codeRuntime) {
+          setCodeDraft(data);
           return;
         }
         const loaded = parseManifest(data.manifestJson) ?? {};
@@ -405,9 +296,43 @@ export function AuthoringFlow({
     rules: rules.rules.length,
     state: (rules.state?.length ?? 0) + (rules.clearAlarms?.length ?? 0),
   };
+  const graph = useMemo(() => flowGraph(rules, inputNames), [rules, inputNames]);
+  const decisionTitles = useMemo(
+    () => new Map((rules.decisions ?? []).flatMap((item) => (item.title ? [[item.id, item.title] as const] : []))),
+    [rules.decisions],
+  );
+  // A step added from the Flow tab is chosen once the chart has drawn it, so its editor opens straight away.
+  const [justAdded, setJustAdded] = useState<string | null>(null);
+  const addedNode = justAdded ? graph.nodes.find((node) => node.key === justAdded) : undefined;
+  if (addedNode) {
+    setJustAdded(null);
+    setFlowStep({ kind: addedNode.kind, index: addedNode.index });
+  }
+  const flowNode = flowStep
+    ? (graph.nodes.find((node) => node.kind === flowStep.kind && node.index === flowStep.index) ?? null)
+    : null;
+  // A step chosen with a tap or just added is brought into view, since on a narrow screen its editor opens below the
+  // chart. Arrow keys leave the page where it is, so the chart they move through stays in sight.
+  const chosenStep = useRef<HTMLElement>(null);
+  const revealChosen = useRef(false);
+  const flowKey = flowNode?.key ?? null;
+  useEffect(() => {
+    if (!revealChosen.current || flowKey === null) return;
+    revealChosen.current = false;
+    chosenStep.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [flowKey]);
+  // From sidePanelEm the Flow tab's chosen step and the tests share a panel on the right, as two tabs.
+  const [body, setBody] = useState<HTMLElement | null>(null);
+  const [side, setSide] = useState<HTMLElement | null>(null);
+  const bodyEm = useWidthInEm(body);
+  const flowBeside = mode === 'flow' && bodyEm !== null && bodyEm >= sidePanelEm;
+  useStickyPanelTop(side);
+  const sideId = useId();
+  const flowEmpty = flowIsEmpty(graph, rules);
   const logicIssues = logicProblems(rules, inputNames);
   const inReview = submitted !== null;
   const locked = approved || inReview;
+  const flowPanel = useFlowPanel({ empty: flowEmpty, hasRules: rules.rules.length > 0, locked });
   // A returned or withdrawn review closes the revision it was for; submitting again always takes a newer revision.
   const closedReview =
     draft?.latestReview && (draft.revision ?? 0) <= (draft.latestReview.revision ?? 0) ? draft.latestReview : null;
@@ -554,21 +479,41 @@ export function AuthoringFlow({
   function modeTabs(): { id: AuthoringMode; label: string }[] {
     return [
       { id: 'workflow', label: t('flow.modeWorkflow') },
+      { id: 'flow', label: t('flow.modeFlow') },
       { id: 'editor', label: t('flow.modeEditor') },
     ];
   }
 
   // Text the rules model cannot hold stays in the editor, so leaving would lose it; say why instead.
   function switchMode(next: AuthoringMode) {
-    setLeaveRefused(next === 'workflow' && editorProblem !== null);
-    if (next === 'workflow' && editorProblem !== null) return;
+    setLeaveRefused(next !== 'editor' && editorProblem !== null);
+    if (next !== 'editor' && editorProblem !== null) return;
     setMode(next);
+  }
+
+  // The step editor for a chart node. An input is named by its id, which it keeps while the list around it changes; the
+  // one decision of a module that makes one is not a step of its own, so it has no editor.
+  function stepOf(node: FlowNode): AuthoringStep | null {
+    switch (node.kind) {
+      case 'input':
+        return inputs[node.index] ? { kind: 'input', id: text(inputs[node.index].id) } : null;
+      case 'setting':
+        return { kind: 'parameter', index: node.index };
+      case 'check':
+        return { kind: 'audit', index: node.index };
+      case 'decision':
+        return node.name === '' ? null : { kind: 'decision', index: node.index };
+      default:
+        return { kind: node.kind, index: node.index };
+    }
   }
 
   function changeHint(inputId: string, next: GuidedSourceHintRequest | null) {
     setHints((previous) => [...previous.filter((item) => item.inputId !== inputId), ...(next ? [next] : [])]);
     setJustSaved(false);
   }
+
+  if (codeDraft) return <AuthoringCodeDraft key={codeDraft.id} draft={codeDraft} canReview={canReview} />;
 
   if (!draft && draftId) {
     return (
@@ -634,6 +579,64 @@ export function AuthoringFlow({
     );
   }
 
+  const flowEditing = flowNode ? stepOf(flowNode) : null;
+  const flowStepArea = (
+    <AuthoringFlowStep
+      graph={graph}
+      titles={decisionTitles}
+      chosen={flowNode}
+      editing={flowEditing}
+      chosenRef={(element) => {
+        chosenStep.current = element;
+      }}
+      empty={flowEmpty}
+      beside={flowBeside}
+      rules={rules}
+      inputNames={inputNames}
+      commands={commands}
+      names={names}
+      locked={locked}
+      stepInputs={{
+        manifest,
+        externalSources: provider?.externalSources ?? [],
+        hints,
+        onEdit: edit,
+        onHint: changeHint,
+      }}
+      addInputs={{
+        providerKey,
+        externalSources: provider?.externalSources ?? [],
+        manifest,
+        onEdit: edit,
+        onHint: changeHint,
+      }}
+      panel={flowPanel}
+      onChangeRules={editRules}
+      onAdded={(key) => {
+        revealChosen.current = true;
+        setJustAdded(key);
+      }}
+    />
+  );
+  const testPanel = (
+    <AuthoringTestPanel
+      draft={draft ? { id: draft.id ?? '', revision: draft.revision ?? 0 } : null}
+      saved={!dirty}
+      scenariosSaved={!scenariosChanged}
+      unsaved={dirty ? definition : null}
+      blocked={testBlocker}
+      locked={locked}
+      inputs={inputs.map(rulesInputOf)}
+      liveInputs={inputs.map((input) => ({
+        id: text(input.id),
+        quantity: text(input.quantity),
+        name: inputName(input),
+      }))}
+      rules={rules}
+      scenarios={scenarios}
+      onChangeScenarios={editScenarios}
+    />
+  );
   return (
     <div className="authoring-workbench">
       <header className="authoring-workbench-header">
@@ -794,12 +797,29 @@ export function AuthoringFlow({
         <Notice tone="error">{t('flow.editorStay', { problem: editorProblem })}</Notice>
       )}
       <div
-        className="authoring-workbench-body"
+        ref={setBody}
+        className={'authoring-workbench-body authoring-workbench-body-' + mode}
         role="tabpanel"
         id="authoring-mode-panel"
         aria-labelledby={'authoring-mode-tab-' + mode}
       >
-        {mode === 'editor' ? (
+        {mode === 'flow' ? (
+          <div className="authoring-flow-pane">
+            <AuthoringFlowChartArea
+              graph={graph}
+              titles={decisionTitles}
+              chosen={flowNode}
+              empty={flowEmpty}
+              locked={locked}
+              panel={flowPanel}
+              onChoose={(node, how) => {
+                revealChosen.current = how === 'pointer' && node.key !== flowKey;
+                setFlowStep({ kind: node.kind, index: node.index });
+              }}
+            />
+            {!flowBeside && flowStepArea}
+          </div>
+        ) : mode === 'editor' ? (
           <div className="authoring-code-pane">
             <Suspense fallback={<PanelLoading label={t('flow.editorLoading')} />}>
               <RulesCodeEditor
@@ -849,535 +869,53 @@ export function AuthoringFlow({
             </div>
           </>
         )}
-        <AuthoringTestPanel
-          draft={draft ? { id: draft.id ?? '', revision: draft.revision ?? 0 } : null}
-          saved={!dirty}
-          scenariosSaved={!scenariosChanged}
-          unsaved={dirty ? definition : null}
-          blocked={testBlocker}
-          locked={locked}
-          inputs={inputs.map(rulesInputOf)}
-          liveInputs={inputs.map((input) => ({
-            id: text(input.id),
-            quantity: text(input.quantity),
-            name: inputName(input),
-          }))}
-          rules={rules}
-          scenarios={scenarios}
-          onChangeScenarios={editScenarios}
-        />
+        <div
+          ref={setSide}
+          className="authoring-workbench-side"
+          role={flowBeside ? 'region' : undefined}
+          aria-label={flowBeside ? t('flow.flowSidePanel') : undefined}
+        >
+          {flowBeside && (
+            <SectionTabs
+              prefix={sideId}
+              label={t('flow.flowSidePanel')}
+              selected={flowPanel.tab}
+              tabs={[
+                { id: 'step', label: t('flow.flowTabStep') },
+                {
+                  id: 'tests',
+                  label:
+                    scenarios.length > 0
+                      ? t('flow.flowTabTestsCount', { count: scenarios.length })
+                      : t('flow.flowTabTests'),
+                },
+              ]}
+              onSelect={flowPanel.setTab}
+            />
+          )}
+          {flowBeside && (
+            <div
+              role="tabpanel"
+              className="authoring-side-step"
+              id={sideId + '-step'}
+              aria-labelledby={sideId + '-tab-step'}
+              hidden={flowPanel.tab !== 'step'}
+            >
+              {flowStepArea}
+            </div>
+          )}
+          {/* The tests stay in one place in the page whatever the tab or layout, so a run's results and the well chosen
+              for a live try are kept while the author moves between tabs and steps. */}
+          <div
+            role={flowBeside ? 'tabpanel' : undefined}
+            id={sideId + '-tests'}
+            aria-labelledby={flowBeside ? sideId + '-tab-tests' : undefined}
+            hidden={flowBeside && flowPanel.tab !== 'tests'}
+          >
+            {testPanel}
+          </div>
+        </div>
       </div>
     </div>
-  );
-}
-
-export function InputsEditor({
-  providerKey,
-  externalSources,
-  manifest,
-  hints,
-  onEdit,
-  onHint,
-  notes,
-  onNote,
-}: {
-  providerKey: string;
-  externalSources: NonNullable<GuidedProviderResponse['externalSources']>;
-  manifest: string;
-  hints: GuidedSourceHintRequest[];
-  onEdit: (next: string) => void;
-  onHint: (inputId: string, next: GuidedSourceHintRequest | null) => void;
-  /** The inputs' notes by name, kept with the logic; without `onNote` the cards show none. */
-  notes?: Record<string, string>;
-  onNote?: (name: string, note: string | undefined) => void;
-}) {
-  const [options, setOptions] = useState<SourceOption[] | null>(null);
-  const [namedPoints, setNamedPoints] = useState(false);
-  const [classGuidance, setClassGuidance] = useState<AssetClassGuidance[]>([]);
-  // The class the author expects, per classified asset type of the draft's adapter (resource kind to class key).
-  const [expectedClass, setExpectedClass] = useState<Record<string, string>>({});
-  const [isNamedReading, setIsNamedReading] = useState<(name: string) => boolean>(() => () => false);
-  const [setpoints, setSetpoints] = useState(false);
-  const [alarmCounts, setAlarmCounts] = useState(false);
-  const [externalSourceKey, setExternalSourceKey] = useState('');
-  const [pointName, setPointName] = useState('');
-  const [pointUnit, setPointUnit] = useState('');
-  const [sourceKind, setSourceKind] = useState('');
-  const [dailyField, setDailyField] = useState('');
-  const [dailyUnit, setDailyUnit] = useState('');
-  const [dailyChoice, setDailyChoice] = useState('');
-  const [reportedQuantity, setReportedQuantity] = useState('');
-  const [setpointGroup, setSetpointGroup] = useState('');
-  const [setpointOrdinal, setSetpointOrdinal] = useState('');
-  const [setpointElement, setSetpointElement] = useState('');
-  const [setpointUnit, setSetpointUnit] = useState('');
-  const [alarmTypeId, setAlarmTypeId] = useState('');
-  const [historyQuantity, setHistoryQuantity] = useState('');
-  const [historyWindow, setHistoryWindow] = useState(String(defaultWindowMinutes));
-  const [historyAggregation, setHistoryAggregation] = useState<HistoryAggregation>('average');
-  const inputs = useMemo(() => inputsOf(manifest), [manifest]);
-  // "External source" and "Active alarms" are only meaningful choices when the provider actually offers them
-  // (see GuidedProviderCatalogue and AdapterReadRules.ServesAlarmCounts).
-  const availableSources = useMemo(() => {
-    const kinds: (typeof inputSources)[number][] = [...inputSources];
-    const withAlarm = alarmCounts ? [...kinds, 'alarm' as const] : kinds;
-    return externalSources.length > 0 ? [...withAlarm, 'external' as const] : withAlarm;
-  }, [externalSources, alarmCounts]);
-  // Advisory only (P222/P226): no asset exists yet, so this is what the draft's adapter publishes, never a live check.
-  const chosenClasses = classGuidance.flatMap((type) => {
-    const key = expectedClass[type.resourceKind];
-    const chosen = key ? type.classes.find((item) => item.key === key) : undefined;
-    return chosen ? [{ type, chosen }] : [];
-  });
-  const implausibleFor = (option: SourceOption) =>
-    chosenClasses.find(({ type, chosen }) =>
-      implausibleForClass(type, chosen.key, option.capabilityId, option.quantity),
-    )?.chosen;
-  // A window can be read from any reading the provider serves as a current value, so no list of its own is kept.
-  const offeredHistory = (options ?? []).filter((option) => option.capabilityId === 'engineering.current');
-  const offeredFor = (capabilityId: string) =>
-    (options ?? []).filter(
-      (option) =>
-        option.capabilityId === capabilityId &&
-        !inputs.some(
-          (input) =>
-            input.quantity === option.quantity &&
-            (input.requiredCapability === dailyCapability) === (capabilityId === dailyCapability),
-        ),
-    );
-  const offered = offeredFor('engineering.current');
-  // A suggestion fills its unit; typing past it drops that filled unit again, while a unit the author typed stays.
-  const changePointName = (name: string) => {
-    const known = offeredHistory.find((item) => item.quantity === name);
-    const previous = offeredHistory.find((item) => item.quantity === pointName);
-    if (known) setPointUnit(known.unit ?? '');
-    else if (previous && pointUnit === (previous.unit ?? '')) setPointUnit('');
-    setPointName(name);
-  };
-  const offeredDaily = offeredFor(dailyCapability);
-  // Setpoints have no catalogue to offer or check against pre-authoring: the author names the group, ordinal and
-  // element directly (see SetpointQuantity), and whether that group/element exists on a real controller is found
-  // only at configuration time, once a real asset's data groups are read.
-  const reportedCapability = sourceKind === 'wellTestValid' ? wellTestValidCapability : wellTestCapability;
-  const offeredReported = (options ?? []).filter(
-    (option) =>
-      option.capabilityId === reportedCapability &&
-      !inputs.some((input) => input.quantity === option.quantity && input.requiredCapability === reportedCapability),
-  );
-  const enteredSetpointQuantity = setpointQuantity(setpointGroup, setpointOrdinal, setpointElement);
-  const enteredAlarmQuantity = alarmQuantity(alarmTypeId.trim());
-  const optionLabel = (option: SourceOption) => {
-    const implausible = implausibleFor(option);
-    return (
-      (option.unit ? option.quantity + ' (' + option.unit + ')' : option.quantity) +
-      (implausible ? ' ' + t('flow.readingClassImplausibleShort', { className: implausible.displayName }) : '')
-    );
-  };
-
-  useEffect(() => {
-    const controller = new AbortController();
-    void loadAdapterOperations(controller.signal)
-      .then((adapters) => {
-        if (controller.signal.aborted) return;
-        const own = adapters.filter((adapter) => adapter.adapterKey?.toLowerCase() === providerKey.toLowerCase());
-        setNamedPoints(own.some((adapter) => adapter.servesNamedPoints));
-        setSetpoints(own.some((adapter) => adapter.servesSetpoints));
-        setAlarmCounts(own.some((adapter) => adapter.servesAlarmCounts));
-        setOptions(sourceOptionsFrom(own));
-        setClassGuidance(classGuidanceFrom(own));
-        const matcher = namedReadingMatcher(own, 'engineering.current');
-        setIsNamedReading(() => matcher ?? (() => false));
-      })
-      .catch(() => {
-        if (controller.signal.aborted) return;
-        setOptions([]);
-        setClassGuidance([]);
-      });
-    return () => controller.abort();
-  }, [providerKey]);
-
-  return (
-    <Section title={t('flow.inputsTitle')}>
-      {inputs.length === 0 && (
-        <Notice tone="info" announce={false}>
-          {t('flow.inputsGuide')}
-        </Notice>
-      )}
-      {inputs.length > 0 && (
-        <ul className="authoring-flow-inputs">
-          {inputs.map((input) => {
-            const id = text(input.id);
-            return (
-              <li key={id} className="authoring-flow-input">
-                <InputCard
-                  input={input}
-                  manifest={manifest}
-                  externalSources={externalSources}
-                  hints={hints}
-                  onEdit={onEdit}
-                  onHint={onHint}
-                  note={notes?.[inputName(input)]}
-                  onNote={onNote && ((note) => onNote(inputName(input), note))}
-                />
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {options !== null && options.length === 0 && !namedPoints && !setpoints && !alarmCounts ? (
-        <Notice tone="info" announce={false}>
-          {t('flow.noInputsOffered')}
-        </Notice>
-      ) : (
-        <div className="authoring-add">
-          <SelectField
-            label={t('flow.inputSource')}
-            value={sourceKind}
-            disabled={options === null}
-            onChange={(event) => {
-              setSourceKind(event.target.value);
-              setPointName('');
-              setPointUnit('');
-              setSetpointGroup('');
-              setSetpointOrdinal('');
-              setSetpointElement('');
-              setSetpointUnit('');
-              setAlarmTypeId('');
-              setExternalSourceKey('');
-            }}
-          >
-            <option value="">{t('flow.chooseSource')}</option>
-            {availableSources.map((kind) => (
-              <option key={kind} value={kind}>
-                {t(sourceLabels[kind])}
-              </option>
-            ))}
-          </SelectField>
-          {(sourceKind === 'current' || sourceKind === 'daily' || sourceKind === 'history') &&
-            classGuidance.map((type) => (
-              <SelectField
-                key={type.resourceKind}
-                label={type.label}
-                optional
-                helper={t('flow.expectedClassHelp')}
-                value={expectedClass[type.resourceKind] ?? ''}
-                onChange={(event) => setExpectedClass({ ...expectedClass, [type.resourceKind]: event.target.value })}
-              >
-                <option value="">{t('flow.anyClass')}</option>
-                {type.classes.map((item) => (
-                  <option key={item.key} value={item.key}>
-                    {item.displayName}
-                  </option>
-                ))}
-              </SelectField>
-            ))}
-          {sourceKind === 'current' && namedPoints && (
-            <form
-              className="authoring-flow-search authoring-flow-point"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (!isNamedReading(pointName)) return;
-                onEdit(
-                  addCurrentInput(manifest, {
-                    quantity: pointName,
-                    capabilityId: 'engineering.current',
-                    unit: pointUnit.trim() || null,
-                    adapters: [],
-                  }),
-                );
-                setPointName('');
-                setPointUnit('');
-                setSourceKind('');
-              }}
-            >
-              <PointFields
-                name={pointName}
-                unit={pointUnit}
-                suggestions={offeredHistory}
-                onName={changePointName}
-                onUnit={setPointUnit}
-              />
-              <ActionButton type="submit" label={t('flow.add')} disabled={!isNamedReading(pointName)} />
-            </form>
-          )}
-          {sourceKind === 'current' && !namedPoints && (
-            <SelectField
-              label={t('flow.addInput')}
-              helper={t('flow.addInputHelp')}
-              value=""
-              disabled={offered.length === 0}
-              onChange={(event) => {
-                const option = offered.find((item) => item.quantity === event.target.value);
-                if (option) {
-                  onEdit(addCurrentInput(manifest, option));
-                  setSourceKind('');
-                }
-              }}
-            >
-              <option value="">{t('flow.chooseInput')}</option>
-              {offered.map((option) => (
-                <option key={option.quantity} value={option.quantity}>
-                  {optionLabel(option)}
-                </option>
-              ))}
-            </SelectField>
-          )}
-          {sourceKind === 'daily' && (
-            <SelectField
-              label={t('flow.addDailyInput')}
-              value={dailyChoice}
-              onChange={(event) => {
-                const choice = event.target.value;
-                const option = offeredDaily.find((item) => item.quantity === choice);
-                if (option) {
-                  onEdit(addDailyInput(manifest, option.quantity, option.unit));
-                  setDailyChoice('');
-                  setSourceKind('');
-                } else setDailyChoice(choice);
-              }}
-            >
-              <option value="">{t('flow.chooseInput')}</option>
-              {offeredDaily.map((option) => (
-                <option key={option.quantity} value={option.quantity}>
-                  {optionLabel(option)}
-                </option>
-              ))}
-              <option value={otherField}>{t('flow.otherField')}</option>
-            </SelectField>
-          )}
-          {(sourceKind === 'wellTest' || sourceKind === 'wellTestValid') && (
-            <form
-              className="authoring-flow-reported"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (!reportedQuantity) return;
-                // No unit is pinned here: the connection's provider is trusted to report well test values in the
-                // expected unit system, so no unit check runs at execution. See contractManifest.ts addReportedInput.
-                onEdit(addReportedInput(manifest, reportedCapability, reportedQuantity, null));
-                setReportedQuantity('');
-                setSourceKind('');
-              }}
-            >
-              <SelectField
-                label={t(sourceKind === 'wellTestValid' ? 'flow.wellTestValidReading' : 'flow.wellTestReading')}
-                value={reportedQuantity}
-                onChange={(event) => setReportedQuantity(event.target.value)}
-              >
-                <option value="">{t('flow.chooseInput')}</option>
-                {offeredReported.map((option) => (
-                  <option key={option.quantity} value={option.quantity}>
-                    {option.quantity}
-                  </option>
-                ))}
-              </SelectField>
-              <ActionButton type="submit" label={t('flow.add')} disabled={!reportedQuantity} />
-            </form>
-          )}
-          {sourceKind === 'setpoint' && (
-            <form
-              className="authoring-flow-setpoint"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (!enteredSetpointQuantity || !setpointUnit.trim()) return;
-                onEdit(addReportedInput(manifest, setpointCapability, enteredSetpointQuantity, setpointUnit));
-                setSetpointGroup('');
-                setSetpointOrdinal('');
-                setSetpointElement('');
-                setSetpointUnit('');
-                setSourceKind('');
-              }}
-            >
-              <SetpointFields
-                group={setpointGroup}
-                ordinal={setpointOrdinal}
-                elementId={setpointElement}
-                unit={setpointUnit}
-                onGroup={setSetpointGroup}
-                onOrdinal={setSetpointOrdinal}
-                onElement={setSetpointElement}
-                onUnit={setSetpointUnit}
-              />
-              <ActionButton
-                type="submit"
-                label={t('flow.add')}
-                disabled={!enteredSetpointQuantity || !setpointUnit.trim()}
-              />
-            </form>
-          )}
-          {sourceKind === 'alarm' && (
-            <form
-              className="authoring-flow-reported"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (!enteredAlarmQuantity) return;
-                onEdit(addReportedInput(manifest, alarmCapability, enteredAlarmQuantity, alarmCountUnit));
-                setAlarmTypeId('');
-                setSourceKind('');
-              }}
-            >
-              <NumberField
-                label={t('flow.alarmTypeId')}
-                optional
-                helper={t('flow.alarmTypeIdHelp')}
-                min={1}
-                step={1}
-                value={alarmTypeId}
-                onChange={(event) => setAlarmTypeId(event.target.value)}
-              />
-              <ActionButton type="submit" label={t('flow.add')} disabled={!enteredAlarmQuantity} />
-            </form>
-          )}
-          {sourceKind === 'history' && (
-            <form
-              className="authoring-flow-search authoring-flow-point"
-              onSubmit={(event) => {
-                event.preventDefault();
-                const option = namedPoints
-                  ? isNamedReading(pointName)
-                    ? {
-                        quantity: pointName,
-                        capabilityId: 'engineering.current',
-                        unit: pointUnit.trim() || null,
-                        adapters: [],
-                      }
-                    : undefined
-                  : offeredHistory.find((item) => item.quantity === historyQuantity);
-                const minutes = Number(historyWindow);
-                if (!option || !Number.isInteger(minutes) || minutes < 1) return;
-                onEdit(addHistoryInput(manifest, option, minutes, historyAggregation));
-                setHistoryQuantity('');
-                setPointName('');
-                setPointUnit('');
-                setSourceKind('');
-              }}
-            >
-              {namedPoints ? (
-                <PointFields
-                  name={pointName}
-                  unit={pointUnit}
-                  suggestions={offeredHistory}
-                  onName={changePointName}
-                  onUnit={setPointUnit}
-                />
-              ) : (
-                <SelectField
-                  label={t('flow.historyReading')}
-                  value={historyQuantity}
-                  onChange={(event) => setHistoryQuantity(event.target.value)}
-                >
-                  <option value="">{t('flow.chooseInput')}</option>
-                  {offeredHistory.map((option) => (
-                    <option key={option.quantity} value={option.quantity}>
-                      {optionLabel(option)}
-                    </option>
-                  ))}
-                </SelectField>
-              )}
-              <NumberField
-                label={t('flow.historyWindow')}
-                min={5}
-                max={10080}
-                step={1}
-                value={historyWindow}
-                onChange={(event) => setHistoryWindow(event.target.value)}
-              />
-              <SelectField
-                label={t('flow.historyAggregation')}
-                value={historyAggregation}
-                onChange={(event) => setHistoryAggregation(event.target.value as HistoryAggregation)}
-              >
-                {historyAggregations.map((kind) => (
-                  <option key={kind} value={kind}>
-                    {t(aggregationLabels[kind])}
-                  </option>
-                ))}
-              </SelectField>
-              <ActionButton
-                type="submit"
-                label={t('flow.add')}
-                disabled={namedPoints ? !isNamedReading(pointName) : !historyQuantity}
-              />
-            </form>
-          )}
-          {sourceKind === 'daily' && dailyChoice === otherField && (
-            <form
-              className="authoring-flow-search"
-              onSubmit={(event) => {
-                event.preventDefault();
-                const field = dailyField.trim();
-                if (!field) return;
-                onEdit(addDailyInput(manifest, field, dailyUnit.trim() || null));
-                setDailyField('');
-                setDailyUnit('');
-                setDailyChoice('');
-                setSourceKind('');
-              }}
-            >
-              <TextField
-                label={t('flow.dailyField')}
-                value={dailyField}
-                maxLength={128}
-                onChange={(event) => setDailyField(event.target.value)}
-              />
-              <TextField
-                label={t('flow.dailyUnit')}
-                value={dailyUnit}
-                maxLength={64}
-                onChange={(event) => setDailyUnit(event.target.value)}
-              />
-              <ActionButton type="submit" label={t('flow.add')} disabled={!dailyField.trim()} />
-            </form>
-          )}
-          {sourceKind === 'external' && (
-            <form
-              className="authoring-flow-search authoring-flow-point"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (!externalPointPattern.test(pointName) || !externalSourceKey) return;
-                const id = peekNextInputId(manifest);
-                onEdit(
-                  addCurrentInput(manifest, {
-                    quantity: pointName,
-                    capabilityId: 'engineering.current',
-                    unit: pointUnit.trim() || null,
-                    adapters: [],
-                  }),
-                );
-                onHint(id, { inputId: id, externalSource: externalSourceKey });
-                setPointName('');
-                setPointUnit('');
-                setExternalSourceKey('');
-                setSourceKind('');
-              }}
-            >
-              <SelectField
-                label={t('guided.externalSource')}
-                value={externalSourceKey}
-                onChange={(event) => setExternalSourceKey(event.target.value)}
-              >
-                <option value="">{t('flow.chooseInput')}</option>
-                {externalSources.map((source) => (
-                  <option key={source.key} value={source.key ?? ''}>
-                    {source.displayName ?? source.key}
-                  </option>
-                ))}
-              </SelectField>
-              <PointFields
-                name={pointName}
-                unit={pointUnit}
-                suggestions={[]}
-                onName={setPointName}
-                onUnit={setPointUnit}
-              />
-              <ActionButton
-                type="submit"
-                label={t('flow.add')}
-                disabled={!externalPointPattern.test(pointName) || !externalSourceKey}
-              />
-            </form>
-          )}
-        </div>
-      )}
-    </Section>
   );
 }

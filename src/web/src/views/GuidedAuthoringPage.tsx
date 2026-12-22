@@ -13,6 +13,7 @@ import { AuthoringFlow } from './AuthoringFlow';
 import { AuthoringModules } from './AuthoringModules';
 import { AuthoringStarterKits } from './AuthoringSamples';
 import { RulesReview } from './AuthoringReview';
+import { AuthoringCodeFiles } from './AuthoringCodeFiles';
 import { TextAreaField, TextField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
 import { PanelHeader } from '../components/common';
@@ -220,6 +221,8 @@ export function ModuleReview({
                 evidenceJson={review.rulesEvidenceJson}
                 manifestJson={review.reviewedManifestJson}
               />
+            ) : review.codeFiles?.length ? (
+              <AuthoringCodeFiles files={review.codeFiles} />
             ) : (
               <p>{t('guided.unavailable')}</p>
             )}

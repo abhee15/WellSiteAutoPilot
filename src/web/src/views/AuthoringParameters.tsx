@@ -1,6 +1,6 @@
 import { Trash2 } from 'lucide-react';
 import { ActionButton } from '../components/ActionButton';
-import { AddByName, nameProblemCopy } from './AuthoringLogic';
+import { AddNamedStep, nameProblemCopy } from './AuthoringLogic';
 import { NameField, useAuthoringNames, useGuardedRemove } from './AuthoringNames';
 import { CardHead, NoteField } from './AuthoringCard';
 import { CheckboxField, NumberField, SelectField, TextField } from '../components/FormFields';
@@ -8,8 +8,6 @@ import { Section } from '../components/Section';
 import { t } from '../localization';
 import type { MessageKey } from '../localization';
 import {
-  addParameter,
-  newNameProblem,
   renameProblem,
   parameterKinds,
   parameterProblems,
@@ -72,12 +70,7 @@ export function ParametersEditor({
           ))}
         </ul>
       )}
-      <AddByName
-        label={t('flow.parameterName')}
-        action={t('flow.addParameter')}
-        problem={(name) => newNameProblem(rules, 'setting', takenNames, name)}
-        onAdd={(name) => onChange(addParameter(rules, name))}
-      />
+      <AddNamedStep kind="setting" rules={rules} inputNames={takenNames} onChange={onChange} />
     </Section>
   );
 }

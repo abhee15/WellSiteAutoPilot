@@ -25,6 +25,14 @@ Each input includes requirementId, assetId, quantity, value, unit,
 timestampUtc, quality and source. No provider object or HTTP client crosses
 this boundary. The host resolves selected inputs before invoking code.
 
+A .NET module whose manifest needs SDK 1.4.0 or later receives its inputs as its
+manifest declares them: an optional input (`required: false`) the provider has
+no value for is left out, a required history input whose window held no samples
+is left out, and an enum input (`values`) arrives with its `text` and a value of
+0. A module built for an older SDK gets every declared input or the run fails.
+`WellSiteAutoPilot.ModuleSdk.Rules.RulesModuleHost` reads a run on that contract
+for a module written from rules.
+
 ## Starter validation and numeric profile
 
 The calculation requires `PumpFillage`, `%` and a finite value between 0 and 100.
@@ -33,8 +41,9 @@ manifests require Good quality and maximumAgeSeconds 60; a revised reviewed
 manifest can change maximum age or permit Uncertain without another hidden
 60-second/Good-only rule in the algorithm. Unknown and Bad remain rejected.
 The production .NET worker and trusted offline .NET runner share one validator.
-The Python offline host implements the same policy and cross-runtime tests cover
-changed age/quality requirements. Python production hosting remains unavailable.
+The Python offline host implements the same policy (the same codes in the same
+order, history inputs included) and cross-runtime tests cover changed age/quality
+requirements. Python production hosting remains unavailable.
 
 The host allows up to 30 seconds future skew. Equality at either time boundary
 is allowed. Missing source/time/quality is rejected; never substitute request time
@@ -90,7 +99,8 @@ that ignores the new property. This does not implement Python production hosting
 ## Host limits and trust
 
 Offline fixtures are bounded to 256 KiB. These hosts execute the supplied trusted
-example only; they are not sandboxed code runners. Arbitrary import must not
+example, or with `--project` the author's own project on the author's own machine;
+they are not sandboxed code runners. Arbitrary import must not
 execute code. The production .NET package path enforces reviewed identity/hash/runtime,
 authorized source routing, bounded inputs/outputs and cooperative cancellation.
 It uses a collectible managed context, not an OS security sandbox. Hard resource
@@ -108,7 +118,12 @@ Both runners accept an optional second argument, a reviewed manifest path. Witho
 it they use their shipped manifest (copied alongside the built .NET runner).
 Use this to exercise changed policy; a changed deployment still needs a new
 immutable package version and approval. These trusted offline runners invoke
-only the shipped calculation and admit its outputs after policy validation.
+the shipped calculation, or with `--project <folder>` the module of a project
+folder (such as one downloaded from Authoring, whose own `module.manifest.json` is
+then the reviewed manifest), and admit its outputs after policy validation. The
+.NET runner loads the project's last build with its own copy of the module SDK;
+the Python runner imports the manifest's `module:function` from `code/`, and reads
+numbers as exact decimals when the module runs on the kit's rules runtime.
 Production validates acquired inputs before invoking package code.
 
 The 1.0.2 starters remove duplicate age/quality policy from the calculation.

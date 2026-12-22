@@ -16,6 +16,7 @@ await GuidedModuleSampleChecks.RunAsync();
 await GuidedRulesPreviewStateChecks.RunAsync();
 await GuidedRulesUnsavedPreviewChecks.RunAsync();
 await ModuleProjectTransferChecks.RunAsync();
+await CodeDraftChecks.RunAsync();
 SourceChangeChecks.Verify();
 ConnectionMonitorChecks.Verify();
 ConnectionCommandCatalogServiceChecks.Verify();
