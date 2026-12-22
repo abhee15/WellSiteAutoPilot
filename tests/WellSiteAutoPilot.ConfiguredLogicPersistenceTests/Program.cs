@@ -23,6 +23,8 @@ var options = new DbContextOptionsBuilder<WellSiteAutoPilotDbContext>()
     .UseNpgsql(connectionString)
     .Options;
 
+await SerializableWriteChecks.RunAsync(options, connectionString);
+
 await using var dbContext = new WellSiteAutoPilotDbContext(options);
 var assetRepository = new AssetRepository(dbContext);
 var configuredLogicRepository = new ConfiguredLogicRepository(dbContext, readRules: FixedReadRuleSource.Shipped);
