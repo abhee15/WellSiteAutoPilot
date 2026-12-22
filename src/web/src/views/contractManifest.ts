@@ -13,12 +13,31 @@ const identifier = /^[A-Za-z0-9][A-Za-z0-9._#-]{0,127}(:[A-Za-z0-9][A-Za-z0-9._-
 // A controller setpoint's group and element names: a letter then letters, digits or underscores (see SetpointQuantity.IsIdentifier).
 export const setpointNamePattern = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 
-/** Assembles a setpoint's wire-form quantity ("Group:Element" or "Group#Ordinal:Element"); see SetpointQuantity. */
+// An ordinal is a whole number of 0 or more that fits the server's 32-bit integer (see SetpointQuantity.TryParse).
+const ordinalPattern = /^(0|[1-9][0-9]{0,9})$/;
+const isOrdinal = (ordinal: string) => ordinalPattern.test(ordinal) && Number(ordinal) <= 2147483647;
+
+/**
+ * Assembles a setpoint's wire-form quantity ("Group:Element" or "Group#Ordinal:Element"); see SetpointQuantity.TryFrom.
+ * tests/fixtures/setpoint-quantities.json holds this and the server to the same rules.
+ */
 export function setpointQuantity(group: string, ordinal: string, elementId: string): string | null {
   if (!setpointNamePattern.test(group) || !setpointNamePattern.test(elementId)) return null;
   if (ordinal === '') return `${group}:${elementId}`;
-  if (!/^(0|[1-9][0-9]*)$/.test(ordinal)) return null;
+  if (!isOrdinal(ordinal)) return null;
   return `${group}#${ordinal}:${elementId}`;
+}
+
+/** Where a setpoint is kept, as the parts an author types; the ordinal is '' when the group is not repeated. */
+export type SetpointLocation = { group: string; ordinal: string; elementId: string };
+
+/** Reads a setpoint's wire-form quantity back into its parts, or null when it is not one; see SetpointQuantity.TryParse. */
+export function parseSetpointQuantity(quantity: string): SetpointLocation | null {
+  const match = /^([^#:]*)(?:#([^#:]*))?:([^#:]*)$/.exec(quantity);
+  if (!match) return null;
+  const location = { group: match[1], ordinal: match[2] ?? '', elementId: match[3] };
+  // Assembled again from the parts, so only the exact form the server reads comes back ("A#:B" and "A#01:B" do not).
+  return setpointQuantity(location.group, location.ordinal, location.elementId) === quantity ? location : null;
 }
 
 // How many active alarms on the well: see ForeSiteAlarmContract.CountQuantity/CountUnit.
@@ -261,6 +280,28 @@ export function setInputMaximumAge(manifestJson: string, inputId: string, second
     withInputs(
       manifest,
       inputPorts(manifest).map((port) => (port.id === inputId ? { ...port, maximumAgeSeconds: seconds } : port)),
+    ),
+  );
+}
+
+/**
+ * Points a setpoint input at another place on the controller: a new group, ordinal or element, and the unit it is kept in.
+ * The input keeps the name its rules use (an input named by its quantity gets that name as its alias), so nothing that reads
+ * it changes. Unchanged text when the input is not a setpoint, the quantity is not one, the unit is blank or nothing moved.
+ */
+export function setSetpointLocation(manifestJson: string, inputId: string, quantity: string, unit: string): string {
+  const manifest = parseManifest(manifestJson);
+  const trimmed = unit.trim();
+  if (!manifest || !trimmed || !parseSetpointQuantity(quantity)) return manifestJson;
+  const ports = inputPorts(manifest);
+  const target = ports.find((port) => port.id === inputId && port.requiredCapability === setpointCapability);
+  if (!target || (target.quantity === quantity && target.canonicalUnit === trimmed)) return manifestJson;
+  return JSON.stringify(
+    withInputs(
+      manifest,
+      ports.map((port) =>
+        port === target ? { ...port, quantity, canonicalUnit: trimmed, alias: inputName(port) } : port,
+      ),
     ),
   );
 }

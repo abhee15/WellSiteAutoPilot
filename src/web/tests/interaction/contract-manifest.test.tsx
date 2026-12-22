@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
 import {
   addCurrentInput,
@@ -8,9 +10,20 @@ import {
   alarmQuantity,
   blankContractManifest,
   inputName,
+  parseSetpointQuantity,
   peekNextInputId,
+  setSetpointLocation,
+  setpointQuantity,
   sourceOptionsFrom,
 } from '../../src/views/contractManifest';
+
+// Shared with the server (SetpointQuantityFixtureChecks), so the setpoint form and the server follow one set of rules.
+const setpointFixture = JSON.parse(
+  readFileSync(resolve(__dirname, '../../../../tests/fixtures/setpoint-quantities.json'), 'utf8'),
+) as {
+  fromParts: { group: string; ordinal: number | null; elementId: string; quantity: string | null }[];
+  unparseable: string[];
+};
 
 function operation(capabilityId: string, quantity: string, unit: string | null) {
   return {
@@ -184,4 +197,48 @@ it('predicts the id the next input would be assigned, so a caller can tag it (fo
   const withTwo = addCurrentInput(withOne, { capabilityId: 'engineering.current', quantity: 'CHP', unit: 'psia' } as never);
   const ports = (JSON.parse(withTwo) as { dataRequirements: Record<string, unknown>[] }).dataRequirements;
   expect(ports[1]!.id).toBe('input-2');
+});
+
+it('builds and reads setpoint declarations by the rules the server uses', () => {
+  expect(setpointFixture.fromParts.some((item) => item.quantity === null)).toBe(true);
+  for (const item of setpointFixture.fromParts) {
+    const ordinal = item.ordinal === null ? '' : String(item.ordinal);
+    expect(setpointQuantity(item.group, ordinal, item.elementId), JSON.stringify(item)).toBe(item.quantity);
+    if (item.quantity !== null)
+      expect(parseSetpointQuantity(item.quantity)).toEqual({ group: item.group, ordinal, elementId: item.elementId });
+  }
+  for (const quantity of setpointFixture.unparseable) expect(parseSetpointQuantity(quantity), quantity).toBeNull();
+  // The ordinal box holds text: a leading zero, a fraction or a number past the server's integer is refused too.
+  for (const ordinal of ['01', '1.5', ' 1', '2147483648']) expect(setpointQuantity('A', ordinal, 'B'), ordinal).toBeNull();
+  expect(setpointQuantity('A', '2147483647', 'B')).toBe('A#2147483647:B');
+});
+
+it('points a setpoint input at another place on the controller without renaming it', () => {
+  const manifest = JSON.stringify({
+    moduleId: 'authoring.d1',
+    dataRequirements: [
+      { id: 'in-1', quantity: 'SetPoints:HiLim', requiredCapability: 'engineering.setpoint', canonicalUnit: 'lb' },
+      { id: 'in-2', quantity: 'SetPoints:LoLim', alias: 'Low', requiredCapability: 'engineering.setpoint', canonicalUnit: 'lb' },
+      { id: 'in-3', quantity: 'PumpFillage', requiredCapability: 'engineering.current', canonicalUnit: '%' },
+    ],
+  });
+  const ports = (json: string) => (JSON.parse(json) as { dataRequirements: Record<string, unknown>[] }).dataRequirements;
+
+  // An input named by its quantity keeps that name as its alias, so its rules still read it.
+  const unnamed = ports(setSetpointLocation(manifest, 'in-1', 'GLCtlParms#2:HiLim', ' klb '));
+  expect(unnamed[0]).toMatchObject({ quantity: 'GLCtlParms#2:HiLim', canonicalUnit: 'klb', alias: 'SetPoints:HiLim' });
+  expect(inputName(unnamed[0])).toBe('SetPoints:HiLim');
+  expect(unnamed.slice(1)).toEqual(ports(manifest).slice(1));
+  expect(ports(setSetpointLocation(manifest, 'in-2', 'GLCtlParms:LoLim', 'lb'))[1]).toMatchObject({
+    quantity: 'GLCtlParms:LoLim',
+    alias: 'Low',
+  });
+
+  // Nothing moves for half a setpoint, a blank unit, an input that is not a setpoint, an unknown input or no change.
+  expect(setSetpointLocation(manifest, 'in-1', 'GLCtlParms:', 'lb')).toBe(manifest);
+  expect(setSetpointLocation(manifest, 'in-1', 'GLCtlParms:HiLim', ' ')).toBe(manifest);
+  expect(setSetpointLocation(manifest, 'in-3', 'GLCtlParms:HiLim', 'lb')).toBe(manifest);
+  expect(setSetpointLocation(manifest, 'in-9', 'GLCtlParms:HiLim', 'lb')).toBe(manifest);
+  expect(setSetpointLocation(manifest, 'in-1', 'SetPoints:HiLim', 'lb')).toBe(manifest);
+  expect(setSetpointLocation('not json', 'in-1', 'GLCtlParms:HiLim', 'lb')).toBe('not json');
 });

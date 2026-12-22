@@ -127,6 +127,14 @@ const sampleInfo = JSON.parse(sampleFile('sample.json'));
 const authoringDraft = { id: id(1200), revision: 3, manifestJson: sampleFile('module.manifest.json'), sourceHints: [],
   rulesJson: sampleFile('module.rules.json'), scenariosJson: sampleFile('scenarios.json'), updatedAtUtc: iso(45),
   submitted: false, latestReview: null };
+// The setpoints the sample reads, as the server lists them (GuidedSampleSetpoints.Of): the author confirms each on start.
+const sampleSetpoints = JSON.parse(authoringDraft.manifestJson).dataRequirements
+  .filter(input => input.requiredCapability === 'engineering.setpoint')
+  .map(input => {
+    const [, group, ordinal, elementId] = /^([^#:]+)(?:#(\d+))?:(.+)$/.exec(input.quantity);
+    return { inputId: input.id, name: input.alias || input.quantity, group, ordinal: ordinal === undefined ? null : Number(ordinal),
+      elementId, unit: input.canonicalUnit ?? '' };
+  });
 // A module just started: a name and a provider, saved with no inputs and no logic, as the page's own blank contract
 // (blankContractManifest in src/web/src/views/contractManifest.ts) has it. This is where an author begins, so the Flow
 // tab's first screen is reviewed against it.
@@ -143,7 +151,8 @@ Object.assign(responses, {
   ['/api/v1/guided-module-drafts/' + emptyDraft.id]: emptyDraft,
   '/api/v1/guided-module-drafts/providers': [{ adapterKey: sampleInfo.adapterKey, displayName: 'ForeSite', currentValuesOnly: false, externalSources: [] }],
   '/api/v1/guided-module-samples': [{ id: sampleInfo.id, title: sampleInfo.title, summary: sampleInfo.summary, adapterKey: sampleInfo.adapterKey,
-    category: sampleInfo.category, tags: sampleInfo.tags, showcases: sampleInfo.showcases, limitations: sampleInfo.limitations }],
+    category: sampleInfo.category, tags: sampleInfo.tags, showcases: sampleInfo.showcases, limitations: sampleInfo.limitations,
+    setpoints: sampleSetpoints }],
 });
 // Exercise multiple saved deployments and catalog versions in the Logic visual review.
 if (process.env.LOGIC_CONFIGURATIONS_PREVIEW === '1') {

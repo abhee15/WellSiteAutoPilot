@@ -1628,6 +1628,7 @@ export const englishMessages = {
   'flow.setpointElementHelp': 'The element id within the group, for example POLoadSP.',
   'flow.setpointUnitHelp':
     'The unit stored on the controller. Checked with the group and element against the real asset.',
+  'flow.setpointIncomplete': 'Still reads {quantity} in {unit} until the group, element and unit are complete.',
   'flow.sourceAlarm': 'Active alarms',
   'flow.alarmTypeId': 'Alarm type id',
   'flow.alarmTypeIdHelp': 'Counts only this provider alarm type. Empty counts every active alarm on the well.',
@@ -2109,6 +2110,12 @@ export const englishMessages = {
   'flow.useSample': 'Use this sample',
   'flow.useSampleNamed': 'Use the sample {name}',
   'flow.sampleStartFailed': 'The sample could not be started. Try again.',
+  'flow.sampleSetpointsTitle': 'Where does your controller keep these setpoints?',
+  'flow.sampleSetpointsHint':
+    'Setpoint names differ between controllers. Check each one before you start. You can change them later.',
+  'flow.sampleSetpointsStart': 'Start with these setpoints',
+  'flow.sampleSetpointsCancel': 'Cancel',
+  'flow.sampleSetpointsIncomplete': 'Each setpoint needs a group, an element and a unit.',
   'guided.externalSource': 'External source',
   'guided.draftsTab': 'Modules',
   'guided.starterKitsTab': 'Starter kits',

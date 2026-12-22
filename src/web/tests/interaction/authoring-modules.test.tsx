@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import {
   deleteGuidedModuleDraft,
@@ -181,6 +181,104 @@ test('offers each sample with what it shows and cannot do, and starting one open
   fireEvent.click(screen.getByRole('button', { name: 'Use the sample Target fillage - speed window (VFD)' }));
   await waitFor(() => expect(window.location.hash).toBe('#authoring/draft%3Anew-draft'));
   expect(startGuidedModuleSample).toHaveBeenCalledWith({ path: { sampleId: 'vsd-target-fillage' } });
+});
+
+test('a sample that reads setpoints first asks where the controller keeps them, prefilled with its suggestion', async () => {
+  vi.mocked(listGuidedModuleDrafts).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listGuidedModuleSamples).mockResolvedValue({
+    data: [
+      {
+        id: 'vsd-target-fillage',
+        title: 'Speed window',
+        summary: 'Keeps fillage near target.',
+        adapterKey: 'foresite',
+        showcases: [],
+        limitations: [],
+        setpoints: [
+          {
+            inputId: 'in-min-spm',
+            name: 'MinSpm',
+            group: 'SetPoints',
+            ordinal: null,
+            elementId: 'VFDMinSPM',
+            unit: 'SPM',
+          },
+          {
+            inputId: 'in-target',
+            name: 'TargetFillage',
+            group: 'SetPoints',
+            ordinal: 2,
+            elementId: 'IdealPF',
+            unit: '%',
+          },
+        ],
+      },
+    ],
+  } as never);
+  vi.mocked(startGuidedModuleSample).mockResolvedValue({ data: { id: 'new-draft' } } as never);
+  window.location.hash = '#authoring/starter-kits';
+  render(<AuthoringStarterKits />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Use the sample Speed window' }));
+
+  // Nothing starts until the author has looked at each setpoint.
+  const step = screen.getByRole('form', { name: 'Where does your controller keep these setpoints?' });
+  expect(startGuidedModuleSample).not.toHaveBeenCalled();
+  const minSpm = within(within(step).getByRole('group', { name: 'MinSpm' }));
+  const target = within(within(step).getByRole('group', { name: 'TargetFillage' }));
+  expect((minSpm.getByRole('textbox', { name: /Group/ }) as HTMLInputElement).value).toBe('SetPoints');
+  expect(document.activeElement).toBe(minSpm.getByRole('textbox', { name: /Group/ }));
+  expect((target.getByRole('spinbutton', { name: /Ordinal/ }) as HTMLInputElement).value).toBe('2');
+  expect((screen.getByRole('button', { name: 'Use the sample Speed window' }) as HTMLButtonElement).disabled).toBe(
+    true,
+  );
+
+  // A half-typed setpoint cannot start, and says why.
+  fireEvent.change(minSpm.getByRole('textbox', { name: /Element/ }), { target: { value: '' } });
+  const startButton = within(step).getByRole('button', { name: 'Start with these setpoints' }) as HTMLButtonElement;
+  expect(startButton.disabled).toBe(true);
+  expect(startButton.getAttribute('aria-describedby')).toBe('authoring-sample-setpoints-blocker');
+  expect(within(step).getByText('Each setpoint needs a group, an element and a unit.')).toBeTruthy();
+
+  fireEvent.change(minSpm.getByRole('textbox', { name: /Group/ }), { target: { value: 'GLCtlParms' } });
+  fireEvent.change(minSpm.getByRole('textbox', { name: /Element/ }), { target: { value: 'SloSpeed' } });
+  fireEvent.change(target.getByRole('spinbutton', { name: /Ordinal/ }), { target: { value: '' } });
+  expect(startButton.disabled).toBe(false);
+  fireEvent.click(startButton);
+  await waitFor(() => expect(window.location.hash).toBe('#authoring/draft%3Anew-draft'));
+  expect(startGuidedModuleSample).toHaveBeenCalledWith({
+    path: { sampleId: 'vsd-target-fillage' },
+    body: {
+      setpoints: [
+        { inputId: 'in-min-spm', group: 'GLCtlParms', ordinal: null, elementId: 'SloSpeed', unit: 'SPM' },
+        { inputId: 'in-target', group: 'SetPoints', ordinal: null, elementId: 'IdealPF', unit: '%' },
+      ],
+    },
+  });
+});
+
+test('the setpoint step can be left without starting the sample', async () => {
+  vi.mocked(listGuidedModuleDrafts).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listGuidedModuleSamples).mockResolvedValue({
+    data: [
+      {
+        id: 's1',
+        title: 'Sample one',
+        summary: 'One.',
+        adapterKey: 'foresite',
+        showcases: [],
+        limitations: [],
+        setpoints: [
+          { inputId: 'in-1', name: 'HiLim', group: 'SetPoints', ordinal: null, elementId: 'HiLim', unit: 'lb' },
+        ],
+      },
+    ],
+  } as never);
+  render(<AuthoringStarterKits />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Use the sample Sample one' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(screen.queryByRole('form', { name: 'Where does your controller keep these setpoints?' })).toBeNull();
+  expect(startGuidedModuleSample).not.toHaveBeenCalled();
+  expect((screen.getByRole('button', { name: 'Use the sample Sample one' }) as HTMLButtonElement).disabled).toBe(false);
 });
 
 test('says so and stays on the list when a sample cannot be started', async () => {

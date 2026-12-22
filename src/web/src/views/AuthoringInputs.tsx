@@ -7,6 +7,7 @@ import { Section } from '../components/Section';
 import { t } from '../localization';
 import { loadAdapterOperations } from './adapterOperations';
 import { InputCard, aggregationLabels, sourceLabels, text } from './AuthoringInputCard';
+import { SetpointFields } from './AuthoringSetpointFields';
 import {
   addCurrentInput,
   addDailyInput,
@@ -77,62 +78,6 @@ function PointFields({
   );
 }
 
-/** A controller setpoint, typed directly: there is no catalogue to pick from, so the module author names the data
- * group, an optional ordinal distinguishing repeated groups, the element within it, and the unit it is stored in. */
-function SetpointFields({
-  group,
-  ordinal,
-  elementId,
-  unit,
-  onGroup,
-  onOrdinal,
-  onElement,
-  onUnit,
-}: {
-  group: string;
-  ordinal: string;
-  elementId: string;
-  unit: string;
-  onGroup: (group: string) => void;
-  onOrdinal: (ordinal: string) => void;
-  onElement: (elementId: string) => void;
-  onUnit: (unit: string) => void;
-}) {
-  return (
-    <>
-      <TextField
-        label={t('flow.setpointGroup')}
-        helper={t('flow.setpointGroupHelp')}
-        value={group}
-        maxLength={64}
-        onChange={(event) => onGroup(event.target.value.trim())}
-      />
-      <NumberField
-        label={t('flow.setpointOrdinal')}
-        optional
-        helper={t('flow.setpointOrdinalHelp')}
-        min={0}
-        step={1}
-        value={ordinal}
-        onChange={(event) => onOrdinal(event.target.value)}
-      />
-      <TextField
-        label={t('flow.setpointElement')}
-        helper={t('flow.setpointElementHelp')}
-        value={elementId}
-        maxLength={64}
-        onChange={(event) => onElement(event.target.value.trim())}
-      />
-      <TextField
-        label={t('flow.dailyUnit')}
-        helper={t('flow.setpointUnitHelp')}
-        value={unit}
-        maxLength={64}
-        onChange={(event) => onUnit(event.target.value)}
-      />
-    </>
-  );
-}
 const defaultWindowMinutes = 60;
 
 /**

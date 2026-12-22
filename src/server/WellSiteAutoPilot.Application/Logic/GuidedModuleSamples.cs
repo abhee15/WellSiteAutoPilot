@@ -14,8 +14,19 @@ public sealed record GuidedModuleSampleInfo(
     IReadOnlyList<string> Showcases,
     IReadOnlyList<string> Limitations);
 
+/// <summary>
+/// One controller setpoint a sample reads, as the sample suggests it: the input's id and the name its rules use, and where the
+/// controller the sample was written for keeps it. Group and element names differ by controller and provider, so the author
+/// confirms or changes each one when starting the sample (see <see cref="GuidedSampleSetpoints"/>).
+/// </summary>
+public sealed record GuidedSampleSetpoint(string InputId, string Name, string Group, int? Ordinal, string ElementId, string Unit);
+
 /// <summary>A sample bundle: catalogue metadata beside the manifest, rules and scenarios of one working module.</summary>
-public sealed record GuidedModuleSample(GuidedModuleSampleInfo Info, string ManifestJson, string RulesJson, string ScenariosJson);
+public sealed record GuidedModuleSample(GuidedModuleSampleInfo Info, string ManifestJson, string RulesJson, string ScenariosJson)
+{
+    /// <summary>The setpoints the sample reads, in manifest order; empty when it reads none.</summary>
+    public IReadOnlyList<GuidedSampleSetpoint> Setpoints { get; } = GuidedSampleSetpoints.Of(ManifestJson);
+}
 
 /// <summary>
 /// Working example modules shipped inside the application. Each lives in its own folder under Logic/Samples with

@@ -13,6 +13,7 @@ AdapterQuantityNameChecks.Run();
 await AdapterDescriptionVersionChecks.RunAsync();
 await AdapterStubChecks.RunAsync();
 await GuidedModuleSampleChecks.RunAsync();
+await GuidedSampleSetpointChecks.RunAsync();
 await GuidedRulesPreviewStateChecks.RunAsync();
 await GuidedRulesUnsavedPreviewChecks.RunAsync();
 await ModuleProjectTransferChecks.RunAsync();

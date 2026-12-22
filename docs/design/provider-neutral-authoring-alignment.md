@@ -57,6 +57,15 @@ A Sample case is a **versioned, reproducible input fixture with an expected asse
 
 Existing fixed threshold/pressure examples can remain **starter templates**, but must not be the only input/output or Sample case model.
 
+**Starter samples and controller setpoints (gap 43).** A shipped sample is written for one controller, and the data group and
+element that hold a setpoint differ between controllers and providers (a WellPilot RPOC keeps its speeds in `SetPoints`, a
+WFordKS in `GLCtlParms`). So a sample's setpoint inputs are suggestions, never fixed: the catalogue lists each one
+(`GuidedSampleSetpoints.Of`), starting a sample asks where the author's controller keeps it (group, ordinal, element and unit,
+prefilled with the suggestion), and the new draft reads it from there under the same name its rules use. Any setpoint input on a
+draft can be pointed somewhere else later from its card. The form and the server build the `Group[#Ordinal]:Element` declaration
+by one set of rules, held together by `tests/fixtures/setpoint-quantities.json`. Setpoint *writes* still use the adapter's own
+command list; a per-asset write declaration is a separate open question (`provider-command-seam.md`).
+
 ## UX hierarchy and language
 
 - `Authoring` page heading stays stable, with the selected module name shown **once** in the draft identity/editor area rather than repeated as an inconsistent page heading plus input. Navigation `Drafts / Reviews` uses shared `PageTabNav`; editing `Workflow / IDE` uses shared `SectionTabs`.
