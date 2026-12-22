@@ -285,3 +285,6 @@ export const ruleLimits = {
   maximumExpressionNodes: 128,
   maximumExpressionDepth: 32,
 } as const;
+
+/** A history input's window: its bounds in minutes, and the minutes in one of each unit a window may be given in. */
+export const historyWindow = { minimumMinutes: 5, maximumMinutes: 10080, settingUnits: { min: 1, h: 60 } } as const;

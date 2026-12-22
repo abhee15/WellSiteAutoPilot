@@ -422,29 +422,23 @@ public static class RulesEngine
             : decimal.TryParse(expected, NumberStyles.Number, CultureInfo.InvariantCulture, out _);
 
     /// <summary>
-    /// Checks what the inputs ask of the settings: a History window named by a setting must be a number setting whose
-    /// whole range, default included, stays within the allowed window; a filter must be a true or false expression over its sample value.
+    /// Checks what the inputs ask of the settings: a History window named by a setting must be a number setting in minutes
+    /// or hours (min or h; no unit is minutes) whose whole range, default included, gives whole minutes within the allowed
+    /// window, and a window or unit the input states beside it must be the ones the setting gives; a filter must be a true
+    /// or false expression over its sample value.
     /// </summary>
     public static IReadOnlyList<RulesIssue> ValidateRequirements(RulesDefinition definition,
         IReadOnlyCollection<LogicDataRequirement> requirements)
     {
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(requirements);
         var issues = new List<RulesIssue>();
         var index = 0;
         foreach (var requirement in requirements)
         {
             var path = $"inputs[{index++}]";
             if (requirement.WindowMinutesFrom is { } from)
-            {
-                var parameter = definition.Parameters.FirstOrDefault(p => p.Id == from);
-                if (parameter is null || parameter.EffectiveKind != RulesParameter.NumberKind || parameter.Default is not { } initial)
-                    issues.Add(new("RULES_WINDOW_SETTING_INVALID", path + ".windowMinutesFrom",
-                        $"'{from}' is not a number setting with a default in this module."));
-                else if (parameter.Minimum is not { } low || parameter.Maximum is not { } high ||
-                    low < HistoryAggregation.MinimumWindowMinutes || high > HistoryAggregation.MaximumWindowMinutes ||
-                    initial < low || initial > high)
-                    issues.Add(new("RULES_WINDOW_SETTING_RANGE", path + ".windowMinutesFrom",
-                        $"'{from}' needs a minimum and maximum within {HistoryAggregation.MinimumWindowMinutes} to {HistoryAggregation.MaximumWindowMinutes} minutes."));
-            }
+                ValidateWindowSetting(definition, requirement, from, path + ".windowMinutesFrom", issues);
 
             if (requirement.Where is { } where)
             {
@@ -454,6 +448,55 @@ public static class RulesEngine
             }
         }
         return issues;
+    }
+
+    private static void ValidateWindowSetting(RulesDefinition definition, LogicDataRequirement requirement, string from,
+        string path, List<RulesIssue> issues)
+    {
+        var parameter = definition.Parameters.FirstOrDefault(p => p.Id == from);
+        if (parameter is null || parameter.EffectiveKind != RulesParameter.NumberKind || parameter.Default is not { } initial)
+        {
+            issues.Add(new("RULES_WINDOW_SETTING_INVALID", path, $"'{from}' is not a number setting with a default in this module."));
+            return;
+        }
+
+        if (HistoryAggregation.WindowSettingUnit(parameter.Unit) is not { } unit)
+        {
+            issues.Add(new("RULES_WINDOW_SETTING_UNIT", path,
+                $"'{from}' sets a history window, so its unit must be {string.Join(" or ", HistoryAggregation.WindowSettingUnits.Keys)}, not {parameter.Unit}."));
+            return;
+        }
+
+        if (parameter.Minimum is not { } low || parameter.Maximum is not { } high || initial < low || initial > high ||
+            !HistoryAggregation.TryWindowMinutes(low, unit, out _) || !HistoryAggregation.TryWindowMinutes(high, unit, out _) ||
+            !HistoryAggregation.TryWindowMinutes(initial, unit, out var minutes))
+        {
+            issues.Add(new("RULES_WINDOW_SETTING_RANGE", path,
+                $"'{from}' needs a minimum and maximum that give a window of {HistoryAggregation.MinimumWindowMinutes} minutes to " +
+                $"{HistoryAggregation.MaximumWindowMinutes / 60} hours, and a default between them, each a whole number of minutes."));
+            return;
+        }
+
+        if (requirement.WindowSettingUnit is { } stated && stated != unit || requirement.WindowMinutes is { } window && window != minutes)
+            issues.Add(new("RULES_WINDOW_SETTING_MISMATCH", path,
+                $"This input states its window apart from '{from}', which gives {initial.ToString(CultureInfo.InvariantCulture)} {unit} by default. Leave the window and its unit out, and the setting chooses them."));
+    }
+
+    /// <summary>
+    /// The input as an executable manifest states it: a History window named by a setting carries the setting's unit and,
+    /// as its window when the setting has no value, the setting's default in minutes. Every other input, and one whose
+    /// setting <see cref="ValidateRequirements"/> would refuse, is returned unchanged.
+    /// </summary>
+    public static LogicDataRequirement WithWindowSetting(RulesDefinition definition, LogicDataRequirement requirement)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(requirement);
+        return requirement.WindowMinutesFrom is { } from &&
+               definition.Parameters.FirstOrDefault(p => p.Id == from) is { EffectiveKind: RulesParameter.NumberKind, Default: { } initial } parameter &&
+               HistoryAggregation.WindowSettingUnit(parameter.Unit) is { } unit &&
+               HistoryAggregation.TryWindowMinutes(initial, unit, out var minutes)
+            ? requirement with { WindowMinutes = minutes, WindowSettingUnit = unit }
+            : requirement;
     }
 
     private static void ValidateEnumSetting(RulesParameter p, string path, List<RulesIssue> issues)

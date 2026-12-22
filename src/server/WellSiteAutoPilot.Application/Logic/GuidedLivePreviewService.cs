@@ -221,11 +221,11 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
     private async Task<AdapterDescriptor?> AdapterAsync(PreviewSource source, CancellationToken cancellationToken) =>
         (await adapters.ListAsync(cancellationToken)).SingleOrDefault(item => item.Key == source.Connection.AdapterKey);
 
-    // A window chosen by a rules setting is previewed with that setting's default.
+    // A window chosen by a rules setting is previewed with that setting's default, converted from its unit the way the
+    // executable manifest states it for a run.
     private static LogicDataRequirement WithWindow(GuidedModuleDraft draft, LogicDataRequirement input) =>
-        input.WindowMinutesFrom is { } name && draft.Content.RulesJson is { } json &&
-        Rules.RulesDefinition.Parse(json).Parameters.FirstOrDefault(item => item.Id == name) is { Default: { } initial }
-            ? input with { WindowMinutes = (int)initial }
+        input.WindowMinutesFrom is not null && draft.Content.RulesJson is { } json
+            ? Rules.RulesEngine.WithWindowSetting(Rules.RulesDefinition.Parse(json), input)
             : input;
 
     private static string? UnsupportedReason(LogicModuleManifest manifest, PreviewSource source, AdapterReadRule? rule, LogicDataRequirement input) =>
