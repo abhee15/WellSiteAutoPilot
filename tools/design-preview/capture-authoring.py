@@ -1,20 +1,21 @@
 """Capture before/after real-browser evidence for module authoring.
 
-Opens the drafts list and the mock's sample draft (tools/design-preview/mock-server.mjs) and screenshots the
-Workflow tab at its inputs and rules parts, the Flow tab with a rule chosen, the Flow tab of a module just started (no
-steps yet) and the Editor tab, at desktop, the common laptop, tablet (landscape and portrait) and phone widths. Tablet and
-phone widths use a touch screen, where every control in the page's main area must be at least the design system's touch
-target tall (and as wide when it has no words), and a rule tapped in the Flow chart must bring its editor into view. No
+Opens the drafts list and the mock's sample draft (tools/design-preview/mock-server.mjs) and screenshots the Workflow
+tab at its inputs and rules parts, the Flow tab with a rule chosen, the Flow tab of a module just started (no steps yet)
+and the Editor tab, at desktop, the common laptop, tablet (landscape and portrait) and phone widths. Tablet and phone
+widths use a touch screen, where every control in the page's main area must be at least the design system's touch target
+tall (and as wide when it has no words), and a rule tapped in the Flow chart must bring its editor into view. No
 provider, server, database or authentication secret is used. The base revision may not serve the drafts yet, so only the
 head revision is held to the checks: the Workflow outline must show, the page must never scroll sideways, and the side
 panel (the tests, and in the Flow tab the chosen step as a second tab) must sit to the right of the work area once the
-workbench is 56em wide (sticky there) and below it otherwise. The Workflow outline must be a row above the editor below
-80em and a column beside it from 80em. In the Flow tab the chosen rule's editor must be in the side panel when there is
-one (and a chosen calculation's fields one to a row there, with its formula's values and functions folded away), and a
-module with no steps must show where its first steps go and open on adding an input. The Flow tab is also captured
-with the chart fitted to its width and, where the side panel sits beside the work, with that panel folded to a strip:
-with a mouse the whole chart must then show without scrolling inside its region (a touch screen keeps each step a
-touch target tall instead), and folding must widen the work area.
+workbench is 56em wide (sticky there) and below it otherwise. The Workflow outline must be a row directly above the
+editor below 80em and a column beside it, level with its top, from 80em, however tall the side panel is. In the Flow tab
+the chosen rule's editor must be in the side panel when there is one (and a chosen calculation's fields one to a row
+there, with its formula's values and functions folded away), and a module with no steps must show where its first steps
+go and open on adding an input. The Flow tab is also captured with the chart fitted to its width and, where the side
+panel sits beside the work, with that panel folded to a strip: with a mouse the whole chart must then show without
+scrolling inside its region (a touch screen keeps each step a touch target tall instead), and folding must widen the
+work area.
 """
 import json
 import os
@@ -98,7 +99,12 @@ AUDIT = """() => ({
     if (!outline || !main) return null;
     const o = outline.getBoundingClientRect();
     const m = main.getBoundingClientRect();
-    return o.right <= m.left + 1 ? 'column' : o.bottom <= m.top + 1 ? 'row' : 'overlapping';
+    // A row sits directly above the editor: a gap wider than the workbench's own row gap means something stretched
+    // the outline's grid row (a tall side panel spanning both rows did, at laptop widths), so the editor looks empty.
+    const rowGap = parseFloat(getComputedStyle(outline.parentElement).rowGap) || 0;
+    if (o.right <= m.left + 1) return Math.abs(o.top - m.top) <= 1 ? 'column' : `column offset ${Math.round(m.top - o.top)}px`;
+    if (o.bottom > m.top + 1) return 'overlapping';
+    return m.top - o.bottom <= rowGap + 1 ? 'row' : `row ${Math.round(m.top - o.bottom)}px above the editor`;
   })(),
   // In Flow: whether the chosen step is in the side panel, and whether a new module shows where its first steps go and
   // opens on adding an input.
