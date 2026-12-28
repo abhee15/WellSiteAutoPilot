@@ -159,6 +159,22 @@ describe('Adapter description', () => {
     expect(screen.queryByText(/Schedules read it/)).toBeNull();
   });
 
+  it("shows a reading's current and history reads as one row, and counts readings, not reads", async () => {
+    const current = { ...operation('current.casing', 'CasingPressure'), resourceKind: 'foresite.well', unit: 'psia' };
+    const history = { ...current, key: 'history.casing', capability: 'HistoricalData',
+      limits: { maximumQuantities: 1, maximumValueBytes: 65536, maximumReplyBytes: 262144, maximumWindowDays: 31, maximumSamples: 1000 } };
+    const tubing = { ...operation('current.tubing', 'TubingPressure'), resourceKind: 'foresite.well', unit: 'psia' };
+    vi.mocked(loadAdapterOperations).mockResolvedValue([{ ...profiles[0]!, operations: [current, tubing, history],
+      capabilities: [{ key: 'surveillance', displayName: 'Surveillance data', description: 'Current and history.', contractVersion: '1.0',
+        operationKeys: ['current.casing', 'current.tubing', 'history.casing'] }] }]);
+    render(<AdaptersPanel />);
+    await openSection('Readings');
+    expect((await screen.findByRole('button', { name: /Surveillance data/ })).textContent).toContain('2 readings');
+    const rows = within(screen.getByRole('table', { name: 'Surveillance data readings' })).getAllByRole('row').slice(1);
+    expect(rows.map(row => [...row.children].map(cell => cell.textContent))).toEqual([
+      ['CasingPressure', 'psia', 'Wells', 'Up to 31 days, 1000 samples'], ['TubingPressure', 'psia', 'Wells', '—']]);
+  });
+
   it('marks a reading family and an attribute, whose values are only examples', async () => {
     vi.mocked(loadAdapterOperations).mockResolvedValue([{ adapterKey: 'fixture', displayName: 'Fixture', description: 'Fixture',
       servesNamedPoints: true, operations: [{ ...operation('tag', 'AnyTag'), quantityPattern: '[A-Z]+' },

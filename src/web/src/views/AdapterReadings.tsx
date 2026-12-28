@@ -26,9 +26,55 @@ export function appliesTo(operation: AdapterOperationResponse, types: AdapterAss
   return t('adapterReference.appliesToClasses', { type: noun, classes: classes.join(', ') });
 }
 
-/** How much history one read can return, for a history read only. */
-function historyLimit(operation: AdapterOperationResponse): string {
-  if (operation.capability !== 'HistoricalData') return '—';
+/** One reading as an author declares it: its current read and, when the adapter has one, its history read. */
+export type ReadingRow = {
+  key: string;
+  name: string;
+  reading: AdapterOperationResponse;
+  history?: AdapterOperationResponse;
+};
+
+/**
+ * The group's reads as readings. An adapter declares a reading's current and history reads as two operations (ForeSite and
+ * CygNet both do), so they share one row; any other read keeps its own row, in the order the adapter declares them.
+ */
+export function readingRows(operations: AdapterOperationResponse[]): ReadingRow[] {
+  const rows: ReadingRow[] = [];
+  const byIdentity = new Map<string, ReadingRow>();
+  for (const operation of operations) {
+    const name = operation.quantity ?? operation.displayName ?? operation.key ?? '';
+    const isHistory = operation.capability === 'HistoricalData';
+    const identity = [
+      operation.resourceKind,
+      name,
+      operation.quantityPattern,
+      operation.structuredSchemaId,
+      isHistory ? 'CurrentData' : operation.capability,
+    ].join('\u0000');
+    const row = byIdentity.get(identity);
+    if (row && isHistory && !row.history) {
+      row.history = operation;
+      continue;
+    }
+    if (row && !isHistory && row.reading === row.history) {
+      row.reading = operation;
+      continue;
+    }
+    const added: ReadingRow = {
+      key: operation.key ?? identity,
+      name,
+      reading: operation,
+      history: isHistory ? operation : undefined,
+    };
+    rows.push(added);
+    if (!row) byIdentity.set(identity, added);
+  }
+  return rows;
+}
+
+/** How much history the reading can return, when the adapter reads its history at all. */
+function historyLimit(operation: AdapterOperationResponse | undefined): string {
+  if (!operation) return '—';
   const days = operation.limits?.maximumWindowDays;
   const samples = operation.limits?.maximumSamples;
   if (days != null && samples != null) return t('adapterReference.historyLimit', { days, samples });
@@ -71,8 +117,9 @@ export function AdapterReadings({
   const operations =
     adapter.operations?.filter((operation) => selected?.operationKeys?.includes(operation.key ?? '')) ?? [];
   // Providers are built differently: a column shows only when a reading of this group has something to put in it.
-  const showUnit = operations.some((operation) => !!operation.unit);
-  const showHistory = operations.some((operation) => operation.capability === 'HistoricalData');
+  const rows = readingRows(operations);
+  const showUnit = rows.some((row) => !!row.reading.unit);
+  const showHistory = rows.some((row) => !!row.history);
   const notes = [
     adapter.servesNamedPoints && t('adapterReference.namedPoints'),
     adapter.servesSetpoints && t('adapterReference.setpoints'),
@@ -119,7 +166,13 @@ export function AdapterReadings({
                   >
                     <strong>{capability.displayName}</strong>
                     <small>
-                      {t('adapterReference.readingCount', { count: capability.operationKeys?.length ?? 0 })}
+                      {t('adapterReference.readingCount', {
+                        count: readingRows(
+                          adapter.operations?.filter((operation) =>
+                            capability.operationKeys?.includes(operation.key ?? ''),
+                          ) ?? [],
+                        ).length,
+                      })}
                     </small>
                   </button>
                 </li>
@@ -150,22 +203,22 @@ export function AdapterReadings({
                       </tr>
                     </thead>
                     <tbody>
-                      {operations.map((operation) => (
-                        <tr key={operation.key}>
+                      {rows.map(({ key, name, reading, history }) => (
+                        <tr key={key}>
                           <th scope="row">
-                            {operation.quantity ?? operation.displayName}
-                            {operation.quantityPattern && <small>{t('adapterReference.family')}</small>}
-                            {!!operation.valueExamples?.length && (
+                            {name}
+                            {reading.quantityPattern && <small>{t('adapterReference.family')}</small>}
+                            {!!reading.valueExamples?.length && (
                               <small>
-                                {t('adapterReference.valueExamples', { values: operation.valueExamples.join(', ') })}
+                                {t('adapterReference.valueExamples', { values: reading.valueExamples.join(', ') })}
                               </small>
                             )}
-                            {operation.structuredSchemaId && <small>{t('adapterReference.structured')}</small>}
+                            {reading.structuredSchemaId && <small>{t('adapterReference.structured')}</small>}
                           </th>
-                          {showUnit && <td data-label={t('adapterReference.colUnit')}>{operation.unit || '—'}</td>}
-                          <td data-label={t('adapterReference.colAppliesTo')}>{appliesTo(operation, types)}</td>
+                          {showUnit && <td data-label={t('adapterReference.colUnit')}>{reading.unit || '—'}</td>}
+                          <td data-label={t('adapterReference.colAppliesTo')}>{appliesTo(reading, types)}</td>
                           {showHistory && (
-                            <td data-label={t('adapterReference.colHistory')}>{historyLimit(operation)}</td>
+                            <td data-label={t('adapterReference.colHistory')}>{historyLimit(history)}</td>
                           )}
                         </tr>
                       ))}
