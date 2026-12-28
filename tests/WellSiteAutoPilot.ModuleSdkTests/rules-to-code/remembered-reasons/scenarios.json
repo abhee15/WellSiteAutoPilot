@@ -1,0 +1,61 @@
+[
+  {
+    "name": "Climbs past the last peak",
+    "values": [
+      {
+        "name": "Fillage",
+        "value": 80
+      }
+    ],
+    "settings": [],
+    "textValues": [],
+    "previousState": {
+      "LastPeak": "60",
+      "LastMode": "Steady",
+      "WasHigh": "false"
+    }
+  },
+  {
+    "name": "Steady below the last peak",
+    "values": [
+      {
+        "name": "Fillage",
+        "value": 40
+      }
+    ],
+    "settings": [],
+    "textValues": [],
+    "previousState": {
+      "LastPeak": "60.456",
+      "LastMode": "Climb",
+      "WasHigh": "true"
+    }
+  },
+  {
+    "name": "First run cannot write the reason",
+    "values": [
+      {
+        "name": "Fillage",
+        "value": 40
+      }
+    ],
+    "settings": [],
+    "textValues": []
+  },
+  {
+    "name": "Jump fails the audit",
+    "values": [
+      {
+        "name": "Fillage",
+        "value": 95
+      }
+    ],
+    "settings": [],
+    "textValues": [],
+    "previousState": {
+      "LastPeak": "10",
+      "LastMode": "Steady",
+      "WasHigh": "false"
+    }
+  }
+]

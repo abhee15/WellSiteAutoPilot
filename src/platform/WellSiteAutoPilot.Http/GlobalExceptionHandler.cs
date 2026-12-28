@@ -52,7 +52,8 @@ public sealed partial class GlobalExceptionHandler(
             Code = failure.Code,
             CorrelationId = correlationId,
             TraceId = traceId,
-            Retryable = failure.Retryable
+            Retryable = failure.Retryable,
+            ProviderMessage = failure.ProviderMessage
         };
 
         await httpContext.Response.WriteAsJsonAsync(

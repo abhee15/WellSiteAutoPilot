@@ -43,6 +43,7 @@ internal static class RuleExpressionChecks
         ExpectFailure("if(Enabled, 1, true)", kinds, "RULE_EXPRESSION_TYPE");
         ExpectFailure(new string('1', 600), kinds, "RULE_EXPRESSION_TOO_LONG");
         ExpectFailure(new string('(', 40) + "1" + new string(')', 40), kinds, "RULE_EXPRESSION_TOO_COMPLEX");
+        Nesting(kinds, values);
 
         try
         {
@@ -66,6 +67,45 @@ internal static class RuleExpressionChecks
             {
             }
         }
+    }
+
+    // Depth is how deep brackets and function calls nest, as an author counts it (gap 55): the grammar's precedence levels
+    // and prefix operators add none, so a lookup written as calls inside calls reads as written, up to the limit and no further.
+    private static void Nesting(Dictionary<string, RuleValueKind> kinds, Dictionary<string, RuleValue> values)
+    {
+        const int limit = RuleExpressionParser.MaximumDepth;
+        Expect("round(max(min(abs(Fillage - 70), clamp(Fillage, 0, 50)), avg(MinSpeed, 2)), 1)", kinds, values, RuleValueKind.Number, "7.5");
+        Expect("if(Fillage > 90, 1, if(Fillage > 60, if(Enabled, max(MinSpeed, min(5, abs(-6))), 0), 3))", kinds, values,
+            RuleValueKind.Number, "5");
+        Expect(Calls(limit, "Fillage"), kinds, values, RuleValueKind.Number, "62.5");
+        Expect(new string('(', limit) + "MinSpeed" + new string(')', limit), kinds, values, RuleValueKind.Number, "4");
+        Expect(Calls(limit / 2, "(" + Calls(limit / 2 - 1, "MinSpeed") + ")"), kinds, values, RuleValueKind.Number, "4");
+        Expect(string.Concat(Enumerable.Repeat("not ", 60)) + "Enabled", kinds, values, RuleValueKind.Boolean, "true");
+        Expect(new string('-', 100) + "MinSpeed", kinds, values, RuleValueKind.Number, "4");
+        Expect("-(-(-MinSpeed)) + -abs(-MinSpeed)", kinds, values, RuleValueKind.Number, "-8");
+
+        ExpectFailure(Calls(limit + 1, "Fillage"), kinds, "RULE_EXPRESSION_TOO_COMPLEX");
+        ExpectFailure(new string('(', limit + 1) + "1" + new string(')', limit + 1), kinds, "RULE_EXPRESSION_TOO_COMPLEX");
+        // A run of prefix operators is read without recursion, so even one past the node limit is a coded failure.
+        ExpectFailure(new string('-', 300) + "1", kinds, "RULE_EXPRESSION_TOO_COMPLEX");
+
+        // The failure points at the bracket that goes one level too deep, so the editor can mark it.
+        try
+        {
+            RuleExpressionParser.Parse(Calls(limit + 1, "Fillage"));
+            throw new InvalidOperationException("A formula one call too deep must be refused.");
+        }
+        catch (RuleExpressionException error) when (error.Code == "RULE_EXPRESSION_TOO_COMPLEX")
+        {
+            Expect(error.Position == limit * 4 + 3, $"The depth failure must point at the bracket that goes too deep, not {error.Position}.");
+        }
+    }
+
+    private static string Calls(int depth, string inner) => string.Concat(Enumerable.Repeat("abs(", depth)) + inner + new string(')', depth);
+
+    private static void Expect(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
     }
 
     private static void Expect(string text, Dictionary<string, RuleValueKind> kinds,

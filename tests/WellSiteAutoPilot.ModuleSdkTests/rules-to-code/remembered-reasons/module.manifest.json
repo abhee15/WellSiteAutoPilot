@@ -1,0 +1,44 @@
+{
+  "manifestVersion": 2,
+  "moduleId": "parity.remembered-reasons",
+  "version": "1.0.0",
+  "displayName": "Remembered values in reasons and deep formulas, written as code",
+  "publisher": "WellSite AutoPilot",
+  "runtime": "DotNet",
+  "executionProfile": "ScheduledOneShot",
+  "entryPoint": "contract.unset",
+  "minimumSdkVersion": "1.2.0",
+  "requiredAdapterKey": "simulator",
+  "assetRequirements": [
+    {
+      "role": "well",
+      "minimumCount": 1,
+      "maximumCount": 1,
+      "requiredAssetTypeKey": null,
+      "requiredTraits": []
+    }
+  ],
+  "dataRequirements": [
+    {
+      "id": "fill",
+      "assetRole": "well",
+      "quantity": "PumpFillage",
+      "access": "Current",
+      "canonicalUnit": "%",
+      "maximumAgeSeconds": 3600,
+      "allowUncertainQuality": true,
+      "alias": "Fillage",
+      "valueSchema": {
+        "schemaId": "authoring.fill.number/v1",
+        "schema": {
+          "type": "number"
+        }
+      },
+      "requiredCapability": "engineering.current"
+    }
+  ],
+  "commandRequirements": [],
+  "outputRequirements": [],
+  "parameterSchema": null,
+  "providerDependencies": null
+}

@@ -14,12 +14,31 @@ const identifier = /^[A-Za-z0-9][A-Za-z0-9._#-]{0,127}(:[A-Za-z0-9][A-Za-z0-9._-
 // A controller setpoint's group and element names: a letter then letters, digits or underscores (see SetpointQuantity.IsIdentifier).
 export const setpointNamePattern = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 
-/** Assembles a setpoint's wire-form quantity ("Group:Element" or "Group#Ordinal:Element"); see SetpointQuantity. */
+// An ordinal is a whole number of 0 or more that fits the server's 32-bit integer (see SetpointQuantity.TryParse).
+const ordinalPattern = /^(0|[1-9][0-9]{0,9})$/;
+const isOrdinal = (ordinal: string) => ordinalPattern.test(ordinal) && Number(ordinal) <= 2147483647;
+
+/**
+ * Assembles a setpoint's wire-form quantity ("Group:Element" or "Group#Ordinal:Element"); see SetpointQuantity.TryFrom.
+ * tests/fixtures/setpoint-quantities.json holds this and the server to the same rules.
+ */
 export function setpointQuantity(group: string, ordinal: string, elementId: string): string | null {
   if (!setpointNamePattern.test(group) || !setpointNamePattern.test(elementId)) return null;
   if (ordinal === '') return `${group}:${elementId}`;
-  if (!/^(0|[1-9][0-9]*)$/.test(ordinal)) return null;
+  if (!isOrdinal(ordinal)) return null;
   return `${group}#${ordinal}:${elementId}`;
+}
+
+/** Where a setpoint is kept, as the parts an author types; the ordinal is '' when the group is not repeated. */
+export type SetpointLocation = { group: string; ordinal: string; elementId: string };
+
+/** Reads a setpoint's wire-form quantity back into its parts, or null when it is not one; see SetpointQuantity.TryParse. */
+export function parseSetpointQuantity(quantity: string): SetpointLocation | null {
+  const match = /^([^#:]*)(?:#([^#:]*))?:([^#:]*)$/.exec(quantity);
+  if (!match) return null;
+  const location = { group: match[1], ordinal: match[2] ?? '', elementId: match[3] };
+  // Assembled again from the parts, so only the exact form the server reads comes back ("A#:B" and "A#01:B" do not).
+  return setpointQuantity(location.group, location.ordinal, location.elementId) === quantity ? location : null;
 }
 
 // How many active alarms on the well: see ForeSiteAlarmContract.CountQuantity/CountUnit.
@@ -44,6 +63,15 @@ export const wellTestValidCapability = 'engineering.welltest-valid';
 /** A controller setpoint's configured value; see AdapterReadRules. */
 export const setpointCapability = 'engineering.setpoint';
 export const alarmCapability = 'engineering.alarm';
+/** A fact the provider records about the asset, such as its controller's device type, read as text. */
+export const attributeCapability = 'asset.attribute';
+// An enum input lists 1 to 32 different values of up to 64 characters (LogicModuleManifestValidator).
+const maximumAttributeValues = 32;
+const maximumAttributeValueLength = 64;
+// eslint-disable-next-line no-control-regex
+const controlCharacter = /[\u0000-\u001f\u007f]/;
+const plainValue = (value: string) =>
+  value !== '' && value.length <= maximumAttributeValueLength && !controlCharacter.test(value);
 /** A window of one reading reduced to a number; see AdapterReadRules. */
 export const historyCapability = 'engineering.history';
 export const historyAggregations = ['last', 'min', 'max', 'average', 'sum', 'count'] as const;
@@ -81,6 +109,77 @@ const dailyMaximumAgeSeconds = 172800;
 
 /** A scalar current reading that at least one registered adapter operation declares it can serve. */
 export type SourceOption = { quantity: string; capabilityId: string; unit: string | null; adapters: string[] };
+
+/** An asset attribute an adapter declares, with the values it is known to take (suggestions only, never a limit). */
+export type AttributeOption = { quantity: string; displayName: string; valueExamples: string[] };
+
+/** The asset attributes the adapters declare, by name; examples from several adapters are merged. */
+export function attributeOptionsFrom(adapters: readonly AdapterOperationsResponse[]): AttributeOption[] {
+  const byQuantity = new Map<string, AttributeOption>();
+  for (const adapter of adapters) {
+    for (const operation of adapter.operations ?? []) {
+      if (operation.capabilityId !== attributeCapability || !operation.quantity || operation.quantityPattern != null)
+        continue;
+      const examples = (operation.valueExamples ?? []).filter((value): value is string => typeof value === 'string');
+      const existing = byQuantity.get(operation.quantity);
+      if (existing) {
+        for (const value of examples) if (!existing.valueExamples.includes(value)) existing.valueExamples.push(value);
+        continue;
+      }
+      byQuantity.set(operation.quantity, {
+        quantity: operation.quantity,
+        displayName: operation.displayName || operation.quantity,
+        valueExamples: [...examples],
+      });
+    }
+  }
+  return [...byQuantity.values()].sort((a, b) => a.quantity.localeCompare(b.quantity));
+}
+
+/** The values listed for an attribute input: 1 to 32 different plain values of up to 64 characters, or else null. */
+function listedAttributeValues(values: readonly string[]): string[] | null {
+  const listed = values.map((value) => value.trim());
+  const sized = listed.length > 0 && listed.length <= maximumAttributeValues;
+  return sized && new Set(listed).size === listed.length && listed.every(plainValue) ? listed : null;
+}
+
+/** The values an author typed for an attribute input, one per line or comma separated, in order and without repeats. */
+export function attributeValuesFrom(text: string): string[] | null {
+  return listedAttributeValues([
+    ...new Set(
+      text
+        .split(/[,\n]/)
+        .map((value) => value.trim())
+        .filter((value) => value !== ''),
+    ),
+  ]);
+}
+
+/**
+ * Adds an asset attribute (for example the controller's device type) as an enum input of the values the module handles.
+ * It is text, so it has no unit and its schema is a string; the provider gives it no quality, so a module must accept
+ * uncertain data. A value the provider reports that the module does not list fails the run, so a module never takes a
+ * branch meant for another controller.
+ */
+export function addAttributeInput(manifestJson: string, quantity: string, values: readonly string[]): string {
+  const manifest = parseManifest(manifestJson);
+  const listed = listedAttributeValues(values);
+  if (!manifest || !identifier.test(quantity) || !listed) return manifestJson;
+  const ports = inputPorts(manifest);
+  if (ports.some((port) => port.quantity === quantity && port.requiredCapability === attributeCapability))
+    return manifestJson;
+  const input = newInput(manifest, ports);
+  const port: Json = {
+    ...input,
+    quantity,
+    allowUncertainQuality: true,
+    valueSchema: { schemaId: 'authoring.' + String(input.id) + '.string/v1', schema: { type: 'string' } },
+    requiredCapability: attributeCapability,
+    values: listed,
+    ...aliasIfTaken(ports, quantity, 'Attribute'),
+  };
+  return JSON.stringify(withInputs(manifest, [...ports, port]));
+}
 
 /** Derived only from the Adapter Operations registry; nothing here is hardcoded per provider. */
 export function sourceOptionsFrom(adapters: readonly AdapterOperationsResponse[]): SourceOption[] {
@@ -290,6 +389,28 @@ export function setInputMaximumAge(manifestJson: string, inputId: string, second
     withInputs(
       manifest,
       inputPorts(manifest).map((port) => (port.id === inputId ? { ...port, maximumAgeSeconds: seconds } : port)),
+    ),
+  );
+}
+
+/**
+ * Points a setpoint input at another place on the controller: a new group, ordinal or element, and the unit it is kept in.
+ * The input keeps the name its rules use (an input named by its quantity gets that name as its alias), so nothing that reads
+ * it changes. Unchanged text when the input is not a setpoint, the quantity is not one, the unit is blank or nothing moved.
+ */
+export function setSetpointLocation(manifestJson: string, inputId: string, quantity: string, unit: string): string {
+  const manifest = parseManifest(manifestJson);
+  const trimmed = unit.trim();
+  if (!manifest || !trimmed || !parseSetpointQuantity(quantity)) return manifestJson;
+  const ports = inputPorts(manifest);
+  const target = ports.find((port) => port.id === inputId && port.requiredCapability === setpointCapability);
+  if (!target || (target.quantity === quantity && target.canonicalUnit === trimmed)) return manifestJson;
+  return JSON.stringify(
+    withInputs(
+      manifest,
+      ports.map((port) =>
+        port === target ? { ...port, quantity, canonicalUnit: trimmed, alias: inputName(port) } : port,
+      ),
     ),
   );
 }

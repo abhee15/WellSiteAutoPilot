@@ -383,6 +383,7 @@ public static class ModuleProjectFormat
                    reads.DailyQuantities is not null && reads.AlarmQuantities is not null && reads.QuantityNames is not null &&
                    reads.CurrentQuantities.All(Named) && reads.HistoryQuantities.All(Named) && reads.WellTestQuantities.All(Named) &&
                    reads.DailyQuantities.All(Named) && reads.AlarmQuantities.All(Named) &&
+                   (reads.AttributeQuantities ?? []).All(Named) &&
                    // A reading family must be a pattern the app itself can check, or the CLI would judge names differently.
                    reads.QuantityNames.All(name => name is not null && Named(name.Capability) && AdapterQuantityNames.IsValidPattern(name.Pattern)) &&
                    reads.StructuredCurrentReads.All(read => read is not null && Named(read.Quantity) && Named(read.Capability) && Named(read.SchemaId)) &&

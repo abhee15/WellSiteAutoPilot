@@ -182,6 +182,7 @@ await WellSiteAutoPilot.ExecutionContractV2Tests.RulesSubmissionChecks.RunAsync(
 WellSiteAutoPilot.ExecutionContractV2Tests.RuleExpressionChecks.Run();
 WellSiteAutoPilot.ExecutionContractV2Tests.RulesEngineChecks.Run();
 WellSiteAutoPilot.ExecutionContractV2Tests.RulesNameFixtureChecks.Run();
+WellSiteAutoPilot.ExecutionContractV2Tests.SetpointQuantityFixtureChecks.Run();
 WellSiteAutoPilot.ExecutionContractV2Tests.RulesExpressionNameFixtureChecks.Run();
 WellSiteAutoPilot.ExecutionContractV2Tests.RulesContractChecks.Run();
 WellSiteAutoPilot.ExecutionContractV2Tests.RulesInputKindChecks.Run();
@@ -195,6 +196,7 @@ await WellSiteAutoPilot.ExecutionContractV2Tests.RulesActionGroupChecks.RunAsync
 await WellSiteAutoPilot.ExecutionContractV2Tests.RulesDecisionChecks.RunAsync();
 await WellSiteAutoPilot.ExecutionContractV2Tests.RulesConditionChecks.RunAsync();
 await WellSiteAutoPilot.ExecutionContractV2Tests.RulesFormulaCheckChecks.RunAsync();
+await WellSiteAutoPilot.ExecutionContractV2Tests.RulesReasonStateChecks.RunAsync();
 await WellSiteAutoPilot.ExecutionContractV2Tests.RulesStepNoteChecks.RunAsync();
 await WellSiteAutoPilot.ExecutionContractV2Tests.RulesTableChecks.RunAsync();
 WellSiteAutoPilot.ExecutionContractV2Tests.RulesUnitChecks.Run();

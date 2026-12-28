@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 import { ActionButton } from '../components/ActionButton';
 import { CheckboxField, NumberField, SelectField, TextField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
+import { SearchInput } from '../components/SearchInput';
 import { CardHead, NoteField, PlaceholderText } from './AuthoringCard';
 import '../components/detailFacts.css';
 import { CollapsibleSection, Section } from '../components/Section';
@@ -219,33 +220,82 @@ export function ExpressionField({
           {unitText(checked, value, unit)}
         </Notice>
       )}
-      <div className="authoring-palette" role="group" aria-label={t('flow.palette')}>
-        {names.map((name) => (
-          <button key={name} type="button" className="authoring-chip" onClick={() => insert(name)}>
-            {name}
-          </button>
-        ))}
-        {functionNames.map((name) => (
-          <button key={name} type="button" className="authoring-chip" data-function onClick={() => insert(name + '(')}>
-            {name}()
-          </button>
-        ))}
-        {[...tables].flatMap(([table, shape]) =>
-          shape.columns.map((column) => (
+      <ExpressionPalette names={names} tables={tables} onInsert={insert} />
+    </div>
+  );
+}
+
+/**
+ * The values and functions a formula may use, folded away until wanted: a large module offers dozens, and laid out in
+ * full they pushed the step's other fields a screen down. Opened, a box narrows them to the ones whose names hold what
+ * is typed, and a click puts one at the end of the formula.
+ */
+function ExpressionPalette({
+  names,
+  tables,
+  onInsert,
+}: {
+  names: string[];
+  tables: NameTables;
+  onInsert: (word: string) => void;
+}) {
+  const [find, setFind] = useState('');
+  const wanted = find.trim().toLowerCase();
+  const matches = (name: string) => wanted === '' || name.toLowerCase().includes(wanted);
+  const values = names.filter(matches);
+  const functions = functionNames.filter(matches);
+  // Each value column of a table, offered as the start of the lookup that reads it.
+  const columns = [...tables].flatMap(([table, shape]) => shape.columns.map((column) => ({ table, column })));
+  const lookups = columns.filter(({ table, column }) => matches(table + '.' + column));
+  return (
+    <CollapsibleSection
+      title={t('flow.palette')}
+      meta={names.length + functionNames.length + columns.length}
+      quiet
+      className="authoring-palette-fold"
+    >
+      <SearchInput
+        aria-label={t('flow.paletteFind')}
+        placeholder={t('flow.paletteFind')}
+        value={find}
+        maxLength={ruleLimits.maximumIdentifierLength}
+        onChange={(event) => setFind(event.target.value)}
+      />
+      {values.length + functions.length + lookups.length === 0 ? (
+        <p className="authoring-palette-none">{t('flow.paletteNone', { text: find.trim() })}</p>
+      ) : (
+        <div className="authoring-palette" role="group" aria-label={t('flow.palette')}>
+          {values.map((name) => (
+            <button key={name} type="button" className="authoring-chip" onClick={() => onInsert(name)}>
+              {name}
+            </button>
+          ))}
+          {functions.map((name) => (
+            <button
+              key={name}
+              type="button"
+              className="authoring-chip"
+              data-function
+              onClick={() => onInsert(name + '(')}
+            >
+              {name}()
+            </button>
+          ))}
+          {lookups.map(({ table, column }) => (
             <button
               key={table + '.' + column}
               type="button"
               className="authoring-chip"
               data-function
               aria-label={t('flow.tableChip', { table, column })}
-              onClick={() => insert('lookup(' + table + ', ' + column + ', ')}
+              onClick={() => onInsert('lookup(' + table + ', ' + column + ', ')}
             >
               {table}.{column}
             </button>
-          )),
-        )}
-      </div>
-    </div>
+          ))}
+        </div>
+      )}
+    </CollapsibleSection>
   );
 }
 

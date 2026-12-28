@@ -35,8 +35,10 @@ internal static class RulesExpressionNameFixtureChecks
         foreach (var item in templates)
         {
             var text = item.GetProperty("template").GetString() ?? string.Empty;
-            var expected = item.GetProperty("names").EnumerateArray().Select(name => name.GetString() ?? string.Empty).ToArray();
-            var actual = RuleTemplate.Names(text);
+            var expected = item.GetProperty("names").EnumerateArray()
+                .Select(name => Describe(name.GetProperty("name").GetString() ?? string.Empty, name.GetProperty("state").GetBoolean()))
+                .ToArray();
+            var actual = RuleTemplate.Placeholders(text).Select(placeholder => Describe(placeholder.Name, placeholder.Previous)).ToArray();
             Expect(expected.SequenceEqual(actual, StringComparer.Ordinal),
                 $"The reason '{text}' writes [{string.Join(", ", actual)}], but the fixture says [{string.Join(", ", expected)}].");
         }
@@ -46,6 +48,9 @@ internal static class RulesExpressionNameFixtureChecks
 
     private static string Describe(string name, int start, bool state, bool table) =>
         $"{name}@{start}{(state ? " (state)" : string.Empty)}{(table ? " (table)" : string.Empty)}";
+
+    // A reason's placeholder is a run state when it is written {previous(Name)}.
+    private static string Describe(string name, bool state) => name + (state ? " (state)" : string.Empty);
 
     // A name is a run state when it is the whole first argument of previous or hasPrevious, and a table when it is the first
     // argument of lookup or inTable; brackets add no node, so previous((Count)) still reads the state Count. The second

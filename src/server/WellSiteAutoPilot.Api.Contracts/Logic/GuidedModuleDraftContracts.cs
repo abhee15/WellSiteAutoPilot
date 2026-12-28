@@ -32,9 +32,23 @@ public sealed record GuidedProviderResponse(string AdapterKey, string DisplayNam
 
 public sealed record GuidedExternalSourceResponse(string Key, string DisplayName);
 
-/// <summary>A catalogue entry for a working example module. Starting one makes a new draft from it.</summary>
+/// <summary>
+/// A catalogue entry for a working example module. Starting one makes a new draft from it. <paramref name="Setpoints"/> are
+/// the controller setpoints it reads, where the controller it was written for keeps them; the author confirms or changes
+/// each when starting it.
+/// </summary>
 public sealed record GuidedModuleSampleResponse(string Id, string Title, string Summary, string AdapterKey, string Category,
-    IReadOnlyList<string> Tags, IReadOnlyList<string> Showcases, IReadOnlyList<string> Limitations);
+    IReadOnlyList<string> Tags, IReadOnlyList<string> Showcases, IReadOnlyList<string> Limitations,
+    IReadOnlyList<GuidedSampleSetpointResponse> Setpoints);
+
+/// <summary>One setpoint a sample reads: its input, the name its rules use, and the group, ordinal, element and unit it suggests.</summary>
+public sealed record GuidedSampleSetpointResponse(string InputId, string Name, string Group, int? Ordinal, string ElementId, string Unit);
+
+/// <summary>Starts a sample. <paramref name="Setpoints"/> say where the author's controller keeps the sample's setpoints.</summary>
+public sealed record StartGuidedModuleSampleRequest(IReadOnlyList<GuidedSampleSetpointRequest>? Setpoints);
+
+/// <summary>Where one of the sample's setpoints is kept: a "Group:Element" or "Group#Ordinal:Element" setpoint and its unit.</summary>
+public sealed record GuidedSampleSetpointRequest(string InputId, string Group, int? Ordinal, string ElementId, string Unit);
 
 public sealed record GuidedModuleReviewItemResponse(Guid DraftId, int Revision, string DisplayName, DateTimeOffset SubmittedAtUtc);
 
@@ -57,11 +71,19 @@ public sealed record GuidedLivePreviewRequest(int ExpectedRevision, Guid AssetId
 
 public sealed record GuidedAssetCompatibilityResponse(IReadOnlyList<GuidedInputCompatibilityResponse> Inputs);
 
+/// <summary><paramref name="ProviderMessage"/> is what the provider said when it refused the read (ADR-014), shown beside the code.</summary>
 public sealed record GuidedInputCompatibilityResponse(string InputId, string Quantity, string Status, string? ReasonCode,
-    long? AgeSeconds = null, int? MaximumAgeSeconds = null);
+    long? AgeSeconds = null, int? MaximumAgeSeconds = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ProviderMessage = null);
 
+/// <summary>
+/// <paramref name="FailureInputId"/> names the input whose reading stopped the preview, and <paramref name="FailureProviderMessage"/>
+/// carries what its provider said when it refused the read (ADR-014); both are absent when nothing stopped it.
+/// </summary>
 public sealed record GuidedRulesLivePreviewResponse(int Revision, string? FailureCode, GuidedRulesPreviewResponse? Result,
-    IReadOnlyList<GuidedLiveReadingResponse> Readings);
+    IReadOnlyList<GuidedLiveReadingResponse> Readings,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FailureInputId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FailureProviderMessage = null);
 
 public sealed record GuidedLiveReadingResponse(string InputId, string Quantity, decimal? Value, string Unit,
     DateTimeOffset TimestampUtc, string Quality, string? TimestampKind, GuidedLiveHistoryResponse? History = null,

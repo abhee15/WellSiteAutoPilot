@@ -11,7 +11,7 @@ namespace WellSiteAutoPilot.ExecutionContractV2Tests;
 /// Lookup tables (ADR-015): engineering data a module holds, such as a pumping unit's speed table, read with
 /// lookup(Table, Column, key) and inTable(Table, key). A table is checked as strictly as any other step, read the same way by
 /// every match, fails a run closed on a key it has no row for, warns on units like the other functions, and needs module SDK
-/// 1.5, so an older worker refuses the package instead of misreading it.
+/// 1.6, so an older worker refuses the package instead of misreading it.
 /// </summary>
 internal static class RulesTableChecks
 {
@@ -68,7 +68,7 @@ internal static class RulesTableChecks
         Expect(!models.ContainsKey("match") && !models["rows"]![0]!.AsObject().ContainsKey("key"),
             "A table that matches exactly writes no match, and a text row writes no number key: " + models.ToJsonString());
         Expect(definition.MinimumSdkVersion == RulesDefinition.TablesSdkVersion && (definition with { Tables = null }).MinimumSdkVersion == "1.1.0",
-            "Tables need module SDK 1.5; without them the module needs what it needed before.");
+            "Tables need module SDK 1.6; without them the module needs what it needed before.");
         var plain = definition.WithoutNotes();
         Expect(plain.Tables![0].Note is null && plain.Tables[0].Rows.Count == 3 && plain.Tables[0].Rows[1].Values[1] == 900m,
             "The run's copy of the logic keeps every row and leaves the note out.");
@@ -226,14 +226,14 @@ internal static class RulesTableChecks
             [new("well", 1, 1, null, [])],
             [new("fill", "well", "Fill", "Current", "%", 3600, false), new("spm", "well", "Spm", "Current", "spm", 3600, false)], []);
         var built = await RulesPackageBuilder.BuildAsync(manifest, RulesDefinition.Parse(Tabled));
-        Expect(built.Package.Manifest.MinimumSdkVersion == RulesDefinition.TablesSdkVersion, "A package with tables needs module SDK 1.5.");
+        Expect(built.Package.Manifest.MinimumSdkVersion == RulesDefinition.TablesSdkVersion, "A package with tables needs module SDK 1.6.");
         var packaged = built.Package.RulesModule?.Definition ?? throw new InvalidOperationException("A rules package must load a rules module.");
         Expect(packaged.Tables is { Count: 3 } tables && tables[0].Note is null && tables[0].Rows.Count == 3, "The package carries the tables without their notes.");
         LogicModulePackageCompatibility.ValidateHost(built.Package.Manifest, LogicRuntimeKind.DotNet, RulesDefinition.TablesSdkVersion);
         try
         {
-            LogicModulePackageCompatibility.ValidateHost(built.Package.Manifest, LogicRuntimeKind.DotNet, "1.4.0");
-            throw new InvalidOperationException("A worker on module SDK 1.4 must refuse a package with tables.");
+            LogicModulePackageCompatibility.ValidateHost(built.Package.Manifest, LogicRuntimeKind.DotNet, RulesDefinition.PreviousInReasonsSdkVersion);
+            throw new InvalidOperationException("A worker on module SDK 1.5 must refuse a package with tables.");
         }
         catch (WellSiteAutoPilotException ex) when (ex.Code == "MODULE_SDK_INCOMPATIBLE")
         {

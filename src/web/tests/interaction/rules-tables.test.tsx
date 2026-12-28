@@ -1,12 +1,14 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RulesReview } from '../../src/views/AuthoringReview';
+import { AuditsEditor } from '../../src/views/AuthoringRunState';
 import { AuthoringStepEditor } from '../../src/views/AuthoringStepEditor';
 import type { AuthoringInputContext } from '../../src/views/AuthoringStepEditor';
 import { blankContractManifest } from '../../src/views/contractManifest';
 import { checkExpression } from '../../src/views/expressionCheck';
 import { flowGraph, flowNodeKey } from '../../src/views/flowGraph';
 import {
+  addAudit,
   addCalculation,
   addParameter,
   addTable,
@@ -21,8 +23,10 @@ import {
   removeTable,
   removeTableColumn,
   serializeRules,
+  setAuditForm,
   setTableKeyKind,
   tableProblems,
+  updateAudit,
   updateCalculation,
   updateTable,
 } from '../../src/views/rulesModel';
@@ -70,7 +74,17 @@ const lastModel = (onChange: ReturnType<typeof vi.fn>) => onChange.mock.calls.at
 describe('the formula check reads tables the way the server does', () => {
   const tables = expressionTables(logic);
   const check = (text: string) =>
-    checkExpression(text, ['Spm', 'Fill', 'UnitModel'], new Map(), new Map([['UnitModel', 'text']]), new Map([['Spm', 'spm'], ['Fill', '%']]), tables);
+    checkExpression(
+      text,
+      ['Spm', 'Fill', 'UnitModel'],
+      new Map(),
+      new Map([['UnitModel', 'text']]),
+      new Map([
+        ['Spm', 'spm'],
+        ['Fill', '%'],
+      ]),
+      tables,
+    );
 
   it('gives lookup the unit of its column and inTable a yes or no', () => {
     expect(check('lookup(UnitSpeeds, CornerSpeed, Spm)')).toEqual({ kind: 'number', unit: 'rpm', warnings: [] });
@@ -116,7 +130,11 @@ describe('tables in the rules model', () => {
     expect(newNameProblem(logic, 'setting', [], 'UnitSpeeds')).toBe('duplicate');
     expect(newNameProblem(logic, 'table', [], 'lookup')).toBe('name');
     const added = addTable(emptyRules, 'Strokes');
-    expect(added.tables?.[0]).toMatchObject({ id: 'Strokes', columns: [{ id: 'Value' }], rows: [{ key: 0, values: [0] }] });
+    expect(added.tables?.[0]).toMatchObject({
+      id: 'Strokes',
+      columns: [{ id: 'Value' }],
+      rows: [{ key: 0, values: [0] }],
+    });
     expect(tableProblems(added, []).size).toBe(0);
     expect(removeTable(added, 0)).not.toHaveProperty('tables');
   });
@@ -145,7 +163,10 @@ describe('tables in the rules model', () => {
       ],
       unread: [],
     });
-    expect(readPastedRows(speeds, '1, 3.5, 450\n2; 4\n3,x,1')).toEqual({ rows: [{ key: 1, values: [3.5, 450] }], unread: [2, 3] });
+    expect(readPastedRows(speeds, '1, 3.5, 450\n2; 4\n3,x,1')).toEqual({
+      rows: [{ key: 1, values: [3.5, 450] }],
+      unread: [2, 3],
+    });
     expect(readPastedRows(models, 'RF-900,4.5').rows).toEqual([{ keyText: 'RF-900', values: [4.5] }]);
   });
 
@@ -192,7 +213,13 @@ describe('the table editor', () => {
   it('takes rows typed or pasted one to a line, and keeps the last complete rows while a line is unfinished', () => {
     const onChange = vi.fn();
     render(
-      <AuthoringStepEditor step={{ kind: 'table', index: 0 }} rules={logic} inputNames={['Spm']} inputs={inputs} onChange={onChange} />,
+      <AuthoringStepEditor
+        step={{ kind: 'table', index: 0 }}
+        rules={logic}
+        inputNames={['Spm']}
+        inputs={inputs}
+        onChange={onChange}
+      />,
     );
     const rows = screen.getByLabelText('One row per line: Speed, MaxSpeed, CornerSpeed');
     fireEvent.change(rows, { target: { value: '1\t3.5\t450\n2\t4.5\t600\n4\t6.1\t900' } });
@@ -207,7 +234,13 @@ describe('the table editor', () => {
   it('refuses to remove a column a formula reads, and names the formula', () => {
     const onChange = vi.fn();
     render(
-      <AuthoringStepEditor step={{ kind: 'table', index: 0 }} rules={logic} inputNames={['Spm']} inputs={inputs} onChange={onChange} />,
+      <AuthoringStepEditor
+        step={{ kind: 'table', index: 0 }}
+        rules={logic}
+        inputNames={['Spm']}
+        inputs={inputs}
+        onChange={onChange}
+      />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Remove column CornerSpeed' }));
     expect(onChange).not.toHaveBeenCalled();
@@ -222,5 +255,33 @@ describe('the table editor', () => {
     expect(screen.getByRole('table', { name: 'Rows of UnitSpeeds' })).toBeTruthy();
     expect(screen.getByText('Made-up numbers.')).toBeTruthy();
     expect(screen.getByRole('table', { name: 'Rows of Models' })).toBeTruthy();
+  });
+});
+
+describe('the formula palette', () => {
+  it("offers each of a table's value columns as the start of the lookup that reads it", () => {
+    const onChange = vi.fn();
+    const rules: RulesModel = updateAudit(
+      setAuditForm(addAudit({ ...emptyRules, tables: [speeds] }, 'Speeds'), 0, 'formula'),
+      0,
+      {
+        check: 'Spm > 0',
+        onFail: { outcomeCode: 'HOLD' },
+      },
+    );
+    render(<AuditsEditor rules={rules} inputNames={['Spm']} onChange={onChange} />);
+    const fold = screen.getByText('Values and functions').closest('details');
+    fold!.open = true;
+    fireEvent(fold!, new Event('toggle'));
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a value or function' }), {
+      target: { value: 'speeds.' },
+    });
+    const palette = within(screen.getByRole('group', { name: 'Values and functions' }));
+    expect(palette.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'UnitSpeeds.MaxSpeed',
+      'UnitSpeeds.CornerSpeed',
+    ]);
+    fireEvent.click(palette.getByRole('button', { name: 'Read MaxSpeed from UnitSpeeds' }));
+    expect((onChange.mock.calls[0]?.[0] as RulesModel).audits?.[0]?.check).toMatch(/lookup\(UnitSpeeds, MaxSpeed, $/);
   });
 });

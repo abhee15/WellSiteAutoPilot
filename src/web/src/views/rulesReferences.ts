@@ -30,11 +30,15 @@ export interface ColumnName {
   end: number;
 }
 
-/** A {Name} placeholder in a reason, by the position of the name inside the braces. */
+/**
+ * A placeholder in a reason, by the position of the name inside the braces: {Name} for a value, or {previous(Name)} for
+ * the value a run state kept from the last run, which is a state read.
+ */
 export interface TemplateName {
   name: string;
   start: number;
   end: number;
+  state: boolean;
 }
 
 const keywords = new Set(['true', 'false', 'and', 'or', 'not']);
@@ -146,7 +150,14 @@ export function columnNames(expression: string): ColumnName[] {
   );
 }
 
-/** Every {Name} a reason writes, as the server's RuleTemplate reads it; {{ and }} are braces, not placeholders. */
+const placeholderName = /^[A-Za-z][A-Za-z0-9_]*$/;
+// "previous" in any case of its ASCII letters, as the server reads it; non-ASCII letters never fold to ASCII under /i.
+const previousPlaceholder = /^(previous\()([A-Za-z][A-Za-z0-9_]*)\)$/i;
+
+/**
+ * Every placeholder a reason writes, as the server's RuleTemplate reads it: {Name}, and {previous(Name)} as a state read.
+ * {{ and }} are braces, not placeholders.
+ */
 export function templateNames(template: string): TemplateName[] {
   const found: TemplateName[] = [];
   for (let index = 0; index < template.length; index++) {
@@ -158,8 +169,13 @@ export function templateNames(template: string): TemplateName[] {
     if (c !== '{') continue;
     const end = template.indexOf('}', index + 1);
     if (end < 0) break;
-    const name = template.slice(index + 1, end);
-    if (/^[A-Za-z][A-Za-z0-9_]*$/.test(name)) found.push({ name, start: index + 1, end });
+    const text = template.slice(index + 1, end);
+    const previous = previousPlaceholder.exec(text);
+    if (placeholderName.test(text)) found.push({ name: text, start: index + 1, end, state: false });
+    else if (previous) {
+      const start = index + 1 + previous[1].length;
+      found.push({ name: previous[2], start, end: start + previous[2].length, state: true });
+    }
     index = end;
   }
   return found;
@@ -283,7 +299,9 @@ function rangesOf(text: string, role: TextRole, name: string, space: Namespace):
     case 'expression':
       return expressionNames(text).filter((item) => item.name === name && namespaceOfName(item) === space);
     case 'template':
-      return space === 'value' ? templateNames(text).filter((item) => item.name === name) : [];
+      return space === 'table'
+        ? []
+        : templateNames(text).filter((item) => item.name === name && (item.state ? 'state' : 'value') === space);
     case 'valueName':
       return space === 'value' && text === name ? [{ start: 0, end: text.length }] : [];
     case 'stateName':
@@ -368,7 +386,7 @@ export function logicReads(model: RulesModel): LogicRead[] {
           add({ place, name: item.name, state: item.state, writes: false, ...(item.table ? { table: true } : {}) });
         break;
       case 'template':
-        for (const item of templateNames(text)) add({ place, name: item.name, state: false, writes: false });
+        for (const item of templateNames(text)) add({ place, name: item.name, state: item.state, writes: false });
         break;
       case 'valueName':
         add({ place, name: text, state: false, writes: false });

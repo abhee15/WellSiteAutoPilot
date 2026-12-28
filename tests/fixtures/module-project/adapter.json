@@ -1,7 +1,7 @@
 {
   "adapter": {
     "key": "foresite",
-    "descriptionVersion": 3,
+    "descriptionVersion": 4,
     "displayName": "ForeSite",
     "externalSources": [
       {
@@ -1072,6 +1072,10 @@
               "ESP"
             ]
           }
+        ],
+        "attributeQuantities": [
+          "DeviceType",
+          "WellType"
         ]
       }
     }

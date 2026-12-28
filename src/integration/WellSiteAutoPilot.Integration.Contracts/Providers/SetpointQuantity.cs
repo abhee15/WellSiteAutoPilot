@@ -17,6 +17,18 @@ public sealed record SetpointQuantity(string Group, int? Ordinal, string Element
 
     public static bool IsValid(string? quantity) => TryParse(quantity, out _);
 
+    /// <summary>
+    /// Builds a declaration from the parts an author types. It is built, written and read back, so a part that carries a
+    /// separator of its own ("Set#1" as a group, "A:B" as an element) is refused instead of read as some other declaration.
+    /// The web app's setpointQuantity follows the same rules; tests/fixtures/setpoint-quantities.json holds both to them.
+    /// </summary>
+    public static bool TryFrom(string? group, int? ordinal, string? elementId, out SetpointQuantity? result)
+    {
+        var candidate = new SetpointQuantity(group ?? string.Empty, ordinal, elementId ?? string.Empty);
+        result = TryParse(candidate.ToString(), out var parsed) && parsed == candidate ? parsed : null;
+        return result is not null;
+    }
+
     public static bool TryParse(string? quantity, out SetpointQuantity? result)
     {
         result = null;

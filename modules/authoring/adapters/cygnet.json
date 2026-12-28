@@ -59,7 +59,8 @@
         "servesDailyQuantities": false,
         "servesSetpoints": true,
         "servesAlarmCounts": false,
-        "applicability": []
+        "applicability": [],
+        "attributeQuantities": []
       }
     }
   ]

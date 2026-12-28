@@ -891,6 +891,60 @@ it('states how old a stale reading is, the limit, and the smallest allowance tha
   }
 });
 
+it('names the reading that stopped a live preview and shows what its provider said (gap 42)', async () => {
+  const said = 'Failed to execute UIS command GETSPDATA on well 10 (UNIT05.UIS::AEPOC_00001).';
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify([{ id: 'w1', name: 'Well 7', isActive: true, ownerConnectionId: 'source', path: [] }]),
+        ),
+    ),
+  );
+  vi.mocked(checkGuidedModuleAssetCompatibility).mockResolvedValue({
+    data: {
+      inputs: [
+        {
+          inputId: 'pumpoff',
+          quantity: 'SetPoints:POLoadSP',
+          status: 'Unavailable',
+          reasonCode: 'FORESITE_SETPOINTS_ERROR',
+          providerMessage: said,
+        },
+      ],
+    },
+  } as never);
+  vi.mocked(previewGuidedModuleRulesWithLiveInputs).mockResolvedValue({
+    data: {
+      failureCode: 'FORESITE_SETPOINTS_ERROR',
+      failureInputId: 'pumpoff',
+      failureProviderMessage: said,
+      readings: [],
+    },
+  } as never);
+  try {
+    render(
+      <GuidedLivePreview
+        draftId="d-gap42"
+        revision={1}
+        inputs={[{ id: 'pumpoff', quantity: 'SetPoints:POLoadSP', name: 'Pump-off setpoint' }]}
+        onSaveScenario={() => {}}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('Asset name or ID'), { target: { value: 'well' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Find assets' }));
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Asset' }), { target: { value: 'w1' } });
+    // The asset check already says why the reading could not be verified.
+    expect(await screen.findByText(new RegExp('The provider said: ' + said.replace(/[.()]/g, '\\$&')))).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Run live preview' }));
+    expect(await screen.findByText('Stopped at Pump-off setpoint.')).toBeTruthy();
+    expect(screen.getAllByText(new RegExp(said.replace(/[.()]/g, '\\$&')))).toHaveLength(2);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it('states the preview is read-only and saves a live run as a scenario with the observed outcome', async () => {
   const fetch = vi.fn(
     async () =>

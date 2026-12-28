@@ -42,12 +42,15 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         var asOf = clock.GetUtcNow();
         var texts = new Dictionary<string, string>(StringComparer.Ordinal);
         var emptyHistory = new List<string>();
-        string? failure = null;
+        // The first input that stops the preview, with what its provider said, so the author sees which reading and why.
+        PreviewFailure? failure = null;
+        void Fail(string inputId, string code, string? providerMessage = null) =>
+            failure ??= new(code, inputId, providerMessage);
         foreach (var input in manifest.DataRequirements)
         {
             if (draft.Content.SourceHints?.Any(item => item.InputId == input.Id) == true)
             {
-                failure ??= "GUIDED_LIVE_INPUT_EXTERNAL";
+                Fail(input.Id, "GUIDED_LIVE_INPUT_EXTERNAL");
                 continue;
             }
 
@@ -55,7 +58,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
             if (UnsupportedReason(manifest, initial, rule, input) is { } reason)
             {
                 if (OptionalInputs.Blocks(input, reason, optionalHonoured: true))
-                    failure ??= reason;
+                    Fail(input.Id, reason);
                 continue;
             }
 
@@ -66,9 +69,9 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
                     { History = value.History, Text = value.Text });
                 if (input.IsEnum ? value.Text is null || value.StructuredValue is not null
                     : value.Value is null || value.StructuredValue is not null)
-                    failure ??= "MODULE_DECLARATIVE_INPUT_UNAVAILABLE";
+                    Fail(input.Id, "MODULE_DECLARATIVE_INPUT_UNAVAILABLE");
                 else if (value.TimestampKind == "UnverifiedScan")
-                    failure ??= "EXECUTION_INPUT_TIMESTAMP_UNVERIFIED";
+                    Fail(input.Id, "EXECUTION_INPUT_TIMESTAMP_UNVERIFIED");
                 else
                 {
                     LogicModuleInputValidation.ValidateObservation(value.Quantity, value.Unit, value.TimestampUtc,
@@ -90,7 +93,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
             catch (WellSiteAutoPilotException exception) when (exception.Kind is FailureKind.Validation or
                 FailureKind.DependencyUnavailable or FailureKind.DependencyTimeout)
             {
-                failure ??= exception.Code;
+                Fail(input.Id, exception.Code, exception.ProviderMessage);
             }
         }
 
@@ -98,7 +101,8 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         var result = failure is null
             ? await drafts.PreviewRulesAsync(draftId, expectedRevision, values, new Dictionary<string, decimal>(), subject, texts, null, emptyHistory, asOf, cancellationToken: cancellationToken)
             : null;
-        return new(result, failure, readings);
+        return new(result, failure?.Code, readings)
+            { FailureInputId = failure?.InputId, FailureProviderMessage = failure?.ProviderMessage };
     }
 
     public async Task<IReadOnlyList<GuidedInputCompatibility>> CheckCompatibilityAsync(Guid draftId, int expectedRevision,
@@ -213,7 +217,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
             return exception.Code == "EXECUTION_INPUT_STALE" && observedAt is { } at
                 ? new(input.Id, input.Quantity, status, exception.Code,
                     (long)(clock.GetUtcNow() - at).TotalSeconds, input.MaximumAgeSeconds)
-                : new(input.Id, input.Quantity, status, exception.Code);
+                : new(input.Id, input.Quantity, status, exception.Code) { ProviderMessage = exception.ProviderMessage };
         }
     }
 
@@ -757,9 +761,23 @@ public sealed record GuidedReportedWellTest(DateTimeOffset? SampleDate, DateTime
 public sealed record GuidedDiscoveredQuantity(string Quantity, string? Unit, string Status);
 
 public sealed record GuidedInputCompatibility(string InputId, string Quantity, string Status, string? ReasonCode,
-    long? AgeSeconds = null, int? MaximumAgeSeconds = null);
+    long? AgeSeconds = null, int? MaximumAgeSeconds = null)
+{
+    /// <summary>What the provider said when it refused this input's read (ADR-014); null when it said nothing.</summary>
+    public string? ProviderMessage { get; init; }
+}
 
-public sealed record GuidedRulesLivePreview(RulesRunResult? Result, string? FailureCode, IReadOnlyList<GuidedLiveReading> Readings);
+public sealed record GuidedRulesLivePreview(RulesRunResult? Result, string? FailureCode, IReadOnlyList<GuidedLiveReading> Readings)
+{
+    /// <summary>The input whose reading stopped the preview; null when nothing stopped it.</summary>
+    public string? FailureInputId { get; init; }
+
+    /// <summary>What that input's provider said when it refused the read (ADR-014); null when it said nothing.</summary>
+    public string? FailureProviderMessage { get; init; }
+}
+
+internal sealed record PreviewFailure(string Code, string InputId, string? ProviderMessage);
+
 public sealed record GuidedLiveReading(string InputId, string Quantity, decimal? Value, string Unit,
     DateTimeOffset TimestampUtc, string Quality, string? TimestampKind)
 {

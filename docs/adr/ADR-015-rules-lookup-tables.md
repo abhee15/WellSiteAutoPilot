@@ -63,7 +63,7 @@ carry the table in their code.
 - The module SDK carries the table (`RulesProgramTable`) in the program and does the reading (`RuleTables`), so the rules
   engine and a module written from rules as .NET code read a table the same way, and `RuleValues` offers `Lookup` and
   `InTable` beside `Previous`. The Python port (`wsa_rules.py`) does the same with `Num`, so a result matches to the last digit.
-- A definition with tables needs module SDK 1.5; the worker refuses a package that declares an older SDK, and an older engine
+- A definition with tables needs module SDK 1.6; the worker refuses a package that declares an older SDK, and an older engine
   refuses the unknown `tables` field. A definition without tables is unchanged and still needs what it needed before.
 - The C# records stay the source of the schema, the language catalogue and the web's generated model (ADR-013).
 

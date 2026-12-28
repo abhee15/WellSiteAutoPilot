@@ -94,6 +94,28 @@
       }
     },
     {
+      "id": "controller",
+      "assetRole": "well",
+      "quantity": "DeviceType",
+      "access": "Current",
+      "canonicalUnit": null,
+      "maximumAgeSeconds": null,
+      "allowUncertainQuality": true,
+      "alias": "Controller",
+      "required": false,
+      "values": [
+        "WellPilotRPOC",
+        "LufkinSam"
+      ],
+      "valueSchema": {
+        "schemaId": "authoring.controller.string/v1",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "requiredCapability": "asset.attribute"
+    },
+    {
       "id": "spm",
       "assetRole": "well",
       "quantity": "CurrentSPM",

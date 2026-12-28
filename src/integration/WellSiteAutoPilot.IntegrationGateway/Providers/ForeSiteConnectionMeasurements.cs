@@ -109,7 +109,8 @@ public sealed class ForeSiteConnectionMeasurements(IHttpClientFactory clients, T
             }
             finally { entry.Gate.Release(); }
         }
-        catch (ForeSiteMeasurementException error) { throw Failure(error.Code); }
+        // The code stays the contract; ForeSite's own explanation rides beside it, normalized (ADR-014). Diagnostic text does not.
+        catch (ForeSiteMeasurementException error) { throw Failure(error.Code, error.ProviderMessage); }
         catch (ForeSiteTokenException) { throw Failure("FORESITE_AUTHENTICATION_FAILED"); }
         catch (HttpRequestException) { throw Failure("FORESITE_UNREACHABLE"); }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { throw new WellSiteAutoPilotException("FORESITE_READ_TIMEOUT", FailureKind.DependencyTimeout,
@@ -184,6 +185,7 @@ public sealed class ForeSiteConnectionMeasurements(IHttpClientFactory clients, T
         public DateTimeOffset LastUse { get; set; } = now;
         public void Dispose() { Client.Dispose(); Gate.Dispose(); }
     }
-    private static WellSiteAutoPilotException Failure(string code) => new(code, FailureKind.DependencyUnavailable,
-        "The saved ForeSite connection did not provide the requested data.");
+    private static WellSiteAutoPilotException Failure(string code, string? providerMessage = null) => new(code,
+        FailureKind.DependencyUnavailable, "The saved ForeSite connection did not provide the requested data.")
+        { ProviderMessage = providerMessage };
 }

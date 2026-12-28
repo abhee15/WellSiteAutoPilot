@@ -26,13 +26,15 @@ public sealed record AdapterOperationLimitsResponse(int MaximumQuantities, int M
 /// One read the adapter declares. <paramref name="QuantityPattern"/>, when set, makes it a family of readings: any quantity whose
 /// whole name matches it is read this way, and <paramref name="Quantity"/> is an example, not a reading to offer by itself.
 /// <paramref name="AppliesTo"/>, when set, names the classes of its asset type the reading exists for; an asset of another class
-/// never reports it.
+/// never reports it. <paramref name="ValueExamples"/> are values an asset attribute read is known to take, offered to authors as
+/// suggestions only: the provider may report others.
 /// </summary>
 public sealed record AdapterOperationResponse(string Key, string DisplayName, string Description, string Capability,
     string CapabilityId, string ContractVersion, string Effect, AdapterOperationSchemaResponse Request,
     AdapterOperationSchemaResponse Response, string TimestampSemantics, string QualitySemantics,
     AdapterOperationLimitsResponse Limits, string? Quantity, string? ResourceKind, string? Unit, string? StructuredSchemaId, AdapterOperationSchemaResponse? StructuredResponse, AdapterOperationDocumentationResponse? Documentation,
-    string? StructuredJsonSchema = null, string? QuantityPattern = null, IReadOnlyList<string>? AppliesTo = null);
+    string? StructuredJsonSchema = null, string? QuantityPattern = null, IReadOnlyList<string>? AppliesTo = null,
+    IReadOnlyList<string>? ValueExamples = null);
 
 /// <summary>Connection readiness only. It does not authorize asset reads or assert that an individual point exists.</summary>
 public sealed record ConnectionOperationsResponse(Guid ConnectionId, int ConnectionRevision, string AdapterKey,
