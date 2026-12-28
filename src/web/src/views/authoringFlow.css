@@ -503,6 +503,11 @@
   grid-column: 1 / -1;
 }
 
+/* A formula reads left to right and can run long, so it always takes the card's whole width. */
+.authoring-card-body > .authoring-expression {
+  grid-column: 1 / -1;
+}
+
 .authoring-add {
   display: grid;
   gap: var(--space-12);
@@ -520,6 +525,21 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-6);
+}
+
+/* The folded list of values and functions sits close under its formula, without a section's divider rhythm. */
+.authoring-expression > .authoring-palette-fold {
+  padding-block: var(--space-4);
+}
+
+.authoring-palette-fold > .ui-section-body {
+  padding-block-start: var(--space-8);
+}
+
+.authoring-palette-none {
+  margin: 0;
+  color: var(--color-text-subtle);
+  font-size: var(--font-size-body-small);
 }
 
 .authoring-chip {
@@ -618,6 +638,20 @@
   display: grid;
   gap: var(--space-12);
   min-width: 0;
+  container: authoring-step / inline-size;
+}
+
+/* In a narrow place, such as the side panel beside the chart, two fields side by side each cut their text short, so the
+   chosen step's fields stack one to a row. */
+@container authoring-step (width < 30em) {
+  .authoring-card-body,
+  .authoring-card-body-wide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .authoring-card-body > .ui-field:has(.ui-field-message) {
+    grid-column: auto;
+  }
 }
 
 .authoring-flow-step:focus-visible {
