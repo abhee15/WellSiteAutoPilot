@@ -27,7 +27,7 @@ it('an administrator hides an unused-by-name type with a note, which the server 
   window.location.hash = '#assets/types';
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Show details of Well' }));
-  fireEvent.change(screen.getByLabelText('Note (optional, up to 200 characters)'), { target: { value: '  superseded  ' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Note Optional' }), { target: { value: '  superseded  ' } });
   fireEvent.click(screen.getByRole('button', { name: 'Hide this type' }));
   await waitFor(() => expect(calls).toEqual([{ url: `/api/v1/asset-types/${typeId}/hide`, method: 'PUT', body: { note: 'superseded' } }]));
 });
