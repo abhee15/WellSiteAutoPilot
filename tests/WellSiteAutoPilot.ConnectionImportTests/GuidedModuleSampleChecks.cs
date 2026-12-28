@@ -98,6 +98,15 @@ internal static class GuidedModuleSampleChecks
             if (stored.Edit(stored.Revision, stored.Content with { Origin = null }).Content.Origin != stored.Content.Origin ||
                 stored.Edit(stored.Revision, claimed).Content.Origin != stored.Content.Origin)
                 throw new InvalidOperationException(id + ": an edit must keep the draft's origin as it was made.");
+            // Gap 11: a copy is a new module with its own opaque id, version 1.0.0 and name, that names what it was copied from.
+            var copied = await service.CreateCopyAsync(stored.Id, subject, actor);
+            if (copied.Id == stored.Id || copied.Content.Manifest.ModuleId == stored.Content.Manifest.ModuleId ||
+                !copied.Content.Manifest.ModuleId.StartsWith(GuidedModuleIds.Prefix, StringComparison.Ordinal) ||
+                copied.Content.Manifest.Version != "1.0.0" || copied.Content.RulesJson != stored.Content.RulesJson ||
+                copied.Content.Manifest.DisplayName == stored.Content.Manifest.DisplayName ||
+                copied.Content.Origin != new GuidedModuleOrigin(GuidedModuleOrigin.ModuleKind, stored.Content.Manifest.ModuleId,
+                    stored.Content.Manifest.DisplayName, stored.Content.Manifest.Version))
+                throw new InvalidOperationException(id + ": a copy must be a new module that records the module it came from.");
             foreach (var (item, scenario) in saved.Zip(cases))
             {
                 // A scenario that needs a previous run is proven above and through the preview in GuidedRulesPreviewStateChecks.

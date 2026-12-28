@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted by the owner on 2026-12-28 ("Build both", for gaps 63 and 11). Gap 63 is built by this change; gap 11 follows.
+Accepted by the owner on 2026-12-28 ("Build both", for gaps 63 and 11). Gap 63 is built by PR 958 (sample starts and the
+origin); gap 11 by the change that follows it (Copy as new module).
 
 ## Context
 
@@ -34,8 +35,11 @@ Other platforms settle this the same way:
 - **Where a module came from is recorded apart from its identity.** A draft holds an `origin` (kind, source id and title), set only
   by the server when it makes the draft and kept through every edit and new version; a client cannot set or change it. A sample
   start records the sample (kind `Sample`). The draft and its review show it ("Started from the sample …").
-- **Two actions, two meanings (gap 11, next change).** "Create new version" stays the way to change the same module (same id, next
-  version). "Copy as new module" makes a new module: a new opaque id, version 1.0.0, and the copied module and version as its origin.
+- **Two actions, two meanings (gap 11).** "Create new version" stays the way to change the same module (same id, next version).
+  "Copy as new module" (`POST /guided-module-drafts/{id}/copy`, offered beside it on an approved version) makes a new module: a
+  new opaque id, version 1.0.0, a name that does not collide with the author's drafts, and the copied module, name and version as
+  its origin (kind `Module`). Renaming a new version is allowed, since it is still that module, and the name field says so and
+  points to the copy. A code draft is copied offline, since its identity is written in its project.
 - **Existing modules keep their ids.** Changing an approved module's id would cut it off from its versions and configurations, so
   modules already started from a sample keep the id they have; only new starts follow this decision.
 - A code project imported from offline keeps the module id written in its manifest: the project, not the app, made that module.

@@ -23,12 +23,15 @@ public sealed record GuidedModuleDraftContent(LogicModuleManifest Manifest, IRea
 /// The provenance of a module: what it was made from, like a repository's "generated from" link. It is a record of the past,
 /// never part of the module's identity, so the module stays independent of its source (gap 63).
 /// </summary>
-/// <param name="Kind"><see cref="SampleKind"/> for a module started from a sample.</param>
-/// <param name="SourceId">The sample's id.</param>
-/// <param name="SourceTitle">The sample's title when the module was made from it.</param>
-public sealed record GuidedModuleOrigin(string Kind, string SourceId, string SourceTitle)
+/// <param name="Kind"><see cref="SampleKind"/> for a module started from a sample, <see cref="ModuleKind"/> for a copy of another
+/// module.</param>
+/// <param name="SourceId">The sample's id, or the copied module's id.</param>
+/// <param name="SourceTitle">The sample's title, or the copied module's name, when the module was made from it.</param>
+/// <param name="SourceVersion">The copied module's version; null for a sample.</param>
+public sealed record GuidedModuleOrigin(string Kind, string SourceId, string SourceTitle, string? SourceVersion = null)
 {
     public const string SampleKind = "Sample";
+    public const string ModuleKind = "Module";
 }
 
 /// <summary>
