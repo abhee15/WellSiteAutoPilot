@@ -19,6 +19,8 @@ internal static class TestBenchE2e
     private const string CompressorKind = "testbench.compressor";
     private const string Role = "compressor";
     private const string ClassUnsupported = "GUIDED_LIVE_WELL_TYPE_UNSUPPORTED";
+    // TestBenchAdapter.EmptyMessageShown: the bench's own words for its empty discharge gauge, as the author must see them.
+    private const string DischargeMessageShown = "Discharge gauge on CMP-2 is out of service. Replace the transmitter.";
     private static readonly string[] BenchObjects = ["CMP-1", "CMP-2", "TNK-1"];
     private static readonly string[] BenchSuggestions = ["north", "south"];
     private static readonly string[] CompressorClasses = ["gas", "electric"];
@@ -143,6 +145,12 @@ internal static class TestBenchE2e
             onElectric.Where(item => item.Key != "discharge").Any(item => item.Value != ("Satisfied", null)))
             throw new InvalidOperationException("The bench's own no-value code was not understood from its description: " +
                 string.Join(", ", onElectric));
+        // ...and the bench's own words for it reach the author beside the code, cleaned to one line (ADR-014, gap 42).
+        var dischargeCheck = (await Read(await client.PostAsJsonAsync(draftPath + "/asset-compatibility",
+            new { expectedRevision = revision, assetId = electric }), HttpStatusCode.OK)).GetProperty("inputs").EnumerateArray()
+            .Single(item => item.GetProperty("inputId").GetString() == "discharge");
+        if (!dischargeCheck.TryGetProperty("providerMessage", out var said) || said.GetString() != DischargeMessageShown)
+            throw new InvalidOperationException("The provider's own message did not reach the author: " + dischargeCheck);
 
         // The bench offers current values and a trend, and nothing it does not describe. Current values come through the
         // Gateway's neutral snapshot route, one reading at a time, each reported by the meaning the bench declares for its codes.

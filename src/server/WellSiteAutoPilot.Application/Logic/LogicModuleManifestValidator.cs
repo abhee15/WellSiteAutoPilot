@@ -354,14 +354,15 @@ public static partial class LogicModuleManifestValidator
 
             if (requirement.Access == "History"
                     ? !HistoryAggregation.IsValidDeclaration(requirement.WindowMinutes, requirement.Aggregation,
-                        requirement.MinimumSamples, requirement.MinimumCoveragePercent, requirement.WindowMinutesFrom, requirement.Where)
+                        requirement.MinimumSamples, requirement.MinimumCoveragePercent, requirement.WindowMinutesFrom, requirement.Where,
+                        requirement.WindowSettingUnit)
                     : requirement.WindowMinutes is not null || requirement.Aggregation is not null ||
                       requirement.MinimumSamples is not null || requirement.MinimumCoveragePercent is not null ||
-                      requirement.WindowMinutesFrom is not null || requirement.Where is not null)
+                      requirement.WindowMinutesFrom is not null || requirement.Where is not null || requirement.WindowSettingUnit is not null)
             {
                 Fail(
                     "MODULE_DATA_HISTORY_INVALID",
-                    $"Data requirement '{requirement.Id}' needs a window of {HistoryAggregation.MinimumWindowMinutes} to {HistoryAggregation.MaximumWindowMinutes} minutes (or the setting that chooses it) and an aggregation ({string.Join(", ", HistoryAggregation.Aggregations)}) when it reads History, optionally a minimum of 1 to {HistoryPaging.MaximumSamples} samples and 1 to 100 percent coverage, a true or false filter only with {string.Join(", ", HistoryAggregation.FilterableAggregations)}, and none of these when it reads Current.");
+                    $"Data requirement '{requirement.Id}' needs a window of {HistoryAggregation.MinimumWindowMinutes} to {HistoryAggregation.MaximumWindowMinutes} minutes (or the setting that chooses it, in {string.Join(" or ", HistoryAggregation.WindowSettingUnits.Keys)}) and an aggregation ({string.Join(", ", HistoryAggregation.Aggregations)}) when it reads History, optionally a minimum of 1 to {HistoryPaging.MaximumSamples} samples and 1 to 100 percent coverage, a true or false filter only with {string.Join(", ", HistoryAggregation.FilterableAggregations)}, and none of these when it reads Current.");
             }
 
             if (requirement.Values is { } values && (requirement.Access != "Current" || values.Count is 0 or > 32 ||

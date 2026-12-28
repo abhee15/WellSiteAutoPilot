@@ -146,3 +146,56 @@ it('moves focus from the chosen step in the chart to its editor with Enter', asy
   fireEvent.keyDown(chart, { key: 'Enter' });
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('region', { name: 'r1' })));
 });
+
+it('folds the side panel to a strip so the chart has the width, keeps the tests, and remembers the choice', async () => {
+  reportedWidth = 1000;
+  openDraft('d74', oneRule);
+  const side = await screen.findByRole('region', { name: 'Step and tests' });
+  const tests = within(side).getByRole('complementary', { name: 'Test with sample values' });
+  fireEvent.click(within(side).getByRole('button', { name: 'Hide step and tests' }));
+  expect(window.localStorage.getItem('wsa.authoring.flowPanel')).toBe('folded');
+  // The pressed button is replaced by the strip, so focus moves to the strip's Show button.
+  await waitFor(() =>
+    expect(document.activeElement).toBe(within(side).getByRole('button', { name: 'Show step and tests' })),
+  );
+  expect(within(side).queryByRole('tab')).toBeNull();
+  expect(screen.getByRole('tabpanel', { name: 'Flow', hidden: true }).className).toContain('is-side-folded');
+  // Folded, the tests are hidden but kept, so their results survive.
+  expect(tests.isConnected).toBe(true);
+  expect(tests.closest('[hidden]')).not.toBeNull();
+
+  // The arrow keys walk a folded chart without unfolding it; a click opens the step beside the chart.
+  const chart = screen.getByRole('listbox', { name: 'Steps of the module' });
+  fireEvent.keyDown(chart, { key: 'Home' });
+  expect(within(side).queryByRole('tab')).toBeNull();
+  fireEvent.click(screen.getByRole('option', { name: 'Rule r1' }));
+  expect(within(side).getByRole('tab', { name: 'Step' }).getAttribute('aria-selected')).toBe('true');
+  expect(window.localStorage.getItem('wsa.authoring.flowPanel')).toBe('open');
+
+  // The strip's buttons bring the panel back on the tab they name.
+  fireEvent.click(within(side).getByRole('button', { name: 'Hide step and tests' }));
+  fireEvent.click(within(side).getByRole('button', { name: 'Tests' }));
+  expect(within(side).getByRole('tab', { name: 'Tests' }).getAttribute('aria-selected')).toBe('true');
+  expect(within(side).getByRole('complementary', { name: 'Test with sample values' })).toBe(tests);
+  await waitFor(() => expect(document.activeElement).toBe(within(side).getByRole('tab', { name: 'Tests' })));
+
+  // An add button opens its form where the step's editor goes, so a folded panel opens with it.
+  fireEvent.click(within(side).getByRole('button', { name: 'Hide step and tests' }));
+  const bar = screen.getByRole('group', { name: 'Add a step' });
+  fireEvent.click(within(bar).getByRole('button', { name: 'Add a rule' }));
+  expect(within(side).getByRole('group', { name: 'Add a rule' })).toBeTruthy();
+});
+
+it('opens folded when the author folded it last time', async () => {
+  reportedWidth = 1000;
+  window.localStorage.setItem('wsa.authoring.flowPanel', 'folded');
+  openDraft('d75', oneRule);
+  const side = await screen.findByRole('region', { name: 'Step and tests' });
+  expect(within(side).getByRole('button', { name: 'Show step and tests' })).toBeTruthy();
+  fireEvent.click(within(side).getByRole('button', { name: 'Show step and tests' }));
+  expect(
+    within(side)
+      .getAllByRole('tab')
+      .map((tab) => tab.textContent),
+  ).toEqual(['Step', 'Tests']);
+});

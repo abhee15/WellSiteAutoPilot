@@ -5,6 +5,7 @@ import { NumberField, SelectField, ToggleField } from '../components/FormFields'
 import { t } from '../localization';
 import type { MessageKey } from '../localization';
 import { CardHead, NoteField } from './AuthoringCard';
+import { formatDuration } from './executionDetail';
 import { useGuardedRemove, useSharedAuthoringNames } from './AuthoringNames';
 import {
   alarmCapability,
@@ -57,6 +58,14 @@ export const aggregationLabels: Record<HistoryAggregation, MessageKey> = {
 
 export const text = (value: unknown) => (typeof value === 'string' ? value : '');
 
+/** How a history input reads: its reduction and, when it has one, its window in minutes or hours ("Average, 6 h"). */
+export function historyLabel(input: Record<string, unknown>): string {
+  const aggregation = t(aggregationLabels[text(input.aggregation) as HistoryAggregation]);
+  return typeof input.windowMinutes === 'number'
+    ? t('flow.historySummary', { aggregation, window: formatDuration(input.windowMinutes * 60_000) })
+    : aggregation;
+}
+
 /**
  * One input already on the draft: its card head (where it reads from and how), the settings an author can change
  * after adding it and its note. Shared by the Workflow section list and any view that edits a single step. The caller
@@ -100,12 +109,7 @@ export function InputCard({
         name={name}
         meta={[
           input.requiredCapability === historyCapability
-            ? input.windowMinutes == null
-              ? t(aggregationLabels[text(input.aggregation) as HistoryAggregation])
-              : t('flow.historySummary', {
-                  aggregation: t(aggregationLabels[text(input.aggregation) as HistoryAggregation]),
-                  minutes: String(input.windowMinutes),
-                })
+            ? historyLabel(input)
             : t(sourceLabels[sourceOf(input.requiredCapability)]),
           text(input.alias) && text(input.quantity),
           Array.isArray(input.values) && t('flow.inputChoices', { values: (input.values as string[]).join(', ') }),

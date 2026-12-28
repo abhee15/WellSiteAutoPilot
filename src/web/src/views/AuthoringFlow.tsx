@@ -17,6 +17,7 @@ import type {
   GuidedProviderResponse,
   GuidedSourceHintRequest,
 } from '../api/generated/v1/types.gen';
+import { FlaskConical, PanelRightClose, PanelRightOpen, SquarePen } from 'lucide-react';
 import { ActionButton, ActionLink } from '../components/ActionButton';
 import { ConfirmPanel, FormActions, SelectField, TextField } from '../components/FormFields';
 import { PanelLoading } from '../components/LoadingIndicator';
@@ -580,6 +581,10 @@ export function AuthoringFlow({
   }
 
   const flowEditing = flowNode ? stepOf(flowNode) : null;
+  // The button pressed is replaced as the side panel folds or opens, so focus moves to its counterpart once drawn.
+  const focusAfterDraw = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
+  const testsTabLabel =
+    scenarios.length > 0 ? t('flow.flowTabTestsCount', { count: scenarios.length }) : t('flow.flowTabTests');
   const flowStepArea = (
     <AuthoringFlowStep
       graph={graph}
@@ -798,7 +803,11 @@ export function AuthoringFlow({
       )}
       <div
         ref={setBody}
-        className={'authoring-workbench-body authoring-workbench-body-' + mode}
+        className={
+          'authoring-workbench-body authoring-workbench-body-' +
+          mode +
+          (flowBeside && flowPanel.folded ? ' is-side-folded' : '')
+        }
         role="tabpanel"
         id="authoring-mode-panel"
         aria-labelledby={'authoring-mode-tab-' + mode}
@@ -875,31 +884,70 @@ export function AuthoringFlow({
           role={flowBeside ? 'region' : undefined}
           aria-label={flowBeside ? t('flow.flowSidePanel') : undefined}
         >
-          {flowBeside && (
-            <SectionTabs
-              prefix={sideId}
-              label={t('flow.flowSidePanel')}
-              selected={flowPanel.tab}
-              tabs={[
-                { id: 'step', label: t('flow.flowTabStep') },
-                {
-                  id: 'tests',
-                  label:
-                    scenarios.length > 0
-                      ? t('flow.flowTabTestsCount', { count: scenarios.length })
-                      : t('flow.flowTabTests'),
-                },
-              ]}
-              onSelect={flowPanel.setTab}
-            />
-          )}
+          {flowBeside &&
+            (flowPanel.folded ? (
+              // Folded: a strip that brings the panel back on either tab, so the chart has the whole width.
+              <div className="authoring-side-rail">
+                <ActionButton
+                  icon={PanelRightOpen}
+                  iconOnly
+                  id={sideId + '-show'}
+                  label={t('flow.flowShowPanel')}
+                  onClick={() => {
+                    flowPanel.setFolded(false);
+                    focusAfterDraw(sideId + '-hide');
+                  }}
+                />
+                <ActionButton
+                  icon={SquarePen}
+                  iconOnly
+                  label={t('flow.flowTabStep')}
+                  onClick={() => {
+                    flowPanel.setTab('step');
+                    focusAfterDraw(sideId + '-tab-step');
+                  }}
+                />
+                <ActionButton
+                  icon={FlaskConical}
+                  iconOnly
+                  label={testsTabLabel}
+                  onClick={() => {
+                    flowPanel.setTab('tests');
+                    focusAfterDraw(sideId + '-tab-tests');
+                  }}
+                />
+              </div>
+            ) : (
+              <div className="authoring-side-head">
+                <SectionTabs
+                  prefix={sideId}
+                  label={t('flow.flowSidePanel')}
+                  selected={flowPanel.tab}
+                  tabs={[
+                    { id: 'step', label: t('flow.flowTabStep') },
+                    { id: 'tests', label: testsTabLabel },
+                  ]}
+                  onSelect={flowPanel.setTab}
+                />
+                <ActionButton
+                  icon={PanelRightClose}
+                  iconOnly
+                  id={sideId + '-hide'}
+                  label={t('flow.flowHidePanel')}
+                  onClick={() => {
+                    flowPanel.setFolded(true);
+                    focusAfterDraw(sideId + '-show');
+                  }}
+                />
+              </div>
+            ))}
           {flowBeside && (
             <div
               role="tabpanel"
               className="authoring-side-step"
               id={sideId + '-step'}
               aria-labelledby={sideId + '-tab-step'}
-              hidden={flowPanel.tab !== 'step'}
+              hidden={flowPanel.folded || flowPanel.tab !== 'step'}
             >
               {flowStepArea}
             </div>
@@ -910,7 +958,7 @@ export function AuthoringFlow({
             role={flowBeside ? 'tabpanel' : undefined}
             id={sideId + '-tests'}
             aria-labelledby={flowBeside ? sideId + '-tab-tests' : undefined}
-            hidden={flowBeside && flowPanel.tab !== 'tests'}
+            hidden={flowBeside && (flowPanel.folded || flowPanel.tab !== 'tests')}
           >
             {testPanel}
           </div>

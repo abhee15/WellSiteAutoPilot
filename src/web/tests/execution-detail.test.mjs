@@ -195,6 +195,34 @@ test('failed input diagnostics show bounded missing/uncertain evidence without t
 });
 
 
+test('a refused read shows what the provider itself said, on the input and beside the run failure (gap 42)', () => {
+  const said = 'Failed to execute UIS command GETSPDATA on well 10 (UNIT05.UIS::AEPOC_00001).';
+  const row = { requirementId: 'pumpoff', assetId: id, connectionId: secondId, quantity: 'SetPoints:POLoadSP',
+    value: null, unit: null, quality: 'Unknown', timestampUtc: null, retrievedAtUtc: null, timestampKind: null,
+    outcomeCode: 'FORESITE_SETPOINTS_ERROR', providerMessage: said };
+  const [kept] = detail.executionInputObservations(JSON.stringify({ inputDiagnostics: [row] }));
+  assert.equal(kept.providerMessage, said);
+  // Only one bounded line of text is shown; anything else loses the message, never the row.
+  for (const bad of ['two\nlines', 'x'.repeat(detail.PROVIDER_MESSAGE_MAXIMUM + 1), 42, '']) {
+    const [rowOnly] = detail.executionInputObservations(JSON.stringify({ inputDiagnostics: [{ ...row, providerMessage: bad }] }));
+    assert.equal(rowOnly.outcomeCode, 'FORESITE_SETPOINTS_ERROR');
+    assert.equal(rowOnly.providerMessage, undefined);
+  }
+  assert.equal(detail.failureProviderMessage('FORESITE_SETPOINTS_ERROR', [kept]), said);
+  assert.equal(detail.failureProviderMessage('EXECUTION_INPUT_STALE', [kept]), null);
+  assert.equal(detail.failureProviderMessage(null, [kept]), null);
+  const html = renderToStaticMarkup(createElement(panel.ExecutionDetailContent, {
+    detail: { ...response, status: 'Failed', failureCode: row.outcomeCode, outputJson: JSON.stringify({ inputDiagnostics: [row] }) },
+  }));
+  assert.equal(html.split("Provider&#x27;s message").length - 1, 2, 'shown on the run summary and on the input');
+  assert.match(html, /<dd>Failed to execute UIS command GETSPDATA on well 10 \(UNIT05\.UIS::AEPOC_00001\)\.<\/dd>/);
+  const injected = renderToStaticMarkup(createElement(panel.ExecutionDetailContent, {
+    detail: { ...response, status: 'Failed', failureCode: row.outcomeCode,
+      outputJson: JSON.stringify({ inputDiagnostics: [{ ...row, providerMessage: '<img src=x onerror=alert(1)>' }] }) },
+  }));
+  assert.doesNotMatch(injected, /<img/);
+});
+
 test('stale controller acquisition retains Good quality and scan provenance without an unverified warning', () => {
   const row = { requirementId: 'fillage', assetId: id, connectionId: secondId, quantity: 'PumpFillage',
     value: 82, unit: '%', quality: 'Good', timestampUtc: '2026-10-27T05:00:00Z',

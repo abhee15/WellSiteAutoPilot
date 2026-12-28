@@ -21,6 +21,7 @@ import {
   IN_FLIGHT_EXECUTION_STATUSES,
   previewExecutionOutput,
   executionInputObservations,
+  failureProviderMessage,
   historySummary,
   executionProvenance,
   structuredExecutionValues,
@@ -166,6 +167,7 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
   const provenance = executionProvenance(detail);
   const duration = runDuration(detail);
   const observations = executionInputObservations(detail.outputJson);
+  const providerSaid = detail.status === 'Failed' ? failureProviderMessage(detail.failureCode, observations) : null;
   const resultRows = describeExecutionOutput(detail.outputJson);
   const result = executionResultSummary(detail.outputJson);
   const hasOtherOutputs = result.recommendations.length + result.controlIntents.length + result.stateUpdates.length + result.alarmIntents.length + result.actionGroups.length + result.decisions.length > 0;
@@ -200,6 +202,7 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
           {outcome.text && <span title={outcome.code ?? undefined}>{outcome.text}</span>}
         </p>
         <dl className="detail-facts">
+          {providerSaid && <div><dt>{t('execution.providerMessage')}</dt><dd>{providerSaid}</dd></div>}
           <div><dt>{t('execution.summaryLogic')}</dt><dd>
             {detail.logicInstanceId && context.logicName
               ? <ContextLink appearance="record" href={hashFor('logic', detail.logicInstanceId)} label={context.logicName} />
@@ -255,6 +258,7 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
                 <small>{formatDetailTimestamp(o.history.windowStartUtc)} – {formatDetailTimestamp(o.history.windowEndUtc)}</small></dd></div>}
               <div><dt>{t('shadow.source')}</dt><dd>{o.source === '—' ? '—' : sourceName(o.source, connectionNames)}</dd></div>
               {input.text && <div><dt>{t('execution.inputOutcome')}</dt><dd title={input.code ?? undefined}>{input.text}</dd></div>}
+              {o.providerMessage && <div><dt>{t('execution.providerMessage')}</dt><dd>{o.providerMessage}</dd></div>}
             </dl>
           </li>;
         })}</ul>

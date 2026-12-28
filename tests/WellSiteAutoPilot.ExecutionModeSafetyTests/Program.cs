@@ -32,6 +32,7 @@ using WellSiteAutoPilot.Tests.Shared;
 // The fan-out checks need no database, so they run first on every invocation (including CI's). The flag runs
 // only them, for a quick local check without PostgreSQL.
 ConfiguredExecutionSnapshotFanOutChecks.Run();
+ConfiguredExecutionSnapshotWindowChecks.Run();
 if (args.Contains("--fanout-presentation", StringComparer.Ordinal))
     return 0;
 

@@ -31,7 +31,49 @@ internal static class FailureDiagnosticChecks
                     throw new InvalidOperationException("Failed-input diagnostics lost observations, bounds or secret exclusion.");
             }
         }
+        await ProviderMessagesAsync(request, now);
         Console.WriteLine("Failed-input evidence preserves stale values and reasons, caps observations at 64 and excludes raw provider metadata.");
+    }
+
+    /// <summary>
+    /// ADR-014, gap 42: a refused read's provider message reaches the run's evidence beside its code, normalized, and within a
+    /// budget that never crowds out a row (the stored evidence is dropped whole above 32 KiB).
+    /// </summary>
+    private static async Task ProviderMessagesAsync(ExecutionRequestedV2 request, DateTimeOffset now)
+    {
+        var refusing = new RefusingReader("Failed to execute UIS command GETSPDATA on well 10.\r\n" + new string('m', 700));
+        var engine = new ModuleExecutionEngine(refusing, new BuiltInLogicModuleResolver());
+        var many = request with { ModuleId = "weatherford.sample-shadow-read", Inputs = Enumerable.Range(0, 64).Select(i => request.Inputs.First() with
+            { RequirementId = "input-" + i }).ToArray() };
+        try
+        {
+            await engine.ExecuteObservedAsync(many, "provider-messages", now);
+            throw new InvalidOperationException("Refused inputs reached the module.");
+        }
+        catch (WellSiteAutoPilotException error) when (error.Code == "FORESITE_SETPOINTS_ERROR")
+        {
+            var observations = error.Data.Values.OfType<ExecutionInputDiagnosticV1[]>().Single();
+            var carried = observations.Where(item => item.ProviderMessage is not null).ToArray();
+            var json = JsonSerializer.Serialize(observations, JsonOptions);
+            if (observations.Length != 64 || observations.Any(item => item.OutcomeCode != "FORESITE_SETPOINTS_ERROR") ||
+                carried.Length == 0 || carried.Length == 64 ||
+                carried.Any(item => item.ProviderMessage!.Length != ProviderMessages.MaximumLength ||
+                    !item.ProviderMessage.StartsWith("Failed to execute UIS command GETSPDATA on well 10. mmm", StringComparison.Ordinal)) ||
+                json.Length > 32768)
+                throw new InvalidOperationException("Provider messages must reach the evidence normalized and within budget: " +
+                    carried.Length + " carried, " + json.Length + " bytes.");
+        }
+    }
+
+    private sealed class RefusingReader(string providerMessage) : IExecutionInputReader
+    {
+        public Task<WellSiteAutoPilot.Integration.Contracts.Providers.EngineeringValue> GetCurrentAsync(Guid executionId,
+            ExecutionInputBindingV2 input, CancellationToken cancellationToken = default) =>
+            throw new WellSiteAutoPilotException("FORESITE_SETPOINTS_ERROR", FailureKind.DependencyUnavailable,
+                "The authorized execution input could not be acquired.") { ProviderMessage = providerMessage };
+
+        public Task<WellSiteAutoPilot.Integration.Contracts.Providers.EngineeringValue> GetCurrentAsync(string assetExternalId,
+            string quantity, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
     private sealed class BadMeasurement(DateTimeOffset time, string timestampKind) : HttpMessageHandler
     {

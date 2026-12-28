@@ -149,6 +149,115 @@ describe('the Flow chart', () => {
   });
 });
 
+describe('the chart’s view', () => {
+  // The chart's region reports the width a test sets, as the browser would.
+  function regionOf(width: number) {
+    let report: (next: number) => void = () => undefined;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: (entries: { contentRect: { width: number } }[]) => void) {
+          report = (next) => callback([{ contentRect: { width: next } }]);
+        }
+        observe() {
+          report(width);
+        }
+        disconnect() {}
+      },
+    );
+  }
+  const width = () => Number(chart().getAttribute('width'));
+  const view = () => screen.getByRole('group', { name: 'Chart view' });
+
+  it('zooms in steps with the buttons and the plus, minus and 0 keys, between 40% and 150%', () => {
+    regionOf(900);
+    render(<Chart />);
+    expect(width()).toBe(1004);
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }));
+    expect(width()).toBe(Math.round(1004 * 0.8));
+    expect(screen.getByRole('button', { name: 'Zoom 80%, reset to 100%' })).toBeTruthy();
+    fireEvent.keyDown(chart(), { key: '-' });
+    fireEvent.keyDown(chart(), { key: '-' });
+    fireEvent.keyDown(chart(), { key: '-' });
+    fireEvent.keyDown(chart(), { key: '-' });
+    expect(width()).toBe(Math.round(1004 * 0.4));
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Zoom out' }).disabled).toBe(true);
+    fireEvent.keyDown(chart(), { key: '0' });
+    expect(width()).toBe(1004);
+    fireEvent.keyDown(chart(), { key: '+' });
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    expect(width()).toBe(Math.round(1004 * 1.5));
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Zoom in' }).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom 150%, reset to 100%' }));
+    expect(width()).toBe(1004);
+  });
+
+  it('keeps a step a touch target tall on a touch screen, so zooming and Fit stop there', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(pointer: coarse)',
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    regionOf(300);
+    render(<Chart />);
+    // jsdom has no stylesheet, so the touch target falls back to 44 px; the compact steps are 52 px tall.
+    const smallest = 44 / 52;
+    fireEvent.click(screen.getByRole('button', { name: 'Fit width' }));
+    expect(width()).toBe(Math.round(1004 * smallest));
+    fireEvent.keyDown(chart(), { key: '0' });
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }));
+    expect(width()).toBe(Math.round(1004 * smallest));
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Zoom out' }).disabled).toBe(true);
+  });
+
+  it('fits the whole width in the region, never below 40%, and at full size when the chart already fits', () => {
+    regionOf(700);
+    render(<Chart />);
+    const fit = screen.getByRole('button', { name: 'Fit width' });
+    fireEvent.click(fit);
+    expect(fit.getAttribute('aria-pressed')).toBe('true');
+    expect(width()).toBeLessThanOrEqual(700);
+    expect(width()).toBeGreaterThan(690);
+    cleanup();
+
+    regionOf(300);
+    render(<Chart />);
+    fireEvent.click(screen.getByRole('button', { name: 'Fit width' }));
+    expect(width()).toBe(Math.round(1004 * 0.4));
+    cleanup();
+
+    regionOf(2000);
+    render(<Chart />);
+    fireEvent.click(screen.getByRole('button', { name: 'Fit width' }));
+    expect(width()).toBe(1344);
+  });
+
+  it('shows only the chosen step’s linked steps when asked, and the whole module again when not', () => {
+    regionOf(2000);
+    render(<Chart />);
+    const linkedOnly = screen.getByRole<HTMLInputElement>('switch', { name: 'Linked steps only' });
+    expect(linkedOnly.disabled).toBe(true);
+    const all = screen.getAllByRole('option').length;
+    fireEvent.click(screen.getByRole('option', { name: 'Derived Gap' }));
+    expect(linkedOnly.disabled).toBe(false);
+    fireEvent.click(linkedOnly);
+    expect(screen.getAllByRole('option').map((option) => option.getAttribute('aria-label'))).toEqual([
+      'Input Fill',
+      'Setting LowFill',
+      'Derived Gap',
+      'Derived Starved',
+      'Rule SlowDown',
+      'Rule Raise',
+      'Decision Speed',
+      'Decision Low fillage alarm',
+    ]);
+    expect(screen.getByRole('option', { name: 'Derived Gap' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(linkedOnly);
+    expect(screen.getAllByRole('option')).toHaveLength(all);
+    expect(view()).toBeTruthy();
+  });
+});
+
 describe('a step’s links in words', () => {
   it('says what a step reads, feeds and sets, and what sets a run state', () => {
     expect(flowLinks(graph, flowNodeKey('calculation', 'Gap'), titles)).toEqual([

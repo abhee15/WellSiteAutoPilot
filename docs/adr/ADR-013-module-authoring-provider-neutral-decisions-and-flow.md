@@ -128,6 +128,18 @@ Drafts are private to their author until submitted (`GuidedModuleDraftRepository
   side panel taller than the page area scrolls with the page until its end is in view, then sticks, so all of it can be
   reached without a scroller inside the page's. The widths live in `authoringLayout.ts` and the real-browser review checks them
   at 1280, 1366, 1440, 1536 and 1920 and for a module with no steps.
+- Amended 2026-12-22, after a large module (a Rotaflex port) was opened in Flow at 1280: the side panel left the chart about
+  600 px, so the chart was cut off two columns in, and choosing a widely read input drew a fan of lines across it. The side
+  panel sits beside the chart only while the author wants it there: Hide folds it to a narrow strip (Show, Step, Tests) and
+  gives the chart the width, the browser remembers the choice, and clicking a step, an add button or a strip button, or Enter
+  on a step, opens it again. The arrow keys move through a folded chart without opening it, so a long chart can be read
+  first. The tests stay mounted while folded. The chart has a view bar: zoom out and in (40% to 150%), the zoom level as a
+  button back to 100%, and Fit width, which scales the chart to its region (never above 100%); plus and minus zoom while the
+  chart has focus. On a touch screen it zooms out only as far as keeps each step a touch target tall. "Linked steps only" redraws the chart with just the chosen step's chain, every step it reads from and
+  every step that reads it, with empty columns closed up; a state value's writer and reader are kept but not followed
+  further, so a state value does not pull in the whole module. Drag to pan, a minimap and wheel zoom were left out: the page
+  already scrolls, wheel zoom would fight the page's scroll, and at Fit width a minimap repeats the chart. The real-browser
+  review also opens Flow fitted and folded at each width and fails unless the whole chart shows and folding widens the work.
 - Building in Flow needs a tablet or larger screen. Phones can review and test. Every drag has a button alternative (Move up,
   Move down) to meet WCAG 2.5.7.
 - A drawing library is chosen by a spike against our own SVG. Candidates must be free and permissively licensed (React Flow and
