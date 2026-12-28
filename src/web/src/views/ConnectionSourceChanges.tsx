@@ -89,9 +89,9 @@ export function ConnectionSourceChanges({ connectionId, connectionRevision, canC
           </tr>)}</tbody></DataTable>}
           {item.evidence.unknownFields.length > 0 && <p>{t('sourceChanges.unavailable', { fields: item.evidence.unknownFields.map(factLabel).join(', ') })}</p>}
           {item.referencesTruncated && <p>{t('sourceChanges.referencesTruncated')}</p>}
-          <h4>{t('sourceChanges.views')}</h4>
+          <h4 className="detail-section-title">{t('sourceChanges.views')}</h4>
           <ul>{item.views.map(view => <li key={view.id}>{view.name}</li>)}</ul>
-          <h4>{t('sourceChanges.configurations')}</h4>
+          <h4 className="detail-section-title">{t('sourceChanges.configurations')}</h4>
           <p className="connection-help">{t('sourceChanges.visibleOnly')}</p>
           <ul>{item.configurations.map(ref => <li key={`${ref.revisionId}:${ref.kind}:${ref.reference}`}>
             {ref.name} · r{ref.revisionNumber} · {statusLabel(ref.status)} · {ref.kind}: {ref.reference}

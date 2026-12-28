@@ -104,8 +104,8 @@ export function AssetDetail({
         </p>}
       </CollapsibleSection>
 
-      {(children.length > 0 || logic.data?.isGroupingNode) && <section aria-label={t('assetPage.contains')}>
-        <h4>{t('assetPage.contains')}</h4>
+      {(children.length > 0 || logic.data?.isGroupingNode) && <section className="detail-section" aria-label={t('assetPage.contains')}>
+        <h4 className="detail-section-title">{t('assetPage.contains')}</h4>
         {children.length === 0 ? <p className="asset-page-empty">{t('assetPage.noChildren')}</p> : (
           <ul className="asset-page-list">
             {children.map(child => (
@@ -120,8 +120,8 @@ export function AssetDetail({
 
       {logic.loading && <LoadingIndicator size="small" label={t('assetPage.loading')} />}
       {logic.failed && <Notice tone="warning">{t('assetDetail.logicUnavailable')} <ActionButton variant="quiet" label={t('assetDetail.retry')} onClick={logic.refresh} /></Notice>}
-      {operational && canReadLogic && <section aria-label={t('assetPage.logicHere')}>
-        <h4>{t('assetDetail.logicAndRuns')}</h4>
+      {operational && canReadLogic && <section className="detail-section" aria-label={t('assetPage.logicHere')}>
+        <h4 className="detail-section-title">{t('assetDetail.logicAndRuns')}</h4>
         {logic.data?.items?.length === 0 && <p className="asset-page-empty">{t('assetPage.noLogic')}</p>}
         <div className="asset-logic-list">
           {logic.data?.items?.map(item => <AssetLogicCard key={item.configuration?.id} item={item} assetId={assetId} canReadRuns={canReadRuns} />)}
@@ -134,8 +134,8 @@ export function AssetDetail({
 
       {operational && canReadRuns && (!canReadLogic || (offset === 0 && logic.data?.items?.length === 0)) && <AssetRunPreview assetId={assetId} />}
 
-      {canReadRecommendations && operational && <section aria-label={t('assetPage.recommendations')}>
-        <h4>{t('assetPage.recommendations')}</h4>
+      {canReadRecommendations && operational && <section className="detail-section" aria-label={t('assetPage.recommendations')}>
+        <h4 className="detail-section-title">{t('assetPage.recommendations')}</h4>
         {recommendations.loading && <LoadingIndicator size="small" label={t('assetPage.loading')} />}
         {recommendations.failed && <Notice tone="warning">{t('assetDetail.recommendationsUnavailable')} <ActionButton variant="quiet" label={t('assetDetail.retry')} onClick={recommendations.refresh} /></Notice>}
         {recommendations.data && (recommendations.data.length === 0

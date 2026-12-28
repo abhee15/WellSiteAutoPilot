@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { CollapsibleSection, Section } from '../../src/components/Section';
+import { CollapsibleSection, DetailSection, Section } from '../../src/components/Section';
 import { accessibilityViolations } from './axe';
 
 afterEach(cleanup);
@@ -75,4 +75,17 @@ it('starts open when asked, hides the decorative marker and has no accessibility
   expect(container.querySelector('summary svg')?.getAttribute('aria-hidden')).toBe('true');
   expect(screen.getByText('Targets and overrides').closest('summary')?.textContent).toContain('3');
   expect(await accessibilityViolations(container)).toEqual([]);
+});
+
+it('titles a detail pane section with the quiet label and names the region after it', () => {
+  render(
+    <DetailSection title="Used by" hint="Configurations that run this version.">
+      <p>Two configurations</p>
+    </DetailSection>,
+  );
+  const region = screen.getByRole('region', { name: 'Used by' });
+  const title = screen.getByRole('heading', { level: 4, name: 'Used by' });
+  expect(region.contains(title)).toBe(true);
+  expect(title.className).toBe('detail-section-title');
+  expect(screen.getByText('Configurations that run this version.').className).toBe('detail-section-hint');
 });
