@@ -34,7 +34,7 @@ export function alarmQuantity(typeId: string): string | null {
 }
 
 // Scalar current readings are served under this registered capability; see AdapterOperationDescriptor.
-const scalarCurrentCapability = 'engineering.current';
+export const scalarCurrentCapability = 'engineering.current';
 /** A provider's own production-day field, read as the latest finished day; see AdapterReadRules. */
 export const dailyCapability = 'engineering.daily';
 /** The value of one field on a well's latest reported test; see AdapterReadRules. */

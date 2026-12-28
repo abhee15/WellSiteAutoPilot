@@ -12,15 +12,14 @@ namespace WellSiteAutoPilot.Api.Contracts.Connections;
 /// <paramref name="Authorable"/> is true when modules can be written for the adapter (it declares current reads), so its adapter
 /// file can be downloaded; <paramref name="DescriptionVersion"/> is the version of the description such a module is written
 /// against. <paramref name="ExternalSources"/> are the other sources a module written for it may read an input from.
-/// <paramref name="MinimumScheduleSeconds"/> is the shortest interval at which the provider should be read on a schedule (0: no
-/// floor beyond the Server's own). <paramref name="ReadFailures"/> are the failure codes a refused read can carry and what each
+/// <paramref name="ReadFailures"/> are the failure codes a refused read can carry and what each
 /// means for a module input: the platform's own codes, which any adapter may use, then the adapter's.
 /// </summary>
 public sealed record AdapterOperationsResponse(string AdapterKey, string DisplayName, string Description,
     IReadOnlyList<AdapterOperationResponse> Operations, IReadOnlyList<AdapterCapabilityGroupResponse> Capabilities,
     bool ServesNamedPoints = false, bool ServesSetpoints = false, bool ServesAlarmCounts = false,
     IReadOnlyList<AdapterAssetTypeResponse>? AssetTypes = null, bool Authorable = false, int DescriptionVersion = 1,
-    IReadOnlyList<AdapterExternalSourceResponse>? ExternalSources = null, int MinimumScheduleSeconds = 0,
+    IReadOnlyList<AdapterExternalSourceResponse>? ExternalSources = null,
     IReadOnlyList<AdapterReadFailureResponse>? ReadFailures = null);
 public sealed record AdapterExternalSourceResponse(string Key, string DisplayName);
 /// <summary>

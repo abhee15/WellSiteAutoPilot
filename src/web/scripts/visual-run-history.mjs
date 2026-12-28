@@ -15,7 +15,7 @@ const cases = [
   [768, 800, 'selected'], [390, 760, 'selected'], [320, 760, 'selected'],
   [390, 760, 'list'], [320, 760, 'list'],
 ];
-if (adapters) cases.push([1440, 900, 'examples'], [390, 760, 'examples'], [320, 760, 'examples'],
+if (adapters) cases.push([1440, 900, 'failures'], [390, 760, 'failures'], [320, 760, 'failures'],
   [1440, 900, 'overview'], [1024, 800, 'overview'], [390, 760, 'overview'], [320, 760, 'overview']);
 const problems = [];
 
@@ -51,12 +51,20 @@ try {
     issue(result.pageBodyScroll > result.pageBodyClient + 2,
       `page content has horizontal scrolling (${result.pageBodyScroll} > ${result.pageBodyClient})`);
     issue(result.container < 170, `content region too narrow (${result.container}px)`);
-    if (adapters && mode === 'overview') {
-      // What the adapter is: its facts lie in readable columns, and its tabs and download sit on the page, not off it.
-      issue(!result.overviewVisible, 'the adapter overview is not visible');
-      issue(result.factCount < 4, `the overview shows ${result.factCount} facts, expected at least 4`);
-      issue(result.tabsRight > result.viewportClient + 2, 'the adapter tabs run off the page');
+    if (adapters) {
+      // One view: every section is on the page, so nothing hides behind a tab, and the adapter file is one press away.
+      issue(result.tabCount !== 0, `the adapter page shows ${result.tabCount} tabs; it is one view`);
       issue(!result.downloadVisible, 'Download adapter file is not visible');
+    }
+    if (adapters && mode === 'overview') {
+      issue(!result.overviewVisible, 'what modules are written against is not visible');
+      issue(result.factCount < 3, `the summary shows ${result.factCount} facts, expected 3`);
+      console.log(`${width} × ${height} ${mode}:`, JSON.stringify(result));
+      continue;
+    }
+    if (adapters && mode === 'failures') {
+      issue(!result.failuresVisible, 'what a failed read does to an input is not visible once opened');
+      issue(result.failureRows !== 3, `the failures table shows ${result.failureRows} codes, expected 3`);
       console.log(`${width} × ${height} ${mode}:`, JSON.stringify(result));
       continue;
     }
@@ -67,11 +75,10 @@ try {
       if (result.viewport >= 390) issue(Math.abs(result.adapterSelectorBottom - result.adapterRefreshBottom) > 2, 'adapter select and Refresh must share a row at supported widths');
     }
     if (adapters && mode === 'selected') {
-      issue(result.contractWidth < 479, 'contract columns are compressed below a readable width');
-      issue(result.fieldNameCase !== 'none', 'API field identifiers must retain their declared casing');
+      issue(result.readingRows !== 5, `the first group shows ${result.readingRows} readings, expected 5 (one per reading, lookups left out)`);
+      issue(result.readingNames.includes('ApplicableQuantities'), 'a read no module can declare is listed');
     }
     if (mode !== 'list') {
-      if (adapters && mode === 'examples') issue(!result.exampleVisible, 'API examples are not visible');
       issue(!result.inspectorVisible || !result.detailVisible, 'selected run inspector is not visible');
       issue(!(adapters ? result.selectedOperation : result.selectedRun), 'selected identity is missing');
       if (result.viewport > 900 && (adapters || result.container > 900)) {

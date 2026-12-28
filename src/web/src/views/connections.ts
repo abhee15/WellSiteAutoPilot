@@ -8,22 +8,11 @@ export type AdapterField = {
 
 export type SettingSuggestion = { value: string; label: string };
 
-/**
- * A command the adapter can carry out: its shape, never a limit (limits are set per connection). `valueKind` is Number,
- * WholeNumber or OnOff; `verification` is ReadBack (the value is read back as `readbackQuantity`) or AcknowledgementOnly.
- */
-export type AdapterCommand = {
-  name: string; displayName: string; description: string; quantity: string; unit: string | null;
-  valueKind: string; verification: string; readbackQuantity: string | null;
-};
-
 export type Adapter = {
   key: string; displayName: string; description: string; settingsVersion: number;
   fields: AdapterField[]; capabilities: string[];
   canDiscover: boolean; groupingFields: { key: string; label: string }[];
   assetNoun: { singular: string; plural: string };
-  /** Absent from an older server, which named no commands here. */
-  commands?: AdapterCommand[];
 };
 
 /** The words for what this system calls the things discovered in it, as the variables the discovery wording uses. */
@@ -101,15 +90,7 @@ function isAdapter(value: unknown): value is Adapter {
       typeof field.key === 'string' && field.key.length > 0 && typeof field.label === 'string' &&
       typeof field.helpText === 'string' && typeof field.kind === 'string' && kinds.includes(field.kind) &&
       typeof field.required === 'boolean' && Number.isSafeInteger(field.maxLength) &&
-      (field.hasSuggestions === undefined || typeof field.hasSuggestions === 'boolean')) &&
-    (value.commands === undefined || (Array.isArray(value.commands) && value.commands.every(isCommand)));
-}
-
-const optionalText = (value: unknown) => value == null || typeof value === 'string';
-function isCommand(value: unknown): value is AdapterCommand {
-  return isObject(value) && typeof value.name === 'string' && value.name.length > 0 && typeof value.displayName === 'string' &&
-    typeof value.description === 'string' && typeof value.quantity === 'string' && optionalText(value.unit) &&
-    typeof value.valueKind === 'string' && typeof value.verification === 'string' && optionalText(value.readbackQuantity);
+      (field.hasSuggestions === undefined || typeof field.hasSuggestions === 'boolean'));
 }
 
 function isDiscoveredObjects(value: unknown): value is DiscoveredObject[] {

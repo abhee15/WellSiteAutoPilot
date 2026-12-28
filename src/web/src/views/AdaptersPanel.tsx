@@ -5,13 +5,11 @@ import { ActionButton, ActionLink } from '../components/ActionButton';
 import { PanelLoading } from '../components/LoadingIndicator';
 import { SelectField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
-import { SectionTabs } from '../components/SectionTabs';
 import { t } from '../localization';
-import { AdapterFailures, AdapterOverview, AdapterSetup } from './AdapterDescription';
+import { AdapterFailures, AdapterSummary } from './AdapterDescription';
 import { AdapterReadings } from './AdapterReadings';
 import { adapterFileUrl, loadAdapterOperations } from './adapterOperations';
-import { ConnectionsError, loadAdapters, loadConnections } from './connections';
-import type { Adapter, Connection } from './connections';
+import { ConnectionsError } from './connections';
 import './connections.css';
 import './splitLayout.css';
 import './adapterOperations.css';
@@ -24,15 +22,11 @@ function orderAdapters(adapters: AdapterOperationsResponse[]): AdapterOperations
     (left.adapterKey ?? '').localeCompare(right.adapterKey ?? ''));
 }
 
-export type AdapterSection = 'overview' | 'readings' | 'setup' | 'failures';
-
-/** A part that loads beside the description; it fails on its own, so the rest of the page still shows. */
-export type Part<T> = { state: 'loading' } | { state: 'ready'; value: T } | { state: 'failed' };
-
 /**
- * What each installed adapter is and offers, from the same description authoring and the offline kit use (ADR-013): what it
- * reads from, what modules can read, what it can write, what a connection needs and what its failures mean. It reads no
- * provider data; the connections that use an adapter are the only saved records it names.
+ * What a module can be written against for each installed adapter, from the same description in-app authoring and the
+ * offline kit use (ADR-013): what it reads from, what a module can read in the adapter's own groups, and what a failed
+ * read does to an input. One view: nothing a module author cannot use is shown. It reads no provider data and no saved
+ * connection.
  */
 export function AdaptersPanel({ adapterKey: requested = null, onSelectAdapter }: {
   /** The adapter the address names, if any; an unknown one is shown as unavailable. */
@@ -41,14 +35,11 @@ export function AdaptersPanel({ adapterKey: requested = null, onSelectAdapter }:
 }) {
   const [profiles, setProfiles] = useState<AdapterOperationsResponse[]>([]);
   const [chosen, setChosen] = useState(requested ?? '');
-  const [section, setSection] = useState<AdapterSection>('overview');
   // The chosen reading group and search belong to one adapter; they survive a refresh and reset when the adapter changes.
   const [selection, setSelection] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [setup, setSetup] = useState<Part<Adapter[]>>({ state: 'loading' });
-  const [connections, setConnections] = useState<Part<Connection[]>>({ state: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
   // The address can name another adapter (Back, or a link from a connection): follow it as if it were picked here.
@@ -73,24 +64,12 @@ export function AdaptersPanel({ adapterKey: requested = null, onSelectAdapter }:
         setError(caught instanceof ConnectionsError && caught.kind === 'accessDenied' ? t('adapterReference.denied') : t('adapterReference.failed'));
       }
     }).finally(() => { if (!abort.signal.aborted) setLoading(false); });
-    setSetup({ state: 'loading' }); setConnections({ state: 'loading' });
-    void loadAdapters(abort.signal).then(value => { if (!abort.signal.aborted) setSetup({ state: 'ready', value }); },
-      () => { if (!abort.signal.aborted) setSetup({ state: 'failed' }); });
-    void loadConnections(abort.signal).then(value => { if (!abort.signal.aborted) setConnections({ state: 'ready', value }); },
-      () => { if (!abort.signal.aborted) setConnections({ state: 'failed' }); });
     return () => abort.abort();
   }, [attempt]);
 
   const adapter = profiles.find(profile => profile.adapterKey === chosen);
   const choose = (key: string) => { setChosen(key); setSelection(null); setQuery(''); onSelectAdapter?.(key); };
   const ready = !loading && !error && !!adapter;
-  const tabs = [
-    { id: 'overview' as const, label: t('adapterReference.tabOverview') },
-    { id: 'readings' as const, label: t('adapterReference.tabReadings') },
-    { id: 'setup' as const, label: t('adapterReference.tabSetup') },
-    { id: 'failures' as const, label: t('adapterReference.tabFailures') },
-  ];
-  const prefix = 'adapter-sections';
 
   return <div className="split-layout adapter-description">
     <div className="panel operation-controls">
@@ -106,14 +85,10 @@ export function AdaptersPanel({ adapterKey: requested = null, onSelectAdapter }:
     {!loading && !error && chosen && !adapter && <Notice>{t('adapterReference.missing')}</Notice>}
     {error && <Notice tone="error">{error}</Notice>}
     {loading ? <PanelLoading label={t('adapterReference.loading')} /> : ready && <>
-      <SectionTabs prefix={prefix} label={t('adapterReference.sections')} selected={section} onSelect={setSection} tabs={tabs} />
-      <div role="tabpanel" id={prefix + '-' + section} aria-labelledby={prefix + '-tab-' + section}>
-        {section === 'overview' && <AdapterOverview adapter={adapter} setup={setup} connections={connections} />}
-        {section === 'readings' && <AdapterReadings key={adapter.adapterKey} adapter={adapter}
-          selection={selection} onSelect={setSelection} query={query} onQuery={setQuery} />}
-        {section === 'setup' && <AdapterSetup adapter={adapter} setup={setup} />}
-        {section === 'failures' && <AdapterFailures adapter={adapter} />}
-      </div>
+      <AdapterSummary adapter={adapter} />
+      <AdapterReadings key={adapter.adapterKey} adapter={adapter}
+        selection={selection} onSelect={setSelection} query={query} onQuery={setQuery} />
+      <AdapterFailures adapter={adapter} />
     </>}
   </div>;
 }

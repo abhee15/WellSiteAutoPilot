@@ -65,14 +65,14 @@ describe('Adapter reference API conformance', () => {
   it('accepts the description facts an older server leaves out, and refuses malformed ones', async () => {
     const make = (facts: Record<string, unknown>) => [{ ...fixture()[0], ...facts }];
     const fetch = vi.spyOn(globalThis, 'fetch');
-    fetch.mockResolvedValueOnce(new Response(JSON.stringify(make({ authorable: true, descriptionVersion: 3, minimumScheduleSeconds: 60,
+    fetch.mockResolvedValueOnce(new Response(JSON.stringify(make({ authorable: true, descriptionVersion: 3,
       externalSources: [{ key: 'wami', displayName: 'WAMI' }],
       readFailures: [{ code: 'EXAMPLE_EMPTY', meaning: 'NoValue', platform: false }] }))));
     const [described] = await loadAdapterOperations(new AbortController().signal);
     expect(described?.readFailures?.[0]?.meaning).toBe('NoValue');
     expect(described?.externalSources?.[0]?.displayName).toBe('WAMI');
     for (const facts of [{ readFailures: [{ code: 'EXAMPLE', meaning: 'Retry', platform: false }] }, { descriptionVersion: 0 },
-      { minimumScheduleSeconds: -1 }, { authorable: 'yes' }, { externalSources: [{ key: 'wami' }] }]) {
+      { authorable: 'yes' }, { externalSources: [{ key: 'wami' }] }]) {
       fetch.mockResolvedValueOnce(new Response(JSON.stringify(make(facts))));
       await expect(loadAdapterOperations(new AbortController().signal)).rejects.toMatchObject({ kind: 'invalidResponse' });
     }

@@ -16,6 +16,7 @@ import {
   inputName,
   inputsOf,
   removeInput,
+  scalarCurrentCapability,
   setInputMaximumAge,
   setInputOptional,
   setpointCapability,
@@ -37,20 +38,23 @@ export const sourceLabels = {
   history: 'flow.sourceHistory',
   external: 'flow.sourceExternal',
 } as const;
+/**
+ * The sources an author can declare an input from, by the capability an adapter's read is served under. A read under any
+ * other capability (a well's identity details, a list of applicable quantities) is the adapter's own business, not an input.
+ */
+export const declarableSources: Readonly<Record<string, Exclude<keyof typeof sourceLabels, 'external'>>> = {
+  [scalarCurrentCapability]: 'current',
+  [historyCapability]: 'history',
+  [dailyCapability]: 'daily',
+  [wellTestCapability]: 'wellTest',
+  [wellTestValidCapability]: 'wellTestValid',
+  [setpointCapability]: 'setpoint',
+  [alarmCapability]: 'alarm',
+  [attributeCapability]: 'attribute',
+};
+/** The source an input was declared from, by its capability; the adapters page names each read with the same labels. */
 export const sourceOf = (capability: unknown): keyof typeof sourceLabels =>
-  capability === dailyCapability
-    ? 'daily'
-    : capability === wellTestCapability
-      ? 'wellTest'
-      : capability === wellTestValidCapability
-        ? 'wellTestValid'
-        : capability === setpointCapability
-          ? 'setpoint'
-          : capability === alarmCapability
-            ? 'alarm'
-            : capability === attributeCapability
-              ? 'attribute'
-              : 'current';
+  (typeof capability === 'string' && declarableSources[capability]) || 'current';
 export const aggregationLabels: Record<HistoryAggregation, MessageKey> = {
   last: 'flow.aggregationLast',
   min: 'flow.aggregationMin',

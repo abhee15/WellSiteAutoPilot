@@ -100,7 +100,6 @@ function description(adapter: Record<string, unknown>): boolean {
     value == null || (Array.isArray(value) && value.every(item => object(item) && check(item)));
   return (adapter.authorable == null || typeof adapter.authorable === 'boolean') &&
     (adapter.descriptionVersion == null || (Number.isSafeInteger(adapter.descriptionVersion) && Number(adapter.descriptionVersion) > 0)) &&
-    (adapter.minimumScheduleSeconds == null || (Number.isSafeInteger(adapter.minimumScheduleSeconds) && Number(adapter.minimumScheduleSeconds) >= 0)) &&
     optional(adapter.externalSources, source => typeof source.key === 'string' && typeof source.displayName === 'string') &&
     optional(adapter.readFailures, failure => typeof failure.code === 'string' && failure.code.length > 0 &&
       meanings.includes(String(failure.meaning)) && typeof failure.platform === 'boolean');

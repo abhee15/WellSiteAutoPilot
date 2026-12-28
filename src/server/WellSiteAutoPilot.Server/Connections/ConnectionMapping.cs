@@ -43,7 +43,6 @@ internal static class ConnectionMapping
             .ToArray(),
         AdapterReadRule.HasCurrentReads(adapter), adapter.DescriptionVersion,
         (adapter.ExternalSources ?? []).Select(source => new AdapterExternalSourceResponse(source.Key, source.DisplayName)).ToArray(),
-        adapter.MinimumScheduleSeconds,
         [.. AdapterReadFailures.Platform.OrderBy(item => item.Key, StringComparer.Ordinal)
                 .Select(item => new AdapterReadFailureResponse(item.Key, item.Value.ToString(), true)),
             .. (adapter.ReadFailures ?? []).Where(failure => failure is not null).OrderBy(failure => failure.Code, StringComparer.Ordinal)

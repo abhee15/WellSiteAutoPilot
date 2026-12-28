@@ -6,9 +6,9 @@ The screen describes code shipped in the installed adapters. Opening ForeSite re
 provider access. The authorization policy remains `connections.read`. It does not read Connection settings, browse Assets,
 acquire data, or execute commands.
 
-Since December 2026 the Adapters tab shows each adapter's description (overview, readings, commands and setup, failures),
-and the capability contracts below sit folded under each reading group "For adapter developers". See
-[the Adapters tab design](../design/adapters-tab.md).
+Since December 2026 the Adapters tab shows what a module can be written against (what the adapter reads from, the reads a
+module can declare, and what a failed read does to an input); the capability contracts below are no longer on screen and are
+read from the adapter code and this API. See [the Adapters tab design](../design/adapters-tab.md).
 
 ## Declaration and extension
 
