@@ -128,7 +128,8 @@ internal static class RulesCodeParityChecks
         var manifest = read.Content.Manifest;
         var name = RulesCSharpModule.NamespaceOf(manifest.ModuleId);
         var definition = RulesDefinition.Parse(source.RulesJson);
-        // The code needs the SDK that hands it declared inputs, or the later one its rules need (1.5.0 for a remembered value in a reason).
+        // The code needs the SDK that hands it declared inputs, or the later one its rules need (1.5.0 for a remembered value
+        // in a reason, 1.6.0 for lookup tables).
         var sdk = Version.Parse(definition.MinimumSdkVersion) > Version.Parse(OptionalInputs.DeclaredInputsSdkVersion)
             ? definition.MinimumSdkVersion : OptionalInputs.DeclaredInputsSdkVersion;
         if (manifest.EntryPoint != name + "." + RulesCSharpModule.ModuleClass || manifest.MinimumSdkVersion != sdk ||

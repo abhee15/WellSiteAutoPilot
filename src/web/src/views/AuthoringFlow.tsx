@@ -43,6 +43,7 @@ import type { FlowNode, FlowNodeKind } from './flowGraph';
 import { forgetInScenarios, renameEverywhere, usesOf } from './rulesReferences';
 import { parseScenarios, type Scenario } from './AuthoringTests';
 import { ParametersEditor, hasParameterProblems } from './AuthoringParameters';
+import { TablesEditor } from './AuthoringTables';
 import { emptyRules, logicProblems, parseRules, setInputNote } from './rulesModel';
 import type { RulesModel } from './rulesModel';
 import {
@@ -292,6 +293,7 @@ export function AuthoringFlow({
   const counts: Record<AuthoringSection, number> = {
     inputs: inputs.length,
     parameters: rules.parameters.length,
+    tables: rules.tables?.length ?? 0,
     audits: rules.audits?.length ?? 0,
     calculations: rules.calculations.length,
     rules: rules.rules.length,
@@ -344,6 +346,7 @@ export function AuthoringFlow({
   const problemSections: Partial<Record<AuthoringSection, true>> = {
     ...(!contractIsComplete(manifest) && { inputs: true }),
     ...(hasParameterProblems(rules, inputNames) && { parameters: true }),
+    ...(logicIssues.tables && { tables: true }),
     ...(logicIssues.audits && { audits: true }),
     ...(logicIssues.calculations && { calculations: true }),
     ...(logicIssues.rules && { rules: true }),
@@ -851,6 +854,7 @@ export function AuthoringFlow({
                   {selected === 'parameters' && (
                     <ParametersEditor rules={rules} takenNames={inputNames} onChange={editRules} />
                   )}
+                  {selected === 'tables' && <TablesEditor rules={rules} inputNames={inputNames} onChange={editRules} />}
                   {selected === 'calculations' && (
                     <CalculationsEditor rules={rules} inputNames={inputNames} onChange={editRules} />
                   )}

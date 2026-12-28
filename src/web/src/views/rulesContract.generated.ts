@@ -15,6 +15,7 @@ export interface RulesDefinition {
   clearAlarms?: string[] | null;
   decisions?: RulesDecision[] | null;
   inputNotes?: Record<string, string> | null;
+  tables?: RulesTable[] | null;
 }
 
 export interface RulesActionGroup {
@@ -118,6 +119,27 @@ export interface RulesStateItem {
   note?: string | null;
 }
 
+export interface RulesTable {
+  id: string;
+  keyColumn: RulesTableColumn;
+  columns: RulesTableColumn[];
+  match?: 'exact' | 'below' | 'interpolate' | null;
+  rows: RulesTableRow[];
+  note?: string | null;
+}
+
+export interface RulesTableColumn {
+  id: string;
+  unit?: string | null;
+  kind?: 'number' | 'text' | null;
+}
+
+export interface RulesTableRow {
+  key?: number | null;
+  keyText?: string | null;
+  values: number[];
+}
+
 /** The functions an expression may call, with the values each takes. */
 export const ruleFunctions = [
   {
@@ -217,6 +239,23 @@ export const ruleFunctions = [
     signature: 'hasPrevious(state)',
     summary: 'True when the last completed run of this logic on this asset left a value for the state item.',
   },
+  {
+    name: 'lookup',
+    parameters: ['table', 'column', 'key'],
+    minimumArguments: 3,
+    maximumArguments: 3,
+    signature: 'lookup(table, column, key)',
+    summary:
+      'The value of a column of a lookup table for a key, found the way the table matches: the row with the key, the last row at or below it, or the straight line between the rows around it. Fails the run when the table has no row for the key; test inTable first.',
+  },
+  {
+    name: 'inTable',
+    parameters: ['table', 'key'],
+    minimumArguments: 2,
+    maximumArguments: 2,
+    signature: 'inTable(table, key)',
+    summary: 'True when lookup finds a value in the table for the key.',
+  },
 ] as const;
 
 export type RuleFunctionName = (typeof ruleFunctions)[number]['name'];
@@ -253,6 +292,8 @@ export const ruleKinds = {
   auditMode: ['first', 'all'],
   auditElementMode: ['all'],
   oncePer: ['day'],
+  tableMatch: ['exact', 'below', 'interpolate'],
+  tableKey: ['number', 'text'],
 } as const;
 
 /** The patterns the server checks names, codes and alarm ids with. */
@@ -269,6 +310,9 @@ export const ruleLimits = {
   maximumItems: 32,
   maximumDecisions: 8,
   maximumDecisionRules: 256,
+  maximumTables: 8,
+  maximumTableColumns: 8,
+  maximumTableRows: 128,
   maximumIdentifierLength: 64,
   maximumCodeLength: 128,
   maximumAlarmIdLength: 64,

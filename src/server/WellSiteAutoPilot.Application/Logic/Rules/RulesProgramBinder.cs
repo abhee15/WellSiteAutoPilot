@@ -21,7 +21,20 @@ public static class RulesProgramBinder
             definition.AuditMode == RulesDefinition.ReportAllMode,
             definition.State?.Select(item => new RulesProgramState(item.Name, item.Kind)).ToArray(),
             definition.ClearAlarms,
-            definition.Decisions?.Select(item => new RulesProgramDecision(item.Id, item.Title)).ToArray());
+            definition.Decisions?.Select(item => new RulesProgramDecision(item.Id, item.Title)).ToArray(),
+            Tables(definition));
+    }
+
+    /// <summary>The lookup tables of a definition as the runtime reads them, or null when it has none.</summary>
+    public static IReadOnlyList<RulesProgramTable>? Tables(RulesDefinition definition)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        return definition.Tables?.Select(table => new RulesProgramTable(
+            table.Id,
+            table.Columns.Select(column => column.Id).ToArray(),
+            table.Rows.Select(row => new RulesProgramTableRow(row.Values, row.Key, row.KeyText)).ToArray(),
+            table.EffectiveMatch,
+            table.HasTextKeys)).ToArray();
     }
 
     /// <summary>The settings of a definition as the runtime reads them.</summary>
@@ -34,7 +47,7 @@ public static class RulesProgramBinder
 
     /// <summary>A formula the interpreter works out from its text.</summary>
     public static RuleFormula Interpreted(string text) =>
-        new(text, values => RuleEvaluator.Evaluate(RuleExpressionParser.Parse(text), values.All));
+        new(text, values => RuleEvaluator.Evaluate(RuleExpressionParser.Parse(text), values));
 
     private static RulesProgramRule Rule(RulesRule rule) => new(
         rule.Id,

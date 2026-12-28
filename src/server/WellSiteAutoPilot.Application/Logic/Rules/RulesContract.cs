@@ -35,7 +35,8 @@ public static class RulesContract
     [
         typeof(RulesParameter), typeof(RulesCalculation), typeof(RulesRecommendation), typeof(RulesRule),
         typeof(RulesInvariant), typeof(RulesActionGroup), typeof(RulesAlarm), typeof(RulesStateItem),
-        typeof(RulesAuditFailure), typeof(RulesAudit), typeof(RulesDecision)
+        typeof(RulesAuditFailure), typeof(RulesAudit), typeof(RulesDecision), typeof(RulesTable), typeof(RulesTableColumn),
+        typeof(RulesTableRow)
     ];
 
     private static readonly JsonSerializerOptions Output = new()
@@ -119,7 +120,9 @@ public static class RulesContract
             ["alarmAction"] = Strings(RulesSyntax.AlarmActions),
             ["auditMode"] = Strings(RulesSyntax.AuditModes),
             ["auditElementMode"] = Strings(RulesSyntax.AuditElementModes),
-            ["oncePer"] = Strings(RulesSyntax.OncePerGuards)
+            ["oncePer"] = Strings(RulesSyntax.OncePerGuards),
+            ["tableMatch"] = Strings(RulesSyntax.TableMatches),
+            ["tableKey"] = Strings(RulesSyntax.TableKeyKinds)
         },
         ["limits"] = new JsonObject
         {
@@ -128,6 +131,9 @@ public static class RulesContract
             ["maximumItems"] = RulesDefinition.MaximumItems,
             ["maximumDecisions"] = RulesDefinition.MaximumDecisions,
             ["maximumDecisionRules"] = RulesDefinition.MaximumDecisionRules,
+            ["maximumTables"] = RulesDefinition.MaximumTables,
+            ["maximumTableColumns"] = RulesTable.MaximumColumns,
+            ["maximumTableRows"] = RulesTable.MaximumRows,
             ["maximumIdentifierLength"] = RulesSyntax.MaximumIdentifierLength,
             ["maximumCodeLength"] = RulesSyntax.MaximumCodeLength,
             ["maximumAlarmIdLength"] = RulesSyntax.MaximumAlarmIdLength,
@@ -206,11 +212,36 @@ public static class RulesContract
                 node["uniqueItems"] = true;
                 Items(node)["pattern"] = RulesSyntax.AlarmIdPattern;
                 break;
+            case (nameof(RulesDefinition), "tables"):
+                node["maxItems"] = RulesDefinition.MaximumTables;
+                break;
+            case (nameof(RulesTable), "columns"):
+                node["minItems"] = 1;
+                node["maxItems"] = RulesTable.MaximumColumns;
+                break;
+            case (nameof(RulesTable), "rows"):
+                node["minItems"] = 1;
+                node["maxItems"] = RulesTable.MaximumRows;
+                break;
+            case (nameof(RulesTable), "match"):
+                OneOf(node, RulesSyntax.TableMatches);
+                break;
+            case (nameof(RulesTableColumn), "kind"):
+                OneOf(node, RulesSyntax.TableKeyKinds);
+                break;
+            case (nameof(RulesTableRow), "keyText"):
+                node["minLength"] = 1;
+                node["maxLength"] = RulesSyntax.MaximumEnumValueLength;
+                break;
+            case (nameof(RulesTableRow), "values"):
+                node["minItems"] = 1;
+                node["maxItems"] = RulesTable.MaximumColumns;
+                break;
             case (nameof(RulesDefinition), "auditMode"):
                 OneOf(node, RulesSyntax.AuditModes);
                 break;
             case (nameof(RulesParameter) or nameof(RulesCalculation) or nameof(RulesRule) or nameof(RulesInvariant) or nameof(RulesAudit), "id"):
-            case (nameof(RulesDecision), "id"):
+            case (nameof(RulesDecision) or nameof(RulesTable) or nameof(RulesTableColumn), "id"):
             case (nameof(RulesRule), "decision"):
             case (nameof(RulesStateItem), "name"):
                 node["pattern"] = RulesSyntax.IdentifierPattern;
@@ -249,7 +280,7 @@ public static class RulesContract
                 node["maxLength"] = RulesSyntax.MaximumTitleLength;
                 break;
             case (nameof(RulesParameter) or nameof(RulesCalculation) or nameof(RulesRule) or nameof(RulesAudit), "note"):
-            case (nameof(RulesStateItem) or nameof(RulesDecision), "note"):
+            case (nameof(RulesStateItem) or nameof(RulesDecision) or nameof(RulesTable), "note"):
                 node["minLength"] = 1;
                 node["maxLength"] = RulesSyntax.MaximumNoteLength;
                 break;

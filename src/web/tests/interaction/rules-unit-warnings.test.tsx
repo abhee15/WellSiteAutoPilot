@@ -9,7 +9,7 @@ import { AuthoringStepEditor } from '../../src/views/AuthoringStepEditor';
 import type { AuthoringInputContext } from '../../src/views/AuthoringStepEditor';
 import { blankContractManifest } from '../../src/views/contractManifest';
 import { checkExpression } from '../../src/views/expressionCheck';
-import type { ExpressionKind } from '../../src/views/expressionCheck';
+import type { ExpressionKind, ExpressionTable } from '../../src/views/expressionCheck';
 import {
   addCalculation,
   addParameter,
@@ -32,6 +32,7 @@ const fixture = JSON.parse(
   numberNames: string[];
   textNames: string[];
   numberState: string[];
+  tables?: Record<string, { key: string | null; textKeys: boolean; columns: Record<string, string | null> }>;
   cases: { expression: string; unit: string | null; mismatches: { position: number; left: string; right: string }[] }[];
 };
 
@@ -39,10 +40,23 @@ const units = new Map(Object.entries(fixture.units));
 const names = [...fixture.numberNames, ...fixture.textNames];
 const kinds = new Map<string, ExpressionKind>(fixture.textNames.map((name) => [name, 'text']));
 const state = new Map<string, ExpressionKind>(fixture.numberState.map((name) => [name, 'number']));
+const tables = new Map<string, ExpressionTable>(
+  Object.entries(fixture.tables ?? {}).map(([name, table]) => [
+    name,
+    {
+      columns: Object.keys(table.columns),
+      textKeys: table.textKeys,
+      keyUnit: table.key,
+      units: new Map(
+        Object.entries(table.columns).flatMap(([column, unit]) => (unit === null ? [] : [[column, unit] as const])),
+      ),
+    },
+  ]),
+);
 
 describe('the expression check works units out the way the server does', () => {
   it.each(fixture.cases)('$expression', ({ expression, unit, mismatches }) => {
-    const checked = checkExpression(expression, names, state, kinds, units);
+    const checked = checkExpression(expression, names, state, kinds, units, tables);
     expect(checked).toEqual({ kind: expect.any(String), unit, warnings: mismatches });
   });
 

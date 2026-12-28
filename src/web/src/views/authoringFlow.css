@@ -40,7 +40,8 @@
   width: 100%;
 }
 
-.authoring-flow-inputs {
+.authoring-flow-inputs,
+.authoring-table-columns {
   display: grid;
   gap: var(--space-12);
   margin: 0;

@@ -209,6 +209,12 @@ public static class RulePython
                     throw new InvalidOperationException($"'{name}' is not a state item of the module; check the definition before writing it as code.");
                 return new($"{ValuesParameter}.previous({Literal(name)}).{Accessor(kind)}", kind, Primary);
             }
+            case "lookup":
+                return new($"{ValuesParameter}.lookup({Literal(RuleCSharp.TableOf(call))}, {Literal(RuleCSharp.ColumnOf(call))}, " +
+                    $"{Write(call.Arguments[2], kinds, uses).Code})", RuleValueKind.Number, Primary);
+            case "intable":
+                return new($"{ValuesParameter}.in_table({Literal(RuleCSharp.TableOf(call))}, {Write(call.Arguments[1], kinds, uses).Code})",
+                    RuleValueKind.Boolean, Primary);
             case "if":
             {
                 // Python works out the condition first, then only the branch it picks, as the engine does.

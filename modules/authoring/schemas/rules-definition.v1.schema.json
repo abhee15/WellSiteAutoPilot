@@ -111,6 +111,17 @@
         "maxLength": 280
       },
       "default": null
+    },
+    "tables": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "#/$defs/RulesTable"
+      },
+      "default": null,
+      "maxItems": 8
     }
   },
   "required": [
@@ -752,6 +763,128 @@
       "required": [
         "name",
         "kind"
+      ],
+      "additionalProperties": false
+    },
+    "RulesTable": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+        },
+        "keyColumn": {
+          "$ref": "#/$defs/RulesTableColumn"
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RulesTableColumn"
+          },
+          "minItems": 1,
+          "maxItems": 8
+        },
+        "match": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "enum": [
+            "exact",
+            "below",
+            "interpolate",
+            null
+          ]
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RulesTableRow"
+          },
+          "minItems": 1,
+          "maxItems": 128
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "minLength": 1,
+          "maxLength": 280
+        }
+      },
+      "required": [
+        "id",
+        "keyColumn",
+        "columns",
+        "rows"
+      ],
+      "additionalProperties": false
+    },
+    "RulesTableColumn": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "kind": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "enum": [
+            "number",
+            "text",
+            null
+          ]
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "RulesTableRow": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "default": null
+        },
+        "keyText": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 1,
+          "maxItems": 8
+        }
+      },
+      "required": [
+        "values"
       ],
       "additionalProperties": false
     }

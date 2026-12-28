@@ -99,6 +99,7 @@ it('keeps the saved test cases in view whichever part of the module is open, and
   expect(parts.map((part) => part.textContent)).toEqual([
     expect.stringMatching(/^Inputs/),
     expect.stringMatching(/^Settings/),
+    expect.stringMatching(/^Tables/),
     expect.stringMatching(/^Audits/),
     expect.stringMatching(/^Calculations/),
     expect.stringMatching(/^Rules/),

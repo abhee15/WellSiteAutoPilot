@@ -18,7 +18,11 @@ type ExpressionIssueCode =
   | 'arguments'
   | 'needs'
   | 'sameKind'
-  | 'ifKind';
+  | 'ifKind'
+  | 'unknownTable'
+  | 'unknownColumn'
+  | 'tableKey'
+  | 'tableValue';
 
 export interface ExpressionIssue {
   code: ExpressionIssueCode;
@@ -48,6 +52,18 @@ interface Typed {
 
 const plain = (kind: ExpressionKind): Typed => ({ kind, unit: null });
 
+/**
+ * A lookup table as a formula reads it: its value columns, whether it is keyed by text, and the units of its key column
+ * and of each value column that has one. lookup(Table, Column, key) is a number in the column's unit; inTable(Table, key)
+ * is a yes or no.
+ */
+export interface ExpressionTable {
+  columns: readonly string[];
+  textKeys: boolean;
+  keyUnit: string | null;
+  units: ReadonlyMap<string, string>;
+}
+
 /** Minimum and maximum number of values each function takes; the server's table. */
 const functionArity: Record<string, [number, number]> = {
   min: [2, 8],
@@ -59,6 +75,8 @@ const functionArity: Record<string, [number, number]> = {
   floor: [1, 2],
   clamp: [3, 3],
   if: [3, 3],
+  lookup: [3, 3],
+  intable: [2, 2],
 };
 
 export interface Token {
@@ -135,6 +153,7 @@ class Checker {
     private readonly known: Map<string, ExpressionKind>,
     private readonly state: Map<string, ExpressionKind>,
     private readonly units: ReadonlyMap<string, string>,
+    private readonly tables: ReadonlyMap<string, ExpressionTable> = new Map(),
   ) {}
 
   private get current() {
@@ -277,7 +296,8 @@ class Checker {
         if (word === 'true' || word === 'false') return plain('boolean');
         if (this.isSymbol('(')) return this.call(token);
         const kind = this.known.get(token.text);
-        if (kind === undefined) fail('unknownName', token.position, token.text);
+        if (kind === undefined)
+          fail(this.tables.has(token.text) ? 'tableValue' : 'unknownName', token.position, token.text);
         return { kind, unit: kind === 'number' ? (this.units.get(token.text) ?? null) : null };
       }
       case 'symbol':
@@ -317,11 +337,66 @@ class Checker {
     return plain('boolean');
   }
 
+  /**
+   * The name that is a whole argument, however bracketed, as the server reads a table or a column: brackets add no node
+   * there. Null, with nothing read, when the argument is anything else.
+   */
+  private soleName(): Token | null {
+    let at = this.index;
+    let depth = 0;
+    while (this.tokens[at].type === 'symbol' && this.tokens[at].text === '(') {
+      at++;
+      depth++;
+    }
+    const name = this.tokens[at];
+    if (name.type !== 'name') return null;
+    at++;
+    for (; depth > 0; depth--, at++) if (this.tokens[at].type !== 'symbol' || this.tokens[at].text !== ')') return null;
+    const after = this.tokens[at];
+    if (after.type !== 'symbol' || (after.text !== ',' && after.text !== ')')) return null;
+    this.index = at;
+    return name;
+  }
+
+  /**
+   * lookup(Table, Column, key) and inTable(Table, key): the table and the column are names, the key any expression of
+   * the kind the table is keyed by. The key meets the key column's unit at the function name, as the server's RulesUnits.
+   */
+  private tableCall(name: Token, fn: string): Typed {
+    const arity = () => fail('arguments', name.position, fn + '|' + (fn === 'lookup' ? '3' : '2'));
+    if (this.isSymbol(')')) return arity();
+    const tableAt = this.current.position;
+    const table = this.soleName();
+    const shape = table ? this.tables.get(table.text) : undefined;
+    if (!table || !shape) return fail('unknownTable', table?.position ?? tableAt, fn);
+    if (!this.isSymbol(',')) return arity();
+    this.index++;
+    let column: string | null = null;
+    if (fn === 'lookup') {
+      const columnAt = this.current.position;
+      const named = this.soleName();
+      if (!named || !shape.columns.includes(named.text))
+        fail('unknownColumn', named?.position ?? columnAt, table.text + '|' + shape.columns.join(', '));
+      column = named.text;
+      if (!this.isSymbol(',')) return arity();
+      this.index++;
+    }
+    const key = this.or();
+    if (this.isSymbol(',')) return arity();
+    if (!this.isSymbol(')')) fail('call', this.current.position);
+    this.index++;
+    if (key.kind !== (shape.textKeys ? 'text' : 'number'))
+      fail('tableKey', name.position, table.text + '|' + (shape.textKeys ? 'text' : 'number'));
+    if (key.kind === 'number') this.together(key.unit, shape.keyUnit, name.position);
+    return column === null ? plain('boolean') : { kind: 'number', unit: shape.units.get(column) ?? null };
+  }
+
   private call(name: Token): Typed {
     this.index++;
     const fn = name.text.toLowerCase();
     if (fn === 'previous' || fn === 'hasprevious') return this.stateCall(name, fn);
     if (fn === 'hasvalue') return this.valueCall(name);
+    if (fn === 'lookup' || fn === 'intable') return this.tableCall(name, fn);
     const values: Typed[] = [];
     if (!this.isSymbol(')')) {
       values.push(this.or());
@@ -374,12 +449,14 @@ export function checkExpression(
   kinds: ReadonlyMap<string, ExpressionKind> = new Map(),
   /** The unit of each number that has one: inputs, settings and calculations. */
   units: ReadonlyMap<string, string> = new Map(),
+  /** The module's lookup tables by name, which lookup and inTable read. */
+  tables: ReadonlyMap<string, ExpressionTable> = new Map(),
 ): ExpressionCheck | null {
   if (text.trim() === '') return null;
   const known = new Map<string, ExpressionKind>();
   for (const name of names) known.set(name, kinds.get(name) ?? 'number');
   try {
-    const checker = new Checker(tokenize(text), known, new Map(state), units);
+    const checker = new Checker(tokenize(text), known, new Map(state), units, tables);
     const value = checker.finish();
     return { kind: value.kind, unit: value.unit, warnings: checker.warnings };
   } catch (error) {

@@ -161,7 +161,7 @@ public sealed record RulesProgramDecision(string Id, string? Title = null);
 /// <summary>
 /// The logic of a rules module, ready to run: settings, the constraints they must meet, the audits run first (all of them
 /// when ReportAllAudits, otherwise up to the first that fails), the calculations, the rules, the state kept between runs,
-/// the alarms every run asks to clear, and the decisions when the module makes several.
+/// the alarms every run asks to clear, the decisions when the module makes several, and the lookup tables its formulas read.
 /// </summary>
 public sealed record RulesProgram(
     IReadOnlyList<RulesProgramSetting> Settings,
@@ -172,8 +172,13 @@ public sealed record RulesProgram(
     bool ReportAllAudits = false,
     IReadOnlyList<RulesProgramState>? State = null,
     IReadOnlyList<string>? ClearAlarms = null,
-    IReadOnlyList<RulesProgramDecision>? Decisions = null)
+    IReadOnlyList<RulesProgramDecision>? Decisions = null,
+    IReadOnlyList<RulesProgramTable>? Tables = null)
 {
+    /// <summary>The lookup tables by id, as a run's formulas read them.</summary>
+    public IReadOnlyDictionary<string, RulesProgramTable> TablesById() =>
+        (Tables ?? []).ToDictionary(table => table.Id, StringComparer.Ordinal);
+
     /// <summary>The rules of one decision, in their order.</summary>
     public IEnumerable<RulesProgramRule> RulesOf(string decision) =>
         Rules.Where(rule => string.Equals(rule.Decision, decision, StringComparison.Ordinal));

@@ -50,6 +50,12 @@ public static class RulesSyntax
 
     public static IReadOnlyList<string> OncePerGuards { get; } = [RulesDefinition.DayGuard];
 
+    /// <summary>How a lookup table finds the row for a key.</summary>
+    public static IReadOnlyList<string> TableMatches { get; } = [RulesTable.ExactMatch, RulesTable.BelowMatch, RulesTable.InterpolateMatch];
+
+    /// <summary>What a lookup table's key column holds; its value columns hold numbers.</summary>
+    public static IReadOnlyList<string> TableKeyKinds { get; } = [RulesTableColumn.NumberKind, RulesTableColumn.TextKind];
+
     public static bool IsIdentifier(string? value) =>
         value is { Length: > 0 and <= MaximumIdentifierLength } && char.IsAsciiLetter(value[0]) &&
         value.All(c => char.IsAsciiLetterOrDigit(c) || c == '_');
