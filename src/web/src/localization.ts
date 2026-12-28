@@ -1999,7 +1999,7 @@ export const englishMessages = {
   'flow.newVersion': 'Create new version',
   'flow.copyAsNewModule': 'Copy as new module',
   'flow.renameSameModule':
-    'This is still the module {name}, under a new name. To make a separate module, copy an approved version as a new module.',
+    'A new name keeps this the module {name}. For a separate module, use Copy as new module.',
   'flow.limitFixed': 'The number above',
   'flow.minimumFrom': 'Lowest allowed from',
   'flow.maximumFrom': 'Highest allowed from',

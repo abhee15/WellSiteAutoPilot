@@ -609,9 +609,9 @@ it('tells the author that renaming a new version keeps it the same module (gap 1
     render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
     const name = await screen.findByLabelText('Module name');
     await waitFor(() => expect((name as HTMLInputElement).disabled).toBe(false));
-    expect(screen.queryByText(/This is still the module/)).toBeNull();
+    expect(screen.queryByText(/A new name keeps this the module/)).toBeNull();
     fireEvent.change(name, { target: { value: 'SPM band check test' } });
-    expect(await screen.findByText(/This is still the module SPM band check, under a new name/)).toBeTruthy();
+    expect(await screen.findByText(/A new name keeps this the module SPM band check/)).toBeTruthy();
   });
 });
 
