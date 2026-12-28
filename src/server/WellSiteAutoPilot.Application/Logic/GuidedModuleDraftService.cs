@@ -58,7 +58,8 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
     }
 
     /// <summary>
-    /// Makes a new draft from a catalogue sample. Each start gets its own module id, so a sample can be started twice.
+    /// Makes a new draft from a catalogue sample. Each start is a new, independent module: it gets its own opaque module id
+    /// (<see cref="GuidedModuleIds"/>), never one made from the sample's, and records the sample it came from as its origin.
     /// <paramref name="setpoints"/> are where the author's controller keeps the setpoints the sample reads; any left out keep
     /// the sample's suggestion (see <see cref="GuidedSampleSetpoints"/>).
     /// </summary>
@@ -71,12 +72,12 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
             manifest = await LogicModuleManifestReader.ReadDraftAsync(source, cancellationToken);
         var unique = GuidedSampleSetpoints.Apply(manifest, setpoints) with
         {
-            ModuleId = manifest.ModuleId + "-" + Guid.NewGuid().ToString("N")[..6],
+            ModuleId = GuidedModuleIds.New(),
             DisplayName = await NextAvailableNameAsync(manifest.DisplayName, subject, cancellationToken),
             EntryPoint = GuidedContractDraft.UnsetEntryPoint
         };
-        return await CreateAsync(new GuidedModuleDraftContent(unique, RulesJson: sample.RulesJson, ScenariosJson: sample.ScenariosJson),
-            subject, actor, cancellationToken);
+        return await CreateAsync(new GuidedModuleDraftContent(unique, RulesJson: sample.RulesJson, ScenariosJson: sample.ScenariosJson)
+            { Origin = new(GuidedModuleOrigin.SampleKind, sample.Info.Id, sample.Info.Title) }, subject, actor, cancellationToken);
     }
 
     /// <summary>
@@ -346,6 +347,31 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
             .Max()!;
         var next = new Version(latest.Major, latest.Minor, Math.Max(latest.Build, 0) + 1).ToString(3);
         return await CreateAsync(draft.Content with { Manifest = manifest with { Version = next } }, subject, actor, cancellationToken);
+    }
+
+    /// <summary>
+    /// Copies one of the author's modules into a new, separate module (gap 11, ADR-016): a new opaque module id, version 1.0.0,
+    /// a name that does not collide with the author's drafts, and the copied module and version as its origin. Nothing ties the
+    /// copy to its source afterwards. <see cref="CreateNewVersionAsync"/> stays the way to change the same module.
+    /// A code module's identity is written in its project, so it is copied offline and imported instead.
+    /// </summary>
+    public async Task<GuidedModuleDraft> CreateCopyAsync(Guid id, AccessSubject subject, SecurityActorContext actor,
+        CancellationToken cancellationToken = default)
+    {
+        var draft = await GetAsync(id, subject, cancellationToken);
+        draft.RequireRules();
+        var source = draft.Content.Manifest;
+        var copy = source with
+        {
+            ModuleId = GuidedModuleIds.New(),
+            Version = "1.0.0",
+            DisplayName = await NextAvailableNameAsync(source.DisplayName, subject, cancellationToken)
+        };
+        return await CreateAsync(draft.Content with
+        {
+            Manifest = copy,
+            Origin = new(GuidedModuleOrigin.ModuleKind, source.ModuleId, source.DisplayName, source.Version)
+        }, subject, actor, cancellationToken);
     }
 
     private async Task RequireNotInstalledAsync(GuidedModuleDraft draft, CancellationToken cancellationToken)

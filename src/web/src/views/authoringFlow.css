@@ -116,6 +116,14 @@
   margin-top: calc(var(--font-size-label) * var(--line-height-body) + var(--space-6));
 }
 
+/* Where the module came from (ADR-016): quiet history beside the name, never part of the field. */
+.authoring-origin {
+  align-self: center;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+}
+
 .authoring-identity > .ui-field {
   width: calc(var(--layout-field-min) * 1.5);
   max-width: 100%;
