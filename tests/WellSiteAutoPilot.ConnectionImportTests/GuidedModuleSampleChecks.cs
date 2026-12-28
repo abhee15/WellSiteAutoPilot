@@ -77,9 +77,15 @@ internal static class GuidedModuleSampleChecks
             var actor = new SecurityActorContext(subject.UserId, "sample-check", null);
             var first = await service.StartSampleAsync(id, subject, actor);
             var second = await service.StartSampleAsync(id, subject, actor);
-            if (first.Id == second.Id || first.Content.Manifest.ModuleId == second.Content.Manifest.ModuleId ||
-                !first.Content.Manifest.ModuleId.StartsWith(manifest.ModuleId, StringComparison.Ordinal))
+            if (first.Id == second.Id || first.Content.Manifest.ModuleId == second.Content.Manifest.ModuleId)
                 throw new InvalidOperationException(id + ": each start needs its own module id.");
+            // Gap 63: a start is a new module with an opaque id, never one made from the sample's, and the sample is its origin.
+            foreach (var start in new[] { first, second })
+                if (!start.Content.Manifest.ModuleId.StartsWith(GuidedModuleIds.Prefix, StringComparison.Ordinal) ||
+                    !Guid.TryParseExact(start.Content.Manifest.ModuleId[GuidedModuleIds.Prefix.Length..], "D", out _) ||
+                    start.Content.Manifest.ModuleId.Contains(manifest.ModuleId, StringComparison.OrdinalIgnoreCase) ||
+                    start.Content.Origin != new GuidedModuleOrigin(GuidedModuleOrigin.SampleKind, id, sample.Info.Title))
+                    throw new InvalidOperationException(id + ": a start needs an opaque module id and the sample as its origin.");
             if (first.Content.Manifest.DisplayName != manifest.DisplayName + " copy" ||
                 second.Content.Manifest.DisplayName != manifest.DisplayName + " copy 2")
                 throw new InvalidOperationException(id + ": a sample start is named a copy, and a second start avoids colliding with the first.");
@@ -87,6 +93,11 @@ internal static class GuidedModuleSampleChecks
             if (stored.Revision != 1 || stored.Content.RulesJson != sample.RulesJson || stored.Content.ScenariosJson != sample.ScenariosJson ||
                 stored.Content.Manifest.DataRequirements.Count != manifest.DataRequirements.Count)
                 throw new InvalidOperationException(id + ": a started draft must hold the sample content.");
+            // The origin is the server's record: an edit that leaves it out, or claims another, keeps the one the draft was made with.
+            var claimed = stored.Content with { Origin = new GuidedModuleOrigin(GuidedModuleOrigin.SampleKind, "forged", "Forged") };
+            if (stored.Edit(stored.Revision, stored.Content with { Origin = null }).Content.Origin != stored.Content.Origin ||
+                stored.Edit(stored.Revision, claimed).Content.Origin != stored.Content.Origin)
+                throw new InvalidOperationException(id + ": an edit must keep the draft's origin as it was made.");
             foreach (var (item, scenario) in saved.Zip(cases))
             {
                 // A scenario that needs a previous run is proven above and through the preview in GuidedRulesPreviewStateChecks.

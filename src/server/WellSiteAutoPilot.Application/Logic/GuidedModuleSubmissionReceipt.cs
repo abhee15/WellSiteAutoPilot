@@ -31,6 +31,9 @@ public sealed record GuidedModuleReviewSnapshot(Guid DraftId, int Revision, stri
     public DateTimeOffset? DecidedAtUtc { get; init; }
     public string? DecisionBy { get; init; }
     public string? Reason { get; init; }
+
+    /// <summary>What the module was made from, read from its draft; never part of what was reviewed or packaged.</summary>
+    public GuidedModuleOrigin? Origin { get; init; }
 }
 
 public static class GuidedModuleReview

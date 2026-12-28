@@ -37,6 +37,7 @@ import { AuthoringNamesProvider, type AuthoringNames } from './AuthoringNames';
 import { AuthoringTestPanel } from './AuthoringTestPanel';
 import { AuthoringFlowChartArea, AuthoringFlowStep, flowIsEmpty, useFlowPanel } from './AuthoringFlowView';
 import { sidePanelEm, useStickyPanelTop, useWidthInEm } from './authoringLayout';
+import { moduleOriginText } from './moduleOrigin';
 import type { AuthoringStep } from './AuthoringStepEditor';
 import { flowGraph } from './flowGraph';
 import type { FlowNode, FlowNodeKind } from './flowGraph';
@@ -584,6 +585,7 @@ export function AuthoringFlow({
   }
 
   const flowEditing = flowNode ? stepOf(flowNode) : null;
+  const origin = moduleOriginText(draft?.origin);
   // The button pressed is replaced as the side panel folds or opens, so focus moves to its counterpart once drawn.
   const focusAfterDraw = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
   const testsTabLabel =
@@ -668,6 +670,7 @@ export function AuthoringFlow({
               setJustSaved(false);
             }}
           />
+          {origin && <p className="authoring-origin">{origin}</p>}
         </div>
         <div className="authoring-flow-toolbar">
           <div className="authoring-flow-actions">

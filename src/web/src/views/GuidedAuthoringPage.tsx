@@ -14,6 +14,7 @@ import { AuthoringModules } from './AuthoringModules';
 import { AuthoringStarterKits } from './AuthoringSamples';
 import { RulesReview } from './AuthoringReview';
 import { AuthoringCodeFiles } from './AuthoringCodeFiles';
+import { moduleOriginText } from './moduleOrigin';
 import { TextAreaField, TextField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
 import { PanelHeader } from '../components/common';
@@ -215,6 +216,7 @@ export function ModuleReview({
         {review && (
           <>
             {review.reviewedManifestJson && <h3>{displayName(review.reviewedManifestJson)}</h3>}
+            {moduleOriginText(review.origin) && <p>{moduleOriginText(review.origin)}</p>}
             {review.rulesJson ? (
               <RulesReview
                 rulesJson={review.rulesJson}
