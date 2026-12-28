@@ -37,3 +37,10 @@ Status: Done = scripted and passing, Manual = observed by hand only, Todo = not 
 | T30 | Autonomous | Autonomous gated: deployment off, kill switch, overlap warning | manual | Observed (Autonomous never activated) |
 | T31 | Pages | Every nav page renders without error text | 56-admin-pages | Done |
 | T32 | Authoring | Optional inputs, other input sources, Revert to saved, Back after Stay, Python-authored rules model | | Todo |
+| C01 | CygNet | Connection form fields, domain suggestions, validation, 5-digit limit, bad SITE.SERVICE | cygnet/c01-connection-form | Done (2 findings: gaps 59, 60) |
+| C02 | CygNet | Discover and import facilities on 27212, 9077, 9033 | cygnet/c02-discover-import | Done (import-result check is text based; gap 58) |
+| C03 | CygNet | Views over CygNet facilities | cygnet/c03-views | Done |
+| C04 | CygNet | Assign a CygNet module to a view; Autonomous shown as unavailable | cygnet/c04-assign | Done |
+| C05 | CygNet | Validate, activate and Shadow run on 27212 (3 wells) and 9077 (2 wells) | cygnet/c05-activate-shadow | Done |
+| C06 | CygNet | Activate in Recommendation mode (no write path; gap 56) | cygnet/c06-recommendation-mode | Done (scheduled run not done) |
+| C07 | CygNet | Read, calculate and starter kits through the API (live preview, scenarios) | cygnet/api-checks.md | Done |

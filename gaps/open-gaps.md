@@ -1,6 +1,6 @@
 # Open gaps
 
-**Open now: 55** (High 7, Medium 34, Low 14). Last updated 2026-12-17, after the Perforce mirror reached upstream `1ecbf8a3` and the fresh test round.
+**Open now: 64** (55 before, less gaps 42 and 44 now fixed and not yet renumbered, plus 11 new CygNet gaps 56 to 66 below). Last updated 2026-12-28 (CygNet adapter round); earlier text updated 2026-12-17, after the Perforce mirror reached upstream `1ecbf8a3` and the fresh test round.
 
 ## How this list works
 
@@ -94,9 +94,9 @@ Found by rebuilding the original ForeSite Edge script `tgt_fillage_phaseone` (SP
 
 | # | Ref | Sev | Gap |
 |---|---|---|---|
-| 42 | lm | H | Every setpoint input fails live on all three imported wells (RPOC-00007, RPOC-00009, AEPOC2) with `FORESITE_SETPOINTS_ERROR`, so no module that reads or bounds a setpoint (all five originals) can be previewed live. Probably the same unit-side cause as gap 14; not confirmed. The ForeSite error text is cut off and is not shown to the author, so the cause cannot be told from the screen. |
+| 42 | lm | H | **FIXED by #944 (provider message now shown); awaiting move to Completed and renumber.** Was: Every setpoint input fails live on all three imported wells (RPOC-00007, RPOC-00009, AEPOC2) with `FORESITE_SETPOINTS_ERROR`, so no module that reads or bounds a setpoint (all five originals) can be previewed live. Probably the same unit-side cause as gap 14; not confirmed. The ForeSite error text is cut off and is not shown to the author, so the cause cannot be told from the screen. |
 | 43 | lm | M | The shipped samples hard-code the group name `SetPoints` (for example `SetPoints:VFDMinSPM`), and that group is the one that fails in gap 42. A starter kit should let the author pick the group, element and unit before first use. |
-| 44 | lm | M | `windowMinutesFrom` reads a setting in minutes, but the originals keep the averaging window in hours (`hoursAvgCalc`). A port needs an extra minutes setting or a calculation. A unit on the window setting would remove the conversion. |
+| 44 | lm | M | **FIXED by #943 (history window can be given in hours); awaiting move to Completed and renumber.** Was: `windowMinutesFrom` reads a setting in minutes, but the originals keep the averaging window in hours (`hoursAvgCalc`). A port needs an extra minutes setting or a calculation. A unit on the window setting would remove the conversion. |
 | 45 | lm | M | Alarms and the autonomous setpoint write (MINPFA) in the originals are intents only in the app, so a port covers recommendation mode only. Needs a decision on how a port states what it cannot do. |
 | 46 | lm | M | All five originals now have a rebuild that passes its scenarios (SPM and VSD Hz built from scratch, Rotaflex phase 2 built from scratch with substitutes, UNICO and Rod buckling checked through the shipped samples). None can run live yet (gap 42). Each rebuild leaves out what gaps 49 to 55 describe. |
 | 47 | lm | L | AEPOC2's PumpFillage history is empty (`EXECUTION_INPUT_HISTORY_EMPTY`), so only the two MEIN wells can exercise the fillage inputs. Test data, not a defect. |
@@ -162,3 +162,25 @@ Found by rebuilding the original ForeSite Edge script `tgt_fillage_phaseone` (SP
 | P244 | The rules preview takes the previous run's state and returns the state the run leaves. The Tests panel shows a "Previous run left" field per declared state, shows the state each run leaves and keeps both on a scenario, with the expected state starting as the run's result | #897 |
 | P245 | The duplicate-name warning excludes other versions of the same module, so a new version no longer warns about its own name | #887 |
 | P246 | An empty When is marked required on the field with an inline message (read in `AuthoringLogic.tsx`; not seen in a browser) | #887 |
+
+## CygNet adapter round (2026-12-28)
+
+Tested on a freshly reset database against domains 27212, 9033 and 9077 (7 facilities imported), through the UI and the API. Nothing was written to CygNet.
+
+What works end to end: connection create and test on all three domains; discovery and import (27212 scoped to `CYG_DEMO.UIS`, 9077, 9033); point catalog (91 points on 27212 and 9077; 0 on 9033); current reads of user-defined codes (`RRLIDLTDY`, `TMRUNT`, `RRLEFFRT`, `RRLSPMAVG`, `RRLMXLDDLY`, `RRLMNLDDLY`); calculations checked by hand (idle 74124 s of 78660 s gave 94.2 %); bad-quality readings are rejected; view, assign, validate, activate and Shadow run in the UI for 27212 (3 wells) and 9077 (2 wells). All eight starter kits pass their own shipped scenarios (41, 20, 33, 4, 5, 6, 6 and 5).
+
+| # | Ref | Sev | Gap |
+|---|---|---|---|
+| 56 | cyg | H | CygNet has no write path (`commands` is empty and the command catalog has no entries, per the read-only decision). Autonomous mode is correctly refused ("module declares no command to apply"), but Recommendation mode still activates for a CygNet module and its confirmation says "Each run may propose a set-point change. A person approves it before anything reaches the equipment." Nothing can reach CygNet, so a recommendation can never be acted on. Recommendation and Autonomous cannot be tested end to end on CygNet until a write sink exists. Recommendation mode was activated but not run on a schedule. |
+| 57 | cyg | M | The four CygNet starter kits cannot run on any of the three domains as shipped. Low fillage, average fillage and pressure differential need `PumpFillage`, `CasingPressure` and `TubingPressure`, which have no point on these facilities (`CYGNET_POINT_NOT_FOUND`, or `DEPENDENCY_UNAVAILABLE` for the history kit). The rod load kit reads 0 lb with quality Bad and is rejected. The authoring screen does not show the author which points the facility has, or offer them as the input. |
+| 58 | cyg | M | Discovery on 27212 withholds the whole facility list when any service cannot be read (CYG4T.UIS, WAOIL.UIS here). The API returns 1000 items with `complete=false`, but the page shows only "This list is incomplete" with no facilities and no import. The only way round is to set Site and service by hand. |
+| 59 | cyg | M | A malformed Site and service (for example `NOT A SITE SERVICE`) is accepted on save (HTTP 201). Only the later test call reports it, as a 400 from the page. The form should refuse it on save. |
+| 60 | cyg | L | The Domain field silently cuts a 6-digit entry to 5 digits (123456 becomes 12345) with no message. |
+| 61 | cyg | M | Live preview rejects a History input on a user-defined point (`GUIDED_HISTORY_INPUT_UNSUPPORTED`), although the adapter lists `history.point`. Averages over a window can therefore only be previewed for the default quantities, and those had sparse or no history here (`EXECUTION_INPUT_HISTORY_SPARSE`, `DEPENDENCY_UNAVAILABLE`). |
+| 62 | cyg | M | CygNet reports units as `second` and `spm`. An input declared in `s` fails with `EXECUTION_INPUT_UNIT_MISMATCH` and the message does not say which unit the point actually has. `SPM` matched `spm` but `s` did not match `second`. |
+| 63 | cyg | L | A draft started from a kit keeps the kit's module id (for example `lm.cygnet-rod-load-check-0e33ba`) while the display name is changed, and the id cannot be changed (`GUIDED_DRAFT_IDENTITY_IMMUTABLE`). Two different modules therefore carry the id of the kit they came from. |
+| 64 | cyg | L | Run details show the outcome code in words ("Idle time high", "Eff low fast") instead of the rule's own title ("Low efficiency at high speed"). |
+| 65 | cyg | L | The Recommendation activation page says "The existing editor creates Shadow revisions. Authoring for other modes will be refined separately.", and the page logs a 404 in the browser console (autonomy policy lookup for a configuration with no policy). |
+| 66 | cyg | M | Domain 9033 is unusable for reads: the point catalog is empty, every current value is NoReading, and the connection test reports pressures 3.1 years old. 9077 discovery returns exactly 1000 items with `complete=true`, which may be an unflagged cap (not verified). These may be data or access limits rather than adapter faults. |
+
+Not tested, so not gaps yet: surface-card and fillage-phase ACLs (rod buckling, Lufkin, Rotaflex, UNICO), which need card data this adapter does not expose; a scheduled Recommendation run; the three domains' set-point read operation (`setpoint.read`).

@@ -118,3 +118,146 @@ The authoring provider list is ForeSite and CygNet. ForeSite setpoints are read-
 - A policy limit with no unit skips the unit comparison.
 - Gateway command names match case-sensitively; authored names must come from the published catalogue (the picker does this).
 - The declarative entry point is not versioned for commands; older readers reject the manifest.
+
+
+## P133 - The autonomy policy API could not choose the Provider sink (fixed in slice 5)
+Every policy was saved with the mock Simulator sink, so an Autonomous run was gated, marked verified from its own echo, and never reached a provider (the provider simulator's command log stayed empty). The service and the Provider sink already existed and were tested; only the HTTP request could not select them. The request now takes an optional sinkKind (default Simulator).
+Verified live on the simulator, Autonomous, scheduled every minute: a rules module read PumpFillage 82 and CurrentSPM 5.5, emitted SET_SPEED, the gate passed it, the Gateway wrote it, and the read-back confirmed 5 then 4.5; the simulator log showed 2 received and 2 applied. A site command catalogue for the connection and an allowed provider adapter are required.
+
+## P134 - UX review of an empty draft (screenshots ux-*.png)
+- Fixed: empty Inputs and Rules tabs gave no starting guidance (notices added).
+- Open: drafts list is cluttered, no search or paging; 'Contract only' and 'Provider' are jargon; 'New module' sits tight on the tab line; the Test tab only says 'Add a rule'; a Source picker with no explanation of what a source is; verbose timestamps.
+
+## P135 - catalog step limit not enforced (fixed, #694)
+The gate now reads the current value before a Provider send and blocks a move beyond MaximumStep (GATE_STEP_TOO_LARGE), or when the value is unreadable (GATE_CURRENT_VALUE_UNKNOWN). Still open: null policy-limit unit, adapter dispatch-time validation, command entry-point versioning.
+
+## P136 - Landing emphasised drafts (fixed in #695)
+The authoring landing was a flat table of drafts with 18+ untouched shells. It now shows modules by stage and provider; shells hidden by default. Open: create the record only on first edit, auto-expire shells, duplicate-name warning, per-stage row actions.
+
+## P137 - Provider cards and box shadows (fixed in #696)
+Provider cards did not scale past a few providers; now a Provider select with counts. Research (Carbon, PatternFly): >10 options needs in-menu search; multiple facets need a filter bar with chips. Next: multiselect with search, chips, Clear all, and a searchable provider picker for New module. Box shadows removed app-wide.
+
+- P138: Modules list lived outside the shared panel, used its own search box and bare paragraphs; now PanelHeader + FilterToolbar + SearchInput + Notice, consistent with Runs/Access. Awaiting card bar and duplicate empty message removed.
+
+## P139 - Gate, engine and CI follow-ups (fixed: #698, #699, #700)
+- Asset view writes (Serializable) surfaced Postgres serialization aborts as a hard 409 and failed develop CI intermittently; now retried up to 3 times (#698).
+- A policy limit with no unit skipped the unit check; now a unit-less limit only accepts a unit-less recommendation (#699).
+- Rules: deadband and increment added; a value the run lacks fails with RULES_VALUE_MISSING, not KeyNotFoundException (#700). Cooldown is covered at the gate by the per-policy action window; the engine stays pure.
+- Command entry point: the version lives in the entry point name (wsa.declarative.rules.v1); an unknown version is rejected with MODULE_DECLARATIVE_VERSION_UNSUPPORTED, so older readers fail safe. No change.
+- Modes: ExecutionModeSafetyTests (Shadow, Recommendation, Autonomous, approval through the gate, kill switch, bounds, unit, staleness, dispatch) pass on the current code.
+- Still open: create the draft only on first edit, duplicate-name warning, per-stage row actions, adapter dispatch-time validation, durable scheduler occurrences.
+- P139 addendum: draft safety fixed in #701 (unreadable stored rules now refuse to open instead of loading empty and being overwritten).
+
+## P140 - Draft lifecycle, dispatch validation and evidence (fixed: #702-#706)
+- Duplicate module names now warn (case-insensitive, non-blocking) (#702).
+- Create opens an unsaved local draft; nothing is stored until the first save, so abandoned modules leave no empty shells (#703).
+- The provider sink re-checks the live adapter definition before sending: GATE_COMMAND_NOT_DEFINED, GATE_VALUE_SHAPE_INVALID, GATE_UNIT_MISMATCH. The catalogue was only validated at save time before (#704).
+- Mode enforcement at assignment was already in place (server RequireSupportedMode; UI disables Autonomous without a declared command). Scheduler durability suite passes on a freshly migrated database.
+- The execution notice shows the equipment read-back value when one exists (#705).
+- Modules list: confirmed Discard for in-progress and not-started drafts (#706).
+- Still open: pre-submit checklist, expected-versus-observed scenario table, rule priority table, searchable provider picker, capability catalogue and offline kit, calculation provider, live verification of all three modes on a fresh stack.
+
+- P140 verification: on a stack rebuilt from develop after #706, the Autonomous configuration ran on schedule (22:26-22:28), each run gated and dispatched SET_SPEED to the simulator, and every action ended Verified / READBACK_CONFIRMED (5 -> 4.5 -> 4 spm, stepping within the catalogue's maximum step). Schedule paused afterward.
+
+- P141 (2026-11-28): Live end-to-end verified on simulator (Autonomous, Shadow, Recommendation; manual and scheduled) and ForeSite well 776 (Shadow, Recommendation; Autonomous correctly refused, adapter has no commands). Advisory recommendation created only when the live value differs from the clamped proposal (11.2 SPM above a 10 cap gives none, by design). Environment: ForeSite intermittently returns 401 for the gateway Windows account, which fails some scheduled runs with FORESITE_AUTHENTICATION_FAILED. Stale modules with RunTime in s fail EXECUTION_INPUT_UNIT_MISMATCH (P129). WAMI is not in develop yet.
+
+- P142 (2026-11-28): Sri: authoring offers ForeSite only current and daily values; where are history and well tests? Finding: both exist at the Integration Gateway (POST /adapters/foresite/history over CygNetTrends, GET WellTests/GetLatestWellTestData, DailyAverage windows) but neither is a module input capability. AdapterReadRules serves only engineering.current, engineering.daily and the structured surface card; the adapter reference says hosted-module history binding is not exposed; ForeSiteHistoricalDataProvider still hard-codes PumpFillage and SPM (O3); well test is an ExtensionRead (well-test.latest-reported) with no authoring or executor binding. Framework plan: add history (windowed series plus an aggregation: last, min, max, average, sum, count) and well-test (latest reported test and its fields) as capability kinds in the adapter catalogue, generated from the provider's own lists; teach the manifest validator, executor input binding and Inputs editor the new kinds; unit and quality carry through; fail closed on gaps. Resolved in the same entry: the ForeSite 401 and Kerberos issue was the locked Windows account, the connection is Healthy again, and WAMI ModelFiles/CurrentWellModel/776 returns JSON after the token handshake.
+
+## P143 - History input slice (#716)
+- Aggregation runs at the Server edge (GatewayAdapterClient), not in the worker; moving it needs a new subject.
+- V2 structured modules (inputs with schema or capability) cannot use History yet; rules modules can.
+- Well test deferred: ForeSite reader returns no values or units, needs provider research.
+- Not verified live: stack still runs pre-history server code.
+
+## P144 - well test values as module input
+Modules read one field of the latest reported well test (engineering.welltest). Live: WellTests/Get/{id} shape confirmed (Units.<Field>.UnitKey, e.g. Oil = STB/d). The only imported well (776) has no well tests, so the value path ends in EXECUTION_INPUT_WELL_TEST_MISSING live; a value was not read live. Rejected tests (classification 9 or validation 2) are refused. Unverified: accepted-versus-reported eligibility beyond that, LatestValidWellTest checkStatus semantics.
+
+## P145 - live history verified on ForeSite
+rules-live-preview with a 60 min average History input returned 99.67 (HistorianSample, Uncertain) on well 776 once TokenService accepted the account again. The window average equals the current value; a flat trend is plausible but irregular sampling is untested.
+
+## P146 - legacy parity and architecture review
+See foresite-legacy-parity.md: setpoint read, AUC configuration read, workbench writeback and the SendSetPointsParams command sink are not built. Review also flagged: Manifest V3 not executable, hardcoded adapter switches in AdapterReadRules and GuidedProviders, history window not pinned per run, 1000-sample ceiling.
+
+## P147 - ForeSite SetPointsParams is slower than the read budget
+Surveillance/Well/SetPointsParams (scanOption=0) takes 10-12 s for well 776, so the 6 s gateway read budget (with 8 s Server and 10 s Worker deadlines above it) times out: FORESITE_READ_TIMEOUT. Reads need per-operation budgets taken from descriptor limits before setpoints can be read live. Setpoint input is built and fixture-tested on local branch feat/ma-setpoint-input (not pushed).
+
+## P148 - Sample ports exposed engine gaps
+- A rule with group still needs explicit recommend:null and the parser says only 'The definition is not valid.'
+- Empty history window fails the run instead of a named hold.
+- Scenarios carry no previous state or group assertions.
+- Cross-input invariants impossible (constraints see settings only).
+- Settings cannot be optional; calculations only numeric.
+- No registered enum quantities (Gibbs, audit elements, SecSpdChg).
+- vsd sample manifest: setpoint inputs allowUncertainQuality false though ForeSite setpoints are Uncertain - verify live.
+
+## P148 resolution (feat/ma-engine-gaps)
+- Done: empty history window holds as HISTORY_WINDOW_EMPTY; scenarios carry previousState and assert expectedGroupStatus, expectedGroup and expectedState; settings can be optional (hasValue); definition parse errors name the path and missing property; group invariants read inputs (already did - proved by test and documented; top-level constraints stay settings-only by design).
+
+## P149 - Remaining after P148
+- Calculations are still numeric only.
+- No registered enum quantities (Gibbs, audit elements, SecSpdChg); sample vsd manifest uncertain-quality check still open.
+- The live draft preview still fails a required empty history input instead of showing the hold.
+- The hold reason is in rules preview/scenario results only; LogicModuleExecutionResult has no reason field, so run output carries the outcome code only.
+- Scenario previous state and group expectations are read-only in the UI; no editing UI.
+## P150 - Live preview on RRL wells (2026-11-29)
+ForeSite reports history averages and setpoints with Uncertain quality, so samples must set allowUncertainQuality true on those inputs (VSD and Rod Buckling fixed). RPOC wells read IdealPF 0 and VFDMinSPM 0 (unconfigured). ESP and gas lift wells return EXECUTION_INPUT_HISTORY_EMPTY (no PumpFillage history). rules-live-preview intermittently returned 500 UNEXPECTED_ERROR in ~20 ms for wells that succeeded moments earlier; cause not found (server logs not reachable).
+
+## P151 - Live samples on ForeSite (2026-11-29)
+- VSD: RRL wells give real outcomes; ESP/GL/SAM give HISTORY_EMPTY (no PumpFillage history).
+- Rod Buckling: EXECUTION_INPUT_STALE on RPOC-0074/0152, RRL-2368 (PumpFillage ControllerScan about 1h old vs 900 s max age; test-env wells not scanning). Correct behaviour.
+- Unico: RPOC-0074 FORESITE_DAILY_RESPONSE_INVALID (strict daily reader rejects the live payload; reason not visible, needs specific sub-codes); RPOC-0152, RRL-2368 SETPOINT_MISSING for UNICO:* setpoints (not configured on those wells).
+- Direct ForeSite reads: usdcfstappts010 401 with default creds; usdcforsqlts004:8000 is the UI only (SPA fallback, no API).
+- RESOLVED #740: Unico FORESITE_DAILY_RESPONSE_INVALID was 'Values': null (no daily records); now empty window, reaches SETPOINT_MISSING.
+- RPOC-0152 (VSD): VFDMinSPM=0 and IdealPF=0 are real ForeSite values (unconfigured); the sample rules act as the original LM would (FIX_MIN_SPEED 0 -> 3 SPM). Identical 99.6 fillage / 10.9 SPM across RPOC wells is the test-environment data, not an adapter fault. No code change.
+
+## P152 Architect review (2026-11-29)
+High: groups not atomic at dispatch (need coordinated dispatch, watch/revert, read-back, idempotency, audit before real writes); history coverage can read Good across long bad-data gaps (bound gaps, keep excluded-quality provenance); setpoint freshness is retrieval time, not source age (separate the two, require reviewed policy for unverified values).
+Med: live preview is not a real-run simulation (settings, eval time, previous state; add differential tests); ForeSite contracts and error codes leak into generic authoring service and web (move discovery and failure categories behind descriptors); web expression checker drifts from server (generate metadata from RulesDiagnostics); no rules language version field, no lookups, numeric calcs only; serial preview reads, no correlated logs, opaque FORESITE_DAILY_RESPONSE_INVALID.
+Next slices: 1 history/freshness provenance, 2 group transaction design (writes stay off), 3 preview/run context unification, 4 descriptor-driven authoring and generated language metadata, 5 correlated diagnostics, batched reads, local Python parity.
+
+## P153 ForeSite AUC test scripts (2026-11-29)
+Two scripts (Python, PowerShell) of the same AUC test: token, GET Wells/Well/{id}, POST WellAutoSetPointService/GetAutonomousControlConfiguration, fill LogicParameters.ReferenceParameters/SetPoints/RunLog/Logic.RunDateTime+RunStatus=3, optionally (RunMode 0 = autonomous) POST Surveillance/SendSetPointsParams/true, then POST SaveAutonomousControlOptimizationData. Ported as sample auc-basic-setpoints (read HiLim/POLoadSP/VFDMinSPM, propose bounded targets as one group). Open: (a) GET Surveillance/Well/AllSetPointParams?WellId&scanOption=1 returns every setpoint group in one call (vs per-group SetPointsParams at 10-12 s/well) - candidate for batched reads; (b) write-back of the run (RunLog, RunStatus, SetPoints with PreviousValue/Remark) to SaveAutonomousControlOptimizationData is the real AUC result channel - fs-writeback item; (c) GetAutonomousControlConfiguration is how a well's AC logic config, run mode and input parameters are obtained - fs-config-read item; (d) Python SetPointsParams sets item.Value=null on non-targeted elements so only the proposed ones change.
+
+## P154 - ForeSite rejects the dev account (2026-11-29)
+Direct GET usdcfstappts010/TokenService/CreateToken with default credentials (WFT\E206862) returns 401 for 8+ minutes, so live previews of auc-basic-setpoints and the HISTORY_WINDOW_EMPTY hold on ESP/GL/SAM could not be verified. Preview correctly returns FORESITE_AUTHENTICATION_FAILED. Re-run when ForeSite access is restored.
+
+## P155 - live checks, 2026-11-29 (ForeSite access restored)
+- auc-basic-setpoints reads HiLim (lb), POLoadSP (%), VFDMinSPM (spm) on RPOC-0074/0076/0121 and RRL-2368 with the expected units; outcome APPLY_BASIC_SETPOINTS (RPOC wells report 22000/30/0 so 2 of 3 differ; RRL-2368 reports 30000/96/30). The sample is verified live.
+- vsd-target-fillage reads and decides on the same four wells (FIX_MIN_SPEED / REDUCE_MIN_SPEED).
+- RPOC-0074/0076/0121 return identical readings (PumpFillage 99.6, SPM 10.9, same setpoints), so these test wells look cloned; use RRL-2368 for variety.
+- ESP WELL 01 and gl fail with FORESITE_SETPOINTS_RESPONSE_INVALID (no setpoint group on those lift types; the code is opaque); SAM-0036 returned DEPENDENCY_UNAVAILABLE. Setpoints are read before the preview can reach the HISTORY_WINDOW_EMPTY hold, so that hold cannot be shown live on non-rod wells; it is covered by the sample check only.
+- A malformed assetId (array) on rules-live-preview returns 500 UNEXPECTED_ERROR instead of a validation error.
+
+## P156 - GetAutonomousControlConfiguration probe, 2026-11-29
+POST WellAutoSetPointService/GetAutonomousControlConfiguration for ids 1-400 returns only 19 wells (RPOC-0001/9..20/42-44, SAM-0002..0015, 32G 17-14P). Each has Logic.RunMode (0 Autonomous, 1 Advisory), Logic.Name null, and empty InputParameters / ReferenceParameters / SetPoints. None of the imported test wells (RPOC-0074/0076/0121, RRL-2368, ESP, gl) is enrolled, so a read capability could expose RunMode only, and could not be verified on our wells. fs-config-read is deferred until a well with a configured AUC logic exists; the RunMode meaning (0 = Autonomous per the scripts) is the only confirmed field.
+
+## P157 CygNet is service-oriented; modules cannot consume adapter operations
+Surveillance quantity vocabulary does not fit CygNet. ExtensionRead operations are Gateway-only. Need module-consumable, parameterised operation inputs, then per-service CygNet capability groups. See adapter-research\cygnet\plan.md re-baseline.
+
+## P158 CygNet DDS DynaCard payload
+TransactionDataXml carries SL/SP/DL/DP arrays (111 points) without units; unit source unresolved. Card retention is a count cap (20), about 19 days at daily cadence. Earlier 10 h / stale claims corrected.
+
+## P159 Static AdapterReadRules
+CygNet parametric reads need a generic capability+quantity-grammar list in AdapterReadRule/FromDescriptor; ForeSite must stay unchanged.
+
+
+## P160 CygNet history unusable by modules
+Static AdapterReadRules CygNet entry has no HistoryQuantities although the descriptor advertises history; pinning and direct sources reject it. One source of truth needed.
+
+## P161 CygNet vocabulary borrowed from ForeSite
+CygNetQuantities derives from ForeSiteSurveillanceCatalogue; extract a neutral vocabulary with pinned-set tests.
+
+## P162 Unexplained 2026-11-05 DDS transactions
+Repeated read-only probes create no transactions; origin of the 11-05 SetPoints/CtrlParms Get by the dev user unconfirmed. Keep Poll/Send off the allow-list.
+
+
+## CygNet v2 authoring fit (2026-11-30, see adapter-research\cygnet-v2\16-authoring-fit.md)
+- P163: ConnectionRepository.WriteAsync serialisable vs monitor row locks gave 409 under CI; fixed in #776 with bounded retry.
+- P164: ServesDaily/ServesAlarmCount and the production-days route embed ForeSite contracts in the generic read rule.
+- P165: guided quantity discovery offers four ForeSite-shaped sources; CygNet Surveillance returns supported=false, WellTrend lists ~40 ForeSite names mostly Unavailable (live, RPOC_0001); no catalog-based discovery.
+- P166: ConfiguredLogicSetupPanel direct-well hint is ForeSite-only.
+- P167: execution pinning uses static AdapterReadRules while authoring uses the descriptor; two sources of truth.
+- P168: Live CygNet connection point test reports mapped points missing on sampled facilities while RPOC_0001 reads them; CasingPressure/TubingPressure have no history on RPOC_0001.
+
+## P169 - A domain lists facility services that this box cannot read
+Live on domain 27212, domain-wide discovery (blank siteService) lists CYG4T.UIS besides CYG_DEMO.UIS; resolving its FAC service fails with MessagingException. A domain-wide connection must read what it can and name what it could not, never fail whole or hide it. Resolved in feature/cygnet-domain-connection: unreadable services are reported as a discovery warning and the discovery is marked incomplete. Multi-UIS reads are otherwise untested here (only one service answers).
