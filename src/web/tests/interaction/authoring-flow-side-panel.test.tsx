@@ -109,8 +109,7 @@ it('opens a new module on adding an input, with the first steps to follow and sl
     'Add a ruleWhen this is true, recommend that',
   ]);
   expect(screen.queryByRole('listbox', { name: 'Steps of the module' })).toBeNull();
-  // The side panel appears once the workbench has been measured, a render after the start group: wait for it rather than
-  // assume both land in one render (useWidthInEm measures the element only after the callback ref puts it in state).
+  // The side panel lays out once the page has measured itself, which can land a render after the start group.
   const side = await screen.findByRole('region', { name: 'Step and tests' });
   expect(within(side).getByRole('tab', { name: 'Step' }).getAttribute('aria-selected')).toBe('true');
   const adding = within(side).getByRole('group', { name: 'Add an input' });

@@ -50,7 +50,6 @@
   "tokens.css",
   "views/AccessManagementPage.tsx",
   "views/ActivityPage.tsx",
-  "views/AdapterCapabilityDetails.tsx",
   "views/AdaptersPanel.tsx",
   "views/AssetBrowser.tsx",
   "views/AssetCreationPanel.tsx",

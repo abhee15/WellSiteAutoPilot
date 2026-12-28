@@ -40,7 +40,13 @@ internal static class ConnectionMapping
         adapter.AuthoringAssetTypes().Select(type => new AdapterAssetTypeResponse(type.ResourceKind, type.Noun.Singular, type.Noun.Plural,
             type.Classification is not { } classification ? null : new AdapterAssetClassificationResponse(classification.AttributeKey,
                 classification.Label, classification.Classes.Select(item => new AdapterAssetClassResponse(item.Key, item.DisplayName)).ToArray())))
-            .ToArray());
+            .ToArray(),
+        AdapterReadRule.HasCurrentReads(adapter), adapter.DescriptionVersion,
+        (adapter.ExternalSources ?? []).Select(source => new AdapterExternalSourceResponse(source.Key, source.DisplayName)).ToArray(),
+        [.. AdapterReadFailures.Platform.OrderBy(item => item.Key, StringComparer.Ordinal)
+                .Select(item => new AdapterReadFailureResponse(item.Key, item.Value.ToString(), true)),
+            .. (adapter.ReadFailures ?? []).Where(failure => failure is not null).OrderBy(failure => failure.Code, StringComparer.Ordinal)
+                .Select(failure => new AdapterReadFailureResponse(failure.Code, failure.Meaning.ToString(), false))]);
 
     private static AdapterOperationSchemaResponse ToSchema(AdapterOperationSchema schema) => new(schema.Id,
         schema.Fields.Select(field => new AdapterOperationFieldResponse(field.Name, field.DataType, field.Required, field.Description)).ToArray(), schema.DataType);

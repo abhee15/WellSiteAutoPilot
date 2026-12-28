@@ -28,6 +28,12 @@ internal static class TestBenchE2e
     private static readonly string[] ScenarioOutcomes = ["MOTOR_HOT", "SERVICE_DUE", "COMPRESSOR_NORMAL", "DISCHARGE_HIGH", "COMPRESSOR_NORMAL"];
     private static readonly decimal[] ElectricReadings = [40m, 210m, 300m];
     private const string ElectricPanel = "PLC-B";
+    // TestBenchAdapter.EmptyCode and UnknownCode: the bench's own read failure codes.
+    private const string BenchEmptyCode = "TESTBENCH_READING_EMPTY";
+    private const string BenchUnknownCode = "TESTBENCH_READING_UNKNOWN";
+    // The lists of an adapter file's asset type that name single readings (families, structured reads and flags aside).
+    private static readonly string[] StubReadingLists =
+        ["currentQuantities", "historyQuantities", "dailyQuantities", "wellTestQuantities", "alarmQuantities", "attributeQuantities"];
 
     public static async Task RunAsync()
     {
@@ -78,6 +84,65 @@ internal static class TestBenchE2e
             operations.Single(item => item.GetProperty("key").GetString() == "current.tag")
                 .GetProperty("quantityPattern").ValueKind != JsonValueKind.String)
             throw new InvalidOperationException("The test bench's asset types, classes or reading family were lost: " + profile);
+        await VerifyDescribedAsync(client, profile);
+    }
+
+    /// <summary>
+    /// The Adapters page describes the bench from the same description authoring and the offline kit use: it can be authored
+    /// against, its own failure codes keep their meanings beside the platform's, and its adapter file is the generated stub, whose
+    /// readings are exactly the ones the page lists for each asset type, with the same classes.
+    /// </summary>
+    private static async Task VerifyDescribedAsync(HttpClient client, JsonElement profile)
+    {
+        var failures = profile.GetProperty("readFailures").EnumerateArray()
+            .ToDictionary(item => item.GetProperty("code").GetString()!, item => (Meaning: item.GetProperty("meaning").GetString(),
+                Platform: item.GetProperty("platform").GetBoolean()));
+        if (!profile.GetProperty("authorable").GetBoolean() || profile.GetProperty("descriptionVersion").GetInt32() < 1 ||
+            failures.GetValueOrDefault(BenchEmptyCode) != ("NoValue", false) || failures.GetValueOrDefault(BenchUnknownCode) != ("NotServed", false) ||
+            failures.GetValueOrDefault("EXECUTION_INPUT_HISTORY_EMPTY") != ("NoValue", true))
+            throw new InvalidOperationException("The test bench's description lost whether it can be authored against or its failure meanings: " + profile);
+
+        using var file = await client.GetAsync($"/api/v1/connections/adapters/{Adapter}/adapter-file");
+        if (file.StatusCode != HttpStatusCode.OK || file.Content.Headers.ContentType?.MediaType != "application/json" ||
+            (file.Content.Headers.ContentDisposition?.FileNameStar ?? file.Content.Headers.ContentDisposition?.FileName?.Trim('"')) != "adapter.json")
+            throw new InvalidOperationException("The test bench's adapter file did not download as adapter.json: " + file.StatusCode);
+        using var stub = JsonDocument.Parse(await file.Content.ReadAsByteArrayAsync());
+        if (stub.RootElement.GetProperty("adapter").GetProperty("descriptionVersion").GetInt32() != profile.GetProperty("descriptionVersion").GetInt32())
+            throw new InvalidOperationException("The adapter file and the page name different description versions: " + stub.RootElement);
+
+        // Every reading the file lists is one the page lists on the same asset type, applying to the same classes, and back again.
+        var operations = profile.GetProperty("operations").EnumerateArray().ToArray();
+        foreach (var type in stub.RootElement.GetProperty("assetTypes").EnumerateArray())
+        {
+            var kind = type.GetProperty("resourceKind").GetString();
+            var reads = type.GetProperty("reads");
+            var named = StubReadingLists
+                .SelectMany(list => reads.TryGetProperty(list, out var values) ? values.EnumerateArray().Select(value => value.GetString()!) : [])
+                .ToHashSet(StringComparer.Ordinal);
+            var listed = operations.Where(operation => operation.GetProperty("resourceKind").GetString() == kind &&
+                    operation.GetProperty("quantityPattern").ValueKind != JsonValueKind.String &&
+                    operation.GetProperty("quantity").ValueKind == JsonValueKind.String &&
+                    operation.GetProperty("structuredSchemaId").ValueKind != JsonValueKind.String)
+                .Select(operation => operation.GetProperty("quantity").GetString()!).ToHashSet(StringComparer.Ordinal);
+            if (!named.SetEquals(listed))
+                throw new InvalidOperationException($"The adapter file and the page list different {kind} readings: file " +
+                    string.Join(", ", named.Order()) + "; page " + string.Join(", ", listed.Order()));
+            foreach (var applies in reads.GetProperty("applicability").EnumerateArray())
+            {
+                var quantity = applies.GetProperty("quantity").GetString();
+                var classes = applies.GetProperty("classes").EnumerateArray().Select(item => item.GetString()).ToArray();
+                if (!operations.Any(operation => operation.GetProperty("resourceKind").GetString() == kind &&
+                        operation.GetProperty("quantity").GetString() == quantity &&
+                        operation.GetProperty("capabilityId").GetString() == applies.GetProperty("capability").GetString() &&
+                        operation.GetProperty("appliesTo").ValueKind == JsonValueKind.Array &&
+                        operation.GetProperty("appliesTo").EnumerateArray().Select(item => item.GetString()).Order().SequenceEqual(classes.Order())))
+                    throw new InvalidOperationException($"The page does not show {quantity} applying to the classes the adapter file names.");
+            }
+        }
+
+        using var unknown = await client.GetAsync("/api/v1/connections/adapters/not-installed/adapter-file");
+        if (unknown.StatusCode != HttpStatusCode.NotFound)
+            throw new InvalidOperationException("An adapter that is not installed must have no adapter file: " + unknown.StatusCode);
     }
 
     /// <summary>An unreachable bench says so; a reachable one is tested, discovered and imported. Returns CMP-1, CMP-2 and TNK-1.</summary>
@@ -267,7 +332,13 @@ internal static class TestBenchE2e
         {
             var entry = zip.GetEntry("adapter.json") ?? throw new InvalidOperationException("The project has no adapter stub.");
             await using var content = entry.Open();
-            using var stub = await JsonDocument.ParseAsync(content);
+            using var carried = new MemoryStream();
+            await content.CopyToAsync(carried);
+            // The project carries exactly the adapter file the Adapters page offers: one generated stub, not two.
+            var offered = await client.GetByteArrayAsync($"/api/v1/connections/adapters/{Adapter}/adapter-file");
+            if (!carried.ToArray().AsSpan().SequenceEqual(offered))
+                throw new InvalidOperationException("The project's adapter stub differs from the adapter file the Adapters page offers.");
+            using var stub = JsonDocument.Parse(carried.ToArray());
             var compressor = stub.RootElement.GetProperty("assetTypes").EnumerateArray()
                 .Single(item => item.GetProperty("resourceKind").GetString() == CompressorKind);
             if (stub.RootElement.GetProperty("adapter").GetProperty("key").GetString() != Adapter ||

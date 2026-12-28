@@ -2035,6 +2035,7 @@ v1.MapGet("/connections/adapter-operations",
     .RequireAuthorization(WellSitePolicies.ConnectionsRead)
     .Produces<AdapterOperationsResponse[]>(StatusCodes.Status200OK)
     .Produces<WellSiteProblemDetails>(StatusCodes.Status503ServiceUnavailable, "application/problem+json");
+v1.MapAdapterFile();
 
 // Connection policy plus the service's fresh deployment grant and paired Asset SQL predicate.
 // Explicit adapter/revision inputs prevent substituting another source or silently inspecting a stale selection.
