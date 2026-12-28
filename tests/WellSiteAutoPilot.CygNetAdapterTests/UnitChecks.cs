@@ -1,4 +1,5 @@
 using WellSiteAutoPilot.Failures;
+using WellSiteAutoPilot.Integration.Contracts.Providers;
 using WellSiteAutoPilot.Integration.CygNet.Adapter;
 
 internal static class UnitChecks
@@ -38,6 +39,40 @@ internal static class UnitChecks
             catch (WellSiteAutoPilotException error) when (error.Code == code) { continue; }
             throw new InvalidOperationException($"Configured '{configured}' with source '{source}' must fail with {code}.");
         }
-        Console.WriteLine("CygNet units: source unit table, conversions, unitless points, unmapped and mismatch failures passed.");
+        InUnitChecks();
+        Console.WriteLine("CygNet units: source unit table, conversions, unitless points, unmapped and mismatch failures, and values in the module's own spelling passed.");
+    }
+
+    // Gap 62: a module that declares "s" gets "s" back, even though CygNet calls the unit "second", so the shared input check
+    // (which compares labels and knows no provider's spellings) accepts it. The same holds for converted and history values.
+    private static void InUnitChecks()
+    {
+        var at = new DateTimeOffset(2026, 12, 28, 0, 0, 0, TimeSpan.Zero);
+        EngineeringValue Read(decimal value, string unit) => new("TMRUNT", value, unit, at, "Good", "cygnet", at);
+        foreach (var (reported, requested, value, expected) in new (string, string, decimal, decimal)[]
+        {
+            ("second", "s", 78660m, 78660m), ("second", " sec ", 60m, 60m), ("second", "second", 5m, 5m), ("spm", "SPM", 8.5m, 8.5m),
+            ("psi", "PSI", 210m, 210m), ("second", "min", 120m, 2m), ("%", "percent", 82.5m, 82.5m)
+        })
+        {
+            var result = CygNetUnits.InUnit(Read(value, reported), requested);
+            if (result.Unit != requested.Trim() || Math.Abs(result.Value!.Value - expected) > 0.0001m)
+                throw new InvalidOperationException($"A {reported} point asked for in '{requested}' must read {expected} {requested.Trim()}, not {result.Value} {result.Unit}.");
+        }
+        if (CygNetUnits.InUnit(Read(5m, "second"), null).Unit != "second" || CygNetUnits.InUnit(Read(5m, "second"), " ").Unit != "second")
+            throw new InvalidOperationException("A read that asks for no unit must keep the point's own unit.");
+        var window = new HistoricalReadResult("TMRUNT", "cygnet", "TMRUNT", "Raw", at.AddHours(-1), at,
+            [Read(1m, "second"), Read(2m, "second")], false, []);
+        if (CygNetUnits.InUnit(window, "s").Samples.Any(sample => sample.Unit != "s"))
+            throw new InvalidOperationException("History asked for in 's' must label every sample 's'.");
+        foreach (var (reported, requested, code) in new (string, string, string)[]
+        {
+            ("second", "psi", "CYGNET_UNIT_MISMATCH"), ("second", "fortnights", "CYGNET_UNIT_UNMAPPED")
+        })
+        {
+            try { CygNetUnits.InUnit(Read(1m, reported), requested); }
+            catch (WellSiteAutoPilotException error) when (error.Code == code) { continue; }
+            throw new InvalidOperationException($"A {reported} point asked for in '{requested}' must fail with {code}.");
+        }
     }
 }

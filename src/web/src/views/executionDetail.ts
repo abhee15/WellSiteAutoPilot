@@ -261,7 +261,18 @@ export type HistoryWindow = { windowStartUtc: string; windowEndUtc: string; samp
 type InputObservation = { requirementId: string; assetId: string; quantity: string;
   value: number | null; unit: string | null; timestampUtc: string | null; quality: string; source: string;
   outcomeCode?: string; retrievedAtUtc?: string | null; timestampKind?: string | null; history?: HistoryWindow;
-  providerMessage?: string };
+  providerMessage?: string; declaredUnit?: string };
+
+/** The longest unit label the platform carries (LogicModuleInputValidation.MaximumUnitLength). */
+export const UNIT_MAXIMUM = 32;
+
+/**
+ * Gap 62: when a reading was refused only for its unit, what it came in beside what the module declares, so the author knows
+ * which declaration to change. Null when either unit is unknown, or when they agree.
+ */
+export function unitMismatchText(reported: string | null | undefined, declared: string | null | undefined): string | null {
+  return reported && declared && reported !== declared ? t('execution.unitMismatch', { reported, declared }) : null;
+}
 
 /** The longest provider message the platform keeps (ADR-014); anything longer, or not one line of text, is not shown. */
 export const PROVIDER_MESSAGE_MAXIMUM = 500;
@@ -309,7 +320,7 @@ export function executionInputObservations(output?: string | null): InputObserva
       return value.inputDiagnostics.slice(0, 64).filter(o => o && typeof o === 'object' &&
         boundedText(o.requirementId, 128) && boundedText(o.assetId, 64) && boundedText(o.quantity, 256) &&
         (o.value === null || typeof o.value === 'number' && Number.isFinite(o.value)) &&
-        (o.unit === null || boundedText(o.unit, 32)) && timestamp(o.timestampUtc) && timestamp(o.retrievedAtUtc) &&
+        (o.unit === null || boundedText(o.unit, UNIT_MAXIMUM)) && timestamp(o.timestampUtc) && timestamp(o.retrievedAtUtc) &&
         (o.connectionId === null || typeof o.connectionId === 'string' && executionIdPattern.test(o.connectionId)) &&
         ['Good', 'Uncertain', 'Bad', 'Unknown'].includes(o.quality) &&
         (o.timestampKind === null || o.timestampKind === 'UnverifiedScan' || o.timestampKind === 'ControllerScan' || o.timestampKind === 'CardCapture') &&
@@ -319,7 +330,10 @@ export function executionInputObservations(output?: string | null): InputObserva
           source: o.connectionId ?? '—', outcomeCode: o.outcomeCode,
           retrievedAtUtc: o.retrievedAtUtc, timestampKind: o.timestampKind,
           // What the provider itself said about a refused read: shown as text, only when it is one bounded line.
-          ...(boundedText(o.providerMessage, PROVIDER_MESSAGE_MAXIMUM) ? { providerMessage: o.providerMessage } : {}) }));
+          ...(boundedText(o.providerMessage, PROVIDER_MESSAGE_MAXIMUM) ? { providerMessage: o.providerMessage } : {}),
+          // The unit the module declares, which the Server adds from the run's own snapshot beside a unit mismatch (gap 62).
+          ...(o.outcomeCode === 'EXECUTION_INPUT_UNIT_MISMATCH' && boundedText(o.declaredUnit, UNIT_MAXIMUM)
+            ? { declaredUnit: o.declaredUnit } : {}) }));
     }
     if (!Array.isArray(value.inputObservations)) return [];
     const windows = inputHistoryWindows(value.inputHistory);

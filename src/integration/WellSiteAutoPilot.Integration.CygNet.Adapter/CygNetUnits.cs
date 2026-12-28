@@ -86,12 +86,19 @@ public static class CygNetUnits
         return new(configured, scale, (from.Offset - to.Offset) / to.Factor);
     }
 
-    /// <summary>The value expressed in the unit a module asked for; unchanged when it asked for none.</summary>
+    /// <summary>
+    /// The value expressed in the unit a module asked for, labelled with that unit as the module spelled it (a module that
+    /// declares <c>s</c> gets <c>s</c>, not this adapter's own name <c>second</c>); unchanged when it asked for none.
+    /// </summary>
+    /// <remarks>
+    /// Which spellings name the same unit is CygNet's knowledge, so it is settled here, once the point's unit is recognised or
+    /// converted: the shared input check above the Gateway compares labels and never learns a provider's spellings.
+    /// </remarks>
     public static EngineeringValue InUnit(EngineeringValue value, string? requestedUnit)
     {
         if (string.IsNullOrWhiteSpace(requestedUnit)) return value;
         var conversion = Reconcile(requestedUnit, value.Unit);
-        return value with { Value = value.Value is { } number ? conversion.Scaled(number) : null, Unit = conversion.Unit };
+        return value with { Value = value.Value is { } number ? conversion.Scaled(number) : null, Unit = requestedUnit.Trim() };
     }
 
     /// <summary>The samples of a history result expressed in the unit a module asked for; unchanged when it asked for none.</summary>

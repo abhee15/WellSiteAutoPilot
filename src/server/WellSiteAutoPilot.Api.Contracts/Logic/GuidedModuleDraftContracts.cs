@@ -74,16 +74,25 @@ public sealed record GuidedAssetCompatibilityResponse(IReadOnlyList<GuidedInputC
 /// <summary><paramref name="ProviderMessage"/> is what the provider said when it refused the read (ADR-014), shown beside the code.</summary>
 public sealed record GuidedInputCompatibilityResponse(string InputId, string Quantity, string Status, string? ReasonCode,
     long? AgeSeconds = null, int? MaximumAgeSeconds = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ProviderMessage = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ProviderMessage = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GuidedUnitMismatchResponse? Units = null);
+
+/// <summary>
+/// The unit a provider reported for an input and the unit its module declares, sent when the reading was refused only for its
+/// unit (<c>EXECUTION_INPUT_UNIT_MISMATCH</c>), so the author sees which declaration to change.
+/// </summary>
+public sealed record GuidedUnitMismatchResponse(string Reported, string Declared);
 
 /// <summary>
 /// <paramref name="FailureInputId"/> names the input whose reading stopped the preview, and <paramref name="FailureProviderMessage"/>
 /// carries what its provider said when it refused the read (ADR-014); both are absent when nothing stopped it.
+/// <paramref name="FailureUnits"/> names the reported and declared units when that input was refused only for its unit.
 /// </summary>
 public sealed record GuidedRulesLivePreviewResponse(int Revision, string? FailureCode, GuidedRulesPreviewResponse? Result,
     IReadOnlyList<GuidedLiveReadingResponse> Readings,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FailureInputId = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FailureProviderMessage = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FailureProviderMessage = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GuidedUnitMismatchResponse? FailureUnits = null);
 
 public sealed record GuidedLiveReadingResponse(string InputId, string Quantity, decimal? Value, string Unit,
     DateTimeOffset TimestampUtc, string Quality, string? TimestampKind, GuidedLiveHistoryResponse? History = null,

@@ -28,10 +28,17 @@ Default quantity to UDC map: PumpFillage `RRLPFILAVG` %, CasingPressure `PRCASXI
 RodLoad `RRLMXLDDLY` lb. MotorAmps is unmapped by default (`CYGNET_QUANTITY_UNSUPPORTED`) and needs a `pointMap` entry.
 A connection's `pointMap` replaces or adds to the defaults; there is no Gateway-wide override.
 
-Units come from the source. Each current read also reads the point's PNT record and maps its `PrimaryUnits` through
-`CygNetUnits` (`%`, `psi`, `lb`, `lbf`, `spm`, `second`, `A` and a few spellings). A point whose unit, or whose configured unit,
-is not in the table fails with `CYGNET_UNIT_UNMAPPED` (this includes points with a blank unit); a source unit that differs from the
-configured one fails with `CYGNET_UNIT_MISMATCH`. Nothing is converted, and `lb` and `lbf` stay distinct.
+Units come from the source. Each current or history read also reads the point's PNT record and maps its `PrimaryUnits` through
+`CygNetUnits`, which knows CygNet's spellings of each unit (`sec` and `s` are `second`, `percent` is `%`, `MCFD` is `Mscf/d`, and
+so on) and converts within a kind (`min` to `second`, `kPa` to `psi`, `F` to `C`). A point with no unit takes the unit configured
+for it. A unit the table does not know, on either side, fails with `CYGNET_UNIT_UNMAPPED` unless the two read the same; units of
+different kinds fail with `CYGNET_UNIT_MISMATCH`; `lb` and `lbf` stay distinct.
+
+When a module asks for a unit (an input's `canonicalUnit`, sent with every preview and run read), the value comes back in that
+unit and labelled as the module spelled it: a point CygNet reports in `second` reads as `s` for a module that declares `s`
+(gap 62). Which spellings name one unit is CygNet's knowledge, so it is settled here; the shared input check above the Gateway
+compares labels only and never learns a provider's spellings. A read that asks for no unit keeps the point's own, in this
+adapter's names.
 
 Capability claims follow the descriptor. CygNet history is not offered until the native client is validated, so its
 `AdapterReadRules` entry has no `HistoryQuantities`; guided authoring's `CurrentValuesOnly` is derived from that rule.

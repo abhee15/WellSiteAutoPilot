@@ -22,7 +22,29 @@ internal static class InputPolicyChecks
         Reject(input with { TimestampUtc = default }, requirement, "EXECUTION_INPUT_TIMESTAMP_INVALID");
         Reject(input, requirement with { CanonicalUnit = "fraction" }, "EXECUTION_INPUT_UNIT_MISMATCH");
         Reject(input with { Quantity = "OtherQuantity" }, requirement, "EXECUTION_INPUT_QUANTITY_MISMATCH");
+        // Gap 62: the check compares labels only (case aside) and learns no provider's spellings; naming both units is left to
+        // InputUnitMismatch, and accepting another spelling of the declared unit is the adapter's job.
+        Accept(input with { TimestampUtc = now, Unit = "SPM", Quantity = "PumpFillage" }, requirement with { CanonicalUnit = "spm" });
+        Reject(input with { TimestampUtc = now, Unit = "second" }, requirement with { CanonicalUnit = "s" }, "EXECUTION_INPUT_UNIT_MISMATCH");
+        UnitMismatchChecks();
         Console.WriteLine("Shared manifest-derived input policy checks passed.");
+
+        static void UnitMismatchChecks()
+        {
+            if (InputUnitMismatch.Of("EXECUTION_INPUT_UNIT_MISMATCH", " second ", "s") != new InputUnitMismatch("second", "s"))
+                throw new InvalidOperationException("A unit mismatch must name the reported and the declared unit.");
+            foreach (var (code, reported, declared) in new (string, string?, string?)[]
+            {
+                ("EXECUTION_INPUT_STALE", "second", "s"), ("EXECUTION_INPUT_UNIT_MISMATCH", null, "s"),
+                ("EXECUTION_INPUT_UNIT_MISMATCH", "second", null), ("EXECUTION_INPUT_UNIT_MISMATCH", "sec\u202Eond", "s"),
+                ("EXECUTION_INPUT_UNIT_MISMATCH", new string('x', LogicModuleInputValidation.MaximumUnitLength + 1), "s")
+            })
+                if (InputUnitMismatch.Of(code, reported, declared) is not null)
+                    throw new InvalidOperationException($"No unit pair may be shown for {code} '{reported}' / '{declared}'.");
+            if (LogicModuleInputValidation.UnitLabel("bbl/d") != "bbl/d" || LogicModuleInputValidation.UnitLabel("two\nlines") is not null ||
+                LogicModuleInputValidation.UnitLabel("  ") is not null)
+                throw new InvalidOperationException("A unit label must be one short line of plain text.");
+        }
 
         void Accept(LogicInputValue value, LogicDataRequirement policy) => LogicModuleInputValidation.Validate(value, policy, now);
         void Reject(LogicInputValue value, LogicDataRequirement policy, string code)

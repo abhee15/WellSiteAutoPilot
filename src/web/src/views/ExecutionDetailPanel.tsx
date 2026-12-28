@@ -32,6 +32,7 @@ import {
   isGuid,
   prettyExecutionOutput,
   runDuration,
+  unitMismatchText,
 } from './executionDetail';
 import type { ExecutionDetailErrorKind } from './executionDetail';
 import '../components/detailFacts.css';
@@ -239,6 +240,7 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
         <ul className="run-inputs">{observations.map((o, index) => {
           const input = outcomeLabel(o.outcomeCode);
           const age = ageWhenRead(o.timestampUtc, o.retrievedAtUtc);
+          const units = unitMismatchText(o.unit, o.declaredUnit);
           return <li key={index} className="run-input">
             <div className="run-input-head">
               <strong title={o.requirementId}>{humanizeName(names.inputNames.get(o.requirementId) ?? o.quantity)}</strong>
@@ -259,6 +261,7 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
               <div><dt>{t('shadow.source')}</dt><dd>{o.source === '—' ? '—' : sourceName(o.source, connectionNames)}</dd></div>
               {input.text && <div><dt>{t('execution.inputOutcome')}</dt><dd title={input.code ?? undefined}>{input.text}</dd></div>}
               {o.providerMessage && <div><dt>{t('execution.providerMessage')}</dt><dd>{o.providerMessage}</dd></div>}
+              {units && <div><dt>{t('execution.unit')}</dt><dd>{units}</dd></div>}
             </dl>
           </li>;
         })}</ul>

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using WellSiteAutoPilot.Application.Executions;
+using WellSiteAutoPilot.Application.Logic;
 using WellSiteAutoPilot.Domain.Executions;
 using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.Messaging.Contracts.Execution;
@@ -28,13 +29,20 @@ public sealed partial class ExecutionRepository
                     var safe = items.Where(item => item is not null && item.RequirementId is { Length: > 0 and <= 128 } &&
                         item.Quantity is { Length: > 0 and <= 256 } && ValidCode(item.OutcomeCode) &&
                         item.Quality is "Good" or "Uncertain" or "Bad" or "Unknown" &&
-                        item.TimestampKind is null or "UnverifiedScan" or "ControllerScan" or "CardCapture" &&
-                        inputs.Any(input => input.RequirementId == item.RequirementId && input.AssetId == item.AssetId &&
-                            input.Quantity == item.Quantity && input.Source?.ConnectionId == item.ConnectionId &&
-                            (item.Unit is null || item.Unit.Length <= 32 && item.Unit == input.CanonicalUnit)))
-                        // The provider's own words are kept only as normalized text (ADR-014); anything else loses the
-                        // message, never the row.
-                        .Select(item => ProviderMessages.IsNormalized(item.ProviderMessage) ? item : item with { ProviderMessage = null })
+                        item.TimestampKind is null or "UnverifiedScan" or "ControllerScan" or "CardCapture")
+                        .Select(item => (Item: item, Input: inputs.FirstOrDefault(input => input.RequirementId == item.RequirementId &&
+                            input.AssetId == item.AssetId && input.Quantity == item.Quantity && input.Source?.ConnectionId == item.ConnectionId)))
+                        .Where(match => match.Input is not null)
+                        // The provider's own words are kept only as normalized text (ADR-014), and so is the unit it reported;
+                        // anything else loses the message or the unit, never the row. The declared unit comes from the run's
+                        // own snapshot, never from the worker, and only beside a unit mismatch (gap 62).
+                        .Select(match => match.Item with
+                        {
+                            Unit = LogicModuleInputValidation.UnitLabel(match.Item.Unit) == match.Item.Unit ? match.Item.Unit : null,
+                            ProviderMessage = ProviderMessages.IsNormalized(match.Item.ProviderMessage) ? match.Item.ProviderMessage : null,
+                            DeclaredUnit = match.Item.OutcomeCode == "EXECUTION_INPUT_UNIT_MISMATCH"
+                                ? LogicModuleInputValidation.UnitLabel(match.Input!.CanonicalUnit) : null
+                        })
                         .DistinctBy(item => (item.RequirementId, item.AssetId))
                         .OrderBy(item => item.AssetId).ThenBy(item => item.RequirementId, StringComparer.Ordinal).ToArray();
                     if (safe.Length > 0) output = JsonSerializer.Serialize(new { InputDiagnostics = safe }, SerializerOptions);
