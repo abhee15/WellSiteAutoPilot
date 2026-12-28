@@ -65,6 +65,11 @@ describe('Connections page', () => {
     await userEvent.click(screen.getByText('Field simulator'));
     expect((await screen.findByLabelText(/^Simulator address/) as HTMLInputElement).value).toBe('http://127.0.0.1:5091');
     expect(screen.getByText(/system cannot be changed/i)).toBeTruthy();
+    // The connection links to its adapter's description, which the address keeps.
+    const about = screen.getByRole('link', { name: 'About Provider Simulator' });
+    expect(about.getAttribute('href')).toBe('#connections/adapters%3Asimulator');
+    window.location.hash = about.getAttribute('href')!;
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Adapters' }).getAttribute('aria-selected')).toBe('true'));
   });
 
   it('creates a connection from the fields the adapter declares', async () => {

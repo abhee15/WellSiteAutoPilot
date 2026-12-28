@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { loadAdapterOperations } from '../../src/views/adapterOperations';
+import { adapterFileUrl, loadAdapterOperations } from '../../src/views/adapterOperations';
 
 const fixture = () => [{ adapterKey: 'example', displayName: 'Example', description: 'Example', capabilities: [
   { key: 'data', displayName: 'Provider-defined data', description: 'Data', contractVersion: '1.0', operationKeys: ['read'],
@@ -61,6 +61,24 @@ describe('Adapter reference API conformance', () => {
     await expect(loadAdapterOperations(new AbortController().signal)).rejects.toMatchObject({ kind: 'invalidResponse' });
     fetch.mockResolvedValueOnce(new Response(JSON.stringify(make([{ key: 'a', displayName: 'A' }], [5]))));
     await expect(loadAdapterOperations(new AbortController().signal)).rejects.toMatchObject({ kind: 'invalidResponse' });
+  });
+  it('accepts the description facts an older server leaves out, and refuses malformed ones', async () => {
+    const make = (facts: Record<string, unknown>) => [{ ...fixture()[0], ...facts }];
+    const fetch = vi.spyOn(globalThis, 'fetch');
+    fetch.mockResolvedValueOnce(new Response(JSON.stringify(make({ authorable: true, descriptionVersion: 3,
+      externalSources: [{ key: 'wami', displayName: 'WAMI' }],
+      readFailures: [{ code: 'EXAMPLE_EMPTY', meaning: 'NoValue', platform: false }] }))));
+    const [described] = await loadAdapterOperations(new AbortController().signal);
+    expect(described?.readFailures?.[0]?.meaning).toBe('NoValue');
+    expect(described?.externalSources?.[0]?.displayName).toBe('WAMI');
+    for (const facts of [{ readFailures: [{ code: 'EXAMPLE', meaning: 'Retry', platform: false }] }, { descriptionVersion: 0 },
+      { authorable: 'yes' }, { externalSources: [{ key: 'wami' }] }]) {
+      fetch.mockResolvedValueOnce(new Response(JSON.stringify(make(facts))));
+      await expect(loadAdapterOperations(new AbortController().signal)).rejects.toMatchObject({ kind: 'invalidResponse' });
+    }
+  });
+  it('downloads the adapter file from the adapter, by its key', async () => {
+    expect(adapterFileUrl('test bench')).toBe('/api/v1/connections/adapters/test%20bench/adapter-file');
   });
   it.each(['unknown-ref', 'duplicate-group', 'duplicate-operation', 'future-version', 'malformed-example', 'workflow-unknown-operation', 'workflow-duplicate-step', 'workflow-future-version', 'workflow-executable'])('refuses %s metadata', async kind => {
     const body = fixture();

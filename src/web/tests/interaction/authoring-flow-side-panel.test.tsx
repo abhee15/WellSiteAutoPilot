@@ -109,7 +109,8 @@ it('opens a new module on adding an input, with the first steps to follow and sl
     'Add a ruleWhen this is true, recommend that',
   ]);
   expect(screen.queryByRole('listbox', { name: 'Steps of the module' })).toBeNull();
-  const side = screen.getByRole('region', { name: 'Step and tests' });
+  // The side panel lays out once the page has measured itself, which can land a render after the start group.
+  const side = await screen.findByRole('region', { name: 'Step and tests' });
   expect(within(side).getByRole('tab', { name: 'Step' }).getAttribute('aria-selected')).toBe('true');
   const adding = within(side).getByRole('group', { name: 'Add an input' });
   expect(within(adding).getByRole('heading', { name: 'Build this module' })).toBeTruthy();

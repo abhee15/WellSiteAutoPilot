@@ -78,6 +78,7 @@ EXPECTED_ENDPOINTS: dict[tuple[str, str], tuple[str, str | None]] = {
     ("GET", "/connections/adapters/{adapterKey}/settings/{fieldKey}/suggestions"): ("ListAdapterSettingSuggestions", "ConnectionsManage"),
     ("GET", "/connections/{connectionId:guid}/assets/{assetId:guid}/operations"): ("GetAssetConnectionOperations", "ConnectionsRead"),
     ("GET", "/connections/adapter-operations"): ("ListAdapterOperations", "ConnectionsRead"),
+    ("GET", "/connections/adapters/{adapterKey}/adapter-file"): ("DownloadAdapterFile", "ConnectionsRead"),
     ("GET", "/connections/{connectionId:guid}/operations"): ("GetConnectionOperations", "ConnectionsRead"),
     ("GET", "/connections/{connectionId:guid}"): ("GetConnection", "ConnectionsRead"),
     ("POST", "/connections"): ("CreateConnection", "ConnectionsManage"),

@@ -88,6 +88,23 @@ export async function loadAdapterOperations(signal: AbortSignal): Promise<Adapte
       Number.isSafeInteger(operation.limits.maximumQuantities) && Number.isSafeInteger(operation.limits.maximumValueBytes) &&
       Number.isSafeInteger(operation.limits.maximumReplyBytes) &&
       (operation.documentation == null || documentation(operation.documentation)) &&
-      (operation.appliesTo == null || strings(operation.appliesTo))) && assetTypes(adapter.assetTypes) && validGroups(adapter))) throw new ConnectionsError('invalidResponse');
+      (operation.appliesTo == null || strings(operation.appliesTo))) && assetTypes(adapter.assetTypes) && validGroups(adapter) &&
+    description(adapter))) throw new ConnectionsError('invalidResponse');
   return body as AdapterOperationsResponse[];
 }
+
+const meanings = ['NoValue', 'InvalidValue', 'NotServed'];
+// What an older server leaves out is absent, never malformed: each fact is checked only when it is there.
+function description(adapter: Record<string, unknown>): boolean {
+  const optional = (value: unknown, check: (item: Record<string, unknown>) => boolean) =>
+    value == null || (Array.isArray(value) && value.every(item => object(item) && check(item)));
+  return (adapter.authorable == null || typeof adapter.authorable === 'boolean') &&
+    (adapter.descriptionVersion == null || (Number.isSafeInteger(adapter.descriptionVersion) && Number(adapter.descriptionVersion) > 0)) &&
+    optional(adapter.externalSources, source => typeof source.key === 'string' && typeof source.displayName === 'string') &&
+    optional(adapter.readFailures, failure => typeof failure.code === 'string' && failure.code.length > 0 &&
+      meanings.includes(String(failure.meaning)) && typeof failure.platform === 'boolean');
+}
+
+/** Where the adapter file (adapter.json) of an adapter modules can be written for is downloaded. */
+export const adapterFileUrl = (adapterKey: string) =>
+  '/api/v1/connections/adapters/' + encodeURIComponent(adapterKey) + '/adapter-file';
