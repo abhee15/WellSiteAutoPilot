@@ -2162,6 +2162,7 @@ export const englishMessages = {
   'flow.saveFailed': 'Could not save. Try again.',
   'flow.startModule': 'New module',
   'flow.samplesTitle': 'Start from a sample',
+  'flow.originSample': 'Started from the sample {title}',
   'flow.samplesHint': 'Open an example and adapt it. A sample makes your own copy.',
   'flow.samplesLoading': 'Loading starter kits',
   'flow.samplesEmpty': 'No starter kits are available.',

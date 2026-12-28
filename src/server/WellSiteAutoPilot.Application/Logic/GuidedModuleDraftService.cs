@@ -58,7 +58,8 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
     }
 
     /// <summary>
-    /// Makes a new draft from a catalogue sample. Each start gets its own module id, so a sample can be started twice.
+    /// Makes a new draft from a catalogue sample. Each start is a new, independent module: it gets its own opaque module id
+    /// (<see cref="GuidedModuleIds"/>), never one made from the sample's, and records the sample it came from as its origin.
     /// <paramref name="setpoints"/> are where the author's controller keeps the setpoints the sample reads; any left out keep
     /// the sample's suggestion (see <see cref="GuidedSampleSetpoints"/>).
     /// </summary>
@@ -71,12 +72,12 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
             manifest = await LogicModuleManifestReader.ReadDraftAsync(source, cancellationToken);
         var unique = GuidedSampleSetpoints.Apply(manifest, setpoints) with
         {
-            ModuleId = manifest.ModuleId + "-" + Guid.NewGuid().ToString("N")[..6],
+            ModuleId = GuidedModuleIds.New(),
             DisplayName = await NextAvailableNameAsync(manifest.DisplayName, subject, cancellationToken),
             EntryPoint = GuidedContractDraft.UnsetEntryPoint
         };
-        return await CreateAsync(new GuidedModuleDraftContent(unique, RulesJson: sample.RulesJson, ScenariosJson: sample.ScenariosJson),
-            subject, actor, cancellationToken);
+        return await CreateAsync(new GuidedModuleDraftContent(unique, RulesJson: sample.RulesJson, ScenariosJson: sample.ScenariosJson)
+            { Origin = new(GuidedModuleOrigin.SampleKind, sample.Info.Id, sample.Info.Title) }, subject, actor, cancellationToken);
     }
 
     /// <summary>

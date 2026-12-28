@@ -1425,7 +1425,8 @@ v1.MapGet("/guided-module-drafts/{id:guid}/submissions/{revision:int}",
         var reviewed = await drafts.GetSubmissionAsync(id, revision, access.Subject, cancellationToken);
         return new GuidedModuleReviewResponse(id, revision, reviewed.PackageSha256, reviewed.SubmittedAtUtc,
             reviewed.ReviewedManifestJson, reviewed.RulesJson, reviewed.RulesEvidenceJson, reviewed.Status.ToString(),
-            reviewed.DecidedAtUtc, reviewed.DecisionBy, reviewed.Reason, ToGuidedCodeFiles(reviewed.CodeFiles));
+            reviewed.DecidedAtUtc, reviewed.DecisionBy, reviewed.Reason, ToGuidedCodeFiles(reviewed.CodeFiles),
+            ToGuidedOrigin(reviewed.Origin));
     })
     .WithName("GetGuidedModuleSubmission").RequireAuthorization(WellSitePolicies.GuidedDraftReview)
     .Produces<GuidedModuleReviewResponse>();
@@ -2388,7 +2389,9 @@ static GuidedModuleDraftResponse ToGuidedDraft(GuidedModuleDraft draft, bool wit
         draft.Content.RulesJson, draft.Content.ScenariosJson, draft.UpdatedAtUtc, draft.LatestReview is not null,
         draft.LatestReview is null ? null : ToGuidedReviewSummary(draft.LatestReview),
         draft.Content.Code is null ? null : draft.Content.Manifest.Runtime.ToString(),
-        withCode ? ToGuidedCodeFiles(draft.Content.Code?.Files) : null);
+        withCode ? ToGuidedCodeFiles(draft.Content.Code?.Files) : null, ToGuidedOrigin(draft.Content.Origin));
+static GuidedModuleOriginResponse? ToGuidedOrigin(GuidedModuleOrigin? origin) =>
+    origin is null ? null : new(origin.Kind, origin.SourceId, origin.SourceTitle);
 static GuidedModuleCodeFileResponse[]? ToGuidedCodeFiles(IReadOnlyList<GuidedModuleCodeFile>? files) =>
     files?.Select(file => new GuidedModuleCodeFileResponse(file.Path, file.Text)).ToArray();
 static GuidedModuleReviewSummaryResponse ToGuidedReviewSummary(GuidedModuleReviewSummary review) =>
