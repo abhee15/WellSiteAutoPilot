@@ -74,7 +74,7 @@ window.setInterval(() => {
   if (mode === 'overview') {
     const summary = document.querySelector<HTMLElement>('.adapter-summary .detail-facts');
     if (!summary) return;
-    report({ ...page(), container: summary.getBoundingClientRect().width, overviewVisible: visible(summary),
+    report({ ...page(), container: summary.closest('.panel')!.getBoundingClientRect().width, overviewVisible: visible(summary),
       factCount: summary.querySelectorAll(':scope > div').length });
     return;
   }
@@ -84,7 +84,7 @@ window.setInterval(() => {
     if (!failures.open) { failures.open = true; return; }
     const table = failures.querySelector('table');
     if (!table) return;
-    report({ ...page(), container: failures.getBoundingClientRect().width, failuresVisible: visible(table),
+    report({ ...page(), container: failures.closest('.panel')!.getBoundingClientRect().width, failuresVisible: visible(table),
       failureRows: table.querySelectorAll('tbody tr').length });
     return;
   }
