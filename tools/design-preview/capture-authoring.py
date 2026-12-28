@@ -10,7 +10,10 @@ head revision is held to the checks: the Workflow outline must show, the page mu
 panel (the tests, and in the Flow tab the chosen step as a second tab) must sit to the right of the work area once the
 workbench is 56em wide (sticky there) and below it otherwise. The Workflow outline must be a row above the editor below
 80em and a column beside it from 80em. In the Flow tab the chosen rule's editor must be in the side panel when there is
-one, and a module with no steps must show where its first steps go and open on adding an input.
+one, and a module with no steps must show where its first steps go and open on adding an input. The Flow tab is also
+captured with the chart fitted to its width and, where the side panel sits beside the work, with that panel folded to a
+strip: with a mouse the whole chart must then show without scrolling inside its region (a touch screen keeps each step a
+touch target tall instead), and folding must widen the work area.
 """
 import json
 import os
@@ -39,6 +42,8 @@ STATES = [
     ("flow", DRAFT, ("tab", "Flow")),
     ("flow-empty", EMPTY, ("tab", "Flow")),
     ("editor", DRAFT, ("tab", "Editor")),
+    # The chart fitted to its width, and the side panel folded to a strip where it sits beside the work.
+    ("flow-fit", DRAFT, ("tab", "Flow")),
 ]
 # Mirror sidePanelEm and outlineColumnEm in src/web/src/views/authoringLayout.ts (and the container queries in
 # authoringFlow.css): from 56em the tests, and in Flow the chosen step, sit in a side panel on the right in every tab;
@@ -46,7 +51,9 @@ STATES = [
 PANEL_BESIDE_EM = 56
 OUTLINE_COLUMN_EM = 80
 # Each page opens in Workflow: the tab last chosen is remembered in the browser, and the states share one context.
-FORGET_MODE = "try { localStorage.removeItem('wsa.authoring.mode') } catch (error) { /* nothing remembered */ }"
+# The Flow side panel's fold is remembered the same way, so each page opens with the panel unfolded.
+FORGET_MODE = ("try { localStorage.removeItem('wsa.authoring.mode'); localStorage.removeItem('wsa.authoring.flowPanel') } "
+               "catch (error) { /* nothing remembered */ }")
 # Desktop and the common laptop sizes (1536, 1440, 1366, 1280), then tablets and a phone.
 WIDTHS = [(1920, 1080), (1536, 864), (1440, 900), (1366, 768), (1280, 800), (1024, 768), (900, 820), (768, 1024),
           (420, 850)]
@@ -78,6 +85,7 @@ AUDIT = """() => ({
       workbenchEm: Math.round(inner / parseFloat(style.fontSize) * 10) / 10,
       tabs,
       testsVisible: Boolean(panel.querySelector('.authoring-test-panel')?.checkVisibility?.()),
+      folded: Boolean(panel.querySelector('.authoring-side-rail')),
     };
   })(),
   // Where the Workflow outline sits against the editor: a row above it or a column beside it.
@@ -111,6 +119,7 @@ AUDIT = """() => ({
       drawn: Math.round(drawing.getBoundingClientRect().width),
       region: Math.round(region.clientWidth),
       scrolls: region.scrollWidth > region.clientWidth,
+      fitted: region.parentElement?.querySelector('.authoring-flow-fit')?.getAttribute('aria-pressed') === 'true',
       chosen: region.querySelector('[aria-selected="true"]')?.getAttribute('aria-label') ?? null,
     };
   })(),
@@ -195,6 +204,13 @@ with sync_playwright() as p:
                                 # A touch screen taps the step, as a person would; a mouse clicks it.
                                 (rule.tap if touch else rule.click)()
                                 page.locator(".authoring-flow-selected").wait_for(timeout=15000)
+                            if state == "flow-fit":
+                                before = page.evaluate(AUDIT)["panel"]
+                                page.get_by_role("button", name="Fit width", exact=True).click()
+                                hide = page.get_by_role("button", name="Hide step and tests", exact=True)
+                                if hide.count():
+                                    hide.click()
+                                    page.locator(".authoring-side-rail").wait_for(timeout=15000)
                         elif part:
                             page.get_by_role("tab", name=part[1], exact=True).click()
                             page.locator(".authoring-code-pane").wait_for(timeout=15000)
@@ -235,7 +251,18 @@ with sync_playwright() as p:
                         if (panel["placement"], panel["position"]) != expected:
                             raise AssertionError(f"side panel is {panel['placement']}/{panel['position']}, expected "
                                                  f"{expected[0]}/{expected[1]} at {panel['workbenchEm']}em")
-                        tabs_ok = (len(panel["tabs"]) == 2 and panel["tabs"][0] == "Step"
+                        fit = state == "flow-fit"
+                        if fit:
+                            chart = audit["chart"]
+                            # A touch screen keeps each step a touch target tall (the touch check above holds it to
+                            # that), so there Fit may stop short of the region and the chart scrolls sideways.
+                            if not chart or not chart["fitted"] or (not touch and (chart["scrolls"]
+                                                                                   or chart["drawn"] > chart["region"])):
+                                raise AssertionError(f"Fit width did not fit the chart to its region: {chart}")
+                            if beside and not (panel["folded"] and panel["workWidth"] > before["workWidth"]):
+                                raise AssertionError(f"folding the side panel did not widen the work ({before['workWidth']}"
+                                                     f"px before, {panel['workWidth']}px after, folded {panel['folded']})")
+                        tabs_ok = fit and beside or (len(panel["tabs"]) == 2 and panel["tabs"][0] == "Step"
                                    and panel["tabs"][1].startswith("Tests")) if beside else not panel["tabs"]
                         if flow and not tabs_ok:
                             raise AssertionError(f"the Flow side panel's tabs are {panel['tabs']} at {panel['workbenchEm']}em")
@@ -248,7 +275,7 @@ with sync_playwright() as p:
                             if audit["outlinePlacement"] != want:
                                 raise AssertionError(f"the outline is a {audit['outlinePlacement']}, expected a {want} "
                                                      f"at {panel['workbenchEm']}em")
-                        if flow and fragment == DRAFT:
+                        if flow and fragment == DRAFT and not fit:
                             if not (audit["chart"] and audit["chart"]["chosen"]):
                                 raise AssertionError(f"the Flow chart did not draw or choose a rule: {audit['chart']}")
                             if not audit["chosenInView"]:

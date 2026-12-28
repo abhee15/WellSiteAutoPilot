@@ -52,7 +52,8 @@ public sealed partial class ExecutionMeasurementReadConsumer(IServiceScopeFactor
                         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
                         catch (WellSiteAutoPilotException error)
                         {
-                            reply = new(null, error.Code, await IsNoValueAsync(scope.ServiceProvider, read?.AdapterKey, error.Code, ct));
+                            reply = new(null, error.Code, await IsNoValueAsync(scope.ServiceProvider, read?.AdapterKey, error.Code, ct),
+                                error.ProviderMessage);
                         }
                         catch (JsonException) { reply = new(null, "EXECUTION_READ_PLAN_INVALID"); }
                         catch (OperationCanceledException) { reply = new(null, "EXECUTION_READ_TIMEOUT"); }

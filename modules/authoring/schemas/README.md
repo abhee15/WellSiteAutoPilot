@@ -10,7 +10,8 @@ may contain. Two files in this folder are generated from it and checked in
   engine enforces (lengths, counts, name and code patterns, allowed kinds).
 - `rules-language.v1.json`: the expression language catalog: functions with
   their argument counts and signatures, operators, keywords, reserved outcome
-  codes, kinds, patterns and limits.
+  codes, kinds, patterns and limits, and a history input's window bounds and
+  units (`historyWindow`).
 
 The web editor does not hand-type any of this. `npm run generate-rules-contract`
 in `src/web` turns both files into `src/web/src/views/rulesContract.generated.ts`,
@@ -69,6 +70,27 @@ meet two units, and `RULES_UNIT_DECLARED` where a calculation or suggested value
 works out in another unit than its own. `*` and `/` can change the unit, so
 their result is not tracked. `tests/fixtures/rules-unit-warnings.json` holds the
 cases the web check and the server both run.
+
+## History windows in minutes or hours
+
+A history input reduces a window of one reading to a number. The window is
+either fixed, `windowMinutes` in the manifest (the editor takes it in minutes
+or hours and saves minutes), or chosen by a number setting named in
+`windowMinutesFrom`. Such a setting's unit is the one unit a run converts:
+`min` or `h`, from `historyWindow.settingUnits` in `rules-language.v1.json`. A
+window setting with no unit is in minutes, as every window setting was before
+hours were allowed. Its minimum, maximum and default must each give a whole
+number of minutes from 5 minutes to 168 hours (`RULES_WINDOW_SETTING_RANGE`),
+and any other unit is refused (`RULES_WINDOW_SETTING_UNIT`).
+
+The package's manifest states the window in full for each such input:
+`windowSettingUnit` is the setting's unit and `windowMinutes` its default in
+minutes. A run reads the asset's own value for the setting, else the assigned
+one, in that unit, and uses `windowMinutes` when neither is set, so it needs
+nothing from the rules definition. An authored manifest may leave both out;
+if it states them, they must be what the setting gives
+(`RULES_WINDOW_SETTING_MISMATCH`). A code module, which has no rules
+definition, states them in its own manifest.
 
 ## Regenerate after a rules model change
 

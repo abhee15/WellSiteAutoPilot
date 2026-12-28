@@ -30,3 +30,10 @@ WellSite AutoPilot uses stable failure contracts at process and API boundaries. 
 Provider-specific codes such as `WAMI_TIMEOUT`, `CYGNET_UNAVAILABLE`, `DATA_STALE`, and `CONTROL_VERIFICATION_FAILED` are layered on this common mechanism.
 
 The UI must make decisions from stable codes and structured fields, never by parsing English error text.
+
+## Provider-reported messages
+
+A refused read may carry `providerMessage`: what the provider itself said, from a field it means for people (ForeSite's
+`ErrorMessage`). Adapters set it deliberately; upstream bodies, exception messages and diagnostics never become one. It is
+normalized at every boundary by `ProviderMessages` (one line, nothing invisible, at most 500 characters) and shown as text beside
+the code, never parsed. See [ADR-014](../adr/ADR-014-provider-reported-failure-messages.md).

@@ -69,6 +69,23 @@ internal static class AuthorizedReadTransportChecks
                 if (error.Kind != kind) throw new InvalidOperationException($"{code} from the acme adapter reached the worker as {error.Kind}, not {kind}.");
             }
         }
+        // ADR-014: the provider's own words cross the broker beside the code, for "no value" and failures alike; the safe detail stays.
+        foreach (var (code, kind) in new[] { ("ACME_READING_EMPTY", FailureKind.NotFound), ("ACME_UNAVAILABLE", FailureKind.DependencyUnavailable) })
+        {
+            gateway.Failure = code;
+            gateway.ProviderMessage = "Controller link is down.";
+            try
+            {
+                await client.GetCurrentAsync(repository.Execution, input);
+                throw new InvalidOperationException($"A refused read ({code}) returned a value.");
+            }
+            catch (WellSiteAutoPilotException error) when (error.Code == code && error.Kind == kind)
+            {
+                if (error.ProviderMessage != "Controller link is down." || error.Message.Contains("fixture", StringComparison.Ordinal))
+                    throw new InvalidOperationException($"{code} lost the provider's message or carried the Server's detail to the worker.");
+            }
+        }
+        gateway.ProviderMessage = null;
         await consumer.StopAsync(CancellationToken.None);
         Console.WriteLine("Authenticated broker read RPC uses durable IDs only, ignores forged routing, returns safe failures and excludes settings from worker replies; " +
                           "a refusal reaches the engine as \"no value\" only when the adapter declares its code so.");
@@ -92,11 +109,13 @@ internal static class AuthorizedReadTransportChecks
         public AuthorizedExecutionRead? Last { get; private set; }
         public int ReadCount { get; private set; }
         public string? Failure { get; set; }
+        public string? ProviderMessage { get; set; }
         public Task<EngineeringValue> GetCurrentAsync(AuthorizedExecutionRead read, CancellationToken cancellationToken = default)
         {
             Last = read;
             ReadCount++;
-            if (Failure is not null) throw new WellSiteAutoPilotException(Failure, FailureKind.DependencyUnavailable, "The fixture refused this read.");
+            if (Failure is not null) throw new WellSiteAutoPilotException(Failure, FailureKind.DependencyUnavailable, "The fixture refused this read.")
+                { ProviderMessage = ProviderMessage };
             return Task.FromResult(new EngineeringValue(read.Quantity, 82, "%", DateTimeOffset.UtcNow, "Good", "fixture"));
         }
     }

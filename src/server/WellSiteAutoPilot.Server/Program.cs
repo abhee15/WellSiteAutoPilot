@@ -1532,7 +1532,8 @@ v1.MapPost("/guided-module-drafts/{id:guid}/rules-live-preview",
         return new GuidedRulesLivePreviewResponse(request.ExpectedRevision, result.FailureCode,
             result.Result is null ? null : ToRulesPreview(request.ExpectedRevision, result.Result),
             result.Readings.Select(item => new GuidedLiveReadingResponse(item.InputId, item.Quantity, item.Value,
-                item.Unit, item.TimestampUtc, item.Quality, item.TimestampKind, ToLiveHistory(item.History), item.Text)).ToArray());
+                item.Unit, item.TimestampUtc, item.Quality, item.TimestampKind, ToLiveHistory(item.History), item.Text)).ToArray(),
+            result.FailureInputId, result.FailureProviderMessage);
     })
     .WithName("PreviewGuidedModuleRulesWithLiveInputs").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
     .Produces<GuidedRulesLivePreviewResponse>();
@@ -1608,7 +1609,8 @@ v1.MapPost("/guided-module-drafts/{id:guid}/asset-compatibility",
         var inputs = await preview.CheckCompatibilityAsync(id, request.ExpectedRevision, request.AssetId,
             access.Subject, cancellationToken);
         return new GuidedAssetCompatibilityResponse(inputs.Select(item => new GuidedInputCompatibilityResponse(
-            item.InputId, item.Quantity, item.Status, item.ReasonCode, item.AgeSeconds, item.MaximumAgeSeconds)).ToArray());
+            item.InputId, item.Quantity, item.Status, item.ReasonCode, item.AgeSeconds, item.MaximumAgeSeconds,
+            item.ProviderMessage)).ToArray());
     })
     .WithName("CheckGuidedModuleAssetCompatibility").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
     .Produces<GuidedAssetCompatibilityResponse>();
