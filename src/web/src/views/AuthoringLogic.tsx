@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 import { ActionButton } from '../components/ActionButton';
 import { CheckboxField, NumberField, SelectField, TextField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
+import { SearchInput } from '../components/SearchInput';
 import { CardHead, NoteField, PlaceholderText } from './AuthoringCard';
 import '../components/detailFacts.css';
 import { CollapsibleSection, Section } from '../components/Section';
@@ -201,19 +202,59 @@ export function ExpressionField({
           {unitText(checked, value, unit)}
         </Notice>
       )}
-      <div className="authoring-palette" role="group" aria-label={t('flow.palette')}>
-        {names.map((name) => (
-          <button key={name} type="button" className="authoring-chip" onClick={() => insert(name)}>
-            {name}
-          </button>
-        ))}
-        {functionNames.map((name) => (
-          <button key={name} type="button" className="authoring-chip" data-function onClick={() => insert(name + '(')}>
-            {name}()
-          </button>
-        ))}
-      </div>
+      <ExpressionPalette names={names} onInsert={insert} />
     </div>
+  );
+}
+
+/**
+ * The values and functions a formula may use, folded away until wanted: a large module offers dozens, and laid out in
+ * full they pushed the step's other fields a screen down. Opened, a box narrows them to the ones whose names hold what
+ * is typed, and a click puts one at the end of the formula.
+ */
+function ExpressionPalette({ names, onInsert }: { names: string[]; onInsert: (word: string) => void }) {
+  const [find, setFind] = useState('');
+  const wanted = find.trim().toLowerCase();
+  const matches = (name: string) => wanted === '' || name.toLowerCase().includes(wanted);
+  const values = names.filter(matches);
+  const functions = functionNames.filter(matches);
+  return (
+    <CollapsibleSection
+      title={t('flow.palette')}
+      meta={names.length + functionNames.length}
+      quiet
+      className="authoring-palette-fold"
+    >
+      <SearchInput
+        aria-label={t('flow.paletteFind')}
+        placeholder={t('flow.paletteFind')}
+        value={find}
+        maxLength={ruleLimits.maximumIdentifierLength}
+        onChange={(event) => setFind(event.target.value)}
+      />
+      {values.length + functions.length === 0 ? (
+        <p className="authoring-palette-none">{t('flow.paletteNone', { text: find.trim() })}</p>
+      ) : (
+        <div className="authoring-palette" role="group" aria-label={t('flow.palette')}>
+          {values.map((name) => (
+            <button key={name} type="button" className="authoring-chip" onClick={() => onInsert(name)}>
+              {name}
+            </button>
+          ))}
+          {functions.map((name) => (
+            <button
+              key={name}
+              type="button"
+              className="authoring-chip"
+              data-function
+              onClick={() => onInsert(name + '(')}
+            >
+              {name}()
+            </button>
+          ))}
+        </div>
+      )}
+    </CollapsibleSection>
   );
 }
 

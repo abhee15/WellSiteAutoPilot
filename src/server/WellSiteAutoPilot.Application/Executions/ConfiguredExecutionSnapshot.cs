@@ -188,7 +188,7 @@ public static class ConfiguredExecutionSnapshot
                     requirement.MaximumAgeSeconds,
                     requirement.AllowUncertainQuality,
                     binding.ProviderMappingJson, requirement.RequiredCapability, requirement.ValueSchema?.SchemaId,
-                    ResolveWindowMinutes(requirement, revision, manifest), requirement.Aggregation, requirement.MinimumSamples,
+                    ResolveWindowMinutes(requirement, revision, assetBindings), requirement.Aggregation, requirement.MinimumSamples,
                     requirement.MinimumCoveragePercent, requirement.Where);
             })
             .ToArray();
@@ -224,22 +224,23 @@ public static class ConfiguredExecutionSnapshot
             revision.Mode);
     }
 
-    // A window chosen by a setting is fixed here, from the revision's settings, then the asset's overrides, then the declared default.
+    // A window chosen by a setting is fixed here as the run will see the setting: the run's asset's own override, else
+    // the revision's settings (a run applies overrides over the settings), in the setting's unit (minutes when the
+    // manifest names none); with neither, the window the manifest states for it (the setting's default, which an
+    // executable manifest carries).
     private static int? ResolveWindowMinutes(LogicDataRequirement requirement, ConfiguredLogicRevision revision,
-        LogicModuleManifest manifest)
+        IReadOnlyCollection<ConfiguredLogicAssetBinding> assetBindings)
     {
         if (requirement.WindowMinutesFrom is not { } name) return requirement.WindowMinutes;
-        var role = revision.AssetBindings.FirstOrDefault(item => string.Equals(item.Role, requirement.AssetRole, StringComparison.OrdinalIgnoreCase));
-        var value = Setting(revision.ParametersJson, name) ?? Setting(role?.ParameterOverridesJson, name);
-        if (value is null && manifest.ParameterSchema is { ValueKind: JsonValueKind.Object } schema &&
-            schema.TryGetProperty("properties", out var properties) && properties.TryGetProperty(name, out var property) &&
-            property.TryGetProperty("default", out var fallback) && fallback.TryGetDecimal(out var number))
-            value = number;
-        return value is { } minutes && minutes == decimal.Truncate(minutes) && minutes is >= HistoryAggregation.MinimumWindowMinutes and <= HistoryAggregation.MaximumWindowMinutes
-            ? (int)minutes
+        var asset = assetBindings.FirstOrDefault(item => string.Equals(item.Role, requirement.AssetRole, StringComparison.OrdinalIgnoreCase));
+        var value = Setting(asset?.ParameterOverridesJson, name) ?? Setting(revision.ParametersJson, name);
+        if (value is null && requirement.WindowMinutes is { } fallback) return fallback;
+        return value is { } chosen && HistoryAggregation.TryWindowMinutes(chosen, requirement.WindowSettingUnit, out var minutes)
+            ? minutes
             : throw new WellSiteAutoPilot.Failures.WellSiteAutoPilotException("EXECUTION_INPUT_WINDOW_SETTING_INVALID",
                 WellSiteAutoPilot.Failures.FailureKind.Validation,
-                $"The setting '{name}' must give a whole number of minutes within the supported window.");
+                $"The setting '{name}' must give a window of whole minutes from {HistoryAggregation.MinimumWindowMinutes} minutes to " +
+                $"{HistoryAggregation.MaximumWindowMinutes / 60} hours, in {HistoryAggregation.WindowSettingUnit(requirement.WindowSettingUnit) ?? requirement.WindowSettingUnit}.");
     }
 
     private static decimal? Setting(string? json, string name)

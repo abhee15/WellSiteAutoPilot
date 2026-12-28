@@ -267,6 +267,14 @@
       }
     },
     {
+      "id": "Lufkin",
+      "when": "hasValue(Controller) and Controller == \"LufkinSam\"",
+      "reason": "A {Controller} controller keeps its speed.",
+      "outcomeCode": "HOLD_CONTROLLER",
+      "title": null,
+      "reasonCode": "CONTROLLER_HOLDS"
+    },
+    {
       "id": "Steady",
       "when": "true",
       "reason": "Steady at {Ratio}.",

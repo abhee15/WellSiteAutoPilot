@@ -38,17 +38,20 @@ public sealed class GatewayDataClient(HttpClient httpClient, INatsConnection? co
             ? JsonSerializer.Deserialize<ExecutionReadReplyV1>(json, JsonOptions) : null;
         if (reply is null || (reply.Value is null) == (reply.FailureCode is null) || (reply.NoValue && reply.FailureCode is null))
             throw ReadFailure("EXECUTION_READ_REPLY_INVALID");
-        if (reply.FailureCode is { } code) throw reply.NoValue ? NoValue(code) : ReadFailure(code);
+        // The provider's own words are normalized again here: the reply crossed a process boundary (ADR-014).
+        if (reply.FailureCode is { } code)
+            throw reply.NoValue ? NoValue(code, reply.ProviderMessage) : ReadFailure(code, reply.ProviderMessage);
         if (!MeasurementPayloadLimits.IsValid(reply.Value!)) throw ReadFailure("EXECUTION_READ_REPLY_INVALID");
         return reply.Value!;
     }
 
-    private static WellSiteAutoPilotException ReadFailure(string code) => new(code, FailureKind.DependencyUnavailable,
-        "The authorized execution input could not be acquired.");
+    private static WellSiteAutoPilotException ReadFailure(string code, string? providerMessage = null) => new(code,
+        FailureKind.DependencyUnavailable, "The authorized execution input could not be acquired.")
+        { ProviderMessage = providerMessage };
 
     // The Server judged this refusal to mean the provider has no value now; see IExecutionInputReader.
-    private static WellSiteAutoPilotException NoValue(string code) => new(code, FailureKind.NotFound,
-        "The provider has no value for this execution input.");
+    private static WellSiteAutoPilotException NoValue(string code, string? providerMessage) => new(code, FailureKind.NotFound,
+        "The provider has no value for this execution input.") { ProviderMessage = providerMessage };
 
     public async Task<EngineeringValue> GetCurrentAsync(
         string assetExternalId,

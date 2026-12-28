@@ -16,7 +16,7 @@ public sealed class ForeSiteCurrentDataProvider(ForeSiteSession session) : ICurr
         };
 
     /// <summary>
-    /// A daily, well-test or setpoint declaration reads that record even when a controller field shares its name; any other
+    /// A daily, well-test, setpoint, alarm or attribute declaration reads that record even when a controller field shares its name; any other
     /// declaration keeps the name-based routing above.
     /// </summary>
     public async ValueTask<EngineeringValue> GetCurrentAsync(string assetExternalId, string quantity, string? capability,
@@ -32,6 +32,8 @@ public sealed class ForeSiteCurrentDataProvider(ForeSiteSession session) : ICurr
                 await ForeSiteSetpointValue.ReadAsync(session, assetExternalId, quantity, TimeProvider.System, cancellationToken),
             AdapterReadRules.EngineeringAlarmCapability =>
                 await ForeSiteAlarmCountValue.ReadAsync(session, assetExternalId, quantity, cancellationToken),
+            AdapterReadRules.AssetAttributeCapability =>
+                await ForeSiteAssetAttributes.ReadAsync(session, assetExternalId, quantity, TimeProvider.System, cancellationToken),
             _ => await GetCurrentAsync(assetExternalId, quantity, cancellationToken)
         };
 

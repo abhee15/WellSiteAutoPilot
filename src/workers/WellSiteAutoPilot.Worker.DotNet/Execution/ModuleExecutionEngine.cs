@@ -166,7 +166,7 @@ public sealed class ModuleExecutionEngine(
                 }
                 catch (Exception error)
                 {
-                    diagnostics.Record(binding, measurement, ExecutionFailureDiagnostics.FailureCode(error));
+                    diagnostics.Record(binding, measurement, error);
                     throw;
                 }
             }
@@ -246,7 +246,7 @@ public sealed class ModuleExecutionEngine(
                 catch (WellSiteAutoPilotException error) when (optional.Contains(binding.RequirementId) &&
                     error.Kind == FailureKind.NotFound)
                 {
-                    diagnostics.Record(binding, measurement, error.Code);
+                    diagnostics.Record(binding, measurement, error);
                     return (Input: null, History: null);
                 }
                 catch (WellSiteAutoPilotException error) when (declared && binding.Access == "History" &&
@@ -258,7 +258,7 @@ public sealed class ModuleExecutionEngine(
                 }
                 catch (Exception error)
                 {
-                    diagnostics.Record(binding, measurement, ExecutionFailureDiagnostics.FailureCode(error));
+                    diagnostics.Record(binding, measurement, error);
                     throw;
                 }
                 finally

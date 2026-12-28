@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using WellSiteAutoPilot.Application.Executions;
 using WellSiteAutoPilot.Domain.Executions;
+using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.Messaging.Contracts.Execution;
 
 namespace WellSiteAutoPilot.Persistence.Executions;
@@ -31,6 +32,9 @@ public sealed partial class ExecutionRepository
                         inputs.Any(input => input.RequirementId == item.RequirementId && input.AssetId == item.AssetId &&
                             input.Quantity == item.Quantity && input.Source?.ConnectionId == item.ConnectionId &&
                             (item.Unit is null || item.Unit.Length <= 32 && item.Unit == input.CanonicalUnit)))
+                        // The provider's own words are kept only as normalized text (ADR-014); anything else loses the
+                        // message, never the row.
+                        .Select(item => ProviderMessages.IsNormalized(item.ProviderMessage) ? item : item with { ProviderMessage = null })
                         .DistinctBy(item => (item.RequirementId, item.AssetId))
                         .OrderBy(item => item.AssetId).ThenBy(item => item.RequirementId, StringComparer.Ordinal).ToArray();
                     if (safe.Length > 0) output = JsonSerializer.Serialize(new { InputDiagnostics = safe }, SerializerOptions);

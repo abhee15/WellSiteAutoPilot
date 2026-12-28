@@ -30,7 +30,8 @@
         "servesDailyQuantities": false,
         "servesSetpoints": false,
         "servesAlarmCounts": false,
-        "applicability": []
+        "applicability": [],
+        "attributeQuantities": []
       }
     }
   ]

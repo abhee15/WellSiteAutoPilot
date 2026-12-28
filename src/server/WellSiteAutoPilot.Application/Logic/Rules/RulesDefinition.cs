@@ -71,7 +71,8 @@ public sealed record RulesRecommendation(
 
 /// <summary>
 /// One ordered rule. The first rule whose condition is true decides the outcome. The reason may name calculations,
-/// inputs and settings in braces, such as {Fillage}; ReasonCode is a stable code for the reason.
+/// inputs and settings in braces, such as {Fillage}, and the value a state item had after the last run as {previous(Name)};
+/// ReasonCode is a stable code for the reason.
 /// </summary>
 public sealed record RulesRule(
     string Id,
@@ -223,10 +224,34 @@ public sealed partial record RulesDefinition(
 
     /// <summary>
     /// The oldest module SDK whose engine reads everything this definition uses: decisions, yes or no calculations and
-    /// checks written as formulas came with SDK 1.3, so an older worker refuses the package instead of misreading it.
+    /// checks written as formulas came with SDK 1.3, and a reason that writes a remembered value as {previous(Name)} with
+    /// SDK 1.5, so an older worker refuses the package instead of misreading it.
     /// </summary>
     [JsonIgnore] public string MinimumSdkVersion =>
-        HasDecisions || Calculations.Any(item => item.IsCondition) || (Audits ?? []).Any(item => item.IsFormula) ? "1.3.0" : "1.1.0";
+        WritesPreviousInReasons ? PreviousInReasonsSdkVersion
+        : HasDecisions || Calculations.Any(item => item.IsCondition) || (Audits ?? []).Any(item => item.IsFormula) ? "1.3.0" : "1.1.0";
+
+    /// <summary>The module SDK that first writes a remembered value into a reason, as {previous(Name)}.</summary>
+    public const string PreviousInReasonsSdkVersion = "1.5.0";
+
+    /// <summary>Every reason the definition writes: of its rules, of their groups' invariants and of its failed audits.</summary>
+    [JsonIgnore] public IEnumerable<string> Reasons =>
+        Rules.SelectMany(rule => (rule.Group?.Invariants ?? []).Select(invariant => invariant.Reason).Prepend(rule.Reason))
+            .Concat((Audits ?? []).Select(audit => audit.OnFail.Reason).OfType<string>());
+
+    /// <summary>True when a reason writes the value a state item had after the last completed run, as {previous(Name)}.</summary>
+    [JsonIgnore] public bool WritesPreviousInReasons => Reasons.Any(reason =>
+    {
+        try
+        {
+            return RuleTemplate.Placeholders(reason ?? string.Empty).Any(placeholder => placeholder.Previous);
+        }
+        catch (RuleExpressionException)
+        {
+            // A reason that is not a template is refused when the definition is checked; it needs no SDK of its own.
+            return false;
+        }
+    });
 
     /// <summary>
     /// The definition as a run reads it: the same logic with every note left out. Notes are for the people who write and

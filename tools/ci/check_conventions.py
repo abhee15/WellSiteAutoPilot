@@ -114,6 +114,53 @@ def validate_command_dispatch(root: Path) -> list[str]:
     return errors
 
 
+# PostgreSQL aborts serializable transactions it cannot order (40001, 40P01) even when nothing conflicts, and documents
+# that the application must retry them. SerializableWrite does that; a new serializable write must go through it. The
+# writes listed here predate it and still map such a failure straight to a conflict: move one to SerializableWrite and
+# take it off the list, which may only shrink.
+SERIALIZABLE_WRITE = "src/persistence/WellSiteAutoPilot.Persistence/SerializableWrite.cs"
+SERIALIZABLE_BEGIN = re.compile(r"BeginTransaction(?:Async)?\(\s*(?:System\.Data\.)?IsolationLevel\.Serializable")
+SERIALIZABLE_BEFORE_RETRY = {
+    "src/persistence/WellSiteAutoPilot.Persistence/Assets/AssetRepository.GrantWrites.cs",
+    "src/persistence/WellSiteAutoPilot.Persistence/Assets/Views/AssetViewRepository.cs",
+    "src/persistence/WellSiteAutoPilot.Persistence/Connections/ConnectionCommandCatalogRepository.cs",
+    "src/persistence/WellSiteAutoPilot.Persistence/Connections/ConnectionImportRepository.cs",
+    "src/persistence/WellSiteAutoPilot.Persistence/Connections/ConnectionRepository.cs",
+    "src/persistence/WellSiteAutoPilot.Persistence/Connections/SourceChangeRepository.cs",
+    "src/persistence/WellSiteAutoPilot.Persistence/Executions/ExecutionRepository.GrantRequests.cs",
+    "src/persistence/WellSiteAutoPilot.Persistence/Logic/GuidedModuleDraftRepository.cs",
+    "src/persistence/WellSiteAutoPilot.Persistence/Logic/LogicModuleCatalogRepository.Approval.cs",
+    "src/persistence/WellSiteAutoPilot.Persistence/Logic/LogicModuleCatalogRepository.GrantWrites.cs",
+    "src/persistence/WellSiteAutoPilot.Persistence/Recommendations/RecommendationRepository.GrantDecision.cs",
+    "src/persistence/WellSiteAutoPilot.Persistence/Scheduling/SchedulerReadAuthoritySettingRepository.cs",
+    "src/persistence/WellSiteAutoPilot.Persistence/Security/AccessGrantRepository.cs",
+    "src/persistence/WellSiteAutoPilot.Persistence/Security/LegacyGrantMigrationRepository.cs",
+    "src/persistence/WellSiteAutoPilot.Persistence/Security/RoleCatalogRepository.cs",
+    "src/persistence/WellSiteAutoPilot.Persistence/Security/SecurityDiagnosticAuditWriter.cs",
+    "src/persistence/WellSiteAutoPilot.Persistence/Security/UserAccessRepository.cs",
+}
+
+
+def validate_serializable_writes(root: Path) -> list[str]:
+    errors: list[str] = []
+    root = root.resolve()
+    found: set[str] = set()
+    for source in sorted((root / "src").rglob("*.cs")):
+        relative = source.relative_to(root).as_posix()
+        if relative == SERIALIZABLE_WRITE or not SERIALIZABLE_BEGIN.search(source.read_text(encoding="utf-8-sig")):
+            continue
+        found.add(relative)
+        if relative not in SERIALIZABLE_BEFORE_RETRY:
+            errors.append(
+                f"{relative}: opens a serializable transaction itself; run the write through SerializableWrite.RunAsync "
+                "so a serialization failure is retried rather than reported as a conflict")
+    for relative in sorted(SERIALIZABLE_BEFORE_RETRY - found):
+        errors.append(
+            f"{relative}: no longer opens a serializable transaction itself; remove it from SERIALIZABLE_BEFORE_RETRY "
+            "in tools/ci/check_conventions.py")
+    return errors
+
+
 # The Gateway is composed in GatewayHost so a host can add adapters; Program.cs only builds and runs it.
 GATEWAY_HOST = "src/integration/WellSiteAutoPilot.IntegrationGateway/GatewayHost.cs"
 GATEWAY_ROUTE = re.compile(r"\bv1\.Map(?:Get|Post|Put|Patch|Delete)\(")
@@ -205,6 +252,7 @@ def main() -> int:
         errors = validate_references(root)
         errors += validate_schedule_resolution(root)
         errors += validate_command_dispatch(root)
+        errors += validate_serializable_writes(root)
         gateway = (root / GATEWAY_HOST).read_text(encoding="utf-8-sig")
         errors += validate_gateway_routes(gateway)
         errors += validate_command_client(gateway)

@@ -85,6 +85,9 @@ ${patterns.join('\n')}
 
 /** The limits the server enforces on a definition. */
 export const ruleLimits = ${JSON.stringify(language.limits)} as const;
+
+/** A history input's window: its bounds in minutes, and the minutes in one of each unit a window may be given in. */
+export const historyWindow = ${JSON.stringify(language.historyWindow)} as const;
 `;
   return format(text, { ...(await resolveConfig(outputFile)), filepath: outputFile });
 }

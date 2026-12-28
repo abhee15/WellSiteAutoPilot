@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { flowGraph, flowNodeKey } from '../../src/views/flowGraph';
+import { flowGraph, flowLineage, flowNodeKey } from '../../src/views/flowGraph';
 import { compactFlowMetrics, flowMetrics, flowNeighbor, layoutFlow } from '../../src/views/flowLayout';
 import type { FlowLayout } from '../../src/views/flowLayout';
 import { flowDraft, flowInputs } from './flow-draft';
@@ -115,5 +115,65 @@ describe('the layout', () => {
     expect(flowNeighbor(layout, flowNodeKey('rule', 'Raise'), 'last')).toBe(flowNodeKey('decision', 'Report'));
     expect(flowNeighbor(layout, flowNodeKey('rule', 'Raise'), 'first')).toBe(fill);
     expect(flowNeighbor(layout, 'missing', 'down')).toBe(fill);
+  });
+});
+
+describe('the lineage of a step', () => {
+  const graph = flowGraph(draft, inputs);
+  const keys = (of: ReturnType<typeof flowLineage>) => of.nodes.map((node) => node.key).sort();
+
+  it('keeps the step, what it reads however far back and what reads it however far on, and nothing beside them', () => {
+    const lineage = flowLineage(graph, flowNodeKey('calculation', 'Gap'));
+    expect(keys(lineage)).toEqual(
+      [
+        'input:Fill',
+        'setting:LowFill',
+        'calculation:Gap',
+        'calculation:Starved',
+        'rule:SlowDown',
+        'rule:Raise',
+        'decision:Speed',
+        'decision:Alarm',
+      ].sort(),
+    );
+    // Slack feeds Starved but has nothing to do with Gap, so it is not part of Gap's lineage.
+    expect(lineage.nodes.some((node) => node.key === 'calculation:Slack')).toBe(false);
+    expect(lineage.edges.every((edge) => keys(lineage).includes(edge.from) && keys(lineage).includes(edge.to))).toBe(
+      true,
+    );
+  });
+
+  it('closes up empty columns and lanes and keeps each column in the logic’s order, so it lays out without overlap', () => {
+    const lineage = flowLineage(graph, flowNodeKey('calculation', 'Gap'));
+    expect(lineage.columns.map((column) => column.kind + (column.level ? column.level : ''))).toEqual([
+      'sources',
+      'calculations1',
+      'calculations2',
+      'rules',
+      'decisions',
+    ]);
+    expect(lineage.lanes).toBe(2);
+    const rules = lineage.nodes.filter((node) => node.kind === 'rule');
+    expect(rules.map((node) => [node.name, node.lane, node.row])).toEqual([
+      ['SlowDown', 0, 0],
+      ['Raise', 1, 0],
+    ]);
+    const sources = lineage.nodes.filter((node) => node.column === 0).map((node) => [node.name, node.row]);
+    expect(sources).toEqual([
+      ['Fill', 0],
+      ['LowFill', 1],
+    ]);
+    const layout = layoutFlow(lineage, compactFlowMetrics);
+    expect(overlaps(layout, compactFlowMetrics.nodeWidth, compactFlowMetrics.nodeHeight)).toBe(false);
+    expect(layout.width).toBeLessThan(layoutFlow(graph, compactFlowMetrics).width);
+  });
+
+  it('shows a run state with the rules that set it, without following those rules into other runs', () => {
+    const lineage = flowLineage(graph, flowNodeKey('state', 'LastSpeed'));
+    expect(keys(lineage)).toEqual(['decision:Report', 'rule:Changed', 'rule:SlowDown', 'state:LastSpeed'].sort());
+  });
+
+  it('leaves the graph as it is for a step it does not have', () => {
+    expect(flowLineage(graph, 'calculation:Nowhere')).toBe(graph);
   });
 });

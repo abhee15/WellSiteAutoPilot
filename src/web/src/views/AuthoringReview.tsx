@@ -1,9 +1,8 @@
 import { DataTable } from '../components/DataTable';
 import { Section } from '../components/Section';
 import { t } from '../localization';
-import { aggregationLabels, sourceLabels, sourceOf, text } from './AuthoringInputCard';
+import { historyLabel, sourceLabels, sourceOf, text } from './AuthoringInputCard';
 import { historyCapability, inputIsOptional, inputName, inputsOf } from './contractManifest';
-import type { HistoryAggregation } from './contractManifest';
 import { auditFormOf, emptyRules, isCondition, parseRules, rulesOfDecision } from './rulesModel';
 import { conditionText } from './ScenarioChecks';
 
@@ -86,12 +85,7 @@ export function RulesReview({
   ];
   const sourceOfInput = (input: Record<string, unknown>) =>
     input.requiredCapability === historyCapability
-      ? input.windowMinutes == null
-        ? t(aggregationLabels[text(input.aggregation) as HistoryAggregation])
-        : t('flow.historySummary', {
-            aggregation: t(aggregationLabels[text(input.aggregation) as HistoryAggregation]),
-            minutes: String(input.windowMinutes),
-          })
+      ? historyLabel(input)
       : t(sourceLabels[sourceOf(input.requiredCapability)]);
   return (
     <>

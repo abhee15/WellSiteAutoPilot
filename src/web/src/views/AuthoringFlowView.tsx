@@ -16,16 +16,31 @@ import type { RulesModel } from './rulesModel';
 
 export type FlowSideTab = 'step' | 'tests';
 
+const FOLDED_KEY = 'wsa.authoring.flowPanel';
+
+function readFolded(): boolean {
+  try {
+    return window.localStorage.getItem(FOLDED_KEY) === 'folded';
+  } catch {
+    return false;
+  }
+}
+
 /** What the Flow tab's step area shows and does: which add form is open, which side tab is shown, and the moves between. */
 export interface FlowPanel {
   /** The add form that is open, if any (never while the revision is locked). */
   open: AddKind | null;
   tab: FlowSideTab;
+  /** Shows a tab, unfolding the side panel if it is folded away. */
   setTab: (tab: FlowSideTab) => void;
+  /** The side panel is folded to a strip, so the chart has the work area's whole width. Remembered in this browser. */
+  folded: boolean;
+  setFolded: (folded: boolean) => void;
   openAdd: (kind: AddKind) => void;
   closeAdd: () => void;
-  /** A step was chosen in the chart: the add form closes and the Step tab shows. */
-  chose: () => void;
+  /** A step was chosen in the chart: the add form closes and the Step tab shows. A tap or click also unfolds the side
+   * panel, since the step's editor is in it; the arrow keys leave it as it is, so a folded chart can be walked. */
+  chose: (how: 'pointer' | 'keys') => void;
   /** Moves focus to the step area once React has drawn it. */
   focusStep: () => void;
   /** Records where focus goes in the step area: its add form, chosen step or first steps. */
@@ -54,15 +69,34 @@ export function useFlowPanel({
   const [picked, setTab] = useState<FlowSideTab | undefined>(undefined);
   const open = locked ? null : adding === undefined ? (empty ? 'input' : null) : adding;
   const tab = picked ?? (hasRules && !empty ? 'tests' : 'step');
+  const [folded, setFoldedState] = useState(readFolded);
+  const setFolded = (next: boolean) => {
+    setFoldedState(next);
+    try {
+      window.localStorage.setItem(FOLDED_KEY, next ? 'folded' : 'open');
+    } catch {
+      /* the choice just is not remembered */
+    }
+  };
   // After React has drawn the step area, so focus lands on what was just opened.
-  const focusStep = () => requestAnimationFrame(() => stepRef.current?.focus());
+  const focusStep = () => {
+    if (folded) setFolded(false);
+    requestAnimationFrame(() => stepRef.current?.focus());
+  };
   return {
     open,
     tab,
-    setTab,
+    setTab: (next) => {
+      setTab(next);
+      if (folded) setFolded(false);
+    },
+    folded,
+    setFolded,
     openAdd: (kind) => {
       setAdding(kind);
       setTab('step');
+      // The form opens where the step's editor goes, so a folded side panel opens to show it.
+      if (folded) setFolded(false);
       focusStep();
     },
     closeAdd: () => {
@@ -70,9 +104,10 @@ export function useFlowPanel({
       setAdding(null);
       if (kind) requestAnimationFrame(() => document.getElementById(addButtonId(addPrefix, kind))?.focus());
     },
-    chose: () => {
+    chose: (how) => {
       setAdding(null);
       setTab('step');
+      if (how === 'pointer' && folded) setFolded(false);
     },
     focusStep,
     setStepElement: (element) => {
@@ -123,7 +158,7 @@ export function AuthoringFlowChartArea({
             titles={titles}
             selected={chosen?.key ?? null}
             onSelect={(node, how) => {
-              panel.chose();
+              panel.chose(how);
               onChoose(node, how);
             }}
             onOpen={panel.focusStep}
@@ -205,7 +240,7 @@ export function AuthoringFlowStep({
               preferredDecision={preferredDecision}
               onChange={onChangeRules}
               onAdded={(key) => {
-                panel.chose();
+                panel.chose('pointer');
                 onAdded(key);
               }}
               onCancel={panel.closeAdd}

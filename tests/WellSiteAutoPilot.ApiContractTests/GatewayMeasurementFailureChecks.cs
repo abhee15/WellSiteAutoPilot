@@ -30,6 +30,7 @@ internal static class GatewayMeasurementFailureChecks
             using var http = new HttpClient(new ResponseHandler(status, body)) { BaseAddress = new Uri("http://gateway/") };
             await ExpectAsync(new GatewayAdapterClient(http, configuration), read, expected);
         }
+        await ProviderMessageAsync(configuration, read);
         foreach (var timeout in new[] { false, true })
         {
             using var http = new HttpClient(new TransportFailure(timeout)) { BaseAddress = new Uri("http://gateway/") };
@@ -43,6 +44,39 @@ internal static class GatewayMeasurementFailureChecks
         try { await new GatewayAdapterClient(cancelledHttp, configuration).GetCurrentAsync(read, cancelled.Token); }
         catch (OperationCanceledException) { Console.WriteLine("Gateway measurement failures preserve safe dependency codes and caller cancellation."); return; }
         throw new InvalidOperationException("Caller cancellation was converted into a Gateway failure.");
+    }
+
+    /// <summary>
+    /// ADR-014: the provider's own message crosses the Server/Gateway boundary beside a typed code, normalized again here;
+    /// the problem's detail never does, and an untyped failure keeps no message.
+    /// </summary>
+    private static async Task ProviderMessageAsync(IConfiguration configuration, AuthorizedExecutionRead read)
+    {
+        const string said = "Failed to execute UIS command GETSPDATA on well 10 (UNIT05.UIS::AEPOC_00001).";
+        var typed = JsonSerializer.Serialize(new { code = "FORESITE_SETPOINTS_ERROR", detail = "private upstream text",
+            providerMessage = said + "\r\n\u202E" + new string('x', 600) }, Json);
+        var error = await RefusalAsync(configuration, read, HttpStatusCode.ServiceUnavailable, typed);
+        if (error is not { Code: "FORESITE_SETPOINTS_ERROR", ProviderMessage: { } message } ||
+            !message.StartsWith(said + " xxx", StringComparison.Ordinal) || message.Length != ProviderMessages.MaximumLength ||
+            message.Contains('\u202E', StringComparison.Ordinal) || error.Message.Contains("private", StringComparison.Ordinal))
+            throw new InvalidOperationException("A typed Gateway refusal must carry the provider's message, normalized, and not its detail.");
+
+        var untyped = JsonSerializer.Serialize(new { code = "not a code", providerMessage = said }, Json);
+        if (await RefusalAsync(configuration, read, HttpStatusCode.BadRequest, untyped) is not
+            { Code: "EXECUTION_READ_GATEWAY_FAILED", ProviderMessage: null })
+            throw new InvalidOperationException("An untyped Gateway refusal must not carry a provider message.");
+        var silent = JsonSerializer.Serialize(new { code = "FORESITE_MEASUREMENT_MISSING" }, Json);
+        if (await RefusalAsync(configuration, read, HttpStatusCode.BadRequest, silent) is not { ProviderMessage: null })
+            throw new InvalidOperationException("A refusal the provider said nothing about must have no provider message.");
+    }
+
+    private static async Task<WellSiteAutoPilotException?> RefusalAsync(IConfiguration configuration, AuthorizedExecutionRead read,
+        HttpStatusCode status, string body)
+    {
+        using var http = new HttpClient(new ResponseHandler(status, body)) { BaseAddress = new Uri("http://gateway/") };
+        try { await new GatewayAdapterClient(http, configuration).GetCurrentAsync(read); }
+        catch (WellSiteAutoPilotException error) { return error; }
+        return null;
     }
 
     private static async Task ExpectAsync(GatewayAdapterClient client, AuthorizedExecutionRead read, string expected)

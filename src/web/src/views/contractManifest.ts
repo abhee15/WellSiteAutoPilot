@@ -1,5 +1,6 @@
 import type { AdapterOperationsResponse } from '../api/generated/v1/types.gen';
 import type { RulesRequestInput } from './rulesDiagnosticsApi';
+import { historyWindow } from './rulesContract.generated';
 
 /**
  * Edits for the portable typed contract of a module (roles are preserved, inputs are edited) as the same saved
@@ -62,15 +63,123 @@ export const wellTestValidCapability = 'engineering.welltest-valid';
 /** A controller setpoint's configured value; see AdapterReadRules. */
 export const setpointCapability = 'engineering.setpoint';
 export const alarmCapability = 'engineering.alarm';
+/** A fact the provider records about the asset, such as its controller's device type, read as text. */
+export const attributeCapability = 'asset.attribute';
+// An enum input lists 1 to 32 different values of up to 64 characters (LogicModuleManifestValidator).
+const maximumAttributeValues = 32;
+const maximumAttributeValueLength = 64;
+// eslint-disable-next-line no-control-regex
+const controlCharacter = /[\u0000-\u001f\u007f]/;
+const plainValue = (value: string) =>
+  value !== '' && value.length <= maximumAttributeValueLength && !controlCharacter.test(value);
 /** A window of one reading reduced to a number; see AdapterReadRules. */
 export const historyCapability = 'engineering.history';
 export const historyAggregations = ['last', 'min', 'max', 'average', 'sum', 'count'] as const;
 export type HistoryAggregation = (typeof historyAggregations)[number];
+
+/** A unit a history window may be given in (min or h), from the server's rules contract. */
+export type WindowUnit = keyof typeof historyWindow.settingUnits;
+export const windowUnits = Object.keys(historyWindow.settingUnits) as WindowUnit[];
+
+/** A window as an author gives it: an amount in minutes or hours. */
+export type WindowEntry = { amount: number; unit: WindowUnit };
+
+/** The whole number of minutes in a window, or null when it is not whole minutes or is outside what the server reads. */
+export function windowMinutes({ amount, unit }: WindowEntry): number | null {
+  const minutes = amount * minutesPer(unit);
+  return Number.isInteger(minutes) && minutes >= historyWindow.minimumMinutes && minutes <= historyWindow.maximumMinutes
+    ? minutes
+    : null;
+}
+
+/** The minutes in one of a window unit. */
+export const minutesPer = (unit: WindowUnit): number => historyWindow.settingUnits[unit];
+
+/** The whole amounts a window may be given as in a unit, for a number field's bounds. */
+export function windowBounds(unit: WindowUnit): { min: number; max: number } {
+  const factor = minutesPer(unit);
+  return {
+    min: Math.ceil(historyWindow.minimumMinutes / factor),
+    max: Math.floor(historyWindow.maximumMinutes / factor),
+  };
+}
+
 // A finished production day closes within a day and the record can post late, so two days is the default bound.
 const dailyMaximumAgeSeconds = 172800;
 
 /** A scalar current reading that at least one registered adapter operation declares it can serve. */
 export type SourceOption = { quantity: string; capabilityId: string; unit: string | null; adapters: string[] };
+
+/** An asset attribute an adapter declares, with the values it is known to take (suggestions only, never a limit). */
+export type AttributeOption = { quantity: string; displayName: string; valueExamples: string[] };
+
+/** The asset attributes the adapters declare, by name; examples from several adapters are merged. */
+export function attributeOptionsFrom(adapters: readonly AdapterOperationsResponse[]): AttributeOption[] {
+  const byQuantity = new Map<string, AttributeOption>();
+  for (const adapter of adapters) {
+    for (const operation of adapter.operations ?? []) {
+      if (operation.capabilityId !== attributeCapability || !operation.quantity || operation.quantityPattern != null)
+        continue;
+      const examples = (operation.valueExamples ?? []).filter((value): value is string => typeof value === 'string');
+      const existing = byQuantity.get(operation.quantity);
+      if (existing) {
+        for (const value of examples) if (!existing.valueExamples.includes(value)) existing.valueExamples.push(value);
+        continue;
+      }
+      byQuantity.set(operation.quantity, {
+        quantity: operation.quantity,
+        displayName: operation.displayName || operation.quantity,
+        valueExamples: [...examples],
+      });
+    }
+  }
+  return [...byQuantity.values()].sort((a, b) => a.quantity.localeCompare(b.quantity));
+}
+
+/** The values listed for an attribute input: 1 to 32 different plain values of up to 64 characters, or else null. */
+function listedAttributeValues(values: readonly string[]): string[] | null {
+  const listed = values.map((value) => value.trim());
+  const sized = listed.length > 0 && listed.length <= maximumAttributeValues;
+  return sized && new Set(listed).size === listed.length && listed.every(plainValue) ? listed : null;
+}
+
+/** The values an author typed for an attribute input, one per line or comma separated, in order and without repeats. */
+export function attributeValuesFrom(text: string): string[] | null {
+  return listedAttributeValues([
+    ...new Set(
+      text
+        .split(/[,\n]/)
+        .map((value) => value.trim())
+        .filter((value) => value !== ''),
+    ),
+  ]);
+}
+
+/**
+ * Adds an asset attribute (for example the controller's device type) as an enum input of the values the module handles.
+ * It is text, so it has no unit and its schema is a string; the provider gives it no quality, so a module must accept
+ * uncertain data. A value the provider reports that the module does not list fails the run, so a module never takes a
+ * branch meant for another controller.
+ */
+export function addAttributeInput(manifestJson: string, quantity: string, values: readonly string[]): string {
+  const manifest = parseManifest(manifestJson);
+  const listed = listedAttributeValues(values);
+  if (!manifest || !identifier.test(quantity) || !listed) return manifestJson;
+  const ports = inputPorts(manifest);
+  if (ports.some((port) => port.quantity === quantity && port.requiredCapability === attributeCapability))
+    return manifestJson;
+  const input = newInput(manifest, ports);
+  const port: Json = {
+    ...input,
+    quantity,
+    allowUncertainQuality: true,
+    valueSchema: { schemaId: 'authoring.' + String(input.id) + '.string/v1', schema: { type: 'string' } },
+    requiredCapability: attributeCapability,
+    values: listed,
+    ...aliasIfTaken(ports, quantity, 'Attribute'),
+  };
+  return JSON.stringify(withInputs(manifest, [...ports, port]));
+}
 
 /** Derived only from the Adapter Operations registry; nothing here is hardcoded per provider. */
 export function sourceOptionsFrom(adapters: readonly AdapterOperationsResponse[]): SourceOption[] {
@@ -339,27 +448,32 @@ export function rulesInputOf(port: Record<string, unknown>): RulesRequestInput {
   };
 }
 
-/** Adds a window of a registered reading, reduced to one number, as an input. The same reading, window and reduction is added once. */
+/**
+ * Adds a window of a registered reading, reduced to one number, as an input. The window is given in minutes or hours and
+ * saved in minutes; the input's name says it the way it was given (PumpFillageAverage6h). The same reading, window and
+ * reduction is added once.
+ */
 export function addHistoryInput(
   manifestJson: string,
   option: SourceOption,
-  windowMinutes: number,
+  window: WindowEntry,
   aggregation: HistoryAggregation,
 ): string {
   const manifest = parseManifest(manifestJson);
-  if (!manifest || !identifier.test(option.quantity) || !Number.isInteger(windowMinutes) || windowMinutes < 1)
-    return manifestJson;
+  const minutes = windowMinutes(window);
+  if (!manifest || !identifier.test(option.quantity) || minutes === null) return manifestJson;
   const ports = inputPorts(manifest);
   if (
     ports.some(
       (port) =>
         port.quantity === option.quantity &&
         port.requiredCapability === historyCapability &&
-        port.windowMinutes === windowMinutes &&
+        port.windowMinutes === minutes &&
         port.aggregation === aggregation,
     )
   )
     return manifestJson;
+  const windowName = window.amount + (window.unit === 'h' ? 'h' : 'm');
   const port: Json = {
     ...newInput(manifest, ports),
     quantity: option.quantity,
@@ -368,9 +482,9 @@ export function addHistoryInput(
     // Trend samples carry no verified quality, so a module reading them must accept uncertain data.
     allowUncertainQuality: true,
     requiredCapability: historyCapability,
-    windowMinutes,
+    windowMinutes: minutes,
     aggregation,
-    alias: option.quantity + aggregation[0].toUpperCase() + aggregation.slice(1) + windowMinutes + 'm',
+    alias: option.quantity + aggregation[0].toUpperCase() + aggregation.slice(1) + windowName,
   };
   return JSON.stringify(withInputs(manifest, [...ports, port]));
 }

@@ -91,6 +91,7 @@ public static class ForeSiteAdapter
             ForeSiteAlarmCountOperations.Count,
             ForeSiteAlarmCountOperations.CountOfType,
             ForeSiteReference.ConfigurationOperation,
+            .. ForeSiteAssetAttributeOperations.All,
             ForeSiteSavedSetpointReader.Operation,
             ForeSiteApplicableQuantitiesReader.Operation,
             ForeSiteWellTestReference.Latest
@@ -117,7 +118,8 @@ public static class ForeSiteAdapter
                             OnFailure: "Reject invalid, future or stale required readings according to the reviewed module policy.")
                     ])]),
             new("daily-values", "Daily values", "Latest finished production-day values of the ForeSite daily record, in ForeSite's default (imperial) unit system.", "1.0", [.. ForeSiteDailyOperations.Keys, ForeSiteDailyAverageReader.Operation.Key]),
-            new("well-configuration", "Well configuration data", "Well identity and classification details and passive saved setpoint groups.", "1.0", ["configuration.well-details", ForeSiteSavedSetpointReader.Operation.Key]),
+            new("well-configuration", "Well configuration data", "Well identity and classification details, the controller's device type and well type a module may read, and passive saved setpoint groups.", "1.0",
+                ["configuration.well-details", .. ForeSiteAssetAttributeOperations.All.Select(operation => operation.Key), ForeSiteSavedSetpointReader.Operation.Key]),
             new("well-test", "Well test", "Inspect the identity, dates and reported status of the latest test, and read its numeric values " +
                 "either from the latest reported test or from the latest test satisfying ForeSite's base validity rule.", "1.0",
                 [ForeSiteWellTestReference.Latest.Key, .. ForeSiteWellTestOperations.Keys, .. ForeSiteWellTestOperations.ValidKeys]),
@@ -127,13 +129,15 @@ public static class ForeSiteAdapter
         ], ExternalSources: [new("wami", "WAMI")], Commands: ForeSiteSetpointWriter.Commands,
         // Version 2: the ForeSite well is declared as an asset type classified by well type, and surveillance readings name the
         // well types they apply to. Version 3: any daily field and the count of one alarm type are declared as reading families.
-        DescriptionVersion: 3,
+        // Version 4: the well's device type and well type are declared as asset attributes a module may read.
+        DescriptionVersion: 4,
         AssetTypes: [new AdapterAssetType(WellResourceKind, AdapterAssetNoun.Well, ForeSiteWellTypes.Classification)],
         ReadFailures:
         [
             new("FORESITE_MEASUREMENT_MISSING", AdapterReadFailureMeaning.NoValue),
             new("FORESITE_MEASUREMENT_INVALID", AdapterReadFailureMeaning.InvalidValue),
-            new("FORESITE_TIMESTAMP_INVALID", AdapterReadFailureMeaning.InvalidValue)
+            new("FORESITE_TIMESTAMP_INVALID", AdapterReadFailureMeaning.InvalidValue),
+            new(ForeSiteAssetAttributes.Missing, AdapterReadFailureMeaning.NoValue)
         ]);
 
     private static readonly JsonSerializerOptions JsonOptions =
@@ -300,14 +304,7 @@ public static class ForeSiteAdapter
         try
         {
             using var response = await session.PostAsync(DeviceTypesPath, scope, cancellationToken);
-            if (response.IsSuccessStatusCode)
-            {
-                var data = await response.Content.ReadFromJsonAsync<ForeSiteControlGroupData>(JsonOptions, cancellationToken);
-                if (data?.Values is null || data.Values.Any(row => row is null)) throw new JsonException("Missing device rows.");
-                return data.Values.Where(row => row.WellId is not null && !string.IsNullOrWhiteSpace(row.DeviceType))
-                    .GroupBy(row => row.WellId!.Value.ToString(CultureInfo.InvariantCulture))
-                    .ToDictionary(group => group.Key, group => group.First().DeviceType!, StringComparer.Ordinal);
-            }
+            if (response.IsSuccessStatusCode) return await ForeSiteDeviceTypes.ParseAsync(response, cancellationToken);
             reason = await ExplainAsync(response, actingAs, cancellationToken);
         }
         catch (HttpRequestException) { reason = UnreachableMessage; }
@@ -329,8 +326,8 @@ public static class ForeSiteAdapter
         }
 
         if (!string.IsNullOrWhiteSpace(well.Name)) metadata["wellName"] = well.Name;
-        if (deviceTypes.TryGetValue(id, out var deviceType)) metadata["deviceType"] = deviceType;
-        else if (!string.IsNullOrWhiteSpace(well.PrincipalDeviceType)) metadata["deviceType"] = well.PrincipalDeviceType;
+        if (ForeSiteDeviceTypes.Resolve(deviceTypes.GetValueOrDefault(id), well.PrincipalDeviceType) is { } deviceType)
+            metadata["deviceType"] = deviceType;
         if (well.WellType is { } numericType && TryNumber(numericType, out var normalizedTypeId))
             metadata["wellTypeId"] = normalizedTypeId.ToString(CultureInfo.InvariantCulture);
         else Put(metadata, "wellTypeId", well.WellType);
@@ -354,8 +351,6 @@ public static class ForeSiteAdapter
     }
 
     private sealed record ForeSiteFilter(long[] AssetIds);
-    private sealed record ForeSiteControlGroupData(ForeSiteControlGroupRow[]? Values);
-    private sealed record ForeSiteControlGroupRow(long? WellId, string? DeviceType);
 
     private sealed record ForeSiteAsset(long? Id, string? Name);
 

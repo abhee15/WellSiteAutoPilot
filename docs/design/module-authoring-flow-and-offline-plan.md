@@ -89,9 +89,28 @@ What the review of the whole page found, and what changed:
 - **A side panel taller than the page area could not be scrolled to its end while sticky.** `useStickyPanelTop` lets it scroll
   with the page until its end is in view and then stick.
 
+Reviewed again on 2026-12-22 with a large port (a Rotaflex module) at 1280, where the side panel leaves the chart about 600 px:
+
+- **The chart was cut off two columns in.** Hide folds the side panel to a strip with Show, Step and Tests buttons and gives the
+  chart the width; the choice is remembered in the browser (`wsa.authoring.flowPanel`). Clicking a step, an add button or a
+  strip button, or Enter on a step, opens it again; the arrow keys walk a folded chart without opening it. The view bar above
+  the chart zooms from 40% to 150% (plus, minus and 0 while the chart has focus), and Fit width scales it to its region, never
+  above 100%. On a touch screen the chart zooms out only as far as keeps each step a touch target tall (`--size-touch-target`).
+- **A widely read input fanned lines across the chart.** "Linked steps only" draws only the chosen step's chain (what it reads,
+  what reads it, transitively), closing up empty columns; a state value's writer and reader are kept but not followed.
+- **The chosen step's editor was crowded in the side panel** (reviewed 2026-12-28 on an audit of the same port). Every
+  formula listed all its values and functions as buttons, over 40 in a large module, which pushed the step's codes and
+  reason a screen down, and the step's fields sat two to a row in the narrow panel, which cut their text short. The values
+  and functions are folded under "Values and functions" with their count and a box that narrows them as you type; a
+  formula takes its card's whole width; and where the step is narrower than 30em, as beside the chart, its fields stack one
+  to a row.
+- **Left out:** drag to pan, a minimap and wheel zoom. The page already scrolls, wheel zoom fights it, and at Fit width a
+  minimap repeats the chart.
+
 The widths are in `authoringLayout.ts` (`sidePanelEm`, `outlineColumnEm`) and the stylesheet's container queries;
 `capture-authoring.py` checks them at 1920, 1536, 1440, 1366, 1280, 1024, 900, 768 and 420 wide, for the sample draft and a
-module with no steps, and fails if the side panel, the outline or the Flow step is not where these rules put it.
+module with no steps, and fails if the side panel, the outline or the Flow step is not where these rules put it, or if
+Flow fitted and folded does not show the whole chart and widen the work.
 
 ## Checks before code
 

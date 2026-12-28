@@ -165,6 +165,35 @@
     position: sticky;
     top: var(--authoring-panel-top);
   }
+
+  /* Folded away in the Flow tab: the panel is a strip of buttons and the chart takes the rest. */
+  .authoring-workbench-body.is-side-folded {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .authoring-workbench-body-flow {
+    transition: grid-template-columns var(--duration-appear) ease;
+  }
+}
+
+.authoring-side-head {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+
+.authoring-side-head > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.authoring-side-rail {
+  display: grid;
+  gap: var(--space-8);
+  justify-items: center;
 }
 
 @container (width >= 80em) {
@@ -475,7 +504,9 @@
 }
 
 /* A line of guidance under a card's fields, such as what a setpoint still reads while its new place is being typed. */
-.authoring-card-body > .ui-help-text {
+.authoring-card-body > .ui-help-text,
+/* A formula reads left to right and can run long, so it always takes the card's whole width. */
+.authoring-card-body > .authoring-expression {
   grid-column: 1 / -1;
 }
 
@@ -496,6 +527,21 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-6);
+}
+
+/* The folded list of values and functions sits close under its formula, without a section's divider rhythm. */
+.authoring-expression > .authoring-palette-fold {
+  padding-block: var(--space-4);
+}
+
+.authoring-palette-fold > .ui-section-body {
+  padding-block-start: var(--space-8);
+}
+
+.authoring-palette-none {
+  margin: 0;
+  color: var(--color-text-subtle);
+  font-size: var(--font-size-body-small);
 }
 
 .authoring-chip {
@@ -575,7 +621,8 @@
 }
 
 /* Drawn as the run quick filters draw a chosen filter, the app's one look for a pressed choice among buttons. */
-.authoring-add-kind[aria-pressed='true'] {
+.authoring-add-kind[aria-pressed='true'],
+.authoring-flow-fit[aria-pressed='true'] {
   background: var(--color-surface-status-info);
   border-color: var(--color-border-selected);
   box-shadow: inset 0 0 0 var(--border-width-thin) var(--color-border-selected);
@@ -593,6 +640,20 @@
   display: grid;
   gap: var(--space-12);
   min-width: 0;
+  container: authoring-step / inline-size;
+}
+
+/* In a narrow place, such as the side panel beside the chart, two fields side by side each cut their text short, so the
+   chosen step's fields stack one to a row. */
+@container authoring-step (width < 30em) {
+  .authoring-card-body,
+  .authoring-card-body-wide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .authoring-card-body > .ui-field:has(.ui-field-message) {
+    grid-column: auto;
+  }
 }
 
 .authoring-flow-step:focus-visible {
@@ -705,6 +766,23 @@
   margin-inline-end: var(--space-6);
   vertical-align: text-bottom;
   color: var(--color-text-status-success);
+}
+
+/* The chart's view: zoom, fit to width and the chosen step's lineage, in one wrapping row above the chart. */
+.authoring-flow-view-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.authoring-flow-zoom-level {
+  min-width: calc(var(--size-control) * 1.75);
+  font-variant-numeric: tabular-nums;
+}
+
+.authoring-flow-view-bar > .ui-toggle {
+  margin-inline-start: var(--space-8);
 }
 
 /* The chart scrolls sideways inside its own region when it is wider than the work area, so the page never does. */

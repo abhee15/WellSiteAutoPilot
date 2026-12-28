@@ -139,6 +139,32 @@ app.Run();"""
         defaults = "builder.Services.ConfigureHttpClientDefaults(b => b.AddStandardResilienceHandler());\n" + registration.replace("{0}", "")
         self.assertTrue(conventions.validate_server_command_client(defaults))
 
+    def test_a_new_serializable_write_goes_through_the_retrying_helper(self):
+        listed = sorted(conventions.SERIALIZABLE_BEFORE_RETRY)[0]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def write(relative, text):
+                path = root / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text, encoding="utf8")
+
+            begin = "await db.Database.BeginTransactionAsync(\n    IsolationLevel.Serializable, token);"
+            write(conventions.SERIALIZABLE_WRITE, begin)
+            for relative in conventions.SERIALIZABLE_BEFORE_RETRY:
+                write(relative, begin)
+            self.assertEqual(conventions.validate_serializable_writes(root), [])
+
+            write("src/persistence/WellSiteAutoPilot.Persistence/New/NewRepository.cs",
+                  "await dbContext.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, token);")
+            write("src/persistence/WellSiteAutoPilot.Persistence/New/ReadRepository.cs",
+                  "await dbContext.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);")
+            write(listed, "await SerializableWrite.RunAsync(dbContext, stage, token);")
+            errors = conventions.validate_serializable_writes(root)
+            self.assertEqual(len(errors), 2)
+            self.assertIn("New/NewRepository.cs: opens a serializable transaction itself", errors[0])
+            self.assertIn(listed + ": no longer opens a serializable transaction itself", errors[1])
+
 
 if __name__ == "__main__":
     unittest.main()

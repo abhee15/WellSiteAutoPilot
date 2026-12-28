@@ -46,9 +46,9 @@ public static class RulesPackageBuilder
         {
             if (input.Access == "History" ? input.RequiredCapability is not (null or AdapterReadRules.EngineeringHistoryCapability)
                     : input.Access != "Current" || input.RequiredCapability is not (null or CurrentCapability) &&
-                        !AdapterReadRules.IsSchemalessScalarCapability(input.RequiredCapability))
+                        !AdapterReadRules.IsDeclaredByCapability(input.RequiredCapability))
                 throw Invalid("GUIDED_RULES_INPUT_UNSUPPORTED",
-                    "Only current, daily, well test, setpoint and windowed history values can run in a module today. Remove '" + input.Quantity + "' or use one of those.");
+                    "Only current, daily, well test, setpoint, alarm count, asset attribute and windowed history values can run in a module today. Remove '" + input.Quantity + "' or use one of those.");
         }
 
         var names = manifest.DataRequirements.Select(input => input.Name).ToArray();
@@ -82,11 +82,13 @@ public static class RulesPackageBuilder
             MinimumSdkVersion = definition.MinimumSdkVersion,
             OutputRequirements = null,
             CommandRequirements = DeclaredCommands(manifest, definition),
+            // A window a setting chooses is stated in full (the setting's unit, and its default as the window), so a run
+            // resolves it from the manifest alone.
             DataRequirements = manifest.DataRequirements
-                .Select(input => input with
+                .Select(input => RulesEngine.WithWindowSetting(definition, input) with
                 {
                     ValueSchema = null,
-                    RequiredCapability = AdapterReadRules.IsSchemalessScalarCapability(input.RequiredCapability) ? input.RequiredCapability : null
+                    RequiredCapability = AdapterReadRules.IsDeclaredByCapability(input.RequiredCapability) ? input.RequiredCapability : null
                 }).ToArray(),
             ParameterSchema = schema.RootElement.Clone()
         };
