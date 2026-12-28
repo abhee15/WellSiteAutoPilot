@@ -234,10 +234,10 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
       </div>
       {structuredValues.length > 0 && <section className="run-section" aria-label={t('execution.structured')}>
         <h4>{t('execution.structured')}</h4>
-        {structuredValues.map((value, index) => <details key={index}>
-          <summary>{t(value.kind === 'Input' ? 'execution.structuredInput' : 'execution.structuredResult')}: {humanizeName(value.label)} · {value.schemaId}</summary>
+        {structuredValues.map((value, index) => <CollapsibleSection key={index} quiet
+          title={`${t(value.kind === 'Input' ? 'execution.structuredInput' : 'execution.structuredResult')}: ${humanizeName(value.label)} · ${value.schemaId}`}>
           <CodeBlock label={humanizeName(value.label)}>{value.json}</CodeBlock>
-        </details>)}
+        </CollapsibleSection>)}
       </section>}
       {observations.length > 0 && <section className="run-section" aria-label={t('shadow.observations')}>
         <h4>{t('shadow.observations')}</h4>

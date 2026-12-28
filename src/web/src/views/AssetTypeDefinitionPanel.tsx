@@ -1,4 +1,5 @@
 import './assetCreation.css';
+import { CollapsibleSection } from '../components/Section';
 import { useEffect, useRef, useState } from 'react';
 import { ActionButton } from '../components/ActionButton';
 import { TextAreaField, TextField } from '../components/FormFields';
@@ -100,8 +101,7 @@ export function AssetTypeDefinitionPanel({ onCreated }: {
   };
 
   return (
-    <details className="asset-create-panel asset-type-define">
-      <summary>{t('assetTypes.defineTitle')}</summary>
+    <CollapsibleSection title={t('assetTypes.defineTitle')} className="asset-type-define">
       <form className="asset-create-form" onSubmit={event => void submit(event)}>
         <p className="asset-create-hint">{t('assetTypes.defineHelp')}</p>
         <TextField label={t('assetTypes.key')} value={key} maxLength={128} required disabled={isSubmitting}
@@ -112,17 +112,16 @@ export function AssetTypeDefinitionPanel({ onCreated }: {
           <TextAreaField label={t('assetTypes.schema')} value={schemaJson} rows={8} spellCheck={false} disabled={isSubmitting}
             onChange={event => { setSchemaJson(event.target.value); setError(null); }} />
         </div>
-        <details className="asset-create-schema">
-          <summary>{t('assetTypes.example')}</summary>
+        <CollapsibleSection title={t('assetTypes.example')} quiet className="asset-create-schema">
           <CodeBlock label={t('assetTypes.example')}>{EXAMPLE_SCHEMA}</CodeBlock>
           <ActionButton label={t('assetTypes.useExample')} disabled={isSubmitting} onClick={() => { setSchemaJson(EXAMPLE_SCHEMA); setError(null); }} />
-        </details>
+        </CollapsibleSection>
         <p className="asset-create-hint">{t('assetTypes.immutableNote')}</p>
         {error && <Notice tone="error">{error}</Notice>}
         {notice && <Notice tone="success">{notice}</Notice>}
         <ActionButton label={isSubmitting ? t('assetTypes.creating') : t('assetTypes.submit')} type="submit" disabled={isSubmitting || !key.trim() || !displayName.trim()} />
       </form>
-    </details>
+    </CollapsibleSection>
   );
 }
 
