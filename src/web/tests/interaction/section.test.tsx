@@ -89,3 +89,15 @@ it('titles a detail pane section with the quiet label and names the region after
   expect(title.className).toBe('detail-section-title');
   expect(screen.getByText('Configurations that run this version.').className).toBe('detail-section-hint');
 });
+
+it('puts a detail section state on its title row without making it part of the heading', () => {
+  render(
+    <DetailSection title="Autonomy policy" meta={<span>Off</span>}>
+      <p>Body</p>
+    </DetailSection>,
+  );
+  const title = screen.getByRole('heading', { level: 4, name: 'Autonomy policy' });
+  expect(title.parentElement?.className).toBe('detail-section-head');
+  expect(title.parentElement?.textContent).toContain('Off');
+  expect(screen.getByRole('region', { name: 'Autonomy policy' })).toBeTruthy();
+});

@@ -45,6 +45,13 @@
 .detail-section > .ui-action-button {
   justify-self: start;
 }
+.detail-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
 .detail-section-hint {
   color: var(--color-text-subtle);
 }
