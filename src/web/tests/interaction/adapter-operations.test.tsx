@@ -111,7 +111,7 @@ describe('Adapter description', () => {
     const fetch = vi.spyOn(globalThis, 'fetch');
     const { container } = render(<AdaptersPanel />);
     await openSection('Readings');
-    expect(screen.getByText('Controller setpoints can be read by group, ordinal and element.')).toBeTruthy();
+    expect(screen.getByText('Configured setpoints can be read by naming the data group, an ordinal if it repeats, and the element.')).toBeTruthy();
     const surveillance = await screen.findByRole('button', { name: /Surveillance data/ });
     expect(surveillance.getAttribute('aria-current')).toBe('true');
     expect(surveillance.textContent).toContain('2 readings');
@@ -135,6 +135,28 @@ describe('Adapter description', () => {
     expect(await accessibilityViolations(container)).toEqual([]);
     // Metadata only: nothing reaches a provider or the network from this page.
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('describes a provider built differently in its own terms, with no slot it does not fill', async () => {
+    // A SCADA-style provider: facilities with no classification, points read by name, no units declared, no history and no commands.
+    vi.mocked(loadAdapterOperations).mockResolvedValue([{ adapterKey: 'scada', displayName: 'SCADA', description: 'Points on facilities.',
+      authorable: true, descriptionVersion: 1, servesNamedPoints: true,
+      assetTypes: [{ resourceKind: 'scada.facility', singular: 'facility', plural: 'facilities', classification: null }],
+      operations: [{ ...operation('point', 'AnyPoint'), resourceKind: 'scada.facility', quantityPattern: '[A-Z0-9_]+' }],
+      capabilities: [{ key: 'points', displayName: 'Point values', description: 'Current point values.', contractVersion: '1.0', operationKeys: ['point'] }] }]);
+    vi.mocked(loadAdapters).mockResolvedValue([{ ...settings[1]!, key: 'scada', displayName: 'SCADA', canDiscover: true, groupingFields: [] }]);
+    render(<AdaptersPanel />);
+    expect(await screen.findByText('Facilities')).toBeTruthy();
+    expect(screen.queryByText(/^By /)).toBeNull();
+    await openSection('Readings');
+    const table = await screen.findByRole('table', { name: 'Point values readings' });
+    expect(within(table).getAllByRole('columnheader').map(cell => cell.textContent)).toEqual(['Reading', 'Applies to']);
+    expect(within(table).getByText('Facilities')).toBeTruthy();
+    await openSection('Commands and setup');
+    expect(await screen.findByText('It carries out no commands.')).toBeTruthy();
+    expect(screen.queryByRole('table', { name: 'Commands' })).toBeNull();
+    expect(screen.getByText('A connection needs no settings.')).toBeTruthy();
+    expect(screen.queryByText(/Schedules read it/)).toBeNull();
   });
 
   it('marks a reading family and an attribute, whose values are only examples', async () => {

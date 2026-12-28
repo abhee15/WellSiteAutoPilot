@@ -43,6 +43,11 @@ A connection's details link to its adapter (`#connections/adapters:<key>`), and 
 - Health stays on the Status page. It belongs to a connection, not to adapter code.
 - Provider-neutral. Nothing on the page names a provider; every word for an asset, class, reading, command or failure comes
   from the adapter.
+- Each provider in its own shape. ForeSite (production optimization) and CygNet (SCADA) are built differently, so no part
+  assumes one shape: reading groups, asset types and classes are the adapter's own; a column, fact or note shows only when the
+  adapter has something for it (no Unit column for points with no declared unit, no History column for a group with no
+  history read, no classification line for an asset type without one); and what a provider does not offer is said plainly
+  ("It carries out no commands.") instead of leaving an empty slot.
 
 ## Checks
 

@@ -70,6 +70,9 @@ export function AdapterReadings({
   const splitFocus = useSplitPaneFocus(detailOpen ? selectedKey : null);
   const operations =
     adapter.operations?.filter((operation) => selected?.operationKeys?.includes(operation.key ?? '')) ?? [];
+  // Providers are built differently: a column shows only when a reading of this group has something to put in it.
+  const showUnit = operations.some((operation) => !!operation.unit);
+  const showHistory = operations.some((operation) => operation.capability === 'HistoricalData');
   const notes = [
     adapter.servesNamedPoints && t('adapterReference.namedPoints'),
     adapter.servesSetpoints && t('adapterReference.setpoints'),
@@ -141,9 +144,9 @@ export function AdapterReadings({
                     <thead>
                       <tr>
                         <th scope="col">{t('adapterReference.colReading')}</th>
-                        <th scope="col">{t('adapterReference.colUnit')}</th>
+                        {showUnit && <th scope="col">{t('adapterReference.colUnit')}</th>}
                         <th scope="col">{t('adapterReference.colAppliesTo')}</th>
-                        <th scope="col">{t('adapterReference.colHistory')}</th>
+                        {showHistory && <th scope="col">{t('adapterReference.colHistory')}</th>}
                       </tr>
                     </thead>
                     <tbody>
@@ -159,9 +162,11 @@ export function AdapterReadings({
                             )}
                             {operation.structuredSchemaId && <small>{t('adapterReference.structured')}</small>}
                           </th>
-                          <td data-label={t('adapterReference.colUnit')}>{operation.unit || '—'}</td>
+                          {showUnit && <td data-label={t('adapterReference.colUnit')}>{operation.unit || '—'}</td>}
                           <td data-label={t('adapterReference.colAppliesTo')}>{appliesTo(operation, types)}</td>
-                          <td data-label={t('adapterReference.colHistory')}>{historyLimit(operation)}</td>
+                          {showHistory && (
+                            <td data-label={t('adapterReference.colHistory')}>{historyLimit(operation)}</td>
+                          )}
                         </tr>
                       ))}
                     </tbody>
