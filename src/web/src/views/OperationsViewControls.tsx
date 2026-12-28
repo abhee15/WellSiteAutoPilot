@@ -1,4 +1,5 @@
 import './operatorItems.css';
+import { CollapsibleSection } from '../components/Section';
 import { ActionButton } from '../components/ActionButton';
 import { FilterToolbar, FilterSelect } from '../components/FilterToolbar';
 import { SelectField, TextField } from '../components/FormFields';
@@ -198,8 +199,7 @@ export function OperationsViewControls({
         <option value="newest">{t('views.newest')}</option>
         <option value="oldest">{t('views.oldest')}</option>
       </FilterSelect>
-      <details className="filter-toolbar-saved">
-        <summary>{t('views.savedViews')}</summary>
+      <CollapsibleSection title={t('views.savedViews')} className="filter-toolbar-saved">
       <div className="data-saved-view-fields">
         <SelectField label={t('views.savedViews')} value={selectedId} disabled={!userId}
           onChange={event => selectView(event.target.value)}>
@@ -218,7 +218,7 @@ export function OperationsViewControls({
       </div>
         <p className="data-view-note">{t('views.deviceNote')}</p>
         {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
-      </details>
+      </CollapsibleSection>
     </FilterToolbar>
   );
 }

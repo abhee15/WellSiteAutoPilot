@@ -142,8 +142,7 @@
 }
 
 .data-view-controls input,
-.data-view-controls select,
-.data-view-controls button {
+.data-view-controls select {
   width: 100%;
   min-width: 0;
   min-height: var(--size-control);
@@ -156,16 +155,6 @@
   font-size: var(--font-size-body-small);
 }
 
-.data-view-controls button {
-  cursor: pointer;
-  font-weight: var(--font-weight-medium);
-}
-
-.data-view-controls button:hover:not(:disabled) {
-  background: var(--color-surface-control-hover);
-}
-
-.data-view-controls button:disabled,
 .data-view-controls select:disabled,
 .data-view-controls input:disabled {
   cursor: not-allowed;

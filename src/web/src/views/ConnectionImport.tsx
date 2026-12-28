@@ -1,4 +1,6 @@
 import { ContextLink } from '../components/ContextLink';
+import { CollapsibleSection } from '../components/Section';
+import { EmptyState } from '../components/common';
 import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { t } from '../localization';
@@ -123,7 +125,7 @@ export function ConnectionImport({ connection, adapter, selection = null, select
           {[connection.name, ...levels.map(label), t('hierarchy.wells')].map((name, index) => <li key={index}>{name}</li>)}
         </ol>
         {levels.length === 0 && <p className="connection-help">{t('connections.importNoLevels')}</p>}
-        {savedLevels === null && <details className="hierarchy-custom"><summary>{t('hierarchy.customize')}</summary>
+        {savedLevels === null && <CollapsibleSection title={t('hierarchy.customize')} className="hierarchy-custom">
           <ol className="connection-levels">
             {levels.map((key, index) => <li key={key}>
               <span>{t('connections.importLevel', { number: index + 1, field: label(key) })}</span>
@@ -141,7 +143,7 @@ export function ConnectionImport({ connection, adapter, selection = null, select
             </SelectField>
             <ActionButton label={t('hierarchy.add')} disabled={busy !== null || disabled || !unused.some(field => field.key === nextLevel)} onClick={() => { changeLevels([...levels, nextLevel]); setNextLevel(''); }} />
           </div>}
-        </details>}
+        </CollapsibleSection>}
         {legacy && <div className="connection-legacy">
           <p className="connection-help">{t('hierarchy.legacy')}</p>
           <CheckboxField label={t('hierarchy.adoptChoice')} checked={adoptExistingHierarchy} disabled={busy !== null || disabled}
@@ -191,7 +193,7 @@ function ImportReview({ preview, label, busy, disabled, confirming, onConfirm, o
       {preview.groups.length > 0 && <ul className="connection-tree">{shownGroups.map(group => <GroupNode key={group.key ?? group.name} group={group} />)}</ul>}
       {preview.rootObjectCount > 0 && <p className="connection-help">{t('connections.importRoot', { count: preview.rootObjectCount })}</p>}
       {preview.objectCount === 0 && !preview.adoptingHierarchy
-        ? <p className="empty-state">{t('connections.importNothing')}</p>
+        ? <EmptyState>{t('connections.importNothing')}</EmptyState>
         : confirming ? (
           <FormActions>
             <span>{preview.adoptingHierarchy ? t('hierarchy.adoptConfirm', { count: preview.objectCount, existing: preview.existingWells ?? 0 }) : t('connections.importConfirm', { count: preview.objectCount })}</span>

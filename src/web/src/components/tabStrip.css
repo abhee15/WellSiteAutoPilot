@@ -93,18 +93,14 @@
   font-weight: var(--font-weight-regular);
 }
 
+/* The action keeps its words (up to half the bar) and the tabs scroll instead; a longer label ends in an ellipsis. */
 .tab-bar-action {
   display: flex;
-  flex: 0 1 auto;
+  flex: none;
   align-items: center;
   min-width: 0;
   max-width: 50%;
   padding-inline-start: var(--space-4);
-}
-
-.tab-bar-action .ui-action-button {
-  max-width: 100%;
-  white-space: normal;
 }
 
 @media (pointer: coarse) {
@@ -124,6 +120,7 @@
     padding-inline: var(--space-12);
   }
   .tab-bar[data-compact-on-narrow] > .tab-bar-action {
+    max-width: 100%;
     margin-inline-start: auto;
     padding-bottom: var(--space-4);
   }

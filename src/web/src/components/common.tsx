@@ -97,3 +97,18 @@ export function EmptyRow({
     </tr>
   );
 }
+
+/**
+ * A list, panel or pane with nothing to show: one muted, centred line, the same look as an empty table row
+ * (EmptyRow), with an optional hint and an action such as a link to where the first item comes from. Not a Notice: a
+ * Notice reports an outcome or a warning, and an empty list is neither.
+ */
+export function EmptyState({ children, hint, action }: { children: ReactNode; hint?: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="empty-state">
+      {children}
+      {hint && <small className="empty-hint">{hint}</small>}
+      {action && <div className="empty-action">{action}</div>}
+    </div>
+  );
+}

@@ -120,8 +120,8 @@ test('every search box says what to type, so none is left empty', () => {
 });
 
 test('buttons are not restyled by where they sit: use ActionButton, not a container-specific button rule', () => {
-  // Known, deliberate exceptions: Runs saved-view controls and role action buttons.
-  const allowed = new Set(['.data-view-controls button']);
+  // No exceptions: the filter panel's own button rule (it gave Save and Delete a full-width, input-like look) is gone.
+  const allowed = new Set();
   const styles = source(join(root, 'styles.css'));
   const found = [...styles.matchAll(/^\s*(\.[\w-]+ button)(?::[\w-]+(?:\([^)]*\))*)*\s*[{,]/gm)].map(match => match[1]);
   const offenders = [...new Set(found)].filter(selector => !allowed.has(selector));
@@ -495,6 +495,45 @@ test('actions are ActionButton: the only raw asset-select / row-link buttons are
   assert.equal('<button type="button" className="asset-select" onClick={more}>'.match(raw)?.length, 1, 'the guard sees a raw action button');
   assert.equal('<ActionButton label="x" className="asset-select" />'.match(raw), null, 'ActionButton is not a raw button');
   assert.equal('<button\n  className="row-link"\n  onClick={() => go()}>'.match(raw)?.length, 1, 'it reads a multi-line button');
+});
+
+test('a fold is CollapsibleSection, so every one has the same chevron, title size and spacing', () => {
+  // A bare <details> shows the browser's own triangle and whatever text size its page gives the summary. The owners
+  // below build menus and pickers, not sections. ConnectionInventory's filter panel predates FilterToolbar and moves
+  // with it; its count can only shrink.
+  const owners = {
+    'components/Section.tsx': 2 /* one in its doc comment */, 'components/MultiSelect.tsx': 1, 'components/UserMenu.tsx': 1,
+    'components/ErrorBoundary.tsx': 1, 'views/ConnectionInventory.tsx': 3,
+  };
+  const raw = /<details\b/g;
+  const actual = Object.fromEntries(code.map(path => [rel(path), (source(path).match(raw) ?? []).length]).filter(([, count]) => count > 0));
+  assert.deepEqual(actual, owners, 'use <CollapsibleSection title=... /> (quiet for technical detail) from components/Section');
+  assert.equal('<details className="x"><summary>Raw</summary></details>'.match(raw)?.length, 1, 'the guard sees a bare fold');
+  assert.equal('<CollapsibleSection title="Raw schema" quiet>'.match(raw), null, 'the shared section is not a bare fold');
+});
+
+test('an empty list or pane is EmptyState (EmptyRow in a table), never a Notice or a page\'s own note', () => {
+  // One look for "nothing here": muted and centred in the panel, with an optional hint and action. The class belongs
+  // to the two components; a page that writes it, or puts the line in its own paragraph style, drifts.
+  assert.deepEqual(offenders(/className=["'{`][^"'`]*\bempty-state\b/, { except: ['components/common.tsx'] }), []);
+  assert.match('<p className="empty-state">None</p>', /className=["'{`][^"'`]*\bempty-state\b/, 'the guard sees a hand-written empty state');
+});
+
+test('a section title is DetailSection in a detail pane and Section in a form, never a bare <h4>', () => {
+  // A bare <h4> takes the browser-default heading look, which matches neither the detail pane's small-caps label nor
+  // a form's Section title. The files below still hold one: form steps waiting to move to Section (asset view editor,
+  // logic setup, connection import, role editor), the run history's pane headers, the approval confirmation, and
+  // the autonomy policy panel. The counts can only shrink.
+  const remaining = {
+    'views/AssetViewEditor.tsx': 1, 'views/AutonomyPolicyPanel.tsx': 3, 'views/ConfiguredLogicSetupPanel.tsx': 1,
+    'views/ConnectionImport.tsx': 1, 'views/ExecutionHistory.tsx': 2, 'views/ModuleApprovalControls.tsx': 1,
+    'views/RoleCatalogPage.tsx': 1,
+  };
+  const bare = /<h4>/g;
+  const actual = Object.fromEntries(code.map(path => [rel(path), (source(path).match(bare) ?? []).length]).filter(([, count]) => count > 0));
+  assert.deepEqual(actual, remaining, 'use <DetailSection title=... /> in a detail pane or <Section title=... /> in a form');
+  assert.equal('<h4>Used by</h4>'.match(bare)?.length, 1, 'the guard sees a bare heading');
+  assert.equal('<h4 className="detail-section-title">Used by</h4>'.match(bare), null, 'a titled section heading passes');
 });
 
 test('table column headers go through t(), so their wording lives in one catalogue', () => {

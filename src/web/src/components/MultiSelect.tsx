@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { ActionButton } from './ActionButton';
 import { t } from '../localization';
 import { ChevronMark } from './Chevron';
 import { SearchInput } from './SearchInput';
@@ -89,14 +90,13 @@ export function MultiSelect<T extends string>({
                 <span>{option.label}</span>
               </label>
             ))}
-          <button
-            type="button"
+          <ActionButton
+            variant="quiet"
             className="multi-select-clear"
+            label={t('multiSelect.clear')}
             disabled={selected.length === 0}
             onClick={() => onChange([])}
-          >
-            {t('multiSelect.clear')}
-          </button>
+          />
         </div>
       </details>
     </div>

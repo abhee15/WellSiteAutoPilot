@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { EmptyState } from '../components/common';
 import { t } from '../localization';
 import { ActionButton } from '../components/ActionButton';
 import { BROWSE_PAGE_SIZE, SEARCH_PAGE_SIZE, fetchChildren, fetchOwners, fetchSearch } from './assetBrowseApi';
@@ -244,7 +245,7 @@ export function AssetSearchResults({
       </ul>
       {state.loading && <LoadingIndicator size="small" label={t('views.loading')} />}
       {state.failed && <Notice tone="error">{t('assetBrowse.failed')}</Notice>}
-      {!state.loading && !state.failed && state.hits.length === 0 && <p className="split-note">{t('assets.noMatches')}</p>}
+      {!state.loading && !state.failed && state.hits.length === 0 && <EmptyState>{t('assets.noMatches')}</EmptyState>}
       {state.hasMore && !state.loading && <p className="split-note">
         <ActionButton label={t('assetBrowse.more')} onClick={more} /></p>}
     </>

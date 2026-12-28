@@ -7,7 +7,7 @@ import { ConfirmPanel, FormActions, SelectField, TextField } from '../components
 import { ContextLink } from '../components/ContextLink';
 import { HelpText } from '../components/HelpText';
 import { Notice } from '../components/Notice';
-import { PanelHeader } from '../components/common';
+import { EmptyState, PanelHeader } from '../components/common';
 import { ConnectionImport } from './ConnectionImport';
 import { ConnectionSourceChanges } from './ConnectionSourceChanges';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
@@ -137,7 +137,7 @@ function ConnectionWorkspace({ canManage }: { canManage: boolean }) {
         {loading && connections.length === 0 && <PanelLoading label={t('connections.loading')} />}
         {loadError && <Notice tone="error">{loadError}</Notice>}
         {adaptersFailed && !loadError && <Notice tone="warning">{t('connections.adaptersUnavailable')}</Notice>}
-        {!loading && !loadError && connections.length === 0 && <p className="empty-state">{t('connections.empty')}</p>}
+        {!loading && !loadError && connections.length === 0 && <EmptyState>{t('connections.empty')}</EmptyState>}
         <ul className="connection-list">
           {connections.map(item => {
             const status = connectionStatus(item);
@@ -165,7 +165,7 @@ function ConnectionWorkspace({ canManage }: { canManage: boolean }) {
             onSaved={replace}
             onGone={() => { setSelected(null); void reload(); }} />
         )}
-        {!current && selected !== 'new' && <p className="empty-state">{t('connections.pick')}</p>}
+        {!current && selected !== 'new' && <EmptyState>{t('connections.pick')}</EmptyState>}
         {!canManage && <p className="connection-help">{t('connections.readOnly')}</p>}
       </section>
     </div>

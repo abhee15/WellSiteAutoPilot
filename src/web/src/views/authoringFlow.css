@@ -116,6 +116,14 @@
   margin-top: calc(var(--font-size-label) * var(--line-height-body) + var(--space-6));
 }
 
+/* Where the module came from (ADR-016): quiet history beside the name, never part of the field. */
+.authoring-origin {
+  align-self: center;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+}
+
 .authoring-identity > .ui-field {
   width: calc(var(--layout-field-min) * 1.5);
   max-width: 100%;
@@ -154,6 +162,10 @@
 @container (width >= 56em) {
   .authoring-workbench-body {
     grid-template-columns: minmax(0, 1fr) clamp(var(--layout-page-min), 32%, var(--layout-form));
+    /* The side panel spans both rows. Without a flexible second row the browser spreads a tall panel's height over
+       both, so the first row (the Workflow outline) grows by thousands of pixels and the editor starts far down the
+       page. The flexible row takes the panel's extra height and the first row stays as tall as its own content. */
+    grid-template-rows: auto 1fr;
   }
 
   .authoring-workbench-body > :not(.authoring-workbench-side) {

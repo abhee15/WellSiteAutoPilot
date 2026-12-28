@@ -171,6 +171,8 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
   const providerSaid = detail.status === 'Failed' ? failureProviderMessage(detail.failureCode, observations) : null;
   const resultRows = describeExecutionOutput(detail.outputJson);
   const result = executionResultSummary(detail.outputJson);
+  const ruleTitle = detail.status === 'Failed' ? null : result.rule?.title ?? null;
+  const ruleReason = detail.status === 'Failed' ? null : result.rule?.reason ?? null;
   const hasOtherOutputs = result.recommendations.length + result.controlIntents.length + result.stateUpdates.length + result.alarmIntents.length + result.actionGroups.length + result.decisions.length > 0;
   const quantity = (value: number | null, unit: string | null) => value === null ? null
     : new Intl.NumberFormat(undefined, { maximumSignificantDigits: 17 }).format(value) + (unit ? ` ${unit}` : '');
@@ -200,10 +202,12 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
       <div className="run-summary" aria-label={t('execution.summary')}>
         <p className="run-summary-lead">
           <Status value={detail.status} />
-          {outcome.text && <span title={outcome.code ?? undefined}>{outcome.text}</span>}
+          {/* The rule's own title when the run names the rule that decided it, else the outcome in words (gap 64). */}
+          {(ruleTitle ?? outcome.text) && <span title={outcome.code ?? undefined}>{ruleTitle ?? outcome.text}</span>}
         </p>
         <dl className="detail-facts">
           {providerSaid && <div><dt>{t('execution.providerMessage')}</dt><dd>{providerSaid}</dd></div>}
+          {ruleReason && <div><dt>{t('execution.ruleReason')}</dt><dd title={result.rule?.reasonCode ?? undefined}>{ruleReason}</dd></div>}
           <div><dt>{t('execution.summaryLogic')}</dt><dd>
             {detail.logicInstanceId && context.logicName
               ? <ContextLink appearance="record" href={hashFor('logic', detail.logicInstanceId)} label={context.logicName} />
@@ -228,15 +232,15 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
           </dd></div>}
         </dl>
       </div>
-      {structuredValues.length > 0 && <section className="run-section" aria-label={t('execution.structured')}>
-        <h4>{t('execution.structured')}</h4>
-        {structuredValues.map((value, index) => <details key={index}>
-          <summary>{t(value.kind === 'Input' ? 'execution.structuredInput' : 'execution.structuredResult')}: {humanizeName(value.label)} · {value.schemaId}</summary>
+      {structuredValues.length > 0 && <section className="detail-section run-section" aria-label={t('execution.structured')}>
+        <h4 className="detail-section-title">{t('execution.structured')}</h4>
+        {structuredValues.map((value, index) => <CollapsibleSection key={index} quiet
+          title={`${t(value.kind === 'Input' ? 'execution.structuredInput' : 'execution.structuredResult')}: ${humanizeName(value.label)} · ${value.schemaId}`}>
           <CodeBlock label={humanizeName(value.label)}>{value.json}</CodeBlock>
-        </details>)}
+        </CollapsibleSection>)}
       </section>}
-      {observations.length > 0 && <section className="run-section" aria-label={t('shadow.observations')}>
-        <h4>{t('shadow.observations')}</h4>
+      {observations.length > 0 && <section className="detail-section run-section" aria-label={t('shadow.observations')}>
+        <h4 className="detail-section-title">{t('shadow.observations')}</h4>
         <ul className="run-inputs">{observations.map((o, index) => {
           const input = outcomeLabel(o.outcomeCode);
           const age = ageWhenRead(o.timestampUtc, o.retrievedAtUtc);
@@ -266,16 +270,16 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
           </li>;
         })}</ul>
       </section>}
-      {provenance && provenance.connections!.length > 0 && <section className="run-section" aria-label={t('execution.savedSources')}>
-        <h4>{t('execution.savedSources')}</h4>
+      {provenance && provenance.connections!.length > 0 && <section className="detail-section run-section" aria-label={t('execution.savedSources')}>
+        <h4 className="detail-section-title">{t('execution.savedSources')}</h4>
         <ul>{provenance.connections!.map(connection => <li key={`${connection.connectionId}:${connection.revision}`}>
           {t('execution.connectionRevision', { connection: sourceName(connection.connectionId, connectionNames),
             revision: connection.revision ?? 0, count: connection.assetCount ?? 0 })}
         </li>)}</ul>
         {provenance.connectionsTruncated && <p>{t('execution.connectionsTruncated')}</p>}
       </section>}
-      {(result.engineering.length > 0 || resultRows.length > 0) && <section className="run-section" aria-label={t('execution.result.heading')}>
-        <h4>{t('execution.result.heading')}</h4>
+      {(result.engineering.length > 0 || resultRows.length > 0) && <section className="detail-section run-section" aria-label={t('execution.result.heading')}>
+        <h4 className="detail-section-title">{t('execution.result.heading')}</h4>
         <dl className="detail-facts">
           {result.engineering.map((item, index) => {
             const label = item.assetId ? assetIdentityLabel(item.assetId, assets, assetOwners) : humanizeName(item.id);
@@ -291,15 +295,15 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
         </dl>
         {!hasOtherOutputs && <p className="run-result-note">{t('execution.noOtherOutputs')}</p>}
       </section>}
-      {result.decisions.length > 0 && <section className="run-section" aria-label={t('execution.decisions')}>
-        <h4>{t('execution.decisions')}</h4>
+      {result.decisions.length > 0 && <section className="detail-section run-section" aria-label={t('execution.decisions')}>
+        <h4 className="detail-section-title">{t('execution.decisions')}</h4>
         <ul>{result.decisions.map(item => <li key={item.decisionId}>
-          <strong>{item.decisionId}</strong> · {item.ruleId ? t('execution.decisionRule', { rule: item.ruleId }) : t('execution.decisionNoRule')}
+          <strong>{item.decisionId}</strong> · {item.ruleId ? t('execution.decisionRule', { rule: item.title ?? item.ruleId }) : t('execution.decisionNoRule')}
           {item.reason && <div className="run-result-note" title={item.reasonCode ?? undefined}>{item.reason}</div>}
         </li>)}</ul>
       </section>}
-      {result.recommendations.length > 0 && <section className="run-section" aria-label={t('execution.recommendations')}>
-        <h4>{t('execution.recommendations')}</h4>
+      {result.recommendations.length > 0 && <section className="detail-section run-section" aria-label={t('execution.recommendations')}>
+        <h4 className="detail-section-title">{t('execution.recommendations')}</h4>
         <ul>{result.recommendations.map((item, index) => <li key={index}>
           <strong>{item.title}</strong>
           {item.value !== null && <> · {t('execution.suggestedValue', { value: quantity(item.value, item.unit) ?? '' })}</>}
@@ -307,8 +311,8 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
           {item.assetId && <div className="run-result-note">{assetIdentityLabel(item.assetId, assets, assetOwners)}</div>}
         </li>)}</ul>
       </section>}
-      {result.controlIntents.length > 0 && <section className="run-section" aria-label={t('execution.controlIntents')}>
-        <h4>{t('execution.controlIntents')}</h4>
+      {result.controlIntents.length > 0 && <section className="detail-section run-section" aria-label={t('execution.controlIntents')}>
+        <h4 className="detail-section-title">{t('execution.controlIntents')}</h4>
         <ul>{result.controlIntents.map((item, index) => {
           const reason = outcomeLabel(item.reasonCode);
           return <li key={index}>
@@ -320,16 +324,16 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
         })}</ul>
         {detail.mode === 'Shadow' && <p className="run-result-note">{t('execution.intentsNotSent')}</p>}
       </section>}
-      {result.alarmIntents.length > 0 && <section className="run-section" aria-label={t('execution.alarmIntents')}>
-        <h4>{t('execution.alarmIntents')}</h4>
+      {result.alarmIntents.length > 0 && <section className="detail-section run-section" aria-label={t('execution.alarmIntents')}>
+        <h4 className="detail-section-title">{t('execution.alarmIntents')}</h4>
         <ul>{result.alarmIntents.map((item, index) => <li key={index}>
           <strong>{item.alarmId}</strong> · {t(item.action === 'set' ? 'execution.alarmSet' : 'execution.alarmClear')}
           {item.source && <div className="run-result-note">{t('execution.alarmSource', { source: item.source })}</div>}
         </li>)}</ul>
         <p className="run-result-note">{t('execution.alarmIntentsNotSent')}</p>
       </section>}
-      {result.actionGroups.map(group => <section key={group.groupId} className="run-section" aria-label={t('execution.actionGroup', { group: group.groupId })}>
-        <h4>{t(group.status === 'held' ? 'execution.actionGroupHeld' : 'execution.actionGroupApplied', { group: group.groupId })}</h4>
+      {result.actionGroups.map(group => <section key={group.groupId} className="detail-section run-section" aria-label={t('execution.actionGroup', { group: group.groupId })}>
+        <h4 className="detail-section-title">{t(group.status === 'held' ? 'execution.actionGroupHeld' : 'execution.actionGroupApplied', { group: group.groupId })}</h4>
         <ul>{group.members.map(member => <li key={member.setpoint}>
           <strong>{member.setpoint}</strong> · {member.changed ? t('execution.actionGroupChange', { from: member.previousValue, to: member.suggestedValue, unit: member.unit ?? '' }) : t('execution.actionGroupUnchanged', { value: member.previousValue, unit: member.unit ?? '' })}
         </li>)}</ul>
@@ -339,8 +343,8 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
           <ul>{group.rollback.map(step => <li key={step.setpoint}><strong>{step.setpoint}</strong> · {t('execution.actionGroupRestore', { value: step.value, unit: step.unit ?? '' })}</li>)}</ul>
         </>}
       </section>)}
-      {result.stateUpdates.length > 0 && <section className="run-section" aria-label={t('execution.stateUpdates')}>
-        <h4>{t('execution.stateUpdates')}</h4>
+      {result.stateUpdates.length > 0 && <section className="detail-section run-section" aria-label={t('execution.stateUpdates')}>
+        <h4 className="detail-section-title">{t('execution.stateUpdates')}</h4>
         <dl className="detail-facts">{result.stateUpdates.map(row => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}</dl>
       </section>}
       <CollapsibleSection title={t('execution.technical')} quiet className="run-technical">
@@ -351,7 +355,7 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
           </div>)}
         </dl>
         {raw.text && <>
-          <h4>{t('execution.rawOutput')}</h4>
+          <h4 className="detail-section-title">{t('execution.rawOutput')}</h4>
           <CodeBlock className="execution-detail-output" label={t('execution.rawOutput')}>{raw.text}</CodeBlock>
           {raw.truncated && <p>{t('execution.truncated')}</p>}
         </>}

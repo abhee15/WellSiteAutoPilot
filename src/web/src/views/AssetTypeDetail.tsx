@@ -7,7 +7,7 @@ import { t } from '../localization';
 import { Status } from '../components/Status';
 import { AssetTypeActions } from './AssetTypeActions';
 import { CodeBlock } from '../components/CodeBlock';
-import { CollapsibleSection, Section } from '../components/Section';
+import { CollapsibleSection, DetailSection } from '../components/Section';
 
 interface SchemaField { name: string; type: string; rules: string; required: boolean }
 
@@ -64,10 +64,10 @@ export function AssetTypeDetail({ type, count, countKnown = true, canHide = fals
         </div>
         <CloseButton label={t('assetTypes.closeDetails')} onClick={onClose} />
       </header>
-      {count > 0 && <Section title={t('assetTypes.assetsTitle')}>
+      {count > 0 && <DetailSection title={t('assetTypes.assetsTitle')}>
         <ActionButton onClick={() => onShowAssets(name)} label={t('assets.showOfType', { count, name })} />
-      </Section>}
-      <Section title={t('assetTypes.fields')}>
+      </DetailSection>}
+      <DetailSection title={t('assetTypes.fields')}>
         {fields.length === 0 ? <p className="asset-type-meta">{t('assetTypes.noFields')}</p> : (
           <DataTable label={t('assetTypes.fields')}>
             <thead><tr>
@@ -84,7 +84,7 @@ export function AssetTypeDetail({ type, count, countKnown = true, canHide = fals
             </tbody>
           </DataTable>
         )}
-      </Section>
+      </DetailSection>
       {onChanged && <AssetTypeActions type={type} count={count} countKnown={countKnown}
         canHide={canHide} canManage={canManage} onChanged={onChanged} />}
       <CollapsibleSection title={t('assetTypes.rawSchema')} quiet>

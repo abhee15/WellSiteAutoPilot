@@ -27,7 +27,18 @@ it('says Optional in words, as part of the control name, and never marks a plain
   expect(screen.getByRole('combobox', { name: 'Unit' })).toBeTruthy();
 });
 
+// "(optional)", "(optional, up to 200 characters)" and a " · optional" suffix on a field label all write the mark by
+// hand. "Optional" and "Required" alone stay: the mark itself and column headers use them.
+const handWritten = [/\((optional|required)\b/i, /\s·\s*(optional|required)\b/i];
+const writesMark = (text: string) => handWritten.some((pattern) => pattern.test(text));
+
 it('keeps requirement out of label strings, so every form marks it the same way', () => {
-  const offenders = Object.entries(englishMessages).filter(([, text]) => /\((optional|required)\)/i.test(text));
-  expect(offenders).toEqual([]);
+  expect(Object.entries(englishMessages).filter(([, text]) => writesMark(text))).toEqual([]);
+});
+
+it('catches each hand-written requirement mark and leaves the plain words alone', () => {
+  for (const text of ['Note (optional)', 'Note (optional, up to 200 characters)', 'Name (Required)', 'Count · optional'])
+    expect(writesMark(text), text).toBe(true);
+  for (const text of ['Optional', 'Required', 'optional', 'Optional, no default (test with hasValue)'])
+    expect(writesMark(text), text).toBe(false);
 });
