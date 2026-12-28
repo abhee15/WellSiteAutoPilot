@@ -43,7 +43,7 @@ window.fetch = async (resource, init) => {
       valueKind: 'Number', verification: 'ReadBack', readbackQuantity: 'Setpoint' }] }]);
   if (path === '/api/v1/connections') return json(Array.from({ length: 4 }, (_, index) => ({ id: `00000000-0000-4000-8000-00000000000${index}`,
     name: `Field connection with a long descriptive name ${index + 1}`, adapterKey: 'fixture', settingsVersion: 1, settings: {}, isEnabled: true,
-    revision: 1, createdAtUtc: '2026-12-01T00:00:00Z', updatedAtUtc: '2026-12-01T00:00:00Z', lastTest: null, lastTestIsCurrent: false })));
+    revision: 1, createdAtUtc: '2026-12-01T00:00:00Z', updatedAtUtc: '2026-12-01T00:00:00Z', lastTest: null, lastTestIsCurrent: false, hasImports: false })));
   return originalFetch(resource, init);
 };
 const params = new URLSearchParams(window.location.search);
