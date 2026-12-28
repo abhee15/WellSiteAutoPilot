@@ -45,7 +45,8 @@ def execute(context):
 
 def succeed(context: dict) -> dict:
     return {"outcomeCode": SUCCESS, "failureCode": None, "engineeringResults": [], "recommendations": [],
-            "controlIntents": [], "stateUpdates": {}, "alarmIntents": None, "actionGroups": None, "decisions": None}
+            "controlIntents": [], "stateUpdates": {}, "alarmIntents": None, "actionGroups": None, "decisions": None,
+            "rule": None}
 
 
 class Policy(unittest.TestCase):

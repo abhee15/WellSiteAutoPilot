@@ -310,8 +310,9 @@ test('a module result is split into its collections, bounded, and ignores values
     decisions: [{ decisionId: 'speed', outcomeCode: 'RAISE', ruleId: 'raise', reason: 'Fillage high', reasonCode: 'HIGH' },
       { decisionId: 'alarm', outcomeCode: 'NO_RULE_MATCHED', ruleId: null, reason: null }, { outcomeCode: 'X' }] }));
   assert.deepEqual(summary.decisions, [
-    { decisionId: 'speed', outcomeCode: 'RAISE', ruleId: 'raise', reason: 'Fillage high', reasonCode: 'HIGH' },
-    { decisionId: 'alarm', outcomeCode: 'NO_RULE_MATCHED', ruleId: null, reason: null, reasonCode: null }]);
+    { decisionId: 'speed', outcomeCode: 'RAISE', ruleId: 'raise', title: null, reason: 'Fillage high', reasonCode: 'HIGH' },
+    { decisionId: 'alarm', outcomeCode: 'NO_RULE_MATCHED', ruleId: null, title: null, reason: null, reasonCode: null }]);
+  assert.equal(summary.rule, null);
   assert.deepEqual(summary.actionGroups, [
     { groupId: 'Retune', status: 'proposed', reason: null, reasonCode: null, failedInvariant: null,
       members: [{ setpoint: 'Min', suggestedValue: 5, previousValue: 4, unit: 'spm', changed: true }], rollback: [{ setpoint: 'Min', value: 4, unit: 'spm' }] },
@@ -321,12 +322,35 @@ test('a module result is split into its collections, bounded, and ignores values
   assert.deepEqual(summary.recommendations, [{ title: 'Raise', detail: 'Because', assetId: 'a1', value: 60, unit: '%' }]);
   assert.deepEqual(summary.controlIntents, [{ command: 'SetTarget', assetId: 'a1', value: 60, unit: '%', reasonCode: 'LOW' }]);
   assert.deepEqual(summary.stateUpdates, [{ label: 'Last checked', value: 'today' }]);
-  const none = { engineering: [], recommendations: [], controlIntents: [], stateUpdates: [], alarmIntents: [], actionGroups: [], decisions: [] };
+  const none = { engineering: [], recommendations: [], controlIntents: [], stateUpdates: [], alarmIntents: [], actionGroups: [], decisions: [], rule: null };
   for (const bad of [null, '', 'not json', '[1]', 'null', ' '.repeat(1048577)]) assert.deepEqual(detail.executionResultSummary(bad), none);
   assert.deepEqual(detail.executionResultSummary(JSON.stringify({ engineeringResults: 'x', stateUpdates: [1] })), none);
   assert.equal(detail.executionResultSummary(JSON.stringify({ engineeringResults: Array.from({ length: 100 }, (_, i) => ({ id: 'r' + i, value: i })) })).engineering.length, 64);
   assert.deepEqual(detail.describeExecutionOutput(JSON.stringify({ outcomeCode: 'X', engineeringResults: [], recommendations: [],
-    controlIntents: [], stateUpdates: {}, decisions: [], other: 1 })).map(row => row.label), ['Other']);
+    controlIntents: [], stateUpdates: {}, decisions: [], rule: null, other: 1 })).map(row => row.label), ['Other']);
+});
+
+test('a run names the rule that decided it in the author\'s words, not the outcome code (gap 64)', () => {
+  const outputJson = JSON.stringify({ outcomeCode: 'EFF_LOW_FAST', engineeringResults: [], recommendations: [], controlIntents: [],
+    stateUpdates: {}, rule: { ruleId: 'LowEffFast', title: 'Low efficiency at high speed',
+      reason: 'Efficiency is 31% at 9.2 SPM: slowing the pump should help.', reasonCode: 'EFF_LOW_FAST' } });
+  assert.deepEqual(detail.executionResultSummary(outputJson).rule, { ruleId: 'LowEffFast', title: 'Low efficiency at high speed',
+    reason: 'Efficiency is 31% at 9.2 SPM: slowing the pump should help.', reasonCode: 'EFF_LOW_FAST' });
+  const html = renderToStaticMarkup(createElement(panel.ExecutionDetailContent, {
+    detail: { ...response, resultCode: 'EFF_LOW_FAST', outputJson } }));
+  assert.match(html, /<span title="EFF_LOW_FAST">Low efficiency at high speed<\/span>/);
+  assert.match(html, /Efficiency is 31% at 9\.2 SPM: slowing the pump should help\./);
+  assert.doesNotMatch(html, />Eff low fast</);
+  // A rule with no title, or an output from before rules were named, still reads as the outcome in words.
+  const untitled = renderToStaticMarkup(createElement(panel.ExecutionDetailContent, {
+    detail: { ...response, resultCode: 'EFF_LOW_FAST', outputJson: JSON.stringify({ outcomeCode: 'EFF_LOW_FAST', rule: { ruleId: 'LowEffFast', title: null } }) } }));
+  assert.match(untitled, /<span title="EFF_LOW_FAST">Eff low fast<\/span>/);
+  assert.equal(detail.executionResultSummary(JSON.stringify({ rule: [1] })).rule, null);
+  // Each of several decisions names its rule by title.
+  const several = renderToStaticMarkup(createElement(panel.ExecutionDetailContent, {
+    detail: { ...response, resultCode: 'DECISIONS_EVALUATED', outputJson: JSON.stringify({ outcomeCode: 'DECISIONS_EVALUATED',
+      decisions: [{ decisionId: 'Speed', outcomeCode: 'SLOW', ruleId: 'Slow', title: 'Slow the pump', reason: 'Short.' }] }) } }));
+  assert.match(several, /decided by rule Slow the pump/);
 });
 
 test('output is shown as labelled rows, bounded, without the input readings, and never as markup', () => {

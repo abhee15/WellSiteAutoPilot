@@ -317,6 +317,7 @@ export const englishMessages = {
   'execution.inputOutcome': 'Input outcome',
   'execution.providerMessage': "Provider's message",
   'execution.unit': 'Unit',
+  'execution.ruleReason': 'Why',
   'execution.unitMismatch': 'The reading came in {reported}, but the module declares {declared}.',
   'execution.retrieved': 'Retrieved at',
   'execution.unverifiedScan': 'Unverified scan time; measurement freshness is unknown',

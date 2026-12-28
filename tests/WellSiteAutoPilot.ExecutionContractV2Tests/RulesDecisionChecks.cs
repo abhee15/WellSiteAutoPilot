@@ -325,6 +325,9 @@ internal static class RulesDecisionChecks
         Expect(done.Decisions!.Select(item => (item.DecisionId, item.OutcomeCode, item.RuleId, item.ReasonCode)).SequenceEqual(
             [("Speed", "SLOW", (string?)"Slow", (string?)"SHORT"), ("Watch", "DAILY", "Daily", null), ("Band", "RETUNE", "Retune", "RETUNED")]),
             "The module reports what each decision did.");
+        // Gap 64: each decision names its rule's title as the author wrote it, so run details read as the author's words.
+        Expect(done.Decisions!.Select(item => item.Title).SequenceEqual(["Slow the pump", null, "Retune speeds"]) && done.Rule is null,
+            "Each decision carries its rule's title, and a module that makes several reports no single rule.");
         Expect(done.StateUpdates["Slowed"] == "true" && done.StateUpdates["oncePer:Daily"] == "2026-12-18", "The module keeps every decision's state.");
 
         var held = await module.ExecuteAsync(Context(module, asset, 50m, """{"Lift":0.5}"""));
@@ -335,6 +338,8 @@ internal static class RulesDecisionChecks
         var single = await LoadAsync(OneDecision, RulesDefinition.EntryPoint, "1.1.0");
         var alone = await single.ExecuteAsync(Context(single, asset, 50m, "{}"));
         Expect(alone is { OutcomeCode: "SLOW", Decisions: null }, "A module that makes one decision reports no decisions.");
+        Expect(alone.Rule is { RuleId: "Slow", Title: null, Reason: "Short." },
+            "A module that makes one decision reports the rule that decided it, with its reason (gap 64).");
 
         // The entry point and the definition must agree, both ways.
         await RejectAsync(() => LoadAsync(Decisions, RulesDefinition.EntryPoint, "1.3.0"), "MODULE_DECLARATIVE_CONTRACT_INVALID");

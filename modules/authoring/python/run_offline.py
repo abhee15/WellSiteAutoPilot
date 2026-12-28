@@ -35,7 +35,8 @@ def _time(value: str) -> datetime:
 
 def _failed(code: str) -> dict:
     return {"outcomeCode": code, "failureCode": code, "engineeringResults": [], "recommendations": [],
-            "controlIntents": [], "stateUpdates": {}, "alarmIntents": None, "actionGroups": None, "decisions": None}
+            "controlIntents": [], "stateUpdates": {}, "alarmIntents": None, "actionGroups": None, "decisions": None,
+            "rule": None}
 
 
 def _same(left: str | None, right: str | None) -> bool:

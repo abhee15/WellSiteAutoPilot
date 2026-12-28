@@ -64,6 +64,9 @@ Drafts are private to their author until submitted (`GuidedModuleDraftRepository
   all decisions are reported together. Each decision's outcome is reported separately in previews, tests, review and run details.
   As built (PR 924), alarms joined setpoints and state keys as owned items, since two decisions setting and clearing one alarm in
   the same run is the same contradiction.
+  As built (gap 64), a run's result names the rule that decided, with its title as the author wrote it and its reason: each
+  decision's rule in `decisions`, and the one rule of a module that makes one decision in `rule`. Run details lead with that
+  title and fall back to the outcome code in words when a rule has none. The host fills these, so no module or package changes.
 - The item limit applies per decision. The whole definition may grow to 64 KB, subject to a worker timing check before the limit
   is raised.
 - v1 packages stay valid and byte-identical. The editor upgrades a v1 draft to v2 only when the author adds a decision: the first
