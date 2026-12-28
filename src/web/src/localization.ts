@@ -1998,7 +1998,7 @@ export const englishMessages = {
   'flow.approvedLocked': 'Approved and in use, so it cannot be changed. Create a new version to edit.',
   'flow.newVersion': 'Create new version',
   'flow.copyAsNewModule': 'Copy as new module',
-  'flow.renameSameModule': 'A new name keeps this the module {name}. For a separate module, use Copy as new module.',
+  'flow.renameSameModule': 'A new name keeps this the module {name}. For a separate module, copy it as a new module.',
   'flow.limitFixed': 'The number above',
   'flow.minimumFrom': 'Lowest allowed from',
   'flow.maximumFrom': 'Highest allowed from',
