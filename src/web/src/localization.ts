@@ -1792,6 +1792,8 @@ export const englishMessages = {
   'flow.decisionClashAlarm': 'Decision {owner} already asks for the alarm {name}. Each alarm belongs to one decision.',
   'flow.expression': 'Expression',
   'flow.palette': 'Values and functions',
+  'flow.paletteFind': 'Find a value or function',
+  'flow.paletteNone': 'No value or function has "{text}" in its name.',
   'flow.exprGivesNumber': 'Gives a number',
   'flow.exprGivesBoolean': 'Gives true or false',
   'flow.exprGivesText': 'Gives text',

@@ -98,6 +98,12 @@ Reviewed again on 2026-12-22 with a large port (a Rotaflex module) at 1280, wher
   above 100%. On a touch screen the chart zooms out only as far as keeps each step a touch target tall (`--size-touch-target`).
 - **A widely read input fanned lines across the chart.** "Linked steps only" draws only the chosen step's chain (what it reads,
   what reads it, transitively), closing up empty columns; a state value's writer and reader are kept but not followed.
+- **The chosen step's editor was crowded in the side panel** (reviewed 2026-12-28 on an audit of the same port). Every
+  formula listed all its values and functions as buttons, over 40 in a large module, which pushed the step's codes and
+  reason a screen down, and the step's fields sat two to a row in the narrow panel, which cut their text short. The values
+  and functions are folded under "Values and functions" with their count and a box that narrows them as you type; a
+  formula takes its card's whole width; and where the step is narrower than 30em, as beside the chart, its fields stack one
+  to a row.
 - **Left out:** drag to pan, a minimap and wheel zoom. The page already scrolls, wheel zoom fights it, and at Fit width a
   minimap repeats the chart.
 

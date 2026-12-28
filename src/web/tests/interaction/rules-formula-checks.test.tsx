@@ -120,6 +120,32 @@ describe('the check editor', () => {
     expect(screen.getByText(/A condition must be true or false/)).toBeTruthy();
   });
 
+  it('folds the values and functions away, narrows them to what is typed and puts a pick at the end of the formula', () => {
+    const onChange = vi.fn();
+    render(<AuditsEditor rules={formula} inputNames={inputs} onChange={onChange} />);
+    // Folded at first, with how many there are, so a large module's list doesn't push the step's other fields down.
+    const fold = screen.getByText('Values and functions').closest('details');
+    expect(fold?.open).toBe(false);
+    const count = 3 + 1 + 12;
+    expect(within(fold!).getByText(String(count))).toBeTruthy();
+    fireEvent.click(screen.getByText('Values and functions'));
+    fold!.open = true;
+    fireEvent(fold!, new Event('toggle'));
+
+    const find = screen.getByRole('searchbox', { name: 'Find a value or function' });
+    fireEvent.change(find, { target: { value: 'speed' } });
+    const palette = within(screen.getByRole('group', { name: 'Values and functions' }));
+    expect(palette.getAllByRole('button').map((button) => button.textContent)).toEqual(['MinSpeed', 'MaxSpeed']);
+    fireEvent.click(palette.getByRole('button', { name: 'MaxSpeed' }));
+    expect((onChange.mock.calls[0]?.[0] as RulesModel).audits?.[0]?.check).toMatch(/ MaxSpeed$/);
+
+    fireEvent.change(find, { target: { value: 'pre' } });
+    expect(palette.getAllByRole('button').map((button) => button.textContent)).toEqual(['previous()', 'hasPrevious()']);
+    fireEvent.change(find, { target: { value: 'zzz' } });
+    expect(screen.getByText('No value or function has "zzz" in its name.')).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Values and functions' })).toBeNull();
+  });
+
   it('offers inputs and settings but no calculation, which runs after the checks', () => {
     const rules: RulesModel = {
       ...formula,

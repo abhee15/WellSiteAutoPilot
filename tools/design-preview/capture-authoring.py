@@ -10,9 +10,10 @@ head revision is held to the checks: the Workflow outline must show, the page mu
 panel (the tests, and in the Flow tab the chosen step as a second tab) must sit to the right of the work area once the
 workbench is 56em wide (sticky there) and below it otherwise. The Workflow outline must be a row above the editor below
 80em and a column beside it from 80em. In the Flow tab the chosen rule's editor must be in the side panel when there is
-one, and a module with no steps must show where its first steps go and open on adding an input. The Flow tab is also
-captured with the chart fitted to its width and, where the side panel sits beside the work, with that panel folded to a
-strip: with a mouse the whole chart must then show without scrolling inside its region (a touch screen keeps each step a
+one (and a chosen calculation's fields one to a row there, with its formula's values and functions folded away), and a
+module with no steps must show where its first steps go and open on adding an input. The Flow tab is also captured
+with the chart fitted to its width and, where the side panel sits beside the work, with that panel folded to a strip:
+with a mouse the whole chart must then show without scrolling inside its region (a touch screen keeps each step a
 touch target tall instead), and folding must widen the work area.
 """
 import json
@@ -40,6 +41,8 @@ STATES = [
     ("workflow-inputs", DRAFT, None),
     ("workflow-rules", DRAFT, ("outline", "Rules")),
     ("flow", DRAFT, ("tab", "Flow")),
+    # A calculation chosen in Flow: a step whose editor is a card of fields with a formula.
+    ("flow-calculation", DRAFT, ("tab", "Flow")),
     ("flow-empty", EMPTY, ("tab", "Flow")),
     ("editor", DRAFT, ("tab", "Editor")),
     # The chart fitted to its width, and the side panel folded to a strip where it sits beside the work.
@@ -108,6 +111,24 @@ AUDIT = """() => ({
       chosenInSide: Boolean(chosen?.closest('.authoring-workbench-side')),
       start: Boolean(start),
       addingInput: adding.length > 0,
+    };
+  })(),
+  // The chosen step's fields in Flow: how wide each is against its card, and whether the values and functions a formula
+  // may use start folded away.
+  stepFields: (() => {
+    const chosen = document.querySelector('.authoring-flow-selected');
+    if (!chosen) return null;
+    const narrowest = Array.from(chosen.querySelectorAll('.authoring-card-body')).flatMap(body => {
+      const width = body.getBoundingClientRect().width;
+      return Array.from(body.children)
+        .filter(child => child.checkVisibility?.() ?? true)
+        .map(child => Math.round(child.getBoundingClientRect().width / width * 100) / 100);
+    });
+    const folds = Array.from(chosen.querySelectorAll('.authoring-palette-fold'));
+    return {
+      narrowestShare: narrowest.length ? Math.min(...narrowest) : null,
+      folds: folds.length,
+      foldsOpen: folds.filter(fold => fold.open).length,
     };
   })(),
   // The Flow chart's drawn width against its region's, and the step chosen in it.
@@ -200,7 +221,8 @@ with sync_playwright() as p:
                             page.locator(".authoring-flow-chart").wait_for(timeout=15000)
                             # The sample draft has rules to choose; a module just started has none yet.
                             if fragment == DRAFT:
-                                rule = page.locator('.authoring-flow-node[data-kind="rule"]').first
+                                kind = "calculation" if state == "flow-calculation" else "rule"
+                                rule = page.locator(f'.authoring-flow-node[data-kind="{kind}"]').first
                                 # A touch screen taps the step, as a person would; a mouse clicks it.
                                 (rule.tap if touch else rule.click)()
                                 page.locator(".authoring-flow-selected").wait_for(timeout=15000)
@@ -277,12 +299,24 @@ with sync_playwright() as p:
                                                      f"at {panel['workbenchEm']}em")
                         if flow and fragment == DRAFT and not fit:
                             if not (audit["chart"] and audit["chart"]["chosen"]):
-                                raise AssertionError(f"the Flow chart did not draw or choose a rule: {audit['chart']}")
+                                raise AssertionError(f"the Flow chart did not draw or choose a step: {audit['chart']}")
                             if not audit["chosenInView"]:
-                                raise AssertionError("the chosen rule's editor is not on screen after choosing it in the chart")
+                                raise AssertionError("the chosen step's editor is not on screen after choosing it in the chart")
                             if audit["flowStep"]["chosenInSide"] != beside:
                                 raise AssertionError(f"the chosen rule's editor is {'' if beside else 'not '}expected in "
                                                      f"the side panel at {panel['workbenchEm']}em")
+                        if flow and state == "flow-calculation":
+                            fields = audit["stepFields"]
+                            if not fields or not fields["folds"] or fields["foldsOpen"]:
+                                raise AssertionError(f"the chosen calculation's formula should offer its values and "
+                                                     f"functions folded away: {fields}")
+                            if fields["narrowestShare"] is None:
+                                raise AssertionError("the chosen calculation shows no fields")
+                            # Beside the chart the panel is narrow, so the step's fields stack one to a row.
+                            if beside and fields["narrowestShare"] < 0.95:
+                                raise AssertionError(f"a field of the chosen calculation is "
+                                                     f"{fields['narrowestShare']:.0%} of its card's width in the side "
+                                                     f"panel; they should stack one to a row")
                         if flow and fragment == EMPTY:
                             if not audit["flowStep"]["start"] or not audit["flowStep"]["addingInput"]:
                                 raise AssertionError(f"a new module should show where its first steps go and open on "
