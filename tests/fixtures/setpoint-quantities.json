@@ -1,0 +1,24 @@
+{
+  "about": "Controller setpoint declarations, shared by the server (SetpointQuantity.TryFrom and TryParse) and the web app (setpointQuantity and parseSetpointQuantity), so the form an author fills in and the declaration the server accepts follow one set of rules. A null quantity means the parts must be refused.",
+  "fromParts": [
+    { "group": "SetPoints", "ordinal": null, "elementId": "VFDMinSPM", "quantity": "SetPoints:VFDMinSPM" },
+    { "group": "GLCtlParms", "ordinal": null, "elementId": "SloSpeed", "quantity": "GLCtlParms:SloSpeed" },
+    { "group": "VSD_SPEED_CFG_2", "ordinal": 1, "elementId": "Sec4ScaSpd", "quantity": "VSD_SPEED_CFG_2#1:Sec4ScaSpd" },
+    { "group": "UNICO", "ordinal": 0, "elementId": "UMINSPM", "quantity": "UNICO#0:UMINSPM" },
+    { "group": "A", "ordinal": 12, "elementId": "b_2", "quantity": "A#12:b_2" },
+    { "group": "G234567890123456789012345678901234567890123456789012345678901234", "ordinal": null, "elementId": "E", "quantity": "G234567890123456789012345678901234567890123456789012345678901234:E" },
+    { "group": "G2345678901234567890123456789012345678901234567890123456789012345", "ordinal": null, "elementId": "E", "quantity": null },
+    { "group": "", "ordinal": null, "elementId": "VFDMinSPM", "quantity": null },
+    { "group": "SetPoints", "ordinal": null, "elementId": "", "quantity": null },
+    { "group": "1SetPoints", "ordinal": null, "elementId": "VFDMinSPM", "quantity": null },
+    { "group": "_SetPoints", "ordinal": null, "elementId": "VFDMinSPM", "quantity": null },
+    { "group": "Set Points", "ordinal": null, "elementId": "VFDMinSPM", "quantity": null },
+    { "group": "SetPoints#1", "ordinal": null, "elementId": "VFDMinSPM", "quantity": null },
+    { "group": "Set:Points", "ordinal": null, "elementId": "VFDMinSPM", "quantity": null },
+    { "group": "SetPoints", "ordinal": null, "elementId": "VFD:MinSPM", "quantity": null },
+    { "group": "SetPoints", "ordinal": null, "elementId": "VFD-MinSPM", "quantity": null },
+    { "group": "SetPoints", "ordinal": -1, "elementId": "VFDMinSPM", "quantity": null },
+    { "group": "Sétpoints", "ordinal": null, "elementId": "VFDMinSPM", "quantity": null }
+  ],
+  "unparseable": ["SetPoints", "SetPoints:", ":VFDMinSPM", "A:B:C", "A#:B", "A#01:B", "A#-1:B", "A#1.5:B", "A#1#2:B", "A B:C", ""]
+}

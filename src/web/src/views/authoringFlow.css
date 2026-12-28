@@ -503,6 +503,8 @@
   grid-column: 1 / -1;
 }
 
+/* A line of guidance under a card's fields, such as what a setpoint still reads while its new place is being typed. */
+.authoring-card-body > .ui-help-text,
 /* A formula reads left to right and can run long, so it always takes the card's whole width. */
 .authoring-card-body > .authoring-expression {
   grid-column: 1 / -1;

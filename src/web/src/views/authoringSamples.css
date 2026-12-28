@@ -70,3 +70,36 @@
   padding-inline-start: var(--space-18);
   list-style: disc;
 }
+
+/* The setpoint step of starting a sample: one box per setpoint, its four fields two to a line when there is room, so
+   each field's help stays readable (the same layout as adding a setpoint input, see .authoring-flow-setpoint). */
+.authoring-sample-setup {
+  display: grid;
+  gap: var(--space-12);
+  container-type: inline-size;
+}
+
+.authoring-sample-setpoint {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-16);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-12) var(--space-16) var(--space-16);
+  border: var(--border-width-thin) solid var(--color-border-subtle);
+  border-radius: var(--radius-8);
+}
+
+@container (width >= 36em) {
+  .authoring-sample-setpoint {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.authoring-sample-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-8);
+}

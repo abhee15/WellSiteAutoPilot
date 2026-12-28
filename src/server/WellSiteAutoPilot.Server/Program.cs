@@ -1354,14 +1354,18 @@ v1.MapGet("/guided-module-drafts/providers",
 
 v1.MapGet("/guided-module-samples",
     () => GuidedModuleSamples.List().Select(item => new GuidedModuleSampleResponse(item.Info.Id, item.Info.Title, item.Info.Summary,
-        item.Info.AdapterKey, item.Info.Category, item.Info.Tags, item.Info.Showcases, item.Info.Limitations)).ToArray())
+        item.Info.AdapterKey, item.Info.Category, item.Info.Tags, item.Info.Showcases, item.Info.Limitations,
+        item.Setpoints.Select(setpoint => new GuidedSampleSetpointResponse(setpoint.InputId, setpoint.Name, setpoint.Group,
+            setpoint.Ordinal, setpoint.ElementId, setpoint.Unit)).ToArray())).ToArray())
     .WithName("ListGuidedModuleSamples").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
     .Produces<GuidedModuleSampleResponse[]>();
 
 v1.MapPost("/guided-module-samples/{sampleId}/start",
-    async (string sampleId, GuidedModuleDraftService drafts, RequestAccessContext access, HttpContext context,
-        CancellationToken cancellationToken) =>
-        ToGuidedDraft(await drafts.StartSampleAsync(sampleId, access.Subject, access.CreateActor(context), cancellationToken)))
+    async (string sampleId, StartGuidedModuleSampleRequest? request, GuidedModuleDraftService drafts, RequestAccessContext access,
+        HttpContext context, CancellationToken cancellationToken) =>
+        ToGuidedDraft(await drafts.StartSampleAsync(sampleId, access.Subject, access.CreateActor(context),
+            request?.Setpoints?.Select(item => new GuidedSampleSetpointChoice(item.InputId, item.Group, item.Ordinal, item.ElementId,
+                item.Unit)).ToArray(), cancellationToken)))
     .WithName("StartGuidedModuleSample").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
     .Produces<GuidedModuleDraftResponse>();
 
