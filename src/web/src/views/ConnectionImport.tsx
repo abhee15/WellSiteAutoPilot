@@ -1,4 +1,5 @@
 import { ContextLink } from '../components/ContextLink';
+import { CollapsibleSection } from '../components/Section';
 import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { t } from '../localization';
@@ -123,7 +124,7 @@ export function ConnectionImport({ connection, adapter, selection = null, select
           {[connection.name, ...levels.map(label), t('hierarchy.wells')].map((name, index) => <li key={index}>{name}</li>)}
         </ol>
         {levels.length === 0 && <p className="connection-help">{t('connections.importNoLevels')}</p>}
-        {savedLevels === null && <details className="hierarchy-custom"><summary>{t('hierarchy.customize')}</summary>
+        {savedLevels === null && <CollapsibleSection title={t('hierarchy.customize')} className="hierarchy-custom">
           <ol className="connection-levels">
             {levels.map((key, index) => <li key={key}>
               <span>{t('connections.importLevel', { number: index + 1, field: label(key) })}</span>
@@ -141,7 +142,7 @@ export function ConnectionImport({ connection, adapter, selection = null, select
             </SelectField>
             <ActionButton label={t('hierarchy.add')} disabled={busy !== null || disabled || !unused.some(field => field.key === nextLevel)} onClick={() => { changeLevels([...levels, nextLevel]); setNextLevel(''); }} />
           </div>}
-        </details>}
+        </CollapsibleSection>}
         {legacy && <div className="connection-legacy">
           <p className="connection-help">{t('hierarchy.legacy')}</p>
           <CheckboxField label={t('hierarchy.adoptChoice')} checked={adoptExistingHierarchy} disabled={busy !== null || disabled}

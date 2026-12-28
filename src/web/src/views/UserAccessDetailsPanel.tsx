@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { CollapsibleSection } from '../components/Section';
 import { RefreshCw } from 'lucide-react';
 import { ActionButton } from '../components/ActionButton';
 import { CloseButton } from '../components/CloseButton';
@@ -133,12 +134,11 @@ export function UserAccessDetailsPanel({ user, canManage, onManage, onClose, onA
               {!role && <small>{t('access.roleId', { id: grant.roleId })}</small>}
               {role && !role.isActive && <p className="access-user-note">{t('access.inactiveRole')}</p>}
               <p>{grantScopeLabel(grant.scopeKind)}</p>
-              {grant.scopeKind === 'ExactAssets' && <details>
-                <summary>{t('access.scopedAssets', { count: grant.assetIds.length })}</summary>
+              {grant.scopeKind === 'ExactAssets' && <CollapsibleSection title={t('access.scopedAssets', { count: grant.assetIds.length })}>
                 <ul>{grant.assetIds.map(id => <li key={id}>
                   {assetById.get(id.toLowerCase())?.name ?? t('access.unnamedAsset', { id })}
                 </li>)}</ul>
-              </details>}
+              </CollapsibleSection>}
             </li>;
           })}
         </ul>}

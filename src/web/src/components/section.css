@@ -70,6 +70,10 @@
 .ui-section-body > .ui-section-hint {
   margin: 0;
 }
+/* The body is a grid, which would stretch a button to the section's width; a button keeps the width of its words. */
+.ui-section-body > .ui-action-button {
+  justify-self: start;
+}
 
 /* Technical detail reads as secondary: smaller, quieter title. */
 .ui-section-quiet .ui-section-title {
