@@ -5,10 +5,6 @@
 .authoring-code-files h3 {
   margin: 0;
 }
-.authoring-code-files summary {
-  cursor: pointer;
-  overflow-wrap: anywhere;
-}
 .authoring-code-files pre {
   overflow-x: auto;
   margin: var(--space-8) 0 0;

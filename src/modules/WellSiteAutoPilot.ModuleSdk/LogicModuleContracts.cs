@@ -54,10 +54,17 @@ public sealed record ActionGroupDraft(
 
 /// <summary>
 /// The outcome of one decision of a module that makes several in one run: the decision's name, its outcome code, the rule
-/// that decided it (none when no rule matched) and its reason. Evidence only; each decision's recommendations and control
-/// requests are carried in the result's own lists, coded by this outcome.
+/// that decided it (none when no rule matched), that rule's title as its author wrote it, and its reason. Evidence only; each
+/// decision's recommendations and control requests are carried in the result's own lists, coded by this outcome.
 /// </summary>
-public sealed record DecisionOutcomeDraft(string DecisionId, string OutcomeCode, string? RuleId, string? Reason, string? ReasonCode);
+public sealed record DecisionOutcomeDraft(string DecisionId, string OutcomeCode, string? RuleId, string? Reason, string? ReasonCode,
+    string? Title = null);
+
+/// <summary>
+/// The rule that decided a module that makes one decision: its id, its title as the author wrote it, and its reason, so run
+/// details can name what happened in the author's words rather than the outcome code (gap 64). Evidence only.
+/// </summary>
+public sealed record RuleOutcomeDraft(string? RuleId, string? Title, string? Reason, string? ReasonCode);
 
 public sealed record EngineeringResultValue(
     string Id,
@@ -108,6 +115,12 @@ public sealed record LogicModuleExecutionResult(
 
     /// <summary>The outcome of each decision when the module makes several; null for a module that makes one. Evidence only.</summary>
     public IReadOnlyCollection<DecisionOutcomeDraft>? Decisions { get; init; }
+
+    /// <summary>
+    /// The rule that decided a module that makes one decision; null when it makes several (see <see cref="Decisions"/>) or does
+    /// not say. Evidence only.
+    /// </summary>
+    public RuleOutcomeDraft? Rule { get; init; }
 }
 
 public interface ILogicModuleV1

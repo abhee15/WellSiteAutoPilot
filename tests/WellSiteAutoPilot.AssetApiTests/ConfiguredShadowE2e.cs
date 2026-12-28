@@ -163,6 +163,18 @@ internal static class ConfiguredShadowE2e
                 rulesJson = FillageRules
             }), HttpStatusCode.OK);
         var manifestJson = draft.GetProperty("manifestJson").GetString()!;
+        // ADR-016: a sample start is its own module with an opaque id, and the sample is recorded as where it came from.
+        if (pressure)
+        {
+            using var started = JsonDocument.Parse(manifestJson);
+            var startedId = started.RootElement.GetProperty("moduleId").GetString()!;
+            if (!startedId.StartsWith("authoring.", StringComparison.Ordinal) || startedId.Contains("cygnet", StringComparison.OrdinalIgnoreCase) ||
+                draft.GetProperty("origin").GetProperty("kind").GetString() != "Sample" ||
+                draft.GetProperty("origin").GetProperty("sourceId").GetString() != "cygnet-pressure-differential")
+                throw new InvalidOperationException("A sample start must have an opaque module id and the sample as its origin: " + draft);
+        }
+        else if (draft.TryGetProperty("origin", out _))
+            throw new InvalidOperationException("A module written from scratch has no origin: " + draft);
         var draftPath = "/api/v1/guided-module-drafts/" + draft.GetProperty("id").GetGuid();
         var revision = draft.GetProperty("revision").GetInt32();
         (string Name, decimal Value)[] reading = pressure ? [("Casing", 400), ("Tubing", 120)] : [("Fillage", 82)];
@@ -221,6 +233,21 @@ internal static class ConfiguredShadowE2e
             nextManifest.RootElement.GetProperty("version").GetString() != "1.0.1" ||
             next.GetProperty("id").GetGuid() == draft.GetProperty("id").GetGuid())
             throw new InvalidOperationException("The new version did not continue the approved module: " + next);
+        // Gap 11, ADR-016: a copy is a new, separate module (new opaque id, version 1.0.0, its own name) that records what it
+        // was copied from, while the new version above stays the same module.
+        var copy = await Read(await client.PostAsync(draftPath + "/copy", null), HttpStatusCode.OK);
+        using (var copyManifest = JsonDocument.Parse(copy.GetProperty("manifestJson").GetString()!))
+        {
+            var copyId = copyManifest.RootElement.GetProperty("moduleId").GetString()!;
+            var origin = copy.GetProperty("origin");
+            if (copyId == moduleId || !copyId.StartsWith("authoring.", StringComparison.Ordinal) ||
+                copyManifest.RootElement.GetProperty("version").GetString() != "1.0.0" ||
+                copy.GetProperty("id").GetGuid() == next.GetProperty("id").GetGuid() ||
+                origin.GetProperty("kind").GetString() != "Module" || origin.GetProperty("sourceId").GetString() != moduleId ||
+                origin.GetProperty("sourceVersion").GetString() != version ||
+                copy.TryGetProperty("latestReview", out var copyReview) && copyReview.ValueKind != JsonValueKind.Null)
+                throw new InvalidOperationException("A copy must be a new module that records the one it was copied from: " + copy);
+        }
         var approvedManifest = approved.GetProperty("manifestJson").GetString();
         // A keyed module takes its bindings from the imported asset's own connection, exactly as the web does.
         var resolution = await Read(await client.PostAsJsonAsync("/api/v1/configured-logic/resolve-inputs", new

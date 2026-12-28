@@ -50,9 +50,9 @@ afterEach(() => {
   window.history.replaceState(null, '', window.location.pathname);
 });
 
-function openDraft(id: string, rulesJson: string | null) {
+function openDraft(id: string, rulesJson: string | null, origin?: { kind: string; sourceId: string; sourceTitle: string }) {
   vi.mocked(getGuidedModuleDraft).mockResolvedValue({
-    data: { id, revision: 1, manifestJson: JSON.stringify({ displayName: 'Module ' + id, inputs: [] }), rulesJson },
+    data: { id, revision: 1, manifestJson: JSON.stringify({ displayName: 'Module ' + id, inputs: [] }), rulesJson, origin },
   } as never);
   window.history.replaceState(null, '', '#authoring/draft:' + id);
   render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
@@ -199,4 +199,18 @@ it('opens folded when the author folded it last time', async () => {
       .getAllByRole('tab')
       .map((tab) => tab.textContent),
   ).toEqual(['Step', 'Tests']);
+});
+
+it('says which sample a module was started from, beside its name and apart from it (gap 63)', async () => {
+  reportedWidth = 1000;
+  openDraft('d73', oneRule, { kind: 'Sample', sourceId: 'cygnet-rod-load-check', sourceTitle: 'CygNet rod load check' });
+  expect(await screen.findByText('Started from the sample CygNet rod load check')).toBeTruthy();
+  expect((screen.getByLabelText('Module name') as HTMLInputElement).value).toBe('Module d73');
+});
+
+it('says nothing of an origin for a module started blank', async () => {
+  reportedWidth = 1000;
+  openDraft('d74', oneRule);
+  await screen.findByRole('region', { name: 'Step and tests' });
+  expect(screen.queryByText(/Started from the sample/)).toBeNull();
 });

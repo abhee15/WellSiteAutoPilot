@@ -74,7 +74,7 @@ export function AssetTypeActions({ type, count, countKnown, canHide, canManage, 
             </FormActions>
           </ConfirmPanel>
         ) : <>
-          {!hidden && canHide && <TextField label={t('assetTypes.hideNote')} value={note} maxLength={NOTE_LIMIT} disabled={busy}
+          {!hidden && canHide && <TextField label={t('assetTypes.hideNote')} optional helper={t('assetTypes.hideNoteHelp')} value={note} maxLength={NOTE_LIMIT} disabled={busy}
             onChange={event => setNote(event.target.value)} />}
           <FormActions leading={canDelete
             ? <ActionButton label={t('assetTypes.delete')} disabled={busy} onClick={() => setConfirmDelete(true)} /> : undefined}>

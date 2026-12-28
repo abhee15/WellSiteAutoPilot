@@ -17,7 +17,15 @@ public sealed record GuidedModuleDraftResponse(Guid Id, int Revision, string Man
     IReadOnlyList<GuidedSourceHintRequest>? SourceHints = null,
     string? RulesJson = null, string? ScenariosJson = null, DateTimeOffset? UpdatedAtUtc = null, bool Submitted = false,
     GuidedModuleReviewSummaryResponse? LatestReview = null, string? CodeRuntime = null,
-    IReadOnlyList<GuidedModuleCodeFileResponse>? CodeFiles = null);
+    IReadOnlyList<GuidedModuleCodeFileResponse>? CodeFiles = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GuidedModuleOriginResponse? Origin = null);
+
+/// <summary>
+/// What a module was made from (Kind <c>Sample</c>: the sample's id and title; Kind <c>Module</c>: the copied module's id, name
+/// and version), shown beside it as its history. It is never the module's identity, which stays its own opaque module id.
+/// </summary>
+public sealed record GuidedModuleOriginResponse(string Kind, string SourceId, string SourceTitle,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SourceVersion = null);
 
 /// <summary>One source file of a code draft, by its path inside the project's code folder.</summary>
 public sealed record GuidedModuleCodeFileResponse(string Path, string Text);
@@ -59,7 +67,8 @@ public sealed record GuidedModuleReviewItemResponse(Guid DraftId, int Revision, 
 public sealed record GuidedModuleReviewResponse(Guid DraftId, int Revision, string PackageSha256, DateTimeOffset SubmittedAtUtc,
     string ReviewedManifestJson, string? RulesJson, string RulesEvidenceJson, string Status = "InReview",
     DateTimeOffset? DecidedAtUtc = null, string? DecisionBy = null, string? Reason = null,
-    IReadOnlyList<GuidedModuleCodeFileResponse>? CodeFiles = null);
+    IReadOnlyList<GuidedModuleCodeFileResponse>? CodeFiles = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GuidedModuleOriginResponse? Origin = null);
 
 public sealed record ApproveGuidedModuleSubmissionRequest(string PackageSha256, string Reason);
 

@@ -1,4 +1,5 @@
 import { DataTable } from '../components/DataTable';
+import { EmptyState } from '../components/common';
 import { useSplitPaneFocus } from '../components/useSplitPaneFocus';
 import { FilterToolbar, FilterField } from '../components/FilterToolbar';
 import { SearchInput } from '../components/SearchInput';
@@ -145,7 +146,7 @@ export function ActivityPage({ selectedId = null, onSelect, userId, assets = [],
       {loading && <PanelLoading label={t('activity.loading')} />}
       {error && <Notice tone="error">{error}</Notice>}
       {!loading && !error && chosenId && !selected && events.length > 0 && <p className="access-note access-intro">{t('activity.notLoaded')}</p>}
-      {!loading && !error && events.length === 0 && <p className="access-note access-intro">{t('activity.empty')}</p>}
+      {!loading && !error && events.length === 0 && <EmptyState>{t('activity.empty')}</EmptyState>}
       {events.length > 0 && (
         <div {...splitFocus} className="split-layout runs-layout activity-layout" data-has-selection={selected !== null}>
           <div className="split-panes">
