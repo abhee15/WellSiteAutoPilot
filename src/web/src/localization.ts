@@ -717,7 +717,8 @@ export const englishMessages = {
   'assetTypes.showHidden': 'Show hidden types',
   'assetTypes.hideHelp':
     'Hiding keeps existing assets working but stops new assets being built on this type. A manager can restore it.',
-  'assetTypes.hideNote': 'Note (optional, up to 200 characters)',
+  'assetTypes.hideNote': 'Note',
+  'assetTypes.hideNoteHelp': 'Up to 200 characters.',
   'assetTypes.hide': 'Hide this type',
   'assetTypes.unhide': 'Restore this type',
   'assetTypes.delete': 'Delete this type',
