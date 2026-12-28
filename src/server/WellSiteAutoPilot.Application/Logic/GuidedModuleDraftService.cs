@@ -349,6 +349,31 @@ public sealed class GuidedModuleDraftService(IGuidedModuleDraftRepository drafts
         return await CreateAsync(draft.Content with { Manifest = manifest with { Version = next } }, subject, actor, cancellationToken);
     }
 
+    /// <summary>
+    /// Copies one of the author's modules into a new, separate module (gap 11, ADR-016): a new opaque module id, version 1.0.0,
+    /// a name that does not collide with the author's drafts, and the copied module and version as its origin. Nothing ties the
+    /// copy to its source afterwards. <see cref="CreateNewVersionAsync"/> stays the way to change the same module.
+    /// A code module's identity is written in its project, so it is copied offline and imported instead.
+    /// </summary>
+    public async Task<GuidedModuleDraft> CreateCopyAsync(Guid id, AccessSubject subject, SecurityActorContext actor,
+        CancellationToken cancellationToken = default)
+    {
+        var draft = await GetAsync(id, subject, cancellationToken);
+        draft.RequireRules();
+        var source = draft.Content.Manifest;
+        var copy = source with
+        {
+            ModuleId = GuidedModuleIds.New(),
+            Version = "1.0.0",
+            DisplayName = await NextAvailableNameAsync(source.DisplayName, subject, cancellationToken)
+        };
+        return await CreateAsync(draft.Content with
+        {
+            Manifest = copy,
+            Origin = new(GuidedModuleOrigin.ModuleKind, source.ModuleId, source.DisplayName, source.Version)
+        }, subject, actor, cancellationToken);
+    }
+
     private async Task RequireNotInstalledAsync(GuidedModuleDraft draft, CancellationToken cancellationToken)
     {
         var manifest = draft.Content.Manifest;

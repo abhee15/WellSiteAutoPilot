@@ -1997,6 +1997,9 @@ export const englishMessages = {
   'flow.allModules': 'All modules',
   'flow.approvedLocked': 'Approved and in use, so it cannot be changed. Create a new version to edit.',
   'flow.newVersion': 'Create new version',
+  'flow.copyAsNewModule': 'Copy as new module',
+  'flow.renameSameModule':
+    'This is still the module {name}, under a new name. To make a separate module, copy an approved version as a new module.',
   'flow.limitFixed': 'The number above',
   'flow.minimumFrom': 'Lowest allowed from',
   'flow.maximumFrom': 'Highest allowed from',
@@ -2163,6 +2166,7 @@ export const englishMessages = {
   'flow.startModule': 'New module',
   'flow.samplesTitle': 'Start from a sample',
   'flow.originSample': 'Started from the sample {title}',
+  'flow.originModule': 'Copied from {title} {version}',
   'flow.samplesHint': 'Open an example and adapt it. A sample makes your own copy.',
   'flow.samplesLoading': 'Loading starter kits',
   'flow.samplesEmpty': 'No starter kits are available.',

@@ -21,10 +21,11 @@ public sealed record GuidedModuleDraftResponse(Guid Id, int Revision, string Man
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GuidedModuleOriginResponse? Origin = null);
 
 /// <summary>
-/// What a module was made from (Kind <c>Sample</c>: the sample's id and title), shown beside it as its history. It is never
-/// the module's identity, which stays its own opaque module id.
+/// What a module was made from (Kind <c>Sample</c>: the sample's id and title; Kind <c>Module</c>: the copied module's id, name
+/// and version), shown beside it as its history. It is never the module's identity, which stays its own opaque module id.
 /// </summary>
-public sealed record GuidedModuleOriginResponse(string Kind, string SourceId, string SourceTitle);
+public sealed record GuidedModuleOriginResponse(string Kind, string SourceId, string SourceTitle,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SourceVersion = null);
 
 /// <summary>One source file of a code draft, by its path inside the project's code folder.</summary>
 public sealed record GuidedModuleCodeFileResponse(string Path, string Text);

@@ -1383,6 +1383,13 @@ v1.MapPost("/guided-module-drafts/{id:guid}/new-version",
     .WithName("CreateGuidedModuleDraftVersion").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
     .Produces<GuidedModuleDraftResponse>();
 
+v1.MapPost("/guided-module-drafts/{id:guid}/copy",
+    async (Guid id, GuidedModuleDraftService drafts, RequestAccessContext access, HttpContext context,
+        CancellationToken cancellationToken) =>
+        ToGuidedDraft(await drafts.CreateCopyAsync(id, access.Subject, access.CreateActor(context), cancellationToken)))
+    .WithName("CopyGuidedModuleDraftAsNewModule").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
+    .Produces<GuidedModuleDraftResponse>();
+
 v1.MapGet("/guided-module-drafts/{id:guid}",
     async (Guid id, GuidedModuleDraftService drafts, RequestAccessContext access, CancellationToken cancellationToken) =>
         ToGuidedDraft(await drafts.GetAsync(id, access.Subject, cancellationToken)))
@@ -2391,7 +2398,7 @@ static GuidedModuleDraftResponse ToGuidedDraft(GuidedModuleDraft draft, bool wit
         draft.Content.Code is null ? null : draft.Content.Manifest.Runtime.ToString(),
         withCode ? ToGuidedCodeFiles(draft.Content.Code?.Files) : null, ToGuidedOrigin(draft.Content.Origin));
 static GuidedModuleOriginResponse? ToGuidedOrigin(GuidedModuleOrigin? origin) =>
-    origin is null ? null : new(origin.Kind, origin.SourceId, origin.SourceTitle);
+    origin is null ? null : new(origin.Kind, origin.SourceId, origin.SourceTitle, origin.SourceVersion);
 static GuidedModuleCodeFileResponse[]? ToGuidedCodeFiles(IReadOnlyList<GuidedModuleCodeFile>? files) =>
     files?.Select(file => new GuidedModuleCodeFileResponse(file.Path, file.Text)).ToArray();
 static GuidedModuleReviewSummaryResponse ToGuidedReviewSummary(GuidedModuleReviewSummary review) =>
