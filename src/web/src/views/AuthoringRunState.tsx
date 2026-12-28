@@ -24,7 +24,9 @@ import {
   stateKindsOf,
   updateAudit,
   updateState,
+  outcomeCodeValid,
 } from './rulesModel';
+import { auditFields, isRequired } from './fieldRequirements';
 import type { AuditForm, AuditMode, RulesModel, StateKind } from './rulesModel';
 
 const stateKindLabels: Record<StateKind, MessageKey> = {
@@ -45,11 +47,13 @@ const code = (value: string) => value.toUpperCase().replace(/ /g, '_');
 function ListField({
   label,
   helper,
+  required,
   value,
   onChange,
 }: {
   label: string;
   helper?: string;
+  required?: boolean;
   value: string[];
   onChange: (next: string[]) => void;
 }) {
@@ -58,6 +62,7 @@ function ListField({
     <TextField
       label={label}
       helper={helper}
+      required={required}
       value={text}
       onChange={(event) => {
         setText(event.target.value);
@@ -118,11 +123,13 @@ export function AuditCard({
             <ListField
               label={t('flow.auditElements')}
               helper={inputNames.join(', ')}
+              required={isRequired(auditFields, 'elements', item, undefined)}
               value={item.elements ?? []}
               onChange={(elements) => onChange(updateAudit(rules, index, { elements }))}
             />
             <TextField
               label={t('flow.auditExpected')}
+              required={isRequired(auditFields, 'expected', item, undefined)}
               value={item.expected ?? ''}
               maxLength={128}
               onChange={(event) => onChange(updateAudit(rules, index, { expected: event.target.value }))}
@@ -138,12 +145,18 @@ export function AuditCard({
             units={nameUnits(rules, names.inputUnits)}
             tables={expressionTables(rules)}
             expect="boolean"
-            required
+            required={isRequired(auditFields, 'check', item, undefined)}
             onChange={(check) => onChange(updateAudit(rules, index, { check }))}
           />
         )}
         <TextField
           label={t('flow.outcomeCode')}
+          required={isRequired(auditFields, 'outcomeCode', item, undefined)}
+          error={
+            item.onFail.outcomeCode !== '' && !outcomeCodeValid(item.onFail.outcomeCode)
+              ? t('flow.outcomeCodeInvalid')
+              : undefined
+          }
           value={item.onFail.outcomeCode}
           maxLength={128}
           onChange={(event) =>

@@ -16,6 +16,7 @@ import {
   updateParameter,
 } from './rulesModel';
 import type { ParameterKind, ParameterProblem, RulesModel } from './rulesModel';
+import { isRequired, parameterFields } from './fieldRequirements';
 
 const problemCopy: Record<
   ParameterProblem,
@@ -147,6 +148,7 @@ export function ParameterCard({
           <>
             <TextField
               label={t('flow.parameterValues')}
+              required={isRequired(parameterFields, 'values', item, undefined)}
               value={(item.values ?? []).join(', ')}
               error={problem === 'values' ? t(problemCopy.values) : undefined}
               onChange={(event) => {
@@ -182,6 +184,7 @@ export function ParameterCard({
             {!item.optional && (
               <NumberField
                 label={t('flow.parameterDefault')}
+                required={isRequired(parameterFields, 'default', item, undefined)}
                 value={item.default ?? ''}
                 step="any"
                 error={problem === 'default' || problem === 'outside' ? t(problemCopy[problem]) : undefined}
