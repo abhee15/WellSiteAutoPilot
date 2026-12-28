@@ -10,17 +10,21 @@ import '../../src/views/splitLayout.css';
 // Synthetic descriptor fixtures exercise the actual page; no provider or authenticated API is called.
 const groupNames = ['Surveillance data', 'Well configuration data', 'Well trend data', 'Setpoints'];
 const limits = { maximumQuantities: 1, maximumValueBytes: 65536, maximumReplyBytes: 262144, timeoutSeconds: 6 };
+// What the page's response check requires of every read, though the page shows none of it.
+const fields = [{ name: 'value', dataType: 'decimal|null', required: true, description: 'A source engineering value.' }];
+const declared = { description: 'A bounded read from the selected source.', timestampSemantics: 'Original source timestamp in UTC.',
+  qualitySemantics: 'Original source reliability.', request: { id: 'engineering.current-request/v1', fields }, response: { id: 'engineering.value/v1', fields } };
 // Eight groups of five readings, each with its current and its history read as two operations, as ForeSite declares them.
 const operations = Array.from({ length: 40 }, (_, index) => [
-  { key: `current.${index}`, displayName: `Current measurement ${index + 1}`, quantity: `MeasurementWithALongProviderName${index + 1}`,
+  { ...declared, key: `current.${index}`, displayName: `Current measurement ${index + 1}`, quantity: `MeasurementWithALongProviderName${index + 1}`,
     unit: index % 3 === 0 ? 'bbl/d' : null, appliesTo: index % 2 === 0 ? ['class0', 'class1', 'class2'] : [], resourceKind: 'fixture.well',
     capability: 'CurrentData', capabilityId: index % 10 === 9 ? 'engineering.setpoint' : 'engineering.current', contractVersion: '1.0', effect: 'ReadOnly', limits },
-  { key: `history.${index}`, displayName: `History of measurement ${index + 1}`, quantity: `MeasurementWithALongProviderName${index + 1}`,
+  { ...declared, key: `history.${index}`, displayName: `History of measurement ${index + 1}`, quantity: `MeasurementWithALongProviderName${index + 1}`,
     resourceKind: 'fixture.well', capability: 'HistoricalData', capabilityId: 'engineering.history', contractVersion: '1.0', effect: 'ReadOnly',
     limits: { ...limits, maximumWindowDays: 31, maximumSamples: 2000 } },
 ]).flat();
 // A lookup the adapter makes for itself, which no module can declare, so the page must leave it out.
-operations.push({ key: 'lookup', displayName: 'Applicable quantities', quantity: 'ApplicableQuantities', unit: null, appliesTo: [],
+operations.push({ ...declared, key: 'lookup', displayName: 'Applicable quantities', quantity: 'ApplicableQuantities', unit: null, appliesTo: [],
   resourceKind: 'fixture.well', capability: 'CurrentData', capabilityId: 'fixture.lookup', contractVersion: '1.0', effect: 'ReadOnly', limits });
 const capabilities = Array.from({ length: 8 }, (_, group) => ({ key: `capability.${group}`, displayName: groupNames[group] ?? `Example group ${group + 1}`,
   description: 'Adapter-owned reading group; synthetic layout fixture.', contractVersion: '1.0',
