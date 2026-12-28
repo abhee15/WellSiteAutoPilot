@@ -11,7 +11,7 @@ import type {
   AssetTypeResponse,
 } from '../api/generated/v1/types.gen';
 import { t } from '../localization';
-import { EmptyRow } from '../components/common';
+import { EmptyRow, EmptyState } from '../components/common';
 import { Status } from '../components/Status';
 import { CheckboxField, SelectField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
@@ -333,12 +333,11 @@ export function AssetsPage({
               )}
               {!isLoaded ? <PanelLoading label={t('views.loading')} />
                 : assets.length === 0 ? (
-                  <>
-                    <p className="split-note">{t('assets.none')}</p>
-                    <p className="split-note">{t('assets.noneHint')}</p>
-                    {permissions.includes('connections.manage') && permissions.includes('connections.read') &&
-                      <p className="split-note"><ContextLink href="#connections" label={t('assets.importFromConnection')} /></p>}
-                  </>
+                  <EmptyState hint={t('assets.noneHint')}
+                    action={permissions.includes('connections.manage') && permissions.includes('connections.read')
+                      ? <ContextLink href="#connections" label={t('assets.importFromConnection')} /> : undefined}>
+                    {t('assets.none')}
+                  </EmptyState>
                 ) : activeView ? (
                   <AssetViewBrowser key={activeView.id + ':' + activeView.revision + ':' + localRefresh + ':' + criteria.search} viewId={activeView.id}
                     selectedId={selectedId} onSelect={select} query={criteria.search} />
@@ -395,7 +394,7 @@ export function AssetsPage({
                 canOpenConnection={canOpenConnection}
                 onSelect={select}
                 onClose={() => select(null)}
-              /> : <p className="empty-state">{t('assets.pickOne')}</p>}
+              /> : <EmptyState>{t('assets.pickOne')}</EmptyState>}
             </section>
           </div>
         </>

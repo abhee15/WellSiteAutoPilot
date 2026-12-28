@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { EmptyState } from '../components/common';
 import type { AssetResponse, ConfiguredLogicResponse } from '../api/generated/v1/types.gen';
 import { useSplitPaneFocus } from '../components/useSplitPaneFocus';
 import { ActionButton } from '../components/ActionButton';
@@ -86,7 +87,7 @@ export function ExecutionHistory({ assetId, logicId, runId = null, assets, confi
         {history.failed && <Notice tone="warning">{t('assetDetail.runsUnavailable')}{' '}
           <ActionButton variant="quiet" onClick={history.refresh} label={t('assetDetail.retry')} />
         </Notice>}
-        {history.data?.items?.length === 0 && <p>{t('assetPage.noRuns')}</p>}
+        {history.data?.items?.length === 0 && <EmptyState>{t('assetPage.noRuns')}</EmptyState>}
         <ul className={focused ? 'asset-page-list execution-history-results' : 'asset-page-list'}>
           {/* The whole row is a larger pointer target; the button inside it serves the keyboard. */}
           {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions */}

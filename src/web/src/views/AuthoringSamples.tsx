@@ -7,7 +7,7 @@ import { HelpText } from '../components/HelpText';
 import { PanelLoading } from '../components/LoadingIndicator';
 import { Notice } from '../components/Notice';
 import { CollapsibleSection } from '../components/Section';
-import { PanelHeader } from '../components/common';
+import { EmptyState, PanelHeader } from '../components/common';
 import { t } from '../localization';
 import { hashFor } from '../routing';
 import { SetpointFields } from './AuthoringSetpointFields';
@@ -151,7 +151,7 @@ export function AuthoringSamples({ providerName }: { providerName: (adapterKey: 
         </>
       )}
       {!loadFailed && samples === null && <PanelLoading label={t('flow.samplesLoading')} />}
-      {samples?.length === 0 && <Notice>{t('flow.samplesEmpty')}</Notice>}
+      {samples?.length === 0 && <EmptyState>{t('flow.samplesEmpty')}</EmptyState>}
       {startFailed && <Notice tone="error">{t('flow.sampleStartFailed')}</Notice>}
       {samples && samples.length > 0 && (
         <ul className="authoring-sample-grid" aria-label={t('flow.samplesTitle')}>

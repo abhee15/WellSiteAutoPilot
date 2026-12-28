@@ -497,6 +497,13 @@ test('actions are ActionButton: the only raw asset-select / row-link buttons are
   assert.equal('<button\n  className="row-link"\n  onClick={() => go()}>'.match(raw)?.length, 1, 'it reads a multi-line button');
 });
 
+test('an empty list or pane is EmptyState (EmptyRow in a table), never a Notice or a page\'s own note', () => {
+  // One look for "nothing here": muted and centred in the panel, with an optional hint and action. The class belongs
+  // to the two components; a page that writes it, or puts the line in its own paragraph style, drifts.
+  assert.deepEqual(offenders(/className=["'{`][^"'`]*\bempty-state\b/, { except: ['components/common.tsx'] }), []);
+  assert.match('<p className="empty-state">None</p>', /className=["'{`][^"'`]*\bempty-state\b/, 'the guard sees a hand-written empty state');
+});
+
 test('table column headers go through t(), so their wording lives in one catalogue', () => {
   const literal = /<th\b[^>]*>\s*[A-Z][A-Za-z]*(?: [A-Za-z]+)*\s*<\/th>/;
   assert.deepEqual(code.filter(path => literal.test(source(path))).map(rel), [],

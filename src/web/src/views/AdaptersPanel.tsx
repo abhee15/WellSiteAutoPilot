@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import type { AdapterOperationsResponse } from '../api/generated/v1/types.gen';
 import { ActionButton } from '../components/ActionButton';
-import { PanelHeader } from '../components/common';
+import { EmptyState, PanelHeader } from '../components/common';
 import { PanelLoading } from '../components/LoadingIndicator';
 import { SelectField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
@@ -81,7 +81,7 @@ export function AdaptersPanel() {
         <PanelHeader title={t('adapterReference.capabilities')} count={capabilities.length} />
         <div className="operation-search"><SearchInput aria-label={t('adapterReference.search')} placeholder={t('adapterReference.search')} value={query}
           onChange={event => { setQuery(event.target.value); setDetailOpen(false); }} /></div>
-        {capabilities.length === 0 && <p className="empty-state">{query.trim() ? t('adapterReference.noMatches') : t('adapterReference.empty')}</p>}
+        {capabilities.length === 0 && <EmptyState>{query.trim() ? t('adapterReference.noMatches') : t('adapterReference.empty')}</EmptyState>}
         <ul className="split-results">{capabilities.map(capability => <li key={capability.key} data-selected={capability.key === selectedKey}>
           <button type="button" className="connection-row" aria-current={capability.key === selectedKey}
             data-split-focus-key={capability.key} onClick={() => { setSelection(capability.key ?? null); setDetailOpen(true); }}>
@@ -93,7 +93,7 @@ export function AdaptersPanel() {
           <ActionButton className="split-back" label={t('adapterReference.back')} onClick={() => setDetailOpen(false)} />
           <PanelHeader title={selected.displayName ?? t('adapterReference.capability')} />
           <AdapterCapabilityDetails key={adapterKey + '/' + selected.key} capability={selected} operations={operations} />
-        </> : <p className="empty-state">{t('adapterReference.select')}</p>}
+        </> : <EmptyState>{t('adapterReference.select')}</EmptyState>}
       </section>
     </div>}
   </div>;

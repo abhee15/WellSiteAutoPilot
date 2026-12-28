@@ -1,4 +1,5 @@
 import { ContextLink } from '../components/ContextLink';
+import { EmptyState } from '../components/common';
 import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { t } from '../localization';
@@ -191,7 +192,7 @@ function ImportReview({ preview, label, busy, disabled, confirming, onConfirm, o
       {preview.groups.length > 0 && <ul className="connection-tree">{shownGroups.map(group => <GroupNode key={group.key ?? group.name} group={group} />)}</ul>}
       {preview.rootObjectCount > 0 && <p className="connection-help">{t('connections.importRoot', { count: preview.rootObjectCount })}</p>}
       {preview.objectCount === 0 && !preview.adoptingHierarchy
-        ? <p className="empty-state">{t('connections.importNothing')}</p>
+        ? <EmptyState>{t('connections.importNothing')}</EmptyState>
         : confirming ? (
           <FormActions>
             <span>{preview.adoptingHierarchy ? t('hierarchy.adoptConfirm', { count: preview.objectCount, existing: preview.existingWells ?? 0 }) : t('connections.importConfirm', { count: preview.objectCount })}</span>

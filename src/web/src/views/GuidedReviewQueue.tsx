@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { EmptyState } from '../components/common';
 import { listPendingGuidedModuleSubmissions } from '../api/generated/v1/sdk.gen';
 import type { GuidedModuleReviewItemResponse } from '../api/generated/v1/types.gen';
 import { ActionButton } from '../components/ActionButton';
@@ -59,7 +60,7 @@ export function GuidedReviewQueue() {
   return (
     <>
       {items.length === 0 ? (
-        <p>{t('guided.queueEmpty')}</p>
+        <EmptyState>{t('guided.queueEmpty')}</EmptyState>
       ) : (
         <DataTable label={t('guided.pendingReviews')}>
           <thead>
