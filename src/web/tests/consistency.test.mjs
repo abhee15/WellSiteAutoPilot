@@ -120,8 +120,8 @@ test('every search box says what to type, so none is left empty', () => {
 });
 
 test('buttons are not restyled by where they sit: use ActionButton, not a container-specific button rule', () => {
-  // Known, deliberate exceptions: Runs saved-view controls and role action buttons.
-  const allowed = new Set(['.data-view-controls button']);
+  // No exceptions: the filter panel's own button rule (it gave Save and Delete a full-width, input-like look) is gone.
+  const allowed = new Set();
   const styles = source(join(root, 'styles.css'));
   const found = [...styles.matchAll(/^\s*(\.[\w-]+ button)(?::[\w-]+(?:\([^)]*\))*)*\s*[{,]/gm)].map(match => match[1]);
   const offenders = [...new Set(found)].filter(selector => !allowed.has(selector));

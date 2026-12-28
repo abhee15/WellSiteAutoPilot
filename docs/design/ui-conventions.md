@@ -32,6 +32,23 @@ Material guidance on dense data applications.
 | Context / progress / outcomes | `Notice`; static guidance uses `announce={false}`, runtime error uses error tone/alert, progress/success uses status |
 | Summary metric / filter | `SummaryCard`: linked cards have a chevron; filter cards have a filter/check cue; optional semantic tone is reserved for meaningful nonzero attention counts |
 
+**Buttons.** One standard for every `ActionButton` and `ActionLink`, checked in a real browser by
+`tools/design-preview/audit-buttons.py` (Tab visual review) on every page and the first record's details, at laptop,
+tablet and phone widths:
+
+- **Width of its words.** A button never stretches to its container: the shared rule sets `justify-self: start`, so a
+  grid track or a section body cannot widen it. A layout that really needs a full-width button marks the button, or
+  its container, with `data-fill` and says why beside it.
+- **One line, one height.** Labels never wrap. A button is `--size-control` tall (the touch target on coarse
+  pointers); a label longer than the room it has ends in an ellipsis, so pass the whole label as `title` where that
+  can happen (a label that names a record). A tab bar's action keeps its words, up to half the bar, and the tabs scroll.
+- **One primary per area.** An area is a panel, a side panel, the page header, the tab bar or a confirmation panel.
+  Everything else is `secondary`, or `quiet` when repeated inside rows.
+- **Red only for what cannot be undone.** `danger` is for retire, delete and the like, and sits apart from the main
+  action (`FormActions leading`).
+- **Where actions sit.** A form's actions are one `FormActions` row, Cancel first and the primary action last. A single
+  action under a section sits at the start of the section, at natural width.
+
 **Icon or text?** Icon-only for universally understood actions (close, refresh, copy, expand/collapse, overflow), always
 with a tooltip and accessible name. Text for primary and commit actions (Save, Approve, Configure Logic), anything with a
 consequence, and anything whose icon is ambiguous.

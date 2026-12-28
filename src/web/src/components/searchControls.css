@@ -1,4 +1,9 @@
 .ui-action-button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-8); min-height: var(--size-control); font: inherit; font-size: var(--font-size-control); font-weight: var(--font-weight-medium); white-space: nowrap; }
+/* The button standard (ui-conventions.md, Buttons): a button is as wide as its words and stays on one line. In a grid
+   it does not stretch to the track; in a narrow container it never grows past it, and a long label ends in an
+   ellipsis rather than wrapping to a second line. A layout that wants a full-width button says so on that button. */
+.ui-action-button { justify-self: start; max-width: 100%; }
+.ui-action-button > span:not(.visually-hidden) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ui-action-button:is(.primary-button, .secondary-button, .danger-button) { padding: var(--space-6) var(--space-14); }
 /* Legacy .primary-button/.secondary-button in styles.css loads later at equal specificity; the component owns its size. */
 .ui-action-button:is(.primary-button, .secondary-button, .danger-button, .quiet-button) { font-size: var(--font-size-control); }
