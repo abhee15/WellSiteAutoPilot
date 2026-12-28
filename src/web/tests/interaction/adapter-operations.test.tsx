@@ -111,7 +111,7 @@ describe('Adapter description', () => {
     const fetch = vi.spyOn(globalThis, 'fetch');
     const { container } = render(<AdaptersPanel />);
     await openSection('Readings');
-    expect(screen.getByText('Configured setpoints can be read by naming the data group, an ordinal if it repeats, and the element.')).toBeTruthy();
+    expect(screen.getByText('Configured setpoints are read by data group, an ordinal when it repeats, and element.')).toBeTruthy();
     const surveillance = await screen.findByRole('button', { name: /Surveillance data/ });
     expect(surveillance.getAttribute('aria-current')).toBe('true');
     expect(surveillance.textContent).toContain('2 readings');

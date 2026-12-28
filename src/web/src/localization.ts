@@ -112,7 +112,7 @@ export const englishMessages = {
   'adapterReference.valueExamples': 'For example {values}',
   'adapterReference.structured': 'Read as one structured value.',
   'adapterReference.namedPoints': 'Any point the provider names can be read, so the readings listed are suggestions.',
-  'adapterReference.setpoints': 'Configured setpoints can be read by naming the data group, an ordinal if it repeats, and the element.',
+  'adapterReference.setpoints': 'Configured setpoints are read by data group, an ordinal when it repeats, and element.',
   'adapterReference.alarmCounts': 'The count of active alarms can be read, for the whole asset or one alarm type.',
   'adapterReference.developers': 'For adapter developers',
   'adapterReference.developersHint': 'The typed calls, contracts, examples and limits behind these readings.',
