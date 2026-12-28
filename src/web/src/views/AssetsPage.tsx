@@ -181,6 +181,10 @@ export function AssetsPage({
     setDetail(null);
   };
 
+  // A long asset name would wrap this button to two lines; it ends in an ellipsis instead, with the whole label on hover.
+  const addLabel = adding ? t('assets.closeAdd') : selectedAuthorized
+    ? t('assets.addUnder', { name: selectedAuthorized.name ?? t('assets.unnamed') })
+    : t('assets.add');
   return (
     <div {...splitFocus} className={onTypesTab ? 'split-layout runs-layout asset-types-layout' : 'split-layout'}
       data-has-selection={onTypesTab ? Boolean(selectedType) : Boolean(selectedAuthorized)}>
@@ -192,9 +196,7 @@ export function AssetsPage({
         activeId={onTypesTab ? TYPES_TAB : 'assets'}
         action={!onTypesTab && canAdd
           ? <ActionButton variant="primary" onClick={() => setAdding(open => !open)} aria-expanded={adding}
-            label={adding ? t('assets.closeAdd') : selectedAuthorized
-              ? t('assets.addUnder', { name: selectedAuthorized.name ?? t('assets.unnamed') })
-              : t('assets.add')} />
+            label={addLabel} title={addLabel} />
           : undefined} />
 
       {onTypesTab ? (
