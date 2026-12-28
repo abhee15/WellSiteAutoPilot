@@ -387,7 +387,9 @@ internal sealed record ObservedExecutionOutputV1(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     IReadOnlyCollection<ActionGroupDraft>? ActionGroups = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyCollection<DecisionOutcomeDraft>? Decisions = null);
+    IReadOnlyCollection<DecisionOutcomeDraft>? Decisions = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    RuleOutcomeDraft? Rule = null);
 
 public sealed record ObservedExecutionResult(LogicModuleExecutionResult Result,
     IReadOnlyCollection<LogicInputValue> InputObservations)
@@ -406,7 +408,7 @@ public sealed record ObservedExecutionResult(LogicModuleExecutionResult Result,
             : System.Text.Json.JsonSerializer.Serialize(new ObservedExecutionOutputV1(
                 Result.OutcomeCode, Result.EngineeringResults, Result.Recommendations,
                 Result.ControlIntents, Result.StateUpdates, InputObservations, InputHistory, Result.AlarmIntents, Result.ActionGroups,
-                Result.Decisions), options);
+                Result.Decisions, Result.Rule), options);
         if (System.Text.Encoding.UTF8.GetByteCount(json) > WellSiteAutoPilot.Integration.Contracts.Providers.MeasurementPayloadLimits.MaximumResultBytes)
             throw new WellSiteAutoPilotException("MODULE_ENVELOPE_TOO_LARGE", FailureKind.Validation, "Execution evidence exceeds the supported limit.");
         return json;

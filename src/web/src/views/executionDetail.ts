@@ -138,7 +138,7 @@ export function humanizeName(value: string): string {
 export type OutputEntry = { label: string; value: string };
 /** Output fields with their own presentation (readings, and the module's result collections), so the generic rows skip them. */
 const OUTPUT_KEYS_SHOWN_ELSEWHERE = new Set(['inputDiagnostics', 'inputObservations', 'outcomeCode', 'engineeringResults',
-  'recommendations', 'controlIntents', 'stateUpdates', 'alarmIntents', 'actionGroups', 'decisions']);
+  'recommendations', 'controlIntents', 'stateUpdates', 'alarmIntents', 'actionGroups', 'decisions', 'rule']);
 const MAX_OUTPUT_ENTRIES = 20;
 const MAX_OUTPUT_VALUE = 200;
 /**
@@ -177,8 +177,11 @@ export type ResultSummary = {
   stateUpdates: OutputEntry[];
   alarmIntents: Array<{ alarmId: string; action: 'set' | 'clear'; source: string | null }>;
   actionGroups: ActionGroupSummary[];
-  /** In a module that makes several decisions, what each decided: the rule that did, or none, and why. */
-  decisions: Array<{ decisionId: string; outcomeCode: string; ruleId: string | null; reason: string | null; reasonCode: string | null }>;
+  /** In a module that makes several decisions, what each decided: the rule that did, or none, its title, and why. */
+  decisions: Array<{ decisionId: string; outcomeCode: string; ruleId: string | null; title: string | null; reason: string | null;
+    reasonCode: string | null }>;
+  /** In a module that makes one decision, the rule that decided it: its title as the author wrote it, and why (gap 64). */
+  rule: { ruleId: string | null; title: string | null; reason: string | null; reasonCode: string | null } | null;
 };
 const MAX_RESULT_ITEMS = 64;
 const text = (value: unknown, maximum = 256): string | null =>
@@ -193,7 +196,7 @@ const records = (value: unknown): Array<Record<string, unknown>> => Array.isArra
  * shape yields nothing for that collection, and the raw output stays available under Technical details.
  */
 export function executionResultSummary(output?: string | null): ResultSummary {
-  const empty: ResultSummary = { engineering: [], recommendations: [], controlIntents: [], stateUpdates: [], alarmIntents: [], actionGroups: [], decisions: [] };
+  const empty: ResultSummary = { engineering: [], recommendations: [], controlIntents: [], stateUpdates: [], alarmIntents: [], actionGroups: [], decisions: [], rule: null };
   if (!output || output.length > 1048576) return empty;
   try {
     const parsed: unknown = JSON.parse(output);
@@ -244,8 +247,12 @@ export function executionResultSummary(output?: string | null): ResultSummary {
       decisions: records(body.decisions).flatMap(item => {
         const decisionId = text(item.decisionId, 64); const outcomeCode = text(item.outcomeCode, 128);
         return decisionId === null || outcomeCode === null ? [] : [{ decisionId, outcomeCode, ruleId: text(item.ruleId, 64),
-          reason: text(item.reason, 1024), reasonCode: text(item.reasonCode, 128) }];
+          title: text(item.title, 256), reason: text(item.reason, 1024), reasonCode: text(item.reasonCode, 128) }];
       }),
+      rule: body.rule && typeof body.rule === 'object' && !Array.isArray(body.rule) ? (() => {
+        const rule = body.rule as Record<string, unknown>;
+        return { ruleId: text(rule.ruleId, 64), title: text(rule.title, 256), reason: text(rule.reason, 1024), reasonCode: text(rule.reasonCode, 128) };
+      })() : null,
     };
   } catch { return empty; }
 }
