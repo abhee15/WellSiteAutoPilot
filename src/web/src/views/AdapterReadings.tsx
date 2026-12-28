@@ -6,7 +6,7 @@ import type {
   AdapterOperationsResponse,
 } from '../api/generated/v1/types.gen';
 import { ActionButton } from '../components/ActionButton';
-import { PanelHeader } from '../components/common';
+import { EmptyState, PanelHeader } from '../components/common';
 import { DataTable } from '../components/DataTable';
 import { Notice } from '../components/Notice';
 import { SearchInput } from '../components/SearchInput';
@@ -168,7 +168,7 @@ export function AdapterReadings({
             />
           </div>
           {shown.length === 0 && (
-            <p className="empty-state">{needle ? t('adapterReference.noMatches') : t('adapterReference.empty')}</p>
+            <EmptyState>{needle ? t('adapterReference.noMatches') : t('adapterReference.empty')}</EmptyState>
           )}
           <ul className="split-results">
             {shown.map(({ group, rows: groupRows }) => (
@@ -257,7 +257,7 @@ export function AdapterReadings({
               </div>
             </>
           ) : (
-            <p className="empty-state">{t('adapterReference.select')}</p>
+            <EmptyState>{t('adapterReference.select')}</EmptyState>
           )}
         </section>
       </div>

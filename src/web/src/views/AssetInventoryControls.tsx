@@ -1,4 +1,5 @@
 import { FilterToolbar, FilterSelect } from '../components/FilterToolbar';
+import { CollapsibleSection } from '../components/Section';
 import type { FilterChip } from '../components/FilterToolbar';
 import { ActionButton } from '../components/ActionButton';
 import { SelectField, TextField } from '../components/FormFields';
@@ -136,8 +137,7 @@ export function AssetInventoryControls({
             <option value="newest">{t('assets.newest')}</option>
             <option value="oldest">{t('assets.oldest')}</option>
           </FilterSelect>
-      <details className="filter-toolbar-saved">
-        <summary>{t('assets.savedViews')}</summary>
+      <CollapsibleSection title={t('assets.savedViews')} className="filter-toolbar-saved">
       <div className="data-saved-view-fields">
         <SelectField label={t('assets.savedViews')} value={selectedId} disabled={!userId}
           onChange={event => select(event.target.value)}>
@@ -151,7 +151,7 @@ export function AssetInventoryControls({
       </div>
         <p className="data-view-note">{t('assets.localNote')}</p>
         {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
-      </details>
+      </CollapsibleSection>
       </>}
     </FilterToolbar>
   );

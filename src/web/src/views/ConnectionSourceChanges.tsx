@@ -1,4 +1,5 @@
 import { DataTable } from '../components/DataTable';
+import { CollapsibleSection } from '../components/Section';
 import { SearchInput } from '../components/SearchInput';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ActionButton } from '../components/ActionButton';
@@ -78,7 +79,7 @@ export function ConnectionSourceChanges({ connectionId, connectionRevision, canC
       </div>
       <p>{t('sourceChanges.results', { total: page.total })}</p>
       <ul className="source-change-list">{page.items.map(item => <li key={item.id}>
-        <details><summary>{item.name} · {statusLabel(item.status)} · {item.externalId}</summary>
+        <CollapsibleSection title={`${item.name} · ${statusLabel(item.status)} · ${item.externalId}`}>
           <p>{t('sourceChanges.seen', { first: formatTimestamp(item.firstSeenAtUtc), last: formatTimestamp(item.lastSeenAtUtc) })}</p>
           {item.status === 'NotReturned' && <p>{t('sourceChanges.notDeleted')}</p>}
           {item.status === 'New' && <p>{t('sourceChanges.newWell')}</p>}
@@ -96,7 +97,7 @@ export function ConnectionSourceChanges({ connectionId, connectionRevision, canC
           <ul>{item.configurations.map(ref => <li key={`${ref.revisionId}:${ref.kind}:${ref.reference}`}>
             {ref.name} · r{ref.revisionNumber} · {statusLabel(ref.status)} · {ref.kind}: {ref.reference}
           </li>)}</ul>
-        </details>
+        </CollapsibleSection>
       </li>)}</ul>
       <div className="connection-actions">
         <ActionButton label={t('sourceChanges.previous')} disabled={blocked || page.offset === 0} onClick={() => void run(Math.max(0, page.offset - 25), appliedQuery)} />

@@ -110,7 +110,7 @@ def shape() -> RulesModuleShape:
         calculations=[RulesProgramCalculation(id="Shortfall", formula=RuleFormula.for_number(
             "Low - Fillage", lambda values: values.number("Low") - values.number("Fillage")))],
         rules=[RulesProgramRule(id="Short", when=RuleFormula.for_bool("Shortfall > 0", lambda values: values.number("Shortfall") > 0),
-                                reason="Short by {Shortfall}.", outcome_code="LOW_FILLAGE")])
+                                reason="Short by {Shortfall}.", outcome_code="LOW_FILLAGE", title="Fillage is low")])
     return RulesModuleShape(LogicModuleIdentity("kit.rules", "1.0.0"), "well",
                             [RulesModuleInput("fill", "Fillage")], program, {"Shortfall": "%"})
 
@@ -196,6 +196,10 @@ class Module(unittest.TestCase):
         self.assertEqual(result["outcomeCode"], "LOW_FILLAGE")
         self.assertEqual(result["engineeringResults"],
                          [{"id": "Shortfall", "assetId": ASSET, "quantity": "Shortfall", "value": Decimal("24.5"), "unit": "%"}])
+        # The rule that decided, in the author's words, as the SDK's result reports it (gap 64).
+        self.assertEqual(result["rule"], {"ruleId": "Short", "title": "Fillage is low", "reason": "Short by 24.5.",
+                                          "reasonCode": None})
+        self.assertIsNone(result["decisions"])
         self.assertIn('"value":24.5,', dumps(result))
         self.assertIn('"value": 24.5,', dumps(result, indent=2))
 

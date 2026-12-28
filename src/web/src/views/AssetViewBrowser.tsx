@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { EmptyState } from '../components/common';
 import { ActionButton } from '../components/ActionButton';
 import { t } from '../localization';
 import { Notice } from '../components/Notice';
@@ -36,6 +37,6 @@ export function AssetViewBrowser({ viewId, selectedId, onSelect, query = '' }: {
     {loading && <LoadingIndicator size="small" label={t('views.loading')} />}
     {failed && <Notice tone="error">{t('assetBrowse.failed')} <ActionButton label={t('assetBrowse.retry')} onClick={() => setRetry(value => value + 1)} /></Notice>}
     {hasMore && !failed && <ActionButton label={t('assetBrowse.more')} disabled={loading} onClick={() => setOffset(value => value + VIEW_PAGE_SIZE)} />}
-    {!loading && !failed && assets.length === 0 && <p>{t('assetViews.empty')}</p>}
+    {!loading && !failed && assets.length === 0 && <EmptyState>{t('assetViews.empty')}</EmptyState>}
   </nav>;
 }

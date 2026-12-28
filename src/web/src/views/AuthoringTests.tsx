@@ -295,14 +295,14 @@ export function TestsEditor({
       <div className="authoring-flow-input">
         <div className="authoring-card-body">
           {inputs.map((input) => {
-            const label =
-              (input.unit ? input.name + ' (' + input.unit + ')' : input.name) +
-              (input.required === false ? ' · ' + t('flow.editorOptional') : '');
+            const label = input.unit ? input.name + ' (' + input.unit + ')' : input.name;
+            const optional = input.required === false;
             const change = (next: string) => setValues((previous) => ({ ...previous, [input.name]: next }));
             return input.kind === 'enum' ? (
               <SelectField
                 key={input.name}
                 label={label}
+                optional={optional}
                 value={values[input.name] ?? ''}
                 onChange={(event) => change(event.target.value)}
               >
@@ -317,6 +317,7 @@ export function TestsEditor({
               <NumberField
                 key={input.name}
                 label={label}
+                optional={optional}
                 value={values[input.name] ?? ''}
                 step="any"
                 onChange={(event) => change(event.target.value)}

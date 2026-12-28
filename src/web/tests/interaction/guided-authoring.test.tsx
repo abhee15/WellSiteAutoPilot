@@ -8,6 +8,7 @@ import { addRule, emptyRules, serializeRules, updateRule } from '../../src/views
 import {
   approveGuidedModuleSubmission,
   checkGuidedModuleAssetCompatibility,
+  copyGuidedModuleDraftAsNewModule,
   createGuidedModuleDraft,
   createGuidedModuleDraftVersion,
   discoverGuidedModuleQuantities,
@@ -34,6 +35,7 @@ afterEach(cleanup);
 vi.mock('../../src/api/generated/v1/sdk.gen', () => ({
   approveGuidedModuleSubmission: vi.fn(),
   checkGuidedModuleAssetCompatibility: vi.fn(),
+  copyGuidedModuleDraftAsNewModule: vi.fn(),
   createGuidedModuleDraft: vi.fn(),
   createGuidedModuleDraftVersion: vi.fn(),
   discoverGuidedModuleQuantities: vi.fn(),
@@ -549,6 +551,67 @@ it('opens an approved version read-only and offers a new version instead of edit
     fireEvent.click(screen.getByRole('button', { name: 'Create new version' }));
     await waitFor(() => expect(window.location.hash).toBe('#authoring/draft%3Ad10'));
     expect(createGuidedModuleDraftVersion).toHaveBeenCalledWith({ path: { id: 'd9' } });
+  });
+});
+
+it('copies an approved module into a new, separate module and says what it was copied from (gap 11)', async () => {
+  vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listLogicModules).mockResolvedValue({ data: [{ moduleId: 'authoring.d30', version: '1.0.0' }] } as never);
+  vi.mocked(getGuidedModuleDraft).mockResolvedValue({
+    data: {
+      id: 'd30',
+      revision: 2,
+      manifestJson: JSON.stringify({ moduleId: 'authoring.d30', version: '1.0.0', displayName: 'SPM band check' }),
+      rulesJson: serializeRules(emptyRules),
+    },
+  } as never);
+  vi.mocked(copyGuidedModuleDraftAsNewModule).mockResolvedValue({ data: { id: 'd31' } } as never);
+  await atHash('#authoring/draft:d30', async () => {
+    render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
+    expect(await screen.findByRole('button', { name: 'Create new version' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy as new module' }));
+    await waitFor(() => expect(window.location.hash).toBe('#authoring/draft%3Ad31'));
+    expect(copyGuidedModuleDraftAsNewModule).toHaveBeenCalledWith({ path: { id: 'd30' } });
+    expect(createGuidedModuleDraftVersion).not.toHaveBeenCalledWith({ path: { id: 'd30' } });
+  });
+  cleanup();
+  vi.mocked(listLogicModules).mockResolvedValue({ data: [] } as never);
+  vi.mocked(getGuidedModuleDraft).mockResolvedValue({
+    data: {
+      id: 'd31',
+      revision: 1,
+      manifestJson: JSON.stringify({ moduleId: 'authoring.d31', version: '1.0.0', displayName: 'SPM band check copy' }),
+      rulesJson: serializeRules(emptyRules),
+      origin: { kind: 'Module', sourceId: 'authoring.d30', sourceTitle: 'SPM band check', sourceVersion: '1.0.0' },
+    },
+  } as never);
+  await atHash('#authoring/draft:d31', async () => {
+    render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
+    expect(await screen.findByText('Copied from SPM band check 1.0.0')).toBeTruthy();
+  });
+});
+
+it('tells the author that renaming a new version keeps it the same module (gap 11)', async () => {
+  vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listGuidedModuleDrafts).mockResolvedValue({ data: [] } as never);
+  vi.mocked(listLogicModules).mockResolvedValue({
+    data: [{ moduleId: 'authoring.d40', version: '1.0.0', displayName: 'SPM band check' }],
+  } as never);
+  vi.mocked(getGuidedModuleDraft).mockResolvedValue({
+    data: {
+      id: 'd41',
+      revision: 1,
+      manifestJson: JSON.stringify({ moduleId: 'authoring.d40', version: '1.0.1', displayName: 'SPM band check' }),
+      rulesJson: serializeRules(emptyRules),
+    },
+  } as never);
+  await atHash('#authoring/draft:d41', async () => {
+    render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
+    const name = await screen.findByLabelText('Module name');
+    await waitFor(() => expect((name as HTMLInputElement).disabled).toBe(false));
+    expect(screen.queryByText(/Renaming keeps this the module/)).toBeNull();
+    fireEvent.change(name, { target: { value: 'SPM band check test' } });
+    expect(await screen.findByText(/Renaming keeps this the module SPM band check/)).toBeTruthy();
   });
 });
 

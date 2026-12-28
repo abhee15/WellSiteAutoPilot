@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
+  copyGuidedModuleDraftAsNewModule,
   createGuidedModuleDraft,
   createGuidedModuleDraftVersion,
   editGuidedModuleDraft,
@@ -37,6 +38,7 @@ import { AuthoringNamesProvider, type AuthoringNames } from './AuthoringNames';
 import { AuthoringTestPanel } from './AuthoringTestPanel';
 import { AuthoringFlowChartArea, AuthoringFlowStep, flowIsEmpty, useFlowPanel } from './AuthoringFlowView';
 import { sidePanelEm, useStickyPanelTop, useWidthInEm } from './authoringLayout';
+import { moduleOriginText } from './moduleOrigin';
 import type { AuthoringStep } from './AuthoringStepEditor';
 import { flowGraph } from './flowGraph';
 import type { FlowNode, FlowNodeKind } from './flowGraph';
@@ -113,6 +115,8 @@ export function AuthoringFlow({
   const [namesOffset, setNamesOffset] = useState(0);
   // This exact version is installed, so it can no longer change; further work belongs to a new version.
   const [approved, setApproved] = useState(false);
+  // The name of an approved version of this module, so a rename on a new version can say it is still that module.
+  const [releasedName, setReleasedName] = useState<string | null>(null);
   const [mode, setMode] = useAuthoringMode();
   const [editorProblem, setEditorProblem] = useState<string | null>(null);
   // The code editor reads its text once, when it opens; a new key opens it again on what Revert put back.
@@ -219,8 +223,9 @@ export function AuthoringFlow({
         if (data.latestReview?.status === 'Approved') setApproved(true);
         void listLogicModules({ query: { moduleId: text(loaded.moduleId), limit: 100 }, signal: controller.signal })
           .then(({ data: installed }) => {
-            if (!controller.signal.aborted && installed?.some((item) => item.version === text(loaded.version)))
-              setApproved(true);
+            if (controller.signal.aborted) return;
+            if (installed?.some((item) => item.version === text(loaded.version))) setApproved(true);
+            setReleasedName(installed?.find((item) => item.version !== text(loaded.version))?.displayName ?? null);
           })
           .catch(() => undefined);
       })
@@ -584,6 +589,7 @@ export function AuthoringFlow({
   }
 
   const flowEditing = flowNode ? stepOf(flowNode) : null;
+  const origin = moduleOriginText(draft?.origin);
   // The button pressed is replaced as the side panel folds or opens, so focus moves to its counterpart once drawn.
   const focusAfterDraw = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
   const testsTabLabel =
@@ -661,13 +667,16 @@ export function AuthoringFlow({
             helper={
               name.trim() !== '' && takenNames.has(nameKey(name))
                 ? t('flow.nameTaken', { name: name.trim() })
-                : undefined
+                : releasedName && name.trim() !== '' && nameKey(name) !== nameKey(releasedName)
+                  ? t('flow.renameSameModule', { name: releasedName })
+                  : undefined
             }
             onChange={(event) => {
               setName(event.target.value);
               setJustSaved(false);
             }}
           />
+          {origin && <p className="authoring-origin">{origin}</p>}
         </div>
         <div className="authoring-flow-toolbar">
           <div className="authoring-flow-actions">
@@ -687,6 +696,19 @@ export function AuthoringFlow({
                     void run(async () => {
                       if (!draft?.id) return;
                       const { data, error } = await createGuidedModuleDraftVersion({ path: { id: draft.id } });
+                      if (!data?.id) throw new Error(detailOf(error));
+                      window.location.hash = hashFor('authoring', 'draft:' + data.id);
+                    })
+                  }
+                />
+                {/* Gap 11, ADR-016: a separate module with its own id, as opposed to a new version of this one. */}
+                <ActionButton
+                  label={t('flow.copyAsNewModule')}
+                  busy={busy}
+                  onClick={() =>
+                    void run(async () => {
+                      if (!draft?.id) return;
+                      const { data, error } = await copyGuidedModuleDraftAsNewModule({ path: { id: draft.id } });
                       if (!data?.id) throw new Error(detailOf(error));
                       window.location.hash = hashFor('authoring', 'draft:' + data.id);
                     })

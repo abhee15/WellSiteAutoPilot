@@ -31,4 +31,7 @@
   .asset-create-attributes, .asset-create-schema, .asset-create-hint, .asset-create-fields,
   .asset-create-form > .ui-notice, .asset-create-actions { grid-column: auto; }
 }
-.asset-type-define > summary { padding: var(--space-12) var(--space-18); cursor: pointer; }
+/* Layout only: the fold's look comes from CollapsibleSection. It sits on the list pane's gutter, and its form is
+   already inset by the section body. */
+.asset-type-define { padding-inline: var(--space-panel-inline); }
+.asset-type-define .asset-create-form { padding: 0; }

@@ -1,4 +1,5 @@
 import type { GuidedModuleCodeFileResponse } from '../api/generated/v1';
+import { CollapsibleSection } from '../components/Section';
 import { CodeBlock } from '../components/CodeBlock';
 import { t } from '../localization';
 import './authoringCode.css';
@@ -12,10 +13,9 @@ export function AuthoringCodeFiles({ files }: { files: readonly GuidedModuleCode
     <section className="authoring-code-files" aria-label={t('flow.codeFiles')}>
       <h3>{t('flow.codeFilesCount', { count: String(files.length) })}</h3>
       {files.map((file) => (
-        <details key={file.path}>
-          <summary>{file.path}</summary>
+        <CollapsibleSection key={file.path} title={file.path} quiet>
           <CodeBlock label={t('flow.codeFile', { path: file.path ?? '' })}>{file.text}</CodeBlock>
-        </details>
+        </CollapsibleSection>
       ))}
     </section>
   );

@@ -52,7 +52,7 @@ export function ModulePanel({ module, configurations, onClose, canManage = false
           </li>)}</ul>}
       </DetailSection>}
       <ModulePackageState module={module} />
-      <CollapsibleSection title={t('modulePanel.technical')}>
+      <CollapsibleSection title={t('modulePanel.technical')} quiet>
         <p>{t('moduleUpload.identity')} <code>{module.packageSha256 ?? '—'}</code></p>
         {module.runtime !== 'Python' && <p>{t('moduleUpload.readiness')}</p>}
       </CollapsibleSection>

@@ -10,7 +10,41 @@ namespace WellSiteAutoPilot.Application.Logic;
 /// source (<see cref="GuidedModuleCode"/>) instead of rules; it is changed offline and submitted as the app builds it.
 /// </summary>
 public sealed record GuidedModuleDraftContent(LogicModuleManifest Manifest, IReadOnlyList<GuidedSourceHint>? SourceHints = null,
-    string? RulesJson = null, string? ScenariosJson = null, GuidedModuleCode? Code = null);
+    string? RulesJson = null, string? ScenariosJson = null, GuidedModuleCode? Code = null)
+{
+    /// <summary>
+    /// Where the module came from, when it was started from a sample: kept apart from its identity (gap 63), set only by the
+    /// server when it makes the draft, and kept through every edit and new version. Null for a module started blank or imported.
+    /// </summary>
+    public GuidedModuleOrigin? Origin { get; init; }
+}
+
+/// <summary>
+/// The provenance of a module: what it was made from, like a repository's "generated from" link. It is a record of the past,
+/// never part of the module's identity, so the module stays independent of its source (gap 63).
+/// </summary>
+/// <param name="Kind"><see cref="SampleKind"/> for a module started from a sample, <see cref="ModuleKind"/> for a copy of another
+/// module.</param>
+/// <param name="SourceId">The sample's id, or the copied module's id.</param>
+/// <param name="SourceTitle">The sample's title, or the copied module's name, when the module was made from it.</param>
+/// <param name="SourceVersion">The copied module's version; null for a sample.</param>
+public sealed record GuidedModuleOrigin(string Kind, string SourceId, string SourceTitle, string? SourceVersion = null)
+{
+    public const string SampleKind = "Sample";
+    public const string ModuleKind = "Module";
+}
+
+/// <summary>
+/// Module ids for modules made in the app. A module id is identity for software, never a name for people: it is opaque,
+/// assigned once when a new module is made and never derived from a name, a sample or a module it was copied from, and the
+/// display name changes freely around it (gap 63). The web's blank module uses the same form.
+/// </summary>
+public static class GuidedModuleIds
+{
+    public const string Prefix = "authoring.";
+
+    public static string New() => Prefix + Guid.NewGuid().ToString("D");
+}
 
 /// <summary>Editable authoring state. Submission captures an artifact from an exact draft revision.</summary>
 public sealed record GuidedModuleDraft(
@@ -37,7 +71,8 @@ public sealed record GuidedModuleDraft(
             Content.Manifest.EntryPoint != content.Manifest.EntryPoint)
             throw new WellSiteAutoPilotException("GUIDED_DRAFT_IDENTITY_IMMUTABLE", FailureKind.Validation,
                 "A guided draft edit must preserve the module identity and version.");
-        return this with { Content = content, Revision = checked(Revision + 1) };
+        // Where the module came from is the server's record, so an edit neither drops nor rewrites it.
+        return this with { Content = content with { Origin = Content.Origin }, Revision = checked(Revision + 1) };
     }
 
     /// <summary>
@@ -63,7 +98,7 @@ public sealed record GuidedModuleDraft(
             Content.Manifest.Runtime != content.Manifest.Runtime)
             throw new WellSiteAutoPilotException("GUIDED_DRAFT_IDENTITY_IMMUTABLE", FailureKind.Validation,
                 "The project is another module, version or runtime than this draft. Import it as a new draft instead.");
-        return this with { Content = content, Revision = checked(Revision + 1) };
+        return this with { Content = content with { Origin = Content.Origin }, Revision = checked(Revision + 1) };
     }
 
     /// <summary>Packages the draft's rules and runs the author's scenarios against them as review evidence.</summary>
