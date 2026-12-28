@@ -10,6 +10,17 @@ import {
   rulePatterns,
 } from './rulesContract.generated';
 import type { ExpressionTable } from './expressionCheck';
+import {
+  auditFields,
+  calculationFields,
+  invariantFields,
+  isRequired,
+  missingFields,
+  parameterFields,
+  recommendationFields,
+  ruleFields,
+  tableFields,
+} from './fieldRequirements';
 import type {
   RulesActionGroup,
   RulesAlarm,
@@ -28,7 +39,7 @@ import type {
   RulesTableRow,
 } from './rulesContract.generated';
 
-interface RuleParameter {
+export interface RuleParameter {
   id: string;
   unit: string | null;
   default: number | null;
@@ -50,7 +61,7 @@ export const parameterKinds: readonly ParameterKind[] = ruleKinds.parameter;
 
 export type CalculationKind = (typeof ruleKinds.calculation)[number];
 
-interface RuleCalculation {
+export interface RuleCalculation {
   id: string;
   expression: string;
   unit: string | null;
@@ -600,7 +611,7 @@ export function parameterProblems(model: RulesModel, takenNames: string[]): Map<
     } else if (item.kind === 'enum') {
       const values = item.values ?? [];
       if (
-        values.length === 0 ||
+        missingFields(parameterFields, item, undefined).includes('values') ||
         values.length > ruleLimits.maximumEnumValues ||
         values.some((value) => value.trim() === '' || value.length > ruleLimits.maximumEnumValueLength) ||
         new Set(values).size !== values.length
@@ -608,7 +619,7 @@ export function parameterProblems(model: RulesModel, takenNames: string[]): Map<
         problems.set(index, 'values');
       else if (item.defaultValue !== undefined && !values.includes(item.defaultValue)) problems.set(index, 'default');
     } else if (item.default === null) {
-      if (!item.optional) problems.set(index, 'default');
+      if (isRequired(parameterFields, 'default', item, undefined)) problems.set(index, 'default');
     } else if (item.minimum !== null && item.maximum !== null && item.minimum > item.maximum)
       problems.set(index, 'range');
     else if (
@@ -1115,14 +1126,12 @@ export function groupUnits(units: ReadonlyMap<string, string>, group: RuleGroup)
 
 /** A change limit or an ignore-small-moves threshold is measured from the current value, so it must be chosen. */
 export function currentValueMissing(recommend: RuleRecommendation): boolean {
-  const measured = recommend.maximumChange != null || !!recommend.maximumChangeFrom || recommend.deadband != null;
-  return measured && !recommend.currentValue;
+  return missingFields(recommendationFields, recommend, { inGroup: false }).includes('currentValue');
 }
 
-function recommendationIncomplete(recommend: RuleRecommendation): boolean {
-  if (recommend.setpoint.trim() === '' || recommend.valueExpression.trim() === '') return true;
+function recommendationIncomplete(recommend: RuleRecommendation, inGroup: boolean): boolean {
+  if (missingFields(recommendationFields, recommend, { inGroup }).length > 0) return true;
   if (recommend.maximumChange != null && recommend.maximumChange <= 0 && !recommend.maximumChangeFrom) return true;
-  if (currentValueMissing(recommend)) return true;
   if (recommend.deadband != null && recommend.deadband <= 0) return true;
   return recommend.increment != null && recommend.increment <= 0;
 }
@@ -1134,25 +1143,27 @@ function groupIncomplete(group: RuleGroup, names: Set<string>): boolean {
   for (const member of group.members) {
     const setpoint = member.setpoint;
     if (nameProblem(setpoint, names, true)) return true;
-    if (setpoints.has(setpoint) || !member.currentValue || recommendationIncomplete(member)) return true;
+    if (setpoints.has(setpoint) || recommendationIncomplete(member, true)) return true;
     setpoints.add(setpoint);
   }
   const ids = new Set<string>();
   for (const item of group.invariants ?? []) {
     if (nameProblem(item.id, ids, false)) return true;
     ids.add(item.id);
-    if (item.expression.trim() === '' || item.reason.trim() === '' || !outcomeCodeValid(item.outcomeCode)) return true;
+    if (missingFields(invariantFields, item, undefined).length > 0 || !outcomeCodeValid(item.outcomeCode)) return true;
   }
   return false;
 }
 
-/** What a rule itself still needs: a condition, reason and outcome, and a complete setpoint change, group and alarm. */
+/**
+ * What a rule itself still needs: its required fields, a valid outcome, and a complete setpoint change, group and alarm.
+ * Its name and its decision are judged against the other rules, in `ruleIncomplete` and `logicProblems`.
+ */
 function ruleFieldsIncomplete(rule: RuleItem, names: Set<string>): boolean {
   return (
-    rule.when.trim() === '' ||
-    rule.reason.trim() === '' ||
+    missingFields(ruleFields, rule, { decisions: false }).some((field) => field !== 'id') ||
     !outcomeCodeValid(rule.outcomeCode) ||
-    (rule.recommend !== null && recommendationIncomplete(rule.recommend)) ||
+    (rule.recommend !== null && recommendationIncomplete(rule.recommend, false)) ||
     (rule.group !== undefined && groupIncomplete(rule.group, names)) ||
     (rule.alarm !== undefined && !alarmIdValid(rule.alarm.id))
   );
@@ -1193,7 +1204,11 @@ export function logicProblems(
   const names = new Set([...takenNames, ...model.parameters.map((item) => item.id)]);
   const problems = { calculations: false, rules: false, state: false, audits: false, tables: false };
   for (const item of model.calculations) {
-    if (nameProblem(item.id, names, true) || item.expression.trim() === '' || (isCondition(item) && item.unit !== null))
+    if (
+      nameProblem(item.id, names, true) ||
+      missingFields(calculationFields, item, undefined).length > 0 ||
+      (isCondition(item) && item.unit !== null)
+    )
       problems.calculations = true;
     names.add(item.id);
   }
@@ -1213,11 +1228,8 @@ export function logicProblems(
   for (const audit of model.audits ?? []) {
     if (nameProblem(audit.id, auditIds, false)) problems.audits = true;
     auditIds.add(audit.id);
-    const formIncomplete =
-      auditFormOf(audit) === 'formula'
-        ? (audit.check ?? '').trim() === ''
-        : (audit.elements ?? []).length === 0 || (audit.expected ?? '').trim() === '';
-    if (formIncomplete || !outcomeCodeValid(audit.onFail.outcomeCode)) problems.audits = true;
+    if (missingFields(auditFields, audit, undefined).length > 0 || !outcomeCodeValid(audit.onFail.outcomeCode))
+      problems.audits = true;
     if (audit.onFail.alarm && !alarmIdValid(audit.onFail.alarm.id)) problems.audits = true;
   }
   if (
@@ -1369,6 +1381,7 @@ export function tableProblems(model: RulesModel, takenNames: string[]): Map<numb
     const name = nameProblem(table.id, taken, true);
     taken.add(table.id);
     if (name) return problems.set(index, name);
+    if (missingFields(tableFields, table, undefined).length > 0) return problems.set(index, 'columns');
     const columns = new Set<string>();
     for (const column of [table.keyColumn, ...table.columns]) {
       if (!identifier.test(column.id) || reservedNames.has(column.id.toLowerCase()) || columns.has(column.id))

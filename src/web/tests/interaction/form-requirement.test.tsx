@@ -10,6 +10,8 @@ it('marks a required field with an asterisk that assistive technology does not r
   const input = screen.getByRole('textbox', { name: 'Name' }) as HTMLInputElement;
   expect(input.required).toBe(true);
   expect(container.querySelector('.ui-field-mark-required')?.getAttribute('aria-hidden')).toBe('true');
+  // The stylesheet draws the asterisk, so the label's text is its name alone.
+  expect(container.querySelector('label')?.textContent).toBe('Name');
 });
 
 it('says Optional in words, as part of the control name, and never marks a plain field', () => {

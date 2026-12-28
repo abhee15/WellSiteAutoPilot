@@ -10,9 +10,11 @@ type FieldState = { id: string; 'aria-describedby'?: string; 'aria-invalid'?: Co
  * How a field says whether it must be filled in. Required is an asterisk (colour plus a symbol, so colour is never the
  * only cue) and is hidden from assistive technology, which already hears `required` from the control. Optional is the
  * word itself, muted, because it is part of the label a screen reader reads. The asterisk explains itself on hover. A field with neither is neither marked required nor optional.
+ * The asterisk is drawn by the stylesheet, not written in the label, so a label's text is only its name: what a test
+ * finds the field by, what copying the label gives, and what the label reads as wherever it is shown without styles.
  */
 export function RequirementMark({ required, optional }: { required?: boolean; optional?: boolean }) {
-  if (required) return <span className="ui-field-mark ui-field-mark-required" aria-hidden="true" title={t('form.requiredKey')}>*</span>;
+  if (required) return <span className="ui-field-mark ui-field-mark-required" aria-hidden="true" title={t('form.requiredKey')} />;
   // The space is a text node of its own, so the control's accessible name reads "Reason Optional", not "ReasonOptional".
   if (optional) return <>{' '}<span className="ui-field-mark ui-field-mark-optional">{t('form.optional')}</span></>;
   return null;

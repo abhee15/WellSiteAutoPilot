@@ -557,6 +557,7 @@ export function AuthoringFlow({
           <TextField
             label={t('flow.name')}
             maxLength={128}
+            required
             value={name}
             helper={
               name.trim() !== '' && takenNames.has(nameKey(name))
@@ -567,6 +568,7 @@ export function AuthoringFlow({
           />
           <SelectField
             label={t('flow.provider')}
+            required
             value={providerKey}
             onChange={(event) => setProviderKey(event.target.value)}
           >

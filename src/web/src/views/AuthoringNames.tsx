@@ -99,6 +99,9 @@ export function NameField({
       label={label}
       value={typed ?? name}
       maxLength={ruleLimits.maximumIdentifierLength}
+      // Every name is read by something else (a formula, a decision, a group's invariants), and fieldRequirements.ts
+      // lists each one as required, so a name field always carries the mark.
+      required
       error={
         pendingProblem
           ? nameError(pendingProblem) + ' ' + t('flow.nameKept', { name: name || t('flow.unnamed') })

@@ -684,7 +684,7 @@ it("does not call the inherited name of a new version taken, but still flags ano
   });
 });
 
-it('marks an empty When as required with a message, and clears both once a condition is typed', async () => {
+it('marks When as required on every rule, says so on an empty one, and clears the message once a condition is typed', async () => {
   vi.mocked(listGuidedModuleProviders).mockResolvedValue({ data: [] } as never);
   vi.mocked(listLogicModules).mockResolvedValue({ data: [] } as never);
   vi.mocked(listGuidedModuleDrafts).mockResolvedValue({ data: [] } as never);
@@ -706,12 +706,13 @@ it('marks an empty When as required with a message, and clears both once a condi
     render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
     fireEvent.click(await screen.findByText('Rules'));
     const [empty, filled] = await screen.findAllByLabelText(/^When/);
-    expect(filled.closest('.ui-field')?.querySelector('.ui-field-mark-required')).toBeNull();
+    // The mark says Save needs the field, filled or not; the message says this one is still empty.
+    expect(filled.closest('.ui-field')?.querySelector('.ui-field-mark-required')).not.toBeNull();
     expect(empty.closest('.ui-field')?.querySelector('.ui-field-mark-required')).not.toBeNull();
     expect(screen.getAllByText('Enter a condition.')).toHaveLength(1);
     fireEvent.change(empty, { target: { value: 'true' } });
     expect(screen.queryByText('Enter a condition.')).toBeNull();
-    expect(document.querySelector('.authoring-expression .ui-field-mark-required')).toBeNull();
+    expect(document.querySelectorAll('.authoring-expression .ui-field-mark-required').length).toBeGreaterThan(0);
   });
 });
 

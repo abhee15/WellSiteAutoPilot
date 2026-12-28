@@ -624,3 +624,21 @@ test('a counted noun picks its singular or plural from the number', () => {
     "write '{count} {count|well|wells}'");
   assert.match('{count} wells selected', fixedPlural, 'the guard sees a fixed plural');
 });
+
+test("an authoring field's required mark comes from its step's description in fieldRequirements.ts", () => {
+  // Gap 9: Save and the asterisk read the same description, so a mark is never set by hand beside it. The literal marks
+  // left are pinned: NameField (every name is required), the alarm id (shown only when an alarm is chosen) and the
+  // New module form's name and provider, which are not steps.
+  const pinned = { 'AuthoringNames.tsx': 1, 'AuthoringLogic.tsx': 1, 'AuthoringFlow.tsx': 2 };
+  const literal = /\brequired(?:=\{true\})?\s*$|\brequired=\{(?!isRequired\(|required\(|required\})/gm;
+  const found = {};
+  for (const file of readdirSync(join(root, 'views'))) {
+    if (!/^Authoring\w*\.tsx$/.test(file)) continue;
+    const count = [...readFileSync(join(root, 'views', file), 'utf8').matchAll(literal)].length;
+    if (count > 0) found[file] = count;
+  }
+  assert.deepEqual(found, pinned,
+    "mark a field with required={isRequired(<kind>Fields, '<field>', item, context)} so Save and the mark agree");
+  assert.equal([...'  required\n  required={item.when === ""}\n  required={isRequired(a)}'.matchAll(literal)].length, 2,
+    'the guard sees a bare mark and a hand-made condition');
+});
