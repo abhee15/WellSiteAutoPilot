@@ -10,7 +10,8 @@
 .adapter-operations .split-type-detail code { overflow-wrap: anywhere; }
 
 /* Keep contract columns readable; the shared table wrapper owns horizontal scrolling on narrow screens. */
-.adapter-operations .activity-table { min-width: calc(var(--layout-column-min) * 2); }
+/* Only the Gateway contract tables: the readings table above them stacks into cards instead of scrolling. */
+.adapter-operations .split-type-detail .activity-table { min-width: calc(var(--layout-column-min) * 2); }
 
 /* Read-only adapter reference: all values come from the shared design system. */
 .adapter-readiness-summary { display: grid; gap: var(--space-8); }
