@@ -190,7 +190,13 @@ export function AdapterReadings({
             ))}
           </ul>
         </section>
-        <section className="panel split-selected" tabIndex={-1} aria-label={t('adapterReference.selected')}>
+        {/* A tab stop: on a wide screen the pane scrolls and holds no control, so the keyboard needs it to reach the rows. */}
+        <section
+          className="panel split-selected"
+          role="region"
+          tabIndex={0}
+          aria-label={t('adapterReference.selected')}
+        >
           {selected ? (
             <>
               <ActionButton
