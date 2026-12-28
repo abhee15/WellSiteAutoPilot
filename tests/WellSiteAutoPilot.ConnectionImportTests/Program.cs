@@ -10,6 +10,7 @@ await AdapterCatalogueChecks.RunAsync();
 await AdapterReadRuleSetChecks.RunAsync();
 await AdapterAssetTypeChecks.RunAsync();
 AdapterQuantityNameChecks.Run();
+AdapterAttributeChecks.Run();
 await AdapterDescriptionVersionChecks.RunAsync();
 await AdapterStubChecks.RunAsync();
 await GuidedModuleSampleChecks.RunAsync();

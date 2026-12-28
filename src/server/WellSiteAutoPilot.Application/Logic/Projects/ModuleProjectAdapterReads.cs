@@ -15,7 +15,8 @@ public sealed record ModuleProjectApplicability(string Capability, string Quanti
 /// <summary>
 /// What an adapter lets a module read from one of its asset types, exactly as <see cref="AdapterReadRule.FromDescriptor"/> derives
 /// it from the adapter's descriptor. Lists are sorted so the same descriptor always gives the same file. It is generated, never
-/// written by hand.
+/// written by hand. <paramref name="AttributeQuantities"/> are the asset attributes it serves as text; a stub written before
+/// attributes existed has none, which means its adapter served none.
 /// </summary>
 public sealed record ModuleProjectAdapterReads(
     IReadOnlyList<string> CurrentQuantities,
@@ -28,7 +29,8 @@ public sealed record ModuleProjectAdapterReads(
     bool ServesDailyQuantities,
     bool ServesSetpoints,
     bool ServesAlarmCounts,
-    IReadOnlyList<ModuleProjectApplicability> Applicability)
+    IReadOnlyList<ModuleProjectApplicability> Applicability,
+    IReadOnlyList<string>? AttributeQuantities = null)
 {
     public static ModuleProjectAdapterReads From(AdapterReadRule rule)
     {
@@ -43,7 +45,8 @@ public sealed record ModuleProjectAdapterReads(
                 .OrderBy(name => name.Capability, StringComparer.Ordinal).ThenBy(name => name.Pattern, StringComparer.Ordinal)],
             rule.ServesDailyQuantities, rule.ServesSetpoints, rule.ServesAlarmCounts,
             [.. (rule.Applicability ?? []).Select(item => new ModuleProjectApplicability(item.CapabilityId, item.Quantity, Sorted(item.Classes)))
-                .OrderBy(item => item.Quantity, StringComparer.Ordinal).ThenBy(item => item.Capability, StringComparer.Ordinal)]);
+                .OrderBy(item => item.Quantity, StringComparer.Ordinal).ThenBy(item => item.Capability, StringComparer.Ordinal)],
+            Sorted(rule.AttributeQuantities));
     }
 }
 
@@ -73,7 +76,8 @@ public sealed record ModuleProjectAssetType(
         Classification is null ? null : [.. Reads.Applicability.Select(item =>
             new AdapterReadApplicability(item.Capability, item.Quantity, item.Classes.ToHashSet(StringComparer.Ordinal)))],
         [.. Reads.QuantityNames.Select(name => new AdapterQuantityName(name.Capability, name.Pattern))],
-        Reads.DailyQuantities.ToHashSet(StringComparer.Ordinal), Reads.AlarmQuantities.ToHashSet(StringComparer.Ordinal));
+        Reads.DailyQuantities.ToHashSet(StringComparer.Ordinal), Reads.AlarmQuantities.ToHashSet(StringComparer.Ordinal),
+        (Reads.AttributeQuantities ?? []).ToHashSet(StringComparer.Ordinal));
 }
 
 /// <summary>
@@ -105,6 +109,7 @@ public sealed record ModuleProjectUnservedInput(string InputId, string Quantity,
         GuidedInputSupport.CapabilityUnsupported => "the adapter does not serve this kind of read",
         GuidedInputSupport.ValueTypeUnsupported => "the adapter serves this reading as a number, so declare it as one",
         GuidedInputSupport.QuantityUnregistered => "the adapter does not serve this reading, or not in this way",
+        GuidedInputSupport.AttributeValuesRequired => "an asset attribute is text, so list the values the module handles",
         _ => "the adapter cannot serve this input"
     };
 }

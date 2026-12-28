@@ -5,7 +5,9 @@ namespace WellSiteAutoPilot.Integration.Contracts.Providers;
 /// <paramref name="AppliesTo"/> names the classes of its asset type the reading exists for (see <see cref="AdapterAssetClassification"/>);
 /// null means every object of that asset type may report it. <paramref name="QuantityPattern"/>, when set, makes the operation a
 /// family of readings: it serves any quantity whose whole name matches the pattern (see <see cref="AdapterQuantityNames"/>), and
-/// <paramref name="Quantity"/> is an example of one.
+/// <paramref name="Quantity"/> is an example of one. <paramref name="ValueExamples"/> are values an asset attribute read
+/// (<see cref="AdapterReadRules.AssetAttributeCapability"/>) is known to take, offered to authors as suggestions only: a provider
+/// may report others, so they never limit what a module may list.
 /// </summary>
 public sealed record AdapterOperationDescriptor(
     string Key,
@@ -27,7 +29,8 @@ public sealed record AdapterOperationDescriptor(
     AdapterOperationDocumentation? Documentation = null,
     string? StructuredJsonSchema = null,
     IReadOnlyList<string>? AppliesTo = null,
-    string? QuantityPattern = null);
+    string? QuantityPattern = null,
+    IReadOnlyList<string>? ValueExamples = null);
 
 public sealed record AdapterOperationSchema(string Id, IReadOnlyList<AdapterOperationField> Fields, string DataType = "object");
 public sealed record AdapterOperationField(string Name, string DataType, bool Required, string Description);

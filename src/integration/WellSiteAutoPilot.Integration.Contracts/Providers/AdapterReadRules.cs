@@ -7,6 +7,8 @@
 /// <paramref name="Applicability"/> say which classes of the asset type a reading exists for (ForeSite's well types).
 /// <paramref name="QuantityNames"/> are the reading families the adapter serves by name (CygNet's points, ForeSite's daily fields
 /// and alarm types); <paramref name="DailyQuantities"/> and <paramref name="AlarmQuantities"/> its fixed daily and alarm readings.
+/// <paramref name="AttributeQuantities"/> are the facts it records about the asset that a module may read as text (a controller's
+/// device type, see <see cref="AdapterReadRules.AssetAttributeCapability"/>).
 /// </summary>
 public sealed record AdapterReadRule(
     string AdapterKey,
@@ -22,7 +24,8 @@ public sealed record AdapterReadRule(
     IReadOnlyList<AdapterReadApplicability>? Applicability = null,
     IReadOnlyList<AdapterQuantityName>? QuantityNames = null,
     IReadOnlySet<string>? DailyQuantities = null,
-    IReadOnlySet<string>? AlarmQuantities = null)
+    IReadOnlySet<string>? AlarmQuantities = null,
+    IReadOnlySet<string>? AttributeQuantities = null)
 {
     /// <summary>
     /// False only when the asset's class is known and the adapter declares that this reading (by capability and quantity) exists
@@ -51,6 +54,14 @@ public sealed record AdapterReadRule(
     public bool ServesAlarmCount(string? quantity, string? requiredCapability) =>
         requiredCapability == AdapterReadRules.EngineeringAlarmCapability && quantity is not null &&
         (AlarmQuantities?.Contains(quantity) == true || AdapterQuantityNames.Serves(QuantityNames, requiredCapability, quantity));
+    /// <summary>
+    /// True when this adapter serves this fact about the asset (an attribute such as the controller's device type) as text. An
+    /// attribute is a fixed, named reading of the asset type: it is never a family of names.
+    /// </summary>
+    public bool ServesAttribute(string? quantity, string? requiredCapability) =>
+        requiredCapability == AdapterReadRules.AssetAttributeCapability && quantity is not null &&
+        AttributeQuantities?.Contains(quantity) == true;
+
     /// <summary>
     /// The rule an adapter's own descriptor implies for one of its asset types: what it declares it reads from objects of that
     /// resource kind, and no more. Null when the resource kind is not one of its asset types or nothing can be read from it.
@@ -83,7 +94,8 @@ public sealed record AdapterReadRule(
             QuantityNames: [.. reads.Where(operation => operation.QuantityPattern is not null)
                 .Select(operation => new AdapterQuantityName(operation.CapabilityId, operation.QuantityPattern!)).Distinct()],
             DailyQuantities: Quantities(AdapterReadRules.EngineeringDailyCapability),
-            AlarmQuantities: Quantities(AdapterReadRules.EngineeringAlarmCapability));
+            AlarmQuantities: Quantities(AdapterReadRules.EngineeringAlarmCapability),
+            AttributeQuantities: Quantities(AdapterReadRules.AssetAttributeCapability));
     }
 
     /// <summary>
@@ -155,6 +167,8 @@ public sealed record AdapterReadRule(
             ServesDaily(quantity, requiredCapability) || ServesWellTest(quantity, requiredCapability) ||
             ServesWellTestValid(quantity, requiredCapability) ||
             ServesSetpoint(quantity, requiredCapability) || ServesAlarmCount(quantity, requiredCapability) ||
+            // An attribute is text served by its capability alone, like a daily value; it is never a number.
+            ServesAttribute(quantity, requiredCapability) ||
             StructuredCurrentReads?.Any(read => read.Quantity == quantity && read.RequiredCapability == requiredCapability &&
                                                 read.SchemaId == schemaId) == true);
 }
@@ -201,6 +215,21 @@ public static class AdapterReadRules
 
     /// <summary>How many alarms the provider reports active on the well, or of one alarm type (see <see cref="ForeSiteAlarmContract"/>); stamped at the read.</summary>
     public const string EngineeringAlarmCapability = "engineering.alarm";
+
+    /// <summary>
+    /// A fact the provider records about the asset, read as text: for example the device type of the controller on a well, which
+    /// decides which setpoints exist and how a module must treat them. A module declares it as an enum input that lists the values
+    /// it handles, so a value it does not list fails the run instead of taking a branch meant for another controller. It has no
+    /// unit and no source time of its own (it is stamped when read), so it takes neither a unit nor a maximum age.
+    /// </summary>
+    public const string AssetAttributeCapability = "asset.attribute";
+
+    /// <summary>
+    /// True for the capabilities a rules module declares by capability alone, with no schema: the schemaless scalar numbers and
+    /// the asset attribute text.
+    /// </summary>
+    public static bool IsDeclaredByCapability(string? capability) =>
+        IsSchemalessScalarCapability(capability) || capability == AssetAttributeCapability;
 
     /// <summary>True for the capabilities that read one scalar number.</summary>
     public static bool IsScalarCapability(string? capability) =>

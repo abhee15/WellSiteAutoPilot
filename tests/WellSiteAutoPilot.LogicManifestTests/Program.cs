@@ -5,6 +5,7 @@ using WellSiteAutoPilot.Failures;
 
 InputPolicyChecks.Run();
 HistoryInputChecks.Run();
+await AttributeInputChecks.RunAsync();
 OptionalInputChecks.Run();
 GuidedAuthoringGuidanceChecks.Run();
 AdapterScheduleFloorChecks.Run();

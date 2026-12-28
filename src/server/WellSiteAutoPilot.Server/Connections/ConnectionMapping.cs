@@ -25,7 +25,7 @@ internal static class ConnectionMapping
             operation.StructuredResponse is null ? null : ToSchema(operation.StructuredResponse),
             operation.Documentation is not { } docs ? null : new(docs.Invocation, docs.ExecutionBoundary,
                 docs.RequestExampleJson, docs.ResponseExampleJson, docs.ProviderReference),
-            operation.StructuredJsonSchema, operation.QuantityPattern, operation.AppliesTo)).ToArray(),
+            operation.StructuredJsonSchema, operation.QuantityPattern, operation.AppliesTo, operation.ValueExamples)).ToArray(),
         adapter.ReadCapabilityGroups().Select(group => new AdapterCapabilityGroupResponse(group.Key, group.DisplayName,
             group.Description, group.ContractVersion, group.OperationKeys,
             group.Workflows?.Select(workflow => new AdapterWorkflowGuideResponse(
