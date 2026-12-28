@@ -191,8 +191,6 @@ export const englishMessages = {
   'logicDetail.selectedRevision': 'Selected revision settings',
   'logicDetail.editingNotice':
     'Finish or cancel this new revision before changing tabs. Previously saved revisions remain unchanged.',
-  'logicDetail.authoringMode':
-    'The existing editor creates Shadow revisions. Authoring for other modes will be refined separately.',
   'logicDetail.changedElsewhere':
     'The active revision changed elsewhere. Reload before activating a revision or requesting a run. Existing draft inputs are retained.',
   'logicDetail.activityUnavailable':

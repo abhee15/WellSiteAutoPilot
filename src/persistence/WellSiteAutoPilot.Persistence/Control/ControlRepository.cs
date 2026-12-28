@@ -35,7 +35,7 @@ public sealed class ControlRepository(WellSiteAutoPilotDbContext dbContext, Time
             entity.AllowApprovedRecommendations);
     }
 
-    public async Task<AutonomyPolicy?> GetPolicyAuthorizedAsync(AccessSubject subject, Guid configuredLogicId,
+    public async Task<AuthorizedAutonomyPolicy?> GetPolicyAuthorizedAsync(AccessSubject subject, Guid configuredLogicId,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(subject);
@@ -43,7 +43,7 @@ public sealed class ControlRepository(WellSiteAutoPilotDbContext dbContext, Time
             subject.Groups, (clock ?? TimeProvider.System).GetUtcNow());
         // Same answer for "missing" and "not allowed": a caller cannot probe which configurations exist.
         return await readable.AnyAsync(item => item.Id == configuredLogicId, cancellationToken)
-            ? await GetPolicyAsync(configuredLogicId, cancellationToken)
+            ? new AuthorizedAutonomyPolicy(await GetPolicyAsync(configuredLogicId, cancellationToken))
             : null;
     }
 

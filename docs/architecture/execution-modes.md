@@ -86,7 +86,7 @@ records its `Origin` (`Autonomous` or `ApprovedRecommendation`).
 | --- | --- | --- |
 | `GET /control/kill-switch` | `RecommendationsRead` | global state, includes the deployment switch |
 | `PUT /control/kill-switch` | `ControlManage` | audited |
-| `GET /control/policies/{configuredLogicId}` | `RecommendationsRead` | scoped: needs read access to every Asset the configuration touches; a missing and a forbidden configuration look the same |
+| `GET /control/policies/{configuredLogicId}` | `RecommendationsRead` | scoped: needs read access to every Asset the configuration touches; a missing and a forbidden configuration look the same (404); a readable one with no policy yet answers 204, which permits no command |
 | `PUT /control/policies/{configuredLogicId}` | `ControlManage` | simulator sink only; sets the approved-execution opt-in |
 | `POST /control/recommendations/{recommendationId}/execute` | `ControlManage` | plus decide scope on the recommendation's Assets; see above |
 | `POST /control/actions/{actionId}/verify` | `ControlManage` | plus decide scope on the action's recommendation; asks the sink what the target holds now |

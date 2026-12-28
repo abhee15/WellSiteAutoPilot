@@ -14,7 +14,7 @@ const stored = {
 };
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-/** A policy server: GET answers the stored policy (404 when none), PUT stores what it is given. The kill-switch
+/** A policy server: GET answers the stored policy (204 when none), PUT stores what it is given. The kill-switch
  * endpoint answers Autonomous as enabled for the deployment unless a test says otherwise. */
 function server(initial: Record<string, unknown> | null, autonomousControlEnabled = true) {
   const state = { value: initial };
@@ -30,7 +30,7 @@ function server(initial: Record<string, unknown> | null, autonomousControlEnable
       puts.push(body);
       state.value = { ...stored, ...body, updatedBy: 'FIELD\\operator' };
     }
-    return state.value ? new Response(JSON.stringify(state.value)) : new Response('{}', { status: 404 });
+    return state.value ? new Response(JSON.stringify(state.value)) : new Response(null, { status: 204 });
   });
   vi.stubGlobal('fetch', http);
   return { puts, http };

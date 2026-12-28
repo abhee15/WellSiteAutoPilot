@@ -129,12 +129,12 @@ export function ConfiguredLogicWorkspace({ selectedId, canManage, userId, canReq
     if (next === 'activity') setActivityOpened(true);
   }
   function copyRevision(revision: VerifiedRevision) {
-    if (mutationBlocked || revision.mode !== 'Shadow') return;
+    if (mutationBlocked) return;
     setEditDraft(false); setSource(revision); setEditing(true); setTab('configuration'); setConfirmId(null); setDeleteId(null); setShowShadow(false);
   }
 
   function editRevision(revision: VerifiedRevision) {
-    if (mutationBlocked || revision.status !== 'Draft' || revision.mode !== 'Shadow') return;
+    if (mutationBlocked || revision.status !== 'Draft') return;
     setEditDraft(true); setSource(revision); setEditing(true); setTab('configuration'); setConfirmId(null); setDeleteId(null); setShowShadow(false);
   }
 
@@ -253,7 +253,7 @@ export function ConfiguredLogicWorkspace({ selectedId, canManage, userId, canReq
     {detail && <>
       {changedElsewhere && <Notice tone="warning">{t('logicDetail.changedElsewhere')}</Notice>}
       <div className="setup-actions">
-        {mayManage && (active ?? ordered[0])?.mode === 'Shadow' && <ActionButton label={t('logicDetail.createRevision')}
+        {mayManage && (active ?? ordered[0]) && <ActionButton label={t('logicDetail.createRevision')}
           disabled={mutationBlocked || editing} onClick={() => copyRevision((active ?? ordered[0])!)} />}
         {active?.mode === 'Shadow' && userId && canRequestShadow && detail.canRequestShadow && <ActionButton
           label={t('logicDetail.runActive', { number: active.revisionNumber ?? '—' })} disabled={mutationBlocked || editing}
@@ -299,12 +299,11 @@ export function ConfiguredLogicWorkspace({ selectedId, canManage, userId, canReq
                 disabled={mutationBlocked} onClick={() => void transition(selected, 'validate')} />}
               {selected.status === 'Validated' && <ActionButton variant="primary" label={t('setup.reviewActivation', { number: selected.revisionNumber ?? '—' })}
                 disabled={mutationBlocked} onClick={() => { setAcknowledged(false); setConfirmId(selected.id); }} />}
-              {selected.status === 'Draft' && selected.mode === 'Shadow' && <ActionButton label={t('draftEditor.edit', { number: selected.revisionNumber ?? '—' })}
+              {selected.status === 'Draft' && <ActionButton label={t('draftEditor.edit', { number: selected.revisionNumber ?? '—' })}
                 disabled={mutationBlocked} onClick={() => editRevision(selected)} />}
-              {selected.mode === 'Shadow'
-                ? <ActionButton label={t('setup.copyRevision', { number: selected.revisionNumber ?? '—' })}
-                  disabled={mutationBlocked} onClick={() => copyRevision(selected)} />
-                : <p className="logic-detail-note">{t('logicDetail.authoringMode')}</p>}
+              {/* The editor authors every mode and starts from the copied revision's own (gap 65). */}
+              <ActionButton label={t('setup.copyRevision', { number: selected.revisionNumber ?? '—' })}
+                disabled={mutationBlocked} onClick={() => copyRevision(selected)} />
               {selected.status === 'Draft' && <ActionButton variant="danger" label={t('setup.deleteRevision', { number: selected.revisionNumber ?? '—' })}
                 disabled={mutationBlocked} onClick={() => setDeleteId(selected.id)} />}
             </div>}

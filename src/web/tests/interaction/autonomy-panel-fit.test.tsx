@@ -42,7 +42,7 @@ function fixture(module: LogicModuleResponse, mode: 'Recommendation' | 'Autonomo
   const http = vi.fn(async (url: string) => {
     if (url === '/api/v1/configured-logic/' + configId) return response(detail);
     if (url === '/api/v1/control/policies/' + configId)
-      return storedPolicy ? response(storedPolicy) : response({}, 404);
+      return storedPolicy ? response(storedPolicy) : new Response(null, { status: 204 });
     if (url === '/api/v1/control/kill-switch') return killSwitchResponse(autonomousControlEnabled);
     return response({});
   });

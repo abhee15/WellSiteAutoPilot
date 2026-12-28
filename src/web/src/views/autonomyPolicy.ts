@@ -183,12 +183,15 @@ async function readPolicy(response: Response, configuredLogicId: string): Promis
     updatedBy: body.updatedBy, updatedAtUtc: body.updatedAtUtc };
 }
 
-/** The policy of one configured logic, or null when it has none yet (which means no command is permitted). */
+/**
+ * The policy of one configured logic, or null when it has none yet (which means no command is permitted). The server
+ * answers that state with 204; 404 means the configuration itself is missing or unreadable, and is an error.
+ */
 export async function fetchAutonomyPolicy(
   configuredLogicId: string, signal: AbortSignal, fetcher: typeof fetch = fetch,
 ): Promise<AutonomyPolicy | null> {
   const response = await fetcher(endpoint(configuredLogicId), { credentials: 'same-origin', cache: 'no-store', signal });
-  if (response.status === 404) return null;
+  if (response.status === 204) return null;
   if (!response.ok) throw failFor(response.status);
   return readPolicy(response, configuredLogicId);
 }
