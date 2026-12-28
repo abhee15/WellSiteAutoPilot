@@ -52,7 +52,7 @@ CHECK = """() => {
       return false;
     };
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-      acceptNode: node => node.textContent.trim() && !node.parentElement.closest('[hidden], .visually-hidden')
+      acceptNode: node => node.textContent.trim() && !node.parentElement.closest('[hidden], .visually-hidden, .empty-state')
         && getComputedStyle(node.parentElement).visibility !== 'hidden' && !insideBox(node) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT });
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const range = document.createRange(); range.selectNodeContents(node); consider(range.getClientRects()[0]);
@@ -77,7 +77,8 @@ CHECK = """() => {
     gutters.push([(panel.getAttribute('aria-label') || panel.className || 'section').toString().slice(0, 30),
                   Math.round(titleLeft - panel.getBoundingClientRect().left)]);
     for (const child of panel.children) {
-      // Centred empty states and end-aligned toolbars are laid out by their own rule.
+      // Centred empty states (EmptyState, at any depth: their text is skipped above) and end-aligned toolbars are laid
+      // out by their own rule.
       const childStyle = child === head || !shown(child) ? null : getComputedStyle(child);
       if (!childStyle || childStyle.textAlign === 'center' || ['flex-end', 'end', 'right'].includes(childStyle.justifyContent)) continue;
       const left = leftmost(child, panel.getBoundingClientRect().left);
