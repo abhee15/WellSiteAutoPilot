@@ -1537,7 +1537,7 @@ v1.MapPost("/guided-module-drafts/{id:guid}/rules-live-preview",
             result.Result is null ? null : ToRulesPreview(request.ExpectedRevision, result.Result),
             result.Readings.Select(item => new GuidedLiveReadingResponse(item.InputId, item.Quantity, item.Value,
                 item.Unit, item.TimestampUtc, item.Quality, item.TimestampKind, ToLiveHistory(item.History), item.Text)).ToArray(),
-            result.FailureInputId, result.FailureProviderMessage);
+            result.FailureInputId, result.FailureProviderMessage, ToUnitMismatch(result.FailureUnits));
     })
     .WithName("PreviewGuidedModuleRulesWithLiveInputs").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
     .Produces<GuidedRulesLivePreviewResponse>();
@@ -1614,7 +1614,7 @@ v1.MapPost("/guided-module-drafts/{id:guid}/asset-compatibility",
             access.Subject, cancellationToken);
         return new GuidedAssetCompatibilityResponse(inputs.Select(item => new GuidedInputCompatibilityResponse(
             item.InputId, item.Quantity, item.Status, item.ReasonCode, item.AgeSeconds, item.MaximumAgeSeconds,
-            item.ProviderMessage)).ToArray());
+            item.ProviderMessage, ToUnitMismatch(item.Units))).ToArray());
     })
     .WithName("CheckGuidedModuleAssetCompatibility").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
     .Produces<GuidedAssetCompatibilityResponse>();
@@ -2305,6 +2305,9 @@ static async Task<GuidedModuleDraftContent> ReadGuidedContentAsync(string? manif
     return new(manifest with { EntryPoint = GuidedContractDraft.UnsetEntryPoint }, ToSourceHints(sourceHints),
         rulesJson, scenariosJson);
 }
+
+static GuidedUnitMismatchResponse? ToUnitMismatch(InputUnitMismatch? units) =>
+    units is null ? null : new(units.Reported, units.Declared);
 
 static GuidedLiveHistoryResponse? ToLiveHistory(WellSiteAutoPilot.Integration.Contracts.Providers.HistoryProvenance? history) =>
     history is null ? null : new(history.WindowStartUtc, history.WindowEndUtc, history.SampleCount, history.ExcludedSampleCount,

@@ -945,6 +945,64 @@ it('names the reading that stopped a live preview and shows what its provider sa
   }
 });
 
+it('says which unit a reading came in when it stops a live preview for its unit (gap 62)', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify([{ id: 'w1', name: 'Well 7', isActive: true, ownerConnectionId: 'source', path: [] }]),
+        ),
+    ),
+  );
+  const units = { reported: 'second', declared: 's' };
+  vi.mocked(checkGuidedModuleAssetCompatibility).mockResolvedValue({
+    data: {
+      inputs: [
+        { inputId: 'run', quantity: 'TMRUNT', status: 'Rejected', reasonCode: 'EXECUTION_INPUT_UNIT_MISMATCH', units },
+      ],
+    },
+  } as never);
+  vi.mocked(previewGuidedModuleRulesWithLiveInputs).mockResolvedValue({
+    data: {
+      failureCode: 'EXECUTION_INPUT_UNIT_MISMATCH',
+      failureInputId: 'run',
+      failureUnits: units,
+      readings: [
+        {
+          inputId: 'run',
+          quantity: 'TMRUNT',
+          value: 78660,
+          unit: 'second',
+          timestampUtc: '2026-12-28T05:00:00Z',
+          quality: 'Good',
+        },
+      ],
+    },
+  } as never);
+  try {
+    render(
+      <GuidedLivePreview
+        draftId="d-gap62"
+        revision={1}
+        inputs={[{ id: 'run', quantity: 'TMRUNT', name: 'Run time today' }]}
+        onSaveScenario={() => {}}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('Asset name or ID'), { target: { value: 'well' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Find assets' }));
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Asset' }), { target: { value: 'w1' } });
+    const said = /The reading came in second, but the module declares s\./;
+    // The asset check already names both units.
+    expect(await screen.findByText(said)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Run live preview' }));
+    expect(await screen.findByText('Stopped at Run time today.')).toBeTruthy();
+    expect(screen.getAllByText(said)).toHaveLength(2);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it('states the preview is read-only and saves a live run as a scenario with the observed outcome', async () => {
   const fetch = vi.fn(
     async () =>

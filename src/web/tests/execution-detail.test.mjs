@@ -223,6 +223,27 @@ test('a refused read shows what the provider itself said, on the input and besid
   assert.doesNotMatch(injected, /<img/);
 });
 
+test('a reading refused for its unit says what it came in and what the module declares (gap 62)', () => {
+  const row = { requirementId: 'run', assetId: id, connectionId: secondId, quantity: 'TMRUNT',
+    value: 78660, unit: 'second', quality: 'Good', timestampUtc: '2026-12-28T05:00:00Z', retrievedAtUtc: '2026-12-28T05:00:01Z',
+    timestampKind: null, outcomeCode: 'EXECUTION_INPUT_UNIT_MISMATCH', declaredUnit: 's' };
+  const [kept] = detail.executionInputObservations(JSON.stringify({ inputDiagnostics: [row] }));
+  assert.equal(kept.unit, 'second');
+  assert.equal(kept.declaredUnit, 's');
+  assert.equal(detail.unitMismatchText('second', 's'), 'The reading came in second, but the module declares s.');
+  assert.equal(detail.unitMismatchText('s', 's'), null);
+  assert.equal(detail.unitMismatchText(null, 's'), null);
+  // The declared unit is shown only beside a unit mismatch, and only as one short line.
+  for (const other of [{ outcomeCode: 'EXECUTION_INPUT_STALE' }, { declaredUnit: 'x'.repeat(detail.UNIT_MAXIMUM + 1) }, { declaredUnit: 'a\nb' }]) {
+    const [rowOnly] = detail.executionInputObservations(JSON.stringify({ inputDiagnostics: [{ ...row, ...other }] }));
+    assert.equal(rowOnly.declaredUnit, undefined);
+  }
+  const html = renderToStaticMarkup(createElement(panel.ExecutionDetailContent, {
+    detail: { ...response, status: 'Failed', failureCode: row.outcomeCode, outputJson: JSON.stringify({ inputDiagnostics: [row] }) },
+  }));
+  assert.match(html, /<dd>The reading came in second, but the module declares s\.<\/dd>/);
+});
+
 test('stale controller acquisition retains Good quality and scan provenance without an unverified warning', () => {
   const row = { requirementId: 'fillage', assetId: id, connectionId: secondId, quantity: 'PumpFillage',
     value: 82, unit: '%', quality: 'Good', timestampUtc: '2026-10-27T05:00:00Z',

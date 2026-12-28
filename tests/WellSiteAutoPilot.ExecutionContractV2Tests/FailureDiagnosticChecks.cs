@@ -32,7 +32,8 @@ internal static class FailureDiagnosticChecks
             }
         }
         await ProviderMessagesAsync(request, now);
-        Console.WriteLine("Failed-input evidence preserves stale values and reasons, caps observations at 64 and excludes raw provider metadata.");
+        await UnitMismatchAsync(request, now);
+        Console.WriteLine("Failed-input evidence preserves stale values and reasons, the unit a refused reading came in, caps observations at 64 and excludes raw provider metadata.");
     }
 
     /// <summary>
@@ -63,6 +64,39 @@ internal static class FailureDiagnosticChecks
                 throw new InvalidOperationException("Provider messages must reach the evidence normalized and within budget: " +
                     carried.Length + " carried, " + json.Length + " bytes.");
         }
+    }
+
+    /// <summary>
+    /// Gap 62: a reading refused only for its unit keeps the unit the provider reported, so run details can say what it came in.
+    /// The worker never states the declared unit; the Server adds that from the run's own snapshot.
+    /// </summary>
+    private static async Task UnitMismatchAsync(ExecutionRequestedV2 request, DateTimeOffset now)
+    {
+        var engine = new ModuleExecutionEngine(new ReportingReader("second", now), new BuiltInLogicModuleResolver());
+        var one = request with { ModuleId = "weatherford.sample-shadow-read", Inputs = [request.Inputs.First() with { CanonicalUnit = "s" }] };
+        try
+        {
+            await engine.ExecuteObservedAsync(one, "unit-mismatch", now);
+            throw new InvalidOperationException("A reading in the wrong unit reached the module.");
+        }
+        catch (WellSiteAutoPilotException error) when (error.Code == "EXECUTION_INPUT_UNIT_MISMATCH")
+        {
+            var observation = error.Data.Values.OfType<ExecutionInputDiagnosticV1[]>().Single().Single();
+            if (observation is not { Unit: "second", Value: 42m, OutcomeCode: "EXECUTION_INPUT_UNIT_MISMATCH", DeclaredUnit: null })
+                throw new InvalidOperationException("A unit mismatch must keep the reported unit and leave the declared unit to the Server: " +
+                    JsonSerializer.Serialize(observation, JsonOptions));
+        }
+    }
+
+    private sealed class ReportingReader(string unit, DateTimeOffset now) : IExecutionInputReader
+    {
+        public Task<WellSiteAutoPilot.Integration.Contracts.Providers.EngineeringValue> GetCurrentAsync(Guid executionId,
+            ExecutionInputBindingV2 input, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new WellSiteAutoPilot.Integration.Contracts.Providers.EngineeringValue(input.Quantity, 42m, unit,
+                now.AddSeconds(-5), "Good", "fixture", now));
+
+        public Task<WellSiteAutoPilot.Integration.Contracts.Providers.EngineeringValue> GetCurrentAsync(string assetExternalId,
+            string quantity, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 
     private sealed class RefusingReader(string providerMessage) : IExecutionInputReader
