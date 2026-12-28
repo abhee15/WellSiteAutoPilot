@@ -522,10 +522,10 @@ test('an empty list or pane is EmptyState (EmptyRow in a table), never a Notice 
 test('a section title is DetailSection in a detail pane and Section in a form, never a bare <h4>', () => {
   // A bare <h4> takes the browser-default heading look, which matches neither the detail pane's small-caps label nor
   // a form's Section title. The files below still hold one: form steps waiting to move to Section (asset view editor,
-  // logic setup, connection import, role editor), the run history's pane headers, the approval confirmation, and
-  // the autonomy policy panel. The counts can only shrink.
+  // logic setup, connection import, role editor), the run history's pane headers and the approval confirmation.
+  // The counts can only shrink.
   const remaining = {
-    'views/AssetViewEditor.tsx': 1, 'views/AutonomyPolicyPanel.tsx': 3, 'views/ConfiguredLogicSetupPanel.tsx': 1,
+    'views/AssetViewEditor.tsx': 1, 'views/ConfiguredLogicSetupPanel.tsx': 1,
     'views/ConnectionImport.tsx': 1, 'views/ExecutionHistory.tsx': 2, 'views/ModuleApprovalControls.tsx': 1,
     'views/RoleCatalogPage.tsx': 1,
   };

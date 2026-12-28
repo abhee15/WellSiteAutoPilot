@@ -29,6 +29,8 @@ interface DetailSectionProps {
   hint?: ReactNode;
   /** The section's accessible name when the title is not plain text. */
   label?: string;
+  /** Short state at the end of the title row, such as a status. */
+  meta?: ReactNode;
   /** Extra class for the screen's own layout inside the section; never for the section's look. */
   className?: string;
   children?: ReactNode;
@@ -38,13 +40,20 @@ interface DetailSectionProps {
  * A titled part of a record's detail pane. The pane's own title carries the weight, so a section title is a quiet
  * small-caps label; forms use Section instead. Every detail pane shares this title and spacing.
  */
-export function DetailSection({ title, hint, label, className, children }: DetailSectionProps) {
+export function DetailSection({ title, hint, label, meta, className, children }: DetailSectionProps) {
   return (
     <section
       className={['detail-section', className].filter(Boolean).join(' ')}
       aria-label={label ?? (typeof title === 'string' ? title : undefined)}
     >
-      <h4 className="detail-section-title">{title}</h4>
+      {meta ? (
+        <div className="detail-section-head">
+          <h4 className="detail-section-title">{title}</h4>
+          {meta}
+        </div>
+      ) : (
+        <h4 className="detail-section-title">{title}</h4>
+      )}
       {hint && <p className="detail-section-hint">{hint}</p>}
       {children}
     </section>

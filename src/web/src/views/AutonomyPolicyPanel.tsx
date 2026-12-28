@@ -4,6 +4,7 @@ import { ActionButton } from '../components/ActionButton';
 import { Status } from '../components/Status';
 import { CheckboxField, FormActions, TextField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
+import { DetailSection } from '../components/Section';
 import { t } from '../localization';
 import { formatDetailTimestamp } from './executionDetail';
 import {
@@ -168,10 +169,9 @@ export function AutonomyPolicyPanel({ configuredLogicId, canManage, disabled = f
 
   if (!loaded) {
     return (
-      <section className="panel autonomy-policy" aria-label={t('autonomyPolicy.heading')}>
-        <div className="panel-header"><h4>{t('autonomyPolicy.heading')}</h4></div>
+      <DetailSection title={t('autonomyPolicy.heading')}>
         {loadError ? <Notice tone="error">{errors[loadError]}</Notice> : <Notice>{t('autonomyPolicy.loading')}</Notice>}
-      </section>
+      </DetailSection>
     );
   }
 
@@ -180,19 +180,15 @@ export function AutonomyPolicyPanel({ configuredLogicId, canManage, disabled = f
   // fully-interactive panel that cannot presently do anything.
   if (!autonomousOn && !draft) {
     return (
-      <section className="panel autonomy-policy" aria-label={t('autonomyPolicy.heading')}>
-        <div className="panel-header"><h4>{t('autonomyPolicy.heading')}</h4></div>
+      <DetailSection title={t('autonomyPolicy.heading')}>
         <Notice announce={false}>{t('autonomyPolicy.deploymentOff')}</Notice>
-      </section>
+      </DetailSection>
     );
   }
   return (
-    <section className="panel autonomy-policy" aria-label={t('autonomyPolicy.heading')}>
-      <div className="panel-header">
-        <h4>{t('autonomyPolicy.heading')}</h4>
-        <Status value={policy?.enabled ? t('autonomyPolicy.enabled') : t('autonomyPolicy.off')}
-          tone={policy?.enabled ? 'success' : 'neutral'} />
-      </div>
+    <DetailSection title={t('autonomyPolicy.heading')}
+      meta={<Status value={policy?.enabled ? t('autonomyPolicy.enabled') : t('autonomyPolicy.off')}
+        tone={policy?.enabled ? 'success' : 'neutral'} />}>
       <p>{t('autonomyPolicy.scope')}</p>
       {saved && !draft && <Notice tone="success">{t('autonomyPolicy.saved')}</Notice>}
       {!policy && <p>{t('autonomyPolicy.none')}</p>}
@@ -270,6 +266,6 @@ export function AutonomyPolicyPanel({ configuredLogicId, canManage, disabled = f
           </FormActions>
         </form>
       )}
-    </section>
+    </DetailSection>
   );
 }
