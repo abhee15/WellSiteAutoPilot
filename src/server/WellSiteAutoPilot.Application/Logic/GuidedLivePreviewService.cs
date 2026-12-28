@@ -44,8 +44,8 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         var emptyHistory = new List<string>();
         // The first input that stops the preview, with what its provider said, so the author sees which reading and why.
         PreviewFailure? failure = null;
-        void Fail(string inputId, string code, string? providerMessage = null) =>
-            failure ??= new(code, inputId, providerMessage);
+        void Fail(string inputId, string code, string? providerMessage = null, InputUnitMismatch? units = null) =>
+            failure ??= new(code, inputId, providerMessage, units);
         foreach (var input in manifest.DataRequirements)
         {
             if (draft.Content.SourceHints?.Any(item => item.InputId == input.Id) == true)
@@ -62,9 +62,12 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
                 continue;
             }
 
+            // The unit the provider reported, kept so a unit mismatch can name both units.
+            string? reportedUnit = null;
             try
             {
                 var value = await ReadInputAsync(initial, WithWindow(draft, input), asOf, cancellationToken);
+                reportedUnit = value.Unit;
                 readings.Add(new(input.Id, value.Quantity, value.Value, value.Unit, value.TimestampUtc, value.Quality, value.TimestampKind)
                     { History = value.History, Text = value.Text });
                 if (input.IsEnum ? value.Text is null || value.StructuredValue is not null
@@ -93,7 +96,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
             catch (WellSiteAutoPilotException exception) when (exception.Kind is FailureKind.Validation or
                 FailureKind.DependencyUnavailable or FailureKind.DependencyTimeout)
             {
-                Fail(input.Id, exception.Code, exception.ProviderMessage);
+                Fail(input.Id, exception.Code, exception.ProviderMessage, InputUnitMismatch.Of(exception.Code, reportedUnit, input.CanonicalUnit));
             }
         }
 
@@ -102,7 +105,7 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
             ? await drafts.PreviewRulesAsync(draftId, expectedRevision, values, new Dictionary<string, decimal>(), subject, texts, null, emptyHistory, asOf, cancellationToken: cancellationToken)
             : null;
         return new(result, failure?.Code, readings)
-            { FailureInputId = failure?.InputId, FailureProviderMessage = failure?.ProviderMessage };
+            { FailureInputId = failure?.InputId, FailureProviderMessage = failure?.ProviderMessage, FailureUnits = failure?.Units };
     }
 
     public async Task<IReadOnlyList<GuidedInputCompatibility>> CheckCompatibilityAsync(Guid draftId, int expectedRevision,
@@ -188,10 +191,12 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
         LogicDataRequirement input, CancellationToken cancellationToken)
     {
         DateTimeOffset? observedAt = null;
+        string? reportedUnit = null;
         try
         {
             var value = await ReadInputAsync(source, input, clock.GetUtcNow(), cancellationToken);
             observedAt = value.TimestampUtc;
+            reportedUnit = value.Unit;
             var structuredInput = input.RequiredCapability == AdapterReadRules.StructuredCurrentCapability;
             if ((value.StructuredValue is not null) != structuredInput)
                 return new(input.Id, input.Quantity, "Rejected", "EXECUTION_INPUT_SHAPE_UNSUPPORTED");
@@ -217,7 +222,11 @@ public sealed class GuidedLivePreviewService(GuidedModuleDraftService drafts, IA
             return exception.Code == "EXECUTION_INPUT_STALE" && observedAt is { } at
                 ? new(input.Id, input.Quantity, status, exception.Code,
                     (long)(clock.GetUtcNow() - at).TotalSeconds, input.MaximumAgeSeconds)
-                : new(input.Id, input.Quantity, status, exception.Code) { ProviderMessage = exception.ProviderMessage };
+                : new(input.Id, input.Quantity, status, exception.Code)
+                {
+                    ProviderMessage = exception.ProviderMessage,
+                    Units = InputUnitMismatch.Of(exception.Code, reportedUnit, input.CanonicalUnit)
+                };
         }
     }
 
@@ -765,6 +774,9 @@ public sealed record GuidedInputCompatibility(string InputId, string Quantity, s
 {
     /// <summary>What the provider said when it refused this input's read (ADR-014); null when it said nothing.</summary>
     public string? ProviderMessage { get; init; }
+
+    /// <summary>The reported and declared units when the reading was refused only for its unit (gap 62); otherwise null.</summary>
+    public InputUnitMismatch? Units { get; init; }
 }
 
 public sealed record GuidedRulesLivePreview(RulesRunResult? Result, string? FailureCode, IReadOnlyList<GuidedLiveReading> Readings)
@@ -774,9 +786,12 @@ public sealed record GuidedRulesLivePreview(RulesRunResult? Result, string? Fail
 
     /// <summary>What that input's provider said when it refused the read (ADR-014); null when it said nothing.</summary>
     public string? FailureProviderMessage { get; init; }
+
+    /// <summary>The reported and declared units when that input stopped the preview only for its unit (gap 62); otherwise null.</summary>
+    public InputUnitMismatch? FailureUnits { get; init; }
 }
 
-internal sealed record PreviewFailure(string Code, string InputId, string? ProviderMessage);
+internal sealed record PreviewFailure(string Code, string InputId, string? ProviderMessage, InputUnitMismatch? Units);
 
 public sealed record GuidedLiveReading(string InputId, string Quantity, decimal? Value, string Unit,
     DateTimeOffset TimestampUtc, string Quality, string? TimestampKind)

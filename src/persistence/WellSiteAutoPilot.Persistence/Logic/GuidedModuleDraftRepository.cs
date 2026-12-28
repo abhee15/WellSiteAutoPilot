@@ -182,12 +182,16 @@ public sealed class GuidedModuleDraftRepository(WellSiteAutoPilotDbContext db, T
         var approved = await db.LogicModules.AsNoTracking().AnyAsync(module => module.PackageSha256 == entity.PackageSha256 &&
             module.TrustStatus != nameof(LogicModuleTrustStatus.Untrusted), cancellationToken);
         var inspected = await InspectSubmissionAsync(entity.PackageBytes, entity.PackageSha256, cancellationToken);
+        // The origin is the draft's history, set once when the draft was made, so the draft's current content holds it.
+        var draftContent = await db.GuidedModuleDrafts.AsNoTracking().Where(item => item.Id == id)
+            .Select(item => item.ContentJson).SingleOrDefaultAsync(cancellationToken);
+        var origin = draftContent is null ? null : JsonSerializer.Deserialize<GuidedModuleDraftContent>(draftContent, Json)?.Origin;
         return new(id, revision, entity.PackageSha256, entity.SubmittedAtUtc, entity.PackageBytes, inspected.ManifestJson,
             inspected.RulesModule?.Definition.ToJson(), entity.EvidenceJson,
             inspected.RulesModule is null ? GuidedModuleCodeBuilder.SourceOf(inspected, entity.PackageBytes) : null)
         {
             Status = ReviewStatus(entity.ReviewDecision, approved), DecidedAtUtc = entity.DecisionAtUtc,
-            DecisionBy = entity.DecisionByIdentity, Reason = entity.DecisionReason
+            DecisionBy = entity.DecisionByIdentity, Reason = entity.DecisionReason, Origin = origin
         };
     }
 

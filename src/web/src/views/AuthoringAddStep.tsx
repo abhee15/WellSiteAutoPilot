@@ -22,6 +22,7 @@ export type AddKind = 'input' | NamedStepKind | 'rule' | 'decision';
 export const addKinds: { kind: AddKind; label: MessageKey; title: MessageKey; node: FlowNodeKind }[] = [
   { kind: 'input', label: 'flow.flowTagInput', title: 'flow.flowAddInput', node: 'input' },
   { kind: 'setting', label: 'flow.tagSetting', title: 'flow.flowAddSetting', node: 'setting' },
+  { kind: 'table', label: 'flow.tagTable', title: 'flow.flowAddTable', node: 'table' },
   { kind: 'state', label: 'flow.tagState', title: 'flow.flowAddState', node: 'state' },
   { kind: 'audit', label: 'flow.tagAudit', title: 'flow.flowAddAudit', node: 'check' },
   { kind: 'calculation', label: 'flow.addStepCalculation', title: 'flow.flowAddCalculation', node: 'calculation' },
@@ -120,7 +121,7 @@ export function AuthoringAddStep({
     <Section title={t(kindOf.title)}>
       <div className="authoring-flow-add">
         {kind === 'input' && <AddInput {...inputs} onEdit={editInputs} />}
-        {(kind === 'setting' || kind === 'state' || kind === 'audit' || kind === 'calculation') && (
+        {(kind === 'setting' || kind === 'table' || kind === 'state' || kind === 'audit' || kind === 'calculation') && (
           <AddNamedStep kind={kind} rules={rules} inputNames={inputNames} onChange={onChange} onAdded={added} />
         )}
         {kind === 'rule' && (

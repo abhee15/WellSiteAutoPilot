@@ -126,7 +126,8 @@ describe('the check editor', () => {
     // Folded at first, with how many there are, so a large module's list doesn't push the step's other fields down.
     const fold = screen.getByText('Values and functions').closest('details');
     expect(fold?.open).toBe(false);
-    const count = 3 + 1 + 12;
+    // Three inputs, a setting and fourteen functions, lookup and inTable among them.
+    const count = 3 + 1 + 14;
     expect(within(fold!).getByText(String(count))).toBeTruthy();
     fireEvent.click(screen.getByText('Values and functions'));
     fold!.open = true;

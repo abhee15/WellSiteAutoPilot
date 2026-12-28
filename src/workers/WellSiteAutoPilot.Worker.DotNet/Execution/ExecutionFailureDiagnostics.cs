@@ -1,3 +1,4 @@
+using WellSiteAutoPilot.Application.Logic;
 using WellSiteAutoPilot.Failures;
 using WellSiteAutoPilot.Integration.Contracts.Providers;
 using WellSiteAutoPilot.Messaging.Contracts.Execution;
@@ -37,7 +38,8 @@ internal sealed class ExecutionFailureDiagnostics
             if (_providerMessageCharacters + cost > ProviderMessageBudget) message = null;
             else _providerMessageCharacters += cost;
             _items.Add(new(input.RequirementId, input.AssetId, input.Source?.ConnectionId, input.Quantity,
-                input.CanonicalUnit is { Length: <= 32 } unit && value?.Unit == unit ? unit : null,
+                // The unit the provider reported, so a unit mismatch shows what the reading came in (gap 62).
+                LogicModuleInputValidation.UnitLabel(value?.Unit),
                 value?.Value, value?.TimestampUtc.ToUniversalTime(), value?.RetrievedAtUtc?.ToUniversalTime(),
                 value?.TimestampKind is "UnverifiedScan" or "ControllerScan" or "CardCapture" ? value.TimestampKind : null,
                 value?.Quality is "Good" or "Uncertain" or "Bad" ? value.Quality : "Unknown", outcome, message));

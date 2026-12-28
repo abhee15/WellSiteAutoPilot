@@ -20,7 +20,7 @@ import { CollapsibleSection } from '../components/Section';
 import { formatAge, formatTimestamp } from '../format';
 import { t } from '../localization';
 import { outcomeLabel } from '../words';
-import { historySummary } from './executionDetail';
+import { historySummary, unitMismatchText } from './executionDetail';
 import { GuidedQuantityDiscovery, type HistoryBounds, type UtcWindow } from './GuidedQuantityDiscovery';
 import { GuidedSurfaceCardsPreview } from './GuidedSurfaceCardsPreview';
 import { fetchSearch, SEARCH_PAGE_SIZE, type SearchHit } from './assetBrowseApi';
@@ -377,6 +377,9 @@ export function GuidedLivePreview({
                   {input.status !== 'Satisfied' && input.providerMessage && (
                     <> · {t('guided.providerSaid', { message: input.providerMessage })}</>
                   )}
+                  {input.reasonCode === 'EXECUTION_INPUT_UNIT_MISMATCH' && input.units && (
+                    <> · {unitMismatchText(input.units.reported, input.units.declared)}</>
+                  )}
                   {input.reasonCode === 'EXECUTION_INPUT_STALE' && input.ageSeconds != null && (
                     <>
                       {' '}
@@ -547,6 +550,9 @@ function LiveRulesResult({
       {data.failureCode && stoppedAt && <p>{t('guided.liveStoppedAt', { input: stoppedAt })}</p>}
       {data.failureCode && data.failureProviderMessage && (
         <p>{t('guided.providerSaid', { message: data.failureProviderMessage })}</p>
+      )}
+      {data.failureCode === 'EXECUTION_INPUT_UNIT_MISMATCH' && data.failureUnits && (
+        <p>{unitMismatchText(data.failureUnits.reported, data.failureUnits.declared)}</p>
       )}
       <DecisionResults decisions={result?.decisions} />
       {proposal && (

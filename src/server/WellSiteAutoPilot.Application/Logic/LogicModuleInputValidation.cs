@@ -29,6 +29,31 @@ public static class LogicModuleInputValidation
             Fail("EXECUTION_INPUT_STALE");
     }
 
+    /// <summary>The longest unit label the platform carries, as the Gateway bounds a reported unit.</summary>
+    public const int MaximumUnitLength = 32;
+
+    /// <summary>
+    /// A unit as evidence to show people: the label a provider reported, when it is one short line of plain text; else null.
+    /// It is provider text, so it is held to the provider-message form (ADR-014) and never interpreted.
+    /// </summary>
+    public static string? UnitLabel(string? unit) =>
+        unit?.Trim() is { Length: > 0 and <= MaximumUnitLength } label && ProviderMessages.IsNormalized(label) ? label : null;
+
     private static void Fail(string code) => throw new WellSiteAutoPilotException(code, FailureKind.Validation,
         "Execution input did not satisfy its declared requirements.");
+}
+
+/// <summary>
+/// The two units behind <c>EXECUTION_INPUT_UNIT_MISMATCH</c>: what the provider reported and what the module declared, so the
+/// author is told which declaration to change (gap 62). Provider neutral: it compares labels and knows no provider's spellings;
+/// an adapter that recognises another spelling of the declared unit answers in the declared one.
+/// </summary>
+public sealed record InputUnitMismatch(string Reported, string Declared)
+{
+    /// <summary>The units when <paramref name="code"/> is a unit mismatch and both are known and showable; otherwise null.</summary>
+    public static InputUnitMismatch? Of(string code, string? reportedUnit, string? declaredUnit) =>
+        code == "EXECUTION_INPUT_UNIT_MISMATCH" && LogicModuleInputValidation.UnitLabel(reportedUnit) is { } reported &&
+        LogicModuleInputValidation.UnitLabel(declaredUnit) is { } declared
+            ? new(reported, declared)
+            : null;
 }

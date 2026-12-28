@@ -9,6 +9,7 @@ import {
   ruleLimits,
   rulePatterns,
 } from './rulesContract.generated';
+import type { ExpressionTable } from './expressionCheck';
 import type {
   RulesActionGroup,
   RulesAlarm,
@@ -22,6 +23,9 @@ import type {
   RulesRecommendation,
   RulesRule,
   RulesStateItem,
+  RulesTable,
+  RulesTableColumn,
+  RulesTableRow,
 } from './rulesContract.generated';
 
 interface RuleParameter {
@@ -163,6 +167,38 @@ export interface RuleAuditFailure {
 
 export type AuditMode = (typeof ruleKinds.auditMode)[number];
 
+export type TableMatch = (typeof ruleKinds.tableMatch)[number];
+export const tableMatches: readonly TableMatch[] = ruleKinds.tableMatch;
+export type TableKeyKind = (typeof ruleKinds.tableKey)[number];
+
+/** A column of a lookup table: a name read only inside lookup, and a unit. Only the key column says it holds text. */
+export interface RuleTableColumn {
+  id: string;
+  unit?: string;
+  kind?: TableKeyKind;
+}
+
+/** One row of a lookup table: a number key or a text key, and one number for each value column. */
+export interface RuleTableRow {
+  key?: number;
+  keyText?: string;
+  values: number[];
+}
+
+/**
+ * A lookup table the formulas read with lookup(Table, Column, key) and inTable(Table, key): engineering data the module
+ * holds, such as a pumping unit's speed table. Absent match means exact.
+ */
+export interface RuleTable {
+  id: string;
+  keyColumn: RuleTableColumn;
+  columns: RuleTableColumn[];
+  match?: TableMatch;
+  rows: RuleTableRow[];
+  /** Why the step is there, for the people who write and review the module; a run never reads it. */
+  note?: string;
+}
+
 export interface RulesModel {
   parameters: RuleParameter[];
   calculations: RuleCalculation[];
@@ -176,6 +212,8 @@ export interface RulesModel {
   decisions?: RuleDecision[];
   /** A note for each input that has one, by input name. Inputs live in the module's contract, so their notes live here. */
   inputNotes?: Record<string, string>;
+  /** The lookup tables the formulas read. */
+  tables?: RuleTable[];
 }
 
 /** True only when the editor's type has exactly the server type's fields and every value it holds is one the server reads. */
@@ -207,6 +245,9 @@ export type RulesModelMirrorsServer = [
   Holds<Mirrors<RuleAudit, RulesAudit>>,
   Holds<Mirrors<RuleAuditFailure, RulesAuditFailure>>,
   Holds<Mirrors<RuleDecision, RulesDecision>>,
+  Holds<Mirrors<RuleTable, RulesTable>>,
+  Holds<Mirrors<RuleTableColumn, RulesTableColumn>>,
+  Holds<Mirrors<RuleTableRow, RulesTableRow>>,
 ];
 
 /** The outcome of a run of a module that makes several decisions once it has made them; each decision has its own. */
@@ -227,11 +268,11 @@ const identifier = rulePatterns.identifier;
 export type NameProblem = 'name' | 'duplicate';
 
 /** The items an author names in the logic. */
-export type NamedKind = 'setting' | 'calculation' | 'state' | 'rule' | 'audit' | 'decision';
+export type NamedKind = 'setting' | 'calculation' | 'state' | 'table' | 'rule' | 'audit' | 'decision';
 
-/** Settings, calculations and run state are read by expressions, so a function name or keyword can't be one of them.
- * Rules, audits and invariants are labels that only need to be unique among their own kind. */
-const readByExpressions: ReadonlySet<NamedKind> = new Set(['setting', 'calculation', 'state']);
+/** Settings, calculations, run state and tables are read by expressions, so a function name or keyword can't be one of
+ * them. Rules, audits and invariants are labels that only need to be unique among their own kind. */
+const readByExpressions: ReadonlySet<NamedKind> = new Set(['setting', 'calculation', 'state', 'table']);
 
 /**
  * The one name check: letters, digits and underscores, starting with a letter, at most 64 characters, and not already in
@@ -248,9 +289,14 @@ export function nameProblem(
   return taken.has(name) ? 'duplicate' : undefined;
 }
 
-/** Names a new value read by expressions may not reuse: the inputs, settings and calculations share one namespace. */
+/** Names a new value read by expressions may not reuse: the inputs, settings, calculations and tables share one namespace. */
 const valueNames = (model: RulesModel, inputNames: string[]) =>
-  new Set([...inputNames, ...model.parameters.map((item) => item.id), ...model.calculations.map((item) => item.id)]);
+  new Set([
+    ...inputNames,
+    ...model.parameters.map((item) => item.id),
+    ...model.calculations.map((item) => item.id),
+    ...(model.tables ?? []).map((item) => item.id),
+  ]);
 
 /** Names a new item of this kind may not reuse, as the save-time checks below judge them. */
 function namesInUse(model: RulesModel, kind: NamedKind, inputNames: string[]): Set<string> {
@@ -262,6 +308,7 @@ function namesInUse(model: RulesModel, kind: NamedKind, inputNames: string[]): S
     case 'decision':
       return new Set((model.decisions ?? []).map((item) => item.id));
     case 'state':
+    case 'table':
       return new Set([...valueNames(model, inputNames), ...(model.state ?? []).map((item) => item.name)]);
     default:
       return valueNames(model, inputNames);
@@ -286,6 +333,8 @@ function withoutItem(model: RulesModel, kind: NamedKind, index: number): RulesMo
       return { ...model, calculations: keep(model.calculations) };
     case 'state':
       return { ...model, state: keep(model.state ?? []) };
+    case 'table':
+      return { ...model, tables: keep(model.tables ?? []) };
     case 'rule':
       return { ...model, rules: keep(model.rules) };
     case 'audit':
@@ -433,6 +482,32 @@ function ruleOf(item: Record<string, unknown>): RuleItem {
   };
 }
 
+function columnOf(value: unknown, key: boolean): RuleTableColumn {
+  const item = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>;
+  const kind = ruleKinds.tableKey.find((known) => known === item.kind);
+  return {
+    id: textOf(item.id),
+    ...(typeof item.unit === 'string' ? { unit: item.unit } : {}),
+    ...(kind && (key || kind === 'number') ? { kind } : {}),
+  };
+}
+
+function tableOf(item: Record<string, unknown>): RuleTable {
+  const match = tableMatches.find((known) => known === item.match);
+  return {
+    id: textOf(item.id),
+    keyColumn: columnOf(item.keyColumn, true),
+    columns: listOf(item.columns).map((column) => columnOf(column, false)),
+    ...(match ? { match } : {}),
+    rows: listOf(item.rows).map((row) => ({
+      ...(typeof row.key === 'number' ? { key: row.key } : {}),
+      ...(typeof row.keyText === 'string' ? { keyText: row.keyText } : {}),
+      values: Array.isArray(row.values) ? row.values.filter((value): value is number => typeof value === 'number') : [],
+    })),
+    ...noteOf(item.note),
+  };
+}
+
 function decisionOf(item: Record<string, unknown>): RuleDecision {
   return {
     id: textOf(item.id),
@@ -479,6 +554,7 @@ export function parseRules(json: string | null | undefined): RulesModel | null {
       ...(clearAlarms ? { clearAlarms } : {}),
       ...(Array.isArray(value.decisions) ? { decisions: listOf(value.decisions).map(decisionOf) } : {}),
       ...(inputNotes ? { inputNotes } : {}),
+      ...(Array.isArray(value.tables) ? { tables: listOf(value.tables).map(tableOf) } : {}),
     };
   } catch {
     return null;
@@ -1113,9 +1189,9 @@ export function decisionNameProblem(model: RulesModel, index: number): NameProbl
 export function logicProblems(
   model: RulesModel,
   takenNames: string[],
-): Record<'calculations' | 'rules' | 'state' | 'audits', boolean> {
+): Record<'calculations' | 'rules' | 'state' | 'audits' | 'tables', boolean> {
   const names = new Set([...takenNames, ...model.parameters.map((item) => item.id)]);
-  const problems = { calculations: false, rules: false, state: false, audits: false };
+  const problems = { calculations: false, rules: false, state: false, audits: false, tables: false };
   for (const item of model.calculations) {
     if (nameProblem(item.id, names, true) || item.expression.trim() === '' || (isCondition(item) && item.unit !== null))
       problems.calculations = true;
@@ -1149,10 +1225,208 @@ export function logicProblems(
     (model.clearAlarms ?? []).some((id) => !alarmIdValid(id))
   )
     problems.state = true;
+  if (tableProblems(model, takenNames).size > 0) problems.tables = true;
   return problems;
 }
 
 /** What is missing before the logic can be saved. The server checks the expressions themselves. */
 export function logicIncomplete(model: RulesModel, takenNames: string[]): boolean {
   return Object.values(logicProblems(model, takenNames)).some(Boolean);
+}
+
+/** A new table: keyed by a number, with one value column and one row to fill in. */
+export function addTable(model: RulesModel, id: string): RulesModel {
+  const table: RuleTable = {
+    id,
+    keyColumn: { id: 'Key' },
+    columns: [{ id: 'Value' }],
+    rows: [{ key: 0, values: [0] }],
+  };
+  return { ...model, tables: [...(model.tables ?? []), table] };
+}
+
+export function updateTable(model: RulesModel, index: number, patch: Partial<RuleTable>): RulesModel {
+  return { ...model, tables: (model.tables ?? []).map((item, at) => (at === index ? { ...item, ...patch } : item)) };
+}
+
+export function removeTable(model: RulesModel, index: number): RulesModel {
+  const tables = (model.tables ?? []).filter((_, at) => at !== index);
+  return tables.length === 0 ? omit(model, 'tables') : { ...model, tables };
+}
+
+/** Whether a table is keyed by text rather than by a number. */
+export const tableKeyedByText = (table: RuleTable) => table.keyColumn.kind === 'text';
+
+/**
+ * Switches what a table is keyed by. Every row keeps its place: a number key becomes its text and a text key the number it
+ * spells, or none. A text key matches exactly, so the match goes back to exact.
+ */
+export function setTableKeyKind(table: RuleTable, kind: TableKeyKind): RuleTable {
+  if ((kind === 'text') === tableKeyedByText(table)) return table;
+  const keyColumn: RuleTableColumn =
+    kind === 'text' ? { id: table.keyColumn.id, kind: 'text' } : omit({ ...table.keyColumn }, 'kind');
+  const rows = table.rows.map((row) => {
+    const values = row.values;
+    if (kind === 'text') return { keyText: row.key === undefined ? '' : String(row.key), values };
+    const number = Number(row.keyText);
+    return row.keyText !== undefined && row.keyText.trim() !== '' && Number.isFinite(number)
+      ? { key: number, values }
+      : { values };
+  });
+  return { ...omit(table, 'match'), keyColumn, rows };
+}
+
+/** Adds a value column at the end, with a value of 0 in every row. */
+export function addTableColumn(table: RuleTable, id: string): RuleTable {
+  return {
+    ...table,
+    columns: [...table.columns, { id }],
+    rows: table.rows.map((row) => ({ ...row, values: [...row.values, 0] })),
+  };
+}
+
+/** Removes a value column and its value from every row. */
+export function removeTableColumn(table: RuleTable, column: number): RuleTable {
+  return {
+    ...table,
+    columns: table.columns.filter((_, at) => at !== column),
+    rows: table.rows.map((row) => ({ ...row, values: row.values.filter((_, at) => at !== column) })),
+  };
+}
+
+/** Adds a row after the last, keyed one past the last number key, or blank for text keys. */
+export function addTableRow(table: RuleTable): RuleTable {
+  const values = table.columns.map(() => 0);
+  const last = table.rows.at(-1)?.key;
+  const row: RuleTableRow = tableKeyedByText(table) ? { keyText: '', values } : { key: (last ?? -1) + 1, values };
+  return { ...table, rows: [...table.rows, row] };
+}
+
+export function updateTableRow(table: RuleTable, index: number, row: RuleTableRow): RuleTable {
+  return { ...table, rows: table.rows.map((item, at) => (at === index ? row : item)) };
+}
+
+export function removeTableRow(table: RuleTable, index: number): RuleTable {
+  return { ...table, rows: table.rows.filter((_, at) => at !== index) };
+}
+
+/** Where pasted rows could not be read, by line from 1; empty when every line was read. */
+export interface PastedRows {
+  rows: RuleTableRow[];
+  unread: number[];
+}
+
+/**
+ * Rows pasted from a spreadsheet or typed one to a line: the key, then one value for each column, separated by tabs,
+ * commas or semicolons. A first line that is not a row, such as a header, is passed over. A line with the wrong number
+ * of values, or a value that is no number, is not read.
+ */
+export function readPastedRows(table: RuleTable, text: string): PastedRows {
+  const rows: RuleTableRow[] = [];
+  const unread: number[] = [];
+  const textKeys = tableKeyedByText(table);
+  const number = (cell: string) => {
+    const trimmed = cell.trim();
+    return /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(trimmed) ? Number(trimmed) : null;
+  };
+  text.split(/\r?\n/).forEach((line, at) => {
+    if (line.trim() === '') return;
+    const cells = line.split(line.includes('\t') ? '\t' : /[;,]/);
+    const values = cells.slice(1).map(number);
+    const key = textKeys ? cells[0].trim() : number(cells[0]);
+    const read =
+      cells.length === table.columns.length + 1 &&
+      key !== null &&
+      key !== '' &&
+      values.every((value): value is number => value !== null);
+    if (read)
+      rows.push(
+        textKeys
+          ? { keyText: key as string, values: values as number[] }
+          : { key: key as number, values: values as number[] },
+      );
+    else if (!(at === 0 && rows.length === 0)) unread.push(at + 1);
+  });
+  return { rows, unread };
+}
+
+export type TableProblem = NameProblem | 'columns' | 'rows' | 'keys' | 'values' | 'match';
+
+/**
+ * What stops a table from being saved, by position, as the server's checks judge it: its name, its columns (one to eight,
+ * named once in the table), its match (a text key matches exactly), its rows (one to 128, each with its key and one
+ * value for each column) and its keys (numbers rising from row to row, or text used once). Tables that are fine are absent.
+ */
+export function tableProblems(model: RulesModel, takenNames: string[]): Map<number, TableProblem> {
+  const problems = new Map<number, TableProblem>();
+  const taken = new Set([
+    ...takenNames,
+    ...model.parameters.map((item) => item.id),
+    ...model.calculations.map((item) => item.id),
+    ...(model.state ?? []).map((item) => item.name),
+  ]);
+  (model.tables ?? []).forEach((table, index) => {
+    const name = nameProblem(table.id, taken, true);
+    taken.add(table.id);
+    if (name) return problems.set(index, name);
+    const columns = new Set<string>();
+    for (const column of [table.keyColumn, ...table.columns]) {
+      if (!identifier.test(column.id) || reservedNames.has(column.id.toLowerCase()) || columns.has(column.id))
+        return problems.set(index, 'columns');
+      columns.add(column.id);
+    }
+    if (table.columns.length < 1 || table.columns.length > ruleLimits.maximumTableColumns)
+      return problems.set(index, 'columns');
+    const text = tableKeyedByText(table);
+    if (text && (table.match ?? 'exact') !== 'exact') return problems.set(index, 'match');
+    if (table.rows.length < 1 || table.rows.length > ruleLimits.maximumTableRows) return problems.set(index, 'rows');
+    if (
+      table.rows.some(
+        (row) => row.values.length !== table.columns.length || row.values.some((value) => !Number.isFinite(value)),
+      )
+    )
+      return problems.set(index, 'values');
+    const texts = new Set<string>();
+    let last: number | null = null;
+    for (const row of table.rows) {
+      if (text) {
+        const key = row.keyText ?? '';
+        if (
+          row.key !== undefined ||
+          key.trim() === '' ||
+          key.length > ruleLimits.maximumEnumValueLength ||
+          texts.has(key)
+        )
+          return problems.set(index, 'keys');
+        texts.add(key);
+      } else {
+        if (
+          row.keyText !== undefined ||
+          row.key === undefined ||
+          !Number.isFinite(row.key) ||
+          (last !== null && row.key <= last)
+        )
+          return problems.set(index, 'keys');
+        last = row.key;
+      }
+    }
+    return undefined;
+  });
+  return problems;
+}
+
+/** The module's tables as a formula reads them, by name, with the units of their key and value columns. */
+export function expressionTables(model: RulesModel): Map<string, ExpressionTable> {
+  const unitOf = (column: RuleTableColumn) => (column.unit && column.unit.trim() !== '' ? column.unit : null);
+  return new Map(
+    (model.tables ?? []).map((table) => [
+      table.id,
+      {
+        columns: table.columns.map((column) => column.id),
+        textKeys: tableKeyedByText(table),
+        keyUnit: tableKeyedByText(table) ? null : unitOf(table.keyColumn),
+        units: new Map(table.columns.flatMap((column) => (unitOf(column) ? [[column.id, unitOf(column)!]] : []))),
+      },
+    ]),
+  );
 }

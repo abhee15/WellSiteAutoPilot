@@ -1,22 +1,20 @@
-import { useEffect, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Download, RefreshCw } from 'lucide-react';
 import type { AdapterOperationsResponse } from '../api/generated/v1/types.gen';
-import { ActionButton } from '../components/ActionButton';
-import { EmptyState, PanelHeader } from '../components/common';
+import { ActionButton, ActionLink } from '../components/ActionButton';
 import { PanelLoading } from '../components/LoadingIndicator';
 import { SelectField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
-import { SearchInput } from '../components/SearchInput';
-import { useSplitPaneFocus } from '../components/useSplitPaneFocus';
 import { t } from '../localization';
-import { AdapterCapabilityDetails } from './AdapterCapabilityDetails';
-import { loadAdapterOperations } from './adapterOperations';
+import { AdapterFailures, AdapterSummary } from './AdapterDescription';
+import { AdapterReadings } from './AdapterReadings';
+import { adapterFileUrl, loadAdapterOperations } from './adapterOperations';
 import { ConnectionsError } from './connections';
 import './connections.css';
 import './splitLayout.css';
 import './adapterOperations.css';
 
-/** Sort the reference picker without changing provider registration or execution order. */
+/** Sort the picker without changing provider registration or execution order. */
 function orderAdapters(adapters: AdapterOperationsResponse[]): AdapterOperationsResponse[] {
   return [...adapters].sort((left, right) =>
     Number((left.adapterKey ?? '').toLowerCase() === 'simulator') - Number((right.adapterKey ?? '').toLowerCase() === 'simulator') ||
@@ -24,16 +22,33 @@ function orderAdapters(adapters: AdapterOperationsResponse[]): AdapterOperations
     (left.adapterKey ?? '').localeCompare(right.adapterKey ?? ''));
 }
 
-/** Static adapter reference. No saved Connection, Asset or provider data is loaded by this screen. */
-export function AdaptersPanel() {
+/**
+ * What a module can be written against for each installed adapter, from the same description in-app authoring and the
+ * offline kit use (ADR-013): what it reads from, what a module can read in the adapter's own groups, and what a failed
+ * read does to an input. One view: nothing a module author cannot use is shown. It reads no provider data and no saved
+ * connection.
+ */
+export function AdaptersPanel({ adapterKey: requested = null, onSelectAdapter }: {
+  /** The adapter the address names, if any; an unknown one is shown as unavailable. */
+  adapterKey?: string | null;
+  onSelectAdapter?: (adapterKey: string) => void;
+}) {
   const [profiles, setProfiles] = useState<AdapterOperationsResponse[]>([]);
-  const [adapterKey, setAdapterKey] = useState('');
-  const [query, setQuery] = useState('');
+  const [chosen, setChosen] = useState(requested ?? '');
+  // The chosen reading group and search belong to one adapter; they survive a refresh and reset when the adapter changes.
   const [selection, setSelection] = useState<string | null>(null);
-  const [detailOpen, setDetailOpen] = useState(false);
+  const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+
+  // The address can name another adapter (Back, or a link from a connection): follow it as if it were picked here.
+  const shown = useRef(chosen);
+  shown.current = chosen;
+  useEffect(() => {
+    if (!requested || requested === shown.current) return;
+    setChosen(requested); setSelection(null); setQuery('');
+  }, [requested]);
 
   useEffect(() => {
     const abort = new AbortController();
@@ -42,7 +57,7 @@ export function AdaptersPanel() {
       if (abort.signal.aborted) return;
       const ordered = orderAdapters(adapters);
       setProfiles(ordered);
-      setAdapterKey(current => current || ordered.find(item => item.adapterKey?.toLowerCase() === 'foresite')?.adapterKey || ordered[0]?.adapterKey || '');
+      setChosen(current => current || ordered.find(item => item.adapterKey?.toLowerCase() === 'foresite')?.adapterKey || ordered[0]?.adapterKey || '');
     }).catch((caught: unknown) => {
       if (!abort.signal.aborted) {
         setProfiles([]);
@@ -52,49 +67,28 @@ export function AdaptersPanel() {
     return () => abort.abort();
   }, [attempt]);
 
-  const adapter = profiles.find(profile => profile.adapterKey === adapterKey);
-  const capabilities = (adapter?.capabilities ?? []).filter(capability => {
-    const variants = adapter?.operations?.filter(operation => capability.operationKeys?.includes(operation.key ?? '')) ?? [];
-    return [capability.displayName, capability.description, ...variants.flatMap(operation => [operation.displayName, operation.quantity])]
-      .some(text => text?.toLowerCase().includes(query.trim().toLowerCase()));
-  });
-  // Keep the user's explicit capability choice through search/refresh; show the first
-  // available capability only while that choice is filtered out or not yet made.
-  const selected = capabilities.find(capability => capability.key === selection) ?? capabilities[0];
-  const selectedKey = selected?.key ?? null;
-  // On narrow screens, start on the list even though the desktop inspector is prepopulated.
-  // Only an explicit row click opens the mobile detail pane (and moves keyboard focus).
-  const splitFocus = useSplitPaneFocus(detailOpen && !loading && !error ? selectedKey : null);
-  const operations = adapter?.operations?.filter(operation => selected?.operationKeys?.includes(operation.key ?? '')) ?? [];
+  const adapter = profiles.find(profile => profile.adapterKey === chosen);
+  const choose = (key: string) => { setChosen(key); setSelection(null); setQuery(''); onSelectAdapter?.(key); };
+  const ready = !loading && !error && !!adapter;
 
-  return <div {...splitFocus} className="split-layout adapter-operations" data-has-selection={!!selected && detailOpen && !loading && !error}>
+  return <div className="split-layout adapter-description">
     <div className="panel operation-controls">
-      <SelectField label={t('adapterReference.adapter')} value={adapterKey} disabled={loading || !!error || profiles.length === 0} onChange={event => {
-        setAdapterKey(event.target.value); setSelection(null); setDetailOpen(false); setQuery('');
-      }}>{adapterKey && !adapter && <option value={adapterKey}>{t('adapterReference.missingOption', { adapter: adapterKey })}</option>}{profiles.map(profile => <option key={profile.adapterKey} value={profile.adapterKey ?? ''}>{profile.displayName}</option>)}</SelectField>
+      <SelectField label={t('adapterReference.adapter')} value={chosen} disabled={loading || !!error || profiles.length === 0}
+        onChange={event => choose(event.target.value)}>
+        {chosen && !adapter && <option value={chosen}>{t('adapterReference.missingOption', { adapter: chosen })}</option>}
+        {profiles.map(profile => <option key={profile.adapterKey} value={profile.adapterKey ?? ''}>{profile.displayName}</option>)}
+      </SelectField>
       <ActionButton label={t('adapterReference.refresh')} icon={RefreshCw} iconOnly onClick={() => setAttempt(value => value + 1)} busy={loading} />
+      {ready && adapter.authorable && <ActionLink label={t('adapterReference.download')} icon={Download}
+        href={adapterFileUrl(adapter.adapterKey ?? '')} download="adapter.json" />}
     </div>
-    {!loading && !error && adapterKey && !adapter && <Notice>{t('adapterReference.missing')}</Notice>}
+    {!loading && !error && chosen && !adapter && <Notice>{t('adapterReference.missing')}</Notice>}
     {error && <Notice tone="error">{error}</Notice>}
-    {loading ? <PanelLoading label={t('adapterReference.loading')} /> : !error && <div className="split-panes">
-      <section className="panel split-browse" aria-label={t('adapterReference.capabilities')}>
-        <PanelHeader title={t('adapterReference.capabilities')} count={capabilities.length} />
-        <div className="operation-search"><SearchInput aria-label={t('adapterReference.search')} placeholder={t('adapterReference.search')} value={query}
-          onChange={event => { setQuery(event.target.value); setDetailOpen(false); }} /></div>
-        {capabilities.length === 0 && <EmptyState>{query.trim() ? t('adapterReference.noMatches') : t('adapterReference.empty')}</EmptyState>}
-        <ul className="split-results">{capabilities.map(capability => <li key={capability.key} data-selected={capability.key === selectedKey}>
-          <button type="button" className="connection-row" aria-current={capability.key === selectedKey}
-            data-split-focus-key={capability.key} onClick={() => { setSelection(capability.key ?? null); setDetailOpen(true); }}>
-            <strong>{capability.displayName}</strong><small>{t('adapterReference.version', { version: capability.contractVersion ?? '' })}</small>
-          </button></li>)}</ul>
-      </section>
-      <section className="panel split-selected" tabIndex={-1} aria-label={t('adapterReference.selected')}>
-        {selected ? <>
-          <ActionButton className="split-back" label={t('adapterReference.back')} onClick={() => setDetailOpen(false)} />
-          <PanelHeader title={selected.displayName ?? t('adapterReference.capability')} />
-          <AdapterCapabilityDetails key={adapterKey + '/' + selected.key} capability={selected} operations={operations} />
-        </> : <EmptyState>{t('adapterReference.select')}</EmptyState>}
-      </section>
-    </div>}
+    {loading ? <PanelLoading label={t('adapterReference.loading')} /> : ready && <>
+      <AdapterSummary adapter={adapter} />
+      <AdapterReadings key={adapter.adapterKey} adapter={adapter}
+        selection={selection} onSelect={setSelection} query={query} onQuery={setQuery} />
+      <AdapterFailures adapter={adapter} />
+    </>}
   </div>;
 }

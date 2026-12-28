@@ -1,0 +1,235 @@
+{
+  "parameters": [
+    {
+      "id": "UnitModel",
+      "unit": null,
+      "default": null,
+      "minimum": null,
+      "maximum": null,
+      "assignable": true,
+      "kind": "enum",
+      "values": [
+        "RF-900",
+        "RF-1100",
+        "RF-1150"
+      ],
+      "defaultValue": "RF-1100"
+    },
+    {
+      "id": "StrokeLength",
+      "unit": "in",
+      "default": 144,
+      "minimum": 100,
+      "maximum": 200,
+      "assignable": true
+    }
+  ],
+  "audits": [
+    {
+      "id": "InSpeedTable",
+      "check": "inTable(UnitSpeeds, Spm)",
+      "onFail": {
+        "outcomeCode": "HOLD_OUT_OF_TABLE",
+        "reason": "Speed {Spm} is outside the unit's speed table."
+      }
+    }
+  ],
+  "calculations": [
+    {
+      "id": "Corner",
+      "expression": "lookup(UnitSpeeds, CornerSpeed, Spm)",
+      "unit": "rpm"
+    },
+    {
+      "id": "Step",
+      "expression": "lookup(FillSteps, Step, Fillage)",
+      "unit": "SPM"
+    },
+    {
+      "id": "ModelKnown",
+      "expression": "inTable(Models, UnitModel)",
+      "unit": null,
+      "kind": "bool"
+    },
+    {
+      "id": "Cap",
+      "expression": "if(ModelKnown, lookup(Models, MaxSpm, UnitModel), lookup(UnitSpeeds, MaxSpeed, Spm))",
+      "unit": "SPM"
+    },
+    {
+      "id": "Factor",
+      "expression": "if(inTable(Strokes, StrokeLength), lookup(Strokes, Factor, StrokeLength), 1)",
+      "unit": null
+    }
+  ],
+  "rules": [
+    {
+      "id": "UnknownModel",
+      "when": "not ModelKnown",
+      "reason": "The unit model {UnitModel} has no row in the model table.",
+      "outcomeCode": "HOLD_UNKNOWN_MODEL",
+      "title": null
+    },
+    {
+      "id": "Raise",
+      "when": "Step > 0",
+      "reason": "Fillage {Fillage} leaves room; corner speed {Corner}.",
+      "outcomeCode": "SPEED_UP",
+      "title": null,
+      "recommend": {
+        "setpoint": "TargetSpm",
+        "valueExpression": "min(Spm + Step * Factor, Cap)",
+        "unit": "SPM",
+        "currentValue": "Spm",
+        "minimum": 0,
+        "maximum": 30,
+        "maximumChange": 2
+      }
+    },
+    {
+      "id": "Hold",
+      "when": "true",
+      "reason": "Hold at {Spm}.",
+      "outcomeCode": "HOLD",
+      "title": null
+    }
+  ],
+  "tables": [
+    {
+      "id": "UnitSpeeds",
+      "keyColumn": {
+        "id": "Speed",
+        "unit": "SPM"
+      },
+      "columns": [
+        {
+          "id": "MaxSpeed",
+          "unit": "SPM"
+        },
+        {
+          "id": "CornerSpeed",
+          "unit": "rpm"
+        }
+      ],
+      "match": "interpolate",
+      "rows": [
+        {
+          "key": 1,
+          "values": [
+            3.5,
+            450
+          ]
+        },
+        {
+          "key": 2,
+          "values": [
+            4.5,
+            600
+          ]
+        },
+        {
+          "key": 4,
+          "values": [
+            6.1,
+            900
+          ]
+        },
+        {
+          "key": 6,
+          "values": [
+            7.25,
+            1150
+          ]
+        }
+      ]
+    },
+    {
+      "id": "FillSteps",
+      "keyColumn": {
+        "id": "Fill",
+        "unit": "%"
+      },
+      "columns": [
+        {
+          "id": "Step",
+          "unit": "SPM"
+        }
+      ],
+      "match": "below",
+      "rows": [
+        {
+          "key": 0,
+          "values": [
+            -1
+          ]
+        },
+        {
+          "key": 50,
+          "values": [
+            0
+          ]
+        },
+        {
+          "key": 80,
+          "values": [
+            0.5
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Models",
+      "keyColumn": {
+        "id": "Model",
+        "kind": "text"
+      },
+      "columns": [
+        {
+          "id": "MaxSpm",
+          "unit": "SPM"
+        }
+      ],
+      "rows": [
+        {
+          "keyText": "RF-900",
+          "values": [
+            4.5
+          ]
+        },
+        {
+          "keyText": "RF-1100",
+          "values": [
+            6.5
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Strokes",
+      "keyColumn": {
+        "id": "Length",
+        "unit": "in"
+      },
+      "columns": [
+        {
+          "id": "Factor"
+        }
+      ],
+      "match": "exact",
+      "rows": [
+        {
+          "key": 144,
+          "values": [
+            1
+          ]
+        },
+        {
+          "key": 168,
+          "values": [
+            1.2
+          ]
+        }
+      ]
+    }
+  ]
+}

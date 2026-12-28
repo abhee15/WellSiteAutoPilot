@@ -1383,6 +1383,13 @@ v1.MapPost("/guided-module-drafts/{id:guid}/new-version",
     .WithName("CreateGuidedModuleDraftVersion").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
     .Produces<GuidedModuleDraftResponse>();
 
+v1.MapPost("/guided-module-drafts/{id:guid}/copy",
+    async (Guid id, GuidedModuleDraftService drafts, RequestAccessContext access, HttpContext context,
+        CancellationToken cancellationToken) =>
+        ToGuidedDraft(await drafts.CreateCopyAsync(id, access.Subject, access.CreateActor(context), cancellationToken)))
+    .WithName("CopyGuidedModuleDraftAsNewModule").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
+    .Produces<GuidedModuleDraftResponse>();
+
 v1.MapGet("/guided-module-drafts/{id:guid}",
     async (Guid id, GuidedModuleDraftService drafts, RequestAccessContext access, CancellationToken cancellationToken) =>
         ToGuidedDraft(await drafts.GetAsync(id, access.Subject, cancellationToken)))
@@ -1425,7 +1432,8 @@ v1.MapGet("/guided-module-drafts/{id:guid}/submissions/{revision:int}",
         var reviewed = await drafts.GetSubmissionAsync(id, revision, access.Subject, cancellationToken);
         return new GuidedModuleReviewResponse(id, revision, reviewed.PackageSha256, reviewed.SubmittedAtUtc,
             reviewed.ReviewedManifestJson, reviewed.RulesJson, reviewed.RulesEvidenceJson, reviewed.Status.ToString(),
-            reviewed.DecidedAtUtc, reviewed.DecisionBy, reviewed.Reason, ToGuidedCodeFiles(reviewed.CodeFiles));
+            reviewed.DecidedAtUtc, reviewed.DecisionBy, reviewed.Reason, ToGuidedCodeFiles(reviewed.CodeFiles),
+            ToGuidedOrigin(reviewed.Origin));
     })
     .WithName("GetGuidedModuleSubmission").RequireAuthorization(WellSitePolicies.GuidedDraftReview)
     .Produces<GuidedModuleReviewResponse>();
@@ -1537,7 +1545,7 @@ v1.MapPost("/guided-module-drafts/{id:guid}/rules-live-preview",
             result.Result is null ? null : ToRulesPreview(request.ExpectedRevision, result.Result),
             result.Readings.Select(item => new GuidedLiveReadingResponse(item.InputId, item.Quantity, item.Value,
                 item.Unit, item.TimestampUtc, item.Quality, item.TimestampKind, ToLiveHistory(item.History), item.Text)).ToArray(),
-            result.FailureInputId, result.FailureProviderMessage);
+            result.FailureInputId, result.FailureProviderMessage, ToUnitMismatch(result.FailureUnits));
     })
     .WithName("PreviewGuidedModuleRulesWithLiveInputs").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
     .Produces<GuidedRulesLivePreviewResponse>();
@@ -1614,7 +1622,7 @@ v1.MapPost("/guided-module-drafts/{id:guid}/asset-compatibility",
             access.Subject, cancellationToken);
         return new GuidedAssetCompatibilityResponse(inputs.Select(item => new GuidedInputCompatibilityResponse(
             item.InputId, item.Quantity, item.Status, item.ReasonCode, item.AgeSeconds, item.MaximumAgeSeconds,
-            item.ProviderMessage)).ToArray());
+            item.ProviderMessage, ToUnitMismatch(item.Units))).ToArray());
     })
     .WithName("CheckGuidedModuleAssetCompatibility").RequireAuthorization(WellSitePolicies.GuidedDraftManage)
     .Produces<GuidedAssetCompatibilityResponse>();
@@ -2035,6 +2043,7 @@ v1.MapGet("/connections/adapter-operations",
     .RequireAuthorization(WellSitePolicies.ConnectionsRead)
     .Produces<AdapterOperationsResponse[]>(StatusCodes.Status200OK)
     .Produces<WellSiteProblemDetails>(StatusCodes.Status503ServiceUnavailable, "application/problem+json");
+v1.MapAdapterFile();
 
 // Connection policy plus the service's fresh deployment grant and paired Asset SQL predicate.
 // Explicit adapter/revision inputs prevent substituting another source or silently inspecting a stale selection.
@@ -2306,6 +2315,9 @@ static async Task<GuidedModuleDraftContent> ReadGuidedContentAsync(string? manif
         rulesJson, scenariosJson);
 }
 
+static GuidedUnitMismatchResponse? ToUnitMismatch(InputUnitMismatch? units) =>
+    units is null ? null : new(units.Reported, units.Declared);
+
 static GuidedLiveHistoryResponse? ToLiveHistory(WellSiteAutoPilot.Integration.Contracts.Providers.HistoryProvenance? history) =>
     history is null ? null : new(history.WindowStartUtc, history.WindowEndUtc, history.SampleCount, history.ExcludedSampleCount,
         history.CoveredSeconds, history.FirstSampleUtc, history.LastSampleUtc);
@@ -2385,7 +2397,9 @@ static GuidedModuleDraftResponse ToGuidedDraft(GuidedModuleDraft draft, bool wit
         draft.Content.RulesJson, draft.Content.ScenariosJson, draft.UpdatedAtUtc, draft.LatestReview is not null,
         draft.LatestReview is null ? null : ToGuidedReviewSummary(draft.LatestReview),
         draft.Content.Code is null ? null : draft.Content.Manifest.Runtime.ToString(),
-        withCode ? ToGuidedCodeFiles(draft.Content.Code?.Files) : null);
+        withCode ? ToGuidedCodeFiles(draft.Content.Code?.Files) : null, ToGuidedOrigin(draft.Content.Origin));
+static GuidedModuleOriginResponse? ToGuidedOrigin(GuidedModuleOrigin? origin) =>
+    origin is null ? null : new(origin.Kind, origin.SourceId, origin.SourceTitle, origin.SourceVersion);
 static GuidedModuleCodeFileResponse[]? ToGuidedCodeFiles(IReadOnlyList<GuidedModuleCodeFile>? files) =>
     files?.Select(file => new GuidedModuleCodeFileResponse(file.Path, file.Text)).ToArray();
 static GuidedModuleReviewSummaryResponse ToGuidedReviewSummary(GuidedModuleReviewSummary review) =>

@@ -1,4 +1,5 @@
 import './assetCreation.css';
+import { CollapsibleSection } from '../components/Section';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActionButton } from '../components/ActionButton';
 import { FormActions, SelectField, TextAreaField, TextField } from '../components/FormFields';
@@ -280,10 +281,9 @@ export function AssetCreationPanel({
           </div>
           )}
           {selectedType && (
-            <details className="asset-create-schema">
-              <summary>{t('assets.createSchemaInfo')}</summary>
+            <CollapsibleSection title={t('assets.createSchemaInfo')} quiet className="asset-create-schema">
               <CodeBlock label={t('assets.createSchemaInfo')}>{selectedType.attributeSchemaJson}</CodeBlock>
-            </details>
+            </CollapsibleSection>
           )}
           {error && <Notice tone="error">{error}</Notice>}
           {notice && <Notice tone="success">{notice}</Notice>}

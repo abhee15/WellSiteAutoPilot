@@ -61,6 +61,12 @@ internal static class RulesUnitChecks
         using var fixture = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "rules-unit-warnings.json")));
         var units = fixture.RootElement.GetProperty("units").EnumerateObject()
             .ToDictionary(unit => unit.Name, unit => unit.Value.GetString() ?? string.Empty, StringComparer.Ordinal);
+        var tables = new Dictionary<string, RulesTableUnits>(StringComparer.Ordinal);
+        if (fixture.RootElement.TryGetProperty("tables", out var listed))
+            foreach (var table in listed.EnumerateObject())
+                tables[table.Name] = new(table.Value.GetProperty("key").GetString(),
+                    table.Value.GetProperty("columns").EnumerateObject().Where(column => column.Value.ValueKind == JsonValueKind.String)
+                        .ToDictionary(column => column.Name, column => column.Value.GetString()!, StringComparer.Ordinal));
         var cases = fixture.RootElement.GetProperty("cases").EnumerateArray().ToArray();
         Expect(cases.Length > 0, "rules-unit-warnings.json has no cases.");
         foreach (var item in cases)
@@ -71,7 +77,7 @@ internal static class RulesUnitChecks
                 .Select(mismatch => new RulesUnitMismatch(mismatch.GetProperty("position").GetInt32(),
                     mismatch.GetProperty("left").GetString() ?? string.Empty, mismatch.GetProperty("right").GetString() ?? string.Empty))
                 .ToArray();
-            var (found, mismatches) = RulesUnits.Infer(RuleExpressionParser.Parse(text), units);
+            var (found, mismatches) = RulesUnits.Infer(RuleExpressionParser.Parse(text), units, tables);
             Expect(found == unit && expected.SequenceEqual(mismatches),
                 $"'{text}' works out in {found ?? "no unit"} with [{string.Join(", ", mismatches)}], but the fixture says {unit ?? "no unit"} with [{string.Join(", ", expected.AsEnumerable())}].");
         }

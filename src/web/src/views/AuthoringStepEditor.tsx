@@ -9,6 +9,7 @@ import { AuditCard, StateCard } from './AuthoringRunState';
 import { CalculationCard, RuleCard } from './AuthoringLogic';
 import { InputCard, text } from './AuthoringInputCard';
 import { ParameterCard } from './AuthoringParameters';
+import { TableCard } from './AuthoringTables';
 import { inputName, inputsOf } from './contractManifest';
 import { parameterProblems, setInputNote } from './rulesModel';
 import type { RulesModel } from './rulesModel';
@@ -19,7 +20,10 @@ import type { RulesModel } from './rulesModel';
  * which is how the rules model addresses them.
  */
 type InputStep = { kind: 'input'; id: string };
-type ListStep = { kind: 'parameter' | 'audit' | 'calculation' | 'rule' | 'state' | 'decision'; index: number };
+type ListStep = {
+  kind: 'parameter' | 'table' | 'audit' | 'calculation' | 'rule' | 'state' | 'decision';
+  index: number;
+};
 export type AuthoringStep = InputStep | ListStep;
 
 /** What the input card needs: the draft's contract, the provider's external sources and where each input reads. Its
@@ -82,6 +86,8 @@ export function AuthoringStepEditor({
           onChange={onChange}
         />
       );
+    case 'table':
+      return <TableCard rules={rules} index={step.index} inputNames={inputNames} onChange={onChange} />;
     case 'audit':
       return <AuditCard rules={rules} index={step.index} inputNames={inputNames} onChange={onChange} />;
     case 'calculation':

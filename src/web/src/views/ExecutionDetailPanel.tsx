@@ -32,6 +32,7 @@ import {
   isGuid,
   prettyExecutionOutput,
   runDuration,
+  unitMismatchText,
 } from './executionDetail';
 import type { ExecutionDetailErrorKind } from './executionDetail';
 import '../components/detailFacts.css';
@@ -170,6 +171,8 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
   const providerSaid = detail.status === 'Failed' ? failureProviderMessage(detail.failureCode, observations) : null;
   const resultRows = describeExecutionOutput(detail.outputJson);
   const result = executionResultSummary(detail.outputJson);
+  const ruleTitle = detail.status === 'Failed' ? null : result.rule?.title ?? null;
+  const ruleReason = detail.status === 'Failed' ? null : result.rule?.reason ?? null;
   const hasOtherOutputs = result.recommendations.length + result.controlIntents.length + result.stateUpdates.length + result.alarmIntents.length + result.actionGroups.length + result.decisions.length > 0;
   const quantity = (value: number | null, unit: string | null) => value === null ? null
     : new Intl.NumberFormat(undefined, { maximumSignificantDigits: 17 }).format(value) + (unit ? ` ${unit}` : '');
@@ -199,10 +202,12 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
       <div className="run-summary" aria-label={t('execution.summary')}>
         <p className="run-summary-lead">
           <Status value={detail.status} />
-          {outcome.text && <span title={outcome.code ?? undefined}>{outcome.text}</span>}
+          {/* The rule's own title when the run names the rule that decided it, else the outcome in words (gap 64). */}
+          {(ruleTitle ?? outcome.text) && <span title={outcome.code ?? undefined}>{ruleTitle ?? outcome.text}</span>}
         </p>
         <dl className="detail-facts">
           {providerSaid && <div><dt>{t('execution.providerMessage')}</dt><dd>{providerSaid}</dd></div>}
+          {ruleReason && <div><dt>{t('execution.ruleReason')}</dt><dd title={result.rule?.reasonCode ?? undefined}>{ruleReason}</dd></div>}
           <div><dt>{t('execution.summaryLogic')}</dt><dd>
             {detail.logicInstanceId && context.logicName
               ? <ContextLink appearance="record" href={hashFor('logic', detail.logicInstanceId)} label={context.logicName} />
@@ -229,16 +234,17 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
       </div>
       {structuredValues.length > 0 && <section className="run-section" aria-label={t('execution.structured')}>
         <h4>{t('execution.structured')}</h4>
-        {structuredValues.map((value, index) => <details key={index}>
-          <summary>{t(value.kind === 'Input' ? 'execution.structuredInput' : 'execution.structuredResult')}: {humanizeName(value.label)} · {value.schemaId}</summary>
+        {structuredValues.map((value, index) => <CollapsibleSection key={index} quiet
+          title={`${t(value.kind === 'Input' ? 'execution.structuredInput' : 'execution.structuredResult')}: ${humanizeName(value.label)} · ${value.schemaId}`}>
           <CodeBlock label={humanizeName(value.label)}>{value.json}</CodeBlock>
-        </details>)}
+        </CollapsibleSection>)}
       </section>}
       {observations.length > 0 && <section className="run-section" aria-label={t('shadow.observations')}>
         <h4>{t('shadow.observations')}</h4>
         <ul className="run-inputs">{observations.map((o, index) => {
           const input = outcomeLabel(o.outcomeCode);
           const age = ageWhenRead(o.timestampUtc, o.retrievedAtUtc);
+          const units = unitMismatchText(o.unit, o.declaredUnit);
           return <li key={index} className="run-input">
             <div className="run-input-head">
               <strong title={o.requirementId}>{humanizeName(names.inputNames.get(o.requirementId) ?? o.quantity)}</strong>
@@ -259,6 +265,7 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
               <div><dt>{t('shadow.source')}</dt><dd>{o.source === '—' ? '—' : sourceName(o.source, connectionNames)}</dd></div>
               {input.text && <div><dt>{t('execution.inputOutcome')}</dt><dd title={input.code ?? undefined}>{input.text}</dd></div>}
               {o.providerMessage && <div><dt>{t('execution.providerMessage')}</dt><dd>{o.providerMessage}</dd></div>}
+              {units && <div><dt>{t('execution.unit')}</dt><dd>{units}</dd></div>}
             </dl>
           </li>;
         })}</ul>
@@ -291,7 +298,7 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
       {result.decisions.length > 0 && <section className="run-section" aria-label={t('execution.decisions')}>
         <h4>{t('execution.decisions')}</h4>
         <ul>{result.decisions.map(item => <li key={item.decisionId}>
-          <strong>{item.decisionId}</strong> · {item.ruleId ? t('execution.decisionRule', { rule: item.ruleId }) : t('execution.decisionNoRule')}
+          <strong>{item.decisionId}</strong> · {item.ruleId ? t('execution.decisionRule', { rule: item.title ?? item.ruleId }) : t('execution.decisionNoRule')}
           {item.reason && <div className="run-result-note" title={item.reasonCode ?? undefined}>{item.reason}</div>}
         </li>)}</ul>
       </section>}

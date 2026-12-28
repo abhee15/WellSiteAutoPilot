@@ -116,8 +116,11 @@ Failed V2/V3 executions retain at most 64 input diagnostics in the existing
 execution OutputJson envelope (`inputDiagnostics`). The engine preserves the
 original typed exception and collects values/UTC times/known quality/outcome
 codes; it excludes provider response text, mapping JSON, settings and failed
-module outputs. The one provider text it keeps is a refused read's normalized
-provider message (ADR-014), at most 4,096 characters per run. Persistence admits only observations matching a snapshotted
+module outputs. The provider text it keeps is a refused read's normalized
+provider message (ADR-014), at most 4,096 characters per run, and the unit the
+provider reported, as one short line of plain text. Beside a unit mismatch the
+Server adds the unit the module declares, from the run's own snapshot, so run
+details can say what the reading came in and what was expected (gap 62). Persistence admits only observations matching a snapshotted
 requirement/Asset/quantity/connection, bounds JSON at 32 KiB, and retains the
 existing atomic terminal/Inbox/conflict-audit behavior. Old failure messages and
 repository implementations keep their previous behavior. ExecutionDetailPanel

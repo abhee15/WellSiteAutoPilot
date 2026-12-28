@@ -76,13 +76,15 @@ public sealed record ExecutionFailedV2(
     IReadOnlyCollection<ExecutionInputDiagnosticV1>? InputDiagnostics = null);
 
 /// <summary>
-/// One input's evidence on a failed run. <paramref name="ProviderMessage"/> is what the provider said when it refused the read
-/// (ADR-014); additive, so older workers and stored rows simply have none.
+/// One input's evidence on a failed run. <paramref name="Unit"/> is the unit the provider reported with the value.
+/// <paramref name="ProviderMessage"/> is what the provider said when it refused the read (ADR-014).
+/// <paramref name="DeclaredUnit"/> is the unit the module declares, set by the Server from the run's own snapshot on a
+/// unit mismatch only, never taken from the worker (gap 62). Both are additive, so older workers and stored rows simply have none.
 /// </summary>
 public sealed record ExecutionInputDiagnosticV1(string RequirementId, Guid AssetId, Guid? ConnectionId,
     string Quantity, string? Unit, decimal? Value, DateTimeOffset? TimestampUtc,
     DateTimeOffset? RetrievedAtUtc, string? TimestampKind, string Quality, string OutcomeCode,
-    string? ProviderMessage = null);
+    string? ProviderMessage = null, string? DeclaredUnit = null);
 
 public sealed record ExecutionStartedV2(Guid ExecutionId, DateTimeOffset StartedAtUtc);
 

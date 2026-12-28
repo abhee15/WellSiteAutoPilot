@@ -85,6 +85,25 @@
     ],
     "clearAlarms": ["stale-data"],
     "decisions": [{ "id": "Speeds", "title": "Pump speeds", "note": "Keeps the pump between its speed limits." }, { "id": "Watch" }],
-    "inputNotes": { "Fill": "Pump fillage from the controller card." }
+    "inputNotes": { "Fill": "Pump fillage from the controller card." },
+    "tables": [
+      {
+        "id": "UnitSpeeds",
+        "keyColumn": { "id": "Speed", "unit": "spm" },
+        "columns": [{ "id": "MaxSpeed", "unit": "spm" }, { "id": "CornerSpeed", "unit": "rpm", "kind": "number" }],
+        "match": "interpolate",
+        "rows": [
+          { "key": 2, "values": [4.5, 600] },
+          { "key": 4, "values": [6.1, 900] }
+        ],
+        "note": "The pumping unit's speed table, as the maker publishes it."
+      },
+      {
+        "id": "UnitModels",
+        "keyColumn": { "id": "Model", "kind": "text" },
+        "columns": [{ "id": "StrokeLength" }],
+        "rows": [{ "keyText": "RF-1100", "values": [306] }]
+      }
+    ]
   }
 }

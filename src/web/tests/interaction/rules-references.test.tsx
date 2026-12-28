@@ -20,13 +20,20 @@ import type { Scenario } from '../../src/views/AuthoringTests';
 const fixture = JSON.parse(
   readFileSync(resolve(__dirname, '../../../../tests/fixtures/rules-expression-names.json'), 'utf8'),
 ) as {
-  expressions: { expression: string; names: { name: string; start: number; state: boolean }[] }[];
+  expressions: { expression: string; names: { name: string; start: number; state: boolean; table?: boolean }[] }[];
   templates: { template: string; names: { name: string; state: boolean }[] }[];
 };
 
 describe('the name finder reads what the server reads', () => {
   it.each(fixture.expressions)('$expression', ({ expression, names }) => {
-    expect(expressionNames(expression).map(({ name, start, state }) => ({ name, start, state }))).toEqual(names);
+    expect(
+      expressionNames(expression).map(({ name, start, state, table }) => ({
+        name,
+        start,
+        state,
+        ...(table ? { table } : {}),
+      })),
+    ).toEqual(names);
   });
 
   it.each(fixture.templates)('$template', ({ template, names }) => {
@@ -38,7 +45,7 @@ describe('the name finder reads what the server reads', () => {
   it('still finds the names in text the server would refuse', () => {
     expect(expressionNames('Mode == "Fil').map((item) => item.name)).toEqual(['Mode']);
     expect(expressionNames('Fill # Limit').map((item) => item.name)).toEqual(['Fill', 'Limit']);
-    expect(expressionNames('previous(Cou')).toEqual([{ name: 'Cou', start: 9, end: 12, state: true }]);
+    expect(expressionNames('previous(Cou')).toEqual([{ name: 'Cou', start: 9, end: 12, state: true, table: false }]);
     expect(expressionNames('previous(Count + 1)').map((item) => item.state)).toEqual([false]);
     expect(templateNames('Open {Fill and {Rate}')).toEqual([]);
     expect(templateNames('{previous( Peak)} {previous(Peak} {prev(Peak)} {previous()}')).toEqual([]);

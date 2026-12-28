@@ -11,7 +11,7 @@ const cases = [
     ['run-history', '?nav=expanded', 1440],
     ['run-history', '?mode=list', 390],
     ['adapter-operations', '?nav=expanded', 1440],
-    ['adapter-operations', '?mode=examples', 390],
+    ['adapter-operations', '?mode=failures', 390],
     ['operator-review', '', 1440],
     ['operator-review', '', 901],
     ['operator-review', '?page=overview', 390],

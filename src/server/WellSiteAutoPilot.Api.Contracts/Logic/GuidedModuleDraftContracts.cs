@@ -17,7 +17,15 @@ public sealed record GuidedModuleDraftResponse(Guid Id, int Revision, string Man
     IReadOnlyList<GuidedSourceHintRequest>? SourceHints = null,
     string? RulesJson = null, string? ScenariosJson = null, DateTimeOffset? UpdatedAtUtc = null, bool Submitted = false,
     GuidedModuleReviewSummaryResponse? LatestReview = null, string? CodeRuntime = null,
-    IReadOnlyList<GuidedModuleCodeFileResponse>? CodeFiles = null);
+    IReadOnlyList<GuidedModuleCodeFileResponse>? CodeFiles = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GuidedModuleOriginResponse? Origin = null);
+
+/// <summary>
+/// What a module was made from (Kind <c>Sample</c>: the sample's id and title; Kind <c>Module</c>: the copied module's id, name
+/// and version), shown beside it as its history. It is never the module's identity, which stays its own opaque module id.
+/// </summary>
+public sealed record GuidedModuleOriginResponse(string Kind, string SourceId, string SourceTitle,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SourceVersion = null);
 
 /// <summary>One source file of a code draft, by its path inside the project's code folder.</summary>
 public sealed record GuidedModuleCodeFileResponse(string Path, string Text);
@@ -59,7 +67,8 @@ public sealed record GuidedModuleReviewItemResponse(Guid DraftId, int Revision, 
 public sealed record GuidedModuleReviewResponse(Guid DraftId, int Revision, string PackageSha256, DateTimeOffset SubmittedAtUtc,
     string ReviewedManifestJson, string? RulesJson, string RulesEvidenceJson, string Status = "InReview",
     DateTimeOffset? DecidedAtUtc = null, string? DecisionBy = null, string? Reason = null,
-    IReadOnlyList<GuidedModuleCodeFileResponse>? CodeFiles = null);
+    IReadOnlyList<GuidedModuleCodeFileResponse>? CodeFiles = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GuidedModuleOriginResponse? Origin = null);
 
 public sealed record ApproveGuidedModuleSubmissionRequest(string PackageSha256, string Reason);
 
@@ -74,16 +83,25 @@ public sealed record GuidedAssetCompatibilityResponse(IReadOnlyList<GuidedInputC
 /// <summary><paramref name="ProviderMessage"/> is what the provider said when it refused the read (ADR-014), shown beside the code.</summary>
 public sealed record GuidedInputCompatibilityResponse(string InputId, string Quantity, string Status, string? ReasonCode,
     long? AgeSeconds = null, int? MaximumAgeSeconds = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ProviderMessage = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ProviderMessage = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GuidedUnitMismatchResponse? Units = null);
+
+/// <summary>
+/// The unit a provider reported for an input and the unit its module declares, sent when the reading was refused only for its
+/// unit (<c>EXECUTION_INPUT_UNIT_MISMATCH</c>), so the author sees which declaration to change.
+/// </summary>
+public sealed record GuidedUnitMismatchResponse(string Reported, string Declared);
 
 /// <summary>
 /// <paramref name="FailureInputId"/> names the input whose reading stopped the preview, and <paramref name="FailureProviderMessage"/>
 /// carries what its provider said when it refused the read (ADR-014); both are absent when nothing stopped it.
+/// <paramref name="FailureUnits"/> names the reported and declared units when that input was refused only for its unit.
 /// </summary>
 public sealed record GuidedRulesLivePreviewResponse(int Revision, string? FailureCode, GuidedRulesPreviewResponse? Result,
     IReadOnlyList<GuidedLiveReadingResponse> Readings,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FailureInputId = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FailureProviderMessage = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FailureProviderMessage = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GuidedUnitMismatchResponse? FailureUnits = null);
 
 public sealed record GuidedLiveReadingResponse(string InputId, string Quantity, decimal? Value, string Unit,
     DateTimeOffset TimestampUtc, string Quality, string? TimestampKind, GuidedLiveHistoryResponse? History = null,

@@ -5,6 +5,26 @@ namespace WellSiteAutoPilot.Application.Logic.Rules;
 /// <summary>Where a formula puts together two numbers in different units, at the operator or function that does it.</summary>
 public sealed record RulesUnitMismatch(int Position, string Left, string Right);
 
+/// <summary>The units of a lookup table: its key column's, and each value column's that has one, by column name.</summary>
+public sealed record RulesTableUnits(string? Key, IReadOnlyDictionary<string, string> Columns)
+{
+    /// <summary>The units of every table of a definition, by table name.</summary>
+    public static IReadOnlyDictionary<string, RulesTableUnits> Of(RulesDefinition definition)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        var tables = new Dictionary<string, RulesTableUnits>(StringComparer.Ordinal);
+        foreach (var table in definition.Tables ?? [])
+        {
+            var columns = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var column in table.Columns)
+                if (!string.IsNullOrWhiteSpace(column.Unit)) columns.TryAdd(column.Id, column.Unit);
+            var key = table.HasTextKeys || string.IsNullOrWhiteSpace(table.KeyColumn.Unit) ? null : table.KeyColumn.Unit;
+            tables.TryAdd(table.Id, new(key, columns));
+        }
+        return tables;
+    }
+}
+
 /// <summary>
 /// The units a module's formulas work in. Units are labels the provider and the author give (an input's canonical unit, a
 /// setting's or calculation's unit, a setpoint's unit); a run never converts them. So a formula that adds % to spm, or
@@ -18,6 +38,8 @@ public sealed record RulesUnitMismatch(int Position, string Left, string Right);
 /// <item><c>*</c> and <c>/</c> can change the unit (dividing seconds by 3600 gives hours), so their result's unit is not
 /// tracked, and nothing built on it warns.</item>
 /// <item><c>abs</c>, <c>round</c>, <c>ceil</c>, <c>floor</c> and a leading minus keep the unit of their value.</item>
+/// <item><c>lookup</c> gives the unit of the column it reads, and its key is put together with the table's key column, as
+/// is <c>inTable</c>'s, which gives a yes or no.</item>
 /// </list>
 /// </summary>
 public static class RulesUnits
@@ -26,13 +48,17 @@ public static class RulesUnits
     public const string DeclaredCode = "RULES_UNIT_DECLARED";
 
     /// <summary>The unit an expression works out in, or null, and every place it puts together different units, in order.</summary>
-    public static (string? Unit, IReadOnlyList<RulesUnitMismatch> Mismatches) Infer(RuleNode node, IReadOnlyDictionary<string, string> units)
+    public static (string? Unit, IReadOnlyList<RulesUnitMismatch> Mismatches) Infer(RuleNode node, IReadOnlyDictionary<string, string> units,
+        IReadOnlyDictionary<string, RulesTableUnits>? tables = null)
     {
         ArgumentNullException.ThrowIfNull(node);
         ArgumentNullException.ThrowIfNull(units);
         var mismatches = new List<RulesUnitMismatch>();
-        return (Unit(node, units, mismatches), mismatches);
+        return (new Walker(units, tables ?? NoTables, mismatches).Unit(node), mismatches);
     }
+
+    private static readonly IReadOnlyDictionary<string, RulesTableUnits> NoTables =
+        new Dictionary<string, RulesTableUnits>(StringComparer.Ordinal);
 
     /// <summary>
     /// The unit warnings of a definition: each formula that puts together different units, and each calculation or
@@ -50,6 +76,10 @@ public static class RulesUnits
             if (parameter.EffectiveKind == RulesParameter.NumberKind) Declare(units, parameter.Id, parameter.Unit);
         foreach (var calculation in definition.Calculations)
             if (!calculation.IsCondition) Declare(units, calculation.Id, calculation.Unit);
+
+        var tables = RulesTableUnits.Of(definition);
+        void Check(string? expression, Dictionary<string, string> scope, string path, string? declared, List<RulesIssue> found) =>
+            CheckUnits(expression, scope, tables, path, declared, found);
 
         var warnings = new List<RulesIssue>();
         for (var i = 0; i < definition.Calculations.Count; i++)
@@ -97,8 +127,8 @@ public static class RulesUnits
         if (!string.IsNullOrWhiteSpace(unit)) units.TryAdd(name, unit);
     }
 
-    private static void Check(string? expression, Dictionary<string, string> units, string path, string? declared,
-        List<RulesIssue> warnings)
+    private static void CheckUnits(string? expression, Dictionary<string, string> units, IReadOnlyDictionary<string, RulesTableUnits> tables,
+        string path, string? declared, List<RulesIssue> warnings)
     {
         if (string.IsNullOrWhiteSpace(expression)) return;
         RuleNode node;
@@ -111,7 +141,7 @@ public static class RulesUnits
             return;
         }
 
-        var (unit, mismatches) = Infer(node, units);
+        var (unit, mismatches) = Infer(node, units, tables);
         foreach (var mismatch in mismatches)
             warnings.Add(new(MismatchCode, path, $"This mixes {mismatch.Left} with {mismatch.Right}. Check the units.",
                 mismatch.Position, RuleExpressionParser.TokenEnd(expression, mismatch.Position)));
@@ -119,66 +149,81 @@ public static class RulesUnits
             warnings.Add(new(DeclaredCode, path, $"This works out in {unit}, but its unit is {declared}.", 0, expression.Length));
     }
 
-    private static string? Unit(RuleNode node, IReadOnlyDictionary<string, string> units, List<RulesUnitMismatch> mismatches)
+    private sealed class Walker(IReadOnlyDictionary<string, string> units, IReadOnlyDictionary<string, RulesTableUnits> tables,
+        List<RulesUnitMismatch> mismatches)
     {
-        switch (node)
+        public string? Unit(RuleNode node)
         {
-            case RuleReference reference:
-                return units.TryGetValue(reference.Name, out var unit) ? unit : null;
-            case RuleUnary { Operator: "-" } minus:
-                return Unit(minus.Operand, units, mismatches);
-            case RuleUnary unary:
-                Unit(unary.Operand, units, mismatches);
-                return null;
-            case RuleBinary { Operator: "and" or "or" } logical:
-                Unit(logical.Left, units, mismatches);
-                Unit(logical.Right, units, mismatches);
-                return null;
-            case RuleBinary { Operator: "*" or "/" } scaled:
-                // Multiplying or dividing can change the unit (/ 3600 turns seconds into hours), so the result's isn't tracked.
-                Unit(scaled.Left, units, mismatches);
-                Unit(scaled.Right, units, mismatches);
-                return null;
-            case RuleBinary { Operator: "+" or "-" } sum:
+            switch (node)
             {
-                var left = Unit(sum.Left, units, mismatches);
-                return Together(left, Unit(sum.Right, units, mismatches), sum.Position, mismatches);
+                case RuleReference reference:
+                    return units.TryGetValue(reference.Name, out var unit) ? unit : null;
+                case RuleUnary { Operator: "-" } minus:
+                    return Unit(minus.Operand);
+                case RuleUnary unary:
+                    Unit(unary.Operand);
+                    return null;
+                case RuleBinary { Operator: "and" or "or" } logical:
+                    Unit(logical.Left);
+                    Unit(logical.Right);
+                    return null;
+                case RuleBinary { Operator: "*" or "/" } scaled:
+                    // Multiplying or dividing can change the unit (/ 3600 turns seconds into hours), so the result's isn't tracked.
+                    Unit(scaled.Left);
+                    Unit(scaled.Right);
+                    return null;
+                case RuleBinary { Operator: "+" or "-" } sum:
+                {
+                    var left = Unit(sum.Left);
+                    return Together(left, Unit(sum.Right), sum.Position, mismatches);
+                }
+                case RuleBinary comparison:
+                {
+                    var left = Unit(comparison.Left);
+                    Together(left, Unit(comparison.Right), comparison.Position, mismatches);
+                    return null;
+                }
+                case RuleCall call:
+                    return Call(call);
+                default:
+                    return null;
             }
-            case RuleBinary comparison:
+        }
+
+        private string? Call(RuleCall call)
+        {
+            // previous, hasPrevious and hasValue name a run state, input or setting rather than read it as a number.
+            if (call.Name is "previous" or "hasprevious" or "hasvalue") return null;
+            if (call.Name is "lookup" or "intable") return TableCall(call);
+            var values = call.Arguments.Select(Unit).ToArray();
+            switch (call.Name)
             {
-                var left = Unit(comparison.Left, units, mismatches);
-                Together(left, Unit(comparison.Right, units, mismatches), comparison.Position, mismatches);
-                return null;
+                case "if" when values.Length == 3:
+                    return Together(values[1], values[2], call.Position, mismatches);
+                case "abs" or "round" or "ceil" or "floor":
+                    return values.FirstOrDefault();
             }
-            case RuleCall call:
-                return Call(call, units, mismatches);
-            default:
-                return null;
-        }
-    }
 
-    private static string? Call(RuleCall call, IReadOnlyDictionary<string, string> units, List<RulesUnitMismatch> mismatches)
-    {
-        // previous, hasPrevious and hasValue name a run state, input or setting rather than read it as a number.
-        if (call.Name is "previous" or "hasprevious" or "hasvalue") return null;
-        var values = call.Arguments.Select(argument => Unit(argument, units, mismatches)).ToArray();
-        switch (call.Name)
+            var before = mismatches.Count;
+            string? found = null;
+            foreach (var value in values)
+            {
+                found = Together(found, value, call.Position, mismatches);
+                if (mismatches.Count > before) break;
+            }
+
+            return found;
+        }
+
+        // lookup(Table, Column, key) is in the column's unit; the key is put together with the table's key column.
+        private string? TableCall(RuleCall call)
         {
-            case "if" when values.Length == 3:
-                return Together(values[1], values[2], call.Position, mismatches);
-            case "abs" or "round" or "ceil" or "floor":
-                return values.FirstOrDefault();
+            var key = Unit(call.Arguments[^1]);
+            var table = call.Arguments[0] is RuleReference named && tables.TryGetValue(named.Name, out var found) ? found : null;
+            Together(key, table?.Key, call.Position, mismatches);
+            if (call.Name != "lookup" || table is null || call.Arguments[1] is not RuleReference column) return null;
+            return table.Columns.TryGetValue(column.Name, out var unit) ? unit : null;
         }
-
-        var before = mismatches.Count;
-        string? found = null;
-        foreach (var value in values)
-        {
-            found = Together(found, value, call.Position, mismatches);
-            if (mismatches.Count > before) break;
-        }
-
-        return found;
     }
 
     /// <summary>The unit two numbers share; two different units are a mismatch at <paramref name="position"/>, and the left one is kept.</summary>

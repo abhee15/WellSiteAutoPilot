@@ -497,6 +497,21 @@ test('actions are ActionButton: the only raw asset-select / row-link buttons are
   assert.equal('<button\n  className="row-link"\n  onClick={() => go()}>'.match(raw)?.length, 1, 'it reads a multi-line button');
 });
 
+test('a fold is CollapsibleSection, so every one has the same chevron, title size and spacing', () => {
+  // A bare <details> shows the browser's own triangle and whatever text size its page gives the summary. The owners
+  // below build menus and pickers, not sections. ConnectionInventory's filter panel predates FilterToolbar and moves
+  // with it; its count can only shrink.
+  const owners = {
+    'components/Section.tsx': 2 /* one in its doc comment */, 'components/MultiSelect.tsx': 1, 'components/UserMenu.tsx': 1,
+    'components/ErrorBoundary.tsx': 1, 'views/ConnectionInventory.tsx': 3,
+  };
+  const raw = /<details\b/g;
+  const actual = Object.fromEntries(code.map(path => [rel(path), (source(path).match(raw) ?? []).length]).filter(([, count]) => count > 0));
+  assert.deepEqual(actual, owners, 'use <CollapsibleSection title=... /> (quiet for technical detail) from components/Section');
+  assert.equal('<details className="x"><summary>Raw</summary></details>'.match(raw)?.length, 1, 'the guard sees a bare fold');
+  assert.equal('<CollapsibleSection title="Raw schema" quiet>'.match(raw), null, 'the shared section is not a bare fold');
+});
+
 test('an empty list or pane is EmptyState (EmptyRow in a table), never a Notice or a page\'s own note', () => {
   // One look for "nothing here": muted and centred in the panel, with an optional hint and action. The class belongs
   // to the two components; a page that writes it, or puts the line in its own paragraph style, drifts.

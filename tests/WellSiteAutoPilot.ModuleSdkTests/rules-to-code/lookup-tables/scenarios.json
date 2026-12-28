@@ -1,0 +1,122 @@
+[
+  {
+    "name": "Between rows, room to speed up",
+    "values": [
+      {
+        "name": "Fillage",
+        "value": 90
+      },
+      {
+        "name": "Spm",
+        "value": 3
+      }
+    ],
+    "settings": []
+  },
+  {
+    "name": "On a row, no room",
+    "values": [
+      {
+        "name": "Fillage",
+        "value": 60
+      },
+      {
+        "name": "Spm",
+        "value": 2
+      }
+    ],
+    "settings": []
+  },
+  {
+    "name": "Model with no row",
+    "values": [
+      {
+        "name": "Fillage",
+        "value": 90
+      },
+      {
+        "name": "Spm",
+        "value": 3
+      }
+    ],
+    "settings": [],
+    "textSettings": [
+      {
+        "name": "UnitModel",
+        "value": "RF-1150"
+      }
+    ]
+  },
+  {
+    "name": "Speed outside the table",
+    "values": [
+      {
+        "name": "Fillage",
+        "value": 90
+      },
+      {
+        "name": "Spm",
+        "value": 9
+      }
+    ],
+    "settings": []
+  },
+  {
+    "name": "Fillage below the first step",
+    "values": [
+      {
+        "name": "Fillage",
+        "value": -5
+      },
+      {
+        "name": "Spm",
+        "value": 3
+      }
+    ],
+    "settings": []
+  },
+  {
+    "name": "Longer stroke",
+    "values": [
+      {
+        "name": "Fillage",
+        "value": 85
+      },
+      {
+        "name": "Spm",
+        "value": 5.5
+      }
+    ],
+    "settings": [
+      {
+        "name": "StrokeLength",
+        "value": 168
+      }
+    ],
+    "textSettings": [
+      {
+        "name": "UnitModel",
+        "value": "RF-900"
+      }
+    ]
+  },
+  {
+    "name": "Stroke with no row",
+    "values": [
+      {
+        "name": "Fillage",
+        "value": 85
+      },
+      {
+        "name": "Spm",
+        "value": 4
+      }
+    ],
+    "settings": [
+      {
+        "name": "StrokeLength",
+        "value": 120
+      }
+    ]
+  }
+]

@@ -25,8 +25,11 @@ from wsa_rules import (  # noqa: E402
     RulesProgramCalculation,
     RulesProgramRule,
     RulesProgramSetting,
+    RulesProgramTable,
+    RulesProgramTableRow,
     RulesRunContext,
     RulesRuntime,
+    RuleTables,
     RuleTemplate,
     RuleValue,
     RuleValues,
@@ -107,7 +110,7 @@ def shape() -> RulesModuleShape:
         calculations=[RulesProgramCalculation(id="Shortfall", formula=RuleFormula.for_number(
             "Low - Fillage", lambda values: values.number("Low") - values.number("Fillage")))],
         rules=[RulesProgramRule(id="Short", when=RuleFormula.for_bool("Shortfall > 0", lambda values: values.number("Shortfall") > 0),
-                                reason="Short by {Shortfall}.", outcome_code="LOW_FILLAGE")])
+                                reason="Short by {Shortfall}.", outcome_code="LOW_FILLAGE", title="Fillage is low")])
     return RulesModuleShape(LogicModuleIdentity("kit.rules", "1.0.0"), "well",
                             [RulesModuleInput("fill", "Fillage")], program, {"Shortfall": "%"})
 
@@ -124,6 +127,62 @@ def context(**changes) -> dict:
     return parsed
 
 
+def _speeds(match: str) -> RulesProgramTable:
+    rows = [RulesProgramTableRow([Num("4.5"), Num(600)], key=Num(2)), RulesProgramTableRow([Num("6.1"), Num(900)], key=Num(4)),
+            RulesProgramTableRow([Num(8), Num(1000)], key=Num(7))]
+    return RulesProgramTable("UnitSpeeds", ["MaxSpeed", "CornerSpeed"], rows, match)
+
+
+class Tables(unittest.TestCase):
+    """A table finds the row the SDK's RuleTables finds and works the value out as System.Decimal does."""
+
+    def test_interpolate_draws_a_straight_line_between_rows(self):
+        table = _speeds(RulesProgramTable.INTERPOLATE_MATCH)
+        self.assertEqual(str(RuleTables.lookup(table, "CornerSpeed", Num(3))), "750")
+        self.assertEqual(str(RuleTables.lookup(table, "MaxSpeed", Num("5.5"))), "7.05")
+        self.assertEqual(str(RuleTables.lookup(table, "MaxSpeed", Num(5))), "6.7333333333333333333333333333")
+        # On a row the row's own value comes back, scale and all.
+        self.assertEqual(str(RuleTables.lookup(table, "MaxSpeed", Num("4.0"))), "6.1")
+        self.assertTrue(RuleTables.in_table(table, Num(7)))
+        self.assertFalse(RuleTables.in_table(table, Num("7.01")))
+        self.assertFalse(RuleTables.in_table(table, Num("1.99")))
+
+    def test_below_takes_the_last_row_at_or_below_the_key(self):
+        table = _speeds(RulesProgramTable.BELOW_MATCH)
+        self.assertEqual(str(RuleTables.lookup(table, "CornerSpeed", Num("3.99"))), "600")
+        self.assertEqual(str(RuleTables.lookup(table, "CornerSpeed", Num(100))), "1000")
+        self.assertTrue(RuleTables.in_table(table, Num(100)))
+        self.assertFalse(RuleTables.in_table(table, Num(1)))
+
+    def test_exact_and_text_keys_need_the_key_itself(self):
+        table = _speeds(RulesProgramTable.EXACT_MATCH)
+        self.assertEqual(str(RuleTables.lookup(table, "CornerSpeed", Num("4.00"))), "900")
+        self.assertFalse(RuleTables.in_table(table, Num(3)))
+        models = RulesProgramTable("Models", ["MaxSpm"], [RulesProgramTableRow([Num("6.5")], key_text="RF-1100")], text_keys=True)
+        values = RuleValues({}, {"Models": models})
+        self.assertEqual(str(values.lookup("Models", "MaxSpm", "RF-1100")), "6.5")
+        self.assertTrue(values.in_table("Models", "RF-1100"))
+        self.assertFalse(values.in_table("Models", "rf-1100"))
+
+    def test_a_key_with_no_row_fails_with_the_engine_code(self):
+        for match, key in [("exact", Num(3)), ("below", Num(1)), ("interpolate", Num(8))]:
+            with self.assertRaises(RuleExpressionException) as raised:
+                RuleTables.lookup(_speeds(match), "CornerSpeed", key)
+            self.assertEqual(raised.exception.code, RuleTables.NO_ROW_CODE)
+        with self.assertRaises(RuleExpressionException) as unknown:
+            RuleValues({}, {}).lookup("Nowhere", "MaxSpeed", Num(1))
+        self.assertEqual(unknown.exception.code, RuleTables.UNKNOWN_CODE)
+
+    def test_a_run_reads_its_tables(self):
+        program = RulesProgram(
+            [], [RulesProgramCalculation("Corner", RuleFormula.for_number(
+                "lookup(UnitSpeeds, CornerSpeed, Spm)", lambda values: values.lookup("UnitSpeeds", "CornerSpeed", values.number("Spm"))))],
+            [RulesProgramRule("Always", RuleFormula.for_bool("true", lambda values: True), "Corner {Corner}.", "REPORT")],
+            tables=[_speeds(RulesProgramTable.INTERPOLATE_MATCH)])
+        run = RulesRuntime.run(program, {"Spm": RuleValue.of_number(Num(3))}, {})
+        self.assertEqual(run.reason, "Corner 750.")
+
+
 class Module(unittest.TestCase):
     def test_a_run_reaches_the_first_matching_rule(self):
         result = RulesRuntime.run(shape().program, {"Fillage": RuleValue.of_number(Num("55.5"))}, {},
@@ -137,6 +196,10 @@ class Module(unittest.TestCase):
         self.assertEqual(result["outcomeCode"], "LOW_FILLAGE")
         self.assertEqual(result["engineeringResults"],
                          [{"id": "Shortfall", "assetId": ASSET, "quantity": "Shortfall", "value": Decimal("24.5"), "unit": "%"}])
+        # The rule that decided, in the author's words, as the SDK's result reports it (gap 64).
+        self.assertEqual(result["rule"], {"ruleId": "Short", "title": "Fillage is low", "reason": "Short by 24.5.",
+                                          "reasonCode": None})
+        self.assertIsNone(result["decisions"])
         self.assertIn('"value":24.5,', dumps(result))
         self.assertIn('"value": 24.5,', dumps(result, indent=2))
 

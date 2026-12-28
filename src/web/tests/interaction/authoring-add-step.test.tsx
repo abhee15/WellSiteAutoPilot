@@ -61,6 +61,7 @@ function Adding({
 const barNames: Record<AddKind, string> = {
   input: 'Add an input',
   setting: 'Add a setting',
+  table: 'Add a table',
   state: 'Add a run state',
   audit: 'Add an audit',
   calculation: 'Add a calculation',
@@ -98,6 +99,7 @@ describe('adding a step from the Flow tab', () => {
     expect(buttons.map((button) => button.textContent)).toEqual([
       'Input',
       'Setting',
+      'Table',
       'State',
       'Audit',
       'Calculation',
@@ -112,8 +114,12 @@ describe('adding a step from the Flow tab', () => {
       'false',
       'false',
       'false',
+      'false',
     ]);
     expect(screen.getByRole('heading', { name: 'Add an input' })).toBeTruthy();
+
+    choose('table');
+    expect(screen.getByRole('heading', { name: 'Add a table' })).toBeTruthy();
 
     choose('calculation');
     expect(screen.getByRole('heading', { name: 'Add a calculation' })).toBeTruthy();

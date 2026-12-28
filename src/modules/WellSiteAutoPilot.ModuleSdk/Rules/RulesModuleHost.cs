@@ -164,7 +164,9 @@ public static class RulesModuleHost
                 : null,
             ActionGroups = groups.Length > 0 ? groups : null,
             Decisions = run.Decisions?.Select(item => new DecisionOutcomeDraft(item.DecisionId, item.OutcomeCode, item.RuleId,
-                item.Reason, item.ReasonCode)).ToArray()
+                item.Reason, item.ReasonCode, item.Title)).ToArray(),
+            // The rule that decided, in the author's words, so a run reads as its rule's title and not its outcome code (gap 64).
+            Rule = run.Decisions is null ? new RuleOutcomeDraft(run.RuleId, run.Title, run.Reason, run.ReasonCode) : null
         };
     }
 

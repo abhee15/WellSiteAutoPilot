@@ -215,6 +215,12 @@ public static class RuleCSharp
                 };
                 return new($"{ValuesParameter}.Previous({Literal(name)}).{accessor}", kind, Primary);
             }
+            case "lookup":
+                return new($"{ValuesParameter}.Lookup({Literal(TableOf(call))}, {Literal(ColumnOf(call))}, {Write(call.Arguments[2], kinds).Code})",
+                    RuleValueKind.Number, Primary);
+            case "intable":
+                return new($"{ValuesParameter}.InTable({Literal(TableOf(call))}, {Write(call.Arguments[1], kinds).Code})",
+                    RuleValueKind.Boolean, Primary);
             case "if":
             {
                 var condition = Write(call.Arguments[0], kinds);
@@ -240,6 +246,13 @@ public static class RuleCSharp
         var arguments = call.Arguments.Select(argument => Write(argument, kinds).Code);
         return new($"RuleMath.{method}({string.Join(", ", arguments)})", RuleValueKind.Number, Primary);
     }
+
+    // The table lookup and inTable read, and the column lookup reads: names, never expressions, in a checked definition.
+    internal static string TableOf(RuleCall call) =>
+        call.Arguments is [RuleReference table, ..] ? table.Name : throw Unsupported(call.Name + " without a table");
+
+    internal static string ColumnOf(RuleCall call) =>
+        call.Arguments is [_, RuleReference column, _] ? column.Name : throw Unsupported("lookup without a column");
 
     private static string Named(RuleCall call) =>
         call.Arguments is [RuleReference reference] ? reference.Name : throw Unsupported(call.Name + " without a name");
