@@ -7,27 +7,43 @@ import '../../src/tokens.css';
 import '../../src/styles.css';
 import '../../src/views/splitLayout.css';
 
-// Synthetic descriptor fixtures exercise the actual explorer; no provider or authenticated API is called.
-const fields = Array.from({ length: 30 }, (_, index) => ({ name: `measurement${index}`, dataType: 'decimal|null', required: true,
-  description: 'A source engineering value, preserving its original timestamp, unit and reliability.' }));
-const operations = Array.from({ length: 40 }, (_, index) => ({ key: `current.${index}`, displayName: `Current measurement ${index + 1}`,
-  description: 'A bounded read from the selected source.', capability: 'CurrentData', capabilityId: 'engineering.current', contractVersion: '1.0', effect: 'ReadOnly',
-  request: { id: 'engineering.current-request/v1', fields }, response: { id: 'engineering.value/v1', fields },
-  timestampSemantics: 'Original source timestamp in UTC.', qualitySemantics: 'Original source reliability.',
-  limits: { maximumQuantities: 1, maximumValueBytes: 65536, maximumReplyBytes: 262144, timeoutSeconds: 6 },
-  documentation: { invocation: '// Integration Gateway: ICurrentDataProvider provider\nvar result = await provider.GetCurrentAsync("101", "PumpFillage", cancellationToken);',
-    executionBoundary: 'Typed adapter interface inside the Integration Gateway. Modules receive authorized inputs through the runtime.',
-    requestExampleJson: JSON.stringify({ externalId: '101', quantity: 'PumpFillage' }, null, 2),
-    responseExampleJson: JSON.stringify({ quantity: 'PumpFillage', value: 62.5, unit: '%', timestampUtc: '2026-01-15T12:00:00Z', quality: 'Unknown', source: 'synthetic:layout-example' }, null, 2) }
-}));
-const capabilities = operations.map((operation, index) => ({ key: `capability.${index}`, displayName: ['Surveillance data', 'Well configuration data', 'Well trend data', 'Card data'][index] ?? `Example capability ${index + 1}`,
-  description: 'Adapter-owned typed data capability; synthetic layout fixture.', contractVersion: '1.0', operationKeys: [operation.key] }));
+// Synthetic descriptor fixtures exercise the actual page; no provider or authenticated API is called.
+const groupNames = ['Surveillance data', 'Well configuration data', 'Well trend data', 'Setpoints'];
+const limits = { maximumQuantities: 1, maximumValueBytes: 65536, maximumReplyBytes: 262144, timeoutSeconds: 6 };
+// What the page's response check requires of every read, though the page shows none of it.
+const fields = [{ name: 'value', dataType: 'decimal|null', required: true, description: 'A source engineering value.' }];
+const declared = { description: 'A bounded read from the selected source.', timestampSemantics: 'Original source timestamp in UTC.',
+  qualitySemantics: 'Original source reliability.', request: { id: 'engineering.current-request/v1', fields }, response: { id: 'engineering.value/v1', fields } };
+// Eight groups of five readings, each with its current and its history read as two operations, as ForeSite declares them.
+const operations = Array.from({ length: 40 }, (_, index) => [
+  { ...declared, key: `current.${index}`, displayName: `Current measurement ${index + 1}`, quantity: `MeasurementWithALongProviderName${index + 1}`,
+    unit: index % 3 === 0 ? 'bbl/d' : null, appliesTo: index % 2 === 0 ? ['class0', 'class1', 'class2'] : [], resourceKind: 'fixture.well',
+    capability: 'CurrentData', capabilityId: index % 10 === 9 ? 'engineering.setpoint' : 'engineering.current', contractVersion: '1.0', effect: 'ReadOnly', limits },
+  { ...declared, key: `history.${index}`, displayName: `History of measurement ${index + 1}`, quantity: `MeasurementWithALongProviderName${index + 1}`,
+    resourceKind: 'fixture.well', capability: 'HistoricalData', capabilityId: 'engineering.history', contractVersion: '1.0', effect: 'ReadOnly',
+    limits: { ...limits, maximumWindowDays: 31, maximumSamples: 2000 } },
+]).flat();
+// A lookup the adapter makes for itself, which no module can declare, so the page must leave it out.
+operations.push({ ...declared, key: 'lookup', displayName: 'Applicable quantities', quantity: 'ApplicableQuantities', unit: null, appliesTo: [],
+  resourceKind: 'fixture.well', capability: 'CurrentData', capabilityId: 'fixture.lookup', contractVersion: '1.0', effect: 'ReadOnly', limits });
+const capabilities = Array.from({ length: 8 }, (_, group) => ({ key: `capability.${group}`, displayName: groupNames[group] ?? `Example group ${group + 1}`,
+  description: 'Adapter-owned reading group; synthetic layout fixture.', contractVersion: '1.0',
+  operationKeys: [...Array.from({ length: 5 }, (_, item) => [`current.${group * 5 + item}`, `history.${group * 5 + item}`]).flat(), ...(group === 0 ? ['lookup'] : [])] }));
 const originalFetch = window.fetch.bind(window);
 window.fetch = async (resource, init) => {
   const path = String(resource);
-  if (path === '/api/v1/connections/adapter-operations') return new Response(JSON.stringify([
-    { adapterKey: 'fixture', displayName: 'Synthetic adapter', description: 'Responsive capability reference fixture.', operations, capabilities },
-  ]), { headers: { 'content-type': 'application/json' } });
+  const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
+  if (path === '/api/v1/connections/adapter-operations') return json([
+    { adapterKey: 'fixture', displayName: 'Synthetic adapter', description: 'Responsive reference fixture for what a module can read.', operations, capabilities,
+      authorable: true, descriptionVersion: 2, servesSetpoints: true,
+      externalSources: [{ key: 'model', displayName: 'Engineering model service with a long name' }],
+      assetTypes: [{ resourceKind: 'fixture.well', singular: 'well', plural: 'wells', classification: { attributeKey: 'lift', label: 'Lift type',
+        classes: Array.from({ length: 6 }, (_, index) => ({ key: `class${index}`, displayName: `Artificial lift method ${index + 1}` })) } },
+      { resourceKind: 'fixture.tank', singular: 'tank', plural: 'tanks', classification: null }],
+      readFailures: [{ code: 'FIXTURE_READING_HAS_NO_VALUE_FOR_THIS_ASSET_TODAY', meaning: 'NoValue', platform: false },
+        { code: 'FIXTURE_READING_NOT_SERVED', meaning: 'NotServed', platform: false },
+        { code: 'EXECUTION_INPUT_HISTORY_EMPTY', meaning: 'NoValue', platform: true }] },
+  ]);
   return originalFetch(resource, init);
 };
 const params = new URLSearchParams(window.location.search);
@@ -45,41 +61,62 @@ function App() {
 }
 createRoot(document.getElementById('root')!).render(<App />);
 window.setInterval(() => {
+  const visible = (element: Element | null) => !!element && getComputedStyle(element).display !== 'none' && element.getBoundingClientRect().width > 0 && element.getBoundingClientRect().height > 0;
+  const page = () => ({
+    mode, viewport: window.innerWidth, viewportClient: document.documentElement.clientWidth,
+    documentWidth: document.documentElement.scrollWidth, bodyWidth: document.body.scrollWidth,
+    pageBodyClient: document.querySelector('.page-body')!.clientWidth, pageBodyScroll: document.querySelector('.page-body')!.scrollWidth,
+    downloadVisible: visible(document.querySelector('.operation-controls a[download]')),
+    // Every section of the one view is on the page: there are no tabs to choose between.
+    tabCount: document.querySelectorAll('.adapter-description [role="tab"]').length,
+  });
+  const report = (value: object) => { document.getElementById('visual-report')!.textContent = 'VISUAL_REPORT:' + JSON.stringify(value) + ':END'; };
+  if (mode === 'overview') {
+    const summary = document.querySelector<HTMLElement>('.adapter-summary .detail-facts');
+    if (!summary) return;
+    report({ ...page(), container: summary.closest('.panel')!.getBoundingClientRect().width, overviewVisible: visible(summary),
+      factCount: summary.querySelectorAll(':scope > div').length });
+    return;
+  }
+  if (mode === 'failures') {
+    const failures = document.querySelector<HTMLDetailsElement>('.adapter-description details');
+    if (!failures) return;
+    if (!failures.open) { failures.open = true; return; }
+    const table = failures.querySelector('table');
+    if (!table) return;
+    report({ ...page(), container: failures.closest('.panel')!.getBoundingClientRect().width, failuresVisible: visible(table),
+      failureRows: table.querySelectorAll('tbody tr').length });
+    return;
+  }
   const layout = document.querySelector<HTMLElement>('.adapter-operations');
   const browse = document.querySelector<HTMLElement>('.split-browse');
   const inspector = document.querySelector<HTMLElement>('.split-selected');
   const rows = [...document.querySelectorAll<HTMLElement>('.split-results li')];
   if (!layout || !browse || !inspector || rows.length === 0) return;
-  if (!listOnly && (layout.dataset.hasSelection !== 'true' || !inspector.querySelector('.split-type-detail'))) { rows[0].querySelector('button')?.click(); return; }
-  const tabLabel = mode === 'examples' ? 'API and examples' : 'Contracts';
-  const tab = [...inspector.querySelectorAll('button[role="tab"]')].find(button => button.textContent === tabLabel);
-  if (!listOnly && tab?.getAttribute('aria-selected') !== 'true') {
-    tab?.click(); return;
-  }
-  const visible = (element: HTMLElement | null) => !!element && getComputedStyle(element).display !== 'none' && element.getBoundingClientRect().width > 0 && element.getBoundingClientRect().height > 0;
+  if (!listOnly && layout.dataset.hasSelection !== 'true') { rows[0].querySelector('button')?.click(); return; }
   const rect = (element: HTMLElement) => {
     const box = element.getBoundingClientRect();
     return { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
   };
   const selected = browse.querySelector<HTMLElement>('[data-selected="true"]');
   const other = browse.querySelector<HTMLElement>('[data-selected="false"]');
-  document.getElementById('visual-report')!.textContent = 'VISUAL_REPORT:' + JSON.stringify({
-    mode, viewport: window.innerWidth, viewportClient: document.documentElement.clientWidth,
-    documentWidth: document.documentElement.scrollWidth, bodyWidth: document.body.scrollWidth,
-    pageBodyClient: document.querySelector('.page-body')!.clientWidth, pageBodyScroll: document.querySelector('.page-body')!.scrollWidth,
+  const table = inspector.querySelector<HTMLElement>('.adapter-readings table');
+  report({
+    ...page(),
     rowDisplay: getComputedStyle(rows[0].querySelector('button')!).display,
-    fieldNameCase: inspector.querySelector('tbody th') ? getComputedStyle(inspector.querySelector('tbody th')!).textTransform : null,
-    contractWidth: inspector.querySelector('table')?.getBoundingClientRect().width ?? 0,
+    // A reading's current and history reads are one row, and a read no module can declare is not listed.
+    readingRows: table?.querySelectorAll('tbody tr').length ?? 0,
+    readingNames: [...(table?.querySelectorAll('tbody th') ?? [])].map(cell => cell.textContent).join('|'),
     container: layout.getBoundingClientRect().width, browseVisible: visible(browse), inspectorVisible: visible(inspector),
-    exampleVisible: visible(inspector.querySelector('pre')), detailVisible: visible(inspector.querySelector('.split-type-detail')), selectedOperation: inspector.querySelector('h2')?.textContent,
+    detailVisible: visible(table), selectedOperation: inspector.querySelector('h2')?.textContent,
     backVisible: visible(inspector.querySelector('.split-back')), selectedRowVisible: visible(selected),
     selectedRowColor: selected ? getComputedStyle(selected).backgroundColor : '', otherRowColor: other ? getComputedStyle(other).backgroundColor : '',
     detailOverflow: getComputedStyle(inspector).overflowY, browseOverflow: getComputedStyle(browse).overflowY,
     browseRect: rect(browse), inspectorRect: rect(inspector),
-    adapterSelected: layout.querySelector<HTMLSelectElement>('.operation-controls select')?.value,
-    adapterSelectorBackground: getComputedStyle(layout.querySelector<HTMLSelectElement>('.operation-controls select')!).backgroundColor,
-    adapterSelectorText: getComputedStyle(layout.querySelector<HTMLSelectElement>('.operation-controls select')!).color,
-    adapterSelectorBottom: layout.querySelector<HTMLSelectElement>('.operation-controls select')!.getBoundingClientRect().bottom,
-    adapterRefreshBottom: layout.querySelector<HTMLButtonElement>('.operation-controls button')!.getBoundingClientRect().bottom,
-  }) + ':END';
+    adapterSelected: document.querySelector<HTMLSelectElement>('.operation-controls select')?.value,
+    adapterSelectorBackground: getComputedStyle(document.querySelector<HTMLSelectElement>('.operation-controls select')!).backgroundColor,
+    adapterSelectorText: getComputedStyle(document.querySelector<HTMLSelectElement>('.operation-controls select')!).color,
+    adapterSelectorBottom: document.querySelector<HTMLSelectElement>('.operation-controls select')!.getBoundingClientRect().bottom,
+    adapterRefreshBottom: document.querySelector<HTMLButtonElement>('.operation-controls button')!.getBoundingClientRect().bottom,
+  });
 }, 120);

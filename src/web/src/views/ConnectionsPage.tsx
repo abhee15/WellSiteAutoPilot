@@ -4,6 +4,7 @@ import './connections.css';
 import { ConnectionInventory } from './ConnectionInventory';
 import { ActionButton } from '../components/ActionButton';
 import { ConfirmPanel, FormActions, SelectField, TextField } from '../components/FormFields';
+import { ContextLink } from '../components/ContextLink';
 import { HelpText } from '../components/HelpText';
 import { Notice } from '../components/Notice';
 import { PanelHeader } from '../components/common';
@@ -14,7 +15,7 @@ import { t } from '../localization';
 import type { MessageKey } from '../localization';
 import { formatTimestamp } from '../format';
 import { useUnsavedChangesGuard } from '../navigationGuard';
-import { useHashDetail } from '../routing';
+import { hashFor, useHashDetail } from '../routing';
 import {
   assetWords, ConnectionsError, connectionStatus, createConnection, deleteConnection, discoverConnection, isDirty, loadAdapters, loadConnections,
   loadSuggestions, setConnectionEnabled, testConnection, updateConnection,
@@ -55,18 +56,25 @@ function errorMessage(error: unknown): string {
   }
 }
 
+const adapterDetail = 'adapters:';
+/** The address of one adapter's description on the Adapters tab. */
+export const adapterHref = (adapterKey: string) => hashFor('connections', adapterDetail + adapterKey);
+
 /** Saved ways to reach outside systems. The server and the adapter decide what is valid; this only collects it. */
 export function ConnectionsPage({ canManage }: { canManage: boolean }) {
   // Keep the tab in the section URL, consistent with other page tabs. Connection
   // record IDs continue to occupy the detail segment when Connections is active.
+  // `adapters` opens the Adapters tab; `adapters:<key>` opens it on one adapter, so a connection can link to its own.
   const [detail, setDetail] = useHashDetail('connections');
-  const tab = detail === 'adapters' ? 'adapters' : 'connections';
+  const tab = detail === 'adapters' || detail?.startsWith(adapterDetail) ? 'adapters' : 'connections';
   const setTab = (next: 'connections' | 'adapters') => setDetail(next === 'adapters' ? 'adapters' : null);
   return <div className="split-layout">
     <SectionTabs prefix="connections" label={t('connections.pageTitle')} selected={tab} onSelect={setTab}
       tabs={[{ id: 'connections', label: t('connections.pageTitle') }, { id: 'adapters', label: t('connections.tabAdapters') }]} />
     <div role="tabpanel" id={'connections-' + tab} aria-labelledby={'connections-tab-' + tab}>
-      {tab === 'connections' ? <ConnectionWorkspace canManage={canManage} /> : <AdaptersPanel />}
+      {tab === 'connections' ? <ConnectionWorkspace canManage={canManage} />
+        : <AdaptersPanel adapterKey={detail?.startsWith(adapterDetail) ? detail.slice(adapterDetail.length) || null : null}
+          onSelectAdapter={key => setDetail(adapterDetail + key)} />}
     </div>
   </div>;
 }
@@ -245,6 +253,7 @@ function ConnectionForm({ connection, adapters, canManage, onSaved, onGone }: {
         </div>
       )}
       {adapter && <p className="connection-help">{adapter.description}</p>}
+      {adapter && <ContextLink href={adapterHref(adapter.key)} label={t('connections.aboutAdapter', { adapter: adapter.displayName })} />}
       {adapter?.fields.map(field => {
         const { label } = field;
         const value = draft.settings[field.key] ?? '';

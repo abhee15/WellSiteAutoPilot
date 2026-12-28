@@ -11,6 +11,8 @@ The adapter reference describes **the versioned capabilities and callable contra
 
 ## UI contract
 
+Superseded on screen by [the Adapters tab design](adapters-tab.md): the tab now shows what a module can read, and the contracts below are no longer on screen.
+
 Under Connections > Adapters, present adapter selection and a searchable capability list with a persistent capability detail panel. ForeSite capability families are Surveillance data, Well configuration data, Well trend data and Card data, only when backed by implemented operations. Each adapter owns its families; other providers can declare different families. Details include purpose, supported data/functions, exact typed adapter invocation, request/response schemas, synthetic examples, timestamp/quality semantics, limits and execution boundary. There is no Connection selector, Asset picker, live readiness check or execution action. On narrow screens, switch to list/detail navigation rather than compressed columns. Respect shared tabs, selection states, scrolling, loading/empty/error patterns, and accessible keyboard navigation.
 
 Individual quantities are supported fields/variants inside a capability, not the primary navigation. Do not hardcode a ForeSite list of capabilities or operations in application/UI code. Render only descriptor-declared operations. Discovery remains a private capability for import, not an operation row. Do not advertise an alarm, setpoint, or daily-average read until a working adapter implementation and contract tests exist.

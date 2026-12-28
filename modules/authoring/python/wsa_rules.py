@@ -1709,7 +1709,8 @@ def _read_context(context: Mapping[str, Any]) -> _Context:
 
 def _failed(code: str) -> dict[str, Any]:
     return {"outcomeCode": code, "engineeringResults": [], "recommendations": [], "controlIntents": [],
-            "stateUpdates": {}, "failureCode": code, "alarmIntents": None, "actionGroups": None, "decisions": None}
+            "stateUpdates": {}, "failureCode": code, "alarmIntents": None, "actionGroups": None, "decisions": None,
+            "rule": None}
 
 
 class _Pairs(dict):
@@ -1844,8 +1845,11 @@ class RulesModuleHost:
                              for intent in run.alarm_intents] if run.alarm_intents else None,
             "actionGroups": groups or None,
             "decisions": [{"decisionId": item.decision_id, "outcomeCode": item.outcome_code, "ruleId": item.rule_id,
-                           "reason": item.reason, "reasonCode": item.reason_code}
+                           "reason": item.reason, "reasonCode": item.reason_code, "title": item.title}
                           for item in run.decisions] if run.decisions is not None else None,
+            # The rule that decided a module that makes one decision, in the author's words (gap 64).
+            "rule": {"ruleId": run.rule_id, "title": run.title, "reason": run.reason, "reasonCode": run.reason_code}
+            if run.decisions is None else None,
         }
 
     @staticmethod
