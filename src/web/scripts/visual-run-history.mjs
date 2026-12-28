@@ -15,7 +15,8 @@ const cases = [
   [768, 800, 'selected'], [390, 760, 'selected'], [320, 760, 'selected'],
   [390, 760, 'list'], [320, 760, 'list'],
 ];
-if (adapters) cases.push([1440, 900, 'examples'], [390, 760, 'examples'], [320, 760, 'examples']);
+if (adapters) cases.push([1440, 900, 'examples'], [390, 760, 'examples'], [320, 760, 'examples'],
+  [1440, 900, 'overview'], [1024, 800, 'overview'], [390, 760, 'overview'], [320, 760, 'overview']);
 const problems = [];
 
 try {
@@ -50,6 +51,15 @@ try {
     issue(result.pageBodyScroll > result.pageBodyClient + 2,
       `page content has horizontal scrolling (${result.pageBodyScroll} > ${result.pageBodyClient})`);
     issue(result.container < 170, `content region too narrow (${result.container}px)`);
+    if (adapters && mode === 'overview') {
+      // What the adapter is: its facts lie in readable columns, and its tabs and download sit on the page, not off it.
+      issue(!result.overviewVisible, 'the adapter overview is not visible');
+      issue(result.factCount < 4, `the overview shows ${result.factCount} facts, expected at least 4`);
+      issue(result.tabsRight > result.viewportClient + 2, 'the adapter tabs run off the page');
+      issue(!result.downloadVisible, 'Download adapter file is not visible');
+      console.log(`${width} × ${height} ${mode}:`, JSON.stringify(result));
+      continue;
+    }
     if (adapters) {
       issue(result.rowDisplay !== 'grid', 'operation list styling is missing');
       issue(!result.adapterSelectorBackground || result.adapterSelectorBackground === 'rgba(0, 0, 0, 0)', 'adapter select lacks a surface background');

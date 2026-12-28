@@ -597,6 +597,17 @@ request("GET", "/connections/adapter-operations", OPERATOR, expected=403)
 request("GET", "/connections/adapter-operations", None, expected=401)
 profiles = request("GET", "/connections/adapter-operations")
 assert {item["adapterKey"] for item in profiles} == {"simulator", "foresite", "petrovisor", "cygnet", *TEST_ADAPTERS}, profiles
+# The adapter file behind the Adapters page has the same boundary, and exists exactly for the adapters modules are written for.
+request("GET", "/connections/adapters/foresite/adapter-file", OPERATOR, expected=403)
+request("GET", "/connections/adapters/foresite/adapter-file", None, expected=401)
+for profile in profiles:
+    assert {"EXECUTION_INPUT_HISTORY_EMPTY"} <= {failure["code"] for failure in profile["readFailures"] if failure["platform"]}, profile
+    if profile["authorable"]:
+        stub = request("GET", f"/connections/adapters/{profile['adapterKey']}/adapter-file")
+        assert stub["adapter"]["key"] == profile["adapterKey"], stub
+        assert stub["adapter"]["descriptionVersion"] == profile["descriptionVersion"], (stub["adapter"], profile["descriptionVersion"])
+    else:
+        request("GET", f"/connections/adapters/{profile['adapterKey']}/adapter-file", expected=404)
 for profile in profiles:
     operation_keys = {operation["key"] for operation in profile["operations"]}
     for capability in profile["capabilities"]:

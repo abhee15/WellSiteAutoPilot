@@ -53,3 +53,14 @@
 @container (width >= 48em) {
   .adapter-workflow-body { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 }
+
+/* Adapter description: one adapter's overview, readings, commands and setup, and failures. */
+.adapter-description > [role='tabpanel'] { display: grid; gap: var(--space-12); min-width: 0; }
+.adapter-summary { display: grid; gap: var(--space-12); padding: var(--space-16) var(--space-18); min-width: 0; }
+.adapter-summary > h3 { margin: 0; font-size: var(--font-size-body); }
+.adapter-summary > p { margin: 0; }
+.adapter-summary th small, .adapter-readings th small { display: block; color: var(--color-text-subtle); font-weight: var(--font-weight-regular); }
+.adapter-fact-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-6); }
+.adapter-readings { display: grid; gap: var(--space-12); padding: var(--space-16) var(--space-18); min-width: 0; }
+.adapter-readings > p { margin: 0; }
+.adapter-readings .split-type-detail { padding-inline: 0; }

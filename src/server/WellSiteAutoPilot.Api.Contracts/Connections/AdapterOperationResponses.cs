@@ -9,11 +9,25 @@ namespace WellSiteAutoPilot.Api.Contracts.Connections;
 /// whole well or one alarm type, so the module author may declare that input directly; see ForeSiteAlarmContract.
 /// <paramref name="AssetTypes"/> are the kinds of source object the adapter serves, each with its own noun and, when the adapter
 /// sorts them into classes (ForeSite's well types), that classification; an operation's AppliesTo names classes from it.
+/// <paramref name="Authorable"/> is true when modules can be written for the adapter (it declares current reads), so its adapter
+/// file can be downloaded; <paramref name="DescriptionVersion"/> is the version of the description such a module is written
+/// against. <paramref name="ExternalSources"/> are the other sources a module written for it may read an input from.
+/// <paramref name="MinimumScheduleSeconds"/> is the shortest interval at which the provider should be read on a schedule (0: no
+/// floor beyond the Server's own). <paramref name="ReadFailures"/> are the failure codes a refused read can carry and what each
+/// means for a module input: the platform's own codes, which any adapter may use, then the adapter's.
 /// </summary>
 public sealed record AdapterOperationsResponse(string AdapterKey, string DisplayName, string Description,
     IReadOnlyList<AdapterOperationResponse> Operations, IReadOnlyList<AdapterCapabilityGroupResponse> Capabilities,
     bool ServesNamedPoints = false, bool ServesSetpoints = false, bool ServesAlarmCounts = false,
-    IReadOnlyList<AdapterAssetTypeResponse>? AssetTypes = null);
+    IReadOnlyList<AdapterAssetTypeResponse>? AssetTypes = null, bool Authorable = false, int DescriptionVersion = 1,
+    IReadOnlyList<AdapterExternalSourceResponse>? ExternalSources = null, int MinimumScheduleSeconds = 0,
+    IReadOnlyList<AdapterReadFailureResponse>? ReadFailures = null);
+public sealed record AdapterExternalSourceResponse(string Key, string DisplayName);
+/// <summary>
+/// <c>Meaning</c> is NoValue (an optional input is left out), InvalidValue (never left out) or NotServed (a mistake in the module
+/// or its binding). <c>Platform</c> is true for a code the platform defines for every adapter.
+/// </summary>
+public sealed record AdapterReadFailureResponse(string Code, string Meaning, bool Platform);
 public sealed record AdapterAssetTypeResponse(string ResourceKind, string Singular, string Plural,
     AdapterAssetClassificationResponse? Classification);
 public sealed record AdapterAssetClassificationResponse(string AttributeKey, string Label, IReadOnlyList<AdapterAssetClassResponse> Classes);

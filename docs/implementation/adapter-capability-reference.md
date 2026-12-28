@@ -3,8 +3,12 @@
 Tracking: #484. Supersedes the quantity-first Operations presentation in #485.
 
 The screen describes code shipped in the installed adapters. Opening ForeSite requires neither a saved Connection nor
-provider access. The page reads only `/api/v1/connections/adapter-operations`; the authorization policy remains
-`connections.read`. It does not read Connection settings, browse Assets, acquire data, or execute commands.
+provider access. The authorization policy remains `connections.read`. It does not read Connection settings, browse Assets,
+acquire data, or execute commands.
+
+Since December 2026 the Adapters tab shows each adapter's description (overview, readings, commands and setup, failures),
+and the capability contracts below sit folded under each reading group "For adapter developers". See
+[the Adapters tab design](../design/adapters-tab.md).
 
 ## Declaration and extension
 

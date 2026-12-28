@@ -25,9 +25,25 @@ const capabilities = operations.map((operation, index) => ({ key: `capability.${
 const originalFetch = window.fetch.bind(window);
 window.fetch = async (resource, init) => {
   const path = String(resource);
-  if (path === '/api/v1/connections/adapter-operations') return new Response(JSON.stringify([
-    { adapterKey: 'fixture', displayName: 'Synthetic adapter', description: 'Responsive capability reference fixture.', operations, capabilities },
-  ]), { headers: { 'content-type': 'application/json' } });
+  const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
+  if (path === '/api/v1/connections/adapter-operations') return json([
+    { adapterKey: 'fixture', displayName: 'Synthetic adapter', description: 'Responsive capability reference fixture.', operations, capabilities,
+      authorable: true, descriptionVersion: 2, minimumScheduleSeconds: 60, servesSetpoints: true,
+      externalSources: [{ key: 'model', displayName: 'Engineering model service with a long name' }],
+      assetTypes: [{ resourceKind: 'fixture.well', singular: 'well', plural: 'wells', classification: { attributeKey: 'lift', label: 'Lift type',
+        classes: Array.from({ length: 6 }, (_, index) => ({ key: `class${index}`, displayName: `Artificial lift method ${index + 1}` })) } },
+      { resourceKind: 'fixture.tank', singular: 'tank', plural: 'tanks', classification: null }],
+      readFailures: [{ code: 'FIXTURE_READING_HAS_NO_VALUE_FOR_THIS_ASSET_TODAY', meaning: 'NoValue', platform: false },
+        { code: 'EXECUTION_INPUT_HISTORY_EMPTY', meaning: 'NoValue', platform: true }] },
+  ]);
+  if (path === '/api/v1/connections/adapters') return json([{ key: 'fixture', displayName: 'Synthetic adapter', description: 'Fixture',
+    settingsVersion: 1, capabilities: [], canDiscover: true, groupingFields: [{ key: 'lift', label: 'Lift type' }], assetNoun: { singular: 'well', plural: 'wells' },
+    fields: [{ key: 'baseUrl', label: 'Server address', helpText: 'Where the provider listens.', kind: 'Url', required: true, maxLength: 256 }],
+    commands: [{ name: 'setpoint', displayName: 'Change a setpoint', description: 'Writes one controller setpoint.', quantity: 'Setpoint', unit: null,
+      valueKind: 'Number', verification: 'ReadBack', readbackQuantity: 'Setpoint' }] }]);
+  if (path === '/api/v1/connections') return json(Array.from({ length: 4 }, (_, index) => ({ id: `00000000-0000-4000-8000-00000000000${index}`,
+    name: `Field connection with a long descriptive name ${index + 1}`, adapterKey: 'fixture', settingsVersion: 1, settings: {}, isEnabled: true,
+    revision: 1, createdAtUtc: '2026-12-01T00:00:00Z', updatedAtUtc: '2026-12-01T00:00:00Z', lastTest: null, lastTestIsCurrent: false })));
   return originalFetch(resource, init);
 };
 const params = new URLSearchParams(window.location.search);
@@ -45,6 +61,28 @@ function App() {
 }
 createRoot(document.getElementById('root')!).render(<App />);
 window.setInterval(() => {
+  const visible = (element: Element | null) => !!element && getComputedStyle(element).display !== 'none' && element.getBoundingClientRect().width > 0 && element.getBoundingClientRect().height > 0;
+  const sectionTab = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('.adapter-description button[role="tab"]')]
+    .find(button => button.textContent === label);
+  if (mode === 'overview') {
+    const overview = document.querySelector<HTMLElement>('.adapter-summary');
+    if (!overview || !overview.querySelector('a[href^="#connections/"]')) return;
+    const tabs = document.querySelector<HTMLElement>('.adapter-description [role="tablist"]');
+    document.getElementById('visual-report')!.textContent = 'VISUAL_REPORT:' + JSON.stringify({
+      mode, viewport: window.innerWidth, viewportClient: document.documentElement.clientWidth,
+      documentWidth: document.documentElement.scrollWidth, bodyWidth: document.body.scrollWidth,
+      pageBodyClient: document.querySelector('.page-body')!.clientWidth, pageBodyScroll: document.querySelector('.page-body')!.scrollWidth,
+      container: overview.getBoundingClientRect().width, overviewVisible: visible(overview),
+      factCount: overview.querySelectorAll('.detail-facts > div').length, tabsRight: tabs?.getBoundingClientRect().right ?? Infinity,
+      downloadVisible: visible(document.querySelector('.operation-controls a[download]')),
+    }) + ':END';
+    return;
+  }
+  // The reading groups are on the Readings tab, and the Gateway contracts in its folded developer section.
+  const readings = sectionTab('Readings');
+  if (readings && readings.getAttribute('aria-selected') !== 'true') { readings.click(); return; }
+  const developers = document.querySelector<HTMLDetailsElement>('.adapter-readings details');
+  if (!listOnly && developers && !developers.open) { developers.open = true; return; }
   const layout = document.querySelector<HTMLElement>('.adapter-operations');
   const browse = document.querySelector<HTMLElement>('.split-browse');
   const inspector = document.querySelector<HTMLElement>('.split-selected');
@@ -56,7 +94,6 @@ window.setInterval(() => {
   if (!listOnly && tab?.getAttribute('aria-selected') !== 'true') {
     tab?.click(); return;
   }
-  const visible = (element: HTMLElement | null) => !!element && getComputedStyle(element).display !== 'none' && element.getBoundingClientRect().width > 0 && element.getBoundingClientRect().height > 0;
   const rect = (element: HTMLElement) => {
     const box = element.getBoundingClientRect();
     return { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
@@ -76,10 +113,10 @@ window.setInterval(() => {
     selectedRowColor: selected ? getComputedStyle(selected).backgroundColor : '', otherRowColor: other ? getComputedStyle(other).backgroundColor : '',
     detailOverflow: getComputedStyle(inspector).overflowY, browseOverflow: getComputedStyle(browse).overflowY,
     browseRect: rect(browse), inspectorRect: rect(inspector),
-    adapterSelected: layout.querySelector<HTMLSelectElement>('.operation-controls select')?.value,
-    adapterSelectorBackground: getComputedStyle(layout.querySelector<HTMLSelectElement>('.operation-controls select')!).backgroundColor,
-    adapterSelectorText: getComputedStyle(layout.querySelector<HTMLSelectElement>('.operation-controls select')!).color,
-    adapterSelectorBottom: layout.querySelector<HTMLSelectElement>('.operation-controls select')!.getBoundingClientRect().bottom,
-    adapterRefreshBottom: layout.querySelector<HTMLButtonElement>('.operation-controls button')!.getBoundingClientRect().bottom,
+    adapterSelected: document.querySelector<HTMLSelectElement>('.operation-controls select')?.value,
+    adapterSelectorBackground: getComputedStyle(document.querySelector<HTMLSelectElement>('.operation-controls select')!).backgroundColor,
+    adapterSelectorText: getComputedStyle(document.querySelector<HTMLSelectElement>('.operation-controls select')!).color,
+    adapterSelectorBottom: document.querySelector<HTMLSelectElement>('.operation-controls select')!.getBoundingClientRect().bottom,
+    adapterRefreshBottom: document.querySelector<HTMLButtonElement>('.operation-controls button')!.getBoundingClientRect().bottom,
   }) + ':END';
 }, 120);
