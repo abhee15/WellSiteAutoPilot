@@ -26,7 +26,7 @@ public static class RulesPythonModule
     /// <summary>The entry point a manifest names for a module written from rules.</summary>
     public const string EntryPoint = ModuleName + ":" + ExecuteFunction;
     /// <summary>The version of the module SDK's rules runtime that <c>wsa_rules.py</c> ports.</summary>
-    public const string RuntimeSdkVersion = "1.4.0";
+    public const string RuntimeSdkVersion = "1.5.0";
 
     private const string FormulasAlias = "formulas";
     private static readonly RulesCodeLayout Layout = RulesCodeLayout.Standard;

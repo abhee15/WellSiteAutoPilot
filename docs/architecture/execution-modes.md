@@ -121,7 +121,8 @@ Declarative rules (`calculations` and `rules`) can carry three more capabilities
   failed audit, and reasons may use `{Audit}`, `{Elements}`, `{Failed}` and `{Expected}`. A failed audit ends the run with
   its outcome; the trace and run evidence show which audit decided.
 - **Run state.** `state: [{name, kind}]` declares values (`number`, `bool` or `text`) that a rule changes with
-  `set: {Name: expression}` and any expression reads with `previous(Name)` and `hasPrevious(Name)`. The value is what the last
+  `set: {Name: expression}` and any expression reads with `previous(Name)` and `hasPrevious(Name)`; a reason writes it as
+  `{previous(Name)}` (module SDK 1.5), and fails the run like `previous` when there is none. The value is what the last
   **completed** run of the same configured logic, revision and asset left in `stateUpdates` of its output; failed, cancelled and
   in-flight runs never contribute, and nothing is committed until the run completes. A missing value fails the run closed
   unless the expression is guarded by `hasPrevious`. State is single-asset, needs no schema change, and is advanced by every
