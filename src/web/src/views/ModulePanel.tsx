@@ -3,7 +3,7 @@ import { hashFor } from '../routing';
 import { CloseButton } from '../components/CloseButton';
 import type { ConfiguredLogicResponse, LogicModuleResponse } from '../api/generated/v1/types.gen';
 import { SelectField } from '../components/FormFields';
-import { CollapsibleSection } from '../components/Section';
+import { CollapsibleSection, DetailSection } from '../components/Section';
 import { t } from '../localization';
 import { describeModule } from './moduleSummary';
 import { ModuleApprovalControls } from './ModuleApprovalControls';
@@ -41,18 +41,16 @@ export function ModulePanel({ module, configurations, onClose, canManage = false
       <p className="logic-status-sentence">{summary.sentence}</p>
       {module.runtime === 'Python' && <p>{t('moduleUpload.pythonUnavailable')}</p>}
       <ModuleApprovalControls key={module.id} module={module} canManage={canManage} onChanged={onChanged} />
-      {summary.needs.length > 0 && <>
-        <h4>{t('modulePanel.needs')}</h4>
+      {summary.needs.length > 0 && <DetailSection title={t('modulePanel.needs')}>
         <ul>{summary.needs.map(line => <li key={line}>{line}</li>)}</ul>
-      </>}
+      </DetailSection>}
       <p>{summary.declaresCommands ? t('modulePanel.commands') : t('modulePanel.noCommands')}</p>
-      {configurations && <>
-        <h4>{t('modulePanel.usedBy')}</h4>
+      {configurations && <DetailSection title={t('modulePanel.usedBy')}>
         {usedBy.length === 0 ? <p>{t('modulePanel.unused')}</p>
           : <ul>{usedBy.map(item => <li key={item.id}>
             <ContextLink appearance="record" href={hashFor('logic', item.id)} label={item.name ?? '—'} />
           </li>)}</ul>}
-      </>}
+      </DetailSection>}
       <ModulePackageState module={module} />
       <CollapsibleSection title={t('modulePanel.technical')} quiet>
         <p>{t('moduleUpload.identity')} <code>{module.packageSha256 ?? '—'}</code></p>

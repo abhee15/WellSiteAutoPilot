@@ -33,7 +33,7 @@
 .activity-detail-headline .eyebrow { margin-top: 0; }
 .activity-detail-close { flex: none; }
 .activity-detail h3 { margin: 0; font-size: var(--font-size-body); font-weight: var(--font-weight-regular); overflow-wrap: anywhere; }
-.activity-detail h4 { margin: 0 0 var(--space-8); font-size: var(--font-size-body-small); color: var(--color-text-muted); text-transform: uppercase; letter-spacing: var(--letter-spacing-wide); }
+.activity-detail .detail-section-title { margin-block-end: var(--space-8); }
 .activity-detail-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
 .activity-facts { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-10); }
 .activity-fact { display: grid; grid-template-columns: minmax(var(--layout-fact-narrow), max-content) minmax(0, 1fr); gap: var(--space-2) var(--space-12); }

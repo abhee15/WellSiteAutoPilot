@@ -3,7 +3,7 @@ import type { AssetTypeResponse } from '../api/generated/v1/types.gen';
 import { ActionButton } from '../components/ActionButton';
 import { ConfirmPanel, FormActions, TextField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
-import { Section } from '../components/Section';
+import { DetailSection } from '../components/Section';
 import { t } from '../localization';
 import type { MessageKey } from '../localization';
 import { problemCode } from './assetTypeDefinition';
@@ -63,7 +63,7 @@ export function AssetTypeActions({ type, count, countKnown, canHide, canManage, 
     : canHide && <ActionButton label={t('assetTypes.hide')} disabled={busy}
       onClick={() => void send('/hide', 'PUT', { note: note.trim() || null })} />;
   return (
-    <Section title={t('assetTypes.availability')} hint={!hidden && canHide ? t('assetTypes.hideHelp') : undefined}>
+    <DetailSection title={t('assetTypes.availability')} hint={!hidden && canHide ? t('assetTypes.hideHelp') : undefined}>
       <div className="asset-type-actions" aria-label={t('assetTypes.actions')}>
         {confirmDelete ? (
           <ConfirmPanel title={t('assetTypes.deleteTitle', { name })} focusOnOpen>
@@ -83,6 +83,6 @@ export function AssetTypeActions({ type, count, countKnown, canHide, canManage, 
         </>}
         {error && <Notice tone="error">{t(error)}</Notice>}
       </div>
-    </Section>
+    </DetailSection>
   );
 }

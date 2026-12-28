@@ -23,6 +23,34 @@ export function Section({ title, hint, children }: SectionProps) {
   );
 }
 
+interface DetailSectionProps {
+  title: ReactNode;
+  /** One quiet line under the title, when the section needs to say what it is for. */
+  hint?: ReactNode;
+  /** The section's accessible name when the title is not plain text. */
+  label?: string;
+  /** Extra class for the screen's own layout inside the section; never for the section's look. */
+  className?: string;
+  children?: ReactNode;
+}
+
+/**
+ * A titled part of a record's detail pane. The pane's own title carries the weight, so a section title is a quiet
+ * small-caps label; forms use Section instead. Every detail pane shares this title and spacing.
+ */
+export function DetailSection({ title, hint, label, className, children }: DetailSectionProps) {
+  return (
+    <section
+      className={['detail-section', className].filter(Boolean).join(' ')}
+      aria-label={label ?? (typeof title === 'string' ? title : undefined)}
+    >
+      <h4 className="detail-section-title">{title}</h4>
+      {hint && <p className="detail-section-hint">{hint}</p>}
+      {children}
+    </section>
+  );
+}
+
 interface CollapsibleSectionProps extends SectionProps {
   /** Whether it starts open. Only the first render reads it; after that the person's choice wins over re-renders. */
   open?: boolean;

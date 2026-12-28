@@ -13,7 +13,6 @@
 .operator-item-context > strong { font-weight: var(--font-weight-medium); }
 .operator-items .status-indicator { white-space: normal; }
 .execution-recommendations { padding-block: var(--space-12); }
-.execution-recommendations h4 { margin: 0; }
 .run-quick-filters { display: flex; flex-wrap: wrap; gap: var(--space-8); }
 .run-quick-filter[aria-pressed='true'] {
   background: var(--color-surface-status-info); border-color: var(--color-border-selected);

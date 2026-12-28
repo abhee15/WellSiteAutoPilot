@@ -103,7 +103,7 @@ export function ConfiguredLogicSchedulePanel({ configuredLogicId, activeRevision
     unavailable: t('scheduleControl.unavailable'),
     invalidResponse: t('scheduleControl.invalidResponse'),
   };
-  const heading = <h4>{t('scheduleControl.heading')}</h4>;
+  const heading = <h4 className="detail-section-title">{t('scheduleControl.heading')}</h4>;
   if (!activeRevisionId) return null;
   if (live.denied) return null;
   if (!control) {

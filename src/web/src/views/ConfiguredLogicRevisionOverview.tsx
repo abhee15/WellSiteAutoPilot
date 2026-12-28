@@ -62,10 +62,10 @@ export function ConfiguredLogicRevisionOverview({
   }
   const matching = activity && activity.activeRevisionId === logic.activeRevisionId;
   return (
-    <section className="logic-detail-overview" role="region" aria-label={t('logicDetail.overview')}>
+    <section role="region" aria-label={t('logicDetail.overview')}>
       {purpose && (
         <>
-          <h4>{t('logicDetail.purpose')}</h4>
+          <h4 className="detail-section-title">{t('logicDetail.purpose')}</h4>
           <p>{purpose}</p>
         </>
       )}
@@ -142,7 +142,7 @@ export function ConfiguredLogicRevisionOverview({
       {canReadRuns && (
         <section className="logic-detail-section">
           <div className="logic-detail-row">
-            <h4>{t('assetDetail.latestRuns')}</h4>
+            <h4 className="detail-section-title">{t('assetDetail.latestRuns')}</h4>
             <ActionButton variant="quiet" label={t('assetDetail.history')} onClick={onHistory} />
           </div>
           {activity?.recentRuns?.length === 0 && <p>{t('logicSummary.noRuns')}</p>}

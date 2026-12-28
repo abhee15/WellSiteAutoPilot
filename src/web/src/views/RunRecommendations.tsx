@@ -41,7 +41,7 @@ export function RunRecommendations({ executionId, assets, canReadAssets, userId 
   if (status === 'unavailable') return <Notice tone="warning">{t('operations.recommendationsUnavailable')}</Notice>;
   if (!items.length) return null;
   return <section className="execution-recommendations" aria-label={t('operations.recommendations')}>
-    <h4>{t('operations.recommendations')}</h4>
+    <h4 className="detail-section-title">{t('operations.recommendations')}</h4>
     <small title={executionId}>{t('overview.runReference', { id: shortId(executionId) })}</small>
     <ul className="operator-items">
       {items.map(item => {

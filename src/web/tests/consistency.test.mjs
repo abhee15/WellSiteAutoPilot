@@ -519,6 +519,23 @@ test('an empty list or pane is EmptyState (EmptyRow in a table), never a Notice 
   assert.match('<p className="empty-state">None</p>', /className=["'{`][^"'`]*\bempty-state\b/, 'the guard sees a hand-written empty state');
 });
 
+test('a section title is DetailSection in a detail pane and Section in a form, never a bare <h4>', () => {
+  // A bare <h4> takes the browser-default heading look, which matches neither the detail pane's small-caps label nor
+  // a form's Section title. The files below still hold one: form steps waiting to move to Section (asset view editor,
+  // logic setup, connection import, role editor), the run history's pane headers, the approval confirmation, and
+  // the autonomy policy panel. The counts can only shrink.
+  const remaining = {
+    'views/AssetViewEditor.tsx': 1, 'views/AutonomyPolicyPanel.tsx': 3, 'views/ConfiguredLogicSetupPanel.tsx': 1,
+    'views/ConnectionImport.tsx': 1, 'views/ExecutionHistory.tsx': 2, 'views/ModuleApprovalControls.tsx': 1,
+    'views/RoleCatalogPage.tsx': 1,
+  };
+  const bare = /<h4>/g;
+  const actual = Object.fromEntries(code.map(path => [rel(path), (source(path).match(bare) ?? []).length]).filter(([, count]) => count > 0));
+  assert.deepEqual(actual, remaining, 'use <DetailSection title=... /> in a detail pane or <Section title=... /> in a form');
+  assert.equal('<h4>Used by</h4>'.match(bare)?.length, 1, 'the guard sees a bare heading');
+  assert.equal('<h4 className="detail-section-title">Used by</h4>'.match(bare), null, 'a titled section heading passes');
+});
+
 test('table column headers go through t(), so their wording lives in one catalogue', () => {
   const literal = /<th\b[^>]*>\s*[A-Z][A-Za-z]*(?: [A-Za-z]+)*\s*<\/th>/;
   assert.deepEqual(code.filter(path => literal.test(source(path))).map(rel), [],

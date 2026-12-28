@@ -62,7 +62,7 @@ export function AuditEventPanel({ event, assetLabel, onClose }: { event: AuditEv
         <Fact label={t('activity.field.eventId')} value={event.id} copyable />
       </dl>
       <section aria-label={t('activity.field.recorded')}>
-        <h4>{t('activity.field.recorded')}</h4>
+        <h4 className="detail-section-title">{t('activity.field.recorded')}</h4>
         {details.length === 0
           ? <p className="activity-note">{t('activity.field.nothingRecorded')}</p>
           : (
