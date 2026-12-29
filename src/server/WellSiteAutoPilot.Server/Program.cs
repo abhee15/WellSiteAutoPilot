@@ -1876,10 +1876,17 @@ v1.MapGet(
     "/control/policies/{configuredLogicId:guid}",
     async (Guid configuredLogicId, WellSiteAutoPilot.Application.Control.AutonomousControlService control,
         RequestAccessContext access, CancellationToken cancellationToken) =>
-        ToAutonomyPolicyResponse(RequireFound(await control.GetPolicyAsync(access.Subject, configuredLogicId, cancellationToken), "AUTONOMY_POLICY_NOT_FOUND")))
+    {
+        // 404 only for a configuration that is missing or unreadable. A readable one with no policy yet answers 204: that is
+        // its normal state (no command permitted), and the page asks for it every time it opens a non-Shadow revision (gap 65).
+        var read = RequireFound(await control.GetPolicyAsync(access.Subject, configuredLogicId, cancellationToken),
+            "CONFIGURED_LOGIC_NOT_FOUND");
+        return read.Policy is { } policy ? Results.Ok(ToAutonomyPolicyResponse(policy)) : Results.NoContent();
+    })
     .WithName("GetAutonomyPolicy")
     .RequireAuthorization(WellSitePolicies.RecommendationsRead)
     .Produces<WellSiteAutoPilot.Api.Contracts.Control.AutonomyPolicyResponse>(StatusCodes.Status200OK)
+    .Produces(StatusCodes.Status204NoContent)
     .Produces<WellSiteProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json");
 
 v1.MapPut(

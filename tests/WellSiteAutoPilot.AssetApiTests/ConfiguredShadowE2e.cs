@@ -40,6 +40,14 @@ internal static class ConfiguredShadowE2e
         var id = definition.GetProperty("id").GetGuid();
         var revision = definition.GetProperty("revisions")[0].GetProperty("id").GetGuid();
         var path = $"/api/v1/configured-logic/{id}/revisions/{revision}";
+        // Gap 65: a readable configuration with no autonomy policy is a normal state, answered 204 with no body; only a
+        // configuration that is missing or unreadable is 404, so the page that asks for every non-Shadow revision logs nothing.
+        using (var noPolicy = await client.GetAsync($"/api/v1/control/policies/{id}"))
+            if (noPolicy.StatusCode != HttpStatusCode.NoContent || (await noPolicy.Content.ReadAsByteArrayAsync()).Length != 0)
+                throw new InvalidOperationException("A configuration without a policy must answer 204: " + noPolicy.StatusCode);
+        using (var missing = await client.GetAsync($"/api/v1/control/policies/{Guid.NewGuid()}"))
+            if (missing.StatusCode != HttpStatusCode.NotFound)
+                throw new InvalidOperationException("A missing configuration's policy must answer 404: " + missing.StatusCode);
         await Read(await client.PostAsync(path + "/validate", null), HttpStatusCode.OK);
         await Activate(client, path + "/activate", "none");
         var requestId = Guid.NewGuid();

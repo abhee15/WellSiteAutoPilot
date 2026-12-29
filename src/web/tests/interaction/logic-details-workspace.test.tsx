@@ -158,16 +158,19 @@ it('keeps scoped Activity independent of transient overview failures and clears 
   expect(screen.queryByRole('tab', { name: 'Revisions' })).toBeNull();
 });
 
-it('can inspect other known execution modes without exposing a Shadow-only editor or run action', async () => {
-  const { state } = fixture();
+it('edits and copies a revision of any mode in that mode, and offers the Shadow run only for Shadow (gap 65)', async () => {
+  const { state } = fixture(); const user = userEvent.setup();
   state.config = { ...configuration, revisions: configuration.revisions.map(r => ({ ...r, mode: 'Recommendation' })) } as typeof configuration;
   render(<ConfiguredLogicWorkspace {...props} />);
   await screen.findByText('Complex observer');
-  expect(screen.queryByRole('button', { name: 'Create revision', exact: true })).toBeNull();
   expect(screen.queryByRole('button', { name: /Run active revision/ })).toBeNull();
-  await userEvent.click(screen.getByRole('tab', { name: 'Revisions', exact: true }));
-  expect(screen.queryByRole('button', { name: 'Copy revision 3' })).toBeNull();
-  expect(screen.getByText(/Authoring for other modes will be refined separately/)).toBeTruthy();
+  await user.click(screen.getByRole('tab', { name: 'Revisions', exact: true }));
+  expect(screen.queryByText(/refined separately/)).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Copy revision 3' }));
+  // The copy starts in the source revision's own mode; the person can still change it before saving.
+  expect(await screen.findByRole('combobox', { name: 'Run mode' })).toHaveProperty('value', 'Recommendation');
+  await user.click(screen.getByRole('button', { name: 'Cancel editor' }));
+  expect(screen.getByRole('button', { name: 'Create revision', exact: true })).toBeTruthy();
 });
 
 it('puts the next step first and primary in the revision actions', async () => {

@@ -88,7 +88,7 @@ test('a stored policy round-trips into a draft', () => {
   assert.equal(policy.draftFromPolicy(null).enabled, false);
 });
 
-test('reading: the policy of the asked-for logic, null when none exists, errors otherwise', async () => {
+test('reading: the policy of the asked-for logic, null when it has none yet, errors otherwise', async () => {
   const got = await policy.fetchAutonomyPolicy(id, new AbortController().signal, async (url, init) => {
     assert.equal(url, `/api/v1/control/policies/${id}`);
     assert.equal(init.credentials, 'same-origin');
@@ -96,8 +96,10 @@ test('reading: the policy of the asked-for logic, null when none exists, errors 
     return reply(stored);
   });
   assert.equal(got.limits[0].command, 'SET_CHOKE');
-  assert.equal(await policy.fetchAutonomyPolicy(id, new AbortController().signal, async () => reply({}, 404)), null);
-  for (const [status, kind] of [[401, 'accessDenied'], [403, 'accessDenied'], [500, 'unavailable']]) {
+  // No policy yet is 204, a normal state; 404 is a configuration that is missing or unreadable (gap 65).
+  const none = async () => new Response(null, { status: 204 });
+  assert.equal(await policy.fetchAutonomyPolicy(id, new AbortController().signal, none), null);
+  for (const [status, kind] of [[401, 'accessDenied'], [403, 'accessDenied'], [404, 'notFound'], [500, 'unavailable']]) {
     await assert.rejects(policy.fetchAutonomyPolicy(id, new AbortController().signal, async () => reply({}, status)), { kind });
   }
   for (const body of [[], { ...stored, configuredLogicId: '22222222-2222-4222-8222-222222222222' },

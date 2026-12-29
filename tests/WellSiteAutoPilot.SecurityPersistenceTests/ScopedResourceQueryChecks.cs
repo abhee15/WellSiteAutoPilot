@@ -596,7 +596,7 @@ internal static class ScopedResourceQueryChecks
                 await controlRepository.CanDecideActionAsync(request, actionB) ||
                 await controlRepository.CanDecideActionAsync(request, Guid.NewGuid()))
                 throw new InvalidOperationException("Control action decide scope confirmed an action the subject cannot decide.");
-            if (await controlRepository.GetPolicyAuthorizedAsync(request, allowed.Id) is null ||
+            if ((await controlRepository.GetPolicyAuthorizedAsync(request, allowed.Id))?.Policy is null ||
                 await controlRepository.GetPolicyAuthorizedAsync(request, denied.Id) is not null ||
                 await controlRepository.GetPolicyAuthorizedAsync(request, Guid.NewGuid()) is not null)
                 throw new InvalidOperationException("Autonomy policies disclosed an unreadable configuration or confirmed it exists.");

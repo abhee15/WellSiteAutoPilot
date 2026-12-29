@@ -36,6 +36,12 @@ public sealed record ControlDispatchRequest(
     string IdempotencyKey,
     ControlTarget? Target = null);
 
+/// <summary>
+/// The autonomy policy of a Configured Logic the subject may read. A null <see cref="Policy"/> means none has been set,
+/// which permits no command; it is a normal state of a readable configuration, not a missing resource.
+/// </summary>
+public sealed record AuthorizedAutonomyPolicy(AutonomyPolicy? Policy);
+
 public sealed record ControlDispatchResult(bool Accepted, string Reference, string? Detail = null);
 
 public sealed record ControlReadback(ControlReadbackState State, decimal? ObservedValue = null);
@@ -77,8 +83,9 @@ public interface IControlRepository
     // System read used by the gate itself. Never expose this to a request: use GetPolicyAuthorizedAsync.
     Task<AutonomyPolicy?> GetPolicyAsync(Guid configuredLogicId, CancellationToken cancellationToken = default);
 
-    // Returns the policy only when the subject may read every Asset the Configured Logic touches.
-    Task<AutonomyPolicy?> GetPolicyAuthorizedAsync(AccessSubject subject, Guid configuredLogicId,
+    // Null when the subject may not read the Configured Logic or it does not exist (the same answer, so a caller cannot
+    // probe which configurations exist). Otherwise the read, whose Policy is null while the configuration has none yet.
+    Task<AuthorizedAutonomyPolicy?> GetPolicyAuthorizedAsync(AccessSubject subject, Guid configuredLogicId,
         CancellationToken cancellationToken = default);
 
     Task UpsertPolicyAsync(AutonomyPolicy policy, CancellationToken cancellationToken = default);

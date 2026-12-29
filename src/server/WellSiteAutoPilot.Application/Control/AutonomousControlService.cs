@@ -487,7 +487,7 @@ public sealed class AutonomousControlService(
         return null;
     }
 
-    public Task<AutonomyPolicy?> GetPolicyAsync(AccessSubject subject, Guid configuredLogicId,
+    public Task<AuthorizedAutonomyPolicy?> GetPolicyAsync(AccessSubject subject, Guid configuredLogicId,
         CancellationToken cancellationToken = default) =>
         control.GetPolicyAuthorizedAsync(subject, configuredLogicId, cancellationToken);
 
