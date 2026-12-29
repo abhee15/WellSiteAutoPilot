@@ -1,4 +1,5 @@
 import { ContextLink } from '../components/ContextLink';
+import { EmptyState } from '../components/common';
 import { Notice } from '../components/Notice';
 import { FormActions, RadioGroup, TextAreaField } from '../components/FormFields';
 import { PanelLoading } from '../components/LoadingIndicator';
@@ -195,7 +196,7 @@ export function ControlActionsPanel({ userId, canManage, selectedActionId, compa
           tone={open.length > 0 ? 'warning' : 'neutral'} />
       </div>
       {open.length > 0 && <p>{t('controlActions.intro')}</p>}
-      {showEmpty && actions !== null && !open.length && !selectedActionId && <div className="control-actions-empty"><Notice announce={false}>{t('workspace.noCommands')}</Notice></div>}
+      {showEmpty && actions !== null && !open.length && !selectedActionId && <EmptyState>{t('workspace.noCommands')}</EmptyState>}
       {selectedActionId && <ContextLink href={hashFor('recommendations', 'actions')} label={t('controlActions.all')} />}
       {selectedActionId && actions !== null && !shown.length && <Notice>{t('controlActions.selectedUnavailable')}</Notice>}
       <ul className="control-actions-list">

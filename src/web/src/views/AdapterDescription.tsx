@@ -1,6 +1,7 @@
 import type { AdapterOperationsResponse } from '../api/generated/v1/types.gen';
 import { DataTable } from '../components/DataTable';
 import { CollapsibleSection } from '../components/Section';
+import { EmptyState } from '../components/common';
 import { t } from '../localization';
 import type { MessageKey } from '../localization';
 import '../components/detailFacts.css';
@@ -76,7 +77,7 @@ export function AdapterFailures({ adapter }: { adapter: AdapterOperationsRespons
     <section className="panel adapter-summary">
       <CollapsibleSection title={t('adapterReference.failures')} hint={t('adapterReference.failuresHint')}>
         {failures.length === 0 ? (
-          <p className="empty-state">{t('adapterReference.noFailures')}</p>
+          <EmptyState>{t('adapterReference.noFailures')}</EmptyState>
         ) : (
           <DataTable label={t('adapterReference.failures')} stack="compact">
             <thead>

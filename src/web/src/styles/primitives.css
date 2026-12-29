@@ -278,8 +278,7 @@ select:not([multiple], [size]) {
 }
 /* A control's height is its min-height, not its text: with the roomier body line height inherited, padding plus text made
    filter inputs 38px and selects 42px beside 36px buttons. Fields and the toolbar buttons use the tighter control line height. */
-:is(input, select, textarea):not([type='checkbox']):not([type='radio']),
-.data-view-controls button {
+:is(input, select, textarea):not([type='checkbox']):not([type='radio']) {
   line-height: var(--line-height-control);
 }
 

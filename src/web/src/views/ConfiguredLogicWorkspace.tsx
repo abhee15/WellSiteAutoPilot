@@ -270,7 +270,7 @@ export function ConfiguredLogicWorkspace({ selectedId, canManage, userId, canReq
         <ConfiguredLogicSchedulePanel configuredLogicId={detail.id} activeRevisionId={detail.activeRevisionId}
           mayManage={mayManage} disabled={mutationBlocked || editing} />
         {active?.mode === 'Shadow' && userId && <div hidden={!showShadow || editing}>
-          <h4>{t('logicDetail.runActive', { number: active.revisionNumber ?? '—' })}</h4>
+          <h4 className="detail-section-title">{t('logicDetail.runActive', { number: active.revisionNumber ?? '—' })}</h4>
           <ConfiguredShadowPanel key={active.id} userId={userId} configurationId={detail.id} revision={active}
             canRequest={canRequestShadow === true && detail.canRequestShadow === true} disabled={mutationBlocked || editing}
             configuration={detail} assets={assets} owners={owners} />
@@ -292,7 +292,7 @@ export function ConfiguredLogicWorkspace({ selectedId, canManage, userId, canReq
             </SelectField>
           </div>
           <section className="logic-detail-section" aria-label={t('logicDetail.selectedRevision')}>
-            <div className="logic-detail-row"><h4>{t('setup.revision', { number: selected.revisionNumber ?? '—' })} · {statusLabel(selected.status)}</h4>
+            <div className="logic-detail-row"><h4 className="detail-section-title">{t('setup.revision', { number: selected.revisionNumber ?? '—' })} · {statusLabel(selected.status)}</h4>
               <Status value={selected.status} /></div>
             {mayManage && <div className="setup-actions">
               {selected.status === 'Draft' && <ActionButton variant="primary" label={t('setup.validate', { number: selected.revisionNumber ?? '—' })}
@@ -339,7 +339,7 @@ export function ConfiguredLogicWorkspace({ selectedId, canManage, userId, canReq
         {editor}
       </div>
       {canReadRuns && <div id={`${prefix}-activity`} role="tabpanel" aria-labelledby={`${prefix}-tab-activity`} hidden={tab !== 'activity'}>
-        <h4>{t('logicDetail.historyHeading')}</h4>
+        <h4 className="detail-section-title">{t('logicDetail.historyHeading')}</h4>
         {activityOpened && <ExecutionHistory logicId={detail.id} assets={assets} configuredLogic={[detail]}
           enabled={tab === 'activity'} focused />}
       </div>}

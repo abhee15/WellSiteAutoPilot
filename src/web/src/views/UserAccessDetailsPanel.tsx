@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { CollapsibleSection } from '../components/Section';
 import { RefreshCw } from 'lucide-react';
 import { ActionButton } from '../components/ActionButton';
 import { CloseButton } from '../components/CloseButton';
@@ -104,8 +105,8 @@ export function UserAccessDetailsPanel({ user, canManage, onManage, onClose, onA
       </div>
     </header>
     <div className="access-user-detail-body">
-      <section className="access-user-detail-section" aria-label={t('access.accountDetails')}>
-        <h4>{t('access.accountDetails')}</h4>
+      <section className="detail-section" aria-label={t('access.accountDetails')}>
+        <h4 className="detail-section-title">{t('access.accountDetails')}</h4>
         <dl className="access-user-facts">
           <div><dt>{t('session.account')}</dt><dd><Status value={user.isActive ? 'Active' : 'Inactive'}
             label={user.isActive ? t('session.active') : t('session.inactive')} /></dd></div>
@@ -114,8 +115,8 @@ export function UserAccessDetailsPanel({ user, canManage, onManage, onClose, onA
         </dl>
       </section>
 
-      <section className="access-user-detail-section" aria-label={t('access.directAssignments')}>
-        <h4>{t('access.directAssignments')}</h4>
+      <section className="detail-section" aria-label={t('access.directAssignments')}>
+        <h4 className="detail-section-title">{t('access.directAssignments')}</h4>
         {data && <p className="access-user-note">{t('access.assignmentRecordCount', { count: ordered.length })}</p>}
         {loading && <LoadingIndicator size="small" label={t('access.loadingDetails')} />}
         {error && <Notice tone="error">{t('access.detailsUnavailable')}</Notice>}
@@ -133,20 +134,19 @@ export function UserAccessDetailsPanel({ user, canManage, onManage, onClose, onA
               {!role && <small>{t('access.roleId', { id: grant.roleId })}</small>}
               {role && !role.isActive && <p className="access-user-note">{t('access.inactiveRole')}</p>}
               <p>{grantScopeLabel(grant.scopeKind)}</p>
-              {grant.scopeKind === 'ExactAssets' && <details>
-                <summary>{t('access.scopedAssets', { count: grant.assetIds.length })}</summary>
+              {grant.scopeKind === 'ExactAssets' && <CollapsibleSection title={t('access.scopedAssets', { count: grant.assetIds.length })}>
                 <ul>{grant.assetIds.map(id => <li key={id}>
                   {assetById.get(id.toLowerCase())?.name ?? t('access.unnamedAsset', { id })}
                 </li>)}</ul>
-              </details>}
+              </CollapsibleSection>}
             </li>;
           })}
         </ul>}
         <p className="access-user-note">{t('access.directNotEffective')}</p>
       </section>
 
-      <section className="access-user-detail-section" aria-label={t('access.groupAssignments')}>
-        <h4>{t('access.groupAssignments')}</h4>
+      <section className="detail-section" aria-label={t('access.groupAssignments')}>
+        <h4 className="detail-section-title">{t('access.groupAssignments')}</h4>
         <p>{t('access.notEvaluated')}</p>
         <p className="access-user-note">{t('access.groupInspectionDeferred')}</p>
       </section>

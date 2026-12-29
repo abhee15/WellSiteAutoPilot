@@ -1,5 +1,5 @@
 import { PageRefresh } from '../components/PageRefresh';
-import { PanelHeader } from '../components/common';
+import { EmptyState, PanelHeader } from '../components/common';
 import { ContextLink } from '../components/ContextLink';
 import './connections.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -103,7 +103,7 @@ export function StatusPage({ canSeeServices, canSeeConnections }: { canSeeServic
           <PanelHeader title={t('status.connections')} />
           {connections.state === 'loading' && <PanelLoading label={t('status.loading')} />}
           {connections.state === 'failed' && <Notice tone="error">{t('status.connectionsFailed')}</Notice>}
-          {connections.state === 'ready' && connections.value.items.length === 0 && <p>{t('status.noConnections')}</p>}
+          {connections.state === 'ready' && connections.value.items.length === 0 && <EmptyState>{t('status.noConnections')}</EmptyState>}
           {connections.state === 'ready' && connections.value.items.length > 0 && (
             <div className="health-list">
               {connections.value.items.map(item => {

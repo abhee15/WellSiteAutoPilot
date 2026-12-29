@@ -39,7 +39,6 @@ import {
   newNameProblem,
   newInvariantNameProblem,
   alarmIdValid,
-  currentValueMissing,
   updateRule,
   ruleStarters,
   decisionClashes,
@@ -71,6 +70,14 @@ import { addDecisionEverywhere, setCalculationKindEverywhere, updateGroupMember 
 import type { DecisionClash } from './rulesModel';
 import type { ExpressionCheck, ExpressionIssue, ExpressionKind, ExpressionTable } from './expressionCheck';
 import type { MessageKey } from '../localization';
+import {
+  calculationFields,
+  invariantFields,
+  isRequired,
+  missingFields,
+  recommendationFields,
+  ruleFields,
+} from './fieldRequirements';
 
 const numberOf = (value: string) => (value === '' ? null : Number(value));
 
@@ -584,6 +591,7 @@ export function CalculationCard({
         tables={expressionTables(rules)}
         unit={condition ? null : item.unit}
         expect={condition ? 'boolean' : 'number'}
+        required={isRequired(calculationFields, 'expression', item, undefined)}
         onChange={(next) => onChange(updateCalculation(rules, index, { expression: next }))}
       />
       <NoteField note={item.note} onChange={(note) => onChange(updateCalculation(rules, index, { note }))} />
@@ -639,6 +647,10 @@ function RecommendationFields({
   onChange: (next: RuleRecommendation) => void;
 }) {
   const set = (patch: Partial<RuleRecommendation>) => onChange({ ...recommend, ...patch });
+  const fields = { inGroup: setpointProblem !== undefined };
+  const required = (field: keyof typeof recommendationFields) =>
+    isRequired(recommendationFields, field, recommend, fields);
+  const currentMissing = missingFields(recommendationFields, recommend, fields).includes('currentValue');
   // A current value and a limit are numbers, so a yes or no or a list value is never offered for them.
   const numbers = names.filter((name) => !kinds.has(name));
   const sends = recommend.command !== null;
@@ -690,6 +702,7 @@ function RecommendationFields({
             label={t('flow.setpoint')}
             value={recommend.setpoint}
             maxLength={ruleLimits.maximumSetpointLength}
+            required={required('setpoint')}
             disabled={sends}
             onChange={(event) => set({ setpoint: event.target.value })}
           />
@@ -712,6 +725,7 @@ function RecommendationFields({
         tables={tables}
         unit={recommend.unit}
         expect="number"
+        required={required('valueExpression')}
         onChange={(next) => set({ valueExpression: next })}
       />
       <Section title={t('flow.limitsTitle')} hint={t('flow.limitsHint')}>
@@ -719,8 +733,8 @@ function RecommendationFields({
           <SelectField
             label={t('flow.currentValue')}
             helper={t('flow.currentValueHelp')}
-            required={currentValueMissing(recommend)}
-            error={currentValueMissing(recommend) ? t('flow.currentValueNeeded') : undefined}
+            required={required('currentValue')}
+            error={currentMissing ? t('flow.currentValueNeeded') : undefined}
             value={recommend.currentValue ?? ''}
             onChange={(event) => set({ currentValue: event.target.value || null })}
           >
@@ -824,6 +838,7 @@ export function AlarmFields({
       {alarm && (
         <TextField
           label={t('flow.alarmId')}
+          // Shown only once an alarm is chosen, which is when ruleFields and auditFields both make the id required.
           required
           error={alarmIdValid(alarm.id) ? undefined : t('flow.alarmIdInvalid')}
           value={alarm.id}
@@ -928,12 +943,14 @@ function GroupFields({
                 units={invariantUnits}
                 tables={tables}
                 expect="boolean"
+                required={isRequired(invariantFields, 'expression', item, undefined)}
                 onChange={(next) => onChange(updateInvariant(group, index, { expression: next }))}
               />
               <div className="authoring-card-body">
                 <TextField
                   label={t('flow.reason')}
                   helper={t('flow.reasonHelp')}
+                  required={isRequired(invariantFields, 'reason', item, undefined)}
                   value={item.reason}
                   maxLength={ruleLimits.maximumReasonLength}
                   onChange={(event) => onChange(updateInvariant(group, index, { reason: event.target.value }))}
@@ -948,6 +965,12 @@ function GroupFields({
                 />
                 <TextField
                   label={t('flow.outcomeCode')}
+                  required={isRequired(invariantFields, 'outcomeCode', item, undefined)}
+                  error={
+                    item.outcomeCode !== '' && !outcomeCodeValid(item.outcomeCode)
+                      ? t('flow.outcomeCodeInvalid')
+                      : undefined
+                  }
                   value={item.outcomeCode}
                   maxLength={ruleLimits.maximumCodeLength}
                   onChange={(event) =>
@@ -1037,6 +1060,7 @@ export function RuleCard({
   const clash = decisionClashes(rules).get(index);
   const decisions = rules.decisions ?? [];
   const known = decisions.some((decision) => decision.id === item.decision);
+  const ruleContext = { decisions: rules.decisions !== undefined };
   return (
     <>
       <CardHead
@@ -1119,6 +1143,7 @@ export function RuleCard({
           <SelectField
             label={t('flow.ruleDecision')}
             helper={t('flow.ruleDecisionHelp')}
+            required={isRequired(ruleFields, 'decision', item, ruleContext)}
             error={known ? undefined : t('flow.ruleDecisionMissing')}
             value={known ? item.decision : ''}
             onChange={(event) => onChange(setRuleDecision(rules, index, event.target.value))}
@@ -1140,8 +1165,7 @@ export function RuleCard({
           units={units}
           tables={tables}
           expect="boolean"
-          // A rule saves only with a condition, so an empty one is marked like the other required fields.
-          required={item.when.trim() === ''}
+          required={isRequired(ruleFields, 'when', item, ruleContext)}
           error={item.when.trim() === '' ? t('flow.whenRequired') : undefined}
           onChange={(next) => onChange(updateRule(rules, index, { when: next }))}
         />
@@ -1238,7 +1262,7 @@ export function RuleCard({
             <TextField
               label={t('flow.reason')}
               helper={t('flow.reasonHelp')}
-              required
+              required={isRequired(ruleFields, 'reason', item, ruleContext)}
               value={item.reason}
               maxLength={ruleLimits.maximumReasonLength}
               onChange={(event) => onChange(updateRule(rules, index, { reason: event.target.value }))}
@@ -1259,7 +1283,7 @@ export function RuleCard({
             <TextField
               label={t('flow.outcomeCode')}
               helper={t('flow.outcomeCodeHelp')}
-              required
+              required={isRequired(ruleFields, 'outcomeCode', item, ruleContext)}
               error={
                 item.outcomeCode !== '' && !outcomeCodeValid(item.outcomeCode)
                   ? t('flow.outcomeCodeInvalid')

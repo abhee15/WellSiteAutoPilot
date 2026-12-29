@@ -1,4 +1,5 @@
 import { SearchInput } from '../components/SearchInput';
+import { EmptyState } from '../components/common';
 import { ActionButton } from '../components/ActionButton';
 import { CheckboxField, RadioGroup } from '../components/FormFields';
 import { Notice } from '../components/Notice';
@@ -88,7 +89,7 @@ export function ConnectionInventory({ connection, adapter, found, stale, disable
       {device && <div><dt>{t('inventory.deviceCoverage')}</dt><dd>{device.knownCount == null ? t('inventory.deviceUnreported')
         : t('inventory.deviceKnown', { known: device.knownCount, unknown: found.totalCount - device.knownCount })}</dd></div>}
     </dl>}
-    {found.complete && found.totalCount === 0 && <p className="empty-state">{t('connections.findEmpty')}</p>}
+    {found.complete && found.totalCount === 0 && <EmptyState>{t('connections.findEmpty')}</EmptyState>}
     {found.complete && found.totalCount > 0 && <>
       <fieldset disabled={blocked} className="inventory-controls">
         <RadioGroup label={t('inventory.selectionHeading', words)} helper={t('inventory.selectionHelp')} name={'selection-' + connection.id} value={mode}

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { CollapsibleSection } from '../components/Section';
 import { ActionButton } from '../components/ActionButton';
 import { CheckboxField, FormActions, TextAreaField } from '../components/FormFields';
 import { LoadingIndicator } from '../components/LoadingIndicator';
@@ -102,7 +103,7 @@ export function ConfiguredLogicSchedulePanel({ configuredLogicId, activeRevision
     unavailable: t('scheduleControl.unavailable'),
     invalidResponse: t('scheduleControl.invalidResponse'),
   };
-  const heading = <h4>{t('scheduleControl.heading')}</h4>;
+  const heading = <h4 className="detail-section-title">{t('scheduleControl.heading')}</h4>;
   if (!activeRevisionId) return null;
   if (live.denied) return null;
   if (!control) {
@@ -189,9 +190,8 @@ export function ConfiguredLogicSchedulePanel({ configuredLogicId, activeRevision
     </div>}
     {error && <Notice tone="error">{errors[error]}</Notice>}
     {saving && <Notice>{t('scheduleControl.saving')}</Notice>}
-    {control.changes.length > 0 && <details>
-      <summary>{t('scheduleControl.changes', { count: control.changes.length })}</summary>
+    {control.changes.length > 0 && <CollapsibleSection title={t('scheduleControl.changes', { count: control.changes.length })}>
       <ul className="asset-page-list">{control.changes.map(change => <li key={change.id}>{changeText(change)}</li>)}</ul>
-    </details>}
+    </CollapsibleSection>}
   </section>;
 }

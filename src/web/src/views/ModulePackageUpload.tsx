@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { CollapsibleSection } from '../components/Section';
 import { uploadLogicModulePackage } from '../api/generated/v1/sdk.gen';
 import { ActionButton } from '../components/ActionButton';
 import { FileField } from '../components/FormFields';
@@ -55,14 +56,12 @@ export function ModulePackageUpload({ canManage, onUploaded }: {
   }
 
   if (!canManage) return null;
-  return <details className="module-upload">
-    <summary>{t('moduleUpload.heading')}</summary>
-    <p>{t('moduleUpload.hint')}</p>
+  return <CollapsibleSection title={t('moduleUpload.heading')} hint={t('moduleUpload.hint')} className="module-upload">
     <FileField label={t('moduleUpload.file')} accept=".wsamodule,.zip" disabled={busy}
       onChange={event => { setFile(event.target.files?.[0] ?? null); setError(null); setNotice(null); }} />
     {tooLarge && <Notice tone="error">{t('moduleUpload.tooLarge')}</Notice>}
     {error && <Notice tone="error">{error}</Notice>}
     {notice && <Notice tone="success">{notice}</Notice>}
     <ActionButton label={t(busy ? 'moduleUpload.working' : 'moduleUpload.upload')} disabled={busy || !file || file.size === 0 || tooLarge} onClick={() => void upload()} />
-  </details>;
+  </CollapsibleSection>;
 }

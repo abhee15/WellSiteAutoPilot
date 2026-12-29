@@ -113,7 +113,7 @@ export function ConfiguredShadowPanel({ userId, configurationId, revision, canRe
     } finally { pending.current = false; if (!c.signal.aborted) setBusy(false); }
   }
   return <section className="shadow-panel" aria-label={t('shadow.heading')}>
-    <h4>{t('shadow.heading')}</h4>
+    <h4 className="detail-section-title">{t('shadow.heading')}</h4>
     <p>{t('shadow.scope', { number: revision.revisionNumber ?? '—' })}</p>
     {!canRequest && <p>{t('shadow.readOnly')}</p>}
     {canRequest && !requestId && !review && <ActionButton label={t('shadow.review')} disabled={disabled || busy || denied} onClick={() => setReview(true)} />}

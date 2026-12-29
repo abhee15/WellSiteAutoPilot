@@ -30,12 +30,32 @@
   font-size: var(--font-size-caption);
 }
 
-/* Section titles in a detail pane are quiet small-caps labels; the pane's own title carries the weight. */
-.detail-section-title,
-.logic-detail-section h4,
-.logic-detail-overview > h4,
-.run-section h4,
-.execution-recommendations h4 {
+/* Section titles in a detail pane are quiet small-caps labels; the pane's own title carries the weight. Forms use the
+   larger Section title instead. DetailSection (components/Section.tsx) owns both the title and the spacing. */
+.detail-section {
+  display: grid;
+  gap: var(--space-8);
+  min-width: 0;
+  margin-block-start: var(--space-16);
+}
+.detail-section > :is(p, ul, ol, dl) {
+  margin: 0;
+}
+/* The section is a grid, which would stretch a button to the pane's width; a button keeps the width of its words. */
+.detail-section > .ui-action-button {
+  justify-self: start;
+}
+.detail-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+.detail-section-hint {
+  color: var(--color-text-subtle);
+}
+.detail-section-title {
   margin: 0;
   color: var(--color-text-muted);
   font-size: var(--font-size-label);

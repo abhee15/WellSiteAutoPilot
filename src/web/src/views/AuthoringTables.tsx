@@ -27,6 +27,7 @@ import {
   updateTable,
 } from './rulesModel';
 import type { RuleTable, RuleTableColumn, RulesModel, TableMatch, TableProblem } from './rulesModel';
+import { isRequired, tableFields } from './fieldRequirements';
 
 const problemCopy: Record<TableProblem, MessageKey> = {
   ...nameProblemCopy,
@@ -162,6 +163,7 @@ export function TableCard({
         <div className="authoring-card-body">
           <TextField
             label={t('flow.parameterName')}
+            required={isRequired(tableFields, 'keyColumn', table, undefined)}
             value={table.keyColumn.id}
             maxLength={ruleLimits.maximumIdentifierLength}
             error={problem === 'columns' ? t(problemCopy.columns) : undefined}
