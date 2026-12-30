@@ -5,7 +5,7 @@ import { ActionButton } from '../components/ActionButton';
 import { CheckboxField, NumberField, SelectField, TextField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
 import { SearchInput } from '../components/SearchInput';
-import { CardHead, NoteField, PlaceholderText } from './AuthoringCard';
+import { CardHead, PlaceholderText, useStepNote } from './AuthoringCard';
 import '../components/detailFacts.css';
 import { CollapsibleSection, Section } from '../components/Section';
 import { t } from '../localization';
@@ -532,6 +532,9 @@ export function CalculationCard({
   const names = useAuthoringNames(rules, inputNames, onChange);
   const guard = useGuardedRemove(names);
   const item = rules.calculations[index];
+  const note = useStepNote(item?.id ?? '', item?.note, (next) =>
+    onChange(updateCalculation(rules, index, { note: next })),
+  );
   if (!item) return null;
   const condition = isCondition(item);
   return (
@@ -541,13 +544,16 @@ export function CalculationCard({
         name={item.id}
         meta={[condition && t('flow.calculationYesNo'), item.expression && '= ' + item.expression]}
         actions={
-          <ActionButton
-            label={t('flow.removeCalculation')}
-            icon={Trash2}
-            iconOnly
-            variant="quiet"
-            onClick={() => guard.remove('calculation', item.id, () => onChange(removeCalculation(rules, index)))}
-          />
+          <>
+            {note.add}
+            <ActionButton
+              label={t('flow.removeCalculation')}
+              icon={Trash2}
+              iconOnly
+              variant="quiet"
+              onClick={() => guard.remove('calculation', item.id, () => onChange(removeCalculation(rules, index)))}
+            />
+          </>
         }
       />
       {guard.notice}
@@ -594,7 +600,7 @@ export function CalculationCard({
         required={isRequired(calculationFields, 'expression', item, undefined)}
         onChange={(next) => onChange(updateCalculation(rules, index, { expression: next }))}
       />
-      <NoteField note={item.note} onChange={(note) => onChange(updateCalculation(rules, index, { note }))} />
+      {note.field}
     </>
   );
 }
@@ -1044,6 +1050,7 @@ export function RuleCard({
   const named = useAuthoringNames(rules, inputNames, onChange);
   const guard = useGuardedRemove(named);
   const item = rules.rules[index];
+  const note = useStepNote(item?.id ?? '', item?.note, (next) => onChange(updateRule(rules, index, { note: next })));
   if (!item) return null;
   const names = namesBefore(rules, inputNames, null);
   const state = stateKindsOf(rules);
@@ -1074,6 +1081,7 @@ export function RuleCard({
         ]}
         actions={
           <>
+            {note.add}
             <ActionButton
               label={t('flow.moveUp')}
               icon={ArrowUp}
@@ -1308,7 +1316,7 @@ export function RuleCard({
           </div>
         </CollapsibleSection>
       </CollapsibleSection>
-      <NoteField note={item.note} onChange={(note) => onChange(updateRule(rules, index, { note }))} />
+      {note.field}
     </>
   );
 }

@@ -5,7 +5,7 @@ import { ActionButton } from '../components/ActionButton';
 import { TextField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
 import { t, type MessageKey } from '../localization';
-import { CardHead, NoteField } from './AuthoringCard';
+import { CardHead, useStepNote } from './AuthoringCard';
 import { NameField, useAuthoringNames } from './AuthoringNames';
 import { ruleLimits } from './rulesContract.generated';
 import {
@@ -38,6 +38,9 @@ export function DecisionHead({
   const named = useAuthoringNames(rules, inputNames, onChange);
   const [refused, setRefused] = useState(false);
   const decision = rules.decisions?.[index];
+  const note = useStepNote(decision?.title || decision?.id || '', decision?.note, (next) =>
+    onChange(setDecisionNote(rules, index, next)),
+  );
   if (!decision) return null;
   const count = rulesOfDecision(rules, decision.id).length;
   const only = rules.decisions?.length === 1;
@@ -52,20 +55,23 @@ export function DecisionHead({
           (count === 0 || count > ruleLimits.maximumItems) && t('flow.ruleNeedsWork'),
         ]}
         actions={
-          <ActionButton
-            label={only ? t('flow.joinDecisions') : t('flow.removeDecision')}
-            icon={Trash2}
-            iconOnly
-            variant="quiet"
-            onClick={() => {
-              if (!decisionRemovable(rules, index)) {
-                setRefused(true);
-                return;
-              }
-              setRefused(false);
-              named.reshape((content) => removeDecisionEverywhere(content, index));
-            }}
-          />
+          <>
+            {note.add}
+            <ActionButton
+              label={only ? t('flow.joinDecisions') : t('flow.removeDecision')}
+              icon={Trash2}
+              iconOnly
+              variant="quiet"
+              onClick={() => {
+                if (!decisionRemovable(rules, index)) {
+                  setRefused(true);
+                  return;
+                }
+                setRefused(false);
+                named.reshape((content) => removeDecisionEverywhere(content, index));
+              }}
+            />
+          </>
         }
       />
       {refused && (
@@ -94,7 +100,7 @@ export function DecisionHead({
           onChange={(event) => onChange(setDecisionTitle(rules, index, event.target.value))}
         />
       </div>
-      <NoteField note={decision.note} onChange={(note) => onChange(setDecisionNote(rules, index, note))} />
+      {note.field}
     </>
   );
 }
