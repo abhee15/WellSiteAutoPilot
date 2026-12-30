@@ -21,4 +21,4 @@
   white-space: nowrap; cursor: pointer;
 }
 .multi-select-menu label:hover { background: var(--color-surface-control-hover); }
-.multi-select-clear { justify-self: start; margin-top: var(--space-4); }
+.multi-select-clear { margin-top: var(--space-4); }
