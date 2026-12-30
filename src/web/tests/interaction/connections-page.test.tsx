@@ -329,7 +329,7 @@ describe('Connections page', () => {
     await screen.findByText('Wells discovered');
     expect(screen.getByText('Showing 1–1 of 12000 matching wells.')).toBeTruthy();
     expect(screen.getByText('Everything found (12000) is selected for import.')).toBeTruthy();
-    await userEvent.click(screen.getByText('Filter discovered wells'));
+    await userEvent.click(screen.getByRole('button', { name: 'Filters' }));
     await userEvent.click(screen.getByText('Well type', { selector: 'summary' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'ESP (4000)' }));
     expect(api.searchDiscovered).not.toHaveBeenCalled();

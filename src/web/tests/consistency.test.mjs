@@ -499,11 +499,11 @@ test('actions are ActionButton: the only raw asset-select / row-link buttons are
 
 test('a fold is CollapsibleSection, so every one has the same chevron, title size and spacing', () => {
   // A bare <details> shows the browser's own triangle and whatever text size its page gives the summary. The owners
-  // below build menus and pickers, not sections. ConnectionInventory's filter panel predates FilterToolbar and moves
-  // with it; its count can only shrink.
+  // below build menus and pickers, not sections: ConnectionInventory's two are a facet's value picker and the found
+  // wells grouped by asset. Its filters sit on FilterToolbar like every other list's.
   const owners = {
     'components/Section.tsx': 2 /* one in its doc comment */, 'components/MultiSelect.tsx': 1, 'components/UserMenu.tsx': 1,
-    'components/ErrorBoundary.tsx': 1, 'views/ConnectionInventory.tsx': 3,
+    'components/ErrorBoundary.tsx': 1, 'views/ConnectionInventory.tsx': 2,
   };
   const raw = /<details\b/g;
   const actual = Object.fromEntries(code.map(path => [rel(path), (source(path).match(raw) ?? []).length]).filter(([, count]) => count > 0));

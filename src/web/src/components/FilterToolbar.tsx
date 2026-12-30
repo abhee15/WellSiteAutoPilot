@@ -12,7 +12,11 @@ type FilterToolbarProps = {
   /** Accessible name of the whole toolbar. */
   label: string;
   /** The one search box. Everything else lives behind the Filters button. */
-  search?: { value: string; onChange: (value: string) => void; placeholder?: string; label: string; maxLength?: number };
+  search?: {
+    value: string; onChange: (value: string) => void; placeholder?: string; label: string; maxLength?: number;
+    /** Runs on Enter in the box, for a toolbar that can't be a form because it sits inside another form. */
+    onEnter?: () => void;
+  };
   /** Fields inside the Filters panel (selects, multi-selects, saved views). Omit for a search-only toolbar. */
   children?: ReactNode;
   /** One chip per applied filter shown in the panel; the count on the Filters button follows. */
@@ -24,7 +28,7 @@ type FilterToolbarProps = {
   note?: ReactNode;
   /** Sits at the end of the first row (a Reload icon button, say). */
   trailing?: ReactNode;
-  /** Makes the toolbar a form, so Enter applies the typed filters. */
+  /** Makes the toolbar a form, so Enter applies the typed filters. Inside another form, use `search.onEnter` instead. */
   onSubmit?: () => void;
   className?: string;
   /** Pin the collapsed toolbar in its parent scroll pane on desktop; expanded filters stay in normal flow. */
@@ -65,7 +69,8 @@ export function FilterToolbar({ label, search, children, chips = [], isFiltered 
     <div className="filter-toolbar-row">
       {search && <div className="filter-toolbar-search">
         <SearchInput maxLength={search.maxLength ?? 120} value={search.value} aria-label={search.label}
-          placeholder={search.placeholder ?? search.label} onChange={event => search.onChange(event.target.value)} />
+          placeholder={search.placeholder ?? search.label} onChange={event => search.onChange(event.target.value)}
+          onKeyDown={search.onEnter && (event => { if (event.key === 'Enter') { event.preventDefault(); search.onEnter?.(); } })} />
       </div>}
       {children && <button type="button" className="filter-toolbar-toggle" aria-expanded={open} aria-controls={panelId}
         title={t('filters.toggle')} onClick={() => setOpen(value => !value)}>

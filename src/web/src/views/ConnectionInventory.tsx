@@ -1,4 +1,5 @@
 import { SearchInput } from '../components/SearchInput';
+import { FilterToolbar } from '../components/FilterToolbar';
 import { EmptyState } from '../components/common';
 import { ActionButton } from '../components/ActionButton';
 import { CheckboxField, RadioGroup } from '../components/FormFields';
@@ -63,7 +64,11 @@ export function ConnectionInventory({ connection, adapter, found, stale, disable
       if (!request.signal.aborted) setProblem(t(error instanceof ConnectionsError && error.kind === 'snapshotExpired' ? 'connections.errSnapshotExpired' : 'inventory.searchFailed'));
     } finally { if (!request.signal.aborted) setSearching(false); }
   }
-  function choose(nextMode: typeof mode) {
+  /** A field choice changes what Apply will search for; the list keeps showing the last applied search until then. */
+  function refine(next: Record<string, string[]>) {
+    setFacets(next); setNeedsApply(true); onSelect(null, 0);
+  }
+    function choose(nextMode: typeof mode) {
     setMode(nextMode);
     if (dirty || problem) { onSelect(null, 0); return; }
     publish(nextMode, selected, scopeFor(found, query, facets), count);
@@ -95,22 +100,23 @@ export function ConnectionInventory({ connection, adapter, found, stale, disable
         <RadioGroup label={t('inventory.selectionHeading', words)} helper={t('inventory.selectionHelp')} name={'selection-' + connection.id} value={mode}
           options={[{ value: 'matching', label: t('inventory.allMatching', words) }, { value: 'individual', label: t('inventory.individual', words) }]}
           onChange={value => choose(value === 'individual' ? 'individual' : 'matching')} />
-        <details className="inventory-filters"><summary>{t('inventory.filters', words)}</summary>
+        {/* The inventory sits inside the Connection's own form, so the toolbar is not a form: Enter and Apply search. */}
+        <FilterToolbar label={t('inventory.filters', words)}
+          search={{ value: query, label: t('connections.findSearch'), placeholder: t('connections.findSearchPlaceholder'), maxLength: 100,
+            onChange: value => { setQuery(value); setNeedsApply(true); onSelect(null, 0); }, onEnter: () => void search(query, facets) }}
+          chips={found.facets.flatMap(facet => (facets[facet.key] ?? []).map(value => ({
+            id: facet.key + '=' + value, label: facet.label + ': ' + value,
+            onRemove: () => refine({ ...facets, [facet.key]: (facets[facet.key] ?? []).filter(item => item !== value) }),
+          })))}
+          // Every change waits for Apply, as the search runs against the provider's snapshot: Clear empties the fields only.
+          isFiltered={query.trim() !== '' || Object.values(facets).some(values => values.length > 0)}
+          onClear={() => { setQuery(''); refine({}); }}
+          trailing={<ActionButton label={t('inventory.applyFilters')} onClick={() => void search(query, facets)} />}>
           <p className="connection-help">{t('inventory.filterHelp', words)}</p>
           <div className="connection-facets">{found.facets.map(facet => <InventoryFacet key={facet.key} facet={facet} words={words}
-            selected={facets[facet.key] ?? []} onChange={values => {
-              setFacets(current => ({ ...current, [facet.key]: values })); setNeedsApply(true); onSelect(null, 0);
-            }} />)}</div>
+            selected={facets[facet.key] ?? []} onChange={values => refine({ ...facets, [facet.key]: values })} />)}</div>
           {found.facets.length === 0 && <p className="connection-help">{t('inventory.noFacets', words)}</p>}
-          <ActionButton label={t('inventory.clearFilters')} disabled={Object.values(facets).every(values => values.length === 0)} onClick={() => { setFacets({}); setNeedsApply(true); onSelect(null, 0); }} />
-        </details>
-        <div className="connection-control-row">
-          <label><span>{t('connections.findSearch')}</span><SearchInput value={query} maxLength={100} placeholder={t('connections.findSearchPlaceholder')}
-            onChange={event => { setQuery(event.target.value); setNeedsApply(true); onSelect(null, 0); }} onKeyDown={event => {
-              if (event.key === 'Enter') { event.preventDefault(); void search(query, facets); }
-            }} /></label>
-          <ActionButton label={t('inventory.applyFilters')} onClick={() => void search(query, facets)} />
-        </div>
+        </FilterToolbar>
         {dirty && <Notice>{t('inventory.applySearch', words)}</Notice>}
         {mode === 'individual' && <div className="connection-actions">
           <strong>{t('inventory.selected', { ...assetWords(adapter, selected.size), count: selected.size })}</strong>
