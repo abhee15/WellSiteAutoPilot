@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed. Needs owner approval before the first implementation branch. Each branch lands with its own tests and may refine the
+Accepted and built. Each implementation step lands with its own tests and may refine the
 details below; a change to a decision here needs a new ADR.
 
 ## Context
@@ -53,7 +53,7 @@ Drafts are private to their author until submitted (`GuidedModuleDraftRepository
   unit, optional value examples that only suggest), and a module reads it as an enum input that lists the values it handles,
   so a module branches on the controller without naming a provider and fails a run on a value it does not list. ForeSite
   declares the device type and well type; the test adapter declares one of its own.
-- CI carries a made-up test adapter with its own asset types, reading names and applicability. Authoring, preview, package build,
+- The automated tests carry a made-up test adapter with its own asset types, reading names and applicability. Authoring, preview, package build,
   offline download and worker execution must all work against it with no product code that names it.
 
 ### Rules format v2 allows several decisions
@@ -62,7 +62,7 @@ Drafts are private to their author until submitted (`GuidedModuleDraftRepository
   catch-all; inputs, settings, checks, calculations and state are shared by the module.
 - A setpoint, a state key or an alarm is owned by one decision only, so decisions cannot contradict each other; the alarm intents of
   all decisions are reported together. Each decision's outcome is reported separately in previews, tests, review and run details.
-  As built (PR 924), alarms joined setpoints and state keys as owned items, since two decisions setting and clearing one alarm in
+  As built, alarms joined setpoints and state keys as owned items, since two decisions setting and clearing one alarm in
   the same run is the same contradiction.
   As built (gap 64), a run's result names the rule that decided, with its title as the author wrote it and its reason: each
   decision's rule in `decisions`, and the one rule of a module that makes one decision in `rule`. Run details lead with that
@@ -110,7 +110,7 @@ Drafts are private to their author until submitted (`GuidedModuleDraftRepository
 - Generated code and the rules engine share one runtime in the module SDK (`WellSiteAutoPilot.ModuleSdk.Rules`): the engine binds
   each formula to the interpreter and generated code binds it to a method written from it, so the run mechanics exist once.
   Python, which has no production runtime, uses a port held to the engine by the same fixtures. Added 2026-12-18; the plan's
-  "Rules to code" section has the reasons and branches.
+  "Rules to code" section has the reasons and steps.
 
 ### The Flow tab is a view, not a second model
 
@@ -157,21 +157,21 @@ Drafts are private to their author until submitted (`GuidedModuleDraftRepository
 
 - Order: this design; shared step editors, outline and test panel first (page lane) alongside the project format and generated adapter stubs
   (offline lane); Workflow gaps and download/import; rules v2 starting with decisions; provider self-description; then the Flow
-  tab and code generators. `docs/design/module-authoring-flow-and-offline-plan.md` lists the branches.
-- One branch per feature. When two lanes need the same file, one branch owns the change and the other waits; `Program.cs` gets
-  one registration line per branch and localization gets new keys only.
+  tab and code generators. `docs/design/module-authoring-flow-and-offline-plan.md` lists the steps.
+- One step per feature. When two lanes need the same file, one step owns the change and the other waits; `Program.cs` gets
+  one registration line per step and localization gets new keys only.
 
 ## Consequences
 
 - Adding a provider means writing its adapter and descriptor; authoring, the offline kit and the worker need no change. The test
-  adapter in CI proves this on every build.
-- Retiring the static rule table touches persistence, connection mapping and the worker. Those branches must show that ForeSite,
+  adapter in the automated tests proves this on every build.
+- Retiring the static rule table touches persistence, connection mapping and the worker. Those steps must show that ForeSite,
   CygNet and simulator behaviour is unchanged.
 - Existing v1 modules, packages and approvals are untouched. v2 adds work in the materializer, previews and review screens to show
   more than one decision per run.
 - The Flow tab adds no dependency: the spike chose our own SVG layout over React Flow with dagre, because Flow's columns and
   rows carry meaning (the order a run meets steps and the order rules are tried) that a general graph layout would reorder,
   and keyboard use is one tab stop with arrow keys rather than a tab stop per node.
-- CI gains guards: round-trip equality for download and import, parity between generated .NET and Python code and the rules
-  engine on shared fixtures, and drift checks between the C# rules model, the schema and the web model.
+- Automated checks guard round-trip equality for download and import, parity between generated .NET and Python code and the rules
+  engine on shared fixtures, and drift between the C# rules model, the schema and the web model.
 - Offline authors cannot test against a real asset. That is intentional; they import the project and test in the app.

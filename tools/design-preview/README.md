@@ -2,7 +2,7 @@
 
 Renders the built frontend against representative mock API data and captures one
 screenshot per section, so a design change can be reviewed visually before and after.
-Local aid only; it is not part of CI and never talks to a real server or database.
+Local aid only; it is not part of the automated tests and never talks to a real server or database.
 
 The web app imports the generated API client (`src/web/src/api/generated/v1`, not committed), so generate it first.
 `npm run generate-api` reads `artifacts/openapi/v1/server.json`, which building the server produces.

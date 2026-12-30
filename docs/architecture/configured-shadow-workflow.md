@@ -15,9 +15,9 @@ with HTTP 200 for both first submission and recovery. Receipts contain identity/
 `executions.request` policy plus the existing exact Asset-scope check over the
 configuration. Execution readback independently requires `executions.read` and
 its persisted Asset-scope snapshot. Capability metadata adds `canRequestShadow`
-from live legacy permission claims; it confers no authority. Grant cutover (#76),
-trusted publisher/package provisioning (#87) and Windows IWA release validation
-(#92) remain separate. CI trusted catalog fixtures are not a production trust path.
+from live legacy permission claims; it confers no authority. Grant cutover,
+trusted publisher/package provisioning and Windows IWA release validation
+remain separate. Trusted catalog test fixtures are not a production trust path.
 
 The service validates Active/Shadow status, installed enabled module identity and
 active Asset bindings. During commit, a configuration-row lock rechecks the active
@@ -92,7 +92,6 @@ retry, storage/corruption/randomness handling, denied/mismatched readback, pendi
 polling, terminal reset and escaped provenance. Real HTTP/PostgreSQL tests cover
 concurrent same-key requests, scope/permission denial, stale revisions, overlap,
 singular outbox/audit, durable Running and late-started terminal preservation.
-The full runtime CI test uses an approved built-in module fixture, real PostgreSQL,
+The full runtime test uses an approved built-in module fixture, real PostgreSQL,
 JetStream, worker, Gateway and offline simulator, verifying successful V2 output,
-request recovery after revision drift and durable provider failure. All seven jobs
-remain merge gates on the exact head.
+request recovery after revision drift and durable provider failure.

@@ -1,14 +1,12 @@
 # Remaining enterprise RBAC runtime replacement
 
-Implementation checkpoint derived from ADR-006 and #76/#77, after PRs #121–#124.
+Implementation record derived from ADR-006 (runtime enforcement and Windows directory groups).
 This is a work plan, not an authorization switch or a completion claim.
 
-PR #127 merged into develop as `d23ef0d445cdd7264ac59ee884a0547dd806afb4`
-after all seven jobs passed head `1a13a4d917800cf3b2e3fb751a3a5ca320e40c42`
-in run `39004825569`. The reviewed merge tree matched the tested tree. The
-remaining Phase 1 authentication investigation is #92; its local native-browser
-probe and privacy-checked CI observation code are being prepared separately.
-No real Windows browser or domain validation is claimed by the runtime merge.
+The unified grant runtime is implemented. The remaining Phase 1 authentication
+investigation is real Windows browser and domain behaviour, which has its own
+diagnostic ([native Windows browser diagnostic](../testing/windows-browser-diagnostic.md)).
+No real Windows browser or domain validation is claimed by the runtime work.
 
 ## Current working integration — 2026-10-17
 
@@ -46,21 +44,9 @@ conflicts are explicit 409s; tests require one canonical execution and recover
 it through a fresh explicit replay, without automatic write retries. Activation
 tests supply the reviewed If-Match token.
 
-Verified pre-integration base: 518714685ef2f51f0c70141bf90291e294015898 passed
-all seven jobs in run 39003547790, including the protected Asset directory,
-retired-route refusal and V1/V2 worker journeys. That result does not validate
-the new integration. The earlier sections below describe historical preparation
-checkpoints. Current integration must pass all seven jobs on its own reviewed
-head and unchanged merge tree before merge. Windows browser/AD release gate
-#92 remains the next Phase 1 task after this runtime work.
-
-Local integration validation uses the same .NET SDK 10.0.402 observed in CI:
-full solution build is clean, identity/policy, pure direct/group grants, failure,
-manifest, SDK, provider and V2 worker contract checks pass, and all scoped/type
-queries translate with Npgsql. The regenerated client builds; 105 frontend unit
-checks, 69 DOM interactions, lint and 15 convention tests pass. The changed HTTP
-and PostgreSQL journeys require execution on the new CI head; no local DB or
-real Windows browser claim is made.
+The earlier sections below describe historical preparation steps. The Windows
+browser and directory release gate remains the next Phase 1 task after this
+runtime work.
 
 ## Historical foundation baseline
 
@@ -71,10 +57,8 @@ real Windows browser claim is made.
   The server still derives those keys from legacy authority.
 - The four `ScopedAccessQueries` resource families are prepared and tested,
   but published routes still use legacy `AssetScopeAuthorizer` methods.
-- PR #125 merged as `7c9c0d7984b443b8b4e645cd3e835ea1a825b15a` after all
-  seven jobs passed head `5deaaca188f962a0b1b86f4d3967caf70b32538d` in run
-  `38947245574`. Its PostgreSQL matrix covers actual role-removal/user-deactivation
-  lock waits for current role/grant writes.
+- A PostgreSQL matrix covers actual role-removal/user-deactivation lock waits
+  for current role/grant writes.
 
 ## Next implementation sequence
 
@@ -113,16 +97,12 @@ real Windows browser claim is made.
 8. Run the full route/permission and direct-plus-multiple-group matrix, positive
    and denied cases, stale/malformed/inactive records, cross-scope configurations,
    paging, atomic audit failure and concurrent revocation. Validate frontend
-   permission/scope loss and all seven jobs on the final reviewed commit and
-   unchanged target/merge tree before switching the live authority.
+   permission/scope loss and the full automated test suite before switching the
+   live authority.
 
-## Working branch checkpoint — 2026-10-16
+## Unified grant runtime preparation — 2026-10-16
 
-PR #126 merged as `3517bc812bca701bf057b1a023503c954a2b9cfb` after all seven
-jobs passed exact head `67588522488302ad7f723c81f62a5f1562d6aa4b` in run
-`38948432885`. The reviewed merge tree matched the feature tree.
-
-`feature/unified-grant-runtime` adds an immutable authenticated subject, fresh
+The unified grant runtime adds an immutable authenticated subject, fresh
 request permission queries and a paired-grant transaction fence. Coarse
 permissions use the same eligible grants and scope validation as resource SQL;
 explicit AllAssets authority remains discoverable with zero active Assets.
@@ -137,8 +117,7 @@ This is not wired into live routes yet and does not activate mixed authority.
 
 Validation includes a 20-case PostgreSQL direct/group resource/global matrix
 that observes real revocation lock waits for user, grant, role, permission,
-binding and Asset changes, then checks post-revocation refusals. These tests
-must pass in CI before making any validation claim. Next implement bootstrap,
+binding and Asset changes, then checks post-revocation refusals. Next implement bootstrap,
 request-host binding and resource repository/route integration, then remove
 obsolete editing/migration surfaces as listed above before runtime activation.
 
@@ -171,19 +150,13 @@ holds/checks the current configuration, execution and target snapshot provenance
 The new tests cover separate direct decision/group read scopes, expired or
 duplicate decisions, malformed source provenance, injected audit failure and
 actual concurrent grant-revocation waits. This entry point is not yet called
-by the live API; current-head PostgreSQL validation is required.
+by the live API.
 
 Frontend integration must include resource-specific action capabilities, not
 just coarse menu permissions: e.g. a reader on Well B with decision authority
 only on Well A must not receive an enabled decision control for B. Calculate
 those hints from paired grants on the server, generate the changed client and
 test the denied/stale interaction. Backend transaction checks remain mandatory.
-
-Verified foundation CI checkpoint: head
-`2872da778555330abc4bf012809d49e00ee7c761`, run `38953414941`, passed the
-PostgreSQL job including all 20 revocation cases, fresh-database bootstrap and
-the existing security/migration suites. At that observation the Windows
-installer job was still running; this is not a seven-job or current-head claim.
 
 ## Release limits
 
@@ -219,12 +192,12 @@ New tests in the isolated bootstrap database cover first type/root creation,
 direct child-management plus group read scope, cross-scope/type/root denial,
 noninheritance, changed-schema validation, atomic audit failure, duplicate keys
 and an actual grant-revocation wait during child creation. These methods remain
-unwired from live routes and require current-head CI. Next complete Configured
+unwired from live routes. Next complete Configured
 Logic lifecycle and manual Shadow request/replay transaction fences, global
 catalog/security write authority, then the unified request/API/frontend switch.
 
 Genuine browser Negotiate, domain/nested groups, cross-domain trusts and token
-renewal/revocation latency remain release gate #92. TestHeader and injected
+renewal/revocation latency remain a release gate. TestHeader and injected
 proof fixtures do not establish those properties. Keep execution in Shadow.
 
 Configuration draft persistence now has grant-authorized create/revision entry
@@ -244,28 +217,18 @@ rechecks the persisted scope and revision number. PostgreSQL coverage also
 exercises both application entry points and malformed parameter refusal. Live
 route integration remains deferred until the remaining lifecycle is complete.
 
-Draft persistence checkpoint `15459c2a494a85299ca01def91c5e9173a781969`
-passed PostgreSQL integration in run `38982639874`, including the new rollback
-and observed revocation wait. At this observation six jobs passed and the
-Windows installer job remained in progress. Application-method changes require
-their own new-head validation; earlier-head CI does not validate them.
-
 The added PostgreSQL cases cover direct and verified-group manage authority
 paired with separate direct read authority, cross-scope revisions/data inputs,
 foreign-configuration takeover attempts, stale revision numbers, actor mismatch,
 missing group proof, an injected post-save rollback, and an observed grant
-revocation lock wait followed by fresh denial. Local compilation, Npgsql query
-translation and 14 convention checks pass; actual PostgreSQL execution must be
-verified on the new head in CI before claiming this checkpoint validated.
+revocation lock wait followed by fresh denial.
 
-User-approved next Phase 1 priority after completing #127 remains #92: start
-with a separate manually triggered Windows browser diagnostic PR, then grow
-real local user/group coverage and relevant-change regression gating. Keep
+The next Phase 1 priority after the unified grant runtime is the Windows browser
+release gate: start with a manually run Windows browser diagnostic, then grow
+real local user/group coverage and regression checks for relevant changes. Keep
 domain-connected AD/Kerberos validation distinct from local Windows coverage.
 
-All seven jobs passed application-authoring head
-`540797a9d1c4c9a7c50ef5b64a806f2419618158` in run `38982870375`.
-The next checkpoint adds grant-authorized validation/activation application and
+The next step adds grant-authorized validation/activation application and
 repository entry points. They compare the complete reviewed revision with the
 locked persisted snapshot, retain complete configuration read/manage scope,
 and retain/recheck the enabled installed module/manifest and required Asset
@@ -279,8 +242,7 @@ proof, out-of-scope inputs on an older revision, changed reviewed metadata,
 module/type retirement between review and persistence, rollback after saved
 status/audit SQL, missing/stale activation tokens, superseding active revisions,
 duplicate activation and an observed module-retirement lock wait. After that
-retirement a fresh draft cannot be validated. These cases require new-head CI;
-the seven-job result above applies only to the prior checkpoint. Manual Shadow
+retirement a fresh draft cannot be validated. Manual Shadow
 request/replay and deployment-wide catalog/security mutation fences remain
 before the unified middleware/API/frontend cutover and legacy removal.
 
@@ -303,19 +265,7 @@ Manual-request PostgreSQL tests cover request-only callers, direct/group grant
 checks, actor-bound request identity, duplicate replay, overlap/key conflicts,
 malformed persisted scopes/snapshots, module retirement, post-save rollback of
 execution/outbox/audit, and a real request-grant revocation wait before commit
-followed by fresh request/replay denial. These require CI on the new head.
-
-Lifecycle checkpoint `b5a5b16ec5406300f93c91e14ca7d81a59b1fff4` passed
-PostgreSQL integration and five other jobs in run `38984995900`; the Windows
-installer remained in progress at that observation. The manual-request changes
-pass local full-solution compilation with zero warnings/errors, identity/pure
-grant checks, Npgsql translation, 14 convention tests and convention validation.
-None of those local checks substitutes for new-head PostgreSQL execution.
-
-Manual-request head `3fab500fa6fc507e8ab60b779eed2e9b787da645` passed
-PostgreSQL integration in run `38985438569`, including the new request/replay,
-receipt integrity, rollback and observed grant-revocation cases. Five other jobs
-also passed; the Windows installer remained in progress at this observation.
+followed by fresh request/replay denial.
 
 The next prepared boundary is module catalog registration. Its authorized
 application path reuses manifest/checksum/trust validation; the repository
@@ -326,11 +276,7 @@ concurrent writes/revocation surface conflicts without blind retry. Existing
 legacy/CLI methods remain until the complete route cutover. PostgreSQL tests
 cover direct/group global grants, resource-vs-global isolation, missing proof,
 idempotency after permission loss, immutable content, post-save rollback and an
-actual revocation wait. This boundary requires validation on its own new head.
-
-Catalog checkpoint `d0cb0a8091a9228946b04af6d528efa4e7c16944` passed
-all seven jobs, including Windows installer smoke, in run `38985779631`.
-New administration code below is not covered by that checkpoint.
+actual revocation wait.
 
 Protected-grant role and assignment authoring is now prepared in separate
 authorized application/repository entry points. It does not query legacy Admin
@@ -351,12 +297,8 @@ role/assignment authoring with no legacy UserRoles, custom security.manage
 denial, system/own-role and own-group changes, assigned-role permission edits,
 stale revisions, duplicate/invalid scopes, last-direct recovery refusal,
 post-save rollback, actual administrator revocation and target-role retirement
-lock waits. This batch requires current-head CI before a validation claim.
-
-Administration head `872f7f1d3838b51a5f5e3a5a2a1edf3b64c6469e` passed
-all seven jobs in run `38986483093`, including the Windows installer. Its new protected-grant role/assignment
-cases executed in the isolated bootstrap database. No runtime authority switch
-has occurred.
+lock waits. These cases run in the isolated bootstrap database. No runtime
+authority switch has occurred.
 
 Identity-only provisioning and directory reads are now prepared with a
 UserIdentity record and IUserIdentityRepository/UserIdentityService. They reuse
@@ -367,7 +309,7 @@ identity-only profile and binds the same trusted provider/group observation.
 Services are registered but live middleware still uses the old path until the
 complete switch. Added database cases cover concurrent same-identity creation,
 one provisioning audit, custom labels in the old table, metadata refresh and
-disabled identities. New-head CI is required.
+disabled identities.
 
 Catalog review also preserves idempotent registration across approval-state
 changes: identical immutable content returns the current installed trust/enabled
@@ -397,17 +339,7 @@ introduce no selectable runtime mode. Framework authorization checks cover all
 product permissions, spoofed claims, revocation, principal replacement and group
 subject/cancellation propagation. Middleware checks cover anonymous, inactive,
 ordinary and explicitly allowlisted identities, no authority claims, TestHeader
-group separation and a declined repeat bootstrap. Local targeted build passed
-with zero warnings/errors; identity boundary and 14 CI convention checks passed.
-
-Identity-directory head `a7d0413781849e800aec4e5518e16fdcaf0f8dc4` passed
-PostgreSQL integration and five other jobs in run `38987267817` at this
-checkpoint; the Windows foundation/installer job remained in progress.
-These results do not validate subsequent host-policy changes.
-
-All seven jobs subsequently passed host-policy head
-`c6ded4432b1818fa3a7eaac8e91c01905e9a83c7` in run `38987529325`, including
-the Windows foundation/installer. The live runtime remains unchanged.
+group separation and a declined repeat bootstrap. The live runtime remains unchanged.
 
 ## Prepared per-resource action capabilities
 
@@ -435,12 +367,7 @@ Npgsql translation checks cover both batch projections. PostgreSQL cases cover
 direct/group scope, permission separation/revocation, unreadable rows, input-only
 Assets, all-history management versus active-only dispatch, foreign/non-Shadow
 active revisions, explicit/malformed AllAssets, missing read authority, expired
-group proof, disabled users and invalid/empty/oversized pages. New-head CI must
-execute these cases; the earlier host-policy result does not validate them.
-
-Capability head `96dfceba0fe48d47a330284f21c2262cfa7a099c` passed PostgreSQL
-integration and five other jobs in run `38988794326` at the recorded checkpoint.
-The Windows foundation/installer job was still running.
+group proof, disabled users and invalid/empty/oversized pages.
 
 ## Prepared protected administration directory
 
@@ -463,8 +390,8 @@ labels, inactive identities, user/group targets, missing subjects, validation,
 custom-role/expired-proof denial, grant revocation, weak transaction refusal,
 proof expiry during hydration, retired assignment inspection and an observed
 concurrent role hydration/revocation snapshot. These prepared
-reads await new-head CI and published API integration together with the other
-grant-runtime boundaries; no live legacy route has been switched individually.
+reads await published API integration together with the other grant-runtime
+boundaries; no live legacy route has been switched individually.
 
 ## Remaining atomic runtime integration
 
@@ -485,9 +412,9 @@ grant-runtime boundaries; no live legacy route has been switched individually.
   user/group assignments and custom roles. Remove fixed-role access editing and
   migration-only APIs/UI, then regenerate the client and update route/E2E tests
   together. Leave no published path that still requires legacy Admin claims.
-- Run the complete direct/group scope/permission, revocation, frontend loss-of-
-  access and seven-job matrix on the final reviewed head and unchanged merge
-  tree before merging. Keep #92 the next Phase 1 task after this runtime work.
+- Run the complete direct/group scope/permission, revocation and frontend loss-of-
+  access matrix and the full automated test suite. Keep the Windows browser
+  release gate the next Phase 1 task after this runtime work.
 
 Do not introduce a Legacy/Observe/Enforce state machine or a production
 migration campaign for this unreleased baseline. Do not enable a partial mixed
@@ -499,7 +426,7 @@ active enterprise RBAC priority.
 ## Raw HTTP dispatch retirement — 2026-10-17
 
 Removed POST /executions/shadow and its request DTO. No frontend consumer used
-this route; its only HTTP caller was the CI V1 worker journey. A caller-authored
+this route; its only HTTP caller was the automated V1 worker journey test. A caller-authored
 external provider mapping paired with an unrelated Asset ID cannot establish
 persisted resource authority, even for an otherwise authorized caller. Do not
 add a permissive compatibility route around the configured request boundary.
@@ -515,7 +442,6 @@ internal persistence methods and historical reads remain compatible. Regression
 coverage checks raw HTTP refusal for administrator, Operator, unprivileged and
 anonymous callers, unchanged execution/outbox counts and absence from OpenAPI.
 The API inventory rejects accidental reintroduction even with a coarse policy.
-New-head CI must validate this change before any merge claim.
 
 ## Protected Asset assignment directory
 
@@ -532,13 +458,10 @@ snapshot, with proof freshness checked again after hydration. New PostgreSQL
 coverage exercises direct/group paging with duplicate names and inactive rows,
 invalid bounds, no implicit resource access, expiry during hydration, an observed
 pause between authority and Asset SQL with concurrent rename/revocation, fresh
-post-revocation denial and rejection of weaker caller transactions. These cases
-need current-head CI. The atomic route switch must use this entry point for
+post-revocation denial and rejection of weaker caller transactions. The atomic route switch must use this entry point for
 /security/assets/directory instead of the legacy full-Asset service method.
 
 The raw-route refusal fixture accepts both 404 and 405: ASP.NET can retain
 GET route/fallback metadata after POST removal. Both are routing refusals; the
-no-execution/outbox-write checks and OpenAPI absence remain required. Run
-39003149982 passed PostgreSQL and four other jobs but exposed the fixture's
-incorrect 404-only assumption in Shadow end-to-end. The corrected fixture and
-new Asset-directory cases require a new head; no all-seven success is claimed.
+no-execution/outbox-write checks and OpenAPI absence remain required. An earlier
+404-only assumption in the Shadow end-to-end fixture was corrected.

@@ -92,7 +92,7 @@ identity provisioning with an existing group grant; no grant means waiting for a
 Windows/AD owner validation: service account directory reads, a real domain group,
 first-time member, nested security membership, duplicate names, deleted/renamed groups,
 directory outage, and observed membership removal after actual token renewal. Local
-process-token tests and CI headers do not establish browser/domain behavior.
+process-token tests and test identity headers do not establish browser/domain behavior.
 
 Update windows-group-membership.md after runtime verification; remove stale proposed-only
 language without implying new domain testing. Keep an explicit validation matrix.
@@ -114,18 +114,15 @@ Do not implement this by accepting arbitrary group claims or by identifying user
 - https://learn.microsoft.com/en-us/dotnet/api/system.directoryservices.accountmanagement.principalsearcher
 - https://learn.microsoft.com/en-us/dotnet/api/system.directoryservices.accountmanagement.principalsearcher.queryfilter
 - https://learn.microsoft.com/en-us/aspnet/core/security/authentication/claims
-- https://github.com/Azure-Samples/active-directory-aspnetcore-webapp-openidconnect-v2/tree/master/5-WebApp-AuthZ/5-2-Groups
 
 ## Original first-slice checkpoint
 
-The original branch checkpoint started slice 1; it does not complete the picker, neutral grant schema,
-member browsing or live AD acceptance. Local environment has no .NET SDK or AD.
-Conventions and API authorization inventory can run locally; compilation and new .NET
-regressions require CI. Keep the PR draft. No migration or installer changes in slice 1.
+The original checkpoint started slice 1; it does not complete the picker, neutral grant schema,
+member browsing or live AD acceptance. No migration or installer changes in slice 1.
 
 ## Implementation update
 
-The branch now includes the directory-qualified grant/membership representation, SQL
+The implementation now includes the directory-qualified grant/membership representation, SQL
 namespace predicates and uniqueness, a preserving migration, saved display metadata,
 server re-resolution at grant creation, capability-aware name picker, previously
 assigned groups for offline inspection/retirement, and a non-Windows trusted-adapter
@@ -139,5 +136,5 @@ role or scope model. This change does not enable OIDC authentication.
 The raw-SID administration endpoints are replaced as part of the unreleased v1 API;
 regenerate clients from OpenAPI. Existing data is preserved by the explicit Windows
 namespace mapping, and old names are retained in migration history only.
-Local SDK installation now permits compilation and pure/query-translation tests;
-CI remains the source of installed-Windows and PostgreSQL integration evidence.
+Installed-Windows and PostgreSQL integration evidence comes from the automated
+integration tests.

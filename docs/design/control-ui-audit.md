@@ -11,8 +11,8 @@ everything built from now on. It complements `control-screens.md` (the layouts t
 `RecommendationInboxControls`, `RecommendationsPage`, `AutonomyPolicyPanel`, `ConfiguredLogicSchedulePanel`,
 `ExecutionDetailPanel`, `OperationsPage`, and the stylesheets they use. Evidence is from reading the code and measuring it
 (class names against style rules, raw form controls, message markup). It is not from rendered screenshots: the generated
-API client is produced in CI, so the app cannot be built in the working environment. Screenshots become part of every
-pull request below (section 5), so the next review sees the rendered result, not only the code.
+API client is produced by the build, so the app could not be built in the working environment. Screenshots become part of
+every review below (section 5), so the next review sees the rendered result, not only the code.
 
 ## 2. Findings
 
@@ -39,20 +39,20 @@ The foundation comes first, then each screen is rebuilt on it. Layouts are in `c
 | D3 | **Control activity** (S3, S5): the shared table and a details card in Operations, replacing `ControlActionsPanel` and its in-row forms. Open actions show as a count badge. |
 | D4 | **Recommendation review and execution** rebuilt on D1: the approval, the reason and the confirmation as one consistent flow; the notifications as `Notice`. |
 | D5 | **Autonomy policy and command catalog** (S2, S1): pickers from declared and catalogued commands, ceilings shown beside inputs. The schedule panel moves onto D1 in the same step. |
-| D6 | **Evidence and guards.** Rendered screenshots of every screen attached to its pull request; the CSS-coverage guard below tightened to zero. |
+| D6 | **Evidence and guards.** Rendered screenshots of every screen reviewed with it; the CSS-coverage guard below tightened to zero. |
 
-Each step is a small pull request with green CI. The control framework (F6 onwards) continues in parallel; F8's screens are
+Each step is a small change with passing tests. The control framework (F6 onwards) continues in parallel; F8's screens are
 the D2 to D5 screens, so they are built once, on the new foundation, not twice.
 
 ## 4. Guard added now
 
 `tests/css-coverage.test.mjs` fails when a component uses a class that no style rule defines. It starts with the 17 classes
-that already lack a rule and can only shrink: a new unstyled class fails CI, and removing the last use of a listed one (or
+that already lack a rule and can only shrink: a new unstyled class fails the test, and removing the last use of a listed one (or
 giving it a rule) forces its entry out of the list. Steps D2 to D5 empty the control entries.
 
 ## 5. Definition of done for any screen from now on
 
-A screen is not ready for review until all of these are true. The pull request description answers each.
+A screen is not ready for review until all of these are true. The review answers each.
 
 1. **Specified first.** Its layout, states (loading, empty, error, read-only) and copy are in a design document, and the build matches it.
 2. **Shared parts only.** Buttons, fields, notices, tables, status, tabs, filters and confirmations are the shared components. No per-feature restyling, no borrowed class names, no raw form controls.
@@ -60,13 +60,13 @@ A screen is not ready for review until all of these are true. The pull request d
 4. **Tokens, not values.** Spacing, type, colour and size come from `tokens.css`; no raw colours or pixel sizes outside hairlines.
 5. **Words through `t()`.** No literal sentence in markup; every status and gate code has a plain-language message (the existing guard).
 6. **Works at every size and by keyboard.** Phone, tablet and split-pane widths; focus order; announced errors; status never by colour alone.
-7. **Seen rendered.** Screenshots of each state, in light and dark if both are supported, are attached and checked against `ui-conventions.md` before the pull request is merged.
+7. **Seen rendered.** Screenshots of each state, in light and dark if both are supported, are checked against `ui-conventions.md` before the screen is accepted.
 8. **Guarded.** A structural test for the screen, and a new guard when a new rule is introduced.
 9. **Only what applies.** Every control, panel and column is checked against the thing on screen (operating mode, permission, state). Anything that cannot apply to it is not shown, and where that leaves a gap one plain line explains why (`control-screens.md` section 1a).
-10. **The whole page, before and after.** Before building, the page is rendered as it is today and looked at, to see what is missing, what does not belong and how the new part sits among its neighbours. After building, the same page is rendered again and the two are compared. Screenshots of both go in the pull request.
+10. **The whole page, before and after.** Before building, the page is rendered as it is today and looked at, to see what is missing, what does not belong and how the new part sits among its neighbours. After building, the same page is rendered again and the two are compared. Screenshots of both go in the review.
 
 ## 6. Questions for the owner
 
 1. Is the order D1, then D2 and D3 (so the Recommendations page is calm first), then D4, D5 right, or is another screen more urgent?
 2. Should the status strip live in the page header on every page, or only on the Recommendations, Operations and logic pages?
-3. Is a screenshot review by you before each screen merges wanted, or are screenshots attached for later review enough?
+3. Is a screenshot review by you before each screen is accepted wanted, or are screenshots attached for later review enough?

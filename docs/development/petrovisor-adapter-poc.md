@@ -2,7 +2,6 @@
 
 Status: research / design only; revised with owner scope clarifications; no runtime changes or live PetroVisor validation.
 Date: 2026-10-20 (updated)
-Branch: `feature/poc-petrovisor-adapter`
 Target: discussion before adapter implementation.
 
 
@@ -133,7 +132,7 @@ Authentication spike: PetroVisor supports **Windows SSO** (owner-provided requir
 
 **Slice E — PetroVisor result write:** Safely exercise `Save` only in an isolated workspace/test signal; document exact range replacement and retry behavior, then integrate governed modes, audit/correlation and read-back. Physical-control verification is **not applicable**, because only PetroVisor database data is written.
 
-Evidence checklist: unit/contract tests, server/SDK version matrix, Windows service-account SSO behavior, workspace/entity inventory with safe synthetic test data, source-binding idempotency, operator-created hierarchy independent from source, Shadow read end-to-end, safe write/read-back and exact-head CI validation. **As of this documentation update none of these tests has been executed.**
+Evidence checklist: unit/contract tests, server/SDK version matrix, Windows service-account SSO behavior, workspace/entity inventory with safe synthetic test data, source-binding idempotency, operator-created hierarchy independent from source, Shadow read end-to-end, safe write/read-back and a full automated test run. **As of this documentation update none of these tests has been executed.**
 
 
 ## Open questions to resolve via testing
@@ -162,6 +161,6 @@ Evidence checklist: unit/contract tests, server/SDK version matrix, Windows serv
 
 ## Repository alignment
 
-- Existing planning: PR #205 (simple-first Connections design and first adapter), PR #206 (configured logic association, source-bound reads, shadow execution).
-- CONTRIBUTING.md mandates provider-specific code behind integration contracts, no direct provider APIs inside Logic Modules/Workers, authorization and correlation continuity, no stored credentials/customer data.
-- This branch is a *POC research feature branch* and does not change executable code, public contracts, database schema, installer or CI. Use subsequent implementation commits on this branch only after reviewing actual current architecture and tests; keep first runtime slices small and independently verifiable.
+- Existing planning: the simple-first Connections design and first adapter, and configured logic association, source-bound reads and shadow execution ([connections workflow design](../design/connections-workflow-design.md)).
+- The engineering conventions ([project boundaries](../engineering-conventions.md#project-boundaries)) require provider-specific code behind integration contracts, no direct provider APIs inside Logic Modules/Workers, authorization and correlation continuity, no stored credentials/customer data.
+- This research does not change executable code, public contracts, database schema or installer. Start implementation only after reviewing actual current architecture and tests; keep first runtime slices small and independently verifiable.

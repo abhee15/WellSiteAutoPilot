@@ -25,7 +25,7 @@ before pagination, and could reveal an Asset a person may not see.
 4. **Permission changes reach live connections.** The Server re-checks the area permission on every
    reconnect and at most every 60 seconds, and closes the connection when it is no longer held. The
    interval is a setting with this default.
-5. **Authentication follows #92.** Negotiate on Kestrel is connection bound and WebSockets cannot add an
+5. **Authentication follows the real-browser Windows authentication findings.** Negotiate on Kestrel is connection bound and WebSockets cannot add an
    `Authorization` header, so the hub is wired only after real-browser behaviour is known. The seam is
    built first and is independent of it.
 6. Notifications are best effort. Missing one must never be a correctness problem, because polling and

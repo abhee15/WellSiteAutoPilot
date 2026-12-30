@@ -1,6 +1,6 @@
 # Adapter capability reference
 
-Tracking: #484. Supersedes the quantity-first Operations presentation in #485.
+Supersedes the earlier quantity-first Operations presentation.
 
 The screen describes code shipped in the installed adapters. Opening ForeSite requires neither a saved Connection nor
 provider access. The authorization policy remains `connections.read`. It does not read Connection settings, browse Assets,
@@ -79,7 +79,7 @@ In a run the Server decides the meaning, from the descriptions it already reads,
 means "no value"; the worker reports that as `FailureKind.NotFound`, which is all the engine may leave an optional input out on.
 When the descriptions cannot be read only the platform codes are known, which can hold a run back but never lets a bad read
 through. The meanings change what a check reports, not what a module is written against, so they are not part of the
-description version. The CI test bench adapter declares its own codes and proves both paths end to end.
+description version. The test bench adapter in the automated tests declares its own codes and proves both paths end to end.
 
 ## Current values snapshot
 
@@ -99,4 +99,4 @@ it applies to the object, so the preview says so. An adapter with no current rea
 Provider tests use source-shaped/synthetic fixtures; Gateway HTTP tests prove service-caller authorization and exact
 provider routing against the simulator. Browser tests exercise the real capability UI with synthetic descriptors at
 desktop, tablet and 320/390px phone widths. These checks are not live ForeSite/CygNet validation. Sri owns local
-provider validation; installing licensed CygNet libraries in hosted CI is not a merge requirement.
+provider validation; licensed CygNet libraries are not installed for the automated tests.

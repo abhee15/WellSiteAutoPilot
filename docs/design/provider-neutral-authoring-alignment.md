@@ -12,9 +12,9 @@ The module declares **what it needs** (roles, capabilities, typed input and outp
 
 ## Existing architecture to extend, not replace
 
-- #484: the versioned adapter capability catalog is the sole description of implemented operations, supported fields, typed result schemas and limits. Installed adapter support is **not** equivalent to Connection/Asset availability or hosted-module consumption.
-- #302: manifest and runtime already support a bounded structured data path for arrays, records and card collections; do not regress to scalar-only assumptions or flatten structured outputs.
-- #447: authoring may use authorized sample data but publishable requirements must remain portable and checked at assignment and runtime.
+- The versioned adapter capability catalog is the sole description of implemented operations, supported fields, typed result schemas and limits. Installed adapter support is **not** equivalent to Connection/Asset availability or hosted-module consumption.
+- Manifest and runtime already support a bounded structured data path for arrays, records and card collections; do not regress to scalar-only assumptions or flatten structured outputs.
+- Authoring may use authorized sample data but publishable requirements must remain portable and checked at assignment and runtime.
 - (Superseded December 2026: guided authoring now builds rules modules only, and the threshold and differential authoring endpoints were removed. The note below records the state this design started from.)
 - Guided Authoring currently has two illustrative fixed rules: threshold uses `PumpFillage`; differential uses `CasingPressure` and `TubingPressure`. Its built-in sample cases are arrays of predetermined scalar/pressure readings. These are examples, **not** the platform authoring data model.
 - `GuidedModuleContract` already inspects declared inputs/outputs and an opaque execution boundary. Internal calculations are only visible when a real supported declarative definition or recorded trace supplies them. Do not infer dependencies from input/output lists.
@@ -90,6 +90,6 @@ command list; a per-asset write declaration is a separate open question (`provid
 - Verify a scalar threshold starter and a structured-card/module fixture without changing their production semantics; exercise variable input counts and both supported/unsupported capability paths.
 - Demonstrate that another provider can satisfy the same semantic port through its own adapter without modifying the authoring UI. Where this is not yet true, retain an explicit unsupported result.
 - No unsafe runtime code evaluation, provider writes, unverified trace values, false live support or widened data access. Tests cover permission loss, stale revisions and source revocation.
-- Each PR names the design contract it advances, protects the existing `develop` checks, and distinguishes synthetic CI from local live ForeSite/CygNet acceptance.
+- Each change names the design contract it advances, keeps the existing checks passing, and distinguishes synthetic automated tests from local live ForeSite/CygNet acceptance.
 
 **Decision:** architecture contract and runtime truth first; stylistic changes second; dynamic controls only after persistence/validation exists. Do not solve a single screen by constraining the whole platform to that screen's starter rule.

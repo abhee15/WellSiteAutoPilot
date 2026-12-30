@@ -29,13 +29,13 @@ Not built, although the architecture or an agreed follow-up names it:
 | 2 | Python worker | `main.py` waits for a stop signal and consumes nothing |
 | 3 | Real providers | No CygNet or WAMI adapter; the Gateway has the simulator provider only |
 | 4 | Control path | Message types exist. No policy, readiness, ownership, ControlAction persistence or Gateway command execution. Shadow only |
-| 5 | SignalR | Server seam and hub built (`docs/architecture/live-update-signal.md`); browser client pending. Real-browser Negotiate behaviour is unverified (#92). The UX plan called it "server-sent events" (B10) |
+| 5 | SignalR | Server seam and hub built (`docs/architecture/live-update-signal.md`); browser client pending. Real-browser Negotiate behaviour is unverified (gap 11). The UX plan called it "server-sent events" (B10) |
 | 6 | OpenTelemetry | Architecture says "from the first slice"; no reference anywhere |
 | 7 | Maintenance and control inhibit | No code, although upgrades are meant to enter it |
 | 8 | Readiness, licensing, system health | Basic health endpoints only |
 | 9 | Audit and activity read API | Events are written, nothing reads them (B8) |
 | 10 | Retention and backup | Neither built nor planned |
-| 11 | Windows Negotiate in a real browser (#92) | Open release gate; blocked on field data |
+| 11 | Windows Negotiate in a real browser | Open release gate; blocked on field data |
 | 12 | Generated enums | Agreed in `decision-followups.md`; grant fields are still strings |
 | 13 | Module trust beyond approval | No signature or publisher verification |
 
@@ -66,9 +66,9 @@ Store, keyed by SHA-256.**
   reconnect and at most every 60 seconds, close the connection when the user no longer holds the
   area's read permission.
 
-**D3. SignalR authentication follows #92.** Negotiate on Kestrel is connection bound, and WebSockets
+**D3. SignalR authentication follows the real-browser Negotiate findings (gap 11).** Negotiate on Kestrel is connection bound, and WebSockets
 cannot add an `Authorization` header, so the hub cannot be designed until the real-browser behaviour is
-known. Prepare the seam (D2) first; wire the hub after #92.
+known. Prepare the seam (D2) first; wire the hub after those findings.
 
 **D4. One readiness model.** Maintenance mode, control inhibit, the health page and the Overview all
 need the same answer to "is the system ready, and for what". Define it once (gap 8) before the control
@@ -87,11 +87,11 @@ Dependencies decide the order. Items in the same row are independent and can run
 | 0 | This roadmap; correct B10 to SignalR | none | Stops the plan drifting |
 | 1a | **OpenTelemetry** (gap 6) | none | Self-contained; everything built after it is traced from the start |
 | 1b | **Generated enums** (gap 12) | none | Fewer new string contracts to migrate later |
-| 1c | #92 Negotiate data | owner | Gates D3 |
+| 1c | Real-browser Negotiate data (gap 11) | owner | Gates D3 |
 | 1d | ADRs for D1, D2, D4 | owner approval | Prevents rework below |
 | 2 | **Module packages, server side**: upload endpoint, package table and migration, register Untrusted, publish to Object Store on approval | 1d | Foundation for every real module |
 | 3 | **Worker loader**: pull, verify, cache; load .NET modules in an isolated load context; keep the built-in resolver for tests | 2 | First real module runs |
-| 4 | **End-to-end real package in CI**: build with `wsa module pack`, upload, approve, configure, run | 3 | Proves steps 2 and 3 together |
+| 4 | **End-to-end real package in the automated tests**: build with `wsa module pack`, upload, approve, configure, run | 3 | Proves steps 2 and 3 together |
 | 5 | **Change notification seam** (D2), then SignalR hub and client with polling fallback and connection state | 4 for events worth sending, 1c for the hub | Live updates without a second filtering path |
 | 6 | **Python worker**: SDK contract over a subprocess, same loader and cache | 3 | Reuses the loader, so it comes after it |
 | 7 | **Readiness model** (D4), audit and activity read API, maintenance mode | 1d | Shared by control and by the UI |
@@ -100,7 +100,7 @@ Dependencies decide the order. Items in the same row are independent and can run
 | 10 | Package signing and trusted publishers; retention and backup; licensing status | 2 | Additive once packages are keyed by hash |
 
 Rules that keep this logical:
-- A step is one or more small PRs, each complete and usable on its own, as before.
+- A step is one or more small changes, each complete and usable on its own, as before.
 - No step may add a second path that filters by scope; the browser refetches through REST.
 - Control (step 9) is not started on implied approval.
 - Design polish (palette, dark and high-contrast themes) and the web-only backlog continue in the gaps
@@ -119,6 +119,6 @@ Rules that keep this logical:
 ## 5. What I need from the owner
 
 1. Approve this order, or reorder it.
-2. #92 field data (`/api/v1/security/me` status, `Authorization` header prefix, `edge://policy`).
+2. Real-browser Negotiate field data (`/api/v1/security/me` status, `Authorization` header prefix, `edge://policy`).
 3. CygNet and WAMI access detail before step 8.
 4. A review slot for the control design before step 9.

@@ -23,7 +23,7 @@ type a role reads from is settled per asset when the module is configured.
 
 The files are generated from the installed adapter descriptors
 (`AdapterReadRule.ForAssetTypes`), never edited by hand. CygNet is described as
-on a Gateway with the CygNet API installed. CI fails when a descriptor's reads
+on a Gateway with the CygNet API installed. A test fails when a descriptor's reads
 change and these files were not regenerated. To regenerate them, the copy and
 the adapter version named in `tests/fixtures/module-project`, and the description version
 record, from the repository root:
@@ -42,7 +42,7 @@ this folder names an adapter by hand.
 ## Description versions
 
 A stub, and a downloaded project, name the description version of the adapter
-they were written against. CI keeps a fingerprint of each version of each
+they were written against. The tests keep a fingerprint of each version of each
 adapter's authoring surface (asset types, classifications, reads, the classes
 each read applies to, read groups, external sources) in
 `tests/fixtures/adapter-description-versions.json`, and fails when the surface

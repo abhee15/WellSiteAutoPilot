@@ -47,7 +47,6 @@ case-insensitive). `RolePermissionDefinitionResponse.ScopeKind`
 application or persistence layers (it is compared as a string in many places);
 converting it needs its own change.
 
-PR #127 completed the coordinated enterprise RBAC runtime integration and
-merged as d23ef0d after seven passing checks. The next agreed Phase 1 priority
-is the real Windows browser diagnostic under #92. Enum generation remains
+The coordinated enterprise RBAC runtime integration is complete. The next
+agreed Phase 1 priority is the real Windows browser diagnostic. Enum generation remains
 queued and does not interrupt that investigation.

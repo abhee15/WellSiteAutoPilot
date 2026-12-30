@@ -1,6 +1,6 @@
 # Overview redesign: clearer numbers and where logic runs
 
-Status: **Plan; step 1 follows in its own PR.** Date: 2026-12-14. Target: `develop`.
+Status: **Plan; step 1 follows as its own change.** Date: 2026-12-14. Target: `develop`.
 
 Mockups (with the options we compared): the "Group by connection" design canvas, boards "Overview recommended" and "Row anatomy". Runs and Recommendations follow after Overview, one page at a time.
 

@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed. Needs owner approval before merge. Gap 50 of the LM port test (2026-12-21) asks for it.
+Accepted and built. Gap 50 of the LM port test (2026-12-21) asks for it.
 
 ## Context
 
@@ -88,6 +88,6 @@ carry the table in their code.
   key cannot name, or a table served by a provider, needs a further decision.
 - Two-key tables (a row per model and speed) are written as one table per model, chosen with `if`; a real need for two keys
   would be a new decision.
-- CI covers tables in every runner: the engine's own checks, the rules-to-code and rules-to-Python parity fixtures (every
+- Automated tests cover tables in every runner: the engine's own checks, the rules-to-code and rules-to-Python parity fixtures (every
   match, both key kinds, a missing row), the Python port's tests, the complete-definition fixture that must use every schema
   property, and the web's expression and unit fixtures shared with the server.

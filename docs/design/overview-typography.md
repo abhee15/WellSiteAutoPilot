@@ -1,6 +1,6 @@
 # Overview hierarchy: first typography slice
 
-Tracking: #468, after #472. The broader page/section review remains open; link presentation (#471), flat selection/elevation (#473), command provenance (#474) and concise detail copy are separate queued slices.
+Part of the page-by-page typography and copy audit. The broader page/section review remains open; link presentation, flat selection/elevation, command provenance and concise detail copy are separate queued slices.
 
 ## Findings and design
 
@@ -14,11 +14,11 @@ Overview keeps attention first in DOM and visual order. At wide content widths, 
 
 Compare the existing populated page, a type-only iteration and the final layout at 1440/1024/420/320px. The first layout render exposed a global summary-grid declaration winning the grid rule; the corrected page layout uses an explicit wrapper selector. Shared component appearance still belongs to its owner. Default cards remain flat; selection/link styling is not changed in this slice.
 
-Validate computed role sizes and weights against tokens, loaded font faces, horizontal overflow and all primary pages. Include clear, unavailable and restricted Overview states. Existing role, attention ordering/count scope and destination tests must continue to pass. The full typography/copy audit proceeds in subsequent reviewed slices; this PR does not close #468.
+Validate computed role sizes and weights against tokens, loaded font faces, horizontal overflow and all primary pages. Include clear, unavailable and restricted Overview states. Existing role, attention ordering/count scope and destination tests must continue to pass. The full typography/copy audit proceeds in subsequent reviewed slices; this slice does not finish it.
 
 Local evidence: 349 UI tests, 555 interaction tests, production build/typecheck and lint passed. The reusable browser audit passed 88 before/after page/state/width cases; the existing run-history geometry check passed eight cases. Four-width baseline/type-only/layout comparisons were inspected. These are representative mock-data checks; they do not verify live provider behavior.
 
-CI exposed the recurring Windows DevTools-startup timeout before layout assertions. The fixture now uses a fresh temporary browser profile outside the watched source tree, ignores generated artifacts in the Vite watcher, waits for the actual HTTP page target within a bounded 45-second window and uploads startup diagnostics. An intentional browser early-exit check fails promptly with diagnostics; all eight real geometry cases pass locally. Layout assertions are unchanged.
+The automated visual checks exposed the recurring Windows DevTools-startup timeout before layout assertions. The fixture now uses a fresh temporary browser profile outside the watched source tree, ignores generated artifacts in the Vite watcher, waits for the actual HTTP page target within a bounded 45-second window and uploads startup diagnostics. An intentional browser early-exit check fails promptly with diagnostics; all eight real geometry cases pass locally. Layout assertions are unchanged.
 
 Remaining data-presentation finding: proposal summaries can expose quantity keys (for example PumpSpeed) alongside a readable command. Review that shared formatter and the remaining detail/metadata roles in the next slice rather than applying a special Overview-only text rule.
 

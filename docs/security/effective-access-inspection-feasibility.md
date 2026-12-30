@@ -1,17 +1,17 @@
 # Slice 3: effective-access inspection evidence and feasibility
 
-**Status:** Implemented the first, pure evidence-classification probe and tests. **No privileged inspection endpoint, UI effective-access verdict, extra directory read, new identity provider, or changed authorization rule is delivered by this PR.** The later API remains gated by the targeted feasibility findings below.
+**Status:** Implemented the first, pure evidence-classification probe and tests. **No privileged inspection endpoint, UI effective-access verdict, extra directory read, new identity provider, or changed authorization rule is delivered by this step.** The later API remains gated by the targeted feasibility findings below.
 
 Related: [agreed Users UX plan](../design/user-access-directory-ux-plan.md), [directory group runtime](windows-group-membership.md), [identity boundary](authenticated-identity-boundary.md), [ADR-006](../adr/ADR-006-enterprise-entitlements.md).
 
 ## What is already proved in this repository
 
-1. **Signed-in Windows user (request-bound):** `GrantIdentityMiddleware` binds the authenticated principal to the persisted local user. `RequestAccessContext` invokes `WindowsTokenGroupResolver`; in Negotiate mode it accepts the primary authenticated native `WindowsIdentity` only, matches the primary SID to the local identity, checks enabled groups with `WindowsPrincipal.IsInRole(SID)`, rejects excessive groups, and supplies `VerifiedWindowsGroupMembership` tagged `windows-ad`. Arbitrary claims, secondary identities and CI TestHeader cannot supply Windows group authority.
+1. **Signed-in Windows user (request-bound):** `GrantIdentityMiddleware` binds the authenticated principal to the persisted local user. `RequestAccessContext` invokes `WindowsTokenGroupResolver`; in Negotiate mode it accepts the primary authenticated native `WindowsIdentity` only, matches the primary SID to the local identity, checks enabled groups with `WindowsPrincipal.IsInRole(SID)`, rejects excessive groups, and supplies `VerifiedWindowsGroupMembership` tagged `windows-ad`. Arbitrary claims, secondary identities and TestHeader cannot supply Windows group authority.
 2. **Freshness is not token renewal:** `VerifiedGroupMembership.IsUsableFor` bounds **time since observation** to one minute. The observation timestamp does **not** say when Windows issued or renewed its access token, when Active Directory was queried, or how quickly a recently removed group disappears from the token. A bound token snapshot can be used by the existing runtime evaluator but is not a guarantee of current directory membership.
 3. **Other selected user:** The administrator's token belongs to the administrator, never to the person selected in Administration > Users. The configured `IGroupDirectory` and `WindowsGroupDirectory` can search/resolve **group identity and names** but do not inspect per-user group membership. There is currently no trusted provider capable of verifying another persisted user's group access. For this use case the correct state is **NotEvaluated** (not “No access”).
 4. **Authorization engine already exists:** `ScopedGrantEvaluator`, `ScopedAccessQueries` and the runtime grant repositories evaluate active roles, grants, namespace-qualified enabled groups and exact asset scope **within one grant**. They reject mismatched subject, stale/missing proof, unsupported permissions, inactive user/role/asset and invalid scopes. There is no reason to implement a second evaluator.
 5. **Existing inspection is not this feature:** `ScopedAccessInspectionService` and `ScopedAccessComparisonEvaluator` implement a **diagnostic legacy-vs-proposed direct-grant comparison**, and the comparison explicitly excludes group proof. Its `ProposedAllowed=false` must never be presented as a complete effective-access denial for a group-enabled user. The service's protected administrative permission, audit, and SQL parity patterns are useful references, but its result contract is not an effective-access contract.
-6. **UI is intentionally truthful:** The merged selected-user panel shows configured direct grants, with “Group-derived access: Not evaluated.” A zero direct-grant count is **not** a denial. No arbitrary-user membership assertion is needed to ship Slices 1 and 2.
+6. **UI is intentionally truthful:** The selected-user panel shows configured direct grants, with “Group-derived access: Not evaluated.” A zero direct-grant count is **not** a denial. No arbitrary-user membership assertion is needed to ship Slices 1 and 2.
 
 ## New provider-neutral probe boundary
 
@@ -35,7 +35,7 @@ Regression checks in `MembershipInspectionEvidenceChecks` cover own snapshot, un
 - A first-time user with a direct and a nested security-group grant; verify Negotiate on the actual configured host, AD forest/trust conditions, group SID namespacing, and observed group availability at first sign-in.
 - A group removal while the browser keeps the same Windows session: measure when a newly authenticated/reissued token drops the grant. Do not call a one-minute observation TTL a revocation SLA.
 - Deny-only/disabled token SIDs, UAC filtered tokens, very large group sets (including >2048 groups), cross-domain groups, renamed/deleted group, and directory outage. Confirm no incomplete/token-less response becomes evidence of absence.
-- Existing CI native-token test runs on a CI service identity; it does **not** prove browser/AD/Kerberos/NTLM behavior. This is an explicit owner/environment acceptance gate.
+- The existing native-token test runs on a test service identity; it does **not** prove browser/AD/Kerberos/NTLM behavior. This is an explicit owner/environment acceptance gate.
 
 ### B. Another-user membership — **unsupported in V1 until proven**
 

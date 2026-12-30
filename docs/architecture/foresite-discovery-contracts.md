@@ -1,6 +1,6 @@
 # ForeSite discovery: API contracts
 
-Reference evidence from POC `c48e81c` (not a new production validation).
+Reference evidence from the ForeSite asset discovery POC (not a new production validation).
 How the ForeSite adapter finds wells and their device types. The POC reports checks against the ForeSite source
 (`IWellService`, `IWellConfigurationService`, `WellService.AddAssetFilter`) and live on a ForeSite test server
 (1,403 wells: 292 mapped to 37 assets, 1,111 not mapped). Paths are relative to the services root (port 80).

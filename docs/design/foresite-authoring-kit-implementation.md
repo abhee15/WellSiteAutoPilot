@@ -1,9 +1,9 @@
 # ForeSite authoring kit implementation and live gates
 
-Base reviewed: develop `58c83990b001528adde24d816dfef0b7e82ae6eb` (2026-10-22).
-This slice implements offline authoring only. The preceding proposal is on
-`docs/logic-association-research-205` in
-`docs/design/foresite-first-module-authoring-plan.md`; it is not assumed merged.
+Base reviewed: `develop` on 2026-10-22.
+This slice implements offline authoring only. The preceding proposal is
+`docs/design/foresite-first-module-authoring-plan.md` in the logic association research; it is not
+assumed to be part of the product.
 
 ## Delivered in this feature
 
@@ -12,7 +12,7 @@ This slice implements offline authoring only. The preceding proposal is on
 - Versioned JSON fixture convention based on the existing SDK, deterministic
   offline hosts and reports retaining source/unit/time/quality/correlation.
 - Successful, missing, stale, bad-quality, wrong-unit, future-time, cross-well,
-  value-boundary and malformed-fixture cases; cross-runtime CI on Windows/Linux.
+  value-boundary and malformed-fixture cases; cross-runtime tests on Windows/Linux.
 - Packaging instructions reusing the existing CLI and validator. No new
   authoring UI, credential store, provider client or package loader.
 - Follow-up: SDK 1.1 explicit FailureCode is handled by both .NET engine paths;
@@ -119,8 +119,8 @@ separate discussion/implementation stream.
 ## Verification limits
 
 Python fixture/CLI tests run locally. This authoring environment has no .NET
-SDK; the dedicated CI job compiles the template against the real SDK, validates
-the manifests with the existing CLI and runs parity cases on Windows/Linux.
-Check current-head CI before treating the .NET template as verified. Installer,
+SDK; the dedicated authoring kit check compiles the template against the real SDK,
+validates the manifests with the existing CLI and runs parity cases on Windows/Linux.
+Treat the .NET template as verified only once that check passes. Installer,
 database and API authorization are unchanged. The follow-up worker change uses
 the existing failed-execution publication path for explicit module failures.

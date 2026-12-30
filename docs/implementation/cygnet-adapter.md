@@ -84,7 +84,7 @@ the source clock fields and managed time kind without assigning a time zone and 
 retrieval time independently. An old report time can belong to a set alarm. This read does not
 expose acknowledgement, alarm history, or module bindings.
 
-CI exercises the registered Gateway endpoint with synthetic HTTP responses from the Provider
+The automated tests exercise the registered Gateway endpoint with synthetic HTTP responses from the Provider
 Simulator. The native POC is the basis for the late-bound call. Use the licensed Windows probe
 below to check how the installed SDK represents matching tags and alarm times. Run it as the
 Gateway's Windows identity.
@@ -139,7 +139,7 @@ and packs them with the CLI.
   discovery of 2063 facilities in about 1.3 s; filter `RPOC_00*` gives 107; PumpFillage 99.67 % Good, casing/tubing
   pressure, RodLoad read; `pointMap` override honoured (RRLPFILCUR reads Uncertain, ConfigurableBit1).
 - Not verified: Server import and shadow run of a CygNet module. The Aspire AppHost stalled at DCP start on this
-  machine (the POC needed a local DCP pin) and the worker on this branch only resolves built-in modules.
+  machine (the POC needed a local DCP pin) and the worker at that time only resolved built-in modules.
 
 ## Connection failures (verified live)
 

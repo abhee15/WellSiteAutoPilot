@@ -41,8 +41,8 @@ stub the project carries.
   `code/logic_formulas.py`) on the kit's rules runtime, which the project carries
   as `code/wsa_rules.py`.
 
-The code does what the rules do; CI holds every sample's .NET and Python code to
-the rules engine. Change the code as you like. Code does not turn back into rules.
+The code does what the rules do; automated tests hold every sample's .NET and Python
+code to the rules engine. Change the code as you like. Code does not turn back into rules.
 
 Run a project on a recorded context, here `context.json` in the fixture envelope
 of [contract-v1.md](contract-v1.md), with the runner for its language; the
@@ -123,7 +123,7 @@ host (standard library only). Its numbers are `Num`, decimals
 that work every operation out the way the app's .NET decimal does, so a module
 written from rules gives the app's result to the last digit; write a number as
 `Num("1.5")`, never as a float. The app carries a copy of this file and writes it
-into every Python project; CI runs each written project against the rules engine.
+into every Python project; automated tests run each written project against the rules engine.
 
 1. Choose a new stable module ID and version in the implementation, manifest
    and fixtures. Python and .NET variants use separate IDs to avoid colliding
@@ -178,7 +178,7 @@ package itself does not establish trust. See [package format and host
 preflight](../../docs/architecture/module-package-format.md#inspection-and-host-preflight).
 It does not execute code, approve the publisher or prove runtime compatibility.
 
-Windows/Linux authoring CI also packs and verifies both starter payloads, compares
+The Windows/Linux authoring kit checks also pack and verify both starter payloads, compares
 repeat archives byte for byte and checks every payload file survives unchanged.
 To include these checks locally, publish the .NET payload as above, build the CLI
 in Release, and set `WSA_TEST_PACKAGES=1` when running the Python test suite.

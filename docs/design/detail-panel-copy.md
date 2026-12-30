@@ -1,6 +1,6 @@
 # Detail-panel copy cleanup
 
-Follow-up to #468, after the blocking command-panel scroll fix #477.
+Follow-up to the page-by-page typography and copy audit, after the blocking [command-panel scroll fix](command-panel-scroll.md).
 
 ## Decision
 
@@ -33,7 +33,7 @@ principles here is a product decision based on the user's reported detail-panel 
 
 ## Remaining review
 
-This slice addresses the explicitly rejected boilerplate, not the complete #468 audit. Review the
+This slice addresses the explicitly rejected boilerplate, not the complete typography and copy audit. Review the
 remaining Configuration/Activity and run-detail prose in task context; retain information needed to
-review immutable revisions or make a consequential decision. Link presentation is tracked in #471,
-flat/selected surfaces in #473 and command meaning/provenance in #474.
+review immutable revisions or make a consequential decision. Link presentation, flat/selected surfaces and
+command meaning/provenance are tracked separately.

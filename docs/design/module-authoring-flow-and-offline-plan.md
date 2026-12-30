@@ -21,7 +21,7 @@ their adapters, so a new provider needs no change outside its adapter.
 | --- | --- | --- |
 | Draft privacy | Owner-only drafts, revision checks, reviewers see submissions only (`GuidedModuleDraftRepository`, `GuidedModuleReviewLifecycleChecks`) | None |
 | Provider choice | Adapters listed from descriptors; a draft pins `RequiredAdapterKey` (`GuidedProviderCatalogue`) | None |
-| Provider facts | Read operations come from the descriptor (`AdapterReadRule.FromDescriptor`) | ForeSite catalogue and well types in shared authoring code; static `AdapterReadRules` table used by persistence, connection mapping and the worker (retired by `chore/retire-adapter-read-table`); ForeSite alarm-count parsing in shared contracts; one resource kind per adapter |
+| Provider facts | Read operations come from the descriptor (`AdapterReadRule.FromDescriptor`) | ForeSite catalogue and well types in shared authoring code; static `AdapterReadRules` table used by persistence, connection mapping and the worker (retired by *retire adapter read table*); ForeSite alarm-count parsing in shared contracts; one resource kind per adapter |
 | Results per run | Code modules return lists (`LogicModuleExecutionResult`); the materializer makes one recommendation per control intent | Rules v1 makes one decision per run |
 | Rules contract | C# model is the source; schema, language catalogue and web model are generated (`modules/authoring/schemas`) | No v2 yet |
 | Offline kit | Python and .NET starters, fixtures and tests (`modules/authoring`) | No adapter in the contract, no download/import, no rules support |
@@ -114,7 +114,7 @@ Flow fitted and folded does not show the whole chart and widen the work.
 
 ## Checks before code
 
-These run on the first branches of each lane and their results are written back here.
+These run on the first steps of each lane and their results are written back here.
 
 1. Render the recommendations list, review screen and execution details with a two-decision fixture to find every place that
    assumes one outcome per run.
@@ -123,21 +123,21 @@ These run on the first branches of each lane and their results are written back 
    and a second entry point.
 4. Build the offline kit samples against generated adapter stubs for ForeSite, CygNet and the test adapter.
 5. List every call of `AdapterReadRules.Find` and every place that compares an adapter key, with the descriptor field that
-   replaces it. Result (`chore/retire-adapter-read-table`): persistence pinning, configure-time source checks and the test
+   replaces it. Result (*retire adapter read table*): persistence pinning, configure-time source checks and the test
    projects called `Find`; the .NET worker compared the `foresite` key for structured cards and re-checked scalar quantities
    against the table. The Server now reads each adapter's rules from the Gateway's descriptions (`IAdapterReadRuleSource`,
    cached 60 seconds, a failed read retried after 5 seconds) and picks a rule by the binding's resource kind, so an adapter with
    several asset types pins per type. The worker trusts the Server's pin and the Gateway checks the quantity again at read time.
    `AdapterReadRules` keeps only shared vocabulary. When the Gateway cannot be read, a dispatch that reads an imported asset or a
-   direct-source revision fails with the Gateway's reason; other inputs stay unpinned, which the worker already refuses. `feature/authoring-guidance-from-adapter` then
+   direct-source revision fails with the Gateway's reason; other inputs stay unpinned, which the worker already refuses. *authoring guidance from adapter* then
    retired the ForeSite-only authoring guidance endpoint: the adapter operations response carries each adapter's asset types,
    their classification and each read's classes (`appliesTo`), and the inputs editor offers the draft adapter's own classes
    (with its own label) and checks a named point against the adapter's own whole-name pattern. The live preview gates a
-   classified reading on the asset type's description, not the ForeSite key. `feature/preview-snapshot-from-adapter` then
+   classified reading on the asset type's description, not the ForeSite key. *preview snapshot from adapter* then
    retired ForeSite's surveillance route: the preview's **Current values** source reads the named current readings of any
    adapter through the Gateway's neutral current snapshot route (see the adapter capability reference).
 6. Spike the Flow drawing: React Flow with dagre against our own SVG, measured on a 12-step, 3-decision draft at 1440, 1024 and
-   768 CSS px, with keyboard navigation. Result (`spike/flow-rendering`): our own layout. The graph (`flowGraph.ts`) is built
+   768 CSS px, with keyboard navigation. Result (*flow rendering*): our own layout. The graph (`flowGraph.ts`) is built
    from the same reads a rename follows (`logicReads`), and the layout (`flowLayout.ts`) puts steps in the columns a run meets
    them (sources, checks, calculations by how deep they read, rules in one lane per decision, decisions) and keeps the logic's
    own order in each column, so a decision's rules read top to bottom in the order they are tried. dagre orders rows to cross
@@ -148,24 +148,24 @@ These run on the first branches of each lane and their results are written back 
    scrolls sideways inside its own region below full width, with its column headings drawn above the columns, and the test
    panel sits below the chart in Flow until the work area is wider than the chart plus the panel. The chart is one tab stop;
    arrow keys move between steps along columns and rows, Home and End go to the first and last (`flowNeighbor`). Tested in
-   `flow-layout.test.tsx`. `feature/authoring-flow-tab` then added the tab: the chart draws at full size when its region is
+   `flow-layout.test.tsx`. *authoring flow tab* then added the tab: the chart draws at full size when its region is
    wide enough and compact otherwise (names cut short keep their full name as a tooltip and in the step's accessible name),
    it is a list of steps whose choice follows the arrow keys, the chosen step's lines are highlighted and its links are
    also written out in words, and its editor (`AuthoringStepEditor`, decisions included) opens below the chart. In Flow the
    test panel moves to the right once the workbench is wider than 92em, where the compact chart and the panel fit side by
    side; `capture-authoring.py` checks both placements and that the page never scrolls sideways.
-   `feature/authoring-flow-adding` added **Add a step** under the chart: one list of every kind of step, then the same form
+   *authoring flow adding* added **Add a step** under the chart: one list of every kind of step, then the same form
    the Workflow tab uses for that kind (the input picker `AddInput` in `AuthoringInputs.tsx`, `AddNamedStep` for settings,
    state, audits and calculations, `AddRule` with its starters, and `AddDecisionForm` with its limit), so a name, a starter
    or a reading is checked the same way wherever it is added. A rule goes to the decision chosen in the chart unless another
    is picked. Once the chart draws the new step, it is chosen and its editor opens.
-   `feature/authoring-small-screens` moved **Add a step** below the chosen step, so the step's editor sits right under the
+   *authoring small screens* moved **Add a step** below the chosen step, so the step's editor sits right under the
    chart at every width, and a step chosen with a tap or just added is scrolled into view (the arrow keys leave the page
    still, so the chart stays in sight). `capture-authoring.py` now also runs at 1024 and 768 CSS px (tablet landscape and
    portrait) and, at those and phone widths, uses a touch screen and fails when any control in the page's main area is under
    `--size-touch-target` (as wide too when it has no words) or when a tapped rule's editor is off screen. The outline's parts
    restate the touch-screen minimum, since their own height outranks the shared `(pointer: coarse)` rule.
-   `design/flow-laptop-layout` (after Abhi used Flow on a laptop, 2026-12-21) is described under "Laptop layout".
+   *flow laptop layout* (after Abhi used Flow on a laptop, 2026-12-21) is described under "Laptop layout".
 
 ## Shared components first
 
@@ -176,50 +176,50 @@ Flow is built from parts that already work in Workflow mode, so each Flow step i
 2. Move Workflow mode onto them with no visible change, proven by the existing web tests and screenshots.
 3. Only then build Flow, one step at a time: chart, select a node to open its editor, add from the chart, decisions as lanes.
 
-## Branches
+## Delivery steps
 
-One branch per feature, each a pull request to `develop`. Lanes run side by side; a step waits for the step above it.
+One step per feature. Lanes run side by side; a step waits for the step above it.
 
-1. `chore/authoring-flow-design`: this plan and ADR-013.
+1. *authoring flow design*: this plan and ADR-013.
 2. Two lanes:
-   - Page: `chore/authoring-step-editors` (extract shared step editors and outline), `chore/authoring-test-panel` (shared test
+   - Page: *authoring step editors* (extract shared step editors and outline), *authoring test panel* (shared test
      panel, right of the work area on wide screens).
-   - Offline: `feature/module-project-format` (project file `wsa-project.json` with adapter key and description version, reader
-     and writer shared by download, import and the CLI, `module project validate`), `feature/offline-starter-kit-adapters`
-     (generated adapter stubs). Every adapter starts at description version 1; `feature/adapter-asset-types` adds the check that
-     fails CI when a descriptor's authoring surface changes without raising it.
-3. Provider: `feature/adapter-asset-types` (descriptor declares asset types, readings per type and applicability; several resource
+   - Offline: *module project format* (project file `wsa-project.json` with adapter key and description version, reader
+     and writer shared by download, import and the CLI, `module project validate`), *offline starter kit adapters*
+     (generated adapter stubs). Every adapter starts at description version 1; *adapter asset types* adds the check that
+     fails when a descriptor's authoring surface changes without raising it.
+3. Provider: *adapter asset types* (descriptor declares asset types, readings per type and applicability; several resource
    kinds per adapter; the Gateway refuses an ambiguous description; ForeSite's well types become its declared classification and
    move to description version 2; the manifest is unchanged, because the asset type a role reads from is settled per asset at
-   configure time through its binding's resource kind), then `chore/retire-adapter-read-table` (replace `AdapterReadRules.Find` and key comparisons), then
-   `feature/authoring-guidance-from-adapter` (authoring guidance and live preview gating from the draft adapter's description), then
-   `chore/gateway-adapter-connectors` (each adapter registers how it tests a connection, lists what it holds and suggests setting
+   configure time through its binding's resource kind), then *retire adapter read table* (replace `AdapterReadRules.Find` and key comparisons), then
+   *authoring guidance from adapter* (authoring guidance and live preview gating from the draft adapter's description), then
+   *gateway adapter connectors* (each adapter registers how it tests a connection, lists what it holds and suggests setting
    values, so the Gateway has no key branches for them; the Gateway's composition moves to `GatewayHost` so a host can add an
-   adapter), then `feature/adapter-test-provider` (made-up adapter run end to end in CI), then
-   `feature/adapter-read-failure-meanings` (each adapter declares which of its read failure codes mean "no value", "invalid value"
+   adapter), then *adapter test provider* (made-up adapter run end to end in the automated tests), then
+   *adapter read failure meanings* (each adapter declares which of its read failure codes mean "no value", "invalid value"
    or "not served", so preview, the compatibility check and runs leave an optional input out for any provider, not a fixed list
-   of ForeSite and CygNet codes), then `feature/preview-snapshot-from-adapter` (the live preview's surveillance snapshot read
+   of ForeSite and CygNet codes), then *preview snapshot from adapter* (the live preview's surveillance snapshot read
    through the draft adapter's description instead of ForeSite's route).
-4. Workflow gaps: `feature/scenario-assertions`, `feature/rules-preview-unsaved`, `feature/rules-reference-graph`, alongside
-   `feature/authoring-download-import` (own service and endpoint file). The reference graph (`rulesReferences.ts`) finds every
+4. Workflow gaps: *scenario assertions*, *rules preview unsaved*, *rules reference graph*, alongside
+   *authoring download import* (own service and endpoint file). The reference graph (`rulesReferences.ts`) finds every
    place a definition reads a name. Settings, calculations, run state and rules are renamed in their card, and the rename reaches
    formulas, reasons, limits, audits, constraints, input history windows and the scenarios' values and checks. A typed name takes
    effect only once it is free and valid, so reads never point at a half-typed or taken name. Removing an input, setting,
    calculation or run state that something still reads is refused with a list of what reads it; otherwise the values the
-   scenarios recorded for it go with it. Renaming a group setpoint follows into its invariants (done in `feature/rules-conditions`).
-5. Rules v2: `feature/rules-decision-blocks` first (PR 924: decisions in the engine, contract, package, editor, scenarios, live
-   preview, review and run details), then `feature/rules-conditions` (yes or no calculations rules read by name; formulas checked
+   scenarios recorded for it go with it. Renaming a group setpoint follows into its invariants (done in *rules conditions*).
+5. Rules v2: *rules decision blocks* first (decisions in the engine, contract, package, editor, scenarios, live
+   preview, review and run details), then *rules conditions* (yes or no calculations rules read by name; formulas checked
    as typed with each setting's and input's kind; renaming a group setpoint follows into its invariants and the scenarios),
-   `feature/rules-formula-checks` (a check is either inputs that equal a value or one yes or no formula over inputs, settings
+   *rules formula checks* (a check is either inputs that equal a value or one yes or no formula over inputs, settings
    and previous state; renames follow into it; SDK 1.3 when used),
-   `feature/rules-step-notes` (a note on why on every step and input, shown on its card and in the review; the review shows
-   each decision's rules in their own table; packages leave notes out), `feature/rules-unit-warnings` (a formula that mixes
+   *rules step notes* (a note on why on every step and input, shown on its card and in the review; the review shows
+   each decision's rules in their own table; packages leave notes out), *rules unit warnings* (a formula that mixes
    units, or works out in another unit than its own, is warned about as typed and in the Editor tab; never refused).
 6. Two lanes:
-   - Page: `spike/flow-rendering`, `feature/authoring-flow-tab`, `feature/authoring-flow-adding`, `feature/authoring-small-screens`,
-     `design/flow-laptop-layout`.
-   - Offline: `chore/rules-runtime-in-sdk`, `feature/rules-to-dotnet-generator`, `feature/code-module-drafts`,
-     `feature/rules-to-python-generator` (see Rules to code).
+   - Page: *flow rendering*, *authoring flow tab*, *authoring flow adding*, *authoring small screens*,
+     *flow laptop layout*.
+   - Offline: *rules runtime in sdk*, *rules to dotnet generator*, *code module drafts*,
+     *rules to python generator* (see Rules to code).
 7. Which tab opens by default is decided after Flow has been used.
 
 ## Rules to code
@@ -236,7 +236,7 @@ C# method written from it. Validation, the definition's JSON model, units and au
 
 - Why not write everything out as plain code: the run mechanics (groups, rollback, alarms, once-per, state) would then exist
   twice, and a fix to one would silently miss the other. With one runtime, parity rests only on the formulas, which a fixed
-  translation from five kinds of expression node (value, name, unary, binary, call) covers and CI checks.
+  translation from five kinds of expression node (value, name, unary, binary, call) covers and the automated tests check.
 - Why not embed the definition and call the engine: the author would get JSON, not code, so nothing would be easier to change.
 - What the author edits: each calculation, condition, check, rule test, recommended value, state written and invariant is a
   named method; the module's shape (settings, steps, rules and decisions) is one readable C# object. Replacing a method body, or
@@ -247,30 +247,30 @@ C# method written from it. Validation, the definition's JSON model, units and au
   Python port of the runtime shipped in the offline kit (`wsa_rules.py`, standard library only). It is held to the engine by
   the same fixtures.
 - A rules draft generates code; code does not turn back into rules. Code is imported as a code module draft
-  (`feature/code-module-drafts`).
+  (*code module drafts*).
 
-Branches, in order:
+Steps, in order:
 
-1. `chore/rules-runtime-in-sdk`: move the run half into the SDK behind formula functions; the engine binds the interpreter. Every
+1. *rules runtime in sdk*: move the run half into the SDK behind formula functions; the engine binds the interpreter. Every
    existing rules, preview and worker test passes unchanged.
-   `chore/rules-module-host-in-sdk` follows it: the module's input reading and result building move into the SDK too, and a
+   *rules module host in sdk* follows it: the module's input reading and result building move into the SDK too, and a
    .NET module built for SDK 1.4.0 receives optional, enum and empty-history inputs as a rules module does.
-2. `feature/rules-to-dotnet-generator`: write the C# module (project, manifest, entry point, formulas) from a definition and offer
-   it as a second download format. CI builds the generated module for every sample draft and runs each of its
+2. *rules to dotnet generator*: write the C# module (project, manifest, entry point, formulas) from a definition and offer
+   it as a second download format. The automated tests build the generated module for every sample draft and runs each of its
    scenarios through both the engine and the generated code, which must agree on every outcome, value, recommendation, alarm and
    state written (`RulesCodeParityChecks`).
-3. `feature/code-module-drafts`: import a .NET or Python project as a new code module draft, private to the importer, built into
+3. *code module drafts*: import a .NET or Python project as a new code module draft, private to the importer, built into
    a package the same way an uploaded module is.
-4. `feature/rules-to-python-generator`: the Python port and generator, held to the same fixtures as the engine's output.
+4. *rules to python generator*: the Python port and generator, held to the same fixtures as the engine's output.
 
-`chore/rules-runtime-in-sdk` moved the run into `WellSiteAutoPilot.ModuleSdk.Rules`: `RulesRuntime.Run` runs a `RulesProgram`
+*rules runtime in sdk* moved the run into `WellSiteAutoPilot.ModuleSdk.Rules`: `RulesRuntime.Run` runs a `RulesProgram`
 whose formulas are `RuleFormula` functions of `RuleValues`, and the functions formulas call (`RuleMath`), the reason template and
 the result records moved with it. `RulesProgramBinder` binds a definition to the interpreter, parsing each formula when it is
 worked out, so the engine fails at the same step as before. A check that reads a value the run lacks now names it from the
 failure itself rather than from its position in the text. `RulesRuntimeChecks` runs a module written in code beside the
 engine on the same logic and requires the same result.
 
-`chore/rules-module-host-in-sdk` moved the rest of a rules module's run into the SDK, so a generated module needs nothing of the
+*rules module host in sdk* moved the rest of a rules module's run into the SDK, so a generated module needs nothing of the
 Application: `RulesModuleHost` reads the run's inputs by name (an optional input with no value and a required history window with
 no samples left out, an enum input as its text), reads the settings, runs the program and builds the module result. The app's
 rules module calls it with the app's own input and settings checks; a generated module calls it with none, since the worker has
@@ -280,7 +280,7 @@ too (`OptionalInputs.ReceivesDeclaredInputs`); a module built for an older SDK k
 `RulesModuleHostChecks` holds the host to the app's rules module, and `RulesOptionalReadChecks` runs a code package beside the
 rules package in the worker.
 
-`feature/rules-to-dotnet-generator` writes the C# module. Download on the modules list now asks which project to save: a rules
+*rules to dotnet generator* writes the C# module. Download on the modules list now asks which project to save: a rules
 project, which imports back as a draft, or a .NET project (`GET /guided-module-drafts/{id}/project?format=dotnet`). The .NET
 project is a code project rather than the rules project with code beside it, because a project holds one definition: two that
 could drift apart would leave the author unsure which one runs. A .NET download needs rules that pass the checks a submitted
@@ -295,7 +295,7 @@ copy. `RulesCodeParityChecks` writes, builds and loads the module for every samp
 shape as the engine's, runs every scenario through both, and fails when the fixtures stop using some function, operator, kind
 of literal or program field, so the language and the program cannot grow past what is checked.
 
-`feature/rules-to-python-generator` writes the Python module, the third choice under Download
+*rules to python generator* writes the Python module, the third choice under Download
 (`GET /guided-module-drafts/{id}/project?format=python`). Python has no production runtime, so the project carries the rules
 runtime it runs on: `wsa_rules.py`, a port of `WellSiteAutoPilot.ModuleSdk.Rules` (the program, run and result records, the
 runtime and the rules host) with the standard library only, kept once in the offline kit (`modules/authoring/python`) and
@@ -315,7 +315,7 @@ result or failure for every scenario, the SDK host's module result for every sce
 .NET's answer on 20,000 seeded arithmetic cases. The Python manifest is scalar and needs every declared input, like any
 non-.NET runtime (`OptionalInputs`); the runtime itself handles optional, enum and empty-history inputs as the SDK host does.
 
-`feature/offline-starter-kit-refresh` fits the offline kit (`modules/authoring`) to the round trip. Its guide starts from a
+*offline starter kit refresh* fits the offline kit (`modules/authoring`) to the round trip. Its guide starts from a
 draft downloaded from the app (the three projects, the pinned adapter, import as a new private draft, Update from project) as
 well as from the starters, and no longer reads as ForeSite-only. Both local runners take `--project <folder>` and run a
 project as the author unzipped it under its own manifest's input policy: the .NET runner loads the project's last build with
@@ -327,7 +327,7 @@ host's result. A runner is not a test against a well: that, and checking saved s
 
 ### Code module drafts
 
-`feature/code-module-drafts` lets an author bring code written offline back into the app: importing a code project (a .NET
+*code module drafts* lets an author bring code written offline back into the app: importing a code project (a .NET
 project, such as one downloaded from rules, or a Python one) makes a new code module draft, private to the importer like any
 draft, which can be downloaded again, submitted, reviewed and approved. A draft holds rules or code, never both.
 
@@ -368,7 +368,7 @@ draft, which can be downloaded again, submitted, reviewed and approved. A draft 
   one project to give back; the draft's page shows its facts, its source files, Download, Update from project, Submit and
   Withdraw; a reviewer reads the same source files from the submitted package.
 
-CI builds the .NET project downloaded from every sample draft through the app's builder, runs the package in the worker's
+The automated tests build the .NET project downloaded from every sample draft through the app's builder, runs the package in the worker's
 package host beside the rules package, and requires the same result; refuses each kind of project file the builder does not
 support; imports, downloads and submits code projects in both runtimes; and updates a code draft from its project through each
 refusal (in review, another user, an old revision, a rules project, another module, a rules draft, a build error) before it
@@ -380,17 +380,17 @@ resubmit, withdraw and resubmit unchanged, with the access and content-type refu
 
 | File or area | Owner | Others |
 | --- | --- | --- |
-| `GuidedModuleDraftService`, `GuidedModuleDraftRepository` | Page and rules branches | Download/import uses its own transfer service |
-| `Program.cs` | Any branch | One registration line per branch |
-| `localization.ts` | Any branch | New keys only; no renames in feature branches |
-| `AuthoringFlow.tsx` | Step editor extraction, then Flow | Workflow-gap branches wait for the extraction |
-| Rules model (`Logic/Rules`) and generated contract files | Rules v2 branches | Others regenerate, never hand-edit |
-| `AdapterDescriptor`, `AdapterReadRules` | Provider branches | Others read through the descriptor |
-| `modules/authoring` | Offline branches | Page branches do not touch it |
+| `GuidedModuleDraftService`, `GuidedModuleDraftRepository` | Page and rules work | Download/import uses its own transfer service |
+| `Program.cs` | Any step | One registration line per step |
+| `localization.ts` | Any step | New keys only; no renames in feature work |
+| `AuthoringFlow.tsx` | Step editor extraction, then Flow | Workflow-gap work waits for the extraction |
+| Rules model (`Logic/Rules`) and generated contract files | Rules v2 work | Others regenerate, never hand-edit |
+| `AdapterDescriptor`, `AdapterReadRules` | Provider work | Others read through the descriptor |
+| `modules/authoring` | Offline work | Page work does not touch it |
 
-## Repo standards every branch follows
+## Repo standards every step follows
 
-Each branch is checked against the repository's own rules before its pull request leaves draft, and the pull request says how.
+Each step is checked against the repository's own rules before review, and its review says how.
 Nothing here is new; it names the rules this work must not drift from.
 
 - **UI conventions** ([ui-conventions.md](ui-conventions.md)): shared components only (`ActionButton`, `FormFields`, `Section`,
@@ -400,25 +400,25 @@ Nothing here is new; it names the rules this work must not drift from.
   survives forced colours, and any mark drawn only with colour on the Flow chart gets its own `forced-colors` rule.
 - **Definition of done for a screen** ([control-ui-audit.md](control-ui-audit.md) section 5): specified first, shared parts only,
   every class has a rule, works at every size and by keyboard, the whole page rendered before and after with screenshots in the
-  pull request, and a structural test. The Flow tab and the moved test panel are new screens and answer every point.
+  review, and a structural test. The Flow tab and the moved test panel are new screens and answer every point.
 - **Tab navigation contract** ([tab-navigation-design-system-phase1.md](tab-navigation-design-system-phase1.md)): adding Flow
   extends the existing `SectionTabs` set and stored mode; it adds no second tab component.
 - **Provider-neutral authoring** ([provider-neutral-authoring-alignment.md](provider-neutral-authoring-alignment.md)) and the
   quality gates there: no provider name, field or well-only identifier in a reusable module, and another provider must satisfy
   the same steps through its own adapter without changes to the page.
-- **Engineering conventions** ([engineering-conventions.md](../engineering-conventions.md)) and `CONTRIBUTING.md`: remove code once
+- **Engineering conventions** ([engineering-conventions.md](../engineering-conventions.md)): remove code once
   its replacement is complete, with no parallel legacy path or speculative feature flag; extract components only where the change
   needs them; generated clients and contract files are regenerated, never hand-edited; provider code stays behind integration
-  contracts; draft pull requests to `develop`, merged only on the owner's word with every check green.
-- **Guards** in `src/web/tests` (consistency, CSS coverage, tokens, help text, field rows) run on every branch; a new rule
+  contracts.
+- **Guards** in `src/web/tests` (consistency, CSS coverage, tokens, help text, field rows) run on every change; a new rule
   introduced by this work arrives with its own guard and a negative test.
 
-## CI guards added along the way
+## Guards added along the way
 
 - Download then import of every sample draft yields an equal definition, downloads again to the same bytes, and leaves the
   original untouched (`ModuleProjectTransferChecks`).
 - Every route is reviewed for its permission, including routes kept in endpoint files beside `Program.cs`: such a file must be
-  one extension on the v1 group registered once in `Program.cs` (`tools/ci/check_api_authorization.py`).
+  one extension on the v1 group registered once in `Program.cs` (the API authorization inventory).
 - The web's name finder reads the same names, at the same places and in the same namespace (a value or run state), as the
   server's expression parser and reason templates on shared cases (`tests/fixtures/rules-expression-names.json`, checked by
   `RulesExpressionNameFixtureChecks` and `rules-references.test.tsx`), so a rename never misses a read or rewrites text that
@@ -430,8 +430,8 @@ Nothing here is new; it names the rules this work must not drift from.
   suggestions without a way to give them; an adapter a host registers is tested, listed and offered values through the
   Gateway's own routes and gets no commands (`HostedAdapterChecks`). The Gateway route checks read `GatewayHost.cs` and fail
   when they find no routes, so moving the routes can never make them pass without checking anything.
-- New test projects are listed in `WellSiteAutoPilot.slnx` and run by their own step in `.github/workflows/ci.yml`.
-- A made-up adapter goes the whole way in CI. The Shadow end-to-end job runs the Gateway as
+- New test projects are listed in `WellSiteAutoPilot.slnx` and run with the automated tests.
+- A made-up adapter goes the whole way in the automated tests. The Shadow end-to-end test runs the Gateway as
   `tests/WellSiteAutoPilot.TestAdapterGateway`: the shipped composition plus a test bench of compressors and a tank, with its own
   key, setting, asset types, a classification (how a compressor is driven) with a reading for one class only, a family of
   readings named by tag, and a history read. `AssetApiTests --test-adapter-e2e` connects to it (an unreachable bench says so),
@@ -442,7 +442,7 @@ Nothing here is new; it names the rules this work must not drift from.
 - Read rules derived from every shipped adapter description cover ForeSite, CygNet and the simulator, give one rule per asset
   type, drop an adapter key claimed twice, and fail closed when the Gateway cannot be read (`AdapterReadRuleSetChecks`).
 - Every shipped adapter's operations response names asset types, and no read names a class its adapter does not declare
-  (`tools/ci/verify_grant_administration.py`); the inputs editor offers a made-up adapter's own classes and patterns
+  (the live HTTP check); the inputs editor offers a made-up adapter's own classes and patterns
   (`inputs-reading-help.test.tsx`, `adapter-guidance.test.tsx`).
 
 ## Out of scope

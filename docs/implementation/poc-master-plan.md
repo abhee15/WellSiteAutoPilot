@@ -1,39 +1,37 @@
-# PoC master plan: workstreams, priorities, probes and branches
+# PoC master plan: workstreams, priorities and probes
 
-Companion to `poc-gap-register.md` (gaps and PR landing order). This file is the complete work breakdown so nothing is missed.
+Companion to `poc-gap-register.md` (gaps and their order). This file is the complete work breakdown so nothing is missed.
 Priority: P0 blocks trustworthy testing, P1 needed for a credible pilot, P2 hardening/design, P3 later.
-Status: Done / In progress / Not started / Probe (a branch exists to answer an unknown before committing to a design).
+Status: Done / In progress / Not started / Probe (a prototype answers an unknown before committing to a design).
 
-## Landed on `develop` so far
+## Built so far
 
-`feature/poc-integration` is the reference; work reaches `develop` as small reviewed PRs, one feature at a time, each green on all CI checks before merge.
-
-| PR | What | Items |
-|---|---|---|
-| #361, #362, #363 | CygNet adapter in three slices: core and read rules, per-connection point map/paging/cached clients, failure reasons/freshness/bounded calls | A1, A2, A3 |
-| #364 | Scheduled live reads act as a designated service principal (re-checked and audited per occurrence) | E1, gap 4 |
-| #365 | The revision's execution mode reaches every Execution; Shadow and Recommendation supported, Autonomous refused until the control gate exists | Prerequisite for E2 to E5 |
-| #366 | Provider command paths recorded as workstream L and gaps 20 to 22 | L1 to L8 |
-| #367 | Control foundation: autonomy policies, control actions, kill switch, the gate (inert until wired) | E2 to E4 |
-| #368 | Autonomous becomes a governed mode: scheduled, materialized, gated; scoped `/control/*` API | E2 to E4, gap 5 groundwork |
-| #369 | Dedicated `control.manage` permission for control writes | gap 6 (backend) |
-| #370 | A person-approved recommendation executes through the gate, opt-in per configuration | gap 5 |
-| #371 | Sink readback, `Verified`/`Ambiguous` outcomes, verify and operator-resolve endpoints | gap 7 |
-| #373 | Module advice is recorded in Recommendation mode under a reserved, never-executable command | PoC `5667a27` |
-| #375 | Execute action and confirmation panel for approved recommendations in the inbox; message tables pinned to the server's gate codes and action statuses by tests | gap 5 (web) |
-| Kill switch UI (this change) | Kill switch state always visible on the inbox, engage and release (release needs acknowledgement) for `control.manage`; refreshes on the `control` signal | gaps 5, 6 (web) |
+| What | Items |
+|---|---|
+| CygNet adapter in three slices: core and read rules, per-connection point map/paging/cached clients, failure reasons/freshness/bounded calls | A1, A2, A3 |
+| Scheduled live reads act as a designated service principal (re-checked and audited per occurrence) | E1, gap 4 |
+| The revision's execution mode reaches every Execution; Shadow and Recommendation supported, Autonomous refused until the control gate exists | Prerequisite for E2 to E5 |
+| Provider command paths recorded as workstream L and gaps 20 to 22 | L1 to L8 |
+| Control foundation: autonomy policies, control actions, kill switch, the gate (inert until wired) | E2 to E4 |
+| Autonomous becomes a governed mode: scheduled, materialized, gated; scoped `/control/*` API | E2 to E4, gap 5 groundwork |
+| Dedicated `control.manage` permission for control writes | gap 6 (backend) |
+| A person-approved recommendation executes through the gate, opt-in per configuration | gap 5 |
+| Sink readback, `Verified`/`Ambiguous` outcomes, verify and operator-resolve endpoints | gap 7 |
+| Module advice is recorded in Recommendation mode under a reserved, never-executable command | PoC |
+| Execute action and confirmation panel for approved recommendations in the inbox; message tables pinned to the server's gate codes and action statuses by tests | gap 5 (web) |
+| Kill switch state always visible on the inbox, engage and release (release needs acknowledgement) for `control.manage`; refreshes on the `control` signal | gaps 5, 6 (web) |
 
 ## Workstreams
 
-### A. CygNet adapter (`feature/poc-cygnet-adapter`)
+### A. CygNet adapter
 | # | Pri | Item | Status |
 |---|---|---|---|
-| A1 | P0 | Clear value-failure reasons (no value, non-numeric, busy) | Done, merged (#363) |
-| A2 | P0 | Freshness diagnostics and stale-data demo profile | Done, merged (#363) |
-| A3 | P1 | Point-map validation, discovery paging/truncation, id collisions, client caching and call gate | Done, merged (#362, #363); live re-check pending |
+| A1 | P0 | Clear value-failure reasons (no value, non-numeric, busy) | Done |
+| A2 | P0 | Freshness diagnostics and stale-data demo profile | Done |
+| A3 | P1 | Point-map validation, discovery paging/truncation, id collisions, client caching and call gate | Done; live re-check pending |
 | A4 | P1 | Per-connection point map and UDC editor in UI | Not started |
 | A5 | P1 | Site-specific MotorAmps mapping and extra quantities (pressures, rod load, runtime, status) | Not started |
-| A6 | P2 | Write capability survey (CygNet control APIs) feeding autonomous readiness | Probe `probe/poc-autonomous-real-sink-readiness` |
+| A6 | P2 | Write capability survey (CygNet control APIs) feeding autonomous readiness | Probe |
 | A7 | P2 | Per-connection identity instead of one Gateway account/licence (gap 17) | Design |
 | A8 | P2 | Subscription/push instead of polling for current data | Not started |
 
@@ -44,11 +42,11 @@ Status: Done / In progress / Not started / Probe (a branch exists to answer an u
 | B2 | P1 | Live `ModelFiles/CurrentWellModel/{wellId}` route verified for WAMI | Not started (needs ForeSite access) |
 | B3 | P2 | Extend ForeSite read capabilities as modules need them | Not started |
 
-### C. WAMI provider (`feature/poc-wami-provider`)
+### C. WAMI provider
 | # | Pri | Item | Status |
 |---|---|---|---|
-| C1 | P1 | Live probe over WCF net.tcp 5656 (open session, load model, nodal analysis) | Done, pushed |
-| C2 | P1 | Manifest V3 named provider roles: first PR (model + validation + role bindings), V1/V2 compatible | Prototyped in tests; install/run not wired |
+| C1 | P1 | Live probe over WCF net.tcp 5656 (open session, load model, nodal analysis) | Done |
+| C2 | P1 | Manifest V3 named provider roles: first step (model + validation + role bindings), V1/V2 compatible | Prototyped in tests; install/run not wired |
 | C3 | P1 | Run-time support for V3 in snapshot, compatibility checks and worker hosts | Not started |
 | C4 | P1 | ForeSite data + ForeSite model file + WAMI calc, live end to end | Partly (scripted data, local .wfl) |
 | C5 | P2 | Units conversion, rerun safety after ambiguous timeout, worker limit (`WorkerLimitFault`) handling, WCFAllowedGroups identity | Open owner questions |
@@ -56,7 +54,7 @@ Status: Done / In progress / Not started / Probe (a branch exists to answer an u
 | C7 | P3 | WAMI as an external adapter exposing selected functions | Later |
 | C8 | P2 | Which local server build runs: installed 2023 vs P4 net472 Debug (running) vs CoreWCF net10 | Note: P4 net472 Debug works on 5656 |
 
-### D. Logic module authoring (`feature/poc-authoring-local`)
+### D. Logic module authoring
 | # | Pri | Item | Status |
 |---|---|---|---|
 | D1 | P0/P1 | Build isolation: Job object (done), AppContainer (implemented, test result pending) | Partly |
@@ -65,20 +63,20 @@ Status: Done / In progress / Not started / Probe (a branch exists to answer an u
 | D4 | P1 | Provider/adapter choice and requiredAdapterKey in the authoring UI | In progress |
 | D5 | P2 | Collection/structured calculations and V2 host proof (card-calibration) | In progress |
 | D6 | P2 | DB-backed drafts and draft build state on the hub | In progress |
-| D7 | P2 | Authoring UX redesign (templates, validation, diff, version history) | Design: `probe/poc-ux-designs` |
+| D7 | P2 | Authoring UX redesign (templates, validation, diff, version history) | Design |
 | D8 | P2 | Package signing/trust and promotion workflow (untrusted to trusted) | Not started |
 | D9 | P3 | Multi-provider roles in the authoring UI | After C2/C3 |
 
-### E. Execution modes: Shadow, Recommendation, Autonomous (`feature/poc-recommendation-modes`)
+### E. Execution modes: Shadow, Recommendation, Autonomous
 | # | Pri | Item | Status |
 |---|---|---|---|
-| E1 | P1 | Scheduler service identity replacing `Scheduler:ReadAuthorityUserId` | Done, merged (#364) |
-| E2 | P1 | Approved recommendation to policy gate to simulator, with idempotency and expiry | Done, pushed (`ad9100b`) |
+| E1 | P1 | Scheduler service identity replacing `Scheduler:ReadAuthorityUserId` | Done |
+| E2 | P1 | Approved recommendation to policy gate to simulator, with idempotency and expiry | Done |
 | E3 | P1 | `control.manage` permission and policy editing UI | Permission done; UI in progress |
 | E4 | P1 | Readback and ambiguous-dispatch resolution | Done (code), UI controls in progress |
 | E5 | P1 | Simulator command HTTP endpoint and sink | Built, unverified |
-| E6 | P1 | `ExecutionDispatchTests` with NATS | Done: runs in CI ("Execution outbox to JetStream integration"), green on `develop` |
-| E7 | P2 | Real sink readiness: what a real write to CygNet/ForeSite needs (interlocks, setpoint bounds, change windows, operator confirmation, rollback) | Probe `probe/poc-autonomous-real-sink-readiness` |
+| E6 | P1 | `ExecutionDispatchTests` with NATS | Done: runs in the automated integration tests against JetStream |
+| E7 | P2 | Real sink readiness: what a real write to CygNet/ForeSite needs (interlocks, setpoint bounds, change windows, operator confirmation, rollback) | Probe |
 | E8 | P2 | Recommendation lifecycle: expiry, supersede, de-duplication, notifications | Not started |
 | E9 | P2 | Mode promotion rules (Shadow to Recommendation to Autonomous) with evidence thresholds | Design |
 | E10 | P2 | Audit trail and export for every gate decision | Not started |
@@ -86,22 +84,22 @@ Status: Done / In progress / Not started / Probe (a branch exists to answer an u
 ### F. Scheduling (gap 19)
 | # | Pri | Item | Status |
 |---|---|---|---|
-| F1 | P1 | Schedules overview and in-context editor, per configuration | Read-only overview built (Logic > Schedules); editor, pause/resume and asset-page summary remain; probe `probe/poc-schedule-ux` |
+| F1 | P1 | Schedules overview and in-context editor, per configuration | Read-only overview built (Logic > Schedules); editor, pause/resume and asset-page summary remain; probe |
 | F2 | P1 | Minimum frequency: 15 s default, per-provider override declared by adapter, enforced on save and dispatch | Decided; not started |
 | F3 | P1 | Permission: reuse `configured-logic.manage` | Decided |
 | F4 | P1 | Pause/resume, next/last run, overlap policy (skip/queue if previous run still running), missed-run catch-up | Not started |
-| F5 | P2 | Scheduler load and fairness with many configurations at 15 s | Probe `probe/poc-scheduler-load` |
+| F5 | P2 | Scheduler load and fairness with many configurations at 15 s | Probe |
 | F6 | P2 | Time zones, calendars/blackout windows, jitter | Not started |
 | F7 | P3 | Per-target schedule overrides | Deferred by decision |
 
-### G. Web UI and UX (`feature/poc-integration`, designs in `probe/poc-ux-designs`)
+### G. Web UI and UX
 | # | Pri | Item | Status |
 |---|---|---|---|
-| G1 | P0 | Real-time updates: `control` area added; Autonomous panel refetches | Done, pushed (`8779324`) |
+| G1 | P0 | Real-time updates: `control` area added; Autonomous panel refetches | Done |
 | G2 | P1 | Finer-grained refetch (list/detail instead of whole snapshot) and authoring build state on the hub | Not started |
-| G3 | P1 | UX designs: schedules, autonomy policy, recommendations inbox, authoring, provider roles, connection/point-map editor | Design: `probe/poc-ux-designs` |
+| G3 | P1 | UX designs: schedules, autonomy policy, recommendations inbox, authoring, provider roles, connection/point-map editor | Design |
 | G4 | P1 | Run detail: show provider reads, freshness, intermediate values, gate decision | Not started |
-| G5 | P2 | Accessibility, localization (sentence case guard #358), role-based visibility audit (#355) for every new screen | Per screen |
+| G5 | P2 | Accessibility, localization (sentence case guard), role-based visibility audit for every new screen | Per screen |
 | G6 | P2 | Empty/error states for provider failures with the new reason codes | Not started |
 
 ### H. Platform, security, quality
@@ -109,7 +107,7 @@ Status: Done / In progress / Not started / Probe (a branch exists to answer an u
 |---|---|---|---|
 | H1 | P2 | Supported local-dev path: DCP pin 13.5.1, Windows auth profile; keep out of production (gap 16) | Documented |
 | H2 | P2 | Identity model for providers and scheduled reads (gap 17) | Design |
-| H3 | P1 | CI: build/test without CygNet libs; Windows isolation step; web tests | Partly |
+| H3 | P1 | Automated build and tests without CygNet libraries; Windows isolation check; web tests | Partly |
 | H4 | P2 | Observability: metrics/logs per provider call, schedule lag, gate decisions | Not started |
 | H5 | P2 | Secrets handling for connection credentials; per-environment config | Not started |
 | H6 | P2 | Data retention for executions, recommendations, control actions, drafts | Not started |
@@ -129,25 +127,25 @@ Why: Recommendation and Autonomous runs must end in a change at the provider, no
 | L6 | P2 | Interlocks and change management: setpoint bounds per asset, change windows, operator confirmation, rollback | Design; see E7 |
 | L7 | P2 | Pilot gate: run first against a non-production site with the dry-run sink, then supervised writes | Not started; see H8 |
 
-## Probe branches (unknowns that need evidence first)
+## Probes (unknowns that need evidence first)
 
-| Branch | Question | Output |
+| Probe | Question | Output |
 |---|---|---|
-| `probe/poc-schedule-ux` | What schedule data exists, how is it enforced, what minimal API and UI edit works in context? | Working prototype of overview + inline editor with min-frequency enforcement; notes |
-| `probe/poc-scheduler-load` | Does the scheduler hold up with many configurations at 15 s cadence (lag, overlap, DB, NATS)? | Load script, measurements, recommended limits |
-| `probe/poc-ux-designs` | What should the screens look like for F1, D7, E3, C2/D9, A4? | Design docs/wireframes using the existing component system |
-| `probe/poc-autonomous-real-sink-readiness` | What would a real write need (CygNet/ForeSite APIs, safety), without performing any write? | Capability survey, safety checklist, dry-run design; no writes |
+| Schedule UX probe | What schedule data exists, how is it enforced, what minimal API and UI edit works in context? | Working prototype of overview + inline editor with min-frequency enforcement; notes |
+| Scheduler load probe | Does the scheduler hold up with many configurations at 15 s cadence (lag, overlap, DB, NATS)? | Load script, measurements, recommended limits |
+| UX designs probe | What should the screens look like for F1, D7, E3, C2/D9, A4? | Design docs/wireframes using the existing component system |
+| Real sink readiness probe | What would a real write need (CygNet/ForeSite APIs, safety), without performing any write? | Capability survey, safety checklist, dry-run design; no writes |
 
 Safety rule for all probes: no writes to real providers; read-only against CYG_DEMO and ForeSite.
 
 ## Suggested execution order
 
-1. Finish and merge in flight: A (CygNet), E (modes), G1, D1 (isolation), C1 (WAMI) per `poc-gap-register.md` landing order.
+1. Finish in-flight work: A (CygNet), E (modes), G1, D1 (isolation), C1 (WAMI) per the `poc-gap-register.md` order.
 2. Next wave: E1, E6, F2/F4 (needs F1 probe), G2, G3 designs, D2/D3/D4.
 3. Then: A4/A5, B1/B2, C3/C4, E7 outcomes, F5 outcomes.
 4. Hardening: H2, H4, H5, H6, H8, C5/C6.
 
-### I. Event-driven, real-time behaviour (`probe/poc-realtime-events`)
+### I. Event-driven, real-time behaviour
 Owner direction: the system should behave like one that listens for actions and shows updates and notifications as things happen. Today SignalR only sends area names; every signal makes the client refetch the whole workspace snapshot.
 | # | Pri | Item | Status |
 |---|---|---|---|
@@ -177,16 +175,7 @@ Owner direction: the system should behave like one that listens for actions and 
 12. **Contract tests per adapter.** A shared adapter conformance suite run against simulators and (opt-in) live read-only systems. P1.
 13. **Security review before pilot.** Authoring sandboxing, package trust, permission catalog, audit export, secrets. P1 gate.
 
-## Using `feature/poc-integration` as the reference branch
-
-Yes, with these rules:
-- It is the integration branch for the PoC: always based on current `develop` (0 behind at `d78865d`), and every workstream branch merges into it.
-- Branch new work from it as `feature/<area>-<topic>` and open PRs back into it; promote to `develop` through the PR order in `poc-gap-register.md`.
-- Some work is still in flight on workstream branches (see the branch map) and is not merged yet; check the "Status" columns before relying on an item.
-- It carries local-only items that must not go to `develop`: the DCP pin (gap 16) and local run settings. The probe branches (`probe/poc-*`) are evidence/prototypes; take what is useful through PRs.
-- Merge `develop` into it regularly so it never drifts.
-
-### J. CygNet relative (linked) facilities and hierarchy (`probe/poc-cygnet-relative-facilities`)
+### J. CygNet relative (linked) facilities and hierarchy
 Finding from ForeSite source (`Server/Support/CygNetWrapper/CygNetRelativeFacilityHelper.cs`, `CygNetWellManager.cs`, ForeSiteToolbox `RelativeFacilityMapping*`): CygNet exposes relative facilities through `CygNet.API.Facilities.Relative`. Definitions are loaded from a CygNet settings package (`RelativeFacilityContent`) per FAC service and resolved from an origin facility with a named relation (`ResolveRelativeFacility(origin, relation, facClient)`). ForeSite layers a `RelativeFacilityMapping` per well type: each well quantity, additional UDC and command maps to a relation, so a point can live on a related facility (controller, meter, device) instead of the well facility. Tags are re-pointed through `GetRelativeFacilityPointTag`. Our CygNet adapter today only reads points on the discovered facility itself.
 | # | Pri | Item | Status |
 |---|---|---|---|
@@ -196,7 +185,7 @@ Finding from ForeSite source (`Server/Support/CygNetWrapper/CygNetRelativeFacili
 | J4 | P1 | Mapping UI: per well type quantity/UDC to relation, reusing ForeSite mapping definitions where available | Design (see UX doc connections-point-map.md) |
 | J5 | P2 | Commands: relation-aware command targets for future control sink | After J1 |
 
-### K. Adapter experience: connect, understand, author (`probe/poc-adapter-experience`)
+### K. Adapter experience: connect, understand, author
 Owner direction: make it easy to connect a software system through an adapter, understand what the adapter exposes, and author logic modules against it. Proposal: an Adapters tab that shows each adapter's interface.
 | # | Pri | Item | Status |
 |---|---|---|---|
@@ -207,10 +196,10 @@ Owner direction: make it easy to connect a software system through an adapter, u
 | K5 | P2 | Adapter authoring SDK for new adapters: contract, scaffold, conformance tests (recommendation 12) | Design |
 | K6 | P2 | Versioning and compatibility between adapters and modules | Design |
 
-## Status at integration (all branches merged, not rebuilt or re-tested together)
+## Status at integration (not rebuilt or re-tested together)
 
-`feature/poc-integration` now contains every workstream and probe branch. The merged result has NOT been built or tested as a whole; individual branches were verified as noted in their docs. Check these first when you build:
-- Manual conflict resolutions in `Server/Program.cs`, `ScheduledShadowSchedulerService` (authority provider + schedule floor), `AutonomousControlService` gate (DryRun sink + approved recommendations), `WellSiteAutoPilot.slnx`.
+The PoC integration combines every workstream and probe. The combined result has NOT been built or tested as a whole; individual workstreams were verified as noted in their docs. Check these first when you build:
+- Hand-combined code in `Server/Program.cs`, `ScheduledShadowSchedulerService` (authority provider + schedule floor), `AutonomousControlService` gate (DryRun sink + approved recommendations), `WellSiteAutoPilot.slnx`.
 - EF migrations from authoring (`AddAuthoringDrafts`, not applied) and modes (`AddAutonomousControl`) share the model snapshot; regenerate/verify the snapshot.
 - Web generated API types are absent locally; run `npm run generate-api` then typecheck.
 

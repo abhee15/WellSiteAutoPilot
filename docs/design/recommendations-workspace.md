@@ -1,6 +1,6 @@
 # Recommendations workspace
 
-Tracking: #469. This follows the shared fields/notices foundation in #470.
+This follows the [shared fields/notices foundation](shared-form-notices.md).
 
 ## Review and choice
 
@@ -25,7 +25,7 @@ Primary guidance:
 - https://www.carbondesignsystem.com/building-blocks/core/components/data-table/guidelines
 - https://atlassian.design/components/drawer/usage/
 
-The broader page-by-page typography work remains #468; this change uses existing semantic tokens and shared visual owners.
+The broader page-by-page typography work remains open; this change uses existing semantic tokens and shared visual owners.
 
 ## Rendered iteration
 
