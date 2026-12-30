@@ -21,6 +21,7 @@ const needs: [RegExp, string[]][] = [
   [/^\/api\/v1\/recommendations/, ['recommendations.read']],
   [/^\/api\/v1\/assets|^\/api\/v1\/asset-types|^\/api\/v1\/asset-ownership/, ['assets.read']],
   [/^\/api\/v1\/connections/, ['connections.read']],
+  [/^\/api\/v1\/control/, ['recommendations.read']],
   [/^\/api\/v1\/security\/(users|roles|grants|directory|audit)/, ['security.manage']],
 ];
 
@@ -88,6 +89,9 @@ function signInWithData(permissions: string[]) {
     if (path.startsWith('/api/v1/assets')) return json([asset]);
     if (path.startsWith('/api/v1/connections/adapters')) return json([]);
     if (path.startsWith('/api/v1/connections')) return json([connection]);
+    if (path.startsWith('/api/v1/control/kill-switch')) {
+      return json({ engaged: false, changedBy: null, changedAtUtc: null, reason: null, autonomousControlEnabled: true });
+    }
     return json([]);
   }));
 }
@@ -99,6 +103,10 @@ const controls: [string, string, (p: string[]) => boolean][] = [
   ['#connections', 'New connection', p => has(p, 'connections.read', 'connections.manage')],
   // Needs an active Asset to configure, so it also needs to read Assets.
   ['#logic', 'Configure logic', p => has(p, 'configured-logic.read', 'configured-logic.manage', 'assets.read')],
+  // Registers a module package: the server needs logic.manage, and the Modules tab needs the catalog to be readable.
+  ['#logic/modules', 'Upload package', p => has(p, 'logic.read', 'logic.manage')],
+  // Stopping or allowing every command is control.manage alone; reading the switch comes with recommendations.
+  ['#recommendations/settings', 'Engage kill switch', p => has(p, 'recommendations.read', 'control.manage')],
 ];
 
 describe.each(Object.entries(personas))('controls as %s', (_name, permissions) => {
@@ -107,7 +115,7 @@ describe.each(Object.entries(personas))('controls as %s', (_name, permissions) =
     signInWithData(permissions);
     render(<App />);
     const user = { userId, identityName: 'x', isActive: true, permissions } as never;
-    const section = hash.slice(1) as (typeof sections)[number];
+    const section = hash.slice(1).split('/')[0] as (typeof sections)[number];
     if (!canOpenSection(user, section)) return; // not reachable: covered by the section matrix above
     await screen.findByRole('heading', { name: linkName[section] });
     await new Promise(resolve => setTimeout(resolve, 300));
