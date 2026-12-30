@@ -181,6 +181,30 @@ if (process.env.LOGIC_CONFIGURATIONS_PREVIEW === '1') {
   };
   responses['/api/v1/configured-logic'].push(second);
   responses['/api/v1/configured-logic/' + second.id] = second;
+  // One configuration that recommends and declares a command, so the autonomy policy section shows in the preview
+  // (it is left out for Shadow and for modules that send nothing). The policy bounds that command and lets approved
+  // recommendations through; the kill switch is off, as on a healthy site.
+  const commandManifest = { ...espManifest, version: '1.4.0', commandRequirements: [
+    { id: 'set-frequency', assetRole: 'well', command: 'SetVsdFrequency', quantity: 'VsdFrequency', canonicalUnit: 'Hz' }] };
+  // The section reads whether the installed module declares a command, so the version that does is installed too.
+  responses['/api/v1/logic-modules'].push({ ...responses['/api/v1/logic-modules'][1], id: id(402), version: '1.4.0',
+    manifestJson: JSON.stringify(commandManifest), packageSha256: 'ef'.repeat(32), installedAtUtc: iso(600) });
+  const third = {
+    ...configuredDetail, id: id(502), name: 'ESP frequency — North field', activeRevisionId: id(302),
+    revisions: [{
+      ...configuredDetail.revisions[0], id: id(302), configuredLogicId: id(502), mode: 'Recommendation', moduleVersion: '1.4.0',
+      moduleManifestJson: JSON.stringify(commandManifest), view: viewRef(viewA),
+      assetBindings: [{ role: 'well', assetId: id(11), parameterOverridesJson: '{}' }],
+    }],
+  };
+  responses['/api/v1/configured-logic'].push(third);
+  responses['/api/v1/configured-logic/' + third.id] = third;
+  responses['/api/v1/control/policies/' + third.id] = { configuredLogicId: third.id, enabled: true,
+    allowApprovedRecommendations: true, maxActionsPerWindow: 4, windowSeconds: 3600,
+    limits: [{ command: 'SetVsdFrequency', unit: 'Hz', minimumValue: 35, maximumValue: 60 }],
+    updatedBy: 'Field operations', updatedAtUtc: iso(240) };
+  responses['/api/v1/control/kill-switch'] = { engaged: false, autonomousControlEnabled: true, changedBy: null,
+    changedAtUtc: null, reason: null };
 }
 // A realistic estate for judging the Overview (OVERVIEW_ESTATE_PREVIEW=1): about 2,000 assets across three
 // connections, ten wells with active logic in four configurations, a stream of repeated proposals on one well, and
