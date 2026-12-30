@@ -18,7 +18,7 @@ package cache. No package bytes are reused without existing verification.
 Tests retain the existing loader suite and add a restart instance with two live
 runs, an owned orphan and an unowned directory. Recovery removes only the orphan;
 the original module remains executable, other runs stay isolated, and successful
-disposal still leaves the extraction root empty. Windows CI exercises the same
+disposal still leaves the extraction root empty. The Windows tests exercise the same
 file-sharing and cleanup behavior.
 
 This addresses crash-orphan cleanup for new runs. Pre-upgrade unmarked directories

@@ -1,8 +1,8 @@
 # ForeSite discovery, import and hierarchy refresh
 
-Status: reviewed implementation plan, 22 October 2026. Reference: `poc/foresite-asset-discovery`
-at `c48e81c`; current baseline `develop` at `07943fc` (View selection and assignment).
-The adapter correction was delivered in #257. The import workflow slice now implements paged inventory,
+Status: reviewed implementation plan, 22 October 2026. Reference: the ForeSite asset discovery POC;
+baseline `develop` with View selection and assignment.
+The adapter correction is delivered. The import workflow slice now implements paged inventory,
 explicit well selection, coverage counts, hierarchy presets and separate review actions. Reconciliation
 and persistent hierarchy identity remain planned; this UI change does not claim source synchronization. This supplements the connections workflow design and supersedes its
 initial saved-filter assumptions wherever they affect import.
@@ -29,7 +29,7 @@ The Connection is already the owner/root in Assets and should not be duplicated 
 
 | Current code | Finding | Reuse / adjustment |
 | --- | --- | --- |
-| POC contracts and recorded checks | User assets precede filtered wells and control-group data. `Wells/All` bypasses scope. | Adopt the verified sequence; retain production token/cookie authentication. Do not merge the older POC wholesale. |
+| POC contracts and recorded checks | User assets precede filtered wells and control-group data. `Wells/All` bypasses scope. | Adopt the verified sequence; retain production token/cookie authentication. Do not port the older POC wholesale. |
 | `ForeSiteAdapter` | Device type relies on `PrincipalDeviceType`, which the list API usually leaves blank. | Enrich by WellId from the filtered control-group response; preserve well-list fallback. |
 | `DiscoverySnapshotStore`, `DiscoveryScopes` | Complete inventory can be searched without another source call; sample is capped at 1,000 and facet values at 200. | Keep snapshots/search; distinguish total inventory from sample and import selection. Add searchable/paged facet values for large inventories. |
 | `ConnectionsPage.FoundList` | A flat sample and five dropdowns conflate discovering, filtering and selecting. A dimension with one value is hidden. | Show coverage and an inventory explorer; offer filters progressively. Always explain unavailable/unknown device information. |
@@ -147,7 +147,7 @@ missing detection conservative. Even a complete response cannot prove deletion a
    Views or pinned configuration targets. Test recheck-after-review, idempotency, revocation, transaction rollback,
    cross-Connection refusal and exact audit outcomes before enabling writes.
 
-CI uses contract-shaped fixtures and the simulator, not an assumed reachable on-prem ForeSite. The POC reports
+The automated tests use contract-shaped fixtures and the simulator, not an assumed reachable on-prem ForeSite. The POC reports
 validation against ForeSite 5.7.1 with 1,403 wells; that is reference evidence, not a new live validation by this
 change. On-prem acceptance must include a restricted account, no-mapped-assets account, denied unmapped access,
 known device values and cold-cache control-group latency at a large site. Record calling identity and counts.
@@ -177,7 +177,7 @@ Do not claim real Windows authentication/delegation or source performance is pro
 
 ## Follow-up UX and lifecycle decisions — 22 October 2026
 
-The on-prem observation after #258 showed that the import task was visible before discovery and that single-value
+The on-prem observation after the first import screens showed that the import task was visible before discovery and that single-value
 native dropdowns made building a subset awkward. Discovery is now an explicit **Discover** action. Inventory and
 hierarchy setup appear only after a result is available (hierarchy requires a complete nonempty result). A new
 attempt clears the old inventory/review before calling the source, including if the attempt fails. Switching

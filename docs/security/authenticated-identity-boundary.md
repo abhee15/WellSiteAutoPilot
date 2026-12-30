@@ -3,7 +3,8 @@
 The configured ASP.NET Core authentication handler authenticates the primary
 principal before `IAuthenticatedPrincipalResolver` runs. The resolver is a host
 adapter, not an identity provider or a permission evaluator. Only Windows
-Negotiate and the existing Development/CI TestHeader mode are supported.
+Negotiate and the existing TestHeader mode (allowed only in the Development and
+automated-test hosting environments) are supported.
 
 `AuthenticatedExternalIdentity` separates provider namespace and external subject
 from the internal WSA user GUID. It carries the persisted key and display details
@@ -25,7 +26,7 @@ interprets Windows SID or provider-specific display claims.
   ownership transfer, recovery or privilege migration is implemented here.
 - The existing bootstrap operation remains one-time and transactionally guarded
   by the presence of an active administrator. Inactive accounts remain denied.
-- The CI provider preserves its existing local test keys; it is not supported
+- The TestHeader provider preserves its existing local test keys; it is not supported
   alongside Windows in one production deployment. A future additional provider
   requires namespaced persistent mappings and explicit linking/recovery design.
 
@@ -41,12 +42,12 @@ and [SID packet limits](https://learn.microsoft.com/en-us/openspecs/windows_prot
 
 ## Validation boundaries
 
-Foundation CI executes positive, malformed, ambiguous, secondary-identity and
-unsupported-provider cases. On Windows it also constructs and round-trips the
+Foundation tests execute positive, malformed, ambiguous, secondary-identity and
+unsupported-provider cases. On Windows they also construct and round-trips the
 accepted SID boundary cases with the native `SecurityIdentifier` API.
 
-PostgreSQL CI invokes the actual access-claims middleware with trusted host test
-principals and real repositories. It verifies retained SID/name account links,
+PostgreSQL integration tests invoke the actual access-claims middleware with trusted host test
+principals and real repositories. They verify retained SID/name account links,
 account rename, SID appearance/change, no inherited grants, bootstrap protection,
 inactive-user denial, provisioning audit identity, and no writes for invalid SIDs.
 The existing HTTP suite continues to test supported TestHeader authentication,

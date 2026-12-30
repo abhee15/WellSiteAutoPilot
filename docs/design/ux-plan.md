@@ -395,11 +395,11 @@ Ordered by how much UX value each unlocks. Sizes: S/M/L.
 
 ## 12. Build order
 
-Rule: each increment is one PR, small and complete, usable on its own, and consistent with the plan.
+Rule: each increment is one change, small and complete, usable on its own, and consistent with the plan.
 Phases are ordered by what the backend supports today.
 
 **Phase 0 — Foundation (done).** Light slate design tokens, button primitives, contrast tests, preview
-tooling (PR #139).
+tooling.
 
 **Status (2026-10-18).** Web-only work from Phases 1 and 2 that needs no new backend is done:
 grouped permission-aware navigation with hash deep links, an attention-first Overview, run summaries in
@@ -429,9 +429,9 @@ blockers.
   shows status, runs and settings per revision); revision status words ("Checked", "Live", "Replaced")
   once the vocabulary question 2 is settled; the guided stepper beyond today's numbered steps.
 
-**Retrospective.** What worked: small PRs with local checks first; tests that load real pages; building
+**Retrospective.** What worked: small changes with local checks first; tests that load real pages; building
 only from data already returned by the API. What bit us: file names that differ only by case collide on
-the Windows CI runner (keep helper and component names distinct); the sandbox has no .NET or TypeScript
+a Windows checkout (keep helper and component names distinct); the sandbox has no .NET or TypeScript
 checker, so field names must be audited against the generated types before pushing. Next: run the
 design pass (palette, fonts, shared components) once the owner supplies the font details.
 
@@ -486,7 +486,7 @@ These do not block Phase 1. Defaults are what the plan assumes.
 4. **Retire, pause and rollback** semantics for logic, schedules, assets and modules.
 5. **Asset lifecycle** (edit/move/deactivate; external references so bindings can be suggested).
 6. **Traits:** implement or drop `requiredTraits` (server ignores it).
-7. **Access gaps** (#65 invisible children; scoped users with partial lists) — how to explain.
+7. **Access gaps** (invisible children under the Asset hierarchy design; scoped users with partial lists) — how to explain.
 8. **Result contract** for "what it would have recommended" and expected-vs-actual.
 9. **Persistence of skipped scheduled runs.**
 10. **Preferences** (time zone, units, density) and where they are stored.
@@ -505,7 +505,7 @@ These do not block Phase 1. Defaults are what the plan assumes.
 ## 14. How we will know it works
 
 - Each increment is checked in the rendered preview (`tools/design-preview`) at desktop and tablet
-  widths before merge.
+  widths before acceptance.
 - A **first-use walkthrough** is the acceptance test for Phases 2 and 4: someone unfamiliar creates an
   asset, configures logic on it, runs Shadow once, finds the result, and explains in their own words
   what the screen means — without help.

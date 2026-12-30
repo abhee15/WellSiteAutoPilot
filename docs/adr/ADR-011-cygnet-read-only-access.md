@@ -17,9 +17,9 @@ account, that one connection reaches exactly one CygNet domain, and that no CygN
 ## Decision
 
 - Every provider member the CygNet integration invokes must be on an explicit read-only allow-list. The allow-list lives in
-  `ReadOnlyInvocationChecks` and CI fails when a call outside it appears, when an allow-listed read is no longer used, or when
+  `ReadOnlyInvocationChecks`, and its test fails when a call outside it appears, when an allow-listed read is no longer used, or when
   reflection that could reach another member is introduced.
-- Adding a provider call means adding it to the allow-list in the same pull request, so a reviewer sees every new provider member.
+- Adding a provider call means adding it to the allow-list in the same change, so a reviewer sees every new provider member.
 - Commands (Poll, Send, set-point writes) are out of this release and stay off the allow-list.
 - The integration remains optional: nothing is registered or shipped for CygNet, and a host without CygNet reports that it is not
   installed. A future REST gateway is another provider behind the same adapter, not a change to the module contract.

@@ -33,7 +33,7 @@ entry in `tests/legacy-form-notice-baseline.json` stays.
 - `src/tokens.css` has 55 semantic `--color-*` tokens. All resolve to plain hex, so contrast can be computed
   in Node without a browser.
 - A real-browser harness already exists: `scripts/visual-run-history.mjs` drives Chromium over CDP against
-  `tests/visual/*.tsx` pages, and CI runs it (`test:visual:run-history`, `test:visual:adapter-operations`).
+  `tests/visual/*.tsx` pages, and the automated tests run it (`test:visual:run-history`, `test:visual:adapter-operations`).
 - Brute-forcing every text token against every surface token is meaningless (most pairs never occur), so the
   check must be driven by a declared list of real pairs.
 
@@ -48,13 +48,13 @@ entry in `tests/legacy-form-notice-baseline.json` stays.
    `color-contrast` and `region` enabled, and fail on violations. Runs per width today and per theme once
    themes exist.
 
-**PR slices.**
+**Slices.**
 - 1a: pairs file, computing test, completeness guard. First run measures the current light theme. Any token
-  that fails is fixed in this PR with before/after screenshots for owner review (a value change is a
+  that fails is fixed in this slice with before/after screenshots for owner review (a value change is a
   visible change).
 - 1b: browser axe in the visual harness.
 
-**Risks.** Fixing failing tokens changes the look; mitigated by screenshots before merge. Axe in a real
+**Risks.** Fixing failing tokens changes the look; mitigated by screenshots reviewed before release. Axe in a real
 browser can flag third-party-free markup we have not seen before; fix or exempt each with a written reason,
 never blanket-disable a rule.
 
@@ -78,7 +78,7 @@ at narrow widths, and check whether `DataTable` has a stacked layout on phones. 
 filter toolbar (stacked stickies must not overlap), `z-index` from one documented scale.
 
 **Verification.** Real-browser scroll test (extend the visual harness: scroll, assert header top equals the
-expected offset), plus screenshots. One PR after slice 0.
+expected offset), plus screenshots. One change after slice 0.
 
 ## 3. Unsaved-changes guard
 
@@ -101,7 +101,7 @@ nothing.
 - No autosave and no draft storage. Both raise conflict and stale-revision questions the backend contract
   (revision checks, ADR-004) does not currently answer.
 
-**PR slices.** 3a hook, routing integration and `ConnectionsPage` (it already has the dirty definition).
+**Slices.** 3a hook, routing integration and `ConnectionsPage` (it already has the dirty definition).
 3b the other editors, grouped by area, each defining dirty against its own initial value: asset type
 editor, asset creation and view editor, grants and roles, autonomy policy, logic setup.
 
@@ -118,7 +118,7 @@ files must be formatted, and the list of unformatted legacy files can only shrin
 file just because a change touches it.
 
 **Facts (measured).**
-- `format:check` existed but CI did not run it and there was no Prettier config. Defaults reported 197 files.
+- `format:check` existed but no automated check ran it and there was no Prettier config. Defaults reported 197 files.
 - Prettier cannot reproduce the existing layout under any setting. It always breaks a JSX element that has an
   expression child onto several lines, and the code keeps those inline, so with the best matching options
   (`singleQuote`, widths 120 to 200, trailing commas, arrow parens) about 20,400 to 21,900 of the 21,000 source
@@ -126,22 +126,22 @@ file just because a change touches it.
 - Correction to an earlier draft of this plan: `.editorconfig` asks for 2-space indentation for `ts`, `tsx` and
   `css` (4 spaces only for C#), which matches the code. Indentation is not part of the mismatch.
 
-**Why not "enforce on files a PR touches".** With the numbers above, every PR would rewrite every file it
+**Why not "enforce on files a change touches".** With the numbers above, every change would rewrite every file it
 touches, burying the real change in review and in `git blame`. The baseline pattern avoids that and is the one
 the repo already uses (`legacy-form-notice-baseline.json`).
 
 **Implementation.**
-- `src/web/.prettierrc.json`: `singleQuote`, `printWidth` 120, `endOfLine: auto` (the Windows CI checkout has CRLF line endings, which the default `lf` rejects; `auto` keeps whichever ending the file has). Everything else is the Prettier default.
+- `src/web/.prettierrc.json`: `singleQuote`, `printWidth` 120, `endOfLine: auto` (a Windows checkout has CRLF line endings, which the default `lf` rejects; `auto` keeps whichever ending the file has). Everything else is the Prettier default.
 - `tests/format-guard.test.mjs`: every `src/**/*.{ts,tsx,css}` file (generated client excluded) not listed in
   `tests/prettier-baseline.json` must pass `prettier --check`; a listed file that is now formatted, or no longer
   exists, fails until it is removed from the list.
 - `npm run format -- <files>` formats named files; `npm run format:check` runs the guard. It also runs in the
-  normal `test:ui` step, so CI needs no new step.
+  normal `test:ui` run, so it needs no separate step.
 - Converting a legacy file is a deliberate, separate change: format it, delete it from the baseline.
 
 ## Suggested order and effort
 
-| # | Item | PRs | Depends on |
+| # | Item | Changes | Depends on |
 | --- | --- | --- | --- |
 | 1 | Contrast and browser axe gate | 2 | none; blocks theming |
 | 3 | Unsaved-changes guard | 2 to 3 | none |

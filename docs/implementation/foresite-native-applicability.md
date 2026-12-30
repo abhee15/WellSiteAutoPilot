@@ -4,8 +4,8 @@
 
 ## Provider evidence
 
-- POC source: `docs/provider-logic-module-gaps/docs/implementation/provider-logic-module-gaps.md` and `foresite-adapter-reference.md`.
-- Recorded response: `docs/implementation/fixtures/foresite/Surveillance_AvailableQuantities_776.json` on the POC docs branch (32 integers).
+- POC source: `docs/implementation/provider-logic-module-gaps.md` in the POC docs and `foresite-adapter-reference.md`.
+- Recorded response: `docs/implementation/fixtures/foresite/Surveillance_AvailableQuantities_776.json` in the POC docs (32 integers).
 - Provider endpoint: `GET Surveillance/AvailableQuantities/{wellId}`.
 - Response is **numeric enum IDs only**, without names or units; it is distinct from `Surveillance/well/{id}`, whose `Value` and `Units` blocks contain readings and unit metadata.
 - An ID's numeric value must not be guessed from a field name or inferred from its position in a recorded response.
@@ -65,7 +65,7 @@ The two **already-reviewed** current scalar operations (`PumpFillage`, `AverageP
 
 This is a foundational **internal method only**. It is not a new hosted module binding, not a dynamic-quantity allowlist, and not proof that ForeSite's `AvailableQuantities` enum IDs have been verified. The static UI workflow must stay `ReferenceOnly`. Readiness requires a verified native enum map, applicable/available/valid/fresh authoring contract, explicit authorized source bindings, and a reviewed execution/read plan before module use. The controller-scan `Good` quality remains an acquisition indication, **not** independent sensor validation or proof that the scan age satisfies a module's maximum age.
 
-Deterministic CI tests prove a single well-status fetch for two values, zero-value preservation, shared acquisition and retrieval timestamps, connection revision isolation, failure on partial/bad results, no HTTP writes, and cancellation. Customer ForeSite acceptance remains pending.
+Deterministic automated tests prove a single well-status fetch for two values, zero-value preservation, shared acquisition and retrieval timestamps, connection revision isolation, failure on partial/bad results, no HTTP writes, and cancellation. Customer ForeSite acceptance remains pending.
 
 ## Authoring discovery acceptance
 

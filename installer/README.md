@@ -16,7 +16,7 @@ NSIS
       -> health validation
 ```
 
-CI builds the NSIS installer on every run and smoke-tests it by installing twice (a fresh install, then an
+Every build produces the NSIS installer, and the installer smoke test installs it twice (a fresh install, then an
 upgrade over it).
 
 ## Service accounts
@@ -147,7 +147,7 @@ applies only when the Server is not running as a Windows service.
 
 Upgrading over a running installation stops and removes the services first (they lock their files, and
 an old Server must not run against a migrated schema), keeps the stored connection and bootstrap
-administrator, migrates, then re-creates and starts the services. CI installs twice to prove this.
+administrator, migrates, then re-creates and starts the services. The installer smoke test installs twice to prove this.
 
 Interactive installs ask for host, port, database, user and password. On an upgrade, leave user and
 password empty to keep the stored connection; supplying them replaces it (for example after a password

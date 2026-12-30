@@ -49,7 +49,7 @@ copy.
   user-mode `dotnet run` under the developer account will normally fall back to
   NTLM; that is acceptable for local work and does not replace the domain gate.
 - Package versions (Aspire 13.x for .NET 10) are not verifiable from the
-  authoring workspace; the first CI build confirms them.
+  authoring workspace; the first automated build confirms them.
 
 ## Local configuration (database and NATS)
 
@@ -87,7 +87,7 @@ Database modes (selected per launch profile or by editing `Mode`):
 Several named databases (`wsa_dev`, `wsa_demo`, ...) are just different `Name`
 values, so switching between "existing" and "fresh" never touches the other one.
 Safety rules for anything destructive (`Reset`, `FromTemplate`, `SaveTemplate`): host must be
-local, the name must start with `wsa_` (the prefix the CI fixtures use), and a
+local, the name must start with `wsa_` (the prefix the test fixtures use), and a
 `Reset` is logged with the target name. The existing shipped
 `DatabaseMigrator` is reused unchanged for migrations; create/drop lives in the
 AppHost only, so no shipped tool gains a destructive switch.
@@ -110,21 +110,19 @@ only exist in an installed layout.
   versions and is not committed. If it turns out to be needed everywhere, upgrade the Aspire SDK and
   hosting packages together instead. Check antivirus or endpoint protection before overriding.
 
-## CI impact
+## A separate development solution
 
-No existing job needs to change. Today every job runs `dotnet build
-WellSiteAutoPilot.slnx`, so adding the AppHost to that solution would silently
-pull the Aspire SDK and its packages into all of those builds. To avoid
-touching working jobs, the AppHost lives under `dev/` in its own solution file
-(`WellSiteAutoPilot.Dev.slnx`) and is **not** part of `WellSiteAutoPilot.slnx`.
-Because an unbuilt project rots, one new path-filtered, build-only job (runs only
-when `dev/**` or its dependencies change) keeps it compiling. Installer, Windows
-diagnostic and test jobs are unaffected.
+Adding the AppHost to `WellSiteAutoPilot.slnx` would pull the Aspire SDK and its
+packages into every product build. The AppHost therefore lives under `dev/` in its
+own solution file (`WellSiteAutoPilot.Dev.slnx`) and is **not** part of
+`WellSiteAutoPilot.slnx`. Because an unbuilt project rots, it is still built
+whenever `dev/**` or its dependencies change. The product build, installer and
+tests are unaffected.
 
 ## The uncommitted TypeScript API client
 
-The generated client under `src/web/src/api/generated/v1` is not committed (CI
-builds it from the Server's OpenAPI document). A fresh checkout therefore cannot
+The generated client under `src/web/src/api/generated/v1` is not committed (the build
+generates it from the Server's OpenAPI document). A fresh checkout therefore cannot
 run the frontend until that has happened. After the Server is up, the AppHost
 runs `dev/scripts/generate-api-client.mjs`, which waits for
 `/swagger/v1/swagger.json`, saves it to `artifacts/openapi/v1/server.json` and
@@ -133,30 +131,28 @@ runs `npm run generate-api`. The frontend starts only after that completes.
 ## Increments
 
 1. AppHost skeleton under `dev/`: database preparation (modes above), migrator,
-   local nats-server, Server, Vite; TestHeader and Windows launch profiles; one
-   new path-filtered build-only CI job. No runtime change.
+   local nats-server, Server, Vite; TestHeader and Windows launch profiles; a
+   build of the development solution. No runtime change.
 2. Add Integration Gateway, .NET worker, Provider Simulator and the Python worker
    with the existing ports and `WaitFor` ordering.
 3. Windows profile: `Frontend:DevelopmentStaticRoot`, unproxied fixed Server
    endpoint, `vite build --watch`; test that the Server serves the folder only in
    Development.
 4. Replace the manual steps in `frontend-authentication.md`; optionally add an
-   AppHost-based integration smoke in CI.
+   AppHost-based integration smoke test.
 
 ## Delivery and testing
 
-One feature branch and one pull request for the whole AppHost: all increments
-land on the same branch and the PR is marked ready only when the feature is
+The AppHost is delivered as one feature: it is ready only when all increments are
 complete, tested and reviewed. The installer is deliberately not part of the
 AppHost; Aspire runs the services for development, while the NSIS installer and
-its smoke test stay validated by CI on a Windows runner.
+its smoke test stay validated on Windows.
 
 ## Status
 
-All four increments are implemented on the feature branch and the build, tooling
-checks and script checks pass in CI. The AppHost has not been run end to end on a
-developer machine; that run is the remaining acceptance step before the pull
-request leaves draft. Dashboard buttons for reset/save were dropped in favour of
+All four increments are implemented and the build, tooling checks and script
+checks pass. The AppHost has not been run end to end on a developer machine; that
+run is the remaining acceptance step. Dashboard buttons for reset/save were dropped in favour of
 the launch-time `Mode`, which is simpler and fully testable.
 
 ## Out of scope

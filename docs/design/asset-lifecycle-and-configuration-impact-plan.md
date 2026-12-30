@@ -1,7 +1,6 @@
 # Imported Asset lifecycle and configuration impact
 
-Status: implementation plan, 22 October 2026. Reviewed `develop` at
-`cdfda4c6f1481e783a297b12423f3c01b67af6fc` (#259). No runtime change is delivered by this document.
+Status: implementation plan, 22 October 2026, reviewed against `develop` on that date. No runtime change is delivered by this document.
 This is the next-stage plan for `foresite-discovery-import-refresh-plan.md`; it supersedes recommendations
 in that document where they concern the single hierarchy, change acceptance or configuration safety.
 
@@ -211,7 +210,7 @@ on every execution. Source account/scope changes require separate review of obse
    and historical records, input bindings and security scopes. Preserve audit, refuse unsafe deletion, and prove
    fresh reimport/idempotency. Empty-group cleanup follows separately.
 
-Each slice is a cohesive PR with relevant pure tests, real PostgreSQL/HTTP tests, API authorization checks,
+Each slice is a cohesive change with relevant pure tests, real PostgreSQL/HTTP tests, API authorization checks,
 generated client/build verification and browser interaction/layout checks for its UI. Test the simulator's
 source mutations and failures through the Gateway; use large inventories beyond the first discovery page.
 On-prem acceptance must verify ForeSite's actual well/device changes, restricted-account behavior and optional

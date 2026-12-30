@@ -1,9 +1,8 @@
 # Responsive detail focus review
 
-Research and probe preceded implementation. PR #315 reuses ActionButton for copy and refresh,
-adds one shared Status presentation and resolves audit names inside the existing administrator
-read transaction. Its seven CI checks and local frontend lint/build, 253 interaction tests and
-237 logic tests passed before this follow-up.
+Research and probe preceded implementation. The earlier change reuses ActionButton for copy and
+refresh, adds one shared Status presentation and resolves audit names inside the existing
+administrator read transaction.
 
 The actual application was probed at 390px and 1440px using the design-preview fixtures.
 There was no horizontal overflow or browser exception. At 390px keyboard activation of an

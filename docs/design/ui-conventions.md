@@ -1,7 +1,7 @@
 # UI conventions
 
 The rules the web app follows so every page looks and behaves the same. Each rule has a guard test in
-`src/web/tests/` so a new page cannot quietly drift. Sources: Carbon, Atlassian, SAP Fiori, GitHub Primer and
+`src/web/tests/` so a new page cannot quietly drift. Sources: Carbon, Atlassian, SAP Fiori and
 Material guidance on dense data applications.
 
 ## Components (use these, never restyle a button or box per page)
@@ -75,13 +75,13 @@ colour keywords. The real-browser accessibility gate emulates this mode.
 
 ## Tab and page-section navigation (migration contract)
 
-See [Tab navigation design-system inventory and contract — Phase 1](tab-navigation-design-system-phase1.md) for the source audit, proposed component APIs, behavioral preservation matrix, responsive decisions, and future CI guard requirements. **Phase 3 implementation:** `TabStrip`, `PageTabNav`, and `SectionTabs` are shared throughout Logic, Assets, Administration, and Configured Logic details. URL-addressable sections are links; local detail panels are manual-activation tabs. The old `DetailTabs` component and page-specific tab CSS have been removed. The global consistency guard rejects duplicate tab markup and legacy tab CSS.
+See [Tab navigation design-system inventory and contract — Phase 1](tab-navigation-design-system-phase1.md) for the source audit, proposed component APIs, behavioral preservation matrix, responsive decisions, and future guard requirements. **Phase 3 implementation:** `TabStrip`, `PageTabNav`, and `SectionTabs` are shared throughout Logic, Assets, Administration, and Configured Logic details. URL-addressable sections are links; local detail panels are manual-activation tabs. The old `DetailTabs` component and page-specific tab CSS have been removed. The global consistency guard rejects duplicate tab markup and legacy tab CSS.
 
 - **Page-level views:** use the shared `PageTabNav` for URL-addressable sections (Assets, Logic, Administration). It renders labeled native links and `aria-current="page"`, **not** tablist/tab roles. Preserve hashes, counts, permissions and Add/Create actions (the latter remain ordinary `ActionButton` controls outside the navigation strip).
 - **Within a record's detail pane:** use the shared `SectionTabs` for real content tabs and matching tabpanels. Roving keyboard focus must use Left/Right/Home/End; Enter/Space commits a manual-activation tab, especially when selecting it fetches remote history. Preserve draft-edit locks, controlled selection and access filtering.
 - **Appearance:** both use one private `TabStrip` visual foundation, the existing semantic tokens, shared selected/focus/hover styles and the 14px control type scale. Do not add page-specific tab CSS or a parallel tab library.
 - **Responsiveness:** maintain the existing 2:3 master/detail layout. Put page navigation above the panes, inspector tabs inside the selected pane; size to available pane width and provide horizontally reachable overflow without wrapping labels. Add/Create actions must remain visible. Check desktop, tablet, phone, zoom, keyboard and touch.
-- **Prevention:** after migration, CI must reject ad-hoc tablist markup or tab-strip CSS outside shared components and remove old exceptions. A CSS class merely having a rule or using design tokens is **not** sufficient evidence of component consistency.
+- **Prevention:** after migration, guard tests must reject ad-hoc tablist markup or tab-strip CSS outside shared components and remove old exceptions. A CSS class merely having a rule or using design tokens is **not** sufficient evidence of component consistency.
 
 See [Phase 4 component consistency audit](design-system-consistency-phase4.md) for the cross-screen inventory, ownership, first header migration and remaining form/notice/selection work. Form fields and notices follow the existing [Control UI audit](control-ui-audit.md) D1 ownership; do not build a competing kit.
 
@@ -221,7 +221,7 @@ changes which rule wins.
 
 A screen is reviewed against the list in `control-ui-audit.md` section 5: specified first, shared components only, every
 class has a style rule (`css-coverage.test.mjs`), tokens not values, text through `t()`, works at every size and by
-keyboard, seen rendered, and guarded by a test. New screens do not merge until each point is answered in the pull request.
+keyboard, seen rendered, and guarded by a test. A new screen is not accepted until each point is answered in its review.
 
 ## Backlog
 
@@ -230,7 +230,7 @@ keyboard, seen rendered, and guarded by a test. New screens do not merge until e
 
 See [visual hierarchy and task-flow review](visual-flow-review.md) for page order, compact row context, border checks and evidence limits. Summary card appearance belongs to `components/summaryCard.css`; pages may position cards but not override their visual rules.
 
-Shared forms and notices migrate under [#467](https://github.com/abhee15/WellSiteAutoPilot/issues/467); see [component contract and first recommendation migration](shared-form-notices.md). Recommendation decision and explicit execution are migrated first. The explicit legacy field/notice inventory in tests can only shrink; a migrated screen cannot reintroduce raw controls or notices. Specialized search/filter/multi-select components keep their existing ownership.
+Shared forms and notices migrate through the shared form and notice foundation; see [component contract and first recommendation migration](shared-form-notices.md). Recommendation decision and explicit execution are migrated first. The explicit legacy field/notice inventory in tests can only shrink; a migrated screen cannot reintroduce raw controls or notices. Specialized search/filter/multi-select components keep their existing ownership.
 
 Where and how a loading indicator appears follows one contract: [loading states](loading-states.md). Initial
 content of a panel, pane or detail uses `PanelLoading`; a read inside a section is small and left-aligned in the

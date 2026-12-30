@@ -36,7 +36,7 @@ A successful test must return a JSON array. ForeSite `FullErrorMessage` is shown
 ForeSite exposes no version endpoint, so compatibility is never claimed from the connection alone. The profile
 the discovery slice was exercised against is ForeSite 5.7.1 (WellService). The live check is opt-in:
 `FORESITE_BASE_URL=http://server dotnet run --project tests/WellSiteAutoPilot.ForeSiteAdapterTests` as a Windows
-identity ForeSite knows. The recorded checks always run in CI.
+identity ForeSite knows. The recorded checks always run with the automated tests.
 
 ## Discovery
 

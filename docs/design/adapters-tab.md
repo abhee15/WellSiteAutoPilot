@@ -4,7 +4,7 @@ Status: built (supersedes the screen part of [adapter-capability-reference](../i
 
 ## Why it changed
 
-The tab was built in November (#484, #485) as a reference to the Integration Gateway's typed adapter API: calls, synthetic
+The tab was built in November as a reference to the Integration Gateway's typed adapter API: calls, synthetic
 request and response JSON, field schemas and byte limits, by capability group. Since then ADR-013 made the adapter's
 descriptor the only source of provider facts for authoring, the offline kit and execution, and the generated adapter file
 (`adapter.json`, `modules/authoring/adapters`) became what a module is written against. The tab showed none of that: not the
@@ -47,7 +47,7 @@ A connection's details link to its adapter (`#connections/adapters:<key>`), and 
 - Metadata only. The page makes no provider read and names no saved record: no connection, setting, secret or asset
   identity. It requires `connections.read`.
 - One description, not a second registry. Readings come from the descriptor's read operations, which the read rules and the
-  adapter file are derived from. CI holds them together: the made-up test adapter's end-to-end check compares the adapter
+  adapter file are derived from. The automated tests hold them together: the made-up test adapter's end-to-end check compares the adapter
   file with the page's readings and classes, and the adapter file with the one a downloaded project carries.
 - Health stays on the Status page. It belongs to a connection, not to adapter code.
 - Provider-neutral. Nothing on the page names a provider; every word for an asset, class, reading or failure comes from the

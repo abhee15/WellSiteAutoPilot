@@ -1,6 +1,6 @@
 # Shared fields, notices and confirmations
 
-Tracking: #467. UI-only foundation from control-ui-audit.md D1; independent of the domain proposals in the open #418 design PR. The current priority is this foundation and the first recommendation-flow migration. Populated Overview aesthetics is queued separately.
+UI-only foundation from control-ui-audit.md D1; independent of the separate, still-open control/recommendation domain proposals. The current priority is this foundation and the first recommendation-flow migration. Populated Overview aesthetics is queued separately.
 
 ## Components and behavior
 
@@ -18,9 +18,9 @@ Explicit execution: proposal and existing facts → consequence notice and ackno
 
 ## Ownership and rollout
 
-Fields own forms.css; notices own notice.css. Pages may position wrappers but may not override these classes' visual properties. Controls expose native attributes/ref but do not accept arbitrary style/class overrides. Existing legacy controls/notices are inventoried by file/count and can only shrink; new raw usages or growth fail CI. Migrated screens must stay at zero raw form controls and notices. Existing specialized search, multi-select and filter owners remain intact.
+Fields own forms.css; notices own notice.css. Pages may position wrappers but may not override these classes' visual properties. Controls expose native attributes/ref but do not accept arbitrary style/class overrides. Existing legacy controls/notices are inventoried by file/count and can only shrink; new raw usages or growth fail the test. Migrated screens must stay at zero raw form controls and notices. Existing specialized search, multi-select and filter owners remain intact.
 
-Continue one reviewed PR at a time through remaining control forms, Logic assignment/revisions/schedules, then Connections. Do not merge the broader unapproved domain model from #418 as part of this task.
+Continue one reviewed change at a time through remaining control forms, Logic assignment/revisions/schedules, then Connections. Do not bring in the broader unapproved domain model as part of this task.
 
 ## Validation
 
@@ -32,4 +32,4 @@ Primary guidance: https://www.w3.org/WAI/tutorials/forms/ ; https://www.w3.org/W
 
 The implementation adds connected short-reason validation and routes the recorded-decision outcome through Notice. Local verification: 349 UI tests and 548 interaction tests; typecheck, production build and lint. Browser checks cover before/after decision, invalid reason, pending submission, retained edits after failure, saved outcome and execution refusal at 1440/900/420/320px; read-only visits retain no decision or execution controls. Native field fixtures verify label/value typography against tokens, required/read-only/disabled states, focus, touch targets and computed contrast. The visual-review workflow publishes form fixtures and whole-page before/after screenshots with JSON audits. No API proxy or live provider is used.
 
-The legacy inventory starts at 47 files with remaining raw controls or message roles. It makes existing debt explicit and rejects new usages or count growth by default; shrinking entries must be removed as migration proceeds. Rendered review remains necessary for legacy selectors and semantic layout. #469 (Recommendations organization/scrolling) and #468 (populated typography/data presentation) are queued for the next prioritization checkpoint.
+The legacy inventory starts at 47 files with remaining raw controls or message roles. It makes existing debt explicit and rejects new usages or count growth by default; shrinking entries must be removed as migration proceeds. Rendered review remains necessary for legacy selectors and semantic layout. Recommendations organization/scrolling and populated typography/data presentation are queued for the next prioritization checkpoint.

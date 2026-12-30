@@ -4,11 +4,11 @@ The Server pushes a coarse "something changed" signal so the browser can refetch
 polling interval. The signal never carries data. This note describes what is built; the decision and its
 reasons are in `docs/adr/ADR-008-live-update-signal.md`.
 
-> **Open release gate (issue #92): Windows Negotiate behaviour for browser WebSockets is UNVERIFIED.**
+> **Open release gate: Windows Negotiate behaviour for browser WebSockets is UNVERIFIED.**
 > Negotiate on Kestrel is connection bound and a browser cannot add an `Authorization` header to a
 > WebSocket. The hub uses the host's single authentication scheme, exactly like the REST API, and nothing
 > else. Whether a real browser can authenticate a `/hubs/changes` connection against a Windows domain has
-> not been tested. CI proves the hub only with the `TestHeader` scheme and a non-browser client. Until
+> not been tested. The automated tests prove the hub only with the `TestHeader` scheme and a non-browser client. Until
 > `tools/ci/verify-windows-negotiate.ps1` data exists, treat the hub as unproven in production and rely on
 > the polling fallback. Long polling stays enabled by default as a possible fallback transport.
 
@@ -62,7 +62,7 @@ Any new endpoint that changes one of these areas needs `.NotifiesChange(...)`.
   recover. Raising a notification cannot fail the request that raised it.
 - Permission changes reach live connections within `RecheckSeconds` (default 60 s), not instantly.
 - In-process only. A second Server instance would need a backplane for the seam.
-- Not in the reviewed v1 API route group; `tools/ci/check_api_authorization.py` is unaffected.
+- Not in the reviewed v1 API route group, so the API authorization inventory does not list it.
 
 ## Settings (`ChangeSignal` section)
 

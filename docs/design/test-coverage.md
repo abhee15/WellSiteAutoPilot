@@ -1,8 +1,8 @@
 # Frontend test coverage
 
 `npm run test:coverage` (in `src/web`) runs the interaction suite with V8 coverage and fails when it drops below the
-thresholds in `vitest.config.ts`. CI runs it in place of the plain interaction run and prints the numbers in the run
-summary.
+thresholds in `vitest.config.ts`. The automated tests run it in place of the plain interaction run and print the
+numbers.
 
 | Measure | Floor |
 |---|---|
@@ -20,4 +20,4 @@ Weakest files still worth a test: `grantAdministration.ts`, `schedulerReadAuthor
 `rulesEditorSymbols.ts`, `AuthoringRunState.tsx`, `OperationsViewControls.tsx`, `ConfiguredLogicSchedulePanel.tsx`.
 
 Live ForeSite and CygNet runs are not possible in the cloud workspace; the offline adapter tests and the provider
-simulator job in CI stand in for them.
+simulator tests stand in for them.

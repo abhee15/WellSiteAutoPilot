@@ -1,6 +1,6 @@
 # Themes and front-end hardening: plan
 
-Status: the six steps below are done; the lint follow-ups in step 5 remain. This records the design decisions so each pull request can be checked against them.
+Status: the six steps below are done; the lint follow-ups in step 5 remain. This records the design decisions so each change can be checked against them.
 
 ## Decisions
 
@@ -30,7 +30,7 @@ Status: the six steps below are done; the lint follow-ups in step 5 remain. This
    `refs` (12) and `purity` (10, mostly "now" read while rendering relative times). An inline disable states its
    reason beside it.
 6. Done: the Server sends a content security policy and related headers (`Security/SecurityHeaders.cs`), and
-   Dependabot proposes monthly updates into `develop` once its file reaches the default branch. HTTP Strict
+   dependency updates are proposed monthly. HTTP Strict
    Transport Security is not sent: it depends on how each site manages certificates and needs a deployment decision.
 
 ## Traps found in review

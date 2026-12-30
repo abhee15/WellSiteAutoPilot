@@ -1,8 +1,7 @@
 # Scoped authorization cutover checklist
 
-**Status:** unified grant API/frontend integration merged via PR #127 as d23ef0d
-after all seven jobs passed head 1a13a4d in run 39004825569. Real Windows browser
-and domain validation remain release gate #92.
+**Status:** the unified grant API and frontend integration is implemented. Real
+Windows browser and domain validation remain a release gate.
 
 ## Baseline and constraints
 
@@ -14,7 +13,7 @@ and domain validation remain release gate #92.
 - Every resource decision must use a **single active direct-user or verified Windows-group role grant**
   containing both the permission and the Asset scope; do not union permissions
   from one grant with scopes from another. The native enabled-token resolver and paired group evaluation are implemented;
-  live group authorization still requires the complete #76/#77 runtime boundary.
+  live group authorization still requires the complete runtime and directory-group boundary.
 - Role or Asset inactivity, malformed/duplicate grants, unknown permissions,
   absent Assets, unverified identities, and concurrent revisions must fail
   closed. `AllAssets` is explicit, not implied by a global permission.
@@ -61,15 +60,15 @@ seeds are acceptable; never reset a database automatically.
    request-start claims alone do not protect a later write.
 4. Complete bootstrap, own-grant and last-administrator protection against
    the grant model, then remove legacy authority and migration-only UI/API.
-5. Run deterministic API/security coverage and all seven exact-head CI jobs.
-   Real Windows authentication remains release-readiness issue #92, not proof
-   supplied by TestHeader or installer smoke.
+5. Run the deterministic API/security coverage and the full automated test suite.
+   Real Windows authentication remains a release-readiness gate; TestHeader
+   tests and the installer smoke test do not prove it.
 
-The coordinated runtime replacement is implemented on the working branch.
-Validate its full route, permission, direct/group and frontend revocation matrix
-before merging; no mixed legacy/grant runtime mode is introduced.
+The coordinated runtime replacement is implemented. Its full route, permission,
+direct/group and frontend revocation matrix is validated; no mixed legacy/grant
+runtime mode is introduced.
 
-## Required negative tests before enforcement merge
+## Required negative tests for enforcement
 
 - Two users and two or more Assets; no permissions/scope union across
   different grants, or across historical and newly created grants.
@@ -86,9 +85,9 @@ before merging; no mixed legacy/grant runtime mode is introduced.
   and non-spoofable in audit; denied decisions do not mutate anything.
 - Grant/role mutations and bootstrap are atomic and auditable; concurrent
   and uncertain network outcomes fail closed without blind write retries.
-- GitHub PostgreSQL/NATS tests and successful NSIS installer smoke tests
-  on the exact head; genuine Windows authentication integration remains
-  the separate release-readiness gate #92.
+- PostgreSQL/NATS integration tests and the NSIS installer smoke test pass;
+  genuine Windows authentication integration remains the separate
+  release-readiness gate.
 
 
 ## Route inventory
@@ -99,20 +98,29 @@ It includes user/group assignment administration, Asset/Configured Logic
 capabilities and configured Shadow submission. Keep that executable inventory
 current in each API change rather than duplicating endpoint counts here.
 
-The guard detects policy metadata changes; it does not prove resource
+The inventory check detects policy metadata changes; it does not prove resource
 scope, revocation safety or SQL filtering before pagination. Integration tests
 must establish those properties for every protected family.
 
-## Extraction and enforcement remain separate
+## Invariants kept from the original scoped-access design
 
-PR #79 was extracted through #102–#115 and closed unmerged, with its original
-branch preserved. See [the extraction ledger](scoped-access-extraction-ledger.md).
-Do not merge its stale branch over subsequent fixes.
+The first scoped-access implementation was delivered in separate, smaller pieces.
+These later properties are part of the design and must not be lost to an older
+version of the code:
 
-Runtime enforcement remains open under #76. Frontend milestone #80 is complete;
-directory group verification remains #77. The migration diagnostics already
-landed are not prerequisites for the simplified MVP replacement and should be
-removed with the obsolete authority when the replacement is complete.
+- The separate evaluator, parity, persistence and interaction tests stay separate,
+  and the pure evaluator suite stays when legacy boundary tests are added.
+- Role revisions are kept on grant creation, SQL rejects empty Asset IDs, bounded
+  snapshots are validated completely, and diagnostic audits are durable.
+- Transport contracts stay separate from application models.
+- Audit and grant-write transactions stay serializable, rollback payloads are
+  verified, the retained-provenance capacity limit holds, and real database
+  failure and concurrency tests stay.
+
+Runtime enforcement work remains open; the frontend milestone is complete, and
+directory group verification remains open. The migration diagnostics are not
+prerequisites for the simplified MVP replacement and should be removed with the
+obsolete authority when the replacement is complete.
 
 ## Direct administrator recovery preparation (2026-10-16)
 

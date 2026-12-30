@@ -1,8 +1,8 @@
 # Structured ForeSite surface-card reads
 
-This extends the existing saved-connection/session/read-plan path for #302. The
-`poc/cards-e2e` branch is evidence only; its runtime gates and local Aspire changes
-are not merged. Scalar V1/V2 execution and scalar wire values retain their shapes.
+This extends the existing saved-connection/session/read-plan path to structured
+data. The surface-card POC is evidence only; its runtime gates and local Aspire
+changes are not part of the product. Scalar V1/V2 execution and scalar wire values retain their shapes.
 
 ## Contract and execution
 
@@ -70,4 +70,4 @@ PostgreSQL evidence persistence through NATS. An Unknown-quality fixture proves
 failed input diagnostics persist without card payloads or module results. The
 read-plan authorization suite also runs with structured inputs, including identical
 well IDs on two connections, grant revocation and source/revision changes. UI tests inspect escaped structured
-values without numeric coercion. CI does not access a live ForeSite installation.
+values without numeric coercion. The automated tests do not access a live ForeSite installation.

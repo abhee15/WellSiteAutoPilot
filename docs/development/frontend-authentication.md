@@ -131,10 +131,10 @@ separate release gate from portable Vite proxy tests.
 between the Vite middleware server and a loopback mock backend. It checks
 challenge/denial, identity injection, browser-header spoof resistance, health
 header removal, explicit opt-in, invalid identities and rejection of remote
-targets. This catches frontend proxy regressions in ordinary PR CI before
-developers encounter them.
+targets. This catches frontend proxy regressions in the ordinary automated tests
+before developers encounter them.
 
-The existing Windows installer CI validates production packaging, not a domain-
+The existing Windows installer smoke test validates production packaging, not a domain-
 joined real-browser Negotiate handshake. A separate native Windows IWA
 browser/intranet validation gate is still required for release and customer
 field deployments, and must be recorded as passed or explicitly not run.
@@ -158,7 +158,7 @@ work. Malformed/error responses leave that area's data empty and show a refresh
 message. These are presentation hints: resource capabilities and all backend
 checks remain authoritative on every action.
 
-Until the #76/#77 runtime replacement, the server derives this permission list
+Until the runtime and directory-group replacement, the server derives this permission list
 from the same persisted legacy roles as current backend policies. Proposed
 custom/direct/group grants do not gain runtime authority through this DTO.
 The final grant cutover must replace that one permission source together with
@@ -168,7 +168,7 @@ consume the resulting keys without depending on built-in role names.
 ## Reproducible frontend dependencies
 
 Use `npm ci` in `src/web` for a clean install from the committed
-`package-lock.json`; CI uses the same command. It rejects a manifest/lockfile
+`package-lock.json`; the automated build uses the same command. It rejects a manifest/lockfile
 mismatch instead of silently resolving new package versions. For an intentional
 dependency change, use `npm install`, review the manifest and lockfile diff,
 run the frontend checks, and commit both files together. Keep optional platform

@@ -73,4 +73,4 @@ suite database and trusted offline module fixture, exercising middleware, scoped
 creation, immutable history, conflicts, revocation and transactional actor/correlation
 audits. Separate PostgreSQL-context races reproduce competing activation and stale
 revision-number creation. This does not validate a real Windows browser Negotiate
-handshake; the release gate remains #92.
+handshake; the release gate remains open.

@@ -2,7 +2,7 @@
 <!--
   Product code only. Test harnesses, live-only validations, simulators, design-time
   and generated EF migration code would distort the measure, so they are left out.
-  Used by every CI job that starts a dotnet-coverage session (see "CI guardrails" in CONTRIBUTING.md).
+  Used by every CI job that starts a dotnet-coverage session (see "CI guardrails" in .github/CONTRIBUTING.md).
 -->
 <Configuration>
   <CodeCoverage>

@@ -38,7 +38,7 @@ files. The Gateway refuses to start without both verifiers, and the worker refus
 
 Supply the same settings as configuration or environment: `Security__Callers__server__Verifier`,
 `Security__Callers__worker__Verifier` for the Gateway and `Security__ServiceKey` for the worker. The Aspire host
-generates fresh keys for each local run; CI generates them in the workflow steps.
+generates fresh keys for each local run; automated tests generate their own.
 
 ## What this protects against
 

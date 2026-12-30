@@ -1,6 +1,6 @@
 # Presentation and consistency review
 
-Reviewed against `develop` at `d1b46d77`, 5 November 2026. Tracking: [#460](https://github.com/abhee15/WellSiteAutoPilot/issues/460).
+Reviewed against `develop` on 5 November 2026.
 
 ## Findings and decisions
 
@@ -15,7 +15,7 @@ Reviewed against `develop` at `d1b46d77`, 5 November 2026. Tracking: [#460](http
 | P1 | When a configuration is selected, `run-col-secondary` hides its target/revision/last-run columns to fit the list pane. The remaining name alone loses operational context. | Carry the target/view and module/version into compact row metadata, instead of relying on columns that disappear. The selected detail should lead with current behavior, then drafts, then history. |
 | P1 | Assignment setup repeats a field heading, explanatory paragraph and label for simple controls; view identity appears in multiple sections. The screenshot is much taller than its actual decisions warrant. | Next layout pass: compact module/name section; one target summary; schedule; concise review; advanced settings and source provenance behind one disclosure level. Keep required settings and validation errors visible. Avoid turning independent sections into a step wizard. |
 | P1 | New assignment uses a repeat number/unit; legacy `ConfiguredLogicSchedulePanel` frequency editing still asks for seconds. | Reuse the schedule field pattern when the schedule editing lifecycle is revised. Preserve server constraints and calendar anchors; do not disguise calendar months as fixed seconds or silently change live schedules. |
-| P2 | Notices use `status-error`, `execution-detail-error` and bare alert markup in different screens. Form captions also have page-specific CSS selectors. | Follow the existing shared form/notice ownership in `control-ui-audit.md` and #418. Build one field/notice contract, then migrate consumers; do not create a second kit in this review. |
+| P2 | Notices use `status-error`, `execution-detail-error` and bare alert markup in different screens. Form captions also have page-specific CSS selectors. | Follow the existing shared form/notice ownership in `control-ui-audit.md`. Build one field/notice contract, then migrate consumers; do not create a second kit in this review. |
 
 ## Tab review
 
@@ -38,7 +38,7 @@ The compact contextual links in Overview, Runs, recommendations and connection r
 
 ## Logic organization: implementation sequence
 
-1. Fix the shared action/link mismatch, duplicate title and demonstrated narrow-screen defects in a focused PR.
+1. Fix the shared action/link mismatch, duplicate title and demonstrated narrow-screen defects in one focused change.
 2. Group module versions by module ID. Keep approval state and actions at version level. Use the existing master/detail pattern; keep matching search/filter results explicit, and preserve selected versions during refresh.
 3. Improve configuration rows and detail hierarchy around target, active revision, drafts, schedule and latest run. Keep each independently scheduled configuration distinct.
 4. Migrate contextual and inline links to their shared owners across the app; check keyboard focus, touch spacing, destination wording and visual emphasis in context.

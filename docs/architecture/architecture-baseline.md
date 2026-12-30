@@ -139,4 +139,4 @@ This boundary keeps the AutoPilot core provider-neutral and prevents provider re
 - Windows services/processes installed through NSIS + a WellSite AutoPilot-owned .NET bootstrapper.
 - Controlled .NET and Python runtimes are preferred for offline deployment.
 - Product upgrades enter Maintenance/Control Inhibit before binaries or schema are changed.
-- CI should continuously produce installable Windows artifacts once the application skeleton is present.
+- Every build should produce installable Windows artifacts once the application skeleton is present.

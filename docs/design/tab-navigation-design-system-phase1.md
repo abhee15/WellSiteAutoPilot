@@ -1,6 +1,6 @@
 # Tab navigation design-system inventory and contract — Phase 1
 
-Status: **Phase 1 design contract; no production UI changes in this PR.**
+Status: **Phase 1 design contract; no production UI changes in this phase.**
 Baseline: `develop` as inspected on 2026-11-03.
 Next steps: Phase 2 shared primitives and initial migration; Phase 3 remaining migration and enforceable guards.
 Related: [UI conventions](ui-conventions.md), [Control UI audit](control-ui-audit.md), [Logic details refinement](logic-details-refinement.md), [Frontend tokens](../development/design-tokens.md).
@@ -113,11 +113,11 @@ Phase 2/3 must extend `src/web/tests/consistency.test.mjs` (or introduce an equi
 5. Add shared-component interaction tests: selection, keyboard movement/manual activation, disabled/permission cases, ARIA relations, deep links and browser history, focus retention after selection and when narrowing the pane.
 6. Capture **before/after rendered views** for each of the four surfaces at wide/two-pane, tablet/narrow-panel and phone sizes. Check selected, hover, focus, disabled and overflow states; automated tests cannot prove pixel-level consistency alone.
 
-Continue running the repo's existing `npm run test:ui`, `npm run test:interaction`, `npm run lint`, `npm run typecheck` and `npm run build` where generated client prerequisites are available. Follow the PR template, merge only with required checks green; do not alter unrelated authorization, API or database contracts.
+Continue running the repo's existing `npm run test:ui`, `npm run test:interaction`, `npm run lint`, `npm run typecheck` and `npm run build` where generated client prerequisites are available. Keep every check passing; do not alter unrelated authorization, API or database contracts.
 
 ## 6. Sequence and ownership
 
-- **Phase 1 — this PR:** source inventory, architecture/behavior contract, preservation matrix and updated design-system conventions. Documentation only; no user-visible change.
+- **Phase 1 — this document:** source inventory, architecture/behavior contract, preservation matrix and updated design-system conventions. Documentation only; no user-visible change.
 - **Phase 2 — foundation + first consumers:** implement and test `TabStrip` / `PageTabNav` / `SectionTabs`; migrate **Logic and Assets**; keep existing navigation URLs and create/add actions. Adjust only tests affected by those two migrations.
 - **Phase 3 — remaining consumers and prevention:** migrate **Administration and Configured Logic detail**; address manual activation and handoff behavior; remove legacy CSS and test exceptions; enforce no duplicate tabs and add rendered review evidence.
 - **Phase 4 — separate consistency backlog:** inventory other repeated components (forms, notices, headings, status, selection state and action placement), compare with the existing Control UI rework, prioritize gaps and do not implement competing form/notice components. This is not a prerequisite for the tab fix.

@@ -35,4 +35,4 @@ authenticated topology/Object Store round trip across broker restart, rejection
 of an anonymous package source, protected-file serializers and credential-only
 environment precedence. Windows installer smoke reads its generated credential
 and runs the same broker acceptance/rejection checks against the installed
-service. CI test tokens are ephemeral and masked.
+service. Test tokens are ephemeral and masked.

@@ -2,7 +2,7 @@
 
 ## Status
 
-**Proposed for implementation.** Design baseline for [enterprise access initiative #73](https://github.com/abhee15/WellSiteAutoPilot/issues/73). No runtime security behavior changes until a verified cutover. Revisit choices with testable evidence; changes require a new ADR or an explicit revision.
+**Proposed for implementation.** Design baseline for the enterprise access initiative. No runtime security behavior changes until a verified cutover. Revisit choices with testable evidence; changes require a new ADR or an explicit revision.
 
 ## Context
 
@@ -51,7 +51,7 @@ Core predicate:
 - **Never** first union roles from every assignment and separately union Asset scopes. The role and its Asset restriction stay together.
 - Multiple grants are additive only **as complete tuples**. No initial negative-grant ACLs, inheritance or arbitrary custom policy language.
 - A `DeploymentWide` assignment is explicit, audited, and requires a privileged actor; a null/empty Asset collection must never mean global access.
-- Asset scope expansion to descendants is **not** automatic. ADR for #65 must explicitly specify bound Asset visibility, execution fan-out, effective descendant authorization and reparenting. Default remains exact Asset IDs.
+- Asset scope expansion to descendants is **not** automatic. The Asset hierarchy execution design must explicitly specify bound Asset visibility, execution fan-out, effective descendant authorization and reparenting. Default remains exact Asset IDs.
 - A deployment-wide permission (`security.roles.manage`, etc.) cannot be conferred by a Well-scoped grant; enforce permission type/scope compatibility at write time **and** evaluation time.
 - `User.IsActive = false` denies access even when a Windows group would otherwise grant it.
 - Unknown role IDs, unknown permission keys, unsupported provider identities, invalid scope nodes, inconsistent versions and stale/untrusted group proof fail closed.
@@ -131,10 +131,10 @@ supersedes the earlier staged production-migration plan for phase one.
    the release branch is cut; customer deployments then require tested
    data preservation, compatibility and recovery.
 
-Directory groups remain a separate feature under #77. Unverified group
-identities cannot grant access. Real Windows authentication remains an
-independent release-readiness gate under #92; deterministic identity/API
-security tests and all seven CI jobs still validate each merge.
+Directory groups remain a separate feature. Unverified group identities cannot
+grant access. Real Windows authentication remains an independent
+release-readiness gate; deterministic identity/API security tests and the full
+automated test suite still validate each change.
 
 ## Required acceptance tests
 
@@ -151,18 +151,18 @@ security tests and all seven CI jobs still validate each merge.
 
 ## Implementation slices and quality gates
 
-Deliver cohesive end-to-end PRs, each with backend/service/persistence/API/frontend/testing where relevant:
+Deliver cohesive end-to-end steps, each with backend/service/persistence/API/frontend/testing where relevant:
 - **Catalog and role authoring**: seeded system roles, product permission metadata, guarded CRUD/clone, persisted revisions/audits, Admin UI, contract and security tests.
 - **Scoped assignments + evaluator**: direct user assignment UI/API, resource-aware policy checks, SQL-filtered collections and complete replacement of legacy authority.
 - **Windows group assignments**: token SID resolution, optional directory browser adapter, group mapping UI, freshness controls, outage tests.
-- **Replacement and hardening**: remove obsolete legacy paths, verify revocation, last-admin safety and audit; validate the complete runtime with CI. Group membership and customer upgrades have their own readiness gates.
+- **Replacement and hardening**: remove obsolete legacy paths, verify revocation, last-admin safety and audit; validate the complete runtime with the automated tests. Group membership and customer upgrades have their own readiness gates.
 
-Every security API change receives negative permission tests (including non-Admin callers), cross-scope test fixtures, optimistic concurrency tests and audit checks; CI verifies PostgreSQL migration, Windows-host install, API/React and engineering conventions.
+Every security API change receives negative permission tests (including non-Admin callers), cross-scope test fixtures, optimistic concurrency tests and audit checks; automated tests verify PostgreSQL migration, Windows-host install, API/React and engineering conventions.
 
 ## Trade-offs / open details
 
 - Initial single-customer/deployment tenancy; do not introduce speculative cloud multi-tenancy.
-- Exact Assets only initially; future descendant mode depends on #65 design.
+- Exact Assets only initially; future descendant mode depends on the Asset hierarchy execution design.
 - Group scope proof freshness and fail-closed policy must be validated with target customer Windows/AD infrastructure and deployment account models.
 - Highly privileged group mappings may require two-person approval at customers' option; do not assume a second approver exists in V1.
 - Avoid storing arbitrary customer-generated role expressions or scripts. Introduce conditional policy languages only when concrete requirements demand them.
@@ -177,7 +177,5 @@ Every security API change receives negative permission tests (including non-Admi
 
 ## Related
 
-- Enterprise initiative: #73
-- Existing Asset hierarchy execution semantics: #65
-- Repository conventions and maintainability: #69
+- Repository conventions and maintainability: `docs/engineering-conventions.md`
 - ADR-001 service boundaries; ADR-002 persistence; ADR-004 API versioning.

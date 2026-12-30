@@ -9,7 +9,7 @@ controller values in Surveillance. LastScanTime is the latest scan issued;
 LastGoodScanTime is the latest successful scan that returned values. This
 clarification supersedes the earlier assumption that a shared scan timestamp
 cannot establish controller acquisition time. It is domain-owner evidence,
-not a claim that cloud CI accessed the live installation.
+not a claim that the automated tests accessed the live installation.
 
 | Logical quantity | ForeSite Surveillance field | Unit | Acquisition time |
 | --- | --- | --- | --- |
@@ -68,7 +68,7 @@ coverage remain.
 
 No API shape, database migration, installer setting, scheduled-live authority or
 provider write is added. Run the saved-connection manual Shadow acceptance in
-foresite-local-shadow-checklist.md on the actual Windows installation after CI.
+foresite-local-shadow-checklist.md on the actual Windows installation after the automated tests pass.
 Record build/package/configuration/source revisions and compare the current
 values and LastGoodScanTime. Partial datagroup or unexpected point validity
 behavior must be investigated rather than hidden by widening freshness limits.

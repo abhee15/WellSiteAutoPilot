@@ -56,5 +56,5 @@ operation name.
 
 ## Needs from the live environment
 
-F10 (what quality "Unknown" means), F11 (lift type), F12 (current and history quantities per lift type); see
-`gaps/live-environment-clarifications.md` on `gaps/module-authoring`.
+F10 (what quality "Unknown" means), F11 (lift type), F12 (current and history quantities per lift type); see the live-environment
+clarifications in the module authoring findings list.

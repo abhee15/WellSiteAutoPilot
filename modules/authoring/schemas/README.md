@@ -125,7 +125,7 @@ cd src/web && npm run generate-rules-contract
 
 Commit the changed files with the C# change.
 
-## What CI checks
+## What the tests check
 
 - The execution contract V2 tests fail with "Rules contract file ... is out of
   date" when the checked-in files differ from what the C# model produces.
@@ -192,8 +192,8 @@ from its rules (`<module>-<version>-dotnet.zip`): `wsa-project.json`, the adapte
 stub, the manifest naming the written module as its entry point, and under
 `code/` the C# project, `LogicModule.cs` (the module's shape), `Formulas.cs`
 (every formula as a method), a README, and the module SDK it compiles against
-in `code/sdk`. It gives the same result as the rules on every input; CI builds it
-for every sample and runs each scenario through both. Rules that do not yet pass
+in `code/sdk`. It gives the same result as the rules on every input; automated tests
+build it for every sample and runs each scenario through both. Rules that do not yet pass
 the checks of a submitted draft are refused with the failing check (a draft with
 no rules with `GUIDED_RULES_MISSING`), and any other format with
 `MODULE_PROJECT_FORMAT_UNKNOWN`. Build it with `dotnet publish code/<project>.csproj

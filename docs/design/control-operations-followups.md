@@ -1,12 +1,12 @@
 # Control operations: follow-up designs for discussion
 
 Status: **proposed, for discussion. Nothing here is built.** Owner decisions so far: manifest v2 is extended with declared
-commands (section 3), Control history starts as a tab (section 4), and both pause and cadence editing are needed (section 5). It comes from a review of the control work merged on `develop`
+commands (section 3), Control history starts as a tab (section 4), and both pause and cadence editing are needed (section 5). It comes from a review of the control work in `develop`
 (Execute, kill switch, autonomy policy editor, commands awaiting a decision, Schedules tab) and turns each finding into a
 design that fits how the app already works (`docs/design/ui-conventions.md`, the scoped-capability pattern, the live-update
 signal). Each section ends with a recommendation and the decision it needs.
 
-Each item was checked against the code unless it says otherwise. What the PoC branch does is reference only.
+Each item was checked against the code unless it says otherwise. What the PoC does is reference only.
 
 ## 1. Commands in doubt must never be hidden
 
@@ -274,10 +274,10 @@ Open points for discussion: whether Resume should offer "run once now" (manual S
 
 ### 5.7 Adapter minimum frequency (delivery step 3)
 
-**Status: delivered** in #398 (descriptor field, cache, scheduler skip) and #399 (control service, contract, screens). The execution
+**Status: delivered** (descriptor field, cache, scheduler skip; control service, contract, screens). The execution
 snapshot does not yet record the schedule version (5.6 step 1 note); it is the one deliberate gap left in 5.6.
 
-Pause, resume and frequency change are delivered (#394, #395, #396). The server-wide bounds (15 seconds to 7 days) are
+Pause, resume and frequency change are delivered. The server-wide bounds (15 seconds to 7 days) are
 the only floor today. A provider can need a slower floor than that, and the logic's own adapter is what knows it.
 
 - **Where it lives.** `AdapterDescriptor.MinimumScheduleSeconds` (int, default 0 = no adapter-specific floor), owned by the
@@ -311,7 +311,7 @@ Steps: (1) descriptor field, cache port, scheduler skip and tests; (2) control s
   the existing `ScheduleOccurrences.NextAfter`, so there is one implementation. The browser copy and its mirror test can then
   be deleted.
 - **Hard-coded "only the simulator" wording** appears in three messages. Proposal: one message key driven by whether any
-  `Provider` sink is enabled, changed in the same pull request that first allows a `Provider` policy, with a test that fails
+  `Provider` sink is enabled, changed in the same change that first allows a `Provider` policy, with a test that fails
   if the two drift.
 - **Operator documentation.** `execution-modes.md` describes the gate but not what a person does. Add an operator runbook:
   the kill switch, executing, what each gate message means, in-doubt commands (verify versus resolve and what to check on
@@ -326,11 +326,11 @@ Steps: (1) descriptor field, cache port, scheduler skip and tests; (2) control s
 | 1 | Status filter, oldest-first with age, capability on the response, Overview item (sections 1 and 2) — done | none |
 | 2 | Policy duplicate check on the server (section 3) — done | none |
 | 3 | Server-provided next run — done; last run still needs the decision on exposing run status (section 6) | decision on exposing run status |
-| 4 | Pause and resume (section 5.6 steps 1 and 2) — done (#389 to #396) | none |
+| 4 | Pause and resume (section 5.6 steps 1 and 2) — done | none |
 | 5 | Manifest `controlCommands` and the policy editor using it (section 3) | contract owners' review of the shape |
-| 6 | Cadence change with adapter minimums (section 5.6 step 3) — done (#397 to #399); no adapter sets a floor yet | provider-stated limits from the owner |
+| 6 | Cadence change with adapter minimums (section 5.6 step 3) — done; no adapter sets a floor yet | provider-stated limits from the owner |
 | 7 | Control history tab (section 4) | none |
 | 8 | Operator runbook (section 6) — done, `docs/implementation/control-operator-runbook.md` | none |
 
-Steps 1 and 2 are small enough to merge on their own with CI. Steps 4 to 7 change shared contracts or add screens, so each
-gets its own pull request, and the manifest and schedule-state changes (steps 4 and 5) are reviewed as contracts first.
+Steps 1 and 2 are small enough to deliver on their own. Steps 4 to 7 change shared contracts or add screens, so each
+is delivered and reviewed on its own, and the manifest and schedule-state changes (steps 4 and 5) are reviewed as contracts first.

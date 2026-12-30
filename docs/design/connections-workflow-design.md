@@ -2,9 +2,9 @@
 
 Updated: 2026-10-20.
 Status: **proposal for owner review.** Nothing here is implemented. It builds on the owner-agreed simple-first
-direction in PR #205 (`docs/architecture/connections-and-asset-discovery.md` and
-`docs/development/connections-implementation-plan.md`) and on the findings of the `poc/connections-205` branch
-(`docs/poc/connections-205-findings.md`). Where this document and #205 differ, this one records the later
+direction (`docs/architecture/connections-and-asset-discovery.md` and
+`docs/development/connections-implementation-plan.md`) and on the findings of the connections POC
+(`docs/poc/connections-205-findings.md`). Where this document and that direction differ, this one records the later
 conversation of 2026-10-20 and should be reconciled when both are reviewed.
 
 ## 1. Outcome
@@ -68,7 +68,7 @@ Rules that change or are made explicit:
   when write support is designed.
 - A future per-connection scope is deferred; it would be a new resource kind.
 
-Each endpoint is registered in the API authorization CI check. The seeded Administrator role must be migrated to
+Each endpoint is registered in the API authorization inventory. The seeded Administrator role must be migrated to
 hold every new permission, because bootstrap verifies the role holds exactly all of them. The UI follows server
 hints (`/security/me`, per-resource capability flags) and the server re-authorizes every request.
 
@@ -182,7 +182,7 @@ that Assets already use.
 
 0. Import, Views, change checking and the Assets page changes (source section, views selector, needs-attention filter) follow in that order after the connection and ForeSite steps below.
 1. Framework permissions: add `asset-types.manage` and `asset-types.hide`, relax the root and type fences, add
-   hide and delete for types, migrate the seeded Administrator role, update tests and the CI authorization check.
+   hide and delete for types, migrate the seeded Administrator role, update tests and the API authorization inventory.
 2. Connections: persisted connections, `connections.read` and `connections.manage`, the Connections page, test and
    status, simulator use through an authenticated Gateway.
 3. Installer support for a configurable, upgrade-preserved Gateway service account (section 12.5a), then the first real
@@ -196,7 +196,7 @@ that Assets already use.
 
 Reuse the adapter projects, their recorded and live tests, the health semantics, the hierarchy-level model and the
 CygNet agent shape. Rewrite the JSON-file connection store (PostgreSQL), the Server endpoints (permissions, import
-operation, source bindings), and the UI (two-pane layout, localization, design tokens). Do not merge the POC branch
+operation, source bindings), and the UI (two-pane layout, localization, design tokens). Do not port the POC
 wholesale.
 
 ## 12. Slice 2 in detail: Connections
@@ -239,7 +239,7 @@ fields into the core and into web code. Instead:
 - The web page renders whatever descriptor the Server relays. Adding an adapter touches the adapter project and the
   Gateway registration only: one `AdapterRegistration` carries its description, its reads, how it tests a connection,
   how it lists what it holds and any setting values it suggests. A host can add one between `GatewayHost.CreateBuilder`
-  and `GatewayHost.Build`; commands stay with the adapters whose behaviour the Gateway carries. CI does exactly that with a
+  and `GatewayHost.Build`; commands stay with the adapters whose behaviour the Gateway carries. The automated tests do exactly that with a
   made-up test bench adapter (`tests/WellSiteAutoPilot.TestAdapterGateway`) and takes it from connection to a Shadow run. Labels and help from an adapter are data supplied in English; they are not part of the
   UI localization catalogue until a second language is a requirement.
 - `SettingsVersion` is a cheap hook: when an adapter changes its fields, a connection stored at an older version is
@@ -262,7 +262,7 @@ get neither; the Admin role gets both because it must hold every permission.
 | `DELETE /connections/{id}` | `connections.manage`; refused while any source binding refers to it |
 
 Every change writes an audit event with the actor and the setting names that changed (not values that might later
-hold something sensitive). The CI authorization check lists each endpoint.
+hold something sensitive). The API authorization inventory lists each endpoint.
 
 ### 12.3 Test and status
 
@@ -290,7 +290,7 @@ says service-to-service calls use a service identity plus grants.
 callers with different rights: the worker runs module code and must never reach connection management, test or
 discovery. (3) No secret is shared more widely than it needs to be, and none is on a command line, in source or in
 ordinary application settings (the same rule already applied to the database password and to NATS credentials).
-(4) It works unchanged on the single-server installs we target, in local development and in CI, without Active
+(4) It works unchanged on the single-server installs we target, in local development and in the automated tests, without Active
 Directory configuration.
 
 **Design: one key per caller, verified by hash.**
@@ -319,7 +319,7 @@ Directory configuration.
 | Option | Why not the first choice |
 | --- | --- |
 | Windows (Negotiate) with an allowed-account list | LocalService cannot authenticate; NetworkService and virtual accounts collapse to the machine account, so it identifies the machine, not the service. Needs per-service domain accounts and IT agreement to be meaningful. Kept as a later handler. |
-| Named pipe with an access list | Operating-system enforced and secret-free, but Windows-only security, so CI and Aspire on Linux cannot exercise it, and it rules out a Gateway on another host. |
+| Named pipe with an access list | Operating-system enforced and secret-free, but Windows-only security, so the Linux automated tests and Aspire on Linux cannot exercise it, and it rules out a Gateway on another host. |
 | Mutual TLS | Certificate issuance, renewal and trust for three loopback services is more installer and support burden than the threat justifies. |
 | One shared key for all callers | Simplest, but the worker could then call connection management. Rejected because the worker runs module code. |
 
@@ -416,7 +416,7 @@ evidence of what ForeSite returns, not a design.
 
 ### 13.3 Built (step 4)
 
-Slices 4a to 4d shipped as #217 to the import screens PR. As built:
+Slices 4a to 4d shipped with the import screens. As built:
 
 - Find, plan and import all start from a fresh discovery. A plan needs a complete discovery; an incomplete one is
   refused with the adapter's reason rather than shown as "nothing there".

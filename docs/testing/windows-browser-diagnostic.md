@@ -1,14 +1,11 @@
-# Native Windows browser diagnostic (#92)
+# Native Windows browser diagnostic
 
-## Working checkpoint — after PR #127
+This diagnostic answers the real Windows browser release gate: does Windows Integrated
+Authentication work from a real browser against the WellSite AutoPilot server?
 
-PR #127 merged into develop as `d23ef0d445cdd7264ac59ee884a0547dd806afb4`
-after all seven jobs passed head `1a13a4d` in run `39004825569`. All seven
-post-merge jobs also passed in run `39005201448`.
-
-The manual workflow `.github/workflows/windows-browser-diagnostics.yml` builds
-the SPA and native server, provisions a disposable PostgreSQL database and native
-Windows user/group, and invokes `tools/ci/windows-browser/Invoke-WindowsFixture.ps1`.
+The Windows fixture (`tools/ci/windows-browser/Invoke-WindowsFixture.ps1`) runs on a
+disposable Windows machine. It builds the SPA and native server, provisions a disposable
+PostgreSQL database and native Windows user/group, and runs the browser probe.
 It has not yet established Windows browser coverage. No authentication
 architecture change or request-serialization workaround is selected.
 
@@ -52,28 +49,20 @@ an origin-specific browser launch argument; its observed behavior must be
 reported rather than assuming that it overrides managed policy.
 
 The report deliberately marks topology as caller-unverified and connection
-evidence as missing. Browser scenario success alone does not complete #92.
+evidence as missing. Browser scenario success alone does not close the release gate.
 Domain coverage remains NOT EXECUTED in the local fixture.
 
-## Manual workflow and evidence limits
+## Fixture and evidence limits
 
-Run **Native Windows browser diagnostics** from Actions on the diagnostic branch
-once GitHub has registered this workflow on the default branch. Alternatively, explicitly add the `run-windows-browser-diagnostics` PR label
-on a same-repository PR to request the first diagnostic before default-branch
-registration. Remove and re-add the label to request another run after changes;
-pushes do not silently rerun it. The workflow handles only manual dispatch or
-this explicit label event; regular CI does not execute the native fixture.
-Fork PRs cannot opt in. The connected GitHub tools currently do not expose
-workflow dispatch, so the label path allows the diagnostic to be requested
-without promoting untested workflow code to the default branch. No native run
-is claimed from portable parsing, a green regular CI run, or creating this
-workflow.
+The fixture is run on request only; the regular automated tests do not execute it.
+No native result is claimed from portable parsing or from the regular automated tests.
 
-The fixture requires a disposable GitHub-hosted Windows 2025 runner. It uses the
-runner's PostgreSQL 17 installation, creates a uniquely named database, starts
-checksum-pinned NATS, and serves the built application directly from a known
-Kestrel process in Negotiate mode. CI-only diagnostic logging is opt-in and
-refuses non-CI environments or another authentication mode.
+The fixture requires a disposable Windows 2025 machine with PostgreSQL 17 installed.
+It creates a uniquely named database, starts checksum-pinned NATS, and serves the
+built application directly from a known Kestrel process in Negotiate mode. Windows
+authentication diagnostic logging (`Diagnostics:WindowsAuthentication`) is opt-in;
+the server refuses it outside the automated-test hosting environment or with another
+authentication mode.
 
 The generated Windows password exists only in memory and a credential object
 used to create the fresh native process; it is never passed in arguments,
@@ -85,7 +74,7 @@ the local token fixture, not WSA group-grant authorization or AD membership.
 correlation/connection observations, cleanup status and a distinct domain
 NOT EXECUTED result. The standalone browser reports retain their explicit
 caller-unverified topology/connection labels; use the fixture report for the
-combined evidence. A successful native workflow requires both policies and all
+combined evidence. A successful native run requires both policies and all
 scenarios, a 401 Negotiate challenge, an authenticated 200, a matching final
 server observation for every reported browser fetch, and successful cleanup.
 A failed default policy remains a failed result even when an explicit allowlist
@@ -93,31 +82,28 @@ works. Inspect per-call correlation IDs alongside server observations to compare
 challenge progression and connection reuse; the presence of observations alone
 does not diagnose the cause.
 
-After every run the workflow also publishes the sanitized outcome as GitHub
-annotations and a job summary (`Write-DiagnosticSummary.ps1`): fixture failure
-stage and type, native-session result, per-scenario status and HTTP status counts.
-It reads only the three sanitized reports, reduces every value to a safe token,
-and never fails the job. The failing stage is therefore readable from the run page
-or the check-runs API without downloading the artifact.
+After every run a summary (`Write-DiagnosticSummary.ps1`) gives the sanitized
+outcome: fixture failure stage and type, native-session result, per-scenario
+status and HTTP status counts. It reads only the three sanitized reports, reduces
+every value to a safe token, and never fails the run, so the failing stage is
+readable without opening the reports.
 
-Only three named JSON reports are uploaded, for seven days. Raw process logs,
-profiles, usernames, SID values, claims, headers, tokens, bodies, screenshots,
-HAR and database contents are not uploaded. Process trees, the database, local
+Only three named JSON reports are kept. Raw process logs, profiles, usernames,
+SID values, claims, headers, tokens, bodies, screenshots, HAR and database
+contents are never kept. Process trees, the database, local
 account/group, profile and temporary files are removed in `finally`. Unexpected
 failures record a fixed failure stage without exporting exception messages.
 
-Before selecting an authentication fix or adding required PR triggers, execute
-this workflow and inspect actual challenge/connection progression. Group-grant
+Before selecting an authentication fix, run this diagnostic and inspect actual challenge/connection progression. Group-grant
 mapping, multiple memberships, revocation followed by a fresh logon, and the
 separate domain AD/SPN/Kerberos matrix remain follow-up coverage. Local VM success
 cannot close the domain gate.
 
 ## Unprovisioned Windows user
 
-The fixture also logs on a second fresh local user who is not the bootstrap administrator and belongs to no fixture group. It must authenticate through Negotiate (not 401) and receive 200 with no effective permissions, because identity provisioning never grants authority. The result is reported as `UnprovisionedUser` in `fixture.json` and the job summary, and as `unprovisioned-session.json`. It is advisory in this first increment: it does not change `LocalCoverage`, so the browser-policy evidence stays unambiguous. Group-scoped positive cases and nested groups follow.
+The fixture also logs on a second fresh local user who is not the bootstrap administrator and belongs to no fixture group. It must authenticate through Negotiate (not 401) and receive 200 with no effective permissions, because identity provisioning never grants authority. The result is reported as `UnprovisionedUser` in `fixture.json` and the summary, and as `unprovisioned-session.json`. It is advisory in this first increment: it does not change `LocalCoverage`, so the browser-policy evidence stays unambiguous. Group-scoped positive cases and nested groups follow.
 
 ## Primary references
 
 - [Edge AuthServerAllowlist policy](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/AuthServerAllowlist)
-- [GitHub Windows 2025 runner inventory](https://github.com/actions/runner-images/blob/main/images/windows/Windows2025-Readme.md)
 - [Use WebDriver with Microsoft Edge](https://learn.microsoft.com/en-us/microsoft-edge/webdriver-chromium/)

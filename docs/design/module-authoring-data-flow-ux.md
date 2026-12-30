@@ -10,7 +10,7 @@ Retain the dedicated **Configure → Module authoring** route for existing links
 ## Direction as of 2026-12-17
 
 The rest of this document is the November design. These points update it; where they differ, they win. The decisions are in
-[ADR-013](../adr/ADR-013-module-authoring-provider-neutral-decisions-and-flow.md) and the branch plan is in
+[ADR-013](../adr/ADR-013-module-authoring-provider-neutral-decisions-and-flow.md) and the delivery plan is in
 [module-authoring-flow-and-offline-plan.md](module-authoring-flow-and-offline-plan.md).
 
 - **One adapter per draft.** A draft is written for the adapter chosen at creation and keeps it. The outline, reading picker,
@@ -18,7 +18,7 @@ The rest of this document is the November design. These points update it; where 
   means an imported asset of the draft's adapter.
 - **Providers describe themselves.** Asset types, readings per asset type, units and applicability come from the adapter's
   descriptor. ForeSite-specific guidance (surveillance catalogue, well-type applicability) moves into the ForeSite adapter, and
-  shared code never branches on an adapter key. A made-up test adapter proves this in CI.
+  shared code never branches on an adapter key. A made-up test adapter proves this in the automated tests.
 - **Three tabs: Workflow, Flow and Editor**, in that order. Flow is the derived dependency view this document asks for: drawn from references in
   the saved draft, never stored, never freeform. Selecting a node opens the same step editor Workflow uses, below the chart.
 - **Shared components first.** Step editors, the outline and the test panel are extracted from Workflow mode before Flow is built,
@@ -37,7 +37,7 @@ The rest of this document is the November design. These points update it; where 
 - `src/web/src/views/GuidedAuthoringPage.tsx` on `develop`: two starter actions and a list of drafts are rendered as a long toolbar of buttons; both views share the same small name/threshold form. IDE adds a three-choice outline, while Workflow stacks sections. The scenarios inspector is present but does not show a linked rule-by-rule provenance trace.
 - `GuidedLivePreview.tsx`: authorized asset lookup, per-input compatibility, current/history/production-day/surface-card inspection are inside a collapsible Live preview. `GuidedQuantityDiscovery.tsx`: capability selection and discovered quantities are nested inside another disclosure. The individual operations exist, but the author must mentally assemble the data path.
 - `guidedAuthoring.css`: desktop 2-column Workflow vs 3-column IDE; outline moves to a horizontal row below 75em and panels stack below 56em. Responsive layout and focus need browser checks; CSS inspection alone cannot certify visual quality.
-- PRs #613–#617 merge compatibility, discovery, and a shared editor; #618 (fillage input), #619 (trend sample inspection), and #620 (pane spacing) are separate passing-but-open changes at time of review. This document specifies the follow-up design; it does **not** claim the unmerged PRs are present in `develop`.
+- Compatibility, discovery and a shared editor are built; fillage input, trend sample inspection and pane spacing were separate, still-open changes at time of review. This document specifies the follow-up design; it does **not** claim those open changes are present in `develop`.
 
 ## Complex-model design drivers (these define the UX, not the guided threshold starter)
 
@@ -46,9 +46,9 @@ The current guided editor is a narrow executable slice. Treat the following real
 | Design fixture | Proven code/POC behavior | Required authoring representation |
 | --- | --- | --- |
 | [Structured card calibration](../../modules/samples/structured-cards/CardCalibrationModule.cs), [V2 manifest](../../modules/samples/structured-cards/manifest.json) | Paired load/position arrays and calibration record; reject duplicate IDs, unequal lengths, future dates; map scale/offset over each card, aggregate peak, emit calibrated collection and scalar peak | Typed collections/records, array alignment and per-record validation; named parameter and intermediate map/reduce steps; two output shapes; source → output lineage and rejection trace |
-| [ForeSite card summary POC](https://github.com/abhee15/WellSiteAutoPilot/blob/poc/cards-e2e/modules/poc/foresite-card-summary/EntryPoint.cs) | Select CURRENT card from collection, reject malformed pairs, calculate extrema, stroke travel and newest-card age | Filter/selection conditions, multi-output fan-out, distinct card capture time from observation retrieval time; read-only preview |
-| [ForeSite → WAMI composition POC](https://github.com/abhee15/WellSiteAutoPilot/blob/feature/poc-wami-provider/docs/design/wami-provider-and-multi-provider-logic.md) | Named data/model/calculation roles, independent connection authorization; pin model SHA and invoke governed WAMI analysis; distinct timeout/busy/license/model failures | A 1..N role/dependency map, artifacts separate from readings, calculation services with input/output types, independent permissions and provenance; explicit not-yet-runtime-supported state |
-| [Complex authoring probes (#321)](https://github.com/abhee15/WellSiteAutoPilot/pull/321) | Editable scalar dependent calculations, candidate browser/console document, versioned decimal semantics, stale evidence and synthetic composition | Stable step/port IDs, expression authority, dependency validation, invalidation and round trip; the synthetic coordinator and browser probe are **not** production runtime capability |
+| ForeSite card summary POC (`modules/poc/foresite-card-summary/EntryPoint.cs` in the surface-card POC) | Select CURRENT card from collection, reject malformed pairs, calculate extrema, stroke travel and newest-card age | Filter/selection conditions, multi-output fan-out, distinct card capture time from observation retrieval time; read-only preview |
+| ForeSite → WAMI composition POC (`docs/design/wami-provider-and-multi-provider-logic.md` in the WAMI provider POC) | Named data/model/calculation roles, independent connection authorization; pin model SHA and invoke governed WAMI analysis; distinct timeout/busy/license/model failures | A 1..N role/dependency map, artifacts separate from readings, calculation services with input/output types, independent permissions and provenance; explicit not-yet-runtime-supported state |
+| Complex authoring probes | Editable scalar dependent calculations, candidate browser/console document, versioned decimal semantics, stale evidence and synthetic composition | Stable step/port IDs, expression authority, dependency validation, invalidation and round trip; the synthetic coordinator and browser probe are **not** production runtime capability |
 
 The structured calibration is deliberately not a physical downhole-card solver. Use it to validate UI mechanisms, not as the ceiling of engineering complexity. A subsequent acceptance fixture must include *realistic nonlinear/iterative algorithm code* exposed as a code-backed step with declared ports, because general numerical algorithms cannot be reliably recreated from a manifest.
 
@@ -137,7 +137,7 @@ For each output show **Recommendation / Value / Proposal** with units, decision 
 
 ## Iteration and engineering boundaries
 
-**Slice A — unlock existing green branches and baseline**: review then merge #618 → #619 → #620 in dependency order; verify CI/visual screenshots at each exact merged head, avoid false success claims. Capture 1440/1024/820/768 widths and fixed scenario fixtures. Create baseline screenshots of both perspectives and review screen.
+**Slice A — finish open changes and baseline**: finish fillage input, then trend sample inspection, then pane spacing, in dependency order; verify tests and visual screenshots after each, avoid false success claims. Capture 1440/1024/820/768 widths and fixed scenario fixtures. Create baseline screenshots of both perspectives and review screen.
 
 **Slice B — source-to-consumer projection**: derive a canonical dependency graph from saved, versioned module definition including typed input requirements, history timing parameters, expressions, ordered rules, outputs and non-expression references. Do not persist a competing graph. Validate cycles, missing references, ambiguous mappings and source revision; renaming a reference must update all supported sites or be blocked with a precise diagnostic.
 
@@ -154,7 +154,7 @@ For each output show **Recommendation / Value / Proposal** with units, decision 
 - An authorized well lacking the expected quantity reports which input failed and why, without modifying the draft; switching assets cannot show stale responses from the prior asset/revision.
 - Dependencies/Workflow ↔ Code/Expressions switches preserve selected node, unsaved work, scenario and trace; every visible edge is backed by an explicit step/port reference. Code-backed steps are visibly opaque unless instrumented. Controlled failures have explicit reason/status, not a blank graph.
 - Test interactions at 1440, 1180, 1024, 820 and 768 CSS px; review-only mobile deep link; keyboard/touch interaction. A complex draft with 12+ steps, grouped collections and 3 independent provider roles must remain navigable at laptop and iPad widths. Screenshot diffs plus end-to-end tests cover desktop and tablet. Maintain a single principal scroll.
-- Access policy remains Server-enforced, adapter executions remain Gateway-owned, and simulator/live preview are read-only. Production-ready claims require hosted Shadow execution and licensed provider evidence, not CI alone.
+- Access policy remains Server-enforced, adapter executions remain Gateway-owned, and simulator/live preview are read-only. Production-ready claims require hosted Shadow execution and licensed provider evidence, not automated tests alone.
 
 ## Design guardrails
 

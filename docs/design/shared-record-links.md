@@ -1,6 +1,6 @@
 # Shared record and destination links
 
-Implementation slice for #471, following detail-copy cleanup #478. No palette or Overview layout change.
+Implementation slice for link presentation, following the [detail-panel copy cleanup](detail-panel-copy.md). No palette or Overview layout change.
 
 ## Decision
 
@@ -31,7 +31,7 @@ separate standalone destinations from inline prose. [W3C G183](https://www.w3.or
 is a sufficient technique for color-only inline links, not a rule to remove underlines everywhere. The
 current link/primary-text tokens have about 2.15:1 contrast, so color alone is inadequate for that
 technique. This design instead keeps a non-color cue on standalone links and an underline in prose.
-The blue/green/teal palette review remains queued in #479.
+The blue/green/teal palette review remains queued.
 
 The rendered first pass exposed a specificity conflict: the compact attribute selector defeated the
 coarse-pointer target rule. The shared media rule now explicitly covers both appearances. Review of
@@ -44,6 +44,6 @@ Run details also identified the wrapping revision separator; it is now secondary
 - `audit-links.py` compares six populated scenes at four widths (48 before/after cases). After-fix
   assertions cover no persistent underline, visible destination cue, at least 4.5:1 text contrast to
   the actual background, fine/coarse target size, keyboard focus, long unbroken labels and page overflow.
-  The audit uses local mock GETs only and does not submit actions. It uploads JSON in visual-review CI.
+  The audit uses local mock GETs only and does not submit actions. It records JSON in the visual review.
 - Existing recommendation/control, authorization, responsive and run-history tests remain required.
-- Broader #468 copy/type and #473 surface reviews remain open. #479/#480 new observations stay queued.
+- Broader copy/type and surface reviews remain open. Newer palette and layout observations stay queued.
