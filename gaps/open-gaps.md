@@ -184,3 +184,22 @@ What works end to end: connection create and test on all three domains; discover
 | 66 | cyg | M | Domain 9033 is unusable for reads: the point catalog is empty, every current value is NoReading, and the connection test reports pressures 3.1 years old. 9077 discovery returns exactly 1000 items with `complete=true`, which may be an unflagged cap (not verified). These may be data or access limits rather than adapter faults. |
 
 Not tested, so not gaps yet: surface-card and fillage-phase ACLs (rod buckling, Lufkin, Rotaflex, UNICO), which need card data this adapter does not expose; a scheduled Recommendation run; the three domains' set-point read operation (`setpoint.read`).
+
+## Retest after the upstream fixes (2026-12-30)
+
+Depot and develop are at the same commit. Fixes confirmed on the running stack:
+
+- 7, 8, 9, 11, 43, 50, 52, 55: fixed upstream (button standard, autonomy policy section, required-field marks, copy as new module, sample setpoints, lookup tables, asset attribute inputs, formula nesting and remembered values). Moved to Completed in spirit; only 43 was re-checked here (samples now list setpoints; an unknown setpoint id is refused with GUIDED_SAMPLE_SETPOINT_UNKNOWN).
+- 62: fixed (unit spelling; run details now show `SPM`).
+- 63: confirmed. A sample start returns an opaque `authoring.<guid>` module id and an origin of kind Sample.
+- 64: confirmed. A fresh 9077 Shadow run shows "Efficiency is fine" with a Why line ("Efficiency is 128.14% at 11.01 SPM.").
+- 65: confirmed. The revision page opens on an any-mode configuration, with "Copy revision 2" offered; the missing autonomy policy answers `204` with no console error.
+
+New:
+
+| # | Area | Size | Gap |
+|---|---|---|---|
+| 67 | cyg | M | The connection test for domain 9077 reports Unreachable ("a connection to CygNet domain 9077 cannot be established from this Integration Gateway"), yet a Shadow run on the same connection reads live values at the same time (Eff, Spm, Good quality). The test and the run use different checks, so an operator is told the connection is down while it works. |
+| 68 | cyg | L | A Recommendation-mode configuration has no manual run button (only Shadow has "Run active revision"), so a recommendation run can only come from a schedule. Testing recommendations end to end then depends on the scheduler, and nothing on the page says so. |
+
+Not re-run: Recommendation and Autonomous runs on CygNet (no manual trigger, no write path); the UI steps c03 to c06 are creation steps and no longer apply to existing data.
