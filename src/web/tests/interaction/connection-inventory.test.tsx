@@ -58,7 +58,7 @@ it('retains explicit wells across eleven pages and a filter, then reviews their 
 it('names what a system finds in its own words', async () => {
   render(<Workflow system={{ ...adapter, assetNoun: { singular: 'facility', plural: 'facilities' } }} />);
   expect(screen.getByText('Discovered facilities')).toBeTruthy();
-  expect(screen.getByText('Filter discovered facilities')).toBeTruthy();
+  expect(screen.getByRole('group', { name: 'Filter discovered facilities' })).toBeTruthy();
   expect(screen.getByLabelText('Import all matching facilities')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Next facilities' })).toBeTruthy();
 });
@@ -66,7 +66,7 @@ it('keeps device coverage and a single unknown device facet visible', async () =
   render(<Workflow />);
   expect(screen.getByText('0 known · 1200 unknown')).toBeTruthy();
   expect(screen.getByText('Mapped ForeSite assets represented')).toBeTruthy();
-  await userEvent.click(screen.getByText('Filter discovered wells'));
+  await userEvent.click(screen.getByRole('button', { name: 'Filters' }));
   await userEvent.click(screen.getByText('Device type', { selector: 'summary' }));
   expect(screen.getByRole('checkbox', { name: 'Unspecified device (1200)' })).toBeTruthy();
 });
@@ -128,7 +128,7 @@ it('stages multiple values per field, searches listed values, and imports the ap
   vi.mocked(api.searchDiscovered).mockResolvedValue({ matchCount: 2, items: wells.slice(0, 2) });
   vi.mocked(api.previewImport).mockResolvedValue(preview);
   render(<Workflow found={found} />); const user = userEvent.setup();
-  await user.click(screen.getByText('Filter discovered wells'));
+  await user.click(screen.getByRole('button', { name: 'Filters' }));
   await user.click(screen.getByText('Device type', { selector: 'summary' }));
   await user.click(screen.getByRole('checkbox', { name: 'LufkinSam (1)' }));
   await user.type(screen.getByRole('searchbox', { name: 'Search Device type values' }), 'WFord');
@@ -147,7 +147,7 @@ it('stages multiple values per field, searches listed values, and imports the ap
   expect(vi.mocked(api.previewImport).mock.calls[0][2]).toEqual(scope);
   await user.clear(screen.getByRole('searchbox', { name: 'Search Device type values' }));
   expect((screen.getByRole('checkbox', { name: 'LufkinSam (1)' }) as HTMLInputElement).checked).toBe(true);
-  await user.click(screen.getByRole('button', { name: 'Clear field filters' }));
+  await user.click(screen.getByRole('button', { name: 'Clear filters' }));
   expect(screen.queryByLabelText('Import review')).toBeNull();
   await user.click(screen.getByRole('button', { name: 'Apply filters' }));
   await waitFor(() => expect(api.searchDiscovered).toHaveBeenCalledTimes(2));
@@ -157,14 +157,29 @@ it('stages multiple values per field, searches listed values, and imports the ap
 it('still requires Apply after clearing unapplied field choices back to Any', async () => {
   vi.mocked(api.searchDiscovered).mockResolvedValue({ matchCount: 1200, items: wells.slice(0, 100) });
   render(<Workflow />); const user = userEvent.setup();
-  await user.click(screen.getByText('Filter discovered wells'));
+  await user.click(screen.getByRole('button', { name: 'Filters' }));
   await user.click(screen.getByText('Device type', { selector: 'summary' }));
   await user.click(screen.getByRole('checkbox', { name: 'Unspecified device (1200)' }));
-  await user.click(screen.getByRole('button', { name: 'Clear field filters' }));
+  await user.click(screen.getByRole('button', { name: 'Clear filters' }));
   expect(screen.getByRole('button', { name: 'Review import' }).matches(':disabled')).toBe(true);
   expect(screen.getByText('Apply filters to update matching wells before reviewing or changing the selection.')).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Apply filters' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Review import' }).matches(':disabled')).toBe(false));
+});
+
+it('searches on Enter in the search box, and shows a chip for each chosen field value until it is removed', async () => {
+  vi.mocked(api.searchDiscovered).mockResolvedValue({ matchCount: 1, items: wells.slice(0, 1) });
+  render(<Workflow />); const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'Filters' }));
+  await user.click(screen.getByText('Device type', { selector: 'summary' }));
+  await user.click(screen.getByRole('checkbox', { name: 'Unspecified device (1200)' }));
+  expect(screen.getByText('Device type: Unspecified device')).toBeTruthy();
+  await user.type(screen.getByLabelText('Search what was found'), 'North{Enter}');
+  await waitFor(() => expect(api.searchDiscovered).toHaveBeenCalledTimes(1));
+  expect(vi.mocked(api.searchDiscovered).mock.calls[0][1]).toEqual({ snapshotId, query: 'North', facets: { deviceType: ['Unspecified device'] } });
+  await user.click(screen.getByRole('button', { name: 'Remove filter: Device type: Unspecified device' }));
+  expect(screen.queryByText('Device type: Unspecified device')).toBeNull();
+  expect((screen.getByRole('checkbox', { name: 'Unspecified device (1200)' }) as HTMLInputElement).checked).toBe(false);
 });
 
 it('uses the saved canonical hierarchy and hides ordinary regrouping controls', async () => {

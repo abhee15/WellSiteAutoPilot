@@ -2508,7 +2508,6 @@ export const englishMessages = {
   'inventory.searchValuesPlaceholder': 'Value…',
   'inventory.noValues': 'No listed values match.',
   'inventory.noFacets': 'No grouping values were provided by this discovery. You can still search {assets}.',
-  'inventory.clearFilters': 'Clear field filters',
   'inventory.applyFilters': 'Apply filters',
   'inventory.heading': 'Discovered {assets}',
   'inventory.noAsset': 'Unassigned source asset',
