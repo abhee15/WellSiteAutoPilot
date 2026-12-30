@@ -1,7 +1,7 @@
 # Connection-scoped Views for logic targeting
 
 Status: original implementation plan, 21 October 2026. Delivered scope and remaining limits are recorded in
-sections 18–19 of connections-workflow-design.md (updated 22 October 2026). Reviewed develop at `813cf2f20cbdaf6fc294eb3dd2ef8819a792a1f7`.
+sections 18–19 of connections-workflow-design.md (updated 22 October 2026). Reviewed against `develop` on that date.
 This plan supersedes sections 18 and 19 of connections-workflow-design.md for the meaning, membership,
 visibility and editing of Views. Those sections describe the earlier saved-query implementation.
 No runtime changes are made by this document. The original proposed individual-Connection grant extension
@@ -31,16 +31,16 @@ rules and drag/drop are future options, not prerequisites.
 
 | Area inspected | Finding | Reuse / change |
 | --- | --- | --- |
-| Asset ownership and source bindings (#234) | Assets have OwnerConnectionId; imports preserve source identities and isolate groups by Connection | Keep ownership, idempotent imports and external IDs |
-| AssetBrowser.tsx, assetBrowseApi.ts (#200, #235) | Paged children, expand/collapse, search paths, owner roots, retry/cancellation | Extend with a fixed Connection scope and well selection; keep lazy loading |
-| AssetViewEditor.tsx, assetViewsApi.ts (#239) | Definition stores Connections[], type/status/name filters and three display-grouping dimensions; no selected-member field | Replace editor body and contract; retain form styling, localization and error handling |
-| AssetViews.cs, AssetViewRepository.cs (#238, #247) | Personal/shared owner-based reads and writes; revision check and row locking | Reuse identity/revision/transaction conventions; replace visibility and membership rules |
+| Asset ownership and source bindings | Assets have OwnerConnectionId; imports preserve source identities and isolate groups by Connection | Keep ownership, idempotent imports and external IDs |
+| AssetBrowser.tsx, assetBrowseApi.ts | Paged children, expand/collapse, search paths, owner roots, retry/cancellation | Extend with a fixed Connection scope and well selection; keep lazy loading |
+| AssetViewEditor.tsx, assetViewsApi.ts | Definition stores Connections[], type/status/name filters and three display-grouping dimensions; no selected-member field | Replace editor body and contract; retain form styling, localization and error handling |
+| AssetViews.cs, AssetViewRepository.cs | Personal/shared owner-based reads and writes; revision check and row locking | Reuse identity/revision/transaction conventions; replace visibility and membership rules |
 | AssetRepository.Views.cs | Evaluates a browsing query over visible Assets | Retain authorized-query patterns; replace execution membership evaluation |
 | Program.cs, AssetViewViewer.cs | View writes use AssetsRead; shared definitions are redacted after owner/shared lookup | Add mutation permissions and Connection authorization before metadata or members are returned |
 | ConnectionRepository.cs, AccessGrant.cs | Connection reads are not subject-scoped; scope kinds are ExactAssets, DeploymentWide and AllAssets | Add explicit Connection scope support; global connections.read alone cannot distinguish two Connections |
 | ConfiguredLogicSetupPanel.tsx | Asset multiselect uses the loaded assets prop; no View selection | Add server-resolved View selection; do not copy the loaded-list limitation |
 | ConfiguredLogicService.cs and ConfiguredLogicRevision.cs | Explicit role/Asset bindings, Draft revisions, validation/activation and cardinality checks | Reuse lifecycle and bindings; add View provenance and resolve membership on the server |
-| Import-to-View entry point (#246) | Preselects a Connection for the saved-query editor | Keep entry point, open the new selector with no implicit whole-Connection selection |
+| Import-to-View entry point | Preselects a Connection for the saved-query editor | Keep entry point, open the new selector with no implicit whole-Connection selection |
 
 The drift began when View was defined as a saved display arrangement. More grouping and sharing features
 then reinforced that definition. The correction should change that contract before extending the UI further.
@@ -133,7 +133,7 @@ starts logic. Disabled Connections remain browseable to authorized readers but c
    Shadow runs, deduplication and bounded concurrency. Remove superseded query/share/copy routes, obsolete
    permissions, UI/localization and tests after replacements land; update the main design sections.
 
-Keep PRs cohesive and merge only after exact-head required CI passes. No UI-only shortcut that leaves writes
+Keep each change cohesive and fully tested. No UI-only shortcut that leaves writes
 on AssetsRead or assignments dependent on the first workspace snapshot.
 
 ## 7. Existing Views and rollout

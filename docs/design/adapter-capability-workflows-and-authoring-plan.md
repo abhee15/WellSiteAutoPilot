@@ -1,9 +1,8 @@
 # WellSite AutoPilot — Adapter capability framework and authoring-readiness plan
 
 **Date:** 2026-11-07  
-**Repository baseline reviewed:** `abhee15/WellSiteAutoPilot`, branch `develop`, SHA `178bb32610a3ffb63ff7980ef768683f88ce7647` at review.  
-**Reference branch:** `docs/provider-logic-module-gaps`; begin with `docs/implementation/poc-handoff-index.md`.  
-**State:** Three design review passes completed; implementation sequenced below. This document is a plan, not evidence that unmerged functionality is shipped or that licensed live acceptance has completed.
+**Baseline reviewed:** `develop` as of the date above; the POC handoff index was the starting point.  
+**State:** Three design review passes completed; implementation sequenced below. This document is a plan, not evidence that unbuilt functionality is shipped or that licensed live acceptance has completed.
 
 ## 0. Product principles and boundaries
 
@@ -14,12 +13,12 @@
 5. **Workflow guide versus execution:** guide steps can mention provider-native endpoint calls, but they are documentation. Only installed and tested typed adapter operations are advertised as callable. Show a clearly labeled *planned/unwired prerequisite* if an example step is not yet enforced by production code.
 6. **Provider roles are extensible.** Modules may use one, two or more connections/providers for data, model artifacts and calculation services; a single provider may fulfill several roles. The future authoring design must not enforce a two-provider ceiling. It must impose explicit reviewed budget/role caps, independent authorization per role and explicit asset identity binding. Manifest V1/V2 remain compatible; V3 POC is not currently runnable on develop.
 7. **No unreviewed writes.** Provider commands, scan-triggering setpoint reads and autonomous writes stay behind separate governance; read-only metadata must never imply command permission.
-8. **No licensed binaries in normal CI.** CygNet/WAMI opt-in client seams, simulator/fixture tests in CI; user-led local licensed tests separately tracked. Version-dependent WAMI units/result shapes are not guessed.
+8. **No licensed binaries in the normal automated tests.** CygNet/WAMI opt-in client seams, simulator/fixture tests; user-led local licensed tests separately tracked. Version-dependent WAMI units/result shapes are not guessed.
 
 ## 1. Evidence and baseline cross-check
 
 ### Existing `develop` contracts to retain
-- `AdapterDescriptor`: `Operations` and `OperationGroups`, `ReadOperations` filters supported read kinds and major v1, no discovery/command rows. Exact-key duplication and invalid references must fail closed (check ongoing PR #502).
+- `AdapterDescriptor`: `Operations` and `OperationGroups`, `ReadOperations` filters supported read kinds and major v1, no discovery/command rows. Exact-key duplication and invalid references must fail closed.
 - `AdapterOperationDescriptor`: typed request/response, capability ID/version, timestamp/quality semantics, bounds, synthetic example docs. `AdapterOperationDocumentation` currently has one `ProviderReference` string, one invocation and synthetic request/result JSON; this is insufficient for ordered workflows.
 - `ConnectionMapping.ToOperations`, `AdapterOperationResponses`, `AdapterCapabilityDetails.tsx`, `adapterOperations.ts` are the single DTO/projection/UI path. Reuse this; add negative validation tests and versioning.
 - `ProviderContracts`: `ICurrentDataProvider`, `IHistoricalDataProvider`, `ICalculationProvider`, `EngineeringValue`. History extends with `IBoundedHistoricalDataProvider`, 31-day/1000-sample/1-MiB source ceilings; preserve `Truncated`, `Aggregation`, `Diagnostics`.
@@ -27,33 +26,33 @@
 - `LogicModuleManifestValidator` supports manifest V1/V2, data access `Current|History`, V2 reviewed structured inputs. It does **not** support multi-provider V3, direct well-test or calculation requirements. A Gateway implementation is **not** equivalent to a hosted module binding.
 - Current ForeSite adapter exposes Surveillance (2 quantities), Well configuration, Well trends (bounded PumpFillage only), Surface Card (CURRENT/FULL). ForeSite card quality is `Unknown` and current reviewed runtime policy rejects Unknown, pending an explicit quality decision; `lb` is not automatically `lbf`. Current WAMI adapter is not in `develop`.
 
-### POC branch inventory (all handoff references reviewed)
+### POC inventory (all handoff references reviewed)
 
-| Family | Branch or lineage | Established purpose and what to port |
+| Family | POC | Established purpose and what to port |
 |---|---|---|
-| ForeSite | `poc/gap-g09-single-status-read` | One controller status document per compatible execution; review 3-second cache isolation |
-| ForeSite | `poc/gap-g02-provider-units-ranges` | Units/precision/ranges from `Units` where supplied |
-| ForeSite | `poc/gap-g01-more-current-quantities` | CurrentSPM, CyclesYesterday, RunTimeYesterday |
-| ForeSite | `poc/gap-g12-average-spm` | AverageSPM |
-| ForeSite | `poc/gap-g23-daily-quantities-sentinel` | Daily-cycle, stroke, runtime, idle-time, inferred-production fields; 65535 unset |
-| ForeSite | `poc/gap-g03-discovered-catalog` | Per-well catalog; **correct** its populated-value-only discovery against provider `AvailableQuantities` IDs |
-| ForeSite | `poc/gap-g04-readonly-setpoints` | Passive saved setpoint groups, typed/range/readonly; controller-specific logical-name mapping remains |
-| ForeSite | `poc/gap-g07-readonly-alarms` | Current alarms, suppression/status/event timestamp |
-| ForeSite | `poc/gap-g05-daily-averages` | Provider production-day boundaries; don't use server-local midnight |
-| ForeSite | `poc/gap-g10-foresite-simulator` | Recorded-response simulator for negative/positive tests |
-| ForeSite | `poc/gap-g05b-time-range-trends` | POST CygNetTrends; **reconcile** with #485 production bounded PumpFillage history, don't duplicate |
-| CygNet | `poc/gap-cygnet-udc-catalog` | PNT per-facility UDC catalog, point units and metadata |
-| CygNet | `poc/gap-cygnet-history` | VHS points, decoding reliability, calendar-day rollups; reconcile with current native-history candidate |
-| CygNet | `poc/gap-cygnet-alarms` | CAS alarms; stale-but-active possible |
-| WAMI | `poc/wami-baseline` | Typed contracts, fake, NetTcp opt-in, coordinator POC |
-| WAMI | `poc/gap-wami-foresite-model-live` | ModelFiles response differs; ForeSite `foresite-rrl-config` is not `.wfl` |
-| WAMI | `poc/gap-wami-license-features` | Per-feature license probes, version differences |
-| WAMI | `poc/gap-wami-calc-functions` | Nodal, IPR, PVT, performance curves; scrutinize units and no-solution statuses |
-| WAMI | `poc/gap-wami-wellflo-model-library` | Folder-backed `.wfl` source, bounded IDs and SHA-256 model pins |
-| WAMI | `poc/gap-wami-gateway-registration` | WAMI descriptor and opt-in factory/connection check; **not** current runtime readiness |
-| Prior composition | `feature/poc-wami-provider` | Named Data/Model/Calculation roles, independent grants/pins and validator-only V3 concept; do not wholesale merge diverged branch |
+| ForeSite | POC g09 single status read | One controller status document per compatible execution; review 3-second cache isolation |
+| ForeSite | POC g02 provider units ranges | Units/precision/ranges from `Units` where supplied |
+| ForeSite | POC g01 more current quantities | CurrentSPM, CyclesYesterday, RunTimeYesterday |
+| ForeSite | POC g12 average spm | AverageSPM |
+| ForeSite | POC g23 daily quantities sentinel | Daily-cycle, stroke, runtime, idle-time, inferred-production fields; 65535 unset |
+| ForeSite | POC g03 discovered catalog | Per-well catalog; **correct** its populated-value-only discovery against provider `AvailableQuantities` IDs |
+| ForeSite | POC g04 readonly setpoints | Passive saved setpoint groups, typed/range/readonly; controller-specific logical-name mapping remains |
+| ForeSite | POC g07 readonly alarms | Current alarms, suppression/status/event timestamp |
+| ForeSite | POC g05 daily averages | Provider production-day boundaries; don't use server-local midnight |
+| ForeSite | POC g10 foresite simulator | Recorded-response simulator for negative/positive tests |
+| ForeSite | POC g05b time range trends | POST CygNetTrends; **reconcile** with the production bounded PumpFillage history, don't duplicate |
+| CygNet | POC cygnet udc catalog | PNT per-facility UDC catalog, point units and metadata |
+| CygNet | POC cygnet history | VHS points, decoding reliability, calendar-day rollups; reconcile with current native-history candidate |
+| CygNet | POC cygnet alarms | CAS alarms; stale-but-active possible |
+| WAMI | POC wami baseline | Typed contracts, fake, NetTcp opt-in, coordinator POC |
+| WAMI | POC wami foresite model live | ModelFiles response differs; ForeSite `foresite-rrl-config` is not `.wfl` |
+| WAMI | POC wami license features | Per-feature license probes, version differences |
+| WAMI | POC wami calc functions | Nodal, IPR, PVT, performance curves; scrutinize units and no-solution statuses |
+| WAMI | POC wami wellflo model library | Folder-backed `.wfl` source, bounded IDs and SHA-256 model pins |
+| WAMI | POC wami gateway registration | WAMI descriptor and opt-in factory/connection check; **not** current runtime readiness |
+| Prior composition | WAMI provider POC | Named Data/Model/Calculation roles, independent grants/pins and validator-only V3 concept; port selectively, not wholesale |
 
-All 20 branch refs above are **POCs**, not evidence of current `develop` integration. Reference docs contain real live-system findings, while fixtures can be synthetic/sanitized/archived; never equate a passing fixture test with present live system success.
+All 20 entries above are **POCs**, not evidence of current `develop` integration. Reference docs contain real live-system findings, while fixtures can be synthetic/sanitized/archived; never equate a passing fixture test with present live system success.
 
 ## 2. Data semantics required for all adapters
 
@@ -79,7 +78,7 @@ Engineering values and series require explicit source time kind (controller scan
 ### ForeSite Trends / Daily
 - **Raw history:** POST `Surveillance/CygNetTrends/{wellId}/{start}/{end}` with verified provider enum quantity names; `PumpFillage` currently maps to `CurrentPumpFillage`. Validate explicit UTC instant bounds and per-quantity result errors. Preserve per-sample source time/unit (runtime can be `h` on trend vs `s` in status), `Unknown` quality where no source status given, complete/partial/truncated semantics. Avoid arbitrary selection/order or silent unit coercion.
 - **Daily averages:** GET `Surveillance/Well/DailyAverage/{wellId}/{start}/{end}`; retain provider production-day Start/End (not UTC calendar day); reject broken intervals. `*Yesterday` controller rollover fields are not interchangeable with a derived daily average.
-- **Daily operation:** `daily.inferred-total-fluid-rate` v1 reads `TotalFluidRateInferred` through the Server-authorized registered Gateway path. It selects records by production-day start in the requested half-open interval (whole seconds with an explicit offset, up to 31 days), preserves source periods and offsets, and returns the provider's own unit. It rejects another well's rows, duplicate IDs, overlapping periods, and replies over 64 records. Zero and null stay distinct. This operation returns provider rows without a claim of full period coverage or a module input binding. The POC and archive establish the route and response shape, while CI uses the Provider Simulator.
+- **Daily operation:** `daily.inferred-total-fluid-rate` v1 reads `TotalFluidRateInferred` through the Server-authorized registered Gateway path. It selects records by production-day start in the requested half-open interval (whole seconds with an explicit offset, up to 31 days), preserves source periods and offsets, and returns the provider's own unit. It rejects another well's rows, duplicate IDs, overlapping periods, and replies over 64 records. Zero and null stay distinct. This operation returns provider rows without a claim of full period coverage or a module input binding. The POC and archive establish the route and response shape, while the automated tests use the Provider Simulator.
 
 ### ForeSite Well Test
 - API evidence: `WellTests/GetLatestWellTestData`, `WelltestQuantities/{wellType}` and test-history route candidates; verify exact verbs/parameters against service contracts before shipping. Distinct `WellTestData` typed family, not `CurrentData` and not `ConfigurationData`.
@@ -89,7 +88,7 @@ The latest-reported read uses the POC-verified `GET WellTests/GetLatestWellTestD
 
 #### Well Test history evidence
 
-The [ForeSite API inventory](https://github.com/abhee15/WellSiteAutoPilot/blob/3572304f4083097477afa9a6d2d4537d96c500d4/docs/implementation/provider-logic-module-gaps.md#L129) lists `WellTestTrend/...` as a lead. The [authoring POC](https://github.com/abhee15/WellSiteAutoPilot/blob/185b1e1b880d2c45c7a5b40c9ee8f8fd98bf01f8/tests/WellSiteAutoPilot.AuthoringTests/LiveChecks.cs) exercises the latest-reported route. The [time-range POC](https://github.com/abhee15/WellSiteAutoPilot/tree/c91fd329ef02b55a57441c01ef7f4968f9f55bed) exercises `Surveillance/CygNetTrends` telemetry points. The recorded Well Test fixture contains one latest-reported RRL record with a separate test ID and well ID, distinct sample and end dates, `Status: null`, and a rejection classification and validation reason. It establishes that RRL's absent test status can coexist with validation details. The simulator's status-bearing and empty responses are synthetic.
+The ForeSite API inventory (provider logic module gaps notes) lists `WellTestTrend/...` as a lead. The authoring POC (its `LiveChecks.cs`) exercises the latest-reported route. The time-range POC exercises `Surveillance/CygNetTrends` telemetry points. The recorded Well Test fixture contains one latest-reported RRL record with a separate test ID and well ID, distinct sample and end dates, `Status: null`, and a rejection classification and validation reason. It establishes that RRL's absent test status can coexist with validation details. The simulator's status-bearing and empty responses are synthetic.
 
 An earlier API inventory supplied `POST WellTestTrend/{wellId}/{startDate}/{endDate}` as a candidate. Use `WellTestTrend` to find the deployed operation in the service declarations or network trace. The service prefix, parameter encodings, request body and whether this route returns test records are still open.
 
@@ -114,7 +113,7 @@ The current evidence supports the latest-reported operation. History browsing ne
 
 ### ForeSite Setpoints / Alarms (read-only)
 - Passive saved setpoints: `configuration.saved-setpoints` v1 uses GET `Surveillance/Well/AllSavedSetPointParams?WellId={id}&scanOption=0` through the Server-authorized Gateway. It preserves group transaction time and offset, provider element codes, displayed and original values and units, ranges, and read-only metadata. It excludes hidden elements and rejects another well's data, failed groups, and replies beyond 32 groups or 128 elements. The request always passes `scanOption=0`. A saved snapshot can be old, and the provider's writable flag supplies metadata only. Device-specific mappings and module bindings are separate work.
-- Active alarms: `alarms.active-well` v1 reads GET `Alarms/CurrentAlarms/{id}` through the Server-authorized Gateway. It preserves alarm and type identity, start time and source offset, numeric/text values, and the provider's nullable deviation and manual-suppression flags. Current membership comes from the provider query, and old or suppressed records can appear in that result. The read rejects wrong-well rows and replies over 64 records. CI covers the recorded response shape with the Provider Simulator. This operation supports inspection; alarm writes and module bindings are outside this slice.
+- Active alarms: `alarms.active-well` v1 reads GET `Alarms/CurrentAlarms/{id}` through the Server-authorized Gateway. It preserves alarm and type identity, start time and source offset, numeric/text values, and the provider's nullable deviation and manual-suppression flags. Current membership comes from the provider query, and old or suppressed records can appear in that result. The read rejects wrong-well rows and replies over 64 records. The automated tests cover the recorded response shape with the Provider Simulator. This operation supports inspection; alarm writes and module bindings are outside this slice.
 
 ### CygNet Current / Catalog / Historian / Alarms
 - The PNT catalog uses `GetPointTagList` and point records for facility-scoped UDC, unit and description. The Gateway checks the requested site.service and facility; record lookup uses that facility. Data-type projection needs provider evidence. CygNet has no ForeSite-style `AvailableQuantities`. A point catalog entry alone is not grant to execute arbitrary `cygnet.udc.*` operations; introduce constrained namespaced allowlists and authorization/mapping policy.
@@ -142,23 +141,23 @@ The current evidence supports the latest-reported operation. History browsing ne
 - First guide: ForeSite Surveillance applicability + status + LastGoodScanTime. Subsequent guide candidates: ForeSite trends, daily, cards; CygNet PNT/current/history/CAS; WAMI license/model/calc. Only publish installed operations; explicitly mark POC-only workflows.
 - Testing: metadata projection parity, duplicate/wrong-operation/version/effect rejects, schema validation for typed examples, API authorization/no-source-call, mobile+desktop interaction/visual, no regression to existing tabs. No dotnet compile can be claimed without a capable environment.
 
-## 5. Delivery steps — small PRs against latest develop
+## 5. Delivery steps — small changes against latest develop
 
-1. **Plan and traceability:** Save this plan in `docs/design/` when repo write access is available, link handoff references and scope issues, reconcile #502/#506 CI independently; do not overwrite POC evidence or existing #484 tracking.
-2. **Contracts-only PR:** optional workflow-guide records, DTO mapping, validated declarations, tests; existing adapter registrations remain compatible (null/empty workflows).
-3. **UI + first static ForeSite guide PR:** reusable renderer in existing tabs, correct explicit partial-readiness label, API/interaction/mobile tests, descriptive first ForeSite sequence. No live reads added.
-4. **ForeSite discovery/current PR:** provider enum mapping, authorization-preserving catalog read, applicability/available/valid separation, one execution snapshot, units and scan semantics, targeted negative fixtures. Then update guide readiness to implemented with tests.
-5. **ForeSite history + daily + card readiness PRs:** reuse #485, no duplicate history stack; historical data periods, completeness, unit/quality policy; the card sample preserves `lb`. Resolve the Unknown quality contract before live hosted authoring.
-6. **CygNet PNT catalog + native-read parity PRs:** native-source licensed POC port, allowlist and mapping, VHS statuses/limit reconciliation, CAS alarms, DDS passive setpoints later.
-7. **WAMI staged PRs:** typed descriptor and fake/license checks, calculation functions and model artifact contract, opt-in factory/connection tester with explicit not-installed state, live Windows acceptance, then separately governed composition runtime and multi-provider V3.
-8. **Well-test capability PR:** only after exact route and acceptance/status semantics are proven with fixture+live tests. Do not advertise rejected latest tests as usable values.
+1. **Plan and traceability:** Save this plan in `docs/design/`, link handoff references and scope; do not overwrite POC evidence or existing adapter Operations tracking.
+2. **Contracts only:** optional workflow-guide records, DTO mapping, validated declarations, tests; existing adapter registrations remain compatible (null/empty workflows).
+3. **UI + first static ForeSite guide:** reusable renderer in existing tabs, correct explicit partial-readiness label, API/interaction/mobile tests, descriptive first ForeSite sequence. No live reads added.
+4. **ForeSite discovery/current:** provider enum mapping, authorization-preserving catalog read, applicability/available/valid separation, one execution snapshot, units and scan semantics, targeted negative fixtures. Then update guide readiness to implemented with tests.
+5. **ForeSite history + daily + card readiness:** reuse the existing bounded history, no duplicate history stack; historical data periods, completeness, unit/quality policy; the card sample preserves `lb`. Resolve the Unknown quality contract before live hosted authoring.
+6. **CygNet PNT catalog + native-read parity:** native-source licensed POC port, allowlist and mapping, VHS statuses/limit reconciliation, CAS alarms, DDS passive setpoints later.
+7. **WAMI, in stages:** typed descriptor and fake/license checks, calculation functions and model artifact contract, opt-in factory/connection tester with explicit not-installed state, live Windows acceptance, then separately governed composition runtime and multi-provider V3.
+8. **Well-test capability:** only after exact route and acceptance/status semantics are proven with fixture+live tests. Do not advertise rejected latest tests as usable values.
 9. **Authoring later (separate design review):** role count/budget policy, graph/dependency ordering, authoring UX, simulation/fixture test harness, manifest V3 migration, output/parameter typing, model pinning, host-bound provider role execution, cross-provider time/units, revocation. Do not implement premature two-provider or WAMI-specific authoring UI.
 
-### PR gates for every step
-- Review current code and adjacent active PRs; smallest compatible change; no wholesale POC merge.
+### Gates for every step
+- Review current code and adjacent work in progress; smallest compatible change; no wholesale POC port.
 - Provider-neutral contract + provider-specific exact API call/verb; positive, negative, malformed, missing, stale/rejected/truncated and cross-source/revision cases.
 - Preserve authorization/grant isolation and no provider fallback, `ReadOnly` effects and no browser preview.
-- .NET tests, UI/API conformance, generated client typecheck, required CI on exact commit; visual tests when UI changes.
+- .NET tests, UI/API conformance, generated client typecheck and the full automated tests; visual tests when UI changes.
 - Licensed native live verification documented distinctly; do not claim without test. Update operation status and docs only when implementation+tests justify it.
 
 ## 6. Three review-pass record
@@ -170,4 +169,4 @@ The current evidence supports the latest-reported operation. History browsing ne
 **Pass 3 — authoring/execution scenarios:** Explicit period vs acquisition time, multi-input snapshot consistency, separate installed/applicable/valid/module-host-ready state; independent authorization and bounded roles for 1..N providers; preserve V1/V2 and defer V3 runtime/authoring. Also preserve rejection/test statuses, complete/truncated time series, versioned contracts and fail-closed negative tests.
 
 ### Status at save
-Design reviewed, not merged into GitHub by this document. Stage 1 code changes require a writable repository environment and exact-head build/CI. This file is a handoff-ready implementation plan and may be stored in the user's Library and downloaded from this conversation.
+Design reviewed. This file is a handoff-ready implementation plan; stage 1 code changes follow it.

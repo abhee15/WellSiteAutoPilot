@@ -1,6 +1,6 @@
 # User access directory: UX refinement and provider-neutral access inspection
 
-**Status:** Agreed UX direction and implementation plan. **No UI, API, authorization, persistence, or identity-provider behavior has been implemented by this document.** Implement in independently reviewable PRs against develop and retain CI/real-Windows acceptance gates.
+**Status:** Agreed UX direction and implementation plan. **No UI, API, authorization, persistence, or identity-provider behavior has been implemented by this document.** Implement in independently reviewable slices and retain the automated-test and real-Windows acceptance gates.
 
 **Context:** The current Administration > Users screen has a standalone “Only users with no direct role” checkbox. The value comes from activeDirectGrantCount and the server's awaitingAccess=true query, which selects active users with no usable direct grant. The filter is useful for auditing individual assignments, but it **does not** identify everyone who lacks effective access: an authenticated user can receive scoped grants through verified directory-group membership.
 
@@ -31,7 +31,7 @@ Non-goals:
 
 Relevant code: src/web/src/views/AccessManagementPage.tsx; src/web/src/views/accessManagement.ts; src/web/src/views/AdministrationWorkspace.tsx; src/web/src/views/GrantAdministrationPage.tsx; src/web/src/views/DirectoryGroupPicker.tsx; src/web/src/components/FilterToolbar.tsx; src/web/src/components/SearchInput.tsx; src/web/src/security/sessionAccess.ts.
 
-Architectural baselines: docs/adr/ADR-006-enterprise-entitlements.md; docs/development/grant-runtime-initialization.md; docs/security/scoped-authorization-cutover-checklist.md; docs/design/ui-conventions.md. PR #137 introduced the current filter; PR #313 established provider-neutral directory-group grants.
+Architectural baselines: docs/adr/ADR-006-enterprise-entitlements.md; docs/development/grant-runtime-initialization.md; docs/security/scoped-authorization-cutover-checklist.md; docs/design/ui-conventions.md. The waiting-for-access directory filter introduced the current filter; provider-neutral directory-group grants are already established.
 
 ## Information architecture and copy
 
@@ -160,13 +160,13 @@ Acceptance: adapters are replaceable without changing page UI or grant evaluator
 
 ## Implementation and review guardrails
 
-- Write each slice as a separate scoped PR based on current develop; reconcile concurrent work in Administration, Grants and shared components (including asset-label work in PRs #420/#421) before touching files.
+- Write each slice as a separate scoped change based on current develop; reconcile concurrent work in Administration, Grants and shared components (including asset-label work) before touching files.
 - Preserve existing role/grant API server authority and no-self-escalation, last-admin, audit and revision checks. A display-only change must not rewrite stored identities or old audits.
 - API additions must have strict generated contracts, status/error validation, authorization tests for security.manage, pagination/order tests in PostgreSQL and negative proof cases. Do not use frontend filtering over 100 users as a substitute.
 - Follow docs/design/ui-conventions.md: shared FilterToolbar, no duplicated components, design tokens, text through t(), shared split panes and focus rules. Validate CSS coverage, locale strings, accessibility (axe), keyboard, widths 320/390/736/1440 and no overflow/nested scrolling.
 - Check source identity names with anonymized fixtures, multiple users with the same display name, group-only access, no direct access, inactive user, failed provider proof, partial memberships and conflicting/retired grants.
-- Full PR CI (conventions, frontend typecheck/lint/tests/build, .NET/server integration as applicable, PostgreSQL, release/installer) is the merge gate; real Windows/domain end-to-end verification remains a separate release gate.
-- Do not merge a draft into develop or mark a phase implemented based on a design-only document.
+- The full automated tests (conventions, frontend typecheck/lint/tests/build, .NET/server integration as applicable, PostgreSQL, release/installer) are the acceptance gate; real Windows/domain end-to-end verification remains a separate release gate.
+- Do not mark a phase implemented based on a design-only document.
 
 ## Open design checks before implementation
 
@@ -183,8 +183,7 @@ Repository:
 - [Enterprise entitlement architecture](../adr/ADR-006-enterprise-entitlements.md)
 - [Grant initialization and waiting-for-access notes](../development/grant-runtime-initialization.md)
 - [Scoped authorization cutover checks](../security/scoped-authorization-cutover-checklist.md)
-- [PR #137 — waiting-for-access directory filter](https://github.com/abhee15/WellSiteAutoPilot/pull/137)
-- [PR #313 — provider-neutral group grants](https://github.com/abhee15/WellSiteAutoPilot/pull/313)
+- [Directory group access plan](../development/directory-group-access-plan.md)
 
 External research:
 - [PatternFly: filtering and applied-filter controls](https://www.patternfly.org/patterns/filters/design-guidelines/)

@@ -1,6 +1,6 @@
 # Logic and module version organization
 
-Tracking: [#462](https://github.com/abhee15/WellSiteAutoPilot/issues/462). Follows the [presentation review](presentation-consistency-review.md).
+Follows the [presentation review](presentation-consistency-review.md).
 
 ## Decision
 

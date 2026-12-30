@@ -11,7 +11,7 @@ connection reads). That kept settings, credentials and HTML login pages away fro
 the one thing an author needs when a provider refuses a read: what the provider said. Live, every setpoint input failed with
 `FORESITE_SETPOINTS_ERROR` while ForeSite was answering "Failed to execute UIS command GETSPDATA on well 10 (…)", which means the
 controller link is down. The app showed only "Foresite setpoints error", and the other inputs' "too old" made a down controller
-look like a stale feed (gaps 28 and 42). ForeSite's reader already captured the text (#830), but the Gateway discarded it.
+look like a stale feed (gaps 28 and 42). ForeSite's reader already captured the text, but the Gateway discarded it.
 
 ## Decision
 
@@ -28,7 +28,7 @@ look like a stale feed (gaps 28 and 42). ForeSite's reader already captured the 
   `ExecutionInputDiagnosticV1`; `failureInputId`/`failureProviderMessage` on the live preview and `providerMessage` on the asset
   compatibility check. Older senders omit them and older readers ignore them.
 - It is provider neutral. Any adapter, built in or registered, sets `ProviderMessage` on the failure it throws; nothing above the
-  Gateway knows a provider. CI proves it with the made-up test bench adapter as well as ForeSite.
+  Gateway knows a provider. The automated tests prove it with the made-up test bench adapter as well as ForeSite.
 - A failed run keeps at most 4,096 characters of provider messages across its input evidence, so the provider's words never push
   the stored evidence past its 32 KiB cap; past that a row keeps its code and loses only the message.
 

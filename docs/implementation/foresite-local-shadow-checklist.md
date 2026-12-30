@@ -1,6 +1,6 @@
 # Local ForeSite Shadow acceptance
 
-This is an owner-run checklist. CI uses synthetic HTTP/engineering responses,
+This is an owner-run checklist. The automated tests use synthetic HTTP/engineering responses,
 PostgreSQL, NATS and actual package hosting; it does not prove a live ForeSite
 measurement's time, units or quality. No provider writes are enabled.
 
@@ -17,7 +17,7 @@ outside this mapping and must retain their corresponding source dates.
 
 Verify the installed build against the actual well: compare both supported values,
 percent units and LastGoodScanTime with ForeSite, including an existing stale
-source if available. No cloud CI live access is claimed. Record discrepancies;
+source if available. No live access by the automated tests is claimed. Record discrepancies;
 do not widen freshness limits to force success. Use the optional probe below when
 investigating additional fields or unexpected source behavior.
 

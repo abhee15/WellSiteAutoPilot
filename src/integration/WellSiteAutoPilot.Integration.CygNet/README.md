@@ -51,15 +51,15 @@ timestamp matches CygNet's UTC time (a CygNet `DateTime` of unspecified kind wou
 
 ## Phase 2 historian candidate
 
-The Phase 2 branch adds a native historian candidate and licensed-host probe. It does not implement the capability
+Phase 2 adds a native historian candidate and licensed-host probe. It does not implement the capability
 interface and is not advertised or executed by the live Gateway. Its opt-in native build needs both historian
 assemblies in addition to the current/discovery libraries. The normal solution build does not compile this candidate.
 See [the host validation guide](../../../docs/implementation/cygnet-history-phase2.md) before compiling or deploying
-the native project locally. Sri owns this local validation; no licensed SDK installation is expected in hosted CI.
-Native SDK compatibility and live source semantics remain unverified until the local checks pass. This does not block
-merging the candidate and probe, but history capability activation still requires verified native behavior.
+the native project locally. Sri owns this local validation; no licensed SDK installation is expected for the automated tests.
+Native SDK compatibility and live source semantics remain unverified until the local checks pass, and history
+capability activation still requires verified native behavior.
 
-## Simulated CygNet (development and CI)
+## Simulated CygNet (development and automated tests)
 
 A machine without CygNet can set `CygNet:Simulator:BaseUrl` (`CygNet__Simulator__BaseUrl`) on the Gateway to the provider
 simulator's address. The Gateway then uses `SimulatedCygNetClient`, which reads the simulator's `/cygnet/sim` facilities and

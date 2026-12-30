@@ -65,13 +65,13 @@ contract with its own UX/compatibility tests.
 and authorized parent creation. It does not authorize writes; `POST /assets`
 independently requires `assets.manage`, a built-in administrator for root
 creation, or Asset scope for an existing parent. This follows current legacy
-runtime policy; live dynamic role/grant cutover remains separate under #76.
+runtime policy; live dynamic role/grant cutover remains separate.
 
 After `201`, the SPA verifies the server response and uses scoped
 `GET /assets/{id}` before announcing selection. The list remains based on
 server-authoritative paging. With the initial **explicit Asset scope** model,
 creating a child under an authorized parent does *not* automatically grant
-the creator read access to the new child (#65). If the readback returns
+the creator read access to the new child. If the readback returns
 `403`, the SPA reports **creation confirmed, but access pending administrator
 grant**, and does not silently elevate permissions or present an inaccessible
 Asset as selectable.
@@ -82,8 +82,8 @@ Asset list before considering another create.
 
 ## Integration validation
 
-The PostgreSQL CI job runs `WellSiteAutoPilot.AssetApiTests` with the
-real ASP.NET server in CI-only loopback TestHeader mode, using a dedicated
+The PostgreSQL integration tests run `WellSiteAutoPilot.AssetApiTests` with the
+real ASP.NET server in test-only loopback TestHeader mode, using a dedicated
 `wsa_asset_api` database on the ephemeral PostgreSQL instance. The test CLI
 creates that empty test database and the normal migrator applies its schema.
 This keeps existing service-test administrators from changing bootstrap
@@ -91,7 +91,7 @@ semantics; it never resets shared state or bypasses production authorization. Th
 Engineer child creation, 401/403/400, schema-denied values, server-issued
 capabilities, and a live 201/readback from authorized/unauthorized principals.
 It does not claim to validate Windows Negotiate; that has its separate native
-release gate (#92).
+release gate.
 
 ## Library choice
 

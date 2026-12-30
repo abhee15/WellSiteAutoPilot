@@ -14,7 +14,7 @@ Message contracts remain explicitly versioned in subject names and in the messag
 
 JetStream message IDs are used for broker-level duplicate detection. This complements, but does not replace, application-level Inbox/idempotency handling because redelivery and retry can occur at other boundaries.
 
-Runtime stream retention/size policies and production NATS credentials/TLS are deployment configuration and will be finalized separately. The topology contract itself is tested against a real JetStream-enabled NATS server in CI.
+Runtime stream retention/size policies and production NATS credentials/TLS are deployment configuration and will be finalized separately. The topology contract itself is tested against a real JetStream-enabled NATS server by the integration tests.
 
 ## Execution delivery timing and long-running modules
 

@@ -29,7 +29,7 @@ supported interfaces, and record anything missing as an explicit integration gap
 | Sinks | `SimulatedControlCommandSink` (with fault and readback behaviours for tests) and `GatewayControlCommandSink` (Server; one non-retried call to the Gateway per command, closed answers only). `SetPolicyAsync` accepts the Provider sink only for adapters in `Control:Providers:AllowedAdapters` (default: the simulator). |
 | Provider contracts | `ICommandProvider`, `IVerificationProvider`, `ProviderCommandRequest/Result`, `ProviderVerificationRequest/Result`, and capability kinds `Command` and `Verification` exist in `Integration.Contracts` but no adapter implements them. |
 | Gateway | Callers `server` and `worker`; read routes per adapter (`/adapters/cygnet/current`, `/adapters/foresite/current`), all server-only except worker current-data reads. No command route. |
-| Simulator | `ProviderSimulator` is exercised through the Gateway in CI ("Provider simulator through Gateway"). It has no command surface. |
+| Simulator | `ProviderSimulator` is exercised through the Gateway by the automated tests ("Provider simulator through Gateway"). It has no command surface. |
 
 Two gaps in the existing flow matter once a sink is real. Both are things a simulator hides:
 
@@ -191,14 +191,14 @@ ForeSite's licence, bounds and audit, so where ForeSite manages the same well, F
 
 ## 7. Guard rails to build with it
 
-1. **Authorisation inventory:** the API-authorisation CI check already pins every Server endpoint. The Gateway command
+1. **Authorisation inventory:** the API-authorisation inventory already pins every Server endpoint. The Gateway command
    routes get the same treatment: a test that enumerates Gateway routes and fails if a command route is reachable by the
    `worker` caller or is missing a policy.
 2. **At-most-once test:** a gate test with a counting fake sink asserts one `DispatchAsync` per action across retries of the
    HTTP request, duplicate execute calls and a restart between claim and dispatch.
 3. **Fault matrix through the real Gateway:** extend `ProviderSimulator` with a command surface and the same faults the
-   in-process simulator has (fail before applying, fail after applying, slow apply, wrong value, unknown). The existing CI
-   job "Provider simulator through Gateway" then covers the whole path with no real provider.
+   in-process simulator has (fail before applying, fail after applying, slow apply, wrong value, unknown). The existing
+   "Provider simulator through Gateway" test then covers the whole path with no real provider.
 4. **No-retry guard:** a test fails if the command-route client is built with a retrying handler.
 5. **Catalog ceiling:** property tests that no policy accepted by `SetPolicyAsync` can exceed its catalog entry, and that the
    gate re-checks it at dispatch.
@@ -231,7 +231,7 @@ ForeSite's licence, bounds and audit, so where ForeSite manages the same well, F
 
 ## 10. Delivery plan
 
-Small steps, each merged with green CI, and none enables a real write:
+Small steps, each complete with passing tests, and none enables a real write:
 
 | Step | Delivers | Needs |
 | --- | --- | --- |
@@ -242,6 +242,6 @@ Small steps, each merged with green CI, and none enables a real write:
 | P1 | ForeSite probe on a test well (read-only, then one supervised write). | ForeSite access, decisions 1, 8 |
 | S5 | ForeSite adapter command and verification providers; first `Provider` policy against the test well behind every opt-in. | P1, S4 |
 | P2 / S6 | CygNet probe, then UIS command adapter if the route is confirmed. | decision 1, gap 17 |
-| Phase 1 and 2 safety | Section 4.8 rows, each as its own pull request. | owner decisions 4, 7 |
+| Phase 1 and 2 safety | Section 4.8 rows, each as its own change. | owner decisions 4, 7 |
 
 Go/no-go for the first real write remains the written sign-off in the readiness document's pilot checklist.

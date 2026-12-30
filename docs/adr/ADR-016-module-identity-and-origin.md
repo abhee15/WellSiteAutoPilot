@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted by the owner on 2026-12-28 ("Build both", for gaps 63 and 11). Gap 63 is built by PR 958 (sample starts and the
+Accepted by the owner on 2026-12-28 ("Build both", for gaps 63 and 11). Gap 63 is built (sample starts and the
 origin); gap 11 by the change that follows it (Copy as new module).
 
 ## Context
@@ -22,8 +22,7 @@ Other platforms settle this the same way:
   `publisher` are not part of the identity and may change with a new version; an app copied from another must get a new `id`.
 - MSIX: package identity is for the system and stays stable; the display name is for people and may change with branding.
 - NuGet: a package id cannot be renamed; a "rename" is a new package, with the old one pointing to it.
-- Grafana: a copied dashboard gets a new UID, and titles may repeat. GitHub: a repository made from a template is a new,
-  independent repository.
+- Grafana: a copied dashboard gets a new UID, and titles may repeat.
 
 ## Decision
 

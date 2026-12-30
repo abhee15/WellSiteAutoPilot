@@ -1,6 +1,6 @@
 # Visual hierarchy and task-flow review
 
-Review date: 2026-11-05. Baseline: develop 603b5fb (#465).
+Review date: 2026-11-05. Baseline: `develop` on that date.
 
 ## Review method and decisions
 
@@ -18,7 +18,7 @@ The light engineering-workstation palette is appropriate. More decoration would 
 | Assets | Which source/view and wells am I working with? | Keep hierarchy/type icons, owning-source identity and read-only mapping behavior. Assign logic stays conditional on a selected saved view; no generic always-visible Assign to view action. Move the existing per-asset Put logic action beside the selected asset identity, ahead of technical details and run history, with its existing availability conditions. More icons in every row would add little meaning. |
 | Logic / Modules | What is configured where, and which version am I using? | Retain current target and exact module/version in configuration rows; keep family grouping with explicit per-version approval. Do not merge different configurations into one name-based group. Existing revision controls stay inside details. |
 | Schedules | What runs when, on which target, and how can I change it? | Keep read-only overview linked to its configuration, calendar units and timezone. The introduction links the user to schedule controls without claiming every change requires a revision. Existing wide table needs horizontal navigation at small widths; review representative non-empty schedule fixtures rather than an empty table. |
-| Connections | Which integration needs setup/testing/import? | Name + adapter + health provide useful hierarchy. Preserve saved/dirty/locked distinctions and ordered save/test/discover/import actions. Legacy form/notice ownership remains D1/#418. |
+| Connections | Which integration needs setup/testing/import? | Name + adapter + health provide useful hierarchy. Preserve saved/dirty/locked distinctions and ordered save/test/discover/import actions. Legacy form/notice ownership remains D1. |
 | Status | Which service/source needs investigation? | Keep status icon + text. Add a restrained semantic surface/edge on abnormal health rows so problems are visible among healthy rows without recoloring the whole page or changing order on every poll. |
 | Access / Activity | Who has access, through what assignment, and what changed? | Keep account identity, assignment counts, status and details; activity remains chronological. Repair preview user-page fixtures before treating preview failures as product defects. No extra decorative charts or exposure of unavailable identities. |
 
@@ -30,7 +30,7 @@ Summary-card visuals gain one CSS owner; page CSS may position cards but may not
 
 ## Evidence and limits
 
-Record final test counts and responsive results in the PR. Fix stale preview endpoints (recommendation detail/run filtering, paged users, kill-switch shape, and schedule/run relationships) so review covers real rendered states. Review includes populated and empty pages, but does not certify every adapter setting, every long enterprise directory, or complete WCAG conformance. Shared legacy form/notice migration remains D1/#418; do not create another competing form kit.
+Record final test counts and responsive results with the review. Fix stale preview endpoints (recommendation detail/run filtering, paged users, kill-switch shape, and schedule/run relationships) so review covers real rendered states. Review includes populated and empty pages, but does not certify every adapter setting, every long enterprise directory, or complete WCAG conformance. Shared legacy form/notice migration remains D1; do not create another competing form kit.
 
 ## Primary guidance
 

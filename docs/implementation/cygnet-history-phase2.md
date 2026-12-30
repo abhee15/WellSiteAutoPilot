@@ -1,21 +1,21 @@
 # Phase 2: CygNet historian validation
 
-Tracking: #484. Builds on merged PR #485. Branch: `feature/adapter-provider-operations-phase2`.
+Builds on the adapter Operations framework (phase 1).
 
 ## Current status
 
 The portable VHS value decoder and bounded reverse-series projection are tested with synthetic wire entries.
-The native candidate selectively ports the `poc/gap-cygnet-history` API calls. It has **not** been compiled against
+The native candidate selectively ports the CygNet history POC API calls. It has **not** been compiled against
 licensed historian assemblies or run against VHS in this environment. The host CLI and PowerShell runner also need
-licensed Windows host verification. Hosted CI success does not validate their native SDK compatibility.
+licensed Windows host verification. Passing automated tests do not validate their native SDK compatibility.
 
 `CygNetApiClient` implements `ICygNetHistoryClient`, so the Gateway advertises CygNet history. It was validated live on
 2026-11-29 against domain 27212, `CYG_DEMO.UIS`, `RPOC_0001` (`RRLPFILAVG`): 96 entries over two days at 30 minutes in
 about 430 ms, an empty window for a point with no recent history, and no historian-specific host setup beyond the
 normal CygNet libraries. The statements below about validation on a licensed host describe the original plan.
 Sri will perform the native compile/read validation on his local Windows system. Per his direction on 2026-11-07,
-this is not a merge requirement and licensed assemblies will not be installed in the hosted environment. The candidate
-and local probe may merge after hosted CI passes; native history activation remains a separate verified change.
+licensed assemblies will not be installed for the automated tests; native history activation remains a separate
+verified change.
 
 ## Reconciled POC behavior
 
@@ -44,7 +44,7 @@ Use PowerShell 7, .NET 10 and the intended Gateway Windows identity with read ac
 The host needs its normal CygNet libraries plus `CygNet.API.Historian.dll` and `CygNet.Data.Historian.dll`.
 No CygNet binaries are checked in or downloaded by this repository.
 
-1. Check out `develop` after PR #488 is merged (or the PR head before merge). Copy
+1. Check out `develop`. Copy
    `docs/implementation/examples/cygnet-history-probe.json` to a local input file and replace the
    synthetic domain/site/service/facility/UDC and interval with the approved test source. Keep one explicit quantity.
 2. Run from the repository root:
@@ -67,10 +67,10 @@ No CygNet binaries are checked in or downloaded by this repository.
 
 ## Local validation and subsequent activation
 
-Record the PR commit and native assembly versions with the successful build and source comparison evidence. Fix
-SDK or behavior differences on this branch and repeat the host checks. Only then implement `ICygNetHistoryClient`
+Record the commit and native assembly versions with the successful build and source comparison evidence. Fix
+SDK or behavior differences and repeat the host checks. Only then implement `ICygNetHistoryClient`
 on the native client, run the Gateway authenticated history tests on that host, verify the existing current/discovery
-paths and require current-head CI for that activation change. Native point identifiers or sample correctness must never
-be inferred from passing synthetic fixtures. This activation check does not block merging the candidate/probe or
-continuing the framework work. Issue #484 tracks Sri’s local validation follow-up; hosted CI results must continue to
-distinguish synthetic validation from native execution.
+paths and run the full automated tests for that activation change. Native point identifiers or sample correctness must
+never be inferred from passing synthetic fixtures. This activation check does not block continuing the framework work.
+Sri owns the local validation follow-up; automated test results must continue to distinguish synthetic validation from
+native execution.

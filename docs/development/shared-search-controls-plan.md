@@ -61,8 +61,8 @@ Review screenshots and geometry; adjust the contract before migrating callers.
 
 Then implement the reviewed primitives, migrate the inventory, run existing interaction/logic tests and
 add focused shared-control tests for Enter/click, busy guards, accessible names, ref forwarding and outer
-form safety. Inspect actual React screens after migration, run frontend lint/build and repository checks,
-then publish a draft PR targeting develop. Merge after current-head CI passes.
+form safety. Inspect actual React screens after migration, then run frontend lint/build and the
+repository checks.
 
 ## Pre-implementation probe review
 

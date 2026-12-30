@@ -1,27 +1,27 @@
 # Authorized connection reads — implementation checklist
 
-Baseline reviewed: develop b438c667 (#285 verified host, #286 pinned V3 execution,
-#287 broker authentication), plans #284/#288 and POC 8161d97. POC code is reference
-only; no merge/cherry-pick. Discovery/import/Views are existing and out of scope.
+Baseline reviewed: the verified package host, pinned V3 execution and broker
+authentication, their plans, and the POC. POC code is reference only.
+Discovery/import/Views are existing and out of scope.
 
-Implementation status after #289–#295 and the package-readiness slice:
+Implementation status after the authorized-read steps and the package-readiness slice:
 
 | Gap | Implemented / remaining |
 | --- | --- |
 | B1–B3 / F1 | Existing pinned package and shared bounded host; regression coverage retained |
-| B4 / G10 | #294 exclusive leases and conservative crash-orphan reconciliation; at-least-once execution remains |
-| B5 / G1–G2 | #289 persisted scoped read plans; #290 authenticated RPC and saved-connection gateway routing |
+| B4 / G10 | Exclusive leases and conservative crash-orphan reconciliation; at-least-once execution remains |
+| B5 / G1–G2 | Persisted scoped read plans; authenticated RPC and saved-connection gateway routing |
 | B6 / G3 | Strict parser and worker validation implemented; **owner-confirmed controller scan semantics implemented; live deployment acceptance remains** |
-| B7 | #290 shared ForeSite session, bounded reads and serialized refresh; camel-case discovery filters preserved by regression test |
-| B8 / G10 | #291 real package/NATS/Postgres end-to-end with simulated authorized engineering evidence and disabled-source failure; owner live acceptance remains |
+| B7 | Shared ForeSite session, bounded reads and serialized refresh; camel-case discovery filters preserved by regression test |
+| B8 / G10 | Real package/NATS/Postgres end-to-end with simulated authorized engineering evidence and disabled-source failure; owner live acceptance remains |
 | F4 | Nonempty ForeSite mapping rejected at configuration validation and dispatch; direct-well editor reuses existing validation |
-| F6 / G4 | #291 bounded acquisition/module failure diagnostics persisted and displayed |
+| F6 / G4 | Bounded acquisition/module failure diagnostics persisted and displayed |
 | F7 | 1.0.2 starters delegate freshness/quality to host policy; shared .NET validator and changed-policy cross-runtime regressions |
-| F8 / G5 | #291 durable fair retry scheduling and poison-publication regression; publication gate/readiness added in final slice |
-| F9 / G6 | #292 direct imported leaf well through existing configuration editor and source ownership checks |
-| F10 / G7 | #293 existing binary upload/approval workflow; final slice adds exact artifact/publication/runtime readiness and retry facts |
+| F8 / G5 | Durable fair retry scheduling and poison-publication regression; publication gate/readiness added in final slice |
+| F9 / G6 | Direct imported leaf well through existing configuration editor and source ownership checks |
+| F10 / G7 | Existing binary upload/approval workflow; final slice adds exact artifact/publication/runtime readiness and retry facts |
 | F11 | Existing If-Match/revision fences retained; source and active-revision changes tested |
-| G8 | #291 existing diagnostic/history UI extended; #295 pinned package/connection-revision provenance |
+| G8 | Existing diagnostic/history UI extended; pinned package/connection-revision provenance |
 | G9 | Separate Python audit complete: production worker is a scaffold; hosting remains unavailable and setup/dispatch refuse it |
 
 
@@ -86,7 +86,7 @@ resolves the persisted snapshot and calls the existing authenticated Gateway
 adapter client. Settings cross only the existing Server-to-Gateway boundary;
 responses contain only EngineeringValue or a typed failure code. Both broker
 ends refuse a server that does not require authentication. Shared deployment
-broker participants remain trusted, as in #287; subject ACLs are future work.
+broker participants remain trusted, as with broker authentication; subject ACLs are future work.
 
 The Gateway's ServerPolicy-only ForeSite current-read endpoint uses the same
 ForeSiteSession as discovery/test. Bounded connection/revision sessions serialize
@@ -203,4 +203,4 @@ refresh an old LastGoodScanTime. Missing input and invalid successful-scan time
 fail with typed provider codes. Fixtures traverse actual approved archive loading,
 authenticated NATS, worker results and PostgreSQL terminal persistence. No provider
 address or cookie enters stored evidence. Synthetic-input and disabled-connection
-cases remain. CI uses HTTP substitutes; live deployment acceptance is separate.
+cases remain. Automated tests use HTTP substitutes; live deployment acceptance is separate.

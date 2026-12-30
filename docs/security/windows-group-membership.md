@@ -92,7 +92,7 @@ Automated checks cover paired direct/multiple-group isolation, namespace and cas
 isolation, proof freshness/identity binding, inactive users, own-access protection,
 metadata search authorization, unsupported directories and readable picker behavior.
 PostgreSQL checks cover saved labels, directory-qualified uniqueness, first-time
-identity inheritance and namespace filtering. Windows CI token checks are not browser
+identity inheritance and namespace filtering. Automated Windows token checks are not browser
 Negotiate or live AD proof. Live service-account lookup, domain/nested membership,
 first-time sign-in, group rename/deletion and actual token-renewal behavior remain
 owner acceptance checks.

@@ -64,7 +64,7 @@ algorithms needing fresh individual cards must validate each capture time.
 `FailureCode` prevents any failed result from escaping the offline host. No
 recommendation/control intent is executed by this host.
 
-## Production boundary and remaining work (#302)
+## Production boundary and remaining work
 
 This sample runs offline with synthetic calibration parameters and Good-quality
 test data. The hosted structured path reads stored ForeSite cards through the

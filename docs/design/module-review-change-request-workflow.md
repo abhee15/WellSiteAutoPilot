@@ -23,7 +23,7 @@ for.
 
 ## External pattern reviewed
 
-GitHub and GitLab treat “request changes” as a blocking review outcome. The
+Common code review tools treat “request changes” as a blocking review outcome. The
 author updates the work and explicitly requests review again; the earlier review
 remains in history. Azure DevOps exposes the equivalent reviewer state as “wait
 for author.” The useful product pattern is therefore a review cycle, not a
@@ -163,7 +163,7 @@ This creates one server-enforced lifecycle regardless of client behavior.
   labels.
 - Full solution build, frontend checks, PostgreSQL suite, generated API check,
   installer validation, and desktop/tablet/mobile review screenshots before the
-  PR is ready.
+  change is ready.
 
 ## Deliberately deferred
 

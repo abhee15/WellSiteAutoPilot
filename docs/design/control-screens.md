@@ -1,9 +1,9 @@
 # Control screens: layout and UX specification
 
 Status: **proposed, for review.** Written before the screens are built (F8 of `control-command-framework.md`) so that
-the layout is decided once, kept simple, and checked against the requirements. Each screen is updated in the same pull
-request that changes it. The provider simulator is the first adapter these screens run against; nothing here is specific
-to it, and nothing here is built until it can be exercised end to end in CI.
+the layout is decided once, kept simple, and checked against the requirements. Each screen is updated in the same change
+that changes it. The provider simulator is the first adapter these screens run against; nothing here is specific
+to it, and nothing here is built until it can be exercised end to end in the automated tests.
 
 ## 1. Principles (the requirements, in plain terms)
 
@@ -166,7 +166,7 @@ One line under the page header on S2, S3 and the logic page:
 
 ## 8. Using the simulator
 
-- Local and CI: the simulator adapter is enabled by default and is the only adapter allowed to send (`AllowedAdapters`).
+- Local development and automated tests: the simulator adapter is enabled by default and is the only adapter allowed to send (`AllowedAdapters`).
 - The screens above are checked against it in this order: S1 (enable SET_SPEED, range 0 to 12), S2 (policy 3 to 10),
   approve a recommendation, S3 shows Verified; then the faults: reject (Rejected), fail before applying (Needs review),
   slow apply (Sent, then Verified after the settle time), wrong value (Needs review), no read-back (Needs review at deadline).
@@ -189,8 +189,8 @@ One line under the page header on S2, S3 and the logic page:
 - Each screen ships with its structural test in `src/web/tests/` (headings, one primary button, labels, states) and a
   keyboard test, like the existing `autonomy-policy` and `control-actions` tests.
 - A test pins the status vocabulary to the server's status enum so a new server status cannot appear unlabelled.
-- This document is updated in the pull request that changes a screen; reviewers check the wireframe against the build.
-- Screenshots of each screen against the simulator are attached to the F8 pull requests once the screens exist.
+- This document is updated in the change that changes a screen; reviewers check the wireframe against the build.
+- Screenshots of each screen against the simulator are reviewed with F8 once the screens exist.
 
 ## 11. Decisions for the owner
 

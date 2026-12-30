@@ -24,8 +24,8 @@ attempt can be explained afterwards. Building that once, against the simulator, 
 - **Nothing enforces it yet.** The recommendation materializer accepts any control intent command (apart from the reserved
   advisory name), and the policy editor is free text. No shipped sample module emits control intents and all declare an empty
   list, so enforcing the declaration breaks no sample; tests that build intents by hand must declare theirs.
-- **The simulator is already a gateway adapter** (`simulator`, current data only), backed by `ProviderSimulator`, which CI
-  already runs through the Gateway. It has no command surface. That is where the framework is exercised.
+- **The simulator is already a gateway adapter** (`simulator`, current data only), backed by `ProviderSimulator`, which the automated
+  tests already run through the Gateway. It has no command surface. That is where the framework is exercised.
 
 ## 3. The model: four vocabularies, each owned by someone
 
@@ -108,8 +108,8 @@ sends **once**, and never retries a send whose result is unknown. What this fram
 
 The simulator adapter declares commands the same way a real one will (for example a named speed setpoint and a pump on/off),
 and `ProviderSimulator` gains a command surface with the same faults the in-process simulator has: fail before applying, fail
-after applying, slow apply, wrong value, unknown readback, and a settle delay. That makes the entire path testable in CI
-("Provider simulator through Gateway") with no mock of the framework itself:
+after applying, slow apply, wrong value, unknown readback, and a settle delay. That makes the entire path testable in the automated
+tests ("Provider simulator through Gateway") with no mock of the framework itself:
 
 | Behaviour | Proven by |
 | --- | --- |
@@ -139,7 +139,7 @@ So that real adapters plug in without redesign, each fills in this sheet. Nothin
 
 ## 7. Delivery plan
 
-Small steps, each merged with green CI. None enables a real write.
+Small steps, each complete with passing tests. None enables a real write.
 
 | Step | Delivers | Depends on |
 | --- | --- | --- |
@@ -156,12 +156,12 @@ Small steps, each merged with green CI. None enables a real write.
 | F9 | Dry-run sink and distinct status | F6 |
 | later | Phase 1 and 2 safety rules (interlocks, change windows, dual control, circuit breaker) | owner decisions |
 
-F2 to F4 and F5 are independent after F2, so they can proceed in parallel pull requests.
+F2 to F4 and F5 are independent after F2, so they can proceed in parallel.
 
 ## 8. Guard rails added with it
 
 - The authorisation inventory test extended to Gateway routes: a command route reachable by the worker caller, or without a
-  policy, fails CI.
+  policy, fails the test.
 - A convention check that only the control gate calls `IControlCommandSink.DispatchAsync`, mirroring the schedule-resolution
   check.
 - A test that fails if a resilience or retry handler is attached to the command client.

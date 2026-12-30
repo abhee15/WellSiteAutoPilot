@@ -41,7 +41,7 @@ the Server over HTTP, and the product runs on premises, normally without Interne
 
 ## Open item
 
-Verified by the merged upload/storage slice: NATS.Net 3.3.0 with bundled
+Verified by the upload/storage implementation: NATS.Net 3.3.0 with bundled
 nats-server 2.15.0 creates the bucket, round-trips multi-chunk content and retains
 it after a server restart without re-upload. The approval-publication integration
 checks also exercise real package bytes, retries and retirement fencing.
@@ -57,6 +57,6 @@ The NATS integration test now covers a multi-chunk object keyed by its SHA-256,
 repeat publication, an actual server restart, and retrieval from the existing
 bucket without re-creating it or uploading content again. This must pass against
 the pinned NATS client/server before distribution relies on the Object Store.
-The CI restart verifies process/disk persistence, not survival of hardware or
+The automated restart test verifies process/disk persistence, not survival of hardware or
 volume loss. Worker loading and its isolation/trust boundary remain separate from publication.
 See the package-format document for transactional delivery and recovery limits.

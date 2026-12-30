@@ -48,7 +48,7 @@ The first adapter quantity is ForeSite SurfaceCards. The card library supplies n
 quality, so the adapter labels a stored card `Uncertain` (as it does a daily value). It
 is still refused by default: a module must declare `allowUncertainQuality` to use it, and
 `Unknown` quality is rejected everywhere. This opt-in is provisional pending a reviewed
-quality policy (live question F10 in the gaps branch). Python, downhole cards,
+quality policy (live question F10 in the module authoring findings list). Python, downhole cards,
 large-payload indirection and other structured provider capabilities remain future
 work. The offline authoring host continues to support synthetic arbitrary shapes;
 its validation is reused by the production worker.

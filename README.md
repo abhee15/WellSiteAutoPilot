@@ -7,7 +7,7 @@ This repository is the source of truth for product requirements, architecture, i
 ## Current status
 
 V1 is in active development on `develop`. The Server, Integration Gateway (CygNet, ForeSite and PetroVisor
-adapters plus the simulator), .NET Logic Worker, web UI and installer are built and run in CI. The Python Logic
+adapters plus the simulator), .NET Logic Worker, web UI and installer are built and covered by automated tests. The Python Logic
 Worker is still a placeholder. See `docs/development/roadmap.md` for the plan and what remains.
 
 ## V1 runtime
@@ -31,10 +31,3 @@ Worker is still a placeholder. See `docs/development/roadmap.md` for the plan an
 - Strong auditability, observability, and deterministic recovery
 - Responsive/adaptive engineering UI
 - Installer and upgrade validation from the beginning
-
-## Branching
-
-- `main`: stable/releasable
-- `develop`: integration branch
-- `feature/*`: implementation branches targeting `develop`
-

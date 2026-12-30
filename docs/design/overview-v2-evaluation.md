@@ -44,8 +44,7 @@ The server has no count or summary endpoint. Honest KPI numbers for decisions an
   ([Why most dashboards fail](https://blogs.ischool.berkeley.edu/i247s13/files/2013/02/WhyMostDashboardsFail.pdf),
   [Esri summary](https://extranet.who.int/map/help/en/dashboards/11.1/reference/author-effective-dashboards.htm)).
 - Four to six KPIs at the top, with progressive disclosure underneath
-  ([BI text](https://ljkelly3141.github.io/bi-book/15.4-dashboard-design-principles.html),
-  [Smashing](https://smashingmagazine.com/2025/09/ux-strategies-real-time-dashboards/)).
+  ([Smashing](https://smashingmagazine.com/2025/09/ux-strategies-real-time-dashboards/)).
 - Cards: one metric or a group of closely related ones, one border treatment, an optional top accent to give a row of cards
   hierarchy, and a link to the detail
   ([PatternFly dashboard](https://patternfly.org/patterns/dashboard/design-guidelines),
@@ -70,7 +69,7 @@ Scale 1 (poor) to 5 (good).
 
 ## Recommendation
 
-Option A, in three stages so each can merge alone:
+Option A, in three stages so each can ship alone:
 
 1. Layout and structure, no server work: KPI tone rule and new tiles (Approved modules, Failed runs with an honest cap),
    decisions and failures as separate panels, a two-by-two grid, two columns from 60 em. Shared panel header.

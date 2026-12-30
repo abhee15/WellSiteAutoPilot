@@ -1,6 +1,6 @@
 # Panel loading, links, borders and alignment
 
-Tracking: [#463](https://github.com/abhee15/WellSiteAutoPilot/issues/463). Extends the [presentation review](presentation-consistency-review.md) and the existing D1 ownership in [control UI audit](control-ui-audit.md).
+Extends the [presentation review](presentation-consistency-review.md) and the existing D1 ownership in [control UI audit](control-ui-audit.md).
 
 ## Why the previous checks missed drift
 
@@ -39,7 +39,7 @@ The global `.action-link` visual rule has moved to `components/contextLink.css`;
 | Keyboard focus | Shared focus ring, separate from the persistent selected-state treatment |
 | Validation/error/warning | Explicit message and semantic state treatment, not border color alone |
 
-This slice corrects recommendation run selectors that used a passive-panel border despite being buttons. It does not remove safety notices, change control policy, or indiscriminately darken borders throughout the application. Shared fields/notices/confirmations and the remaining raw form migrations continue under D1/#418, with one implementation owner.
+This slice corrects recommendation run selectors that used a passive-panel border despite being buttons. It does not remove safety notices, change control policy, or indiscriminately darken borders throughout the application. Shared fields/notices/confirmations and the remaining raw form migrations continue under D1, with one implementation owner.
 
 ## Alignment and spacing
 

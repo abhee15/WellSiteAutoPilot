@@ -18,7 +18,7 @@ Reuse the existing page-header LiveStatus and SignalR change signals. Details su
 
 Backend: scheduler boundary cases; authorized configuration filtering before paging; explicit group classification; pinned Asset/configuration history isolation and equal-timestamp cursor ordering. Existing API policy inventory includes both read endpoints. No migration or runtime topology change.
 
-Frontend: grouped two-run previews, independent failures, live start/completion/reconnect refresh, selection races, access loss, bounded configuration pagination and scoped history. Run strict typecheck against generated OpenAPI clients, ESLint, node tests and interaction tests. Inspect desktop and narrow viewport rendering before PR review. Required PR CI remains the pre-merge gate.
+Frontend: grouped two-run previews, independent failures, live start/completion/reconnect refresh, selection races, access loss, bounded configuration pagination and scoped history. Run strict typecheck against generated OpenAPI clients, ESLint, node tests and interaction tests. Inspect desktop and narrow viewport rendering before review.
 
 ## Local review results
 
@@ -27,4 +27,4 @@ Frontend: grouped two-run previews, independent failures, live start/completion/
 - Node regression suite after updating from develop: 294 passed. Interaction suite: 450 passed, including polling, accessibility and access-loss checks.
 - API contract and Asset-scope security boundary checks passed; Npgsql scoped-query translation and schedule boundary checks passed.
 - Chromium inspected at 1440, 390 and 320 pixels: two-run bounds, scoped-history navigation and no horizontal page overflow.
-- PostgreSQL-backed asset-detail checks are included in the existing security persistence suite; PR CI is required before merge. Sticky hierarchy filters remain deferred.
+- PostgreSQL-backed asset-detail checks are included in the existing security persistence suite. Sticky hierarchy filters remain deferred.

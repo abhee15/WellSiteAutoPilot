@@ -20,7 +20,7 @@ identity is the setting `Scheduler:ReadAuthority:ServicePrincipalUserId`, resolv
 `ScheduledReadAuthorityProvider`, which re-checks on every occurrence that the user exists and is active (fail
 closed) and audits every refusal and use. Nothing in the installer sets it, so installed Windows deployments
 refuse scheduled live reads with `EXECUTION_READ_AUTHORITY_REQUIRED`. The AppHost did not pass it to the Server
-either (fixed for local development only in draft PR 592).
+either (since fixed for local development only).
 
 This is separate from provider access. The Integration Gateway calls ForeSite and CygNet under its own Windows
 account (see `installer/README.md`, "The Integration Gateway's account"). That account is unaffected by this ADR.
@@ -125,7 +125,7 @@ the Administration > Configuration page from the earlier settings design:
    first editable setting.
 5. Installer slice: create or accept the Scheduler user, remember it across upgrades. Needed only for
    deployments that opt into ServicePrincipal mode (P235); Gateway mode needs no installer step.
-6. Merge PR 592 after confirming the "Not running" reason appears.
+6. Confirm the "Not running" reason appears with the local development fix.
 7. Then overlap and catch-up policies.
 
 ## Open items

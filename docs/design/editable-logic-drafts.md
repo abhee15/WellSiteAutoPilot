@@ -17,6 +17,6 @@ Generated EF migration `EditableConfiguredLogicDrafts` adds DraftVersion (intege
 
 ## Validation
 
-Cover same-revision saves, concurrent edits and stale validation, rollback/audit atomicity, old/new Asset scope, failed validation followed by editing, locked revisions, pinned View retention, complex settings/provider round trips, override inheritance, draft selection after saving, accessibility and responsive layout. Full PR CI includes PostgreSQL and Windows installer checks.
+Cover same-revision saves, concurrent edits and stale validation, rollback/audit atomicity, old/new Asset scope, failed validation followed by editing, locked revisions, pinned View retention, complex settings/provider round trips, override inheritance, draft selection after saving, accessibility and responsive layout. The full automated tests include PostgreSQL and Windows installer checks.
 
 The richer activation comparison is a subsequent increment. Unified Readiness remains deferred; validation is not a claim about live connectivity or input quality.

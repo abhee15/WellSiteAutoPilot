@@ -2,7 +2,7 @@
 
 Status: **Design and implementation plan only; no UI implementation in this change.**
 Date: 2026-11-03
-Target: `develop`, after a design-first PR review and the normal CI process.
+Target: `develop`, after a design-first review.
 
 ## Decision and user problem
 
@@ -72,9 +72,9 @@ Use **only** shared `ActionButton`, `CloseButton`, `Status`, `DetailTabs`, `Load
 
 Preserve the existing globally scoped Runs page's full-list behavior. Align the selected state and inspector controls through shared mechanics, but do not change the Runs list filter meaning or asset/history scope. Preserve exact execution IDs internally; short IDs are presentation only. No new backend service, migration, runtime topology, or generated-client edits are expected.
 
-## Delivery sequence — independent, reviewable PRs
+## Delivery sequence — independent, reviewable slices
 
-This is a **planning PR only**. Once the plan is accepted, use fresh feature branches from the then-current `develop` and keep each implementation PR draft until its head passes CI.
+This is a **plan only**. Once the plan is accepted, each implementation slice starts from the then-current `develop`.
 
 **Implementation slice 1 — shared run-history master/detail**
 
@@ -90,7 +90,7 @@ This is a **planning PR only**. Once the plan is accepted, use fresh feature bra
 - Add direct/old-run links, active-revision/live-update preservation, authorization, keyboard/focus and viewport tests. Revisit Runs styling only for actual common behavior gaps.
 - Update `ui-conventions.md` with the **focused inspector** rule and add regression guards; do not fork a new generic design system.
 
-**Optional follow-up only if proven necessary:** a separate small PR to normalize any genuinely duplicated selection/navigation logic on other existing list-detail screens. Do not widen the work into a complete app redesign, add new run query APIs, or redesign the module editor as part of this task.
+**Optional follow-up only if proven necessary:** a separate small change to normalize any genuinely duplicated selection/navigation logic on other existing list-detail screens. Do not widen the work into a complete app redesign, add new run query APIs, or redesign the module editor as part of this task.
 
 ## Acceptance matrix / verification
 
@@ -110,7 +110,7 @@ This is a **planning PR only**. Once the plan is accepted, use fresh feature bra
 | Keyboard and assistive technology | Visible focus, label for selected run, sensible tab order and Back focus restoration |
 | Existing global Runs and asset history | Same scope, deep links, status labels, history paging and existing tests still work |
 
-**Verification per implementation PR:** `npm ci` (if dependencies needed), `npm run typecheck`, `npm run lint`, `npm run test:ui`, `npm run test:interaction`, and the generated API/client/production build per existing workflow. Review current `control-ui-audit.md` guard requirements. Capture **before and after** rendered screenshots for wide, tablet and phone, including selection, empty/loading/error and a long detail, in supported themes. Review Chromium layouts at the specified sizes rather than relying only on mocked geometry. Let the GitHub PR workflow run the full required suite (including PostgreSQL, JetStream, gateway and installer) before marking implementation PRs ready and merging to `develop`.
+**Verification per implementation slice:** `npm ci` (if dependencies needed), `npm run typecheck`, `npm run lint`, `npm run test:ui`, `npm run test:interaction`, and the generated API/client/production build. Review current `control-ui-audit.md` guard requirements. Capture **before and after** rendered screenshots for wide, tablet and phone, including selection, empty/loading/error and a long detail, in supported themes. Review Chromium layouts at the specified sizes rather than relying only on mocked geometry. Run the full automated suite (including PostgreSQL, JetStream, gateway and installer).
 
 ## Out of scope / explicit non-goals
 
@@ -128,4 +128,4 @@ This is a **planning PR only**. Once the plan is accepted, use fresh feature bra
 4. Confirm the current run-detail header can be pinned by restructuring header/body boundaries without compromising loading, failure, polling or close behavior. This is already a backlog item in `ui-conventions.md`.
 5. Confirm the first-page auto-selection happens only once per configuration/focused session, does not fight a direct run link, and never changes in response to subsequent live updates.
 
-The probes should be documented in the first implementation PR, not solved with speculative parallel infrastructure in the planning PR.
+The probes should be documented with the first implementation slice, not solved with speculative parallel infrastructure in the plan.
