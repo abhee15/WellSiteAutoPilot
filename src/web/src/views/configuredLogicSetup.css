@@ -12,7 +12,6 @@
 .setup-panel .setup-panel { padding: 0; }
 /* A button that ends a block sits a step below what precedes it and is only as wide as its label. */
 .setup-panel > button, .setup-form > button { margin-top: var(--space-12); }
-.setup-form > fieldset > button { justify-self: start; }
 .setup-form select[multiple] { min-height: var(--size-listbox-min); }
 .setup-form p, .setup-revisions p { color: var(--color-text-subtle); overflow-wrap: anywhere; }
 .setup-panel [role="alert"] { color: var(--color-text-warning-strong); }

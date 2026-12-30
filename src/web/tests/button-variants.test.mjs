@@ -51,3 +51,23 @@ test('no stylesheet wraps a button label onto a second line', () => {
   assert.deepEqual(sheets.filter(([, css]) => wrapping.test(css)).map(([path]) => path), []);
   assert.match('.tab-bar-action .ui-action-button { white-space: normal; }', wrapping, 'the guard sees a wrapping button rule');
 });
+
+test('no page repeats the shared rule that keeps a button to the width of its words', () => {
+  // searchControls.css gives every ActionButton and ActionLink `justify-self: start`, so a page rule that says it
+  // again only drifts: it is one more place to forget when the standard changes.
+  const sheets = [];
+  const walk = dir => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = resolve(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (entry.name.endsWith('.css') && entry.name !== 'searchControls.css')
+        sheets.push([path, readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')]);
+    }
+  };
+  walk(resolve(import.meta.dirname, '..', 'src'));
+  const repeated = /(?:ui-action-button|-button|\bbutton|multi-select-clear)\s*\{[^}]*justify-self:\s*start/;
+  assert.deepEqual(sheets.filter(([, css]) => repeated.test(css)).map(([path]) => path), []);
+  assert.match('.detail-section > .ui-action-button { justify-self: start; }', repeated, 'the guard sees a repeated rule');
+  assert.match('.setup-form > fieldset > button { justify-self: start; }', repeated, 'and one on a bare button selector');
+  assert.doesNotMatch('.attention-action { justify-self: start; }', repeated, 'a non-button element may still place itself');
+});

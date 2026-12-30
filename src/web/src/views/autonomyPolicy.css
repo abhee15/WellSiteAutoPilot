@@ -8,5 +8,4 @@
 /* One command per row: four fields share the line and wrap as the pane narrows; the remove action sits on the fields' baseline. */
 .autonomy-policy-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--layout-field-narrow)), 1fr));
   gap: var(--space-12); align-items: end; padding-block-end: var(--space-12); border-bottom: var(--border-width-thin) solid var(--color-border-row); }
-.autonomy-policy-row > .ui-action-button { grid-column: 1 / -1; justify-self: start; }
-.autonomy-policy-form > fieldset > .ui-action-button { justify-self: start; }
+.autonomy-policy-row > .ui-action-button { grid-column: 1 / -1; }

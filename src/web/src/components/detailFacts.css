@@ -41,10 +41,6 @@
 .detail-section > :is(p, ul, ol, dl) {
   margin: 0;
 }
-/* The section is a grid, which would stretch a button to the pane's width; a button keeps the width of its words. */
-.detail-section > .ui-action-button {
-  justify-self: start;
-}
 .detail-section-head {
   display: flex;
   flex-wrap: wrap;

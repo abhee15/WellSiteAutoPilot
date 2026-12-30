@@ -53,10 +53,6 @@
   flex: none;
 }
 
-.guided-authoring-review > .ui-action-button {
-  justify-self: start;
-}
-
 .guided-surface-card {
   margin: 0;
 }
