@@ -1862,6 +1862,11 @@ jobs:
           WSA_CI_TEST_ADAPTER: testbench
         run: python3 tools/ci/verify_grant_administration.py
 
+      # The roles a deployment starts with, on every reviewed route: 403 exactly where the role lacks the route's
+      # permission, 401 without an identity. Routes, policies and roles are read from the source, so nothing to copy.
+      - name: Verify built-in Operator, Engineer and Admin access on every route
+        run: python3 tools/ci/verify_builtin_role_access.py
+
       - name: Verify retired raw dispatch and V1 messaging compatibility
         shell: bash
         run: |
