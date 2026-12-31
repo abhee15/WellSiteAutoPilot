@@ -181,7 +181,7 @@ describe('configured Shadow execution', () => {
       { ...revision, assetBindings: [{ role: 'well', assetId }], moduleManifestJson: JSON.stringify({
         moduleId: 'authoring.77777777-7777-4777-8777-777777777777', displayName: 'Pump runtime', dataRequirements: [
           { id: 'input-1', quantity: 'RunHours' }, { id: 'input-2', quantity: 'RunHours', alias: 'DailyRunHours' }] }) }] };
-    const named = { ...completed, moduleId: 'authoring.77777777-7777-4777-8777-777777777777', moduleVersion: '1.0.0',
+    const named = { ...completed, assetId, assetIds: [assetId], moduleId: 'authoring.77777777-7777-4777-8777-777777777777', moduleVersion: '1.0.0',
       outputJson: JSON.stringify({
         inputDiagnostics: [{ requirementId: 'input-1', assetId, connectionId: null, quantity: 'RunHours', value: 12, unit: 'h',
           timestampUtc: '2026-12-16T12:00:00Z', retrievedAtUtc: '2026-12-16T12:00:01Z', timestampKind: null,

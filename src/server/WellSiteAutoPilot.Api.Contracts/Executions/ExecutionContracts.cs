@@ -6,7 +6,12 @@ public sealed record ExecutionResponse(
     string ModuleId,
     string ModuleVersion,
     Guid ConfigurationRevisionId,
+    // The one asset the run was made for; null for a run that combines several assets.
     Guid? AssetId,
+    // Every asset the run was made for, from its immutable request scope: one for a run of a single-asset role (one run per
+    // bound asset or View member), several only for a run that combines several roles. Never the configuration's current
+    // bindings.
+    IReadOnlyList<Guid> AssetIds,
     string? AssetExternalId,
     string? Quantity,
     int RequestContractVersion,

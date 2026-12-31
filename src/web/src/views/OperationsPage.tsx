@@ -136,7 +136,9 @@ function RecentOperationsPage({
       const id = rowLookup(run).connectionIds[0];
       return id ? { id, name: connectionName.get(id) ?? shortId(id) } : null;
     },
-    foldKey: run => `${rowLookup(run).assetIds[0] ?? run.assetId ?? run.assetExternalId ?? ''}|${run.logicInstanceId ?? run.moduleId ?? ''}`,
+    // Repeats of one logic on the same asset (or the same set, for a run that combines several) fold together;
+    // each asset's runs keep their own row.
+    foldKey: run => `${rowLookup(run).assetIds.join(',') || run.assetExternalId || ''}|${run.logicInstanceId ?? run.moduleId ?? ''}`,
     awaitingDecision: awaitingRun,
   }), [visibleExecutions, rowLookup, connectionName, awaitingRun]);
   const nowMs = Date.now();

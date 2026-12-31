@@ -30,7 +30,7 @@ it('shows the owning connection in run history and run summary when the asset is
   const owner = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
   const config = [{ id: 'cfg', name: 'Pressure observer', revisions: [{ id: 'rev', revisionNumber: 1,
     assetBindings: [{ assetId: well }] }] }];
-  const item = { ...run, logicInstanceId: 'cfg', configurationRevisionId: 'rev', assetId: null };
+  const item = { ...run, logicInstanceId: 'cfg', configurationRevisionId: 'rev', assetId: well, assetIds: [well] };
   const http = vi.fn(async (url: string) => {
     if (url === '/api/v1/assets/owners') return new Response(JSON.stringify([
       { connectionId: owner, connectionName: 'CygNet Test', assetCount: 1 }]));

@@ -39,7 +39,7 @@ it('offers a skip link that moves focus to the main content without changing the
   expect(window.location.hash).toBe('#operations');
 });
 
-it('operations name a run after its logic and the assets it covers', async () => {
+it('operations name a run after its logic and the asset it ran for', async () => {
   window.location.hash = '#operations';
   const configId = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
   const revisionId = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
@@ -48,7 +48,7 @@ it('operations name a run after its logic and the assets it covers', async () =>
       permissions: ['executions.read', 'assets.read', 'configured-logic.read'], assetScopeIds: [] });
     if (url.includes('system/health')) return response({});
     if (url.includes('/executions')) return response([{ executionId: '11111111-1111-4111-8111-111111111111', logicInstanceId: configId,
-      configurationRevisionId: revisionId, assetId: null, assetExternalId: null, moduleId: 'pump-monitor', moduleVersion: '1.0.0',
+      configurationRevisionId: revisionId, assetId, assetIds: [assetId], assetExternalId: null, moduleId: 'pump-monitor', moduleVersion: '1.0.0',
       mode: 'Shadow', status: 'Completed', requestedAtUtc: '2026-10-17T12:00:00Z' }]);
     if (url.includes('/configured-logic')) return response([{ id: configId, name: 'North pumps', activeRevisionId: revisionId,
       createdAtUtc: '2026-10-01T00:00:00Z', revisions: [{ id: revisionId, revisionNumber: 3, status: 'Active',

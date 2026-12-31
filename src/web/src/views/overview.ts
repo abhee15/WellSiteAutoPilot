@@ -8,6 +8,7 @@ import type {
 } from '../api/generated/v1/types.gen';
 import { setupManifest } from './configuredLogicSetup';
 import { recommendationIsAwaiting } from './recommendationInbox';
+import { runAssetIds } from './runContext';
 
 export type AttentionKind = 'decide' | 'inDoubt' | 'failedRuns' | 'noAssets' | 'noLogic' | 'idleLogic';
 
@@ -222,14 +223,12 @@ export function assetsWithLogic(input: {
   nowUtc: number;
 }): LogicAssetRow[] {
   const rows = new Map<string, LogicAssetRow & { runStatus: string | null; runAt: number }>();
-  const configurationAssets = new Map<string, string[]>();
   for (const configuration of input.configurations) {
     const active = configuration.revisions?.find((revision) => revision.id === configuration.activeRevisionId);
     if (!configuration.id || !active) continue;
     const assetIds = [
       ...new Set((active.assetBindings ?? []).flatMap((binding) => (binding.assetId ? [binding.assetId] : []))),
     ];
-    configurationAssets.set(configuration.id, assetIds);
     for (const assetId of assetIds) {
       const row = rows.get(assetId) ?? {
         assetId,
@@ -248,7 +247,8 @@ export function assetsWithLogic(input: {
   for (const run of input.executions) {
     const requested = Date.parse(run.requestedAtUtc ?? '');
     if (!Number.isFinite(requested) || requested > input.nowUtc) continue;
-    const assetIds = run.assetId ? [run.assetId] : (configurationAssets.get(run.logicInstanceId ?? '') ?? []);
+    // A run counts only for the assets it ran for, never for every asset its configuration covers.
+    const assetIds = runAssetIds(run);
     for (const assetId of assetIds) {
       const row = rows.get(assetId);
       if (row && requested > row.runAt) {
@@ -328,7 +328,7 @@ export function groupFailures(runs: readonly ExecutionResponse[]): FailureGroup[
   const groups = new Map<string, FailureGroup>();
   const time = (run: ExecutionResponse) => Date.parse(run.requestedAtUtc ?? '') || 0;
   for (const run of runs) {
-    const key = [run.assetId ?? '', run.logicInstanceId ?? run.moduleId ?? ''].join('|');
+    const key = [runAssetIds(run).join(','), run.logicInstanceId ?? run.moduleId ?? ''].join('|');
     const group = groups.get(key);
     if (!group) groups.set(key, { latest: run, count: 1 });
     else {

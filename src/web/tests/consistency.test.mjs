@@ -665,3 +665,15 @@ test("an authoring field's required mark comes from its step's description in fi
   assert.equal([...'  required\n  required={item.when === ""}\n  required={isRequired(a)}'.matchAll(literal)].length, 2,
     'the guard sees a bare mark and a hand-made condition');
 });
+
+test("a run's assets come from runAssetIds in runContext.ts, never from its configuration or a hand-made fallback", () => {
+  // ADR-017: each run names the assets it ran for (one per run of a single-asset role). Reading the configuration's
+  // bindings, or falling back from run.assetId by hand, made one run stand for every well of its logic.
+  assert.deepEqual(offenders(/\b(?:run|execution|row|detail|selectedRow)\.assetId\s*(?:\?\?|\?\s*\[)/,
+    { except: ['views/runContext.ts'] }), [], 'name a run\'s assets with runAssetIds(run)');
+  const context = source(join(root, 'views/runContext.ts'));
+  const body = name => context.slice(context.indexOf(`export function ${name}(`),
+    context.indexOf('\n}\n', context.indexOf(`export function ${name}(`)));
+  for (const name of ['runAssetIds', 'describeRunContext', 'executionAssetLabel'])
+    assert.doesNotMatch(body(name), /assetBindings/, `${name} must not read the configuration's bindings for a run's assets`);
+});

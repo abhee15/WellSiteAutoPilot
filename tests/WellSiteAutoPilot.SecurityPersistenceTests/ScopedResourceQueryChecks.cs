@@ -553,6 +553,15 @@ internal static class ScopedResourceQueryChecks
                 (await executionRepository.GetAuthorizedAsync(request, v3Execution))?.Id != v3Execution ||
                 (await executionRepository.GetAuthorizedAsync(request, v1Execution))?.Id != v1Execution)
                 throw new InvalidOperationException("Execution repository lost V1/V2/V3 authorized snapshot semantics.");
+            // Every authorized read names the run's own assets from its immutable scope, never the configuration's bindings.
+            // A run stored with no AssetId of its own still names its single asset.
+            var listed = (await executionRepository.ListAuthorizedAsync(request, null, 100)).ToDictionary(item => item.Id);
+            var detailed = await executionRepository.GetAuthorizedAsync(request, mixedExecution);
+            if (!listed[allowedExecution].AssetIds.SequenceEqual([assetA]) || listed[allowedExecution].SingleAssetId != assetA ||
+                !listed[mixedExecution].AssetIds.SequenceEqual(new[] { assetA, assetB }.Order()) ||
+                listed[mixedExecution].SingleAssetId is not null ||
+                detailed is null || !detailed.AssetIds.SequenceEqual(listed[mixedExecution].AssetIds))
+                throw new InvalidOperationException("Execution reads did not name each run's own assets from its scope.");
             // Optional filters narrow only what is already authorized; scope is applied first.
             var byLogic = await executionRepository.ListAuthorizedAsync(request, null, 100, configuredLogicId: allowed.Id);
             var byAssetB = await executionRepository.ListAuthorizedAsync(request, null, 100, assetId: assetB);

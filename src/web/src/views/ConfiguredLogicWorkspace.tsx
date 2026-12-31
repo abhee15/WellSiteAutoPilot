@@ -340,7 +340,7 @@ export function ConfiguredLogicWorkspace({ selectedId, canManage, userId, canReq
       </div>
       {canReadRuns && <div id={`${prefix}-activity`} role="tabpanel" aria-labelledby={`${prefix}-tab-activity`} hidden={tab !== 'activity'}>
         <h4 className="detail-section-title">{t('logicDetail.historyHeading')}</h4>
-        {activityOpened && <ExecutionHistory logicId={detail.id} assets={assets} configuredLogic={[detail]}
+        {activityOpened && <ExecutionHistory logicId={detail.id} assets={assets} owners={owners} configuredLogic={[detail]}
           enabled={tab === 'activity'} focused />}
       </div>}
     </>}

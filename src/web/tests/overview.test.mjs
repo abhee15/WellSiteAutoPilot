@@ -170,7 +170,9 @@ test('assets with logic list active configurations only, needs-a-person first', 
         nowUtc: now,
         recommendations: [{ id: 'x', assetId: 'a', status: 'Pending', expiresAtUtc: '2026-12-15T00:00:00Z' }],
         executions: [
-            { executionId: 'e1', logicInstanceId: 'c2', status: 'Failed', requestedAtUtc: recent(1) },
+            // SPM band runs once per well: only c's run failed, so d stays healthy (ADR-017).
+            { executionId: 'e1', logicInstanceId: 'c2', assetIds: ['c'], status: 'Failed', requestedAtUtc: recent(1) },
+            { executionId: 'e1d', logicInstanceId: 'c2', assetIds: ['d'], status: 'Completed', requestedAtUtc: recent(1) },
             {
                 executionId: 'e2',
                 logicInstanceId: 'c1',
@@ -186,8 +188,8 @@ test('assets with logic list active configurations only, needs-a-person first', 
         [
             ['a', 'decide'],
             ['c', 'failed'],
-            ['d', 'failed'],
             ['b', 'ok'],
+            ['d', 'ok'],
         ],
     );
     assert.deepEqual(rows.find((row) => row.assetId === 'b').configurations, ['Pump fillage', 'SPM band']);

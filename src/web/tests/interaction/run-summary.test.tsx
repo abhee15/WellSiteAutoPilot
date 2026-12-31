@@ -7,7 +7,7 @@ afterEach(cleanup);
 const configuration = { id: 'cfg-1', name: 'Pressure watch', revisions: [
   { id: 'rev-2', revisionNumber: 2, assetBindings: [{ assetId: 'asset-1' }] }] };
 const assets = [{ id: 'asset-1', name: 'North Well' }];
-const detail = { executionId: 'run-1', logicInstanceId: 'cfg-1', configurationRevisionId: 'rev-2',
+const detail = { executionId: 'run-1', logicInstanceId: 'cfg-1', configurationRevisionId: 'rev-2', assetId: 'asset-1', assetIds: ['asset-1'],
   status: 'Completed', mode: 'Shadow', trigger: 'Scheduled', resultCode: 'RecommendationProduced',
   moduleId: 'sample.module', moduleVersion: '1.0.0' };
 
@@ -149,4 +149,15 @@ it('leaves out an input retrieval time that was never recorded instead of showin
   const inputs = screen.getByRole('region', { name: 'Inputs this run read' });
   expect(within(inputs).queryByText('Retrieved at')).toBeNull();
   expect(within(inputs).getByText('Measured at')).toBeTruthy();
+});
+
+it('lists only the asset a run ran for, never every asset of its configuration (ADR-017)', () => {
+  const threeWells = { id: 'cfg-3', name: 'Eff review', revisions: [{ id: 'rev-3', revisionNumber: 1,
+    assetBindings: ['w1', 'w2', 'w3'].map(assetId => ({ role: 'well', assetId })) }] };
+  const wells = [{ id: 'w1', name: '8800_0001' }, { id: 'w2', name: '8800_0002' }, { id: 'w3', name: '8800_0003' }];
+  const one = { ...detail, logicInstanceId: 'cfg-3', configurationRevisionId: 'rev-3', assetId: 'w1', assetIds: ['w1'] };
+  render(<ExecutionDetailContent detail={one as never} configuredLogic={[threeWells] as never} assets={wells as never} />);
+  expect(screen.getByRole('link', { name: '8800_0001' }).getAttribute('href')).toBe('#assets/w1');
+  expect(screen.queryByRole('link', { name: '8800_0002' })).toBeNull();
+  expect(screen.queryByRole('link', { name: '8800_0003' })).toBeNull();
 });

@@ -21,9 +21,9 @@ const assets = [
 const base = { mode: 'Shadow', trigger: 'Manual', moduleId: 'm', moduleVersion: '1', requestContractVersion: 3, status: 'Completed' };
 const runs = [
   { ...base, executionId: 'e-pressure', logicInstanceId: 'cfg-pressure', configurationRevisionId: 'rev-pressure',
-    assetId: null, requestedAtUtc: '2026-10-28T03:00:00Z' },
+    assetId: wellNorth, assetIds: [wellNorth], requestedAtUtc: '2026-10-28T03:00:00Z' },
   { ...base, executionId: 'e-fill', logicInstanceId: 'cfg-fill', configurationRevisionId: 'rev-fill',
-    assetId: null, requestedAtUtc: '2026-10-28T02:00:00Z' },
+    assetId: wellSouth, assetIds: [wellSouth], requestedAtUtc: '2026-10-28T02:00:00Z' },
 ];
 
 function stubOwners() {
@@ -105,10 +105,10 @@ it('offers no connection/asset/configuration dropdowns when nothing is loaded to
   expect(screen.queryByLabelText('Configuration')).toBeNull();
 });
 
-// A configured run over several wells sits under its connection's heading. The heading names the connection once, so
-// the asset cell must not repeat it after every well, even when the same wells were also imported through another
-// connection.
-describe('a run over several wells of one connection', () => {
+// One logic on several wells of one connection makes one run per well (ADR-017). Each well gets its own row under its
+// connection's heading, and the heading names the connection once, so no row repeats it, even when the same wells were
+// also imported through another connection.
+describe('one logic on several wells of one connection', () => {
   const rpoc7 = '11111111-1111-4111-8111-111111111111';
   const rpoc9 = '22222222-2222-4222-8222-222222222222';
   const rpoc7Elsewhere = '33333333-3333-4333-8333-333333333333';
@@ -120,8 +120,9 @@ describe('a run over several wells of one connection', () => {
   ];
   const speedWatch = [{ id: 'cfg-speed', name: 'Speed watch', revisions: [
     { id: 'rev-speed', revisionNumber: 1, assetBindings: [{ assetId: rpoc7 }, { assetId: rpoc9 }] }] }];
-  const speedRun = { ...base, executionId: 'e-speed', logicInstanceId: 'cfg-speed', configurationRevisionId: 'rev-speed',
-    assetId: null, requestedAtUtc: '2026-10-28T03:00:00Z' };
+  const speedRuns = [rpoc7, rpoc9].map((well, index) => ({ ...base, executionId: 'e-speed-' + index,
+    logicInstanceId: 'cfg-speed', configurationRevisionId: 'rev-speed', assetId: well, assetIds: [well],
+    requestedAtUtc: '2026-10-28T03:00:00Z' }));
   const renderSpeed = () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       if (url === '/api/v1/assets/owners') return new Response(JSON.stringify([
@@ -130,16 +131,29 @@ describe('a run over several wells of one connection', () => {
       ]));
       return new Response('{}', { status: 404 });
     }));
-    return render(<OperationsPage executions={[speedRun] as never} configuredLogic={speedWatch as never}
+    return render(<OperationsPage executions={speedRuns as never} configuredLogic={speedWatch as never}
       assets={wells as never} userId="u1" canReadAssets />);
   };
 
-  it('names each well once, under the heading that names the connection', async () => {
+  it('gives each well its own row, under the heading that names the connection', async () => {
     const { container } = renderSpeed();
-    const asset = await screen.findByRole('button', { name: /^RPOC-00007, RPOC-00009: inspect run/ });
-    expect(asset.textContent).toBe('RPOC-00007, RPOC-00009');
+    expect((await screen.findByRole('button', { name: /^RPOC-00007: inspect run/ })).textContent).toBe('RPOC-00007');
+    expect(screen.getByRole('button', { name: /^RPOC-00009: inspect run/ }).textContent).toBe('RPOC-00009');
+    expect(screen.queryByRole('button', { name: /RPOC-00007, RPOC-00009/ })).toBeNull();
+    // Neither well's run hides behind the other's as an "earlier run".
+    expect(screen.queryByRole('button', { name: /earlier run/ })).toBeNull();
     expect(container.querySelector('.run-group-heading')?.textContent).toContain(heading);
     expect(shown(container).split(heading)).toHaveLength(2);
+  });
+
+  it('filters to one well without showing the run of the other well', async () => {
+    const user = userEvent.setup();
+    const { container } = renderSpeed();
+    await screen.findByRole('button', { name: /^RPOC-00009: inspect run/ });
+    await openFilters(user);
+    await user.selectOptions(screen.getByLabelText('Asset'), 'RPOC-00009');
+    expect(shown(container)).toContain('RPOC-00009');
+    expect(shown(container)).not.toContain('RPOC-00007');
   });
 
   it('still finds the run by its connection name and offers the wells by name', async () => {

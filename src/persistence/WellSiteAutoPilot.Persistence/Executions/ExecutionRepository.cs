@@ -243,6 +243,7 @@ public sealed partial class ExecutionRepository(
             Id = Guid.NewGuid(), OccurredAtUtc = execution.RequestedAtUtc,
             ActorUserId = actor.UserId, ActorIdentity = actor.IdentityName,
             Action = "EXECUTION_SHADOW_REQUESTED", TargetType = "Execution", TargetId = execution.Id.ToString("D"),
+            AssetId = execution.AssetId,
             CorrelationId = execution.CorrelationId,
             DetailsJson = JsonSerializer.Serialize(new { command.ConfiguredLogicId, command.ConfigurationRevisionId })
         });
@@ -654,6 +655,21 @@ public sealed partial class ExecutionRepository(
         FailureCode = execution.FailureCode,
         OutputJson = execution.OutputJson
     };
+
+    /// <summary>
+    /// Records with the assets each run was made for, read from its immutable asset scope in one query.
+    /// </summary>
+    internal static async Task<ExecutionRecord[]> ToDomainWithAssetsAsync(WellSiteAutoPilotDbContext db,
+        IReadOnlyCollection<ExecutionEntity> entities, CancellationToken cancellationToken)
+    {
+        if (entities.Count == 0) return [];
+        var ids = entities.Select(entity => entity.Id).ToArray();
+        var scopes = (await db.ExecutionAssetScopes.AsNoTracking().Where(scope => ids.Contains(scope.ExecutionId))
+                .Select(scope => new { scope.ExecutionId, scope.AssetId }).ToArrayAsync(cancellationToken))
+            .GroupBy(scope => scope.ExecutionId)
+            .ToDictionary(group => group.Key, group => (IReadOnlyList<Guid>)group.Select(scope => scope.AssetId).Order().ToArray());
+        return entities.Select(entity => ToDomain(entity) with { AssetIds = scopes.GetValueOrDefault(entity.Id) ?? [] }).ToArray();
+    }
 
     internal static ExecutionRecord ToDomain(ExecutionEntity entity) => new(
         entity.Id,

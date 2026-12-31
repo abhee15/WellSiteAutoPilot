@@ -14,7 +14,7 @@ public sealed partial class ExecutionRepository
         var entity = await ScopedAccessQueries.Executions(dbContext, subject.UserId, WellSitePermissions.ExecutionsRead,
             subject.Groups, (clock ?? TimeProvider.System).GetUtcNow())
             .SingleOrDefaultAsync(execution => execution.Id == id, cancellationToken);
-        return entity is null ? null : ToDomain(entity);
+        return entity is null ? null : (await ToDomainWithAssetsAsync(dbContext, [entity], cancellationToken))[0];
     }
 
     public async Task<IReadOnlyCollection<ExecutionRecord>> ListAuthorizedAsync(AccessSubject subject,
@@ -30,7 +30,7 @@ public sealed partial class ExecutionRepository
         if (assetId is { } asset)
             query = query.Where(execution => dbContext.ExecutionAssetScopes.Any(
                 scope => scope.ExecutionId == execution.Id && scope.AssetId == asset));
-        return (await query.OrderByDescending(execution => execution.RequestedAtUtc).ThenBy(execution => execution.Id)
-            .Take(limit).ToArrayAsync(cancellationToken)).Select(ToDomain).ToArray();
+        return await ToDomainWithAssetsAsync(dbContext, await query.OrderByDescending(execution => execution.RequestedAtUtc)
+            .ThenBy(execution => execution.Id).Take(limit).ToArrayAsync(cancellationToken), cancellationToken);
     }
 }

@@ -58,6 +58,7 @@ import {
   assetShortLabel,
   describeRunContext,
   executionAssetLabel,
+  runAssetIds,
   summarizeAssetLabels,
 } from './runContext';
 import { useAssetIdentityDirectory } from './useAssetIdentityDirectory';
@@ -331,7 +332,7 @@ export function OverviewPage({
     : [];
   const logicRowsShown = logicRows.slice(0, logicExpanded ? LOGIC_ASSET_ROWS_EXPANDED : LOGIC_ASSET_ROWS);
   const setup = items.filter((item) => ['noAssets', 'noLogic'].includes(item.kind));
-  const runAssetIds = [
+  const lookupAssetIds = [
     ...new Set(
       [...latestRuns, ...failuresShown.map(({ latest }) => latest)]
         .flatMap((run) => describeRunContext(run, configuredLogic, assets).assetIds.slice(0, 2))
@@ -345,7 +346,7 @@ export function OverviewPage({
         ),
     ),
   ];
-  const directory = useAssetIdentityDirectory(runAssetIds, assets, canReadAssets, userId);
+  const directory = useAssetIdentityDirectory(lookupAssetIds, assets, canReadAssets, userId);
   const connectionOfAsset = (assetId: string | null | undefined) => {
     const connectionId = directory.assets.find((asset) => asset.id === assetId)?.ownerConnectionId;
     if (!connectionId) return null;
@@ -354,9 +355,8 @@ export function OverviewPage({
       directory.owners.find((owner) => owner.connectionId === connectionId)?.name;
     return name ? { id: connectionId, name } : null;
   };
-  // A scheduled run covers a set of assets and records none itself, so fall back to the first asset it is set up for.
-  const runAssetOf = (run: ExecutionResponse) =>
-    run.assetId ?? describeRunContext(run, configuredLogic, directory.assets).assetIds[0];
+  // A failure is grouped under the connection of the asset it ran for (a combined run: its first asset).
+  const runAssetOf = (run: ExecutionResponse) => runAssetIds(run)[0];
   const decisionGroups = groupByConnection(proposalsShown, ({ latest }) => connectionOfAsset(latest.assetId));
   const failureGroups = groupByConnection(failuresShown, ({ latest }) => connectionOfAsset(runAssetOf(latest)));
   const unhealthy = systemHealth?.unhealthyCount;
