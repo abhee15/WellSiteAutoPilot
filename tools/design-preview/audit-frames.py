@@ -58,12 +58,30 @@ CHECK = """() => {
 }"""
 
 
+RUN_OPEN = 'main .execution-history-inspector .execution-detail'
+STATE = """() => ({
+  hash: location.hash,
+  activityTab: document.querySelector('[id$="-tab-activity"]')?.getAttribute('aria-selected') ?? 'missing',
+  historyRows: document.querySelectorAll('main .execution-history-row').length,
+  inspectors: document.querySelectorAll('main .execution-history-inspector').length,
+  notice: [...document.querySelectorAll('main .ui-notice, main .empty-state')].map(n => n.textContent.trim()).join(' | '),
+})"""
+
+
 def open_logic_activity(page):
     """A configuration's Activity tab, which opens its newest run beside the history."""
-    page.locator(RECORD).first.click(timeout=2000)
+    page.locator('main .configuration-list .asset-select').first.click(timeout=3000)
     page.wait_for_timeout(700)
-    page.locator('[id$="-tab-activity"]').first.click(timeout=2000)
-    page.wait_for_timeout(1200)
+    page.get_by_role('tab', name='Activity').first.click(timeout=3000)
+
+
+def wait_for_run(page):
+    """The history loads, picks its newest run, and that run's details load: two requests after the tab opens."""
+    try:
+        page.wait_for_selector(RUN_OPEN, timeout=8000)
+        return True
+    except Exception:
+        return False
 
 
 failures = []
@@ -96,8 +114,9 @@ with sync_playwright() as p:
                 continue
             where = f'{route.split("?")[0]} ({state})@{width}'
             if state in ('activity', 'history'):
-                if page.locator('main .execution-history-inspector .execution-detail').count() == 0:
-                    failures.append(f'{where}: no run opened beside the history, so its frames were not reviewed')
+                if not wait_for_run(page):
+                    failures.append(f'{where}: no run opened beside the history, so its frames were not reviewed: '
+                                    f'{json.dumps(page.evaluate(STATE))}')
                 page.screenshot(path=str(OUT / f'{state}-{width}.png'))
             problems = page.evaluate(CHECK)
             report.append({'page': where, 'problems': problems})
