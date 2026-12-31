@@ -167,12 +167,7 @@ export function AuthoringCodeDraft({
         kind={kind ?? undefined}
         version={version || undefined}
         stage={stage}
-        note={
-          <>
-            <p>{t('flow.codeIntro')}</p>
-            {stageNote && <p>{stageNote}</p>}
-          </>
-        }
+        note={<p>{[t('flow.codeIntro'), stageNote].filter(Boolean).join(' ')}</p>}
         actionNote={
           changesRequested ? (
             <HelpText id="authoring-code-submit-blocker">{t('flow.codeChangesHint')}</HelpText>

@@ -9,10 +9,12 @@
   gap: var(--space-6);
 }
 
+/* Top-aligned, not centred: when the facts wrap under the name, centring would move the buttons off the name's line.
+   The name's line and the buttons are both a control tall, so their centres meet. */
 .authoring-header-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-8) var(--space-16);
 }
 

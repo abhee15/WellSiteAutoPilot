@@ -712,14 +712,7 @@ export function AuthoringFlow({
           )
         }
         titleNote={nameMessage && <HelpText id="authoring-name-message">{nameMessage}</HelpText>}
-        note={
-          (origin || stageNote) && (
-            <>
-              {stageNote && <p>{stageNote}</p>}
-              {origin && <p>{origin}</p>}
-            </>
-          )
-        }
+        note={(origin || stageNote) && <p>{[stageNote, origin && origin + '.'].filter(Boolean).join(' ')}</p>}
         actionNote={
           (justSaved && !unsaved) || (!locked && (saveBlocker || submitBlocker)) ? (
             <>
