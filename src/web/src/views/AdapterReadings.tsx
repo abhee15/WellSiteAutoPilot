@@ -13,7 +13,7 @@ import { SearchInput } from '../components/SearchInput';
 import { useSplitPaneFocus } from '../components/useSplitPaneFocus';
 import { t } from '../localization';
 import type { MessageKey } from '../localization';
-import { declarableSources, sourceLabels } from './AuthoringInputCard';
+import { declarableSources, sourceLabels } from './inputPresentation';
 import { alarmCapability, scalarCurrentCapability, setpointCapability } from './contractManifest';
 
 /** Where a reading is read from, and the classes of that asset type it exists for (all of them when it names none). */

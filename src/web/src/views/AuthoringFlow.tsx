@@ -31,7 +31,7 @@ import { t } from '../localization';
 import { hashFor } from '../routing';
 import { CalculationsEditor, RulesEditor } from './AuthoringLogic';
 import { AuditsEditor, RunStateEditor } from './AuthoringRunState';
-import { text } from './AuthoringInputCard';
+import { text } from './inputPresentation';
 import { InputsEditor } from './AuthoringInputs';
 import { AuthoringOutline, outline, type AuthoringSection } from './AuthoringOutline';
 import { AuthoringNamesProvider, type AuthoringNames } from './AuthoringNames';

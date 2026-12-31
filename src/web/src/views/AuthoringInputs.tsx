@@ -7,7 +7,8 @@ import { Section } from '../components/Section';
 import { t } from '../localization';
 import type { MessageKey } from '../localization';
 import { loadAdapterOperations } from './adapterOperations';
-import { InputCard, aggregationLabels, sourceLabels, text } from './AuthoringInputCard';
+import { InputCard } from './AuthoringInputCard';
+import { aggregationLabels, sourceLabels, text } from './inputPresentation';
 import { SetpointFields } from './AuthoringSetpointFields';
 import {
   addAttributeInput,
