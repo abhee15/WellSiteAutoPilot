@@ -148,7 +148,7 @@ export function ActivityPage({ selectedId = null, onSelect, userId, assets = [],
       {!loading && !error && chosenId && !selected && events.length > 0 && <p className="access-note access-intro">{t('activity.notLoaded')}</p>}
       {!loading && !error && events.length === 0 && <EmptyState>{t('activity.empty')}</EmptyState>}
       {events.length > 0 && (
-        <div {...splitFocus} className="split-layout runs-layout activity-layout" data-has-selection={selected !== null}>
+        <div {...splitFocus} className="split-layout runs-layout split-shared activity-layout" data-has-selection={selected !== null}>
           <div className="split-panes">
             <div className="split-browse">
               <DataTable label={t('activity.heading')} className="activity-feed">

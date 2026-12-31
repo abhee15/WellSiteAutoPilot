@@ -4,7 +4,6 @@
   "components/AttributeFieldsEditor.tsx",
   "components/AwaitingAccessNotice.tsx",
   "components/CloseButton.tsx",
-  "components/CodeBlock.tsx",
   "components/ContextLink.tsx",
   "components/DataTable.tsx",
   "components/ErrorBoundary.tsx",

@@ -4,6 +4,10 @@ import { t } from '../localization';
 import './forms.css';
 
 type Description = { label: string; helper?: string; error?: string; optional?: boolean };
+/** `hideLabel` keeps the label as the field's accessible name but does not show it. Only for a field that is itself the
+ *  title of what the page edits (a module's name in its own header), where a visible label above it would repeat the
+ *  obvious and cost a row; every other field shows its label. */
+type HiddenLabel = { hideLabel?: boolean };
 type NativeInput = Omit<ComponentProps<'input'>, 'children' | 'className' | 'style' | 'type' | 'size'>;
 type FieldState = { id: string; 'aria-describedby'?: string; 'aria-invalid'?: ComponentProps<'input'>['aria-invalid'] };
 /**
@@ -22,23 +26,23 @@ export function RequirementMark({ required, optional }: { required?: boolean; op
 
 const describedBy = (...ids: (string | undefined)[]) => ids.filter(Boolean).join(' ') || undefined;
 
-function FieldShell({ label, helper, error, id: suppliedId, required, optional, description, invalid, children }: Description & {
+function FieldShell({ label, helper, error, id: suppliedId, required, optional, hideLabel, description, invalid, children }: Description & HiddenLabel & {
   id?: string; required?: boolean; description?: string; invalid?: FieldState['aria-invalid']; children: (state: FieldState) => ReactNode;
 }) {
   const generatedId = useId();
   const id = suppliedId ?? generatedId;
   const message = error || helper;
   return <div className="ui-field" data-invalid={Boolean(error) || undefined}>
-    <label className="ui-field-label" htmlFor={id}><span>{label}<RequirementMark required={required} optional={optional} /></span></label>
+    <label className={hideLabel ? 'ui-field-label visually-hidden' : 'ui-field-label'} htmlFor={id}><span>{label}<RequirementMark required={required} optional={optional} /></span></label>
     {children({ id, 'aria-describedby': describedBy(description, message ? id + '-message' : undefined), 'aria-invalid': error ? true : invalid })}
     {message && <p className="ui-field-message" data-error={Boolean(error) || undefined} id={id + '-message'}>{message}</p>}
   </div>;
 }
 
-export function TextField({ label, helper, error, id, required, optional, type = 'text', 'aria-describedby': description, 'aria-invalid': invalid, ...props }: NativeInput & Description & {
+export function TextField({ label, helper, error, id, required, optional, hideLabel, type = 'text', 'aria-describedby': description, 'aria-invalid': invalid, ...props }: NativeInput & Description & HiddenLabel & {
   type?: 'text' | 'url' | 'email' | 'password' | 'tel' | 'date' | 'time' | 'datetime-local';
 }) {
-  return <FieldShell {...{ label, helper, error, id, required, optional, description, invalid }}>{state =>
+  return <FieldShell {...{ label, helper, error, id, required, optional, hideLabel, description, invalid }}>{state =>
     <input {...props} {...state} type={type} required={required} className="ui-field-control" />}</FieldShell>;
 }
 

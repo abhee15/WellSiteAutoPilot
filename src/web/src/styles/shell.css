@@ -200,21 +200,17 @@ button:disabled {
   background: var(--color-surface-navigation-active);
 }
 
-.user-panel dl {
+/* Name, then sign-in name and role as quieter lines: who is signed in, at a glance. */
+.user-panel-head {
   display: grid;
-  gap: var(--space-4);
-  margin: var(--space-12) 0;
+  gap: var(--space-2);
+  margin-bottom: var(--space-12);
+  overflow-wrap: anywhere;
 }
 
-.user-panel dt,
-.user-panel-note {
+.user-panel-head > span {
   color: var(--color-text-secondary);
   font-size: var(--font-size-label);
-}
-
-.user-panel dd {
-  margin: 0 0 var(--space-8);
-  overflow-wrap: anywhere;
 }
 
 /* Two columns, so the account menu still fits a short window with the appearance choice in it. */
@@ -225,10 +221,6 @@ button:disabled {
 
 .user-panel .ui-radio-group > .ui-field-message {
   grid-column: 1 / -1;
-}
-
-.user-panel-note {
-  margin-bottom: 0;
 }
 
 .content {

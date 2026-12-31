@@ -18,6 +18,10 @@ const owners = [
   [/\.(?:loading-indicator|loading-skeleton|loading-spinner|panel-loading-state)\b/, 'components/loading.css'],
   [/\.tab-strip(?:-item|-count)?\b/, 'components/tabStrip.css'],
   [/\.action-link\b/, 'components/contextLink.css'],
+  // Preformatted text had seven page-level looks, one of them a border along its top edge only.
+  [/\.code-block\b|(?:^|[\s>+~(])pre(?![\w-])/, 'components/codeBlock.css'],
+  // A list or details pane draws its frame in one place, so a pane nested in another card cannot gain a second one.
+  [/\.split-(?:selected|browse)(?:[.:[][^\s>+~,]*)?\s*(?:,|$)/, 'views/splitLayout.css'],
 ];
 const visual = /(?:^|;)\s*(?:font(?:-size|-weight)?|min-height|padding(?:-inline|-block)?|border(?:-color|-width|-radius)?|background(?:-color)?|color|animation)\s*:/;
 
@@ -50,6 +54,13 @@ test('the ownership guard catches the toolbar sizing and loader indentation regr
   assert.equal(violations('.ui-notice { background: red; }', 'views/page.css').length, 1);
   assert.equal(violations('.overview .panel-header h2 { font-size: 30px; }', 'views/page.css').length, 1);
   assert.equal(violations('.ui-action-button { margin-inline-start: auto; }', 'views/page.css').length, 0);
+  assert.equal(violations('.run-technical pre { background: grey; }', 'views/page.css').length, 1);
+  assert.equal(violations('.page-output { border-top: 1px solid; } .page pre { border: 1px solid; }', 'views/page.css').length, 1);
+  assert.equal(violations('.code-block { padding: 2rem; }', 'views/page.css').length, 1);
+  assert.equal(violations('.prefix-pre, .preview { padding: 2rem; }', 'views/page.css').length, 0);
+  assert.equal(violations('.page-layout .split-selected { border: 1px solid; }', 'views/page.css').length, 1);
+  assert.equal(violations('.page-layout .split-browse > .ui-notice { margin: 0; }', 'views/page.css').length, 0);
+  assert.equal(violations('.page-layout .split-selected .page-detail { padding: 1rem; }', 'views/page.css').length, 0);
 });
 
 test('contextual destinations and loading markup are created by their shared components', () => {

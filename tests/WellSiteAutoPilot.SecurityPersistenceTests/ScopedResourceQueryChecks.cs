@@ -51,6 +51,7 @@ internal static class ScopedResourceQueryChecks
         foreach (var query in new IQueryable[]
         {
             ScopedAccessQueries.Permissions(db, user),
+            ScopedAccessQueries.RoleNames(db, user),
             ScopedAccessQueries.ResourceGrants(db, user, WellSitePermissions.AssetsManage),
             ScopedAccessQueries.DeploymentGrants(db, user, WellSitePermissions.SecurityManage),
             ScopedAccessQueries.AdministratorGrants(db, user),
@@ -192,6 +193,15 @@ internal static class ScopedResourceQueryChecks
             await access.HasDeploymentPermissionAsync(directSubject, WellSitePermissions.AssetsRead) ||
             !await access.HasDeploymentPermissionAsync(directSubject, WellSitePermissions.LogicRead))
             throw new InvalidOperationException("Request permission hints/resource checks lost paired-grant semantics.");
+        // Role names for the account summary follow the same usable grants as the hints: the Engineer and reader
+        // grants count, the unverified group grant does not, and nothing outlives the grants behind it.
+        var roleNames = new CurrentRoleNamesQuery(db, accessClock);
+        var roleNameOf = await db.RoleDefinitions.AsNoTracking().Where(role => role.Id == engineer || role.Id == reader)
+            .ToDictionaryAsync(role => role.Id, role => role.Name);
+        if (!(await roleNames.GetRoleNamesAsync(directSubject)).ToHashSet()
+                .SetEquals(new[] { roleNameOf[engineer], roleNameOf[reader] }) ||
+            (await roleNames.GetRoleNamesAsync(new AccessSubject(Guid.NewGuid()))).Count != 0)
+            throw new InvalidOperationException("Account role names did not follow the caller's usable grants.");
         var groupUser = Guid.NewGuid();
         var groupIdentity = $"group-query-{groupUser:N}";
         db.Users.Add(new UserEntity
@@ -212,8 +222,11 @@ internal static class ScopedResourceQueryChecks
         await AssertActionCapabilitiesAsync(groupSubject);
         if (!(await access.GetPermissionHintsAsync(groupSubject)).ToHashSet().SetEquals(expectedHints))
             throw new InvalidOperationException("Multiple verified groups did not compose permission hints.");
+        if ((await roleNames.GetRoleNamesAsync(groupSubject)).Count != 2)
+            throw new InvalidOperationException("Verified group grants did not name their roles.");
         accessClock.Now = now.Add(VerifiedWindowsGroupMembership.MaximumAge).AddTicks(1);
-        if ((await access.GetPermissionHintsAsync(groupSubject)).Count != 0)
+        if ((await access.GetPermissionHintsAsync(groupSubject)).Count != 0 ||
+            (await roleNames.GetRoleNamesAsync(groupSubject)).Count != 0)
             throw new InvalidOperationException("Request authority cached expired group permission hints.");
         if ((await new ResourceActionRepository(db, accessClock).GetConfiguredLogicActionsAsync(groupSubject, [allowed.Id])).Count != 0 ||
             (await new ResourceActionRepository(db, accessClock).GetRecommendationActionsAsync(groupSubject, [recommendationA])).Count != 0)
