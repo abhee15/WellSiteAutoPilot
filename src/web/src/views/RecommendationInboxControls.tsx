@@ -6,7 +6,7 @@ import { DEFAULT_RECOMMENDATION_INBOX_CRITERIA, RECOMMENDATION_INBOX_FILTERS, RE
 import type { RecommendationInboxCriteria, RecommendationInboxFilter } from './recommendationInbox';
 
 const filterLabels: Record<RecommendationInboxFilter, MessageKey> = {
-  awaiting: 'inbox.awaiting', expired: 'inbox.expired', decided: 'inbox.decided',
+  awaiting: 'inbox.awaiting', ready: 'inbox.ready', expired: 'inbox.expired', decided: 'inbox.decided',
 };
 
 type Props = {

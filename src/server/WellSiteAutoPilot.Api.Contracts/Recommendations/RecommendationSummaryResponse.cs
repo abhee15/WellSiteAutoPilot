@@ -28,4 +28,10 @@ public sealed record RecommendationSummaryResponse(
     Guid? ControlActionId)
 {
     public bool CanDecide { get; init; }
+
+    /// <summary>
+    /// Approved by a person and still waiting for someone to execute it through the control gate, while the gate would
+    /// still accept its age. Whether this caller may execute it is a separate question (<c>control.manage</c>).
+    /// </summary>
+    public bool ReadyToExecute { get; init; }
 }

@@ -4,7 +4,7 @@ import type {
   RecommendationSummaryResponse,
 } from '../api/generated/v1/types.gen';
 import type { MessageKey } from '../localization';
-import { recommendationExpiryPassed } from './recommendationInbox';
+import { recommendationIsReadyToExecute } from './recommendationInbox';
 
 export type ControlExecutionErrorKind =
   'invalid' | 'accessDenied' | 'notFound' | 'conflict' | 'unavailable' | 'invalidResponse';
@@ -25,26 +25,16 @@ export const CONTROL_MANAGE_PERMISSION = 'control.manage';
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * Only a recommendation a person approved, that still has a device action and has not been acted on, is offered for
- * execution. The server decides again (kill switch, policy, bounds, rate limit); this only avoids offering the
- * impossible.
+ * Only a recommendation the server marks ready to execute (approved by a person, not sent, not advice, not expired, not
+ * too old for the gate) is offered, to a person who may decide it and holds control.manage. The server decides again
+ * (kill switch, policy, bounds, rate limit); this only avoids offering the impossible.
  */
 export function recommendationIsExecutable(
   item: RecommendationSummaryResponse,
   nowUtc: number,
   canExecute: boolean,
 ): boolean {
-  const decidedBy = item.decisionBy ?? '';
-  return (
-    canExecute &&
-    item.canDecide === true &&
-    item.status === 'Approved' &&
-    !item.controlActionId &&
-    item.command !== ADVISORY_COMMAND &&
-    decidedBy.trim().length > 0 &&
-    !decidedBy.startsWith('system:') &&
-    !recommendationExpiryPassed(item, nowUtc)
-  );
+  return canExecute && item.canDecide === true && recommendationIsReadyToExecute(item, nowUtc);
 }
 
 /** One message per control action status the server can report. */

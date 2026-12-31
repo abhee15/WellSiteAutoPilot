@@ -72,6 +72,13 @@ else is waived:
 - the caller must be able to decide that recommendation on its Assets (`control.manage` alone is deployment-wide), and a
   recommendation they cannot decide is reported as not found.
 
+Until it is executed, a person's approval is open work, not a closed decision. A recommendation is **ready to execute**
+while it is Approved by a person, has no control action, is not advice, has not expired and is no older than the approval
+age above (`RecommendationExecutionReadiness`). The list and detail responses mark it with `readyToExecute`, and
+`GET /recommendations/counts` counts it as `readyToExecute` instead of `decided`; the SQL total and the list share one
+rule, held together by the recommendation persistence checks. The Recommendations page shows it by default beside the
+recommendations awaiting a decision, so an approval never drops out of view before it is executed or too old to be.
+
 A refusal is audited and leaves the recommendation Approved so the cause can be fixed and the execution retried. A
 recommendation can only ever produce one `ControlAction` (unique per recommendation, serialized by the same advisory lock as
 the rate limit), so a repeated or concurrent execute returns the existing action instead of sending twice. The action

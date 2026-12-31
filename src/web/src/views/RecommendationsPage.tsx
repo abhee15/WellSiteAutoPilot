@@ -22,6 +22,7 @@ import {
   inboxCounts,
   recommendationIsAwaiting,
   recommendationIsExpired,
+  recommendationIsReadyToExecute,
   proposalCommand,
   RECOMMENDATION_INBOX_FILTERS,
 } from './recommendationInbox';
@@ -51,11 +52,12 @@ function formatSuggestedValue(value?: number | null, unit?: string | null): stri
   return new Intl.NumberFormat().format(value) + (unit ? ' ' + unit : '');
 }
 
-/** How a logic's proposals stand: awaiting a decision, expired unanswered, or decided. */
+/** How a logic's proposals stand: awaiting a decision, approved and ready to execute, expired unanswered, or decided. */
 function proposalCounts(items: readonly RecommendationSummaryResponse[], nowUtc: number): LogicRowCounts {
   const awaiting = items.filter((item) => recommendationIsAwaiting(item, nowUtc)).length;
+  const ready = items.filter((item) => recommendationIsReadyToExecute(item, nowUtc)).length;
   const expired = items.filter((item) => recommendationIsExpired(item, nowUtc)).length;
-  return { awaiting, expired, decided: items.length - awaiting - expired };
+  return { awaiting, ready, expired, decided: items.length - awaiting - ready - expired };
 }
 
 /** Which logic rows are open, and how to open or close one; the page keeps it so a refresh never moves rows. */
@@ -113,8 +115,9 @@ export function RecommendationInboxTable({
               }}>
               <td>
                 {item.status ? <Status value={recommendationIsExpired(item, nowUtc) ? 'Expired' : item.status}
-                  label={recommendationIsAwaiting(item, nowUtc) ? t('operations.awaitingDecision') : undefined}
-                  tone={recommendationIsAwaiting(item, nowUtc) ? 'warning' : undefined} /> : '—'}
+                  label={recommendationIsAwaiting(item, nowUtc) ? t('operations.awaitingDecision')
+                    : recommendationIsReadyToExecute(item, nowUtc) ? t('inbox.ready') : undefined}
+                  tone={recommendationIsAwaiting(item, nowUtc) || recommendationIsReadyToExecute(item, nowUtc) ? 'warning' : undefined} /> : '—'}
                 {recommendationIsExpired(item, nowUtc) && (
                   <small>{t('inbox.expiredNote')}</small>
                 )}
@@ -224,7 +227,7 @@ export function RecommendationInboxTable({
   );
 }
 
-const cardLabels = { awaiting: 'workspace.awaiting', expired: 'workspace.expired', decided: 'workspace.decided' } as const;
+const cardLabels = { awaiting: 'workspace.awaiting', ready: 'workspace.ready', expired: 'workspace.expired', decided: 'workspace.decided' } as const;
 
 export function RecommendationsPage({
   userId, permissions, assets = [], configuredLogic = [],
@@ -359,16 +362,17 @@ export function RecommendationsPage({
   const proposalGroups = groupProposalsByLogic(visible, connectionOf, nowUtc);
   const logicName = (item: Pick<RecommendationSummaryResponse, 'configuredLogicId'>) =>
     configuredLogic.find(logic => logic.id === item.configuredLogicId)?.name ?? null;
-  // A logic row opens the first time it appears when it holds a proposal awaiting a decision, then keeps its state, so
+  // A logic row opens the first time it appears when it holds a proposal that waits for a person (a decision, or the
+  // execution of an approval), then keeps its state, so
   // a refresh never opens or closes rows under the person's eyes. The proposal open for review always shows.
   const [logicOpen, setLogicOpen] = useState<ReadonlyMap<string, boolean>>(new Map());
   useEffect(() => {
     const fresh = proposalGroups.flatMap(group => group.logics)
-      .flatMap(logic => logic.assetCount > 1 && !logicOpen.has(logic.key) ? [[logic.key, logic.awaiting > 0] as const] : []);
+      .flatMap(logic => logic.assetCount > 1 && !logicOpen.has(logic.key) ? [[logic.key, logic.awaiting + logic.ready > 0] as const] : []);
     if (fresh.length > 0) setLogicOpen(current => new Map([...fresh, ...current]));
   }, [proposalGroups, logicOpen]);
   const logicRows: LogicRowState = {
-    isOpen: group => (logicOpen.get(group.key) ?? group.awaiting > 0)
+    isOpen: group => (logicOpen.get(group.key) ?? group.awaiting + group.ready > 0)
       || (reviewOpen && group.items.some(item => item.id === selectedRecommendation?.id)),
     toggle: group => setLogicOpen(current => new Map(current).set(group.key, !logicRows.isOpen(group))),
   };

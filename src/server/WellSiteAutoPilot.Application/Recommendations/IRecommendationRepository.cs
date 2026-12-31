@@ -21,9 +21,11 @@ public interface IRecommendationRepository
 
     /// <summary>
     /// Counts every authorized recommendation by how an operator sees it, with no page limit. Scope is applied
-    /// before counting, so nothing outside the caller's authorized Assets is included.
+    /// before counting, so nothing outside the caller's authorized Assets is included. An approval counts as ready to
+    /// execute while it is no older than <paramref name="maximumApprovalAge"/> (<see cref="RecommendationExecutionReadiness"/>).
     /// </summary>
-    Task<RecommendationCounts> CountAuthorizedAsync(AccessSubject subject, CancellationToken cancellationToken = default);
+    Task<RecommendationCounts> CountAuthorizedAsync(AccessSubject subject, TimeSpan maximumApprovalAge,
+        CancellationToken cancellationToken = default);
 
     Task<int> AddMissingAsync(
         IReadOnlyCollection<RecommendationRecord> recommendations,

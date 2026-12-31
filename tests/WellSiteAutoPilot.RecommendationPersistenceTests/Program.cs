@@ -981,9 +981,61 @@ if (await dbContext.AuditEvents.AsNoTracking().CountAsync() != beforeInboxAuditC
         "Read-only recommendation inbox modified state or generated audit events.");
 }
 
+RecommendationRecord Approved(DateTimeOffset createdAtUtc) => recommendation with
+{
+    Status = RecommendationStatus.Approved,
+    CreatedAtUtc = createdAtUtc,
+    ExpiresAtUtc = null,
+    DecisionBy = "FIELD\\reviewer",
+    DecisionAtUtc = createdAtUtc,
+    DecisionReason = null,
+    ControlActionId = null
+};
+
+// Ready to execute (gap 70): the totals count it in SQL and the list marks it in C#, so both must give the same
+// answer on every case, including the edges of the approval age the gate accepts.
+var readinessNow = clock.GetUtcNow();
+var approvalAge = TimeSpan.FromMinutes(30);
+var readinessCases = new (string Name, bool Ready, RecommendationRecord Record)[]
+{
+    ("person approval", true, Approved(readinessNow.AddMinutes(-5))),
+    ("expiry still ahead", true, Approved(readinessNow.AddMinutes(-5)) with { ExpiresAtUtc = readinessNow.AddMinutes(1) }),
+    ("exactly as old as the gate accepts", true, Approved(readinessNow - approvalAge)),
+    ("older than the gate accepts", false, Approved(readinessNow - approvalAge - TimeSpan.FromSeconds(1))),
+    ("expired", false, Approved(readinessNow.AddMinutes(-5)) with { ExpiresAtUtc = readinessNow }),
+    ("approved by the gate", false, Approved(readinessNow.AddMinutes(-5)) with { DecisionBy = "system:autonomy-gate" }),
+    ("blank approver", false, Approved(readinessNow.AddMinutes(-5)) with { DecisionBy = " " }),
+    ("no approver", false, Approved(readinessNow.AddMinutes(-5)) with { DecisionBy = null }),
+    ("already sent", false, Approved(readinessNow.AddMinutes(-5)) with { ControlActionId = Guid.NewGuid() }),
+    ("advice", false, Approved(readinessNow.AddMinutes(-5)) with { Command = RecommendationCommands.Advisory }),
+    ("rejected", false, Approved(readinessNow.AddMinutes(-5)) with { Status = RecommendationStatus.Rejected }),
+    ("executed", false, Approved(readinessNow.AddMinutes(-5)) with { Status = RecommendationStatus.Executed }),
+    ("undecided", false, Approved(readinessNow.AddMinutes(-5)) with { Status = RecommendationStatus.Created, DecisionBy = null, DecisionAtUtc = null }),
+};
+readinessCases = readinessCases.Select((item, index) => item with
+    { Record = item.Record with { Id = Guid.NewGuid(), IntentIndex = recommendation.IntentIndex + 9100 + index } }).ToArray();
+foreach (var (name, ready, record) in readinessCases)
+{
+    if (RecommendationExecutionReadiness.IsReadyToExecute(record, readinessNow, approvalAge) != ready)
+        throw new InvalidOperationException($"Ready to execute was wrong for '{name}'.");
+}
+
+await recommendationRepository.AddMissingAsync(readinessCases.Select(item => item.Record).ToArray());
+var readinessIds = readinessCases.Select(item => item.Record.Id).ToArray();
+var readyInSql = (await dbContext.Recommendations.AsNoTracking()
+        .Where(item => readinessIds.Contains(item.Id))
+        .Where(RecommendationRepository.ReadyToExecuteFilter(readinessNow, approvalAge))
+        .Select(item => item.Id).ToArrayAsync()).ToHashSet();
+foreach (var (name, ready, record) in readinessCases)
+{
+    if (readyInSql.Contains(record.Id) != ready)
+        throw new InvalidOperationException($"The ready-to-execute total disagrees with the list for '{name}'.");
+}
+
 Console.WriteLine(
     "Recommendation materialization, immutable source snapshot, Shadow isolation, and idempotency checks passed.");
 return 0;
+
 
 file sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
 {
