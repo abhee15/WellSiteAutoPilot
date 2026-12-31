@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RecommendationsPage } from '../../src/views/RecommendationsPage';
 
@@ -33,19 +33,42 @@ function fixture() {
   return { http, state, ...view };
 }
 
-it('lists every distinct run and fetches the selected run including proposals outside the inbox window', async () => {
+it('lists every proposal without picking a run; a logic on one asset is plain rows (ADR-017)', async () => {
   const { http } = fixture();
-  const picker = await screen.findByRole('combobox', { name: 'Recommendation runs' });
-  await waitFor(() => expect(within(picker).getAllByRole('option')).toHaveLength(4));
-  expect(await screen.findByText('Proposal 6')).toBeTruthy();
-  expect(screen.getByText('Proposal 1')).toBeTruthy();
-  expect(screen.queryByText('Proposal 3')).toBeNull();
-  expect(screen.getByRole('link', { name: 'View all runs' }).getAttribute('href')).toBe('#operations');
-  await userEvent.setup().selectOptions(picker, id(12));
-  expect(await screen.findByText('Proposal 3')).toBeTruthy();
+  expect(await screen.findByText('Proposal 1')).toBeTruthy();
+  for (const n of [2, 3, 4, 5]) expect(screen.getByText(`Proposal ${n}`)).toBeTruthy();
+  expect(screen.queryByRole('combobox', { name: 'Recommendation runs' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /for each asset/ })).toBeNull();
+  expect(http.mock.calls.some(([url]) => String(url).includes('executionId='))).toBe(false);
+});
+
+it('puts the proposals of a logic that runs once per asset under one row, open while any awaits a decision', async () => {
+  const logicId = id(40);
+  const onAsset = (n: number, asset: number, extra: Record<string, unknown> = {}) =>
+    ({ ...proposal(n, 20 + n), assetId: id(asset), configuredLogicId: logicId, ...extra });
+  const items = [onAsset(1, 91), onAsset(2, 92), onAsset(3, 93, { status: 'Approved' })];
+  const state = { items };
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.startsWith('/api/v1/recommendations?')) return response(state.items);
+    if (url === '/api/v1/control/kill-switch') return response({ engaged: false, autonomousControlEnabled: true });
+    return response([]);
+  }));
+  const view = render(<RecommendationsPage userId={userId} permissions={['recommendations.read', 'recommendations.decide']}
+    configuredLogic={[{ id: logicId, name: 'Pump watch' }] as never} />);
+  const toggle = await screen.findByRole('button', { name: 'Hide the proposals of Pump watch for each asset' });
+  expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  expect(toggle.textContent).toBe('2 assets');
+  expect(screen.getByText('2 awaiting decision')).toBeTruthy();
+  expect(view.container.querySelectorAll('tr.run-asset-row')).toHaveLength(2);
+  await userEvent.setup().click(toggle);
   expect(screen.queryByText('Proposal 1')).toBeNull();
-  expect((picker as HTMLSelectElement).value).toBe(id(12));
-  expect(http.mock.calls.some(([url]) => url.includes('executionId=' + id(12)))).toBe(true);
+  expect(screen.getByRole('button', { name: 'Show the proposals of Pump watch for each asset' }).getAttribute('aria-expanded')).toBe('false');
+  // A refresh with a new proposal changes the summary, never whether the row is open.
+  state.items = [...items, onAsset(4, 94)];
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Reload inbox' }));
+  expect(await screen.findByText('3 awaiting decision')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Show the proposals of Pump watch for each asset' }).textContent).toBe('3 assets');
+  expect(screen.queryByText('Proposal 4')).toBeNull();
 });
 
 it('preserves direct review links outside the loaded runs', async () => {
@@ -53,16 +76,6 @@ it('preserves direct review links outside the loaded runs', async () => {
   fixture();
   expect(await screen.findByRole('region', { name: 'Recommendation decision review' })).toBeTruthy();
   expect(screen.getByRole('link', { name: 'See the run that produced this' }).getAttribute('href')).toBe('#operations/' + id(77));
-});
-
-it('does not fall back to stale global proposals when the selected run is denied', async () => {
-  const { state } = fixture();
-  await screen.findByText('Proposal 1');
-  state.scopedFailure = true;
-  await userEvent.setup().click(screen.getByRole('button', { name: 'Reload inbox' }));
-  expect(await screen.findByText('Recommendations for this run could not be loaded.')).toBeTruthy();
-  expect(screen.queryByText('Proposal 1')).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Review' })).toBeNull();
 });
 
 it('routes a command deep link to its open-command context instead of attempting recommendation review', async () => {

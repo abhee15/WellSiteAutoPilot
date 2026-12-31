@@ -157,12 +157,23 @@ test('a schedule interval of one uses the singular unit', async () => {
   assert.equal(intervalText(2, 'Hours'), '2 hours');
 });
 
-test('runs are listed under their connection, busiest first, unknown last', async () => {
-  const { groupRunsByConnection } = await vite.ssrLoadModule('/src/views/recommendationRuns.ts');
-  const run = (key, count) => ({ key, executionId: key, items: new Array(count).fill({}), latestAtUtc: null });
-  const connectionOf = (r) => (r.key.startsWith('a') ? { id: 'a', name: 'A' } : r.key.startsWith('b') ? { id: 'b', name: 'B' } : null);
-  const groups = groupRunsByConnection([run('a1', 1), run('x1', 5), run('b1', 3), run('b2', 2)], connectionOf);
-  assert.deepEqual(groups.map((g) => [g.name, g.runs.map((r) => r.key)]), [['B', ['b1', 'b2']], ['A', ['a1']], [null, ['x1']]]);
+test('proposals are listed under their connection and logic, awaiting first, unknown connection last', async () => {
+  const { groupProposalsByLogic } = await vite.ssrLoadModule('/src/views/recommendationGroups.ts');
+  const now = Date.parse('2026-12-31T12:00:00Z');
+  const item = (id, asset, logic, connection, minutesAgo, status = 'Created') => ({ id, assetId: asset, configuredLogicId: logic,
+    moduleId: 'm', status, connection, createdAtUtc: new Date(now - minutesAgo * 60000).toISOString(),
+    expiresAtUtc: new Date(now + 3600000).toISOString() });
+  const connectionOf = (r) => (r.connection ? { id: r.connection, name: r.connection.toUpperCase() } : null);
+  const groups = groupProposalsByLogic([
+    item('1', 'w1', 'L1', 'a', 5, 'Approved'), item('2', 'w2', 'L1', 'a', 4), item('3', 'w3', 'L1', 'a', 1),
+    item('4', 'w4', 'L2', 'a', 0, 'Approved'), item('5', 'x1', 'L3', null, 2), item('6', 'w5', 'L4', 'b', 3),
+    item('7', 'w6', 'L4', 'b', 6),
+  ], connectionOf, now);
+  assert.deepEqual(groups.map((g) => [g.name, g.awaiting, g.logics.map((l) => [l.key, l.assetCount, l.awaiting, l.items.map((i) => i.id)])]), [
+    ['A', 2, [['logic:L1', 3, 2, ['3', '2', '1']], ['logic:L2', 1, 0, ['4']]]],
+    ['B', 2, [['logic:L4', 2, 2, ['6', '7']]]],
+    [null, 1, [['logic:L3', 1, 1, ['5']]]],
+  ]);
 });
 
 test('server totals are read as whole non-negative numbers or not at all', async () => {
