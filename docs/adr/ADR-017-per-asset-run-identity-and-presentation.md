@@ -81,7 +81,8 @@ kept to two levels:
 - **Several assets:** a logic on several assets is a parent row with the logic name, the number of wells, the newest request time
   and a summary of each well's latest run ("2 failed · 1 awaiting decision · 7 completed"). Under it, one row per asset shows that
   asset's latest run and outcome. The parent opens by itself when any well needs a person, and is closed otherwise.
-- **Earlier runs** of one asset and logic open that pair's run history (the existing history view) instead of a third level.
+- **Earlier runs** of an asset under a logic row open that asset and logic's run history (the existing history view)
+  instead of a third level. A logic on one asset keeps expanding its earlier runs in place, which stays within two levels.
 - **Composition runs** are one row naming the run's own assets.
 - Sorting is per level (worst first, then name); a filter or search keeps a matching asset's parent and hides other wells; the
   page count still counts runs.

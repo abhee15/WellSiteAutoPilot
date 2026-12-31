@@ -62,6 +62,11 @@
   align-items: baseline;
   gap: var(--space-8);
 }
+/* A logic that ran for several assets is one row; each asset's run sits under it, indented like an earlier run. */
+.run-logic-summary { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-12); }
+.run-history-link { display: inline-flex; font-size: var(--font-size-body-small); }
+.run-asset-row td:first-child,
+.run-asset-row td:nth-child(2) { padding-inline-start: var(--space-24); }
 /* Earlier runs of a folded row read as part of it. */
 .run-earlier-row td:first-child,
 .run-earlier-row td:nth-child(2) { padding-inline-start: var(--space-24); }
