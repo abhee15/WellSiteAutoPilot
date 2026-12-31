@@ -170,6 +170,16 @@ describe('one logic on several wells of one connection', () => {
     expect(history.getAttribute('href')).toBe(runHistoryHash(rpoc7, 'cfg-speed', 'e-speed-0'));
   });
 
+  it('keeps a closed logic row closed when a refresh brings a failure, and says so in its summary', async () => {
+    const { container, rerender } = renderSpeed();
+    const toggle = await screen.findByRole('button', { name: 'Show the runs of Speed watch for each asset' });
+    rerender(<OperationsPage executions={[{ ...speedRuns[0], status: 'Failed' }, speedRuns[1]] as never}
+      configuredLogic={speedWatch as never} assets={wells as never} userId="u1" canReadAssets />);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(shown(container)).toContain('1 failed');
+    expect(shown(container)).toContain('1 healthy');
+  });
+
   it('filters to one well without showing the run of the other well', async () => {
     const user = userEvent.setup();
     const { container } = renderSpeed();

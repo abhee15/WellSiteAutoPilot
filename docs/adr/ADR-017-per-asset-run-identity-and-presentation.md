@@ -50,10 +50,14 @@ and the Recommendations page grouping.
 - Orchestrators make each target its own run with its own status and name: GitHub Actions turns every matrix combination into
   its own job; Airflow's mapped tasks are separate task instances and can be named after their input (`map_index_template`)
   instead of an index.
+- Monitoring and advisory tools group per-target results under the rule that produced them: a Datadog multi-alert monitor
+  shows a status for each of its groups, and Azure Advisor lists each recommendation with its number of impacted resources,
+  then the resources themselves.
 - Table design systems keep hierarchy shallow. Cloudscape: use expandable rows for real parent and child records, grouped rows
   for records that only share a trait, and a details page rather than deep nesting; filtering keeps a matching child's parent
   for context and hides non-matching siblings; sorting applies within each level. Nielsen Norman Group: accordion rows clutter
-  when left open, and a side panel keeps the list visible for detail.
+  when left open, and a side panel keeps the list visible for detail. Accessible disclosure rows (Adrian Roselli) are
+  user-toggled buttons with `aria-expanded`; nothing in that guidance has rows open or close on their own.
 
 ## Decision
 
@@ -80,7 +84,8 @@ kept to two levels:
 - **One asset:** a logic on one asset is one row, as today.
 - **Several assets:** a logic on several assets is a parent row with the logic name, the number of wells, the newest request time
   and a summary of each well's latest run ("2 failed · 1 awaiting decision · 7 completed"). Under it, one row per asset shows that
-  asset's latest run and outcome. The parent opens by itself when any well needs a person, and is closed otherwise.
+  asset's latest run and outcome. The parent starts open when any well needs a person, and closed otherwise. That first state is
+  kept: a refresh never opens or closes a row under the person's eyes (only its summary changes), and their own choice wins.
 - **Earlier runs** of an asset under a logic row open that asset and logic's run history (the existing history view)
   instead of a third level. A logic on one asset keeps expanding its earlier runs in place, which stays within two levels.
 - **Composition runs** are one row naming the run's own assets.

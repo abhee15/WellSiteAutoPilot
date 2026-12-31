@@ -145,9 +145,16 @@ function RecentOperationsPage({
     // A run for one asset belongs under its logic's row when that logic ran for several assets (ADR-017).
     perAssetLogicOf: run => run.logicInstanceId && rowLookup(run).assetIds.length === 1 ? run.logicInstanceId : null,
   }), [visibleExecutions, rowLookup, connectionName, awaitingRun]);
-  // A logic row opens by itself when an asset under it needs a person; the person's own choice wins after that.
+  // A logic row starts open when an asset under it needs a person, and closed otherwise. That first state is kept: a
+  // refresh never opens or closes a row the person is looking at (its summary changes instead), and their own choice
+  // wins after that.
   const [logicOpen, setLogicOpen] = useState<ReadonlyMap<string, boolean>>(new Map());
   const needsPerson = (summary: RunLogicSummary) => summary.failed + summary.awaiting > 0;
+  useEffect(() => {
+    const fresh = runGroups.flatMap(group => group.entries)
+      .flatMap(entry => entry.kind === 'logic' && !logicOpen.has(entry.key) ? [[entry.key, needsPerson(entry.summary)] as const] : []);
+    if (fresh.length > 0) setLogicOpen(current => new Map([...fresh, ...current]));
+  }, [runGroups, logicOpen]);
   const nowMs = Date.now();
 
   const renderRun = (execution: ExecutionResponse, fold: { fold: RunFold; open: boolean; earlier: number; historyHref?: string } | null,
