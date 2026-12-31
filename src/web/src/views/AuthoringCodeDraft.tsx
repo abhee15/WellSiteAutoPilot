@@ -164,7 +164,7 @@ export function AuthoringCodeDraft({
           </h2>
         }
         provider={provider ?? adapterKey}
-        kind={kind}
+        kind={kind ?? undefined}
         version={version || undefined}
         stage={stage}
         note={

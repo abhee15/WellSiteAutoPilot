@@ -12,7 +12,7 @@ export type AuthoringStage = 'draft' | 'inReview' | 'changesRequested' | 'approv
 
 const STAGES: Record<AuthoringStage, { tone: StatusTone; label: () => string }> = {
   draft: { tone: 'warning', label: () => t('flow.stageDraft') },
-  inReview: { tone: 'info', label: () => t('flow.stageInReview') },
+  inReview: { tone: 'info', label: () => t('flow.stageReview') },
   changesRequested: { tone: 'warning', label: () => t('flow.stageChangesRequested') },
   approved: { tone: 'success', label: () => t('flow.stageApproved') },
 };
