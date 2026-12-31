@@ -141,7 +141,7 @@ with sync_playwright() as playwright:
                     nav.get_by_role("link", name="Command controls", exact=True).click()
                     page.get_by_role("button", name="Engage kill switch", exact=True).wait_for()
                     page.go_back()
-                    page.get_by_role("combobox", name="Recommendation runs", exact=True).wait_for()
+                    page.get_by_role("table", name="Recommendations", exact=True).wait_for()
                 report.append({"revision": revision, "width": width, "height": height, "state": state, **audit})
                 page.close()
     browser.close()

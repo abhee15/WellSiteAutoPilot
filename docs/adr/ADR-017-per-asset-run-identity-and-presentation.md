@@ -42,8 +42,8 @@ overlap guard and scheduled-occurrence checks all read it. What is lost is the r
 
 Checked and correct, no change: run authorization (`ScopedAccessQueries.Executions`), asset-filtered run lists and history,
 the asset page's latest run per logic, previous state (per revision and asset, from the scope), the overlap guard,
-recommendations and control intents (each carries its asset from the module output and is checked against the run's scope),
-and the Recommendations page grouping.
+and recommendations and control intents (each carries its asset from the module output and is checked against the run's scope).
+The Recommendations page was correct but showed one run at a time, which does not scale once a logic runs once per asset.
 
 ### How others present one job run per target
 
@@ -92,9 +92,24 @@ kept to two levels:
 - Sorting is per level (worst first, then name); a filter or search keeps a matching asset's parent and hides other wells; the
   page count still counts runs.
 
-Other places follow the same rule: Overview counts and folds failures per asset and logic under each asset's own connection;
-the Logic grid and Schedules show the latest run of each asset ("Completed" or "2 of 10 failed"); configuration history names the
-asset on every row; the run detail lists the run's own assets.
+Other places follow the same rule, each in the form that suits it:
+
+- **Recommendations** has no run picker. Every proposal in view sits under its connection, then its logic, then one row per
+  proposal, the way an advisor lists a recommendation with the resources it applies to. A logic with proposals for two or more
+  assets gets one row ("2 awaiting decision", the number of assets, the newest proposal time) that starts open while any proposal
+  awaits a decision and then keeps its state; a logic on one asset is plain rows. Nothing is merged or dropped, the proposal open
+  for review always shows, and the decision panel is unchanged.
+- **Overview** keeps one line per logic. A logic that failed on one asset keeps that asset's run line and says how many of the
+  logic's assets failed; one that failed on several is one line naming those wells and "2 of 3 assets failed", linking to the
+  logic's page. Latest runs shows how a multi-asset logic's assets went instead of one asset's run. "Assets running logic" stays
+  per asset.
+- **Logic and Schedules** count "last run" per asset: the run's status for a logic on one asset, else "1 of 3 assets failed",
+  "1 of 3 assets running" or "all 3 assets healthy".
+- **The logic's page** lists each asset it covers that the person may see, with that asset's latest run, failures first (at most
+  50, the counts still covering every asset), each linking to that asset's run history; each recent run names its asset.
+- Configuration history names the asset on every row, and the run detail lists the run's own assets.
+
+Failed and still-running states are one shared list on the web, so no two pages disagree on a run's outcome.
 
 ## Consequences
 
@@ -102,7 +117,9 @@ asset on every row; the run detail lists the run's own assets.
 - Tests hold the rule: per-asset commands record their asset and composition runs do not; the response's `assetIds` equals the
   stored scope; a second scheduled run of the same asset and occurrence is refused by the database; the Runs grouping makes one
   row per asset with two assets and a parent for a multi-asset logic; Overview and filters count per asset; a consistency test
-  stops run helpers from reading configuration bindings for a run's assets again.
+  stops run helpers from reading configuration bindings for a run's assets again. The per-asset summary of a configuration is
+  checked without a database (counts over every member, only readable members listed, failures first, a bounded list), and the
+  web tests cover the Recommendations grouping, the stable open state, Overview's per-logic lines and the per-asset "last run".
 
 ## Delivery
 
@@ -110,3 +127,4 @@ asset on every row; the run detail lists the run's own assets.
 2. Presentation: the parent rows on Runs and the per-asset roll-ups in the Logic grid and Schedules.
 3. Separately: with run details open on a wide screen, "Awaiting decision" shows twice (two outcome labels are visible at
    once); a small layout fix of its own.
+4. The pages that read runs per configuration: Recommendations, Overview, the logic's page, and the Logic grid and Schedules.

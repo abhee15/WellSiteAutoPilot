@@ -294,3 +294,33 @@ it('names an asset alone in the revision summary and lists, with its connection 
   await user.click(screen.getByRole('button', { name: 'Create revision', exact: true }));
   expect(screen.getByRole('option', { name: 'Well 101 (ForeSite Production)' })).toBeTruthy();
 });
+
+it('lists each asset of a logic that runs once per asset with its own latest run, failures first (ADR-017)', async () => {
+  const { state, http } = fixture();
+  const two = { ...configuration, revisions: [{ ...revision, assetBindings: [...revision.assetBindings,
+    { role: 'well', assetId: id(5), parameterOverridesJson: '{}' }] }] };
+  state.config = two;
+  state.runs = [{ ...run(11, 'Failed'), assetIds: [id(5)] }, { ...run(10, 'Completed'), assetIds: [id(1)] }];
+  http.mockImplementation(async (url: string) => {
+    if (url.endsWith('/activity')) return response({ activeRevisionId: id(3), observedAtUtc: '2026-11-01T12:12:00Z',
+      recentRuns: state.runs, fanOut: { memberCount: 3, healthyCount: 1, failedCount: 1, pendingCount: 1, assets: [
+        { assetId: id(5), executionId: id(11), status: 'Failed', requestedAtUtc: '2026-11-01T12:10:00Z' },
+        { assetId: id(1), executionId: id(10), status: 'Completed', requestedAtUtc: '2026-11-01T12:10:00Z' }] } });
+    if (url === '/api/v1/configured-logic/' + id(2)) return response(two);
+    return response([]);
+  });
+  render(<ConfiguredLogicWorkspace {...props} assets={[...assets, { id: id(5), assetTypeId: id(50), name: 'Well 105', isActive: true }]} />);
+  // The summary line already says how many assets; the list sits under it in the same section, with no second heading.
+  const section = await screen.findByRole('region', { name: 'Assets' });
+  expect(within(section).getByText('3 assets: 1 healthy, 1 failed, 1 pending')).toBeTruthy();
+  expect(within(section).queryByRole('heading')).toBeNull();
+  const list = within(within(section).getByRole('list'));
+  const links = list.getAllByRole('link');
+  expect(links.map(link => link.textContent)).toEqual(['Well 105', 'Well 101']);
+  expect(links[0].getAttribute('href')).toContain(encodeURIComponent(id(5)));
+  expect(links[0].getAttribute('href')).toContain(id(11));
+  expect(list.getAllByText('Failed').length).toBe(1);
+  expect(screen.getByText('1 more asset')).toBeTruthy();
+  // Each recent run names its own asset, so one asset's failure never reads as the whole logic's.
+  expect(screen.getAllByText('Well 105').length).toBeGreaterThan(1);
+});

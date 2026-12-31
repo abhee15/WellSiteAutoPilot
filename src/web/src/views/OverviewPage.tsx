@@ -58,9 +58,11 @@ import {
   assetShortLabel,
   describeRunContext,
   executionAssetLabel,
+  latestRunByConfiguration,
   runAssetIds,
   summarizeAssetLabels,
 } from './runContext';
+import { assetOutcomeLabel, worstStatus } from './lastRun';
 import { useAssetIdentityDirectory } from './useAssetIdentityDirectory';
 import { useModuleName } from '../components/moduleNames';
 
@@ -307,6 +309,8 @@ export function OverviewPage({
   const ready = isLoaded && recommendationsLoaded;
   const attentionReady = ready && (!canReadRecommendations || controlActions !== null);
   const latestRuns = latestRunPerConfiguration(executions, 5);
+  // A logic that runs once per asset gets one line saying how its assets went, never one asset's status (ADR-017).
+  const perAsset = latestRunByConfiguration(executions);
   const now = Date.now();
   const pending = recommendations.filter((item) => recommendationIsAwaiting(item, now));
   const proposals = groupProposals(pending, recommendationProposal);
@@ -325,7 +329,7 @@ export function OverviewPage({
     : [];
   const action = controlActions?.[0];
   const proposalsShown = proposals.slice(0, ATTENTION_ROWS);
-  const failures = groupFailures(failed);
+  const failures = groupFailures(failed, executions);
   const failuresShown = failures.slice(0, ATTENTION_ROWS);
   const logicRows = permissions.includes('configured-logic.read')
     ? assetsWithLogic({ configurations: configuredLogic, executions, recommendations, nowUtc: now })
@@ -337,6 +341,7 @@ export function OverviewPage({
       [...latestRuns, ...failuresShown.map(({ latest }) => latest)]
         .flatMap((run) => describeRunContext(run, configuredLogic, assets).assetIds.slice(0, 2))
         .concat(
+          failuresShown.flatMap(({ failedAssets }) => failedAssets.slice(0, 2).flat()),
           proposalsShown.flatMap(({ latest }) => (latest.assetId ? [latest.assetId] : [])),
           [...proposals.map(({ latest }) => latest.assetId), ...failures.map(({ latest }) => latest.assetId)]
             .flatMap((id) => (id ? [id] : []))
@@ -564,8 +569,38 @@ export function OverviewPage({
                     title={group.name ?? t('overview.unknownConnection')}
                     count={group.items.reduce((sum, { count }) => sum + count, 0)}
                   >
-                    {group.items.map(({ latest: run, count }) => {
+                    {group.items.map(({ latest: run, count, failedAssets, assetTotal }) => {
                       const context = describeRunContext(run, configuredLogic, directory.assets, directory.owners);
+                      if (failedAssets.length > 1)
+                        return (
+                          <AttentionRow
+                            key={run.executionId}
+                            asset={summarizeAssetLabels(
+                              failedAssets.flat().map((id) =>
+                                assetShortLabel(id, directory.assets, directory.owners, {
+                                  shownConnectionId: group.connectionId,
+                                }),
+                              ),
+                              2,
+                            )}
+                            what={<Status value={run.status} />}
+                            notes={[
+                              context.logicName ?? moduleName(run.moduleId),
+                              t('assetOutcome.failed', { failed: failedAssets.length, count: assetTotal }),
+                              run.requestedAtUtc ? relativeTime(run.requestedAtUtc, now) : null,
+                            ]}
+                            action={
+                              run.logicInstanceId ? (
+                                <ContextLink
+                                  href={hashFor('logic', run.logicInstanceId)}
+                                  label={t('overview.seeAssets')}
+                                />
+                              ) : (
+                                <ContextLink href={`#operations/${run.executionId}`} label={t('overview.inspectRun')} />
+                              )
+                            }
+                          />
+                        );
                       return (
                         <AttentionRow
                           key={run.executionId}
@@ -575,6 +610,7 @@ export function OverviewPage({
                           what={<Status value={run.status} />}
                           notes={[
                             context.logicName ?? moduleName(run.moduleId),
+                            assetTotal > 1 ? t('assetOutcome.failed', { failed: 1, count: assetTotal }) : null,
                             count > 1 ? t('overview.sameFailure', { count }) : null,
                             run.requestedAtUtc ? relativeTime(run.requestedAtUtc, now) : null,
                           ]}
@@ -639,6 +675,28 @@ export function OverviewPage({
             <ul className="overview-runs">
               {latestRuns.map((run) => {
                 const context = describeRunContext(run, configuredLogic, directory.assets, directory.owners);
+                const assetsRun = run.logicInstanceId ? perAsset.get(run.logicInstanceId) : undefined;
+                if (assetsRun && assetsRun.assetCount > 1)
+                  return (
+                    <li key={run.executionId}>
+                      <Status value={worstStatus(assetsRun)} />
+                      <ContextLink
+                        appearance="record"
+                        href={hashFor('logic', run.logicInstanceId!)}
+                        label={context.logicName ?? moduleName(run.moduleId)}
+                      />
+                      <span className="overview-run-module">{assetOutcomeLabel(assetsRun)}</span>
+                      {run.requestedAtUtc && (
+                        <time
+                          dateTime={run.requestedAtUtc}
+                          title={formatDetailTimestamp(run.requestedAtUtc)}
+                          aria-label={formatDetailTimestamp(run.requestedAtUtc)}
+                        >
+                          {relativeTime(run.requestedAtUtc, Date.now())}
+                        </time>
+                      )}
+                    </li>
+                  );
                 return (
                   <li key={run.executionId}>
                     <Status value={run.status} />

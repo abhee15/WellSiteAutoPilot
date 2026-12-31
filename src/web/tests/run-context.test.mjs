@@ -117,6 +117,22 @@ test('latest run per configuration ignores undated or unlinked runs', () => {
   assert.equal(map.get('c1').status, 'Failed');
 });
 
+test('last run of a configuration counts each asset\'s own latest run, never one asset for all (ADR-017)', async () => {
+  const map = ctx.latestRunByConfiguration([
+    { logicInstanceId: 'c1', assetIds: ['a1'], requestedAtUtc: '2026-10-01T00:00:00Z', status: 'Failed' },
+    { logicInstanceId: 'c1', assetIds: ['a1'], requestedAtUtc: '2026-10-02T00:00:00Z', status: 'Completed' },
+    { logicInstanceId: 'c1', assetIds: ['a2'], requestedAtUtc: '2026-10-02T00:00:01Z', status: 'Failed' },
+    { logicInstanceId: 'c1', assetIds: ['a3'], requestedAtUtc: '2026-10-01T00:00:00Z', status: 'Running' },
+  ]);
+  assert.deepEqual(map.get('c1'), { requestedAtUtc: '2026-10-02T00:00:01Z', status: 'Failed', assetCount: 3,
+    failed: 1, pending: 1, healthy: 1 });
+  const { lastRunLabel } = await vite.ssrLoadModule('/src/views/lastRun.ts');
+  assert.match(lastRunLabel(map.get('c1')), /· 1 of 3 assets failed$/);
+  assert.match(lastRunLabel({ ...map.get('c1'), failed: 0 }), /· 1 of 3 assets running$/);
+  assert.match(lastRunLabel({ ...map.get('c1'), failed: 0, pending: 0, healthy: 3 }), /· all 3 assets healthy$/);
+  assert.doesNotMatch(lastRunLabel({ ...map.get('c1'), assetCount: 1 }), /assets/);
+});
+
 test('a run keeps its full identity for detail views, while its list cell names the asset alone', () => {
   const asset = { id: 'a1', name: 'RPOC_0002', ownerConnectionId: 'c1' };
   const owners = [{ connectionId: 'c1', name: 'ForeSite Production' }];

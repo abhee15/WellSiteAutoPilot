@@ -2737,20 +2737,7 @@ static async Task<ConfiguredLogicFanOutSummaryResponse?> GetFanOutSummaryAsync(
 
     // A fixed number of scoped queries regardless of the View's size, instead of one history read per well.
     var coverage = await history.GetCoverageAuthorizedAsync(access.Subject, item.Id, members, cancellationToken);
-    int healthy = 0, failed = 0, pending = 0;
-    foreach (var assetId in members)
-    {
-        // A well the caller cannot see never reveals its outcome here; it simply never leaves Pending.
-        coverage.LatestByAsset.TryGetValue(assetId, out var latest);
-        switch (latest?.Status)
-        {
-            case WellSiteAutoPilot.Domain.Executions.ExecutionStatus.Completed: healthy++; break;
-            case WellSiteAutoPilot.Domain.Executions.ExecutionStatus.Failed or
-                 WellSiteAutoPilot.Domain.Executions.ExecutionStatus.TimedOut or
-                 WellSiteAutoPilot.Domain.Executions.ExecutionStatus.Cancelled: failed++; break;
-            default: pending++; break;
-        }
-    }
+    var fanOut = ConfiguredLogicFanOut.Summarize(members, coverage);
 
     IReadOnlyList<Guid>? added = null, removed = null;
     if (active.View is not null && coverage.LatestByAsset.Count > 0)
@@ -2771,7 +2758,11 @@ static async Task<ConfiguredLogicFanOutSummaryResponse?> GetFanOutSummaryAsync(
         removed = lastRunMembers.Where(id => !currentMembers.Contains(id)).Order().ToArray();
     }
 
-    return new ConfiguredLogicFanOutSummaryResponse(members.Count, healthy, failed, pending, added, removed);
+    // Each readable asset with its own latest run, so the logic's page names which wells failed, not only how many.
+    var assets = fanOut.Assets.Select(asset => new ConfiguredLogicAssetRunResponse(asset.AssetId, asset.Latest?.Id,
+        asset.Latest?.Status.ToContract(), asset.Latest?.RequestedAtUtc)).ToArray();
+    return new ConfiguredLogicFanOutSummaryResponse(fanOut.MemberCount, fanOut.HealthyCount, fanOut.FailedCount,
+        fanOut.PendingCount, added, removed, assets);
 }
 
 static ConfiguredLogicResponse WithConfigurationActions(

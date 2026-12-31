@@ -5,9 +5,9 @@ import { DataTable } from '../components/DataTable';
 import { PanelLoading } from '../components/LoadingIndicator';
 import { EmptyRow } from '../components/common';
 import { Status } from '../components/Status';
-import { formatTimestamp } from '../format';
 import { t } from '../localization';
 import { statusLabel } from '../words';
+import { lastRunLabel } from './lastRun';
 import type { AssetResponse, ExecutionResponse } from '../api/generated/v1/types.gen';
 import type { OwnerGroup } from './assetHierarchy';
 import { loadViews } from './assetViewsApi';
@@ -244,11 +244,7 @@ export function ConfigurationList({
                         {revision?.revisionNumber ? t('setup.revision', { number: revision.revisionNumber }) : '—'}
                       </td>
                       {showRuns && (
-                        <td className="run-col-secondary">
-                          {run
-                            ? `${formatTimestamp(run.requestedAtUtc)} · ${statusLabel(run.status)}`
-                            : t('configured.noRecentRun')}
-                        </td>
+                        <td className="run-col-secondary">{run ? lastRunLabel(run) : t('configured.noRecentRun')}</td>
                       )}
                     </tr>
                   );

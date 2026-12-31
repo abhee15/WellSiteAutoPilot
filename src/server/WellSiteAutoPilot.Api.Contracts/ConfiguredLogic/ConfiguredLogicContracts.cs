@@ -153,7 +153,13 @@ public sealed record ConfiguredLogicActivityResponse(Guid? ActiveRevisionId, Dat
 /// </summary>
 public sealed record ConfiguredLogicFanOutSummaryResponse(
     int MemberCount, int HealthyCount, int FailedCount, int PendingCount,
-    IReadOnlyList<Guid>? AddedSinceLastRunAssetIds = null, IReadOnlyList<Guid>? RemovedSinceLastRunAssetIds = null);
+    IReadOnlyList<Guid>? AddedSinceLastRunAssetIds = null, IReadOnlyList<Guid>? RemovedSinceLastRunAssetIds = null,
+    // Each asset the caller may read, with its own latest run (none yet: no run fields), failures first, at most 50.
+    IReadOnlyList<ConfiguredLogicAssetRunResponse>? Assets = null);
+
+/// <summary>One asset of a configuration that runs once per asset, and its own latest run, if any.</summary>
+public sealed record ConfiguredLogicAssetRunResponse(Guid AssetId, Guid? ExecutionId, ExecutionStatus? Status,
+    DateTimeOffset? RequestedAtUtc);
 
 /// <summary>Pause or resume the live schedule. The reviewed version is sent in If-Match.</summary>
 public sealed record ChangeConfiguredLogicScheduleStateRequest(string? Reason);

@@ -804,3 +804,23 @@ test('lists and tables name an asset with assetShortLabel; the connection-qualif
   for (const list of ['views/scheduleOverview.ts', 'views/ConfigurationList.tsx', 'views/ConfiguredLogicRevisionOverview.tsx'])
     assert.equal(actual[list], undefined, `${list} is a list or summary`);
 });
+
+test('a logic row looks the same on every page and says how its assets stand in one wording (ADR-017)', () => {
+  // Runs and Recommendations both show a logic that ran, or proposed, for several assets as one row with the assets under
+  // it. Its summary and toggle come from views/LogicRow.tsx, so the two pages cannot drift apart.
+  assert.deepEqual(offenders(/className="run-logic-summary"/, { except: ['views/LogicRow.tsx'] }), [],
+    'draw a logic row summary with LogicRowSummary');
+  const toggles = Object.fromEntries(code.map(path => [rel(path), (source(path).match(/className="run-fold-toggle"/g) ?? []).length])
+    .filter(([, count]) => count > 0));
+  // OperationsPage keeps one toggle of its own: the earlier runs of one asset, which open in place.
+  assert.deepEqual(toggles, { 'views/LogicRow.tsx': 1, 'views/OperationsPage.tsx': 1 }, 'open a logic row\'s assets with LogicRowToggle');
+  // "1 of 3 assets failed" is one message family, used by every page that sums a logic's assets.
+  const catalog = source(join(root, 'localization.ts'));
+  const sums = [...catalog.matchAll(/^\s*'([\w.]+)':\s*'[^'\n]*\bof \{count\} \{count\|asset\|assets\}/gm)].map(match => match[1]);
+  assert.ok(sums.length > 0, 'the guard sees the shared wording');
+  assert.deepEqual(sums.filter(key => !key.startsWith('assetOutcome.')), [], 'word a logic\'s asset outcomes with assetOutcome.*');
+  // Run and proposal outcomes speak of assets, as the Runs and Overview columns do; "wells" stays with views and import.
+  const outcomeKeys = /^\s*'((?:logicRow|assetOutcome|operations|overview|inbox|logicDetail\.fanOut)[\w.]*)':\s*'([^'\n]*)'/gm;
+  assert.deepEqual([...catalog.matchAll(outcomeKeys)].filter(match => /\bwells?\b/i.test(match[2])).map(match => match[1]), [],
+    'say asset, not well, where runs and proposals are summed');
+});

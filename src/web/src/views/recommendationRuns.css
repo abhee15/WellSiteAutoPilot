@@ -1,5 +1,6 @@
-/* Proposal cards keep Review reachable at phone and narrow inspector widths. */
-@container (width < 48em) {
+/* Proposal cards keep Review reachable at phone and narrow inspector widths. The list stacks below the shared wide-table
+   minimum (55em, as in dataTable.css), so it never needs a horizontal scrollbar inside a pane that scrolls vertically. */
+@container (width < 55em) {
   .recommendation-proposals, .recommendation-proposals tbody { display: block; width: 100%; }
   .recommendation-proposals thead { position: absolute; width: var(--border-width-thin); height: var(--border-width-thin); padding: 0; overflow: hidden; clip-path: inset(50%); }
   .recommendation-proposals tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: var(--space-12) var(--space-panel-inline); gap: var(--space-8); border-bottom: var(--border-width-thin) solid var(--color-border-subtle); }
@@ -15,8 +16,6 @@
 /* Preserve each card's content height; auto tracks would shrink overflow:hidden panels and clip their rows. */
 .recommendations-control-context { display: grid; grid-auto-rows: max-content; align-content: start; gap: var(--space-8); min-width: 0; }
 .recommendations-workspace .recommendation-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: var(--space-12) var(--space-panel-inline); margin: 0; }
-.recommendation-run-picker { display: grid; gap: var(--space-6); padding: var(--space-12) var(--space-panel-inline); }
-.recommendation-run-scope { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-8); color: var(--color-text-muted); font-size: var(--font-size-body-small); }
 @container (width <= 25em) { .recommendations-workspace .recommendation-summary { grid-template-columns: minmax(0, 1fr); } }
 
 @media (width > 56.25em) and (height > 36em) {

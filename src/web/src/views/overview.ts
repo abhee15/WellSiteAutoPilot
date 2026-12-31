@@ -2,13 +2,12 @@ import type {
   AssetResponse,
   ConfiguredLogicResponse,
   ExecutionResponse,
-  ExecutionStatus,
   LogicModuleResponse,
   RecommendationSummaryResponse,
 } from '../api/generated/v1/types.gen';
 import { setupManifest } from './configuredLogicSetup';
 import { recommendationIsAwaiting } from './recommendationInbox';
-import { runAssetIds } from './runContext';
+import { FAILED_RUN_STATUSES, runAssetIds } from './runContext';
 
 export type AttentionKind = 'decide' | 'inDoubt' | 'failedRuns' | 'noAssets' | 'noLogic' | 'idleLogic';
 
@@ -19,7 +18,7 @@ export type AttentionItem = {
   href: string;
 };
 
-const PROBLEM_STATUSES = new Set<string>(['Failed', 'TimedOut', 'Suspended'] satisfies ExecutionStatus[]);
+const PROBLEM_STATUSES = new Set<string>(FAILED_RUN_STATUSES);
 const RECENT_MS = 24 * 60 * 60 * 1000;
 
 /**
@@ -319,24 +318,53 @@ export function groupByConnection<T>(
 export type FailureGroup = {
   /** The newest failed run, which the person inspects. */
   latest: ExecutionResponse;
-  /** How many failed runs of this logic on this asset are in the window. */
+  /** How many failed runs of this logic are in the window. */
   count: number;
+  /** The assets (one asset, or the asset set of a run that combines several) with a failed run, newest first. */
+  failedAssets: string[][];
+  /** How many assets this logic ran for in the loaded runs, so a line can say "2 of 10 assets failed". */
+  assetTotal: number;
 };
 
-/** A schedule that fails every minute reads as one line per asset and logic, not one per run. */
-export function groupFailures(runs: readonly ExecutionResponse[]): FailureGroup[] {
-  const groups = new Map<string, FailureGroup>();
+/**
+ * One line per logic, not per run or per asset: a logic that runs once per asset (ADR-017) and fails on several wells
+ * reads as one line saying how many, so it cannot push every other failure out of view. A run with no configuration
+ * stays its own line per asset and module.
+ */
+export function groupFailures(
+  runs: readonly ExecutionResponse[],
+  loaded: readonly ExecutionResponse[] = runs,
+): FailureGroup[] {
   const time = (run: ExecutionResponse) => Date.parse(run.requestedAtUtc ?? '') || 0;
-  for (const run of runs) {
-    const key = [runAssetIds(run).join(','), run.logicInstanceId ?? run.moduleId ?? ''].join('|');
-    const group = groups.get(key);
-    if (!group) groups.set(key, { latest: run, count: 1 });
-    else {
-      group.count += 1;
-      if (time(run) > time(group.latest)) group.latest = run;
+  const keyOf = (run: ExecutionResponse) =>
+    run.logicInstanceId ? `logic:${run.logicInstanceId}` : `${runAssetIds(run).join(',')}|${run.moduleId ?? ''}`;
+  const assetsOf = new Map<string, Set<string>>();
+  for (const run of loaded) {
+    const key = keyOf(run);
+    assetsOf.set(key, (assetsOf.get(key) ?? new Set()).add(runAssetIds(run).join(',')));
+  }
+  const groups = new Map<string, FailureGroup & { seen: Set<string> }>();
+  for (const run of [...runs].sort((a, b) => time(b) - time(a))) {
+    const key = keyOf(run);
+    const assets = runAssetIds(run);
+    const group = groups.get(key) ?? {
+      latest: run,
+      count: 0,
+      failedAssets: [],
+      assetTotal: 0,
+      seen: new Set<string>(),
+    };
+    groups.set(key, group);
+    group.count += 1;
+    if (!group.seen.has(assets.join(','))) {
+      group.seen.add(assets.join(','));
+      group.failedAssets.push(assets);
     }
   }
-  return [...groups.values()].sort((a, b) => time(b.latest) - time(a.latest));
+  return [...groups].map(([key, { seen, ...group }]) => ({
+    ...group,
+    assetTotal: Math.max(seen.size, assetsOf.get(key)?.size ?? 0),
+  }));
 }
 
 /**

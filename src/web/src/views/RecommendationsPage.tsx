@@ -1,8 +1,6 @@
 import { DataTable } from '../components/DataTable';
-import { SelectField } from '../components/FormFields';
 import { TabBar, TabStrip } from '../components/TabStrip';
 import { Notice } from '../components/Notice';
-import { ContextLink } from '../components/ContextLink';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { hashFor, useHashDetail } from '../routing';
 import { useChangeRefresh, usePollingRefresh } from '../live/LiveUpdates';
@@ -37,13 +35,12 @@ import { PageRefresh } from '../components/PageRefresh';
 import { useSplitPaneFocus } from '../components/useSplitPaneFocus';
 import { useAssetIdentityDirectory } from './useAssetIdentityDirectory';
 import { assetIdentityLabel } from './runContext';
-import { groupRecommendationRuns, groupRunsByConnection } from './recommendationRuns';
-import type { RecommendationRun } from './recommendationRuns';
-
-/** Runs the picker offers; the inbox itself holds at most 50 recommendations. */
-const RUN_PICKER_LIMIT = 25;
-import { shortId } from '../format';
+import { groupProposalsByLogic } from './recommendationGroups';
+import type { ProposalConnectionGroup, ProposalLogicGroup } from './recommendationGroups';
+import { LogicRowSummary, LogicRowToggle } from './LogicRow';
+import type { LogicRowCounts } from './LogicRow';
 import './recommendationRuns.css';
+import './operatorItems.css';
 import './splitLayout.css';
 import { useModuleName } from '../components/moduleNames';
 
@@ -54,8 +51,24 @@ function formatSuggestedValue(value?: number | null, unit?: string | null): stri
   return new Intl.NumberFormat().format(value) + (unit ? ' ' + unit : '');
 }
 
+/** How a logic's proposals stand: awaiting a decision, expired unanswered, or decided. */
+function proposalCounts(items: readonly RecommendationSummaryResponse[], nowUtc: number): LogicRowCounts {
+  const awaiting = items.filter((item) => recommendationIsAwaiting(item, nowUtc)).length;
+  const expired = items.filter((item) => recommendationIsExpired(item, nowUtc)).length;
+  return { awaiting, expired, decided: items.length - awaiting - expired };
+}
+
+/** Which logic rows are open, and how to open or close one; the page keeps it so a refresh never moves rows. */
+export type LogicRowState = {
+  isOpen: (group: ProposalLogicGroup) => boolean;
+  toggle: (group: ProposalLogicGroup) => void;
+};
+
 export function RecommendationInboxTable({
   items,
+  groups,
+  logicRows,
+  logicName,
   nowUtc,
   onReview,
   onExecute,
@@ -66,6 +79,14 @@ export function RecommendationInboxTable({
   /** Offered in the empty state when filters are what hid the rows. */
   onClearFilters?: () => void;
   items: readonly RecommendationSummaryResponse[];
+  /**
+   * The same proposals under their connection and logic (ADR-017). A logic with proposals for two or more assets gets
+   * one row that opens to a row per proposal; without groups the proposals are one flat list.
+   */
+  groups?: readonly ProposalConnectionGroup[];
+  logicRows?: LogicRowState;
+  /** The customer's name for the proposal's logic, when it is known. */
+  logicName?: (item: Pick<RecommendationSummaryResponse, 'configuredLogicId'>) => string | null;
   nowUtc: number;
   onReview?: (recommendationId: string) => void;
   /** Offered for approved recommendations a person may send through the control gate. */
@@ -76,26 +97,13 @@ export function RecommendationInboxTable({
   assetNames?: ReadonlyMap<string, string>;
 }) {
   const moduleName = useModuleName();
-  return (
-    <DataTable label={t('inbox.tableLabel')} className="recommendation-proposals">
-        <thead>
-          <tr>
-            <th scope="col">{t('inbox.status')}</th>
-            <th scope="col">{t('inbox.asset')}</th>
-            <th scope="col" className="run-col-secondary">{t('inbox.module')}</th>
-            <th scope="col">{t('inbox.proposal')}</th>
-            <th scope="col" className="run-col-secondary">{t('inbox.reason')}</th>
-            <th scope="col" className="run-col-secondary">{t('inbox.timing')}</th>
-            <th scope="col" className="run-col-secondary">{t('inbox.review')}</th>
-            {(onReview || onExecute) && <th scope="col">{t('decision.action')}</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {items.map(item => {
+  const columns = onReview || onExecute ? 8 : 7;
+  const renderRow = (item: RecommendationSummaryResponse, assetRow = false) => {
             const reviewable = Boolean(onReview && item.id && item.canDecide === true && recommendationIsAwaiting(item, nowUtc));
             const executable = Boolean(onExecute && item.id && recommendationIsExecutable(item, nowUtc, true));
             return (
-            <tr key={item.id} data-selected={Boolean(selectedId) && selectedId === item.id}
+            <tr key={item.id} className={assetRow ? 'run-asset-row' : undefined}
+              data-selected={Boolean(selectedId) && selectedId === item.id}
               data-reviewable={reviewable || executable || undefined}
               onClick={event => {
                 // The row is a convenience; the Review button stays the keyboard and screen-reader route.
@@ -115,8 +123,8 @@ export function RecommendationInboxTable({
                 ? <strong title={item.assetId}>{assetNames.get(item.assetId ?? '')}</strong>
                 : item.assetId ?? '—'}</td>
               <td className="run-col-secondary">
-                <strong>{moduleName(item.moduleId)}</strong>
-                <small>{item.moduleVersion ?? '—'}</small>
+                <strong>{logicName?.(item) ?? moduleName(item.moduleId)}</strong>
+                <small>{logicName?.(item) ? `${moduleName(item.moduleId)} v${item.moduleVersion ?? '—'}` : item.moduleVersion ?? '—'}</small>
               </td>
               <td>
                 <strong>{proposalCommand(item.command ?? item.code) || '—'}</strong>
@@ -143,14 +151,75 @@ export function RecommendationInboxTable({
               )}
             </tr>
             );
-          })}
+  };
+  const renderLogic = (group: ProposalLogicGroup) => {
+    if (group.assetCount < 2 || !logicRows) return group.items.map(item => renderRow(item));
+    const first = group.items[0]!;
+    const name = logicName?.(first) ?? moduleName(group.moduleId);
+    const open = logicRows.isOpen(group);
+    const head = (
+      <tr key={group.key}>
+        <td>
+          <LogicRowSummary counts={proposalCounts(group.items, nowUtc)} />
+        </td>
+        <td>
+          <LogicRowToggle open={open} assetCount={group.assetCount}
+            label={t(open ? 'inbox.logicHideAssets' : 'inbox.logicShowAssets', { logic: name })}
+            onToggle={() => logicRows.toggle(group)} />
+          <small>{name}</small>
+        </td>
+        <td className="run-col-secondary">
+          <strong>{moduleName(first.moduleId)}</strong>
+          <small>{first.moduleVersion ?? '—'}</small>
+        </td>
+        <td />
+        <td className="run-col-secondary" />
+        <td className="run-col-secondary">
+          <strong title={formatDetailTimestamp(group.latestAtUtc)}>{group.latestAtUtc ? relativeTime(group.latestAtUtc, nowUtc) : '—'}</strong>
+        </td>
+        <td className="run-col-secondary" />
+        {(onReview || onExecute) && <td />}
+      </tr>
+    );
+    return open ? [head, ...group.items.map(item => renderRow(item, true))] : [head];
+  };
+  return (
+    <DataTable label={t('inbox.tableLabel')} className="recommendation-proposals">
+        <thead>
+          <tr>
+            <th scope="col">{t('inbox.status')}</th>
+            <th scope="col">{t('inbox.asset')}</th>
+            <th scope="col" className="run-col-secondary">{t('inbox.module')}</th>
+            <th scope="col">{t('inbox.proposal')}</th>
+            <th scope="col" className="run-col-secondary">{t('inbox.reason')}</th>
+            <th scope="col" className="run-col-secondary">{t('inbox.timing')}</th>
+            <th scope="col" className="run-col-secondary">{t('inbox.review')}</th>
+            {(onReview || onExecute) && <th scope="col">{t('decision.action')}</th>}
+          </tr>
+        </thead>
+        {groups && items.length > 0
+          ? groups.map(group => (
+              <tbody key={group.connectionId ?? 'unknown'}>
+                <tr className="run-group-row">
+                  <th scope="rowgroup" colSpan={columns}>
+                    <span className="run-group-heading">
+                      <span>{group.name ?? t('inbox.unknownConnection')}</span>
+                      <span className="attention-count">{group.proposalCount}</span>
+                    </span>
+                  </th>
+                </tr>
+                {group.logics.flatMap(renderLogic)}
+              </tbody>
+            ))
+          : <tbody>
+          {items.map(item => renderRow(item))}
           {items.length === 0 && (
-            <EmptyRow columns={onReview || onExecute ? 8 : 7}
+            <EmptyRow columns={columns}
               action={onClearFilters ? <ActionButton label={t('views.clearFilters')} onClick={onClearFilters} /> : undefined}>
               {t('inbox.noMatches')}
             </EmptyRow>
           )}
-        </tbody>
+        </tbody>}
       </DataTable>
   );
 }
@@ -165,7 +234,6 @@ export function RecommendationsPage({
   assets?: readonly AssetResponse[];
   configuredLogic?: readonly ConfiguredLogicResponse[];
 }) {
-  const moduleName = useModuleName();
   const [items, setItems] = useState<RecommendationSummaryResponse[]>([]);
   const [criteria, setCriteria] = useState<RecommendationInboxCriteria>(
     DEFAULT_RECOMMENDATION_INBOX_CRITERIA,
@@ -181,7 +249,6 @@ export function RecommendationsPage({
   const settingsSelected = detail === 'settings';
   const queueSelected = !controlSelected && !settingsSelected;
   const selectedReviewId = queueSelected ? detail : null;
-  const [chosenRun, setChosenRun] = useState<string | null>(null);
   const [reviewNotice, setReviewNotice] = useState<string | null>(null);
   const canDecide = Boolean(userId && permissions?.includes('recommendations.decide'));
   const canExecute = Boolean(userId && permissions?.includes(CONTROL_MANAGE_PERMISSION));
@@ -276,49 +343,35 @@ export function RecommendationsPage({
     () => filterRecommendationInbox(items, criteria, nowUtc),
     [items, criteria, nowUtc],
   );
-  const runs = useMemo(() => groupRecommendationRuns(visible).slice(0, RUN_PICKER_LIMIT), [visible]);
-  // A direct recommendation link takes priority over the preview and its filters.
-  const linkedRun = selectedRecommendation?.executionId;
-  const selectedRun = linkedRun ?? (runs.some(run => run.key === chosenRun) ? chosenRun : runs[0]?.key) ?? null;
-  const selectedGroup = runs.find(run => run.key === selectedRun);
-  const runExecutionId = selectedRun && selectedRun !== 'unlinked' ? selectedRun : null;
-  const runRequestKey = `${userId}:${runExecutionId}:${lastUpdated?.getTime()}`;
-  const [runResult, setRunResult] = useState<{
-    key: string; items: RecommendationSummaryResponse[]; failed: boolean;
-  } | null>(null);
-  useEffect(() => {
-    if (!userId || !runExecutionId || error) return;
-    const controller = new AbortController();
-    void fetchRecommendationInbox(controller.signal, fetch, runExecutionId).then(
-      next => { if (!controller.signal.aborted) setRunResult({ key: runRequestKey, items: next, failed: false }); },
-      () => { if (!controller.signal.aborted) setRunResult({ key: runRequestKey, items: [], failed: true }); },
-    );
-    return () => controller.abort();
-  }, [userId, runExecutionId, runRequestKey, error]);
-  const runLoading = Boolean(runExecutionId && runResult?.key !== runRequestKey);
-  const runFailed = Boolean(runExecutionId && runResult?.key === runRequestKey && runResult.failed);
-  const runItems = runExecutionId
-    ? runResult?.key === runRequestKey ? runResult.items : []
-    : selectedGroup?.items ?? [];
-  const proposals = linkedRun ? runItems : filterRecommendationInbox(runItems, criteria, nowUtc);
-  const targetIds = useMemo(() => [...new Set([...visible, ...proposals, ...(selectedRecommendation ? [selectedRecommendation] : [])]
-    .flatMap(item => item.assetId ? [item.assetId] : []))], [visible, proposals, selectedRecommendation]);
+  const targetIds = useMemo(() => [...new Set([...visible, ...(selectedRecommendation ? [selectedRecommendation] : [])]
+    .flatMap(item => item.assetId ? [item.assetId] : []))], [visible, selectedRecommendation]);
   const assetDirectory = useAssetIdentityDirectory(targetIds, assets,
     Boolean(permissions?.includes('assets.read')), userId);
   const assetNames = new Map(assetDirectory.assets.flatMap(asset =>
     asset.id && asset.name
       ? [[asset.id, assetIdentityLabel(asset.id, assetDirectory.assets, assetDirectory.owners)] as const] : []));
-  const runConnection = (run: RecommendationRun) => {
-    const connectionId = assetDirectory.assets.find(asset => asset.id === run.items[0]?.assetId)?.ownerConnectionId;
+  const connectionOf = (item: RecommendationSummaryResponse) => {
+    const connectionId = assetDirectory.assets.find(asset => asset.id === item.assetId)?.ownerConnectionId;
     const name = connectionId ? assetDirectory.owners.find(owner => owner.connectionId === connectionId)?.name : null;
     return connectionId && name ? { id: connectionId, name } : null;
   };
-  const runGroups = groupRunsByConnection(runs, runConnection);
-  const runOption = (run: RecommendationRun) => <option key={run.key} value={run.key}>
-    {[...new Set(run.items.map(item => configuredLogic.find(logic => logic.id === item.configuredLogicId)?.name ?? (item.moduleId ? moduleName(item.moduleId) : null)).filter(Boolean))].join(', ') || t('inbox.runUnavailable')}
-    {' · '}{run.executionId ? t('overview.runReference', { id: shortId(run.executionId) }) : t('inbox.runUnavailable')}
-    {run.latestAtUtc ? ' · ' + formatDetailTimestamp(run.latestAtUtc) : ''}
-  </option>;
+  // Every proposal in view, under its connection and logic: a logic that runs once per asset reads as one list (ADR-017).
+  const proposalGroups = groupProposalsByLogic(visible, connectionOf, nowUtc);
+  const logicName = (item: Pick<RecommendationSummaryResponse, 'configuredLogicId'>) =>
+    configuredLogic.find(logic => logic.id === item.configuredLogicId)?.name ?? null;
+  // A logic row opens the first time it appears when it holds a proposal awaiting a decision, then keeps its state, so
+  // a refresh never opens or closes rows under the person's eyes. The proposal open for review always shows.
+  const [logicOpen, setLogicOpen] = useState<ReadonlyMap<string, boolean>>(new Map());
+  useEffect(() => {
+    const fresh = proposalGroups.flatMap(group => group.logics)
+      .flatMap(logic => logic.assetCount > 1 && !logicOpen.has(logic.key) ? [[logic.key, logic.awaiting > 0] as const] : []);
+    if (fresh.length > 0) setLogicOpen(current => new Map([...fresh, ...current]));
+  }, [proposalGroups, logicOpen]);
+  const logicRows: LogicRowState = {
+    isOpen: group => (logicOpen.get(group.key) ?? group.awaiting > 0)
+      || (reviewOpen && group.items.some(item => item.id === selectedRecommendation?.id)),
+    toggle: group => setLogicOpen(current => new Map(current).set(group.key, !logicRows.isOpen(group))),
+  };
   const errorMessages: Record<InboxError, string> = {
     accessDenied: t('inbox.accessDenied'),
     invalidResponse: t('inbox.invalidResponse'),
@@ -345,7 +398,7 @@ export function RecommendationsPage({
       <div className="split-panes">
       <section className="panel split-browse">
         <div className="panel-header">
-          <h2>{t('inbox.recentRuns')}</h2>
+          <h2>{t('inbox.proposalsHeading')}</h2>
         </div>
       <section className="summary-grid recommendation-summary" data-detail-open={reviewOpen} aria-label={t('inbox.summary')}>
         {RECOMMENDATION_INBOX_FILTERS.map(kind => (
@@ -370,27 +423,8 @@ export function RecommendationsPage({
         {isLoading && !lastUpdated && <PanelLoading label={t('inbox.loading')} />}
         {error && <Notice tone="error">{errorMessages[error]}</Notice>}
         {(!isLoading || lastUpdated) && !error && <>
-          <div className="recommendation-run-picker">
-            <SelectField label={t('inbox.runSelection')} value={selectedRun ?? ''}
-              disabled={!runs.length && !linkedRun}
-              onChange={event => { setChosenRun(event.target.value); setSelectedReviewId(null); setReviewNotice(null); }}>
-              {!runs.length && !linkedRun && <option value="">{t('inbox.noRuns')}</option>}
-              {linkedRun && !selectedGroup && <option value={linkedRun}>{t('overview.runReference', { id: shortId(linkedRun) })}</option>}
-              {runGroups.length > 1
-                ? runGroups.map(group => <optgroup key={group.connectionId ?? 'unknown'}
-                    label={group.name ?? t('inbox.unknownConnection')}>{group.runs.map(runOption)}</optgroup>)
-                : runs.map(runOption)}
-            </SelectField>
-            <div className="recommendation-run-scope">
-              <span>{t('workspace.runScope', { count: runs.length })}</span>
-              {!runLoading && !runFailed && <span>{t('workspace.proposalCount', { count: proposals.length })}</span>}
-              {permissions?.includes('executions.read') && <ContextLink href={hashFor('operations')} label={t('inbox.viewAllRuns')} />}
-            </div>
-          </div>
-          {linkedRun && !selectedGroup && <h3>{t('overview.runReference', { id: shortId(linkedRun) })}</h3>}
-          {runLoading && <PanelLoading label={t('inbox.loading')} />}
-          {runFailed && <Notice tone="error">{t('operations.recommendationsUnavailable')}</Notice>}
-          {!runLoading && !runFailed && <RecommendationInboxTable items={proposals} nowUtc={nowUtc} assetNames={assetNames}
+          <RecommendationInboxTable items={visible} groups={proposalGroups} logicRows={logicRows} logicName={logicName}
+            nowUtc={nowUtc} assetNames={assetNames}
             onClearFilters={items.length > 0 ? () => setCriteria(DEFAULT_RECOMMENDATION_INBOX_CRITERIA) : undefined}
             selectedId={reviewOpen ? selectedRecommendation?.id : null}
             onReview={canDecide ? recommendationId => {
@@ -400,8 +434,7 @@ export function RecommendationsPage({
             onExecute={canExecute ? recommendationId => {
               setSelectedReviewId(recommendationId);
               setReviewNotice(null);
-            } : undefined} />}
-          {runItems.length === 100 && <p>{t('operations.recommendationsLimited')}</p>}
+            } : undefined} />
         </>}
       </section>
       <div className="split-selected" tabIndex={-1}>

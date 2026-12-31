@@ -33,6 +33,7 @@ using WellSiteAutoPilot.Tests.Shared;
 // only them, for a quick local check without PostgreSQL.
 ConfiguredExecutionSnapshotFanOutChecks.Run();
 ConfiguredExecutionSnapshotWindowChecks.Run();
+ConfiguredLogicFanOutChecks.Run();
 if (args.Contains("--fanout-presentation", StringComparer.Ordinal))
     return 0;
 

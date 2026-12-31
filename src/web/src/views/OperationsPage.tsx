@@ -9,7 +9,7 @@ import type {
 import { t } from '../localization';
 import { EmptyRow, PanelHeader } from '../components/common';
 import { Status, StatusIndicator } from '../components/Status';
-import type { StatusTone } from '../components/Status';
+import { LogicRowSummary, LogicRowToggle } from './LogicRow';
 import { formatTimestamp } from '../format';
 import { outcomeLabel } from '../words';
 import { assetShortLabel, describeRunContext, executionAssetLabel, runAssetIds, shortId } from './runContext';
@@ -249,25 +249,15 @@ function RecentOperationsPage({
     const context = describeRunContext(entry.latest, configuredLogic, assetDirectory.assets, assetDirectory.owners);
     const logic = context.logicName ?? moduleName(entry.latest.moduleId);
     const { summary } = entry;
-    const parts: Array<[number, StatusTone, string]> = [
-      [summary.failed, 'error', t('operations.summaryFailed', { count: summary.failed })],
-      [summary.awaiting, 'warning', t('operations.summaryAwaiting', { count: summary.awaiting })],
-      [summary.pending, 'neutral', t('operations.summaryPending', { count: summary.pending })],
-      [summary.healthy, 'success', t('operations.summaryHealthy', { count: summary.healthy })],
-    ];
     const head = (
       <tr key={entry.key}>
         <td>
-          <span className="run-logic-summary">
-            {parts.filter(([count]) => count > 0).map(([, tone, label]) => <StatusIndicator key={label} tone={tone} label={label} />)}
-          </span>
+          <LogicRowSummary counts={summary} />
         </td>
         <td>
-          <button type="button" className="run-fold-toggle" aria-expanded={open}
-            aria-label={t(open ? 'operations.logicHideAssets' : 'operations.logicShowAssets', { logic })}
-            onClick={() => setLogicOpen(current => new Map(current).set(entry.key, !open))}>
-            <strong>{t('operations.logicAssets', { count: entry.folds.length })}</strong>
-          </button>
+          <LogicRowToggle open={open} assetCount={entry.folds.length}
+            label={t(open ? 'operations.logicHideAssets' : 'operations.logicShowAssets', { logic })}
+            onToggle={() => setLogicOpen(current => new Map(current).set(entry.key, !open))} />
           <span className="run-compact-context"><small>{logic}</small></span>
         </td>
         <td className="run-col-logic">
