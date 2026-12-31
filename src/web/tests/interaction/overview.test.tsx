@@ -211,7 +211,13 @@ it('names both assets of a run that combines two roles', async () => {
       }
       executions={
         [
-          run('e1', { assetId: null, assetIds: ['a1', 'a2'], assetExternalId: null, logicInstanceId: 'c1', configurationRevisionId: 'rev2' }),
+          run('e1', {
+            assetId: null,
+            assetIds: ['a1', 'a2'],
+            assetExternalId: null,
+            logicInstanceId: 'c1',
+            configurationRevisionId: 'rev2',
+          }),
         ] as never
       }
     />,
@@ -261,7 +267,13 @@ it('resolves missing configured run asset names outside the 100-asset snapshot w
       configuredLogic={[{ id: 'cfg', revisions: [{ id: 'rev', assetBindings: [{ assetId: well }] }] }] as never}
       executions={
         [
-          run('e1', { assetId: well, assetIds: [well], assetExternalId: null, logicInstanceId: 'cfg', configurationRevisionId: 'rev' }),
+          run('e1', {
+            assetId: well,
+            assetIds: [well],
+            assetExternalId: null,
+            logicInstanceId: 'cfg',
+            configurationRevisionId: 'rev',
+          }),
         ] as never
       }
     />,
@@ -591,7 +603,7 @@ it('keeps the plain 24-hour note when the loaded runs stop at their limit', asyn
   expect(glance.getByText('In the last 24 hours')).toBeTruthy();
 });
 
-it('lists the failed run of each well on its own line, without repeating the connection its group already names', async () => {
+it('lists the wells one logic failed on in one line, without repeating the connection its group already names', async () => {
   const wells = ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa7', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa9'];
   const owner = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
   const elsewhere = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
@@ -639,8 +651,43 @@ it('lists the failed run of each well on its own line, without repeating the con
   );
   const failed = await screen.findByRole('region', { name: /Failed runs/ });
   expect(await within(failed).findByText(heading)).toBeTruthy();
-  expect(failed.textContent).not.toContain('RPOC-00007, RPOC-00009');
-  expect(within(failed).getByText('RPOC-00007')).toBeTruthy();
-  expect(within(failed).getByText('RPOC-00009')).toBeTruthy();
+  // One logic on two wells is one line naming both wells and how many failed (ADR-017), not a line per well.
+  expect(within(failed).getByText('RPOC-00007, RPOC-00009')).toBeTruthy();
+  expect(failed.textContent).toContain('2 of 2 assets failed');
   expect(failed.textContent?.split(heading)).toHaveLength(2);
+});
+
+it('reads a logic that failed on several of its assets as one line, and its latest run as how its assets went (ADR-017)', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => response([])),
+  );
+  const wells = ['w1', 'w2', 'w3'];
+  const runOn = (id: string, asset: string, status: string) =>
+    run(id, { status, assetId: asset, assetIds: [asset], logicInstanceId: 'cfg', configurationRevisionId: 'rev' });
+  render(
+    <OverviewPage
+      {...(props as never)}
+      assets={wells.map((id) => ({ id, name: id.toUpperCase() })) as never}
+      configuredLogic={
+        [
+          {
+            id: 'cfg',
+            name: 'Pump watch',
+            revisions: [{ id: 'rev', assetBindings: wells.map((assetId) => ({ assetId })) }],
+          },
+        ] as never
+      }
+      executions={[runOn('e1', 'w1', 'Failed'), runOn('e2', 'w2', 'Failed'), runOn('e3', 'w3', 'Completed')] as never}
+    />,
+  );
+  const failed = await screen.findByRole('region', { name: /Failed runs/ });
+  expect(within(failed).getAllByRole('link', { name: 'See assets' })).toHaveLength(1);
+  expect(within(failed).getByRole('link', { name: 'See assets' }).getAttribute('href')).toBe('#logic/cfg');
+  expect(failed.textContent).toContain('2 of 3 assets failed');
+  expect(within(failed).queryByRole('link', { name: 'Inspect run' })).toBeNull();
+  const latest = screen.getByRole('region', { name: 'Latest runs' });
+  expect(within(latest).getAllByRole('listitem')).toHaveLength(1);
+  expect(latest.textContent).toContain('2 of 3 assets failed');
+  expect(within(latest).getByRole('link', { name: 'Pump watch' }).getAttribute('href')).toBe('#logic/cfg');
 });

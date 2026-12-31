@@ -6,7 +6,8 @@ import { createServer } from 'vite';
 let vite, attentionItems, cappedCount, assetTotalLabel, failedRunsTrend, oldestWaitingUtc;
 before(async () => {
     vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
-    ({ attentionItems, cappedCount, assetTotalLabel, failedRunsTrend, oldestWaitingUtc } = await vite.ssrLoadModule('/src/views/overview.ts'));
+    ({ attentionItems, cappedCount, assetTotalLabel, failedRunsTrend, oldestWaitingUtc } =
+        await vite.ssrLoadModule('/src/views/overview.ts'));
 });
 after(async () => {
     await vite?.close();
@@ -172,7 +173,13 @@ test('assets with logic list active configurations only, needs-a-person first', 
         executions: [
             // SPM band runs once per well: only c's run failed, so d stays healthy (ADR-017).
             { executionId: 'e1', logicInstanceId: 'c2', assetIds: ['c'], status: 'Failed', requestedAtUtc: recent(1) },
-            { executionId: 'e1d', logicInstanceId: 'c2', assetIds: ['d'], status: 'Completed', requestedAtUtc: recent(1) },
+            {
+                executionId: 'e1d',
+                logicInstanceId: 'c2',
+                assetIds: ['d'],
+                status: 'Completed',
+                requestedAtUtc: recent(1),
+            },
             {
                 executionId: 'e2',
                 logicInstanceId: 'c1',
@@ -276,16 +283,32 @@ test('groups work by connection and folds repeated failures', async () => {
         logicInstanceId: 'l1',
         requestedAtUtc: at,
     });
-    const folded = groupFailures([
-        run('1', '2026-12-15T10:00:00Z'),
-        run('2', '2026-12-15T10:05:00Z'),
-        run('3', '2026-12-15T10:01:00Z', 'w2'),
-    ]);
-    assert.deepEqual(
-        folded.map((g) => [g.latest.executionId, g.count]),
+    // One logic that runs once per asset (ADR-017) reads as one line naming how many of its assets failed.
+    const healthy = { ...run('4', '2026-12-15T09:00:00Z', 'w3'), status: 'Completed' };
+    const folded = groupFailures(
+        [run('1', '2026-12-15T10:00:00Z'), run('2', '2026-12-15T10:05:00Z'), run('3', '2026-12-15T10:01:00Z', 'w2')],
         [
-            ['2', 2],
-            ['3', 1],
+            run('1', '2026-12-15T10:00:00Z'),
+            run('2', '2026-12-15T10:05:00Z'),
+            run('3', '2026-12-15T10:01:00Z', 'w2'),
+            healthy,
+        ],
+    );
+    assert.deepEqual(
+        folded.map((g) => [g.latest.executionId, g.count, g.failedAssets, g.assetTotal]),
+        [['2', 3, [['w1'], ['w2']], 3]],
+    );
+    // Runs with no configuration stay one line per asset and module.
+    const adHoc = (id, at, asset) => ({ executionId: id, assetId: asset, moduleId: 'm', requestedAtUtc: at });
+    assert.deepEqual(
+        groupFailures([adHoc('a', '2026-12-15T10:00:00Z', 'w1'), adHoc('b', '2026-12-15T10:02:00Z', 'w2')]).map((g) => [
+            g.latest.executionId,
+            g.failedAssets.length,
+            g.assetTotal,
+        ]),
+        [
+            ['b', 1, 1],
+            ['a', 1, 1],
         ],
     );
 });

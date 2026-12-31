@@ -2735,6 +2735,8 @@ export const englishMessages = {
   'overview.actionUnconfirmed': 'Action unconfirmed',
   'overview.inspectActions': 'Inspect actions',
   'overview.inspectRun': 'Inspect run',
+  'overview.seeAssets': 'See assets',
+  'overview.assetsFailed': '{failed} of {count} {count|asset|assets} failed',
   'overview.runReference': 'Run {id}',
   'overview.allRecommendations': 'All recommendations',
   'overview.unknown': 'Unknown',
