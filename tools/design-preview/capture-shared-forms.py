@@ -101,7 +101,7 @@ try:
                     "moduleId": "esp-frequency-optimizer", "moduleVersion": "1.2.0", "status": "Created", "canDecide": True,
                     "command": "Set pump speed", "quantity": "PumpSpeed", "suggestedValue": 48, "unit": "Hz",
                     "createdAtUtc": now.isoformat(), "expiresAtUtc": (now + timedelta(hours=1)).isoformat()}]
-                records.append({**records[0], "id": identity(702), "status": "Approved", "decisionBy": "FIELD\\reviewer", "decisionAtUtc": now.isoformat()})
+                records.append({**records[0], "id": identity(702), "status": "Approved", "decisionBy": "FIELD\\reviewer", "decisionAtUtc": now.isoformat(), "readyToExecute": True})
                 pending = []
                 def recommendation_route(route):
                     request = route.request

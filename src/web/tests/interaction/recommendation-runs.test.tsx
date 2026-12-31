@@ -1,20 +1,4 @@
-      return response([onAsset(1, 95, { ...approved, readyToExecute: true }), onAsset(2, 96, { ...approved, readyToExecute: true }),
-        onAsset(3, 97, { ...approved, readyToExecute: false })]);
-    }
-    if (url === '/api/v1/control/kill-switch') return response({ engaged: false, autonomousControlEnabled: true });
-    return response([]);
-  }));
-  render(<RecommendationsPage userId={userId} permissions={['recommendations.read', 'recommendations.decide', 'control.manage']}
-    configuredLogic={[{ id: logicId, name: 'Speed window' }] as never} />);
-  const toggle = await screen.findByRole('button', { name: 'Hide the proposals of Speed window for each asset' });
-  expect(toggle.getAttribute('aria-expanded')).toBe('true');
-  expect(screen.getByText('2 ready to execute')).toBeTruthy();
-  expect(screen.getByText('Proposal 1')).toBeTruthy();
-  expect(screen.getByText('Proposal 2')).toBeTruthy();
-  // Approved but no longer executable is a closed decision, out of the default view.
-  expect(screen.queryByText('Proposal 3')).toBeNull();
-  expect(screen.getAllByRole('button', { name: 'Execute' })).toHaveLength(2);
-});import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RecommendationsPage } from '../../src/views/RecommendationsPage';
