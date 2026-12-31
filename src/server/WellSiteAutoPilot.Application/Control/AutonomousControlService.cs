@@ -281,7 +281,7 @@ public sealed class AutonomousControlService(
         ControlReadback current;
         try
         {
-            current = await sink.ReadbackAsync(request, cancellationToken);
+            current = await sink.CurrentValueAsync(request, cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

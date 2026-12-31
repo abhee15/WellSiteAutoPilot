@@ -137,6 +137,22 @@ internal static class GatewayControlCommandSinkChecks
             && (await Sink(whole, configuration).DispatchAsync(request with { Command = "SWITCH", Value = 1m, Unit = null })).Accepted,
             "A valid whole-number or on/off value was refused.");
 
+        // A command that cannot be read back still has a starting point for the step limit: its own setpoint, read through
+        // the current-value route, where a configured value the provider cannot time (Uncertain) is enough.
+        var start = new Recorder(HttpStatusCode.OK, Value(8m, "spm", "Uncertain"));
+        var before = await Sink(start, configuration).CurrentValueAsync(request with { Command = "PUMP_ACK" });
+        Require(before is { State: ControlReadbackState.Applied, ObservedValue: 8m }, "A setpoint's configured value was not usable as the starting point.");
+        Require(start.Calls.Count == 1 && start.Calls[0].Path == "/api/internal/v1/adapters/simulator/command-current", "The starting point did not use the current-value route.");
+        using (var body = JsonDocument.Parse(start.Calls[0].Body))
+            Require(body.RootElement.GetProperty("quantity").GetString() == "SPM", "The starting point did not ask for the command's own quantity.");
+        foreach (var text in new[] { Value(8m, "spm", "Bad"), Value(8m, "rpm", "Good") })
+            Require((await Sink(new Recorder(HttpStatusCode.OK, text), configuration).CurrentValueAsync(request with { Command = "PUMP_ACK" })).State == ControlReadbackState.Unknown,
+                "A bad or wrong-unit starting point was not Unknown.");
+        var readable = new Recorder(HttpStatusCode.OK, Value(9m, "spm", "Good"));
+        await Sink(readable, configuration).CurrentValueAsync(request);
+        Require(readable.Calls.Count == 1 && readable.Calls[0].Path.EndsWith("/command-readback", StringComparison.Ordinal),
+            "A command with a readback did not keep using it for its starting point.");
+
         // A dispatch without a target or value is a programming error, never a send.
         var unsent = new Recorder(HttpStatusCode.OK, """{"outcome":"Sent"}""");
         foreach (var broken in new[] { request with { Target = null }, request with { Value = null } })

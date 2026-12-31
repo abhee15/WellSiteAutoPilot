@@ -60,6 +60,12 @@ public interface IControlCommandSink
     Task<ControlReadback> ReadbackAsync(
         ControlDispatchRequest request,
         CancellationToken cancellationToken = default);
+
+    // The value the target holds before the command, for a step limit. Distinct from ReadbackAsync, which proves a send:
+    // a command that cannot be verified afterwards can still have a known starting point.
+    Task<ControlReadback> CurrentValueAsync(
+        ControlDispatchRequest request,
+        CancellationToken cancellationToken = default) => ReadbackAsync(request, cancellationToken);
 }
 
 public enum ControlClaimOutcome

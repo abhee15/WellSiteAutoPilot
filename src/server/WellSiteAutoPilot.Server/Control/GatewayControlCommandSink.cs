@@ -78,6 +78,39 @@ public sealed class GatewayControlCommandSink(HttpClient client, IConfiguration 
         return ReadbackFrom(observed, request.Unit);
     }
 
+    public async Task<ControlReadback> CurrentValueAsync(
+        ControlDispatchRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (request.Target is not { } target) return new ControlReadback(ControlReadbackState.Unknown);
+
+        var command = (await adapters.ListAsync(cancellationToken))
+            .FirstOrDefault(item => string.Equals(item.Key, target.AdapterKey, StringComparison.Ordinal))?.Commands?
+            .FirstOrDefault(item => string.Equals(item.Name, request.Command, StringComparison.Ordinal));
+        if (command is null) return new ControlReadback(ControlReadbackState.Unknown);
+        if (!string.IsNullOrWhiteSpace(command.ReadbackQuantity)) return await ReadbackAsync(request, cancellationToken);
+        if (string.IsNullOrWhiteSpace(command.Quantity)) return new ControlReadback(ControlReadbackState.Unknown);
+
+        var observed = await PostAsync<EngineeringValue>(target.AdapterKey, "command-current",
+            new ConnectionMeasurementRequest(target.ConnectionId, target.ConnectionRevision, Copy(target.Settings),
+                target.ExternalId, command.Quantity), cancellationToken);
+        return CurrentFrom(observed, request.Unit);
+    }
+
+    /// <summary>
+    /// What the target holds is a starting point, not proof of a send, so a configured value that the provider cannot
+    /// time (Uncertain) is enough; a bad reading or one in another unit is not.
+    /// </summary>
+    public static ControlReadback CurrentFrom(EngineeringValue? observed, string? commandedUnit)
+    {
+        if (observed is not { Value: { } number }) return new ControlReadback(ControlReadbackState.Unknown);
+        if (string.Equals(observed.Quality, "Bad", StringComparison.OrdinalIgnoreCase))
+            return new ControlReadback(ControlReadbackState.Unknown);
+        if (commandedUnit is not null && !string.Equals(observed.Unit, commandedUnit, StringComparison.OrdinalIgnoreCase))
+            return new ControlReadback(ControlReadbackState.Unknown);
+        return new ControlReadback(ControlReadbackState.Applied, number);
+    }
+
     /// <summary>
     /// A value counts only when it is a good reading in the unit that was commanded. Anything else is "cannot say":
     /// a wrong Applied or NotApplied is a wrong statement about physical equipment.

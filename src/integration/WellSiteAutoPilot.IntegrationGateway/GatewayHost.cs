@@ -265,6 +265,20 @@ public static class GatewayHost
             .Produces<EngineeringValue>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status404NotFound);
 
+        // The value a ForeSite command's own setpoint holds now, for the step limit. Only a quantity that one of the
+        // adapter's commands writes can be read through this route.
+        v1.MapPost(
+            "/adapters/{adapterKey}/command-current",
+            async (string adapterKey, ConnectionMeasurementRequest request, AdapterCatalog catalog,
+                ForeSiteConnectionMeasurements foreSite, CancellationToken cancellationToken) =>
+                request is not null && CurrentValueAdapter(catalog, adapterKey, request.Quantity)
+                    ? Results.Ok(await foreSite.ReadAsync(request, cancellationToken))
+                    : Results.NotFound())
+            .WithName("ReadAdapterCommandCurrentValue")
+            .RequireAuthorization(ServiceCaller.ServerPolicy)
+            .Produces<EngineeringValue>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status404NotFound);
+
         // Server-only typed history boundary; no worker or public explorer execution endpoint.
         v1.MapPost("/adapters/foresite/configuration",
             async (ConnectionConfigurationRequest request, ForeSiteConnectionMeasurements provider, CancellationToken cancellationToken) =>
@@ -305,6 +319,11 @@ public static class GatewayHost
         adapterKey is "simulator" or WellSiteAutoPilot.Integration.ForeSite.ForeSiteAdapter.Key
             ? catalog.Find(adapterKey)?.Commands?.FirstOrDefault(item => string.Equals(item.Name, command, StringComparison.Ordinal))
             : null;
+
+    private static bool CurrentValueAdapter(AdapterCatalog catalog, string adapterKey, string? quantity) =>
+        string.Equals(adapterKey, WellSiteAutoPilot.Integration.ForeSite.ForeSiteAdapter.Key, StringComparison.Ordinal) &&
+        !string.IsNullOrWhiteSpace(quantity) &&
+        (catalog.Find(adapterKey)?.Commands?.Any(item => string.Equals(item.Quantity, quantity, StringComparison.Ordinal)) ?? false);
 
     // Only a quantity that one of the adapter's commands names as its read-back can be read through this route.
     private static bool ReadbackAdapter(AdapterCatalog catalog, string adapterKey, string? quantity) =>
