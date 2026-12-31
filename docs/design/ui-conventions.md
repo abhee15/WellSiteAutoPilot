@@ -218,6 +218,11 @@ Wording and formatting have one owner each, so the same value reads the same on 
 - **All on-screen words** are message keys. A counted noun picks its form from the number: `{count} {count|well|wells}`.
 - **Module names** come from `useModuleName()`, which shows the identifier only when no name is known; a proposed change is
   worded by `recommendationProposal` and `proposalCommand`.
+- **Provider names** come from `useProviderName()` in `components/providerNames.ts`: the name each installed adapter gives
+  itself ("ForeSite", "CygNet"), never its key ("foresite") or a reading's source ("cygnet:history"). The names are read once
+  for the whole app, and the Server keeps the last names it read while the Integration Gateway is briefly unreachable. A
+  screen that already holds its own adapter list passes it in. The key shows only for an adapter no longer installed, and
+  as `<code>` in Technical details.
 - **Table column headers** are message keys, `<th>{t('page.colName')}</th>`, never literal text. Keys are scoped to the page
   that owns the table (`operations.colStatus`), not borrowed from a form label that happens to read the same.
 - **A status shown as text** goes through `statusLabel` in `words.ts` (`NotReturned` reads "Not returned"). A status badge
@@ -227,8 +232,8 @@ Wording and formatting have one owner each, so the same value reads the same on 
 - **Time zone choices** come from `timeZoneChoices()` in `views/assignmentSchedule.ts`: the saved zone first, the browser's
   zone, UTC, then every zone the browser lists. No screen names a zone.
 
-Guards in `tests/consistency.test.mjs` fail on a literal `<th>`, a raw `{x.status}`, a direct `toLocale*String` call outside
-the formatters, and a named time zone; `tests/schedule-time-zones.test.mjs` covers the zone list.
+Guards in `tests/consistency.test.mjs` fail on a literal `<th>`, a raw `{x.status}`, an adapter key shown as text, a direct
+`toLocale*String` call outside the formatters, and a named time zone; `tests/schedule-time-zones.test.mjs` covers the zone list.
 
 ## Breakpoints
 

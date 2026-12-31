@@ -63,6 +63,7 @@ import type { AuthoringMode } from './useAuthoringMode';
 import { AuthoringCodeDraft } from './AuthoringCodeDraft';
 import { AuthoringHeader } from './AuthoringHeader';
 import type { AuthoringStage } from './AuthoringHeader';
+import { useProviderName } from '../components/providerNames';
 import './authoringFlow.css';
 
 // The code editor brings its own libraries, so it loads only when someone opens Editor mode.
@@ -253,6 +254,7 @@ export function AuthoringFlow({
   }, [providerKey]);
 
   const provider = providers.find((item) => item.adapterKey === providerKey);
+  const providerName = useProviderName(providers);
   const inputs = useMemo(() => (manifest ? inputsOf(manifest) : []), [manifest]);
   const inputNames = useMemo(() => inputs.map(inputName), [inputs]);
   const textInputs = useMemo(
@@ -577,7 +579,7 @@ export function AuthoringFlow({
             <option value="">{t('flow.chooseProvider')}</option>
             {providers.map((item) => (
               <option key={item.adapterKey} value={item.adapterKey ?? ''}>
-                {item.displayName ?? item.adapterKey}
+                {providerName(item.adapterKey)}
               </option>
             ))}
           </SelectField>
@@ -689,7 +691,7 @@ export function AuthoringFlow({
   return (
     <div className="authoring-workbench">
       <AuthoringHeader
-        provider={provider?.displayName ?? providerKey}
+        provider={providerKey ? providerName(providerKey) : ''}
         version={text(parseManifest(manifest)?.version) || undefined}
         stage={stage}
         title={

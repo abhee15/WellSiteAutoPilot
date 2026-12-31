@@ -12,6 +12,7 @@ import { t } from '../localization';
 import { hashFor } from '../routing';
 import { SetpointFields } from './AuthoringSetpointFields';
 import { setpointQuantity } from './contractManifest';
+import { useProviderName } from '../components/providerNames';
 import './authoringSamples.css';
 
 const openDraft = (id: string) => {
@@ -40,8 +41,7 @@ export function AuthoringStarterKits() {
     return () => controller.abort();
   }, []);
 
-  const providerName = (adapterKey: string | undefined) =>
-    providers.find((provider) => provider.adapterKey === adapterKey)?.displayName ?? adapterKey ?? '—';
+  const providerName = useProviderName(providers);
 
   return <AuthoringSamples providerName={providerName} />;
 }

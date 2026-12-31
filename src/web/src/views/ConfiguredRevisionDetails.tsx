@@ -10,6 +10,7 @@ import { CollapsibleSection } from '../components/Section';
 import { DataTable } from '../components/DataTable';
 import '../components/detailFacts.css';
 import { useModuleName } from '../components/moduleNames';
+import { useProviderName } from '../components/providerNames';
 
 /**
  * Read-only, module-driven settings. No assumption about parameter count, shape or provider. Targets and inputs read as
@@ -25,6 +26,7 @@ export function ConfiguredRevisionDetails({
   owners?: readonly OwnerGroup[];
 }) {
   const moduleName = useModuleName();
+  const providerName = useProviderName();
   const lines = describeSettings(revision.parametersJson, revision.moduleManifestJson) ?? [];
   const identity = (id?: string) => assetIdentityLabel(id, assets, owners);
   const { targets, showRoles, inputs } = describeRevisionBindings(revision, assets, owners);
@@ -121,7 +123,7 @@ export function ConfiguredRevisionDetails({
                       ...input.facts,
                       input.optional && t('flow.inputOptional'),
                       input.providers.length > 0 &&
-                        t('logicDetail.inputProvider', { provider: input.providers.join(', ') }),
+                        t('logicDetail.inputProvider', { provider: input.providers.map(providerName).join(', ') }),
                     ]
                       .filter(Boolean)
                       .join(' · ')}

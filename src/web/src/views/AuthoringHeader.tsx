@@ -41,6 +41,7 @@ export function AuthoringHeader({
 }: {
   /** The name: a heading when it cannot change, otherwise the name field with its label hidden. */
   title: ReactNode;
+  /** The provider's own name, from useProviderName; empty while it is not known yet, so no key shows in its place. */
   provider: string;
   /** What a code module is written in; left out for a module built in the app. */
   kind?: string;
@@ -67,10 +68,12 @@ export function AuthoringHeader({
           />
           <div className="authoring-header-title">{title}</div>
           <div className="authoring-header-facts">
-            <span className="authoring-provider-tag">
-              <span className="visually-hidden">{t('flow.provider')}: </span>
-              {provider}
-            </span>
+            {provider && (
+              <span className="authoring-provider-tag">
+                <span className="visually-hidden">{t('flow.provider')}: </span>
+                {provider}
+              </span>
+            )}
             {kind && <span className="authoring-header-fact">{kind}</span>}
             {version && <span className="authoring-header-fact">{t('flow.versionShort', { version })}</span>}
             {/* Announced, so submitting, withdrawing or approving is heard as the status changes. */}
