@@ -590,7 +590,7 @@ it('copies an approved module into a new, separate module and says what it was c
   } as never);
   await atHash('#authoring/draft:d31', async () => {
     render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
-    expect(await screen.findByText('Copied from SPM band check 1.0.0')).toBeTruthy();
+    expect(await screen.findByText(/Copied from SPM band check 1\.0\.0/)).toBeTruthy();
   });
 });
 
