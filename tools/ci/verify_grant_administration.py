@@ -644,6 +644,12 @@ assert [item["key"] for item in adapters] == ["simulator", "foresite", "petrovis
 # CygNet is addressed by domain and site.service, not by a URL; every other adapter is reached at a base URL.
 assert all(item["fields"][0]["key"] == "baseUrl" and item["fields"][0]["kind"] == "Url" for item in adapters if item["key"] not in ("cygnet", *TEST_ADAPTERS)), adapters
 assert [field["key"] for field in next(item for item in adapters if item["key"] == "cygnet")["fields"]] == ["domain", "siteService", "facilityFilter", "pointMap"], adapters
+# Every signed-in person may read the providers' names, which are each adapter's own: a screen that holds only a key
+# (a draft's provider, a reading's source) shows "ForeSite", never "foresite".
+request("GET", "/adapter-names", None, expected=401)
+names = request("GET", "/adapter-names", OPERATOR)
+assert {item["adapterKey"]: item["displayName"] for item in names} == {item["key"]: item["displayName"] for item in adapters}, names
+assert {"foresite": "ForeSite", "cygnet": "CygNet"}.items() <= {item["adapterKey"]: item["displayName"] for item in names}.items(), names
 conn_name = "CI simulator " + uuid.uuid4().hex[:8]
 request("POST", "/connections", body={"name": conn_name, "adapterKey": "simulator", "settings": {"baseUrl": "ftp://x"}}, expected=400)
 request("POST", "/connections", body={"name": conn_name, "adapterKey": "nothing", "settings": {}}, expected=400)

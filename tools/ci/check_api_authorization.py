@@ -13,7 +13,7 @@ import sys
 
 # Freeze the reviewed API surface. New operations and changed policy metadata
 # must be consciously reviewed and added here in the SAME PR.
-# The two authenticated-only endpoints inherit the authenticated route group.
+# The authenticated-only endpoints (policy None) inherit the authenticated route group.
 EXPECTED_ENDPOINTS: dict[tuple[str, str], tuple[str, str | None]] = {
     ("GET", "/guided-module-drafts"): ("ListGuidedModuleDrafts", "GuidedDraftManage"),
     ("GET", "/guided-module-drafts/providers"): ("ListGuidedModuleProviders", "GuidedDraftManage"),
@@ -74,6 +74,7 @@ EXPECTED_ENDPOINTS: dict[tuple[str, str], tuple[str, str | None]] = {
     ("GET", "/asset-types"): ("ListAssetTypes", "AssetsRead"),
     ("GET", "/asset-types/{assetTypeId:guid}"): ("GetAssetType", "AssetsRead"),
     ("GET", "/connections"): ("ListConnections", "ConnectionsRead"),
+    ("GET", "/adapter-names"): ("ListAdapterNames", None),
     ("GET", "/connections/adapters"): ("ListConnectionAdapters", "ConnectionsRead"),
     ("GET", "/connections/adapters/{adapterKey}/settings/{fieldKey}/suggestions"): ("ListAdapterSettingSuggestions", "ConnectionsManage"),
     ("GET", "/connections/{connectionId:guid}/assets/{assetId:guid}/operations"): ("GetAssetConnectionOperations", "ConnectionsRead"),

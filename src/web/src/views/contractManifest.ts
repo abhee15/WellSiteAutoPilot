@@ -185,7 +185,7 @@ export function addAttributeInput(manifestJson: string, quantity: string, values
 export function sourceOptionsFrom(adapters: readonly AdapterOperationsResponse[]): SourceOption[] {
   const byQuantity = new Map<string, SourceOption & { unitConflict: boolean }>();
   for (const adapter of adapters) {
-    const adapterName = adapter.displayName ?? adapter.adapterKey ?? '';
+    const adapterName = adapter.displayName ?? '';
     for (const operation of adapter.operations ?? []) {
       if (
         operation.capability !== 'CurrentData' ||

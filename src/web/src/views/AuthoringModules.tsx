@@ -32,6 +32,7 @@ import { ModuleProjectImport, ModuleProjectImported } from './ModuleProjectImpor
 import { downloadModuleProject, type ProjectFormat } from './moduleProjectTransfer';
 import { moduleStage, moduleVersionKey } from './moduleStage';
 import type { ModuleStage } from './moduleStage';
+import { useProviderName } from '../components/providerNames';
 
 type Manifest = { moduleId?: string; version?: string; displayName?: string; requiredAdapterKey?: string };
 type StageFilter = 'all' | ModuleStage;
@@ -72,6 +73,7 @@ const panelId = 'authoring-modules-panel';
 export function AuthoringModules() {
   const [drafts, setDrafts] = useState<GuidedModuleDraftResponse[] | null>(null);
   const [providers, setProviders] = useState<GuidedProviderResponse[]>([]);
+  const providerNameOf = useProviderName(providers);
   const [installed, setInstalled] = useState<ReadonlySet<string> | null>(null);
   const [failed, setFailed] = useState(false);
   const [offset, setOffset] = useState(0);
@@ -158,14 +160,11 @@ export function AuthoringModules() {
   ];
 
   const chosen = providerKeys.length === 1 ? providers.find((item) => item.adapterKey === providerKeys[0]) : undefined;
-  const providerName = (item: GuidedProviderResponse) => item.displayName ?? item.adapterKey ?? '';
+  const providerName = (item: GuidedProviderResponse) => nameOf(item.adapterKey);
   const started = modules.filter(({ stage }) => stage !== 'notStarted');
   const countFor = (key: string | null | undefined) =>
     started.filter(({ manifest }) => manifest.requiredAdapterKey === key).length;
-  const nameOf = (key: string | undefined) => {
-    const match = providers.find((item) => item.adapterKey === key);
-    return match ? providerName(match) : (key ?? '—');
-  };
+  const nameOf = (key: string | null | undefined) => providerNameOf(key);
 
   const discard = async (target: GuidedModuleDraftResponse) => {
     setBusy(true);
