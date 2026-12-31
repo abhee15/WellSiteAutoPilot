@@ -28,9 +28,9 @@ ROUTES = ['overview', 'operations', 'recommendations', 'recommendations/actions'
           'authoring/draft:00000000-0000-4000-8000-000000001200',
           'authoring/reviews', 'connections', 'connections/adapters', 'access', 'access/roles', 'access/grants',
           'access/activity', 'access/scheduler', 'status']
-# The mock's first well and configuration, which have runs.
-RUN_HISTORY = ('operations/history?assetId=00000000-0000-4000-8000-000000000011'
-               '&configuredLogicId=00000000-0000-4000-8000-000000000500')
+# The mock's first well and configuration, which have runs (the configuration listed first may have none).
+CONFIGURATION = '00000000-0000-4000-8000-000000000500'
+RUN_HISTORY = f'operations/history?assetId=00000000-0000-4000-8000-000000000011&configuredLogicId={CONFIGURATION}'
 WIDTHS = [(1440, 1000), (1024, 900), (390, 1400)]
 RECORD = 'main .row-link, main .asset-select'
 CHECK = """() => {
@@ -70,8 +70,6 @@ STATE = """() => ({
 
 def open_logic_activity(page):
     """A configuration's Activity tab, which opens its newest run beside the history."""
-    page.locator('main .configuration-list .asset-select').first.click(timeout=3000)
-    page.wait_for_timeout(700)
     page.get_by_role('tab', name='Activity').first.click(timeout=3000)
 
 
@@ -96,7 +94,7 @@ with sync_playwright() as p:
         context.add_cookies([{'name': 'persona', 'value': 'Admin', 'url': BASE}])
         page = context.new_page()
         states = [(route, 'list') for route in ROUTES] + [(route, 'details') for route in ROUTES]
-        states += [('logic', 'activity'), (RUN_HISTORY, 'history')]
+        states += [(f'logic/{CONFIGURATION}', 'activity'), (RUN_HISTORY, 'history')]
         for route, state in states:
             page.goto(f'{BASE}/#{route}')
             page.wait_for_timeout(900)
@@ -112,7 +110,7 @@ with sync_playwright() as p:
             except Exception as error:  # A state that cannot be reached is a failure, not a pass.
                 failures.append(f'{route} ({state})@{width}: could not open: {error}')
                 continue
-            where = f'{route.split("?")[0]} ({state})@{width}'
+            where = f'{route.split("?")[0].split("/")[0]} ({state})@{width}'
             if state in ('activity', 'history'):
                 if not wait_for_run(page):
                     failures.append(f'{where}: no run opened beside the history, so its frames were not reviewed: '
