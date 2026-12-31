@@ -19,7 +19,9 @@ role, permission or wildcard claims. Fixed-role access editing, migration and
 diagnostic-only authorization APIs/UI and their wire DTOs are removed together.
 
 /security/me exposes identity metadata and current permission prerequisites,
-without a legacy role list or union of Asset IDs. Configurations and
+without a legacy role list or union of Asset IDs. Its `roleNames` are display
+names of the roles behind the caller's usable grants, shown in the account menu;
+they carry no authority. Configurations and
 recommendations include per-resource action booleans. Missing/malformed hints
 cannot enable actions; the backend still reauthorizes every mutation. Selected
 configuration/recommendation reviews follow the authorized resource snapshot;

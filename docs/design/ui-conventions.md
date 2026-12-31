@@ -138,6 +138,27 @@ This is a content decision, not a blanket rule to delete helper text. The retire
 Guidance: [Atlassian content](https://atlassian.design/foundations/content/),
 [W3C cognitive accessibility: avoid too much content](https://www.w3.org/WAI/WCAG2/supplemental/patterns/o5p03-manageable-quantity/).
 
+## Visible text earns its place
+
+Every line on a screen helps the person identify something, decide or act. Detail copy above is one case of this rule;
+it holds for every page, panel, menu and message. Leave out:
+
+- **Self-evident state:** a value that can only ever read one way where it is shown, such as "Active" in a menu that
+  only opens for an active person.
+- **Counts without meaning:** a number the person cannot act on ("21 available capabilities"). Show what it stands for
+  instead, such as the role.
+- **Implementation notes and reassurance:** how the system works or that it checked itself ("server-side access rules
+  remain authoritative", "saved and verified"). Say what happened, once.
+- **Raw identifiers and technical strings in a primary view:** ids, keys, contract versions and internal names. Name the
+  thing; keep the identifier in a quiet disclosure or tooltip for support.
+- **Labels that repeat their heading or value,** and a heading over a single obvious item.
+
+Keep errors, what to do next, field requirements, warnings before a consequential action and real exceptions.
+`tests/visible-copy.test.mjs` fails on new implementation words, "and verified" reassurance and `{id}` names in the
+message catalog; its lists of existing cases may only shrink. Guidance:
+[SAP Fiori user menu](https://www.sap.com/design-system/fiori-design-web/v1-145/ui-elements/user-menu/usage),
+[Appian: avoiding clutter](https://docs.appian.com/suite/help/26.10/sail/ux-avoiding-clutter.html).
+
 ## Units
 
 `rem` for spacing, control, radius, layout and font sizes (value / 16); `px` only for hairlines (borders, focus ring),
@@ -216,6 +237,8 @@ changes which rule wins.
   button, the backdrop and Escape close it and return focus to **Menu**; following a link closes it and focuses the page.
 - Anything that sticks to the top of the window uses `top: var(--inset-sticky-top, 0)` so the phone bar cannot cover it.
 - The `phone-nav` cases in the real-browser gate check that every destination has a visible label at every size.
+- The account menu at the foot of the side panel shows who is signed in (name, then sign-in name and role as quieter
+  lines), Appearance and, for people who manage access, **Manage access and roles**. Nothing else.
 
 ## Definition of done for a screen
 
