@@ -145,7 +145,17 @@ const emptyDraft = { id: id(1201), revision: 1, sourceHints: [], rulesJson: null
     publisher: 'WellSite AutoPilot', runtime: 'DotNet', executionProfile: 'ScheduledOneShot', entryPoint: 'contract.unset',
     minimumSdkVersion: '1.2.0', assetRequirements: [{ role: 'asset', minimumCount: 1, maximumCount: 1, requiredTraits: [] }],
     dataRequirements: [], commandRequirements: [], outputRequirements: [] }) };
+// An approved version, copied from the sample, with a name as long as authors give them: the header's read-only state,
+// where the name is a heading, the status says Approved and the actions are Copy as new module and Create new version.
+// It is opened by address only, so the drafts list and every other review stay as they were.
+const approvedManifest = JSON.parse(authoringDraft.manifestJson);
+const approvedDraft = { ...authoringDraft, id: id(1202),
+  manifestJson: JSON.stringify({ ...approvedManifest, moduleId: 'authoring.00000000-0000-4000-8000-000000001202',
+    displayName: 'Target fillage - speed window (VFD) copy' }),
+  origin: { kind: 'Sample', sourceId: sampleInfo.id, sourceTitle: sampleInfo.title, sourceVersion: null },
+  latestReview: { revision: 3, status: 'Approved', submittedAtUtc: iso(50), decidedAtUtc: iso(40), decisionBy: 'FIELD\\reviewer' } };
 Object.assign(responses, {
+  ['/api/v1/guided-module-drafts/' + approvedDraft.id]: approvedDraft,
   '/api/v1/guided-module-drafts': [emptyDraft, authoringDraft],
   ['/api/v1/guided-module-drafts/' + authoringDraft.id]: authoringDraft,
   ['/api/v1/guided-module-drafts/' + emptyDraft.id]: emptyDraft,

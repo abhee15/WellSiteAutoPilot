@@ -535,6 +535,29 @@ test('a step note folds behind Add note: useStepNote owns the note box, and each
   assert.match('actions={\n  <>\n    {note.add}', /actions=\{\s*<>\s*\{note\.add\}/, 'the guard sees the button first in the actions');
 });
 
+test('module authoring has one header, AuthoringHeader, for drafts built in the app and code drafts alike', () => {
+  // The header had drifted into a row of fields, notices and buttons at different heights. One component now owns the
+  // way back, the name, the facts, the status, the actions and the quiet line under them; a draft view that drew its own
+  // All modules link or status notice beside its buttons would bring the drift back.
+  for (const view of ['views/AuthoringFlow.tsx', 'views/AuthoringCodeDraft.tsx']) {
+    const text = source(join(root, view));
+    assert.match(text, /<AuthoringHeader\b/, `${view}: draw the module's header with AuthoringHeader`);
+    assert.doesNotMatch(text, /<header\b/, `${view}: the header belongs to AuthoringHeader`);
+  }
+  assert.deepEqual(offenders(/authoring-workbench-header|authoring-flow-toolbar|authoring-flow-actions|authoring-identity\b/), [],
+    'the old header classes are gone; style the header in views/authoringHeader.css');
+  // A hidden label is only for a field that is itself the title of what the page edits.
+  assert.deepEqual(offenders(/\bhideLabel\b/, { except: ['components/FormFields.tsx', 'views/AuthoringFlow.tsx'] }), [],
+    'show every field\'s label; hideLabel is only for the module name in its own header');
+  // Below 57em the note about the module is left out and only what the actions need stays; the real-browser review in
+  // tools/design-preview/capture-authoring.py holds the rendered header to the same width.
+  const css = oneLine(source(join(root, 'views/authoringHeader.css')));
+  assert.match(css, /@container \(width < 57em\) \{ \.authoring-header-note \{ display: none; \} \}/);
+  assert.doesNotMatch(css, /\.authoring-header-action-note \{[^}]*display: none/, 'the reason a button is unavailable always shows');
+  const capture = readFileSync(new URL('../../../tools/design-preview/capture-authoring.py', import.meta.url), 'utf8');
+  assert.match(capture, /^HEADER_NOTE_EM = 57$/m, 'capture-authoring.py must check the header at the stylesheet\'s width');
+});
+
 test('an empty list or pane is EmptyState (EmptyRow in a table), never a Notice or a page\'s own note', () => {
   // One look for "nothing here": muted and centred in the panel, with an optional hint and action. The class belongs
   // to the two components; a page that writes it, or puts the line in its own paragraph style, drifts.
