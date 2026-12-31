@@ -586,7 +586,7 @@ export function OverviewPage({
                             what={<Status value={run.status} />}
                             notes={[
                               context.logicName ?? moduleName(run.moduleId),
-                              t('overview.assetsFailed', { failed: failedAssets.length, count: assetTotal }),
+                              t('assetOutcome.failed', { failed: failedAssets.length, count: assetTotal }),
                               run.requestedAtUtc ? relativeTime(run.requestedAtUtc, now) : null,
                             ]}
                             action={
@@ -610,7 +610,7 @@ export function OverviewPage({
                           what={<Status value={run.status} />}
                           notes={[
                             context.logicName ?? moduleName(run.moduleId),
-                            assetTotal > 1 ? t('overview.assetsFailed', { failed: 1, count: assetTotal }) : null,
+                            assetTotal > 1 ? t('assetOutcome.failed', { failed: 1, count: assetTotal }) : null,
                             count > 1 ? t('overview.sameFailure', { count }) : null,
                             run.requestedAtUtc ? relativeTime(run.requestedAtUtc, now) : null,
                           ]}

@@ -37,7 +37,8 @@ import { useAssetIdentityDirectory } from './useAssetIdentityDirectory';
 import { assetIdentityLabel } from './runContext';
 import { groupProposalsByLogic } from './recommendationGroups';
 import type { ProposalConnectionGroup, ProposalLogicGroup } from './recommendationGroups';
-import { StatusIndicator } from '../components/Status';
+import { LogicRowSummary, LogicRowToggle } from './LogicRow';
+import type { LogicRowCounts } from './LogicRow';
 import './recommendationRuns.css';
 import './operatorItems.css';
 import './splitLayout.css';
@@ -48,6 +49,13 @@ type InboxError = 'accessDenied' | 'invalidResponse' | 'unavailable';
 function formatSuggestedValue(value?: number | null, unit?: string | null): string {
   if (typeof value !== 'number' || !Number.isFinite(value)) return '—';
   return new Intl.NumberFormat().format(value) + (unit ? ' ' + unit : '');
+}
+
+/** How a logic's proposals stand: awaiting a decision, expired unanswered, or decided. */
+function proposalCounts(items: readonly RecommendationSummaryResponse[], nowUtc: number): LogicRowCounts {
+  const awaiting = items.filter((item) => recommendationIsAwaiting(item, nowUtc)).length;
+  const expired = items.filter((item) => recommendationIsExpired(item, nowUtc)).length;
+  return { awaiting, expired, decided: items.length - awaiting - expired };
 }
 
 /** Which logic rows are open, and how to open or close one; the page keeps it so a refresh never moves rows. */
@@ -152,16 +160,12 @@ export function RecommendationInboxTable({
     const head = (
       <tr key={group.key}>
         <td>
-          {group.awaiting > 0
-            ? <StatusIndicator tone="warning" label={t('inbox.logicAwaiting', { count: group.awaiting })} />
-            : <StatusIndicator tone="neutral" label={t('inbox.logicProposals', { count: group.items.length })} />}
+          <LogicRowSummary counts={proposalCounts(group.items, nowUtc)} />
         </td>
         <td>
-          <button type="button" className="run-fold-toggle" aria-expanded={open}
-            aria-label={t(open ? 'inbox.logicHideAssets' : 'inbox.logicShowAssets', { logic: name })}
-            onClick={() => logicRows.toggle(group)}>
-            <strong>{t('operations.logicAssets', { count: group.assetCount })}</strong>
-          </button>
+          <LogicRowToggle open={open} assetCount={group.assetCount}
+            label={t(open ? 'inbox.logicHideAssets' : 'inbox.logicShowAssets', { logic: name })}
+            onToggle={() => logicRows.toggle(group)} />
           <small>{name}</small>
         </td>
         <td className="run-col-secondary">
@@ -200,7 +204,7 @@ export function RecommendationInboxTable({
                   <th scope="rowgroup" colSpan={columns}>
                     <span className="run-group-heading">
                       <span>{group.name ?? t('inbox.unknownConnection')}</span>
-                      {group.awaiting > 0 && <span className="attention-count">{t('inbox.groupAwaiting', { count: group.awaiting })}</span>}
+                      <span className="attention-count">{group.proposalCount}</span>
                     </span>
                   </th>
                 </tr>

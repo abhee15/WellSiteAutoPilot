@@ -120,7 +120,7 @@ export function ConfiguredLogicRevisionOverview({
       </dl>
       {shown.view && <p className="logic-detail-note">{t('assetDetail.viewSchedule')}</p>}
       {matching && activity?.fanOut && (
-        <section className="logic-detail-section" aria-label={t('logicDetail.fanOutSummary')}>
+        <section className="logic-detail-section" aria-label={t('logicDetail.assets')}>
           <p>
             {t('logicDetail.fanOutSummary', {
               count: activity.fanOut.memberCount ?? 0,
@@ -137,7 +137,6 @@ export function ConfiguredLogicRevisionOverview({
           )}
           {canReadRuns && !!activity.fanOut.assets?.length && (
             <>
-              <h4 className="detail-section-title">{t('logicDetail.assets')}</h4>
               <ul className="asset-page-list">
                 {activity.fanOut.assets.map((asset) => (
                   <li key={asset.assetId}>

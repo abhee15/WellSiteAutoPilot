@@ -6,10 +6,10 @@ import type { LatestConfigurationRun } from './runContext';
 /** How a configuration's assets' latest runs went, as "1 of 3 assets failed" (ADR-017). */
 export function assetOutcomeLabel(run: LatestConfigurationRun): string {
   return run.failed > 0
-    ? t('configured.lastRunFailed', { failed: run.failed, count: run.assetCount })
+    ? t('assetOutcome.failed', { failed: run.failed, count: run.assetCount })
     : run.pending > 0
-      ? t('configured.lastRunPending', { pending: run.pending, count: run.assetCount })
-      : t('configured.lastRunHealthy', { count: run.assetCount });
+      ? t('assetOutcome.running', { running: run.pending, count: run.assetCount })
+      : t('assetOutcome.healthy', { count: run.assetCount });
 }
 
 /** The state that stands for all of a configuration's assets: failed if any failed, else running if any is. */

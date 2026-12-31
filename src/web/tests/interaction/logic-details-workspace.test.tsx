@@ -310,7 +310,11 @@ it('lists each asset of a logic that runs once per asset with its own latest run
     return response([]);
   });
   render(<ConfiguredLogicWorkspace {...props} assets={[...assets, { id: id(5), assetTypeId: id(50), name: 'Well 105', isActive: true }]} />);
-  const list = within(await screen.findByRole('heading', { name: 'Assets' }).then(heading => heading.nextElementSibling as HTMLElement));
+  // The summary line already says how many assets; the list sits under it in the same section, with no second heading.
+  const section = await screen.findByRole('region', { name: 'Assets' });
+  expect(within(section).getByText('3 assets: 1 healthy, 1 failed, 1 pending')).toBeTruthy();
+  expect(within(section).queryByRole('heading')).toBeNull();
+  const list = within(within(section).getByRole('list'));
   const links = list.getAllByRole('link');
   expect(links.map(link => link.textContent)).toEqual(['Well 105', 'Well 101']);
   expect(links[0].getAttribute('href')).toContain(encodeURIComponent(id(5)));
