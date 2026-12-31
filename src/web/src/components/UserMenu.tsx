@@ -18,6 +18,9 @@ export function UserMenu({
   const displayName = user?.displayName?.trim() || user?.identityName ||
     (isLoading ? t('session.loading') : t('session.unavailable'));
 
+  // Display only: role names never decide what the person may do.
+  const roleNames = Array.isArray(user?.roleNames) ? user.roleNames : [];
+
   const themeChoice = useThemeChoice();
   const forcedColors = useForcedColors();
   const themeNames: Record<ThemeChoice, string> = {
@@ -57,18 +60,16 @@ export function UserMenu({
         <span className="user-menu-chevron" aria-hidden="true"><ChevronMark direction="up" /></span>
       </summary>
       <div className="user-panel">
-        <strong>{t('session.heading')}</strong>
+        {/* Who is signed in and in which role. Only what the person can act on or would want to check:
+            the panel only opens while they are signed in, and the server decides access on every action. */}
         {!user ? (
           <p role="status">{t('session.noDetails')}</p>
         ) : (
-          <dl>
-            <dt>{t('session.identity')}</dt>
-            <dd>{user.identityName}</dd>
-            <dt>{t('session.account')}</dt>
-            <dd>{user.isActive ? t('session.active') : t('session.inactive')}</dd>
-            <dt>{t('session.access')}</dt>
-            <dd>{t('session.permissionCount', { count: user.permissions?.length ?? 0 })}</dd>
-          </dl>
+          <div className="user-panel-head">
+            <strong>{displayName}</strong>
+            {user.identityName !== displayName && <span>{user.identityName}</span>}
+            {roleNames.length > 0 && <span>{roleNames.join(', ')}</span>}
+          </div>
         )}
         <RadioGroup
           label={t('theme.label')}
@@ -77,7 +78,6 @@ export function UserMenu({
           options={themeChoices.map((value) => ({ value, label: themeNames[value] }))}
           onChange={(value) => chooseTheme(value as ThemeChoice)}
         />
-        <p className="user-panel-note">{t('session.authNotice')}</p>
         {hasPermission(user, 'security.manage') && (
           <ContextLink href="#access" label={t('access.menu')} className="user-panel-link" />
         )}

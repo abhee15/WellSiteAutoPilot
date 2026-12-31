@@ -144,11 +144,14 @@ and should not be copied into the P4 workspace as a private custom proxy.
 
 ## Server permission hints and scoped workspaces
 
-`GET /api/v1/security/me` supplies the current session's permission keys in
-addition to display roles and legacy Asset scope. The frontend uses those keys
-for navigation, Administration visibility and Recommendation decision controls;
-it does not infer capability from `Admin`, `Engineer` or `Operator` names.
-Missing/malformed permission data fails closed. Role names remain display data.
+`GET /api/v1/security/me` supplies the current session's identity, permission
+keys and the names of the roles the person holds now (`roleNames`). The frontend
+uses the permission keys for navigation, Administration visibility and
+Recommendation decision controls; it does not infer capability from `Admin`,
+`Engineer` or `Operator` names. Missing/malformed permission data fails closed.
+Role names are display data for the account menu only: they come from the same
+usable direct and verified-group grants as the permission keys, and a malformed
+list is dropped without affecting access.
 
 Refresh resolves the session first and requests only permitted work areas.
 Losing identity, permissions or scope clears previous workspace data and local

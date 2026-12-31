@@ -38,6 +38,18 @@ test('missing or malformed permission/session data fails closed', async () => {
   for (const status of [401, 403, 500]) await assert.rejects(access.loadSession(signal(), async () => new Response('', { status })));
 });
 
+test('role names are display data: kept when well formed, dropped without failing the session otherwise', async () => {
+  const load = body => access.loadSession(signal(), async () => response(body));
+  assert.deepEqual((await load({ ...session, roleNames: ['Engineer', 'Operator'] })).roleNames, ['Engineer', 'Operator']);
+  for (const roleNames of [undefined, null, 'Operator', [''], ['  '], [1], ['Operator', 'Operator']]) {
+    const user = await load({ ...session, roleNames });
+    assert.deepEqual(user.roleNames, []);
+    assert.deepEqual(user.permissions, session.permissions, 'a bad role list never changes what the person may do');
+  }
+  // Names never grant access: only permission keys open a section.
+  assert.equal(access.canOpenSection({ ...(await load({ ...session, roleNames: ['Admin'] })), permissions: [] }, 'access'), false);
+});
+
 test('only a 401 is classified as sign-in required; other failures stay generic', async () => {
   for (const [status, signInRequired] of [[401, true], [403, false], [500, false]]) {
     const failure = await access.loadSession(signal(), async () => new Response('', { status })).catch(reason => reason);

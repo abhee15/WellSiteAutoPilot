@@ -375,12 +375,14 @@ v1.MapGet(
 
 v1.MapGet(
     "/security/me",
-    async (UserIdentityService identities, IRequestAccessRepository grants, RequestAccessContext access,
-        CancellationToken cancellationToken) =>
+    async (UserIdentityService identities, IRequestAccessRepository grants, ICurrentRoleNamesQuery roles,
+        RequestAccessContext access, CancellationToken cancellationToken) =>
     {
         var user = await identities.GetRequiredAsync(access.Subject.UserId, cancellationToken);
         var permissions = await grants.GetPermissionHintsAsync(access.Subject, cancellationToken);
-        return new CurrentUserResponse(user.Id, user.IdentityName, user.DisplayName, user.IsActive, permissions);
+        var roleNames = await roles.GetRoleNamesAsync(access.Subject, cancellationToken);
+        return new CurrentUserResponse(user.Id, user.IdentityName, user.DisplayName, user.IsActive, permissions,
+            roleNames);
     })
     .WithName("GetCurrentUser")
     .Produces<CurrentUserResponse>(StatusCodes.Status200OK)

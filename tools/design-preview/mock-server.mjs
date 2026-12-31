@@ -66,7 +66,8 @@ const executions = [
 const responses = {
   '/api/v1/security/me': { userId: id(900), identityName: 'FIELD\\10482267', displayName: 'Alex Rivera', isActive: true,
     permissions: ['assets.read', 'assets.manage', 'configured-logic.read', 'configured-logic.manage', 'executions.read',
-      'executions.request', 'recommendations.read', 'recommendations.decide', 'logic.read', 'logic.manage', 'security.manage'] },
+      'executions.request', 'recommendations.read', 'recommendations.decide', 'logic.read', 'logic.manage', 'security.manage'],
+    roleNames: ['Admin'] },
   '/api/v1/system/health': { status: 'Degraded', unhealthyCount: 1 },
   '/api/v1/system/info': { product: 'WellSite AutoPilot', components: [
     { name: 'Server', version: '0.1.0', status: 'Healthy' }, { name: 'Integration Gateway', version: '0.1.0', status: 'Healthy' },

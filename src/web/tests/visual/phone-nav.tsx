@@ -26,9 +26,8 @@ window.fetch = async (input) => {
       identityName: 'FIELD\\operator',
       displayName: 'Field Operator',
       isActive: true,
-      roles: [],
       permissions,
-      assetScopeIds: [],
+      roleNames: ['Operator'],
     });
   if (url.includes('system/health')) return Response.json({});
   if (url.includes('capabilities'))
