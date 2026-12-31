@@ -9,12 +9,13 @@ import type {
 import { t } from '../localization';
 import { EmptyRow, PanelHeader } from '../components/common';
 import { Status, StatusIndicator } from '../components/Status';
+import type { StatusTone } from '../components/Status';
 import { formatTimestamp } from '../format';
 import { outcomeLabel } from '../words';
-import { assetShortLabel, describeRunContext, executionAssetLabel, shortId } from './runContext';
+import { assetShortLabel, describeRunContext, executionAssetLabel, runAssetIds, shortId } from './runContext';
 import type { AssetLabelScope } from './runContext';
 import { groupRuns } from './runGroups';
-import type { RunFold } from './runGroups';
+import type { RunEntry, RunFold, RunLogicSummary } from './runGroups';
 import { relativeTime } from './auditPresentation';
 import { useAssetIdentityDirectory } from './useAssetIdentityDirectory';
 import { ExecutionDetailPanel } from './ExecutionDetailPanel';
@@ -22,9 +23,10 @@ import { OperationsViewControls } from './OperationsViewControls';
 import { loadConnections } from './connections';
 import { DEFAULT_OPERATIONS_VIEW, filterOperations } from './operationsViews';
 import { ActionButton } from '../components/ActionButton';
+import { ContextLink } from '../components/ContextLink';
 import type { OperationsViewCriteria } from './operationsViews';
 import './splitLayout.css';
-import { parseRunHistory } from './assetActivity';
+import { parseRunHistory, runHistoryHash } from './assetActivity';
 import { recommendationIsAwaiting } from './recommendationInbox';
 import { RunRecommendations, useRunRecommendations } from './RunRecommendations';
 import { AssetRunHistory } from './AssetRunHistory';
@@ -74,10 +76,10 @@ function RecentOperationsPage({
   // when a selected run ages out of that snapshot.
   const hasSelection = selectedExecutionId !== null;
   const splitFocus = useSplitPaneFocus(hasSelection ? selectedExecutionId : null);
-  const runAssetIds = useMemo(() => [...new Set(executions.flatMap(run =>
+  const lookupAssetIds = useMemo(() => [...new Set(executions.flatMap(run =>
     describeRunContext(run, configuredLogic, assets).assetIds.slice(0, 2)))].slice(0, 100),
   [executions, configuredLogic, assets]);
-  const assetDirectory = useAssetIdentityDirectory(runAssetIds, assets, canReadAssets, userId);
+  const assetDirectory = useAssetIdentityDirectory(lookupAssetIds, assets, canReadAssets, userId);
   // The connection a run's assets belong to, resolved the same way an asset's label names its source.
   const assetOwnerById = useMemo(
     () => new Map(assetDirectory.assets.flatMap(asset => asset.id ? [[asset.id, asset.ownerConnectionId ?? null] as const] : [])),
@@ -140,17 +142,29 @@ function RecentOperationsPage({
     // each asset's runs keep their own row.
     foldKey: run => `${rowLookup(run).assetIds.join(',') || run.assetExternalId || ''}|${run.logicInstanceId ?? run.moduleId ?? ''}`,
     awaitingDecision: awaitingRun,
+    // A run for one asset belongs under its logic's row when that logic ran for several assets (ADR-017).
+    perAssetLogicOf: run => run.logicInstanceId && rowLookup(run).assetIds.length === 1 ? run.logicInstanceId : null,
   }), [visibleExecutions, rowLookup, connectionName, awaitingRun]);
+  // A logic row starts open when an asset under it needs a person, and closed otherwise. That first state is kept: a
+  // refresh never opens or closes a row the person is looking at (its summary changes instead), and their own choice
+  // wins after that.
+  const [logicOpen, setLogicOpen] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const needsPerson = (summary: RunLogicSummary) => summary.failed + summary.awaiting > 0;
+  useEffect(() => {
+    const fresh = runGroups.flatMap(group => group.entries)
+      .flatMap(entry => entry.kind === 'logic' && !logicOpen.has(entry.key) ? [[entry.key, needsPerson(entry.summary)] as const] : []);
+    if (fresh.length > 0) setLogicOpen(current => new Map([...fresh, ...current]));
+  }, [runGroups, logicOpen]);
   const nowMs = Date.now();
 
-  const renderRun = (execution: ExecutionResponse, fold: { fold: RunFold; open: boolean; earlier: number } | null,
-    isEarlier: boolean, scope: AssetLabelScope) => {
+  const renderRun = (execution: ExecutionResponse, fold: { fold: RunFold; open: boolean; earlier: number; historyHref?: string } | null,
+    isEarlier: boolean, scope: AssetLabelScope, underLogic = false) => {
     const context = describeRunContext(execution, configuredLogic, assetDirectory.assets, assetDirectory.owners);
     // The group heading names the connection, so each asset carries only what tells it apart within that group.
     const assetLabel = executionAssetLabel(execution, context, assetDirectory.assets, assetDirectory.owners, scope);
     const awaiting = awaitingRun(execution);
     return (
-    <tr key={execution.executionId} className={isEarlier ? 'run-earlier-row' : undefined}
+    <tr key={execution.executionId} className={isEarlier ? 'run-earlier-row' : underLogic ? 'run-asset-row' : undefined}
       data-selected={hasSelection && selectedExecutionId === execution.executionId}
       onClick={event => {
         // The row is a convenience; the asset name button stays the keyboard and screen-reader route.
@@ -183,7 +197,11 @@ function RecentOperationsPage({
           <strong>{assetLabel}</strong>
         </button>
         {execution.quantity && <small>{execution.quantity}</small>}
-        {fold && (
+        {fold?.historyHref && (
+          // Under a logic row, an asset's earlier runs open its run history rather than a third level of rows.
+          <ContextLink className="run-history-link" href={fold.historyHref} label={t('operations.earlierRuns', { count: fold.earlier })} />
+        )}
+        {fold && !fold.historyHref && (
           <button type="button" className="run-fold-toggle" aria-expanded={fold.open}
             onClick={() => setExpandedFolds(current => {
               const next = new Set(current);
@@ -215,6 +233,62 @@ function RecentOperationsPage({
       </td>
     </tr>
     );
+  };
+
+  const renderFold = (fold: RunFold, scope: AssetLabelScope) => {
+    const open = expandedFolds.has(fold.key);
+    const earlier = fold.runs.length - 1;
+    const shown = open ? fold.runs : [fold.latest];
+    return shown.map((execution, index) => renderRun(execution, index === 0 && earlier > 0 ? {
+      fold, open, earlier } : null, index > 0, scope));
+  };
+
+  const renderEntry = (entry: RunEntry, scope: AssetLabelScope) => {
+    if (entry.kind === 'fold') return renderFold(entry.fold, scope);
+    const open = logicOpen.get(entry.key) ?? needsPerson(entry.summary);
+    const context = describeRunContext(entry.latest, configuredLogic, assetDirectory.assets, assetDirectory.owners);
+    const logic = context.logicName ?? moduleName(entry.latest.moduleId);
+    const { summary } = entry;
+    const parts: Array<[number, StatusTone, string]> = [
+      [summary.failed, 'error', t('operations.summaryFailed', { count: summary.failed })],
+      [summary.awaiting, 'warning', t('operations.summaryAwaiting', { count: summary.awaiting })],
+      [summary.pending, 'neutral', t('operations.summaryPending', { count: summary.pending })],
+      [summary.healthy, 'success', t('operations.summaryHealthy', { count: summary.healthy })],
+    ];
+    const head = (
+      <tr key={entry.key}>
+        <td>
+          <span className="run-logic-summary">
+            {parts.filter(([count]) => count > 0).map(([, tone, label]) => <StatusIndicator key={label} tone={tone} label={label} />)}
+          </span>
+        </td>
+        <td>
+          <button type="button" className="run-fold-toggle" aria-expanded={open}
+            aria-label={t(open ? 'operations.logicHideAssets' : 'operations.logicShowAssets', { logic })}
+            onClick={() => setLogicOpen(current => new Map(current).set(entry.key, !open))}>
+            <strong>{t('operations.logicAssets', { count: entry.folds.length })}</strong>
+          </button>
+          <span className="run-compact-context"><small>{logic}</small></span>
+        </td>
+        <td className="run-col-logic">
+          <strong>{logic}</strong>
+          <small>{[`${moduleName(entry.latest.moduleId)} v${entry.latest.moduleVersion}`, entry.latest.mode].join(' · ')}</small>
+        </td>
+        <td className="activity-time run-col-secondary">
+          <time dateTime={entry.latest.requestedAtUtc ?? undefined} title={formatTimestamp(entry.latest.requestedAtUtc)}>
+            {relativeTime(entry.latest.requestedAtUtc ?? '', nowMs)}
+          </time>
+        </td>
+      </tr>
+    );
+    if (!open) return [head];
+    return [head, ...entry.folds.map(fold => {
+      const asset = runAssetIds(fold.latest)[0];
+      const earlier = fold.runs.length - 1;
+      return renderRun(fold.latest, earlier > 0 && asset ? {
+        fold, open: false, earlier, historyHref: runHistoryHash(asset, entry.logicId, fold.latest.executionId) } : null,
+      false, scope, true);
+    })];
   };
 
   return (
@@ -252,13 +326,7 @@ function RecentOperationsPage({
                     </span>
                   </th>
                 </tr>
-                {group.folds.flatMap(fold => {
-                  const open = expandedFolds.has(fold.key);
-                  const earlier = fold.runs.length - 1;
-                  const shown = open ? fold.runs : [fold.latest];
-                  return shown.map((execution, index) => renderRun(execution, index === 0 && earlier > 0 ? {
-                    fold, open, earlier } : null, index > 0, { shownConnectionId: group.connectionId }));
-                })}
+                {group.entries.flatMap(entry => renderEntry(entry, { shownConnectionId: group.connectionId }))}
               </tbody>
             ))}
             {visibleExecutions.length === 0 && (
