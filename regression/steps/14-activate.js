@@ -1,10 +1,8 @@
 const { run } = require('../lib/cdp');
+const { openConfig } = require('../lib/logic');
 run('14-activate', async (page, ctx) => {
   for (const name of ['RT Speed watch - USDC','RT Speed watch - MEIN']) {
-    await ctx.go('#logic'); await ctx.pause(1500);
-    const b = page.getByRole('button',{name});
-    if (!(await b.count())) await page.getByRole('button',{name:'RT Speed watch',exact:true}).click();
-    await ctx.pause(800); await b.click(); await ctx.pause(2000);
+    await openConfig(page, ctx, name);
     await page.getByText('Revisions',{exact:true}).first().click(); await ctx.pause(1000);
     await page.getByRole('button',{name:/Review activation/}).click(); await ctx.pause(1000);
     await page.getByRole('button',{name:'Activate reviewed revision'}).click(); await ctx.pause(4000);

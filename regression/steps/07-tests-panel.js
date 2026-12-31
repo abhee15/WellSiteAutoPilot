@@ -1,5 +1,5 @@
 const { run } = require('../lib/cdp');
-const NAME = 'RT Speed watch';
+const NAME = process.env.MODULE || 'RT Speed watch';
 module.exports.open = async (page, ctx) => {
   await page.goto(ctx.base + '/#authoring'); await page.waitForLoadState('networkidle'); await ctx.pause(2500);
   const lv=page.getByRole('button',{name:'Leave without saving'}); if(await lv.count()){ await lv.click(); await ctx.pause(1500); }

@@ -10,13 +10,17 @@ run('50-recommend-author', async (page, ctx) => {
     await page.getByLabel('Provider').selectOption({label:'ForeSite'});
     await page.getByRole('button',{name:'Create'}).click(); await ctx.pause(3500);
   }
+  await page.getByText('Workflow',{exact:true}).first().click(); await ctx.pause(600);
+  await page.getByRole('button',{name:/^Inputs/}).click(); await ctx.pause(600);
+  if (!(await page.getByLabel(/Maximum age/).count())) {
   await page.getByLabel('Source').selectOption({label:'Current values'}); await ctx.pause(1000);
-  await page.getByLabel('Reading').selectOption({label:'CurrentSPM (SPM)'});
+  await page.getByLabel('Reading').selectOption({label:'CurrentSPM (SPM)'}); }
   await page.getByLabel(/Maximum age/).fill('86400'); await ctx.pause(400);
   await page.getByRole('button',{name:/^Rules/}).click(); await ctx.pause(800);
+  if (!(await page.getByText('SlowDown',{exact:true}).count())) {
   await page.getByLabel('Name',{exact:true}).last().fill('SlowDown');
   await page.getByLabel('Start from').selectOption({label:'Change a setpoint when a value crosses a limit'});
-  await page.getByRole('button',{name:'Add rule'}).click(); await ctx.pause(1500);
+  await page.getByRole('button',{name:'Add rule'}).click(); await ctx.pause(1500); }
   await page.locator('details').evaluateAll(ds=>ds.forEach(d=>{d.open=true;}));
   const L=(l,v)=>page.getByLabel(l,{exact:true}).last().fill(v);
   await page.getByLabel(/^When\s*\*?$/).last().fill('CurrentSPM > 8');
@@ -31,7 +35,6 @@ run('50-recommend-author', async (page, ctx) => {
   const bl=(await page.locator('main').innerText()).split('\n').filter(l=>/must|Enter|Needs|fix/i.test(l)); console.log(bl.join(' | '));
   if (await save.isEnabled()) { await save.click(); await ctx.pause(3000); }
   // scenario
-  await page.getByRole('button',{name:/^Tests/}).click(); await ctx.pause(1000);
   console.log((await page.locator('main label').allInnerTexts()).filter(x=>x));
   await page.getByLabel('CurrentSPM (SPM)',{exact:true}).fill('10');
   await page.getByRole('button',{name:'Run',exact:true}).click(); await ctx.pause(2500);

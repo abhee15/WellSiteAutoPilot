@@ -203,3 +203,23 @@ New:
 | 68 | cyg | L | A Recommendation-mode configuration has no manual run button (only Shadow has "Run active revision"), so a recommendation run can only come from a schedule. Testing recommendations end to end then depends on the scheduler, and nothing on the page says so. |
 
 Not re-run: Recommendation and Autonomous runs on CygNet (no manual trigger, no write path); the UI steps c03 to c06 are creation steps and no longer apply to existing data.
+
+## Live UI test on a fresh database (2026-12-30)
+
+| # | Area | Size | Gap |
+|---|---|---|---|
+| 69 | fs | H | A module whose commands are all inside setpoint action groups (kits Basic setpoints, Rod buckling, Unico) declares no `commandRequirements`: `RulesPackageBuilder.DeclaredCommands` reads only `rule.Recommendations`, not the members of `rule.Groups`. The assignment page then says "Autonomous is unavailable: this module declares no command to apply" and disables Autonomous for exactly the modules built for it. Only "Target fillage - speed window (VFD)" and single-setpoint modules offer Autonomous. |
+| 70 | fs | L | The Recommendations page filter defaults to "Awaiting review", and after a decision the run is hidden from the run selector, so an approved recommendation that still needs its separate Execute step disappears from view until "Approved or rejected" is ticked inside the collapsed Filters panel. |
+| 71 | fs | L | The autonomy policy section does not appear on the Logic setup page of a Recommendation-mode configuration in the dev session (no `Create policy` button), so the policy could only be set through the API. Not yet confirmed whether this is the test principal's permissions or the page. |
+| 72 | fs | L | Starter kit text "What it shows and what it cannot do yet" is not empty for any of the 8 kits and several lines are out of date (see below). |
+
+Control gate checks seen on a ForeSite setpoint recommendation (all as designed): execute refused with `GATE_NO_POLICY` with no policy, and with `GATE_RECOMMENDATION_STALE` once the recommendation was older than 30 minutes.
+
+Kits: all 8 start, pass their saved scenarios (4, 41, 20, 33, 5, 6, 6, 5), submit and approve from the UI.
+
+### Additional findings (live UI test, continued)
+- Gap 73: CygNet "point not found" run error does not name the missing point.
+- Gap 74: run details show the CygNet input label capitalised ("Rrleffrt").
+- Gap 75: duplicate configuration names are allowed (re-running deploy created a second identical name).
+- Gap 76: control writes reach the Simulator sink only; a Recommendations page "executed" state was not verified.
+- Gap 77: POST configured-logic/resolve-inputs returned HTTP 503 when assigning an Autonomous-mode scheduled configuration (MEIN and USDC views), so Save draft stays disabled. Server processes were up; no log line found. Autonomous scheduled auto-execution is therefore NOT verified end to end. Cause unconfirmed.
