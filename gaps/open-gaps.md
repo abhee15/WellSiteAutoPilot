@@ -223,3 +223,7 @@ Kits: all 8 start, pass their saved scenarios (4, 41, 20, 33, 5, 6, 6, 5), submi
 - Gap 75: duplicate configuration names are allowed (re-running deploy created a second identical name).
 - Gap 76: control writes reach the Simulator sink only; a Recommendations page "executed" state was not verified.
 - Gap 77: POST configured-logic/resolve-inputs returned HTTP 503 when assigning an Autonomous-mode scheduled configuration (MEIN and USDC views), so Save draft stays disabled. Server processes were up; no log line found. Autonomous scheduled auto-execution is therefore NOT verified end to end. Cause unconfirmed.
+
+### Correction to gap 69 and POC branch
+- Gap 69 root cause corrected: the engine already counts action-group members as declared commands. The kits did not name commands: auc-basic-setpoints named none; vsd-target-fillage named SET_VFD_MAX_SPM, SET_VFD_MIN_SPM, SET_MIN_FILLAGE, which ForeSite does not send (catalogue is SET_VFDMaxSPM, SET_VFDMinSPM, SET_MinPFA). Fix on poc/gap-action-group-commands (kit data plus a catalogue check).
+- Still open: rod-buckling (Sec4ScaSpd, Sec5ScaSpd) and unico (DMAXSPM, DMINSPM, UMAXSPM, UMINSPM) setpoints are not in the ForeSite writable list, so those kits cannot be commanded until the writer supports their groups.
