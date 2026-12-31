@@ -8,8 +8,9 @@ import { t } from '../localization';
 import { Notice } from '../components/Notice';
 import { formatTimestamp } from '../format';
 import type { OwnerGroup } from './assetHierarchy';
-import { assetIdentityLabel, runAssetIds } from './runContext';
+import { assetShortLabel, runAssetIds } from './runContext';
 import { runHistoryHash } from './assetActivity';
+import { revisionInputNames } from './revisionBindings';
 import { hashFor } from '../routing';
 import { Status } from '../components/Status';
 import { ActionButton } from '../components/ActionButton';
@@ -52,7 +53,7 @@ export function ConfiguredLogicRevisionOverview({
   const targets = [
     ...new Set((shown.assetBindings ?? []).flatMap((binding) => (binding.assetId ? [binding.assetId] : []))),
   ];
-  const providers = [...new Set(shown.dataBindings?.map((binding) => binding.providerId) ?? [])];
+  const inputs = revisionInputNames(shown);
   let purpose: string | null = null;
   try {
     const description: unknown = (JSON.parse(shown.moduleManifestJson ?? '{}') as { description?: unknown })
@@ -100,14 +101,17 @@ export function ConfiguredLogicRevisionOverview({
           <dd>
             {targets
               .slice(0, 2)
-              .map((id) => assetIdentityLabel(id, assets, owners))
+              .map((id) => assetShortLabel(id, assets, owners))
               .join(', ') || '—'}
-            {targets.length > 2 && <> · {t('logicDetail.moreTargets', { count: targets.length - 2 })}</>}
+            {targets.length > 2 && <> · {t('logicDetail.moreInConfiguration', { count: targets.length - 2 })}</>}
           </dd>
         </div>
         <div>
-          <dt>{t('logicDetail.providerLabel')}</dt>
-          <dd>{providers.join(', ') || t('logicDetail.noProviders')}</dd>
+          <dt>{t('logicDetail.inputLabel')}</dt>
+          <dd>
+            {inputs.slice(0, 3).join(', ') || t('logicDetail.noInputsDeclared')}
+            {inputs.length > 3 && <> · {t('logicDetail.moreInConfiguration', { count: inputs.length - 3 })}</>}
+          </dd>
         </div>
         <div>
           <dt>{t('logicDetail.savedSchedule')}</dt>
@@ -142,10 +146,10 @@ export function ConfiguredLogicRevisionOverview({
                       <ContextLink
                         appearance="record"
                         href={runHistoryHash(asset.assetId, logic.id, asset.executionId ?? undefined)}
-                        label={assetIdentityLabel(asset.assetId, assets, owners)}
+                        label={assetShortLabel(asset.assetId, assets, owners)}
                       />
                     ) : (
-                      assetIdentityLabel(asset.assetId, assets, owners)
+                      assetShortLabel(asset.assetId, assets, owners)
                     )}
                     {asset.requestedAtUtc && <small>{formatTimestamp(asset.requestedAtUtc)}</small>}
                   </li>
@@ -188,7 +192,7 @@ export function ConfiguredLogicRevisionOverview({
                 {targets.length > 1 && runAssetIds(run).length > 0 && (
                   <small>
                     {runAssetIds(run)
-                      .map((id) => assetIdentityLabel(id, assets, owners))
+                      .map((id) => assetShortLabel(id, assets, owners))
                       .join(', ')}
                   </small>
                 )}

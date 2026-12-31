@@ -71,7 +71,8 @@ it('keeps existing grid names visible while a selection-only historical asset is
   });
   vi.stubGlobal('fetch', http);
   const view = render(<LogicPage {...(props as never)} />);
-  const label = 'Well A (ForeSite Production), Well B (CygNet Test)';
+  // Distinct names need no connection in the grid; it is named only to tell same-named assets apart.
+  const label = 'Well A, Well B';
   expect(await screen.findByText(label)).toBeTruthy();
 
   // The selected configuration has a historical target that is not in either grid label.

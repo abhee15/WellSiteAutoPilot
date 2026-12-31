@@ -197,7 +197,10 @@ export function assetShortLabel(
     : asset.name;
 }
 
-/** Use the same label and truncation in Logic, Schedules and revision details. */
+/**
+ * A configuration's targets in a list row (Logic grid): names as `assetShortLabel` gives them, so the connection appears
+ * only to tell two same-named assets apart, with an accurate remainder count.
+ */
 export function configuredTargetLabel(
   assetIds: readonly string[],
   assets: readonly AssetResponse[],
@@ -206,7 +209,7 @@ export function configuredTargetLabel(
 ): string {
   // Preserve the full count without resolving thousands of off-screen asset names.
   if (assetIds.length === 0) return '—';
-  const labels = assetIds.slice(0, maximum).map((id) => assetIdentityLabel(id, assets, owners));
+  const labels = assetIds.slice(0, maximum).map((id) => assetShortLabel(id, assets, owners));
   return assetIds.length > maximum ? `${labels.join(', ')} +${assetIds.length - maximum} more` : labels.join(', ');
 }
 

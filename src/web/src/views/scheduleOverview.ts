@@ -1,5 +1,5 @@
 import type { AssetResponse, ConfiguredLogicResponse, ExecutionResponse } from '../api/generated/v1/types.gen';
-import { assetIdentityLabel, latestRunByConfiguration } from './runContext';
+import { assetShortLabel, latestRunByConfiguration } from './runContext';
 import type { LatestConfigurationRun } from './runContext';
 import type { OwnerGroup } from './assetHierarchy';
 
@@ -63,7 +63,7 @@ export function buildScheduleOverview(
       mode: active.mode ?? null,
       assetLabels: [
         ...new Set((active.assetBindings ?? []).flatMap((binding) => (binding.assetId ? [binding.assetId] : []))),
-      ].map((id) => assetIdentityLabel(id, assets, owners)),
+      ].map((id) => assetShortLabel(id, assets, owners)),
       enabled: schedule.enabled === true,
       belowMinimum: configuration.belowMinimum === true,
       paused: schedule.enabled !== true && declared?.enabled === true,

@@ -174,7 +174,7 @@ describe('Revision settings summary', () => {
       vi.fn(async () => response(draft)),
     );
     await workspace();
-    await screen.findByText('Target bindings (1)');
+    await screen.findByText('Targets (1)');
     expect(screen.queryByLabelText('Settings used by this revision')).toBeNull();
   });
 });

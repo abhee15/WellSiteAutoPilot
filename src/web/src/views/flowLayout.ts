@@ -13,6 +13,13 @@ export interface FlowMetrics {
   laneGap: number;
   /** Room above the nodes for the column headings. */
   header: number;
+  /**
+   * Room kept clear on the drawing's left, right and bottom. A box's outline, and a line's stroke, are drawn centred on
+   * their edge, so half of each falls outside the box; without this room the outline of every step in the first and last
+   * columns and along the bottom is cut off where the drawing ends. It is at least half the chosen step's outline
+   * (`--border-width-thick`), and it scales with the drawing, so it holds at every zoom and with Fit width.
+   */
+  margin: number;
 }
 
 /** The size the Flow tab draws at; a column is wide enough for a 24-character name at the app's body size. */
@@ -23,6 +30,7 @@ export const flowMetrics: FlowMetrics = {
   rowGap: 12,
   laneGap: 28,
   header: 32,
+  margin: 2,
 };
 
 /** A tighter size for a narrow work area, so a typical draft fits a tablet held upright without scrolling sideways. */
@@ -33,6 +41,7 @@ export const compactFlowMetrics: FlowMetrics = {
   rowGap: 10,
   laneGap: 24,
   header: 32,
+  margin: 2,
 };
 
 export interface FlowBox {
@@ -54,14 +63,15 @@ export interface FlowLayout {
   columnX: number[];
   /** Where each decision's lane starts and ends, top to bottom, so the rules and decision columns can band it. */
   lanes: { top: number; bottom: number }[];
+  /** The drawing's size, with `margin` on every side the header doesn't already clear, so nothing drawn is cut off. */
   width: number;
   height: number;
 }
 
 /** Lays out the graph. Columns other than the rules and decisions are one lane; those two are split by decision. */
 export function layoutFlow(graph: FlowGraph, metrics: FlowMetrics = flowMetrics): FlowLayout {
-  const { nodeWidth, nodeHeight, columnGap, rowGap, laneGap, header } = metrics;
-  const columnX = graph.columns.map((_, index) => index * (nodeWidth + columnGap));
+  const { nodeWidth, nodeHeight, columnGap, rowGap, laneGap, header, margin } = metrics;
+  const columnX = graph.columns.map((_, index) => margin + index * (nodeWidth + columnGap));
   const pitch = nodeHeight + rowGap;
   const ruleColumn = graph.columns.findIndex((column) => column.kind === 'rules');
   const laned = (node: FlowNode) => node.column >= ruleColumn;
@@ -79,7 +89,7 @@ export function layoutFlow(graph: FlowGraph, metrics: FlowMetrics = flowMetrics)
   }
 
   const boxes = graph.nodes.map((node): FlowBox => {
-    const x = columnX[node.column] ?? 0;
+    const x = columnX[node.column] ?? margin;
     if (!laned(node)) return { node, x, y: header + node.row * pitch };
     const lane = lanes[node.lane] ?? lanes[0];
     // A decision sits level with the middle of its rules; a rule keeps its place in the order its decision tries them.
@@ -103,8 +113,8 @@ export function layoutFlow(graph: FlowGraph, metrics: FlowMetrics = flowMetrics)
     paths.push({ edge, d: loop.d });
   }
 
-  const width = Math.max(...columnX) + nodeWidth;
-  const height = Math.max(lanes.at(-1)?.bottom ?? header, lowest, ...boxes.map((box) => box.y + nodeHeight));
+  const width = Math.max(...columnX) + nodeWidth + margin;
+  const height = Math.max(lanes.at(-1)?.bottom ?? header, lowest, ...boxes.map((box) => box.y + nodeHeight)) + margin;
   return { boxes, paths, columnX, lanes, width, height };
 }
 
