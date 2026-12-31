@@ -44,7 +44,8 @@ test('rows are ordered soonest first, switched-off ones last, and carry the late
     { logicInstanceId: 'fast', requestedAtUtc: '2026-10-14T11:59:00Z', status: 'Failed' },
   ]);
   assert.deepEqual(result.rows.map(row => row.id), ['fast', 'slow', 'off']);
-  assert.deepEqual(result.rows[0].lastRun, { requestedAtUtc: '2026-10-14T12:00:00Z', status: 'Completed' });
+  assert.deepEqual(result.rows[0].lastRun, { requestedAtUtc: '2026-10-14T12:00:00Z', status: 'Completed',
+    assetCount: 1, failed: 0, pending: 0, healthy: 1 });
   assert.equal(result.rows[1].lastRun, null);
   assert.equal(result.rows[2].enabled, false);
   assert.equal(result.rows[2].nextRunAtUtc, null);

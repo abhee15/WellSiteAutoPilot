@@ -8,7 +8,7 @@ import { t } from '../localization';
 import { EmptyRow, PanelHeader } from '../components/common';
 import { Status } from '../components/Status';
 import { formatTimestamp } from '../format';
-import { statusLabel } from '../words';
+import { lastRunLabel } from './lastRun';
 import { scheduleText } from './logicSummary';
 import { summarizeAssetLabels } from './runContext';
 import { buildScheduleOverview } from './scheduleOverview';
@@ -50,42 +50,85 @@ export function SchedulesOverview({ configuredLogic, assets, owners = [], execut
       <section className="panel split-browse" aria-label={t('logic.tabSchedules')}>
         <PanelHeader title={t('schedules.heading')} count={overview.rows.length} />
         <DataTable label={t('schedules.heading')} stack="wide" className="schedules-table">
-            <thead>
-              <tr>
-                <th scope="col">{t('schedules.logic')}</th>
-                <th scope="col">{t('schedules.frequency')}</th>
-                <th scope="col">{t('schedules.nextRun')}</th>
-                <th scope="col" className="run-col-secondary">{t('schedules.assets')}</th>
-                <th scope="col" className="run-col-secondary">{t('schedules.mode')}</th>
-                {showRuns && <th scope="col" className="run-col-secondary">{t('schedules.lastRun')}</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {overview.rows.map(row => (
-                <tr key={row.id}>
-                  <td><ContextLink appearance="record" href={hashFor('logic', row.id)} label={row.name} /></td>
-                  <td data-label={t('schedules.frequency')}>{row.endAtUtc && Date.parse(row.endAtUtc) < clock ? <Status value={t('assignment.ended')} /> : row.enabled
-                    ? scheduleText({ enabled: true, cadenceSeconds: row.cadenceSeconds, timeZoneId: row.timeZoneId, every: row.every, unit: row.unit, endAtUtc: row.endAtUtc })
-                    : <Status value={t(row.paused ? 'schedules.paused' : 'schedules.off')} />}
-                    {row.enabled && row.belowMinimum && <> <Status value={t('schedules.belowMinimum')} tone="warning" /></>}
-                    {row.changed && <> <small>{t('schedules.changed')}</small></>}</td>
-                  <td data-label={t('schedules.nextRun')}>{row.enabled && row.nextRunAtUtc
-                    ? (Date.parse(row.nextRunAtUtc) <= clock ? t('schedules.dueNow') : formatTimestamp(row.nextRunAtUtc))
-                    : '—'}</td>
-                  <td className="run-col-secondary" data-label={t('schedules.assets')}>{summarizeAssetLabels(row.assetLabels) || '—'}</td>
-                  <td className="run-col-secondary" data-label={t('schedules.mode')}>{row.mode ?? '—'}</td>
-                  {showRuns && <td className="run-col-secondary" data-label={t('schedules.lastRun')}>{row.lastRun
-                    ? `${formatTimestamp(row.lastRun.requestedAtUtc)} · ${statusLabel(row.lastRun.status)}`
-                    : t('configured.noRecentRun')}</td>}
-                </tr>
-              ))}
-              {overview.rows.length === 0 && (
-                <EmptyRow columns={showRuns ? 6 : 5} loading={!isLoaded}>
-                  {!isLoaded ? t('views.loading') : t('schedules.none')}
-                </EmptyRow>
+          <thead>
+            <tr>
+              <th scope="col">{t('schedules.logic')}</th>
+              <th scope="col">{t('schedules.frequency')}</th>
+              <th scope="col">{t('schedules.nextRun')}</th>
+              <th scope="col" className="run-col-secondary">
+                {t('schedules.assets')}
+              </th>
+              <th scope="col" className="run-col-secondary">
+                {t('schedules.mode')}
+              </th>
+              {showRuns && (
+                <th scope="col" className="run-col-secondary">
+                  {t('schedules.lastRun')}
+                </th>
               )}
-            </tbody>
-          </DataTable>
+            </tr>
+          </thead>
+          <tbody>
+            {overview.rows.map((row) => (
+              <tr key={row.id}>
+                <td>
+                  <ContextLink appearance="record" href={hashFor('logic', row.id)} label={row.name} />
+                </td>
+                <td data-label={t('schedules.frequency')}>
+                  {row.endAtUtc && Date.parse(row.endAtUtc) < clock ? (
+                    <Status value={t('assignment.ended')} />
+                  ) : row.enabled ? (
+                    scheduleText({
+                      enabled: true,
+                      cadenceSeconds: row.cadenceSeconds,
+                      timeZoneId: row.timeZoneId,
+                      every: row.every,
+                      unit: row.unit,
+                      endAtUtc: row.endAtUtc,
+                    })
+                  ) : (
+                    <Status value={t(row.paused ? 'schedules.paused' : 'schedules.off')} />
+                  )}
+                  {row.enabled && row.belowMinimum && (
+                    <>
+                      {' '}
+                      <Status value={t('schedules.belowMinimum')} tone="warning" />
+                    </>
+                  )}
+                  {row.changed && (
+                    <>
+                      {' '}
+                      <small>{t('schedules.changed')}</small>
+                    </>
+                  )}
+                </td>
+                <td data-label={t('schedules.nextRun')}>
+                  {row.enabled && row.nextRunAtUtc
+                    ? Date.parse(row.nextRunAtUtc) <= clock
+                      ? t('schedules.dueNow')
+                      : formatTimestamp(row.nextRunAtUtc)
+                    : '—'}
+                </td>
+                <td className="run-col-secondary" data-label={t('schedules.assets')}>
+                  {summarizeAssetLabels(row.assetLabels) || '—'}
+                </td>
+                <td className="run-col-secondary" data-label={t('schedules.mode')}>
+                  {row.mode ?? '—'}
+                </td>
+                {showRuns && (
+                  <td className="run-col-secondary" data-label={t('schedules.lastRun')}>
+                    {row.lastRun ? lastRunLabel(row.lastRun) : t('configured.noRecentRun')}
+                  </td>
+                )}
+              </tr>
+            ))}
+            {overview.rows.length === 0 && (
+              <EmptyRow columns={showRuns ? 6 : 5} loading={!isLoaded}>
+                {!isLoaded ? t('views.loading') : t('schedules.none')}
+              </EmptyRow>
+            )}
+          </tbody>
+        </DataTable>
         {isLoaded && overview.unscheduledCount > 0 && (
           <p className="split-note">{t('schedules.unscheduled', { count: overview.unscheduledCount })}</p>
         )}

@@ -8,7 +8,8 @@ import { t } from '../localization';
 import { Notice } from '../components/Notice';
 import { formatTimestamp } from '../format';
 import type { OwnerGroup } from './assetHierarchy';
-import { assetIdentityLabel } from './runContext';
+import { assetIdentityLabel, runAssetIds } from './runContext';
+import { runHistoryHash } from './assetActivity';
 import { hashFor } from '../routing';
 import { Status } from '../components/Status';
 import { ActionButton } from '../components/ActionButton';
@@ -130,6 +131,35 @@ export function ConfiguredLogicRevisionOverview({
           {!!activity.fanOut.removedSinceLastRunAssetIds?.length && (
             <p>{t('logicDetail.fanOutRemoved', { count: activity.fanOut.removedSinceLastRunAssetIds.length })}</p>
           )}
+          {canReadRuns && !!activity.fanOut.assets?.length && (
+            <>
+              <h4 className="detail-section-title">{t('logicDetail.assets')}</h4>
+              <ul className="asset-page-list">
+                {activity.fanOut.assets.map((asset) => (
+                  <li key={asset.assetId}>
+                    <Status value={asset.status ?? t('logicDetail.noRunYet')} />
+                    {logic.id && asset.assetId ? (
+                      <ContextLink
+                        appearance="record"
+                        href={runHistoryHash(asset.assetId, logic.id, asset.executionId ?? undefined)}
+                        label={assetIdentityLabel(asset.assetId, assets, owners)}
+                      />
+                    ) : (
+                      assetIdentityLabel(asset.assetId, assets, owners)
+                    )}
+                    {asset.requestedAtUtc && <small>{formatTimestamp(asset.requestedAtUtc)}</small>}
+                  </li>
+                ))}
+              </ul>
+              {(activity.fanOut.memberCount ?? 0) > activity.fanOut.assets.length && (
+                <p>
+                  {t('logicDetail.moreAssets', {
+                    count: (activity.fanOut.memberCount ?? 0) - activity.fanOut.assets.length,
+                  })}
+                </p>
+              )}
+            </>
+          )}
         </section>
       )}
       {loading && <LoadingIndicator size="small" label={t('assetPage.loading')} />}
@@ -155,6 +185,13 @@ export function ConfiguredLogicRevisionOverview({
                   href={hashFor('operations', run.executionId)}
                   label={formatTimestamp(run.requestedAtUtc)}
                 />
+                {targets.length > 1 && runAssetIds(run).length > 0 && (
+                  <small>
+                    {runAssetIds(run)
+                      .map((id) => assetIdentityLabel(id, assets, owners))
+                      .join(', ')}
+                  </small>
+                )}
               </li>
             ))}
           </ul>

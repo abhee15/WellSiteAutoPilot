@@ -2,13 +2,12 @@ import type {
   AssetResponse,
   ConfiguredLogicResponse,
   ExecutionResponse,
-  ExecutionStatus,
   LogicModuleResponse,
   RecommendationSummaryResponse,
 } from '../api/generated/v1/types.gen';
 import { setupManifest } from './configuredLogicSetup';
 import { recommendationIsAwaiting } from './recommendationInbox';
-import { runAssetIds } from './runContext';
+import { FAILED_RUN_STATUSES, runAssetIds } from './runContext';
 
 export type AttentionKind = 'decide' | 'inDoubt' | 'failedRuns' | 'noAssets' | 'noLogic' | 'idleLogic';
 
@@ -19,7 +18,7 @@ export type AttentionItem = {
   href: string;
 };
 
-const PROBLEM_STATUSES = new Set<string>(['Failed', 'TimedOut', 'Suspended'] satisfies ExecutionStatus[]);
+const PROBLEM_STATUSES = new Set<string>(FAILED_RUN_STATUSES);
 const RECENT_MS = 24 * 60 * 60 * 1000;
 
 /**

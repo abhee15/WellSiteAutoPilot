@@ -1,4 +1,9 @@
-import type { AssetResponse, ConfiguredLogicResponse, ExecutionResponse } from '../api/generated/v1/types.gen';
+import type {
+  AssetResponse,
+  ConfiguredLogicResponse,
+  ExecutionResponse,
+  ExecutionStatus,
+} from '../api/generated/v1/types.gen';
 import type { OwnerGroup } from './assetHierarchy';
 import { configurationRevision } from './configuredLogicViews';
 import { inputName, inputsOf, parseManifest } from './contractManifest';
@@ -43,7 +48,7 @@ export function describeRunContext(
   return {
     logicName: configuration?.name ?? null,
     revisionNumber: revision?.revisionNumber ?? null,
-    assetLabels: assetIds.map(id => assetIdentityLabel(id, assets, owners)),
+    assetLabels: assetIds.map((id) => assetIdentityLabel(id, assets, owners)),
     assetIds,
   };
 }
@@ -53,8 +58,8 @@ function runRevision(
   execution: Pick<ExecutionResponse, 'logicInstanceId' | 'configurationRevisionId'>,
   configurations: readonly ConfiguredLogicResponse[],
 ) {
-  const configuration = configurations.find(item => item.id === execution.logicInstanceId);
-  const revision = configuration?.revisions?.find(item => item.id === execution.configurationRevisionId);
+  const configuration = configurations.find((item) => item.id === execution.logicInstanceId);
+  const revision = configuration?.revisions?.find((item) => item.id === execution.configurationRevisionId);
   return { configuration, revision };
 }
 
@@ -76,10 +81,12 @@ export function describeRunModule(
 ): RunModuleNames {
   const manifestJson = runRevision(execution, configurations).revision?.moduleManifestJson ?? '';
   const displayName = parseManifest(manifestJson)?.displayName;
-  const inputNames = new Map(inputsOf(manifestJson).flatMap(port => {
-    const name = inputName(port);
-    return typeof port.id === 'string' && name ? [[port.id, name] as const] : [];
-  }));
+  const inputNames = new Map(
+    inputsOf(manifestJson).flatMap((port) => {
+      const name = inputName(port);
+      return typeof port.id === 'string' && name ? [[port.id, name] as const] : [];
+    }),
+  );
   return { moduleName: typeof displayName === 'string' && displayName.trim() ? displayName.trim() : null, inputNames };
 }
 
@@ -103,7 +110,7 @@ export function executionAssetLabel(
 ): string {
   if (execution.assetExternalId) return execution.assetExternalId;
   if (context.assetIds.length > 0) {
-    return summarizeAssetLabels(context.assetIds.map(id => assetShortLabel(id, assets, owners, scope)));
+    return summarizeAssetLabels(context.assetIds.map((id) => assetShortLabel(id, assets, owners, scope)));
   }
   return execution.assetId ? shortId(execution.assetId) : '—';
 }
@@ -113,10 +120,15 @@ export function configurationAssetLabels(
   configuration: ConfiguredLogicResponse,
   assets: readonly AssetResponse[],
 ): string[] {
-  const ids = [...new Set((configuration.revisions ?? []).flatMap(revision =>
-    (revision.assetBindings ?? []).flatMap(binding => (binding.assetId ? [binding.assetId] : []))))];
-  const names = new Map(assets.flatMap(asset => (asset.id ? [[asset.id, asset.name ?? ''] as const] : [])));
-  return ids.map(id => names.get(id) || shortId(id));
+  const ids = [
+    ...new Set(
+      (configuration.revisions ?? []).flatMap((revision) =>
+        (revision.assetBindings ?? []).flatMap((binding) => (binding.assetId ? [binding.assetId] : [])),
+      ),
+    ),
+  ];
+  const names = new Map(assets.flatMap((asset) => (asset.id ? [[asset.id, asset.name ?? ''] as const] : [])));
+  return ids.map((id) => names.get(id) || shortId(id));
 }
 
 /**
@@ -125,24 +137,27 @@ export function configurationAssetLabels(
  */
 export function configurationTargetAssetIds(configuration: ConfiguredLogicResponse): string[] {
   const revision = configurationRevision(configuration);
-  return [...new Set((revision?.assetBindings ?? []).flatMap(binding =>
-    binding.assetId ? [binding.assetId] : []))];
+  return [...new Set((revision?.assetBindings ?? []).flatMap((binding) => (binding.assetId ? [binding.assetId] : [])))];
 }
 
 /** User-facing asset identity; a source name only comes from that asset's owning Connection. */
-export function assetIdentityLabel(id: string | null | undefined,
-  assets: readonly AssetResponse[], owners: readonly OwnerGroup[]): string {
+export function assetIdentityLabel(
+  id: string | null | undefined,
+  assets: readonly AssetResponse[],
+  owners: readonly OwnerGroup[],
+): string {
   if (!id) return '—';
-  const asset = assets.find(item => item.id === id);
+  const asset = assets.find((item) => item.id === id);
   if (!asset?.name) return shortId(id);
-  const connectionName = (item: AssetResponse) => owners.find(owner =>
-    owner.connectionId && owner.connectionId === item.ownerConnectionId)?.name ?? null;
+  const connectionName = (item: AssetResponse) =>
+    owners.find((owner) => owner.connectionId && owner.connectionId === item.ownerConnectionId)?.name ?? null;
   const source = connectionName(asset);
   const label = source ? `${asset.name} (${source})` : asset.name;
   // If the owning source cannot be named, two otherwise distinct assets may still
   // have identical labels. Append the short ID only when the displayed labels collide.
-  const ambiguous = assets.some(other => other.id !== id && other.name === asset.name &&
-    connectionName(other) === source);
+  const ambiguous = assets.some(
+    (other) => other.id !== id && other.name === asset.name && connectionName(other) === source,
+  );
   return ambiguous ? `${label} · ${shortId(id)}` : label;
 }
 
@@ -162,45 +177,100 @@ export type AssetLabelScope = {
  * - Under a heading that names another connection, the asset's own connection is news, so it is named.
  * - With no connection shown, a shared name adds the connection, and the short ID if that still collides.
  */
-export function assetShortLabel(id: string | null | undefined,
-  assets: readonly AssetResponse[], owners: readonly OwnerGroup[], scope: AssetLabelScope = {}): string {
+export function assetShortLabel(
+  id: string | null | undefined,
+  assets: readonly AssetResponse[],
+  owners: readonly OwnerGroup[],
+  scope: AssetLabelScope = {},
+): string {
   if (!id) return '—';
-  const asset = assets.find(item => item.id === id);
+  const asset = assets.find((item) => item.id === id);
   if (!asset?.name) return shortId(id);
   const shown = scope.shownConnectionId ?? null;
   const owner = asset.ownerConnectionId ?? null;
   if (shown && owner && owner !== shown) return assetIdentityLabel(id, assets, owners);
-  const namesakes = assets.filter(other => other.id !== id && other.name === asset.name);
+  const namesakes = assets.filter((other) => other.id !== id && other.name === asset.name);
   if (namesakes.length === 0) return asset.name;
   if (!shown) return assetIdentityLabel(id, assets, owners);
-  return namesakes.some(other => (other.ownerConnectionId ?? null) === owner) ? `${asset.name} · ${shortId(id)}` : asset.name;
+  return namesakes.some((other) => (other.ownerConnectionId ?? null) === owner)
+    ? `${asset.name} · ${shortId(id)}`
+    : asset.name;
 }
 
 /** Use the same label and truncation in Logic, Schedules and revision details. */
 export function configuredTargetLabel(
-  assetIds: readonly string[], assets: readonly AssetResponse[], owners: readonly OwnerGroup[], maximum = 2,
+  assetIds: readonly string[],
+  assets: readonly AssetResponse[],
+  owners: readonly OwnerGroup[],
+  maximum = 2,
 ): string {
   // Preserve the full count without resolving thousands of off-screen asset names.
   if (assetIds.length === 0) return '—';
-  const labels = assetIds.slice(0, maximum).map(id => assetIdentityLabel(id, assets, owners));
-  return assetIds.length > maximum
-    ? `${labels.join(', ')} +${assetIds.length - maximum} more`
-    : labels.join(', ');
+  const labels = assetIds.slice(0, maximum).map((id) => assetIdentityLabel(id, assets, owners));
+  return assetIds.length > maximum ? `${labels.join(', ')} +${assetIds.length - maximum} more` : labels.join(', ');
 }
 
-/** Newest recorded run per configuration, from whatever runs are already loaded. */
+/**
+ * The newest run of each configuration, and how each of its assets' latest runs went. A configuration on several assets
+ * runs once per asset (ADR-017), so one run's status says nothing about the others: `failed`, `pending` and `healthy`
+ * count each asset's own latest run, and `assetCount` how many assets ran.
+ */
+export type LatestConfigurationRun = {
+  requestedAtUtc: string;
+  status: string | null;
+  assetCount: number;
+  failed: number;
+  pending: number;
+  healthy: number;
+};
+
+/** Run states every page counts as failed, and as still under way, so no two pages disagree on a run's outcome. */
+export const FAILED_RUN_STATUSES: readonly string[] = ['Failed', 'TimedOut', 'Suspended'] satisfies ExecutionStatus[];
+export const PENDING_RUN_STATUSES: readonly string[] = [
+  'Requested',
+  'Queued',
+  'Starting',
+  'Running',
+  'Waiting',
+] satisfies ExecutionStatus[];
+
+/** Newest recorded run per configuration, and each of its assets' latest outcome, from the runs already loaded. */
 export function latestRunByConfiguration(
-  executions: readonly Pick<ExecutionResponse, 'logicInstanceId' | 'requestedAtUtc' | 'status'>[],
-): Map<string, { requestedAtUtc: string; status: string | null }> {
-  const latest = new Map<string, { requestedAtUtc: string; status: string | null; time: number }>();
+  executions: readonly Pick<
+    ExecutionResponse,
+    'logicInstanceId' | 'requestedAtUtc' | 'status' | 'assetId' | 'assetIds'
+  >[],
+): Map<string, LatestConfigurationRun> {
+  // The newest run per configuration and per asset (or per set of assets, for a run that combines several).
+  const perAsset = new Map<string, Map<string, { time: number; requestedAtUtc: string; status: string | null }>>();
   for (const run of executions) {
     if (!run.logicInstanceId || !run.requestedAtUtc) continue;
     const time = Date.parse(run.requestedAtUtc);
     if (!Number.isFinite(time)) continue;
-    const current = latest.get(run.logicInstanceId);
-    if (!current || time > current.time) {
-      latest.set(run.logicInstanceId, { requestedAtUtc: run.requestedAtUtc, status: run.status ?? null, time });
-    }
+    const assets = perAsset.get(run.logicInstanceId) ?? new Map();
+    perAsset.set(run.logicInstanceId, assets);
+    const key = runAssetIds(run).join(',');
+    const current = assets.get(key);
+    if (!current || time > current.time)
+      assets.set(key, { time, requestedAtUtc: run.requestedAtUtc, status: run.status ?? null });
   }
-  return new Map([...latest].map(([id, { requestedAtUtc, status }]) => [id, { requestedAtUtc, status }]));
+  return new Map(
+    [...perAsset].map(([id, assets]) => {
+      const latest = [...assets.values()];
+      const newest = latest.reduce((a, b) => (b.time > a.time ? b : a));
+      const failed = latest.filter((run) => FAILED_RUN_STATUSES.includes(run.status ?? '')).length;
+      const pending = latest.filter((run) => PENDING_RUN_STATUSES.includes(run.status ?? '')).length;
+      return [
+        id,
+        {
+          requestedAtUtc: newest.requestedAtUtc,
+          status: newest.status,
+          assetCount: latest.length,
+          failed,
+          pending,
+          healthy: latest.length - failed - pending,
+        },
+      ];
+    }),
+  );
 }

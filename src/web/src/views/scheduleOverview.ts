@@ -1,5 +1,6 @@
 import type { AssetResponse, ConfiguredLogicResponse, ExecutionResponse } from '../api/generated/v1/types.gen';
 import { assetIdentityLabel, latestRunByConfiguration } from './runContext';
+import type { LatestConfigurationRun } from './runContext';
 import type { OwnerGroup } from './assetHierarchy';
 
 export type ScheduleRow = {
@@ -18,10 +19,12 @@ export type ScheduleRow = {
   changed: boolean;
   cadenceSeconds: number;
   timeZoneId: string | null;
-  every?: number | null; unit?: string | null; endAtUtc?: string | null;
+  every?: number | null;
+  unit?: string | null;
+  endAtUtc?: string | null;
   /** The next occurrence of the schedule, which is when a run is due, not a promise that it starts then. */
   nextRunAtUtc: string | null;
-  lastRun: { requestedAtUtc: string; status: string | null } | null;
+  lastRun: LatestConfigurationRun | null;
 };
 
 export type ScheduleOverview = {
@@ -42,7 +45,7 @@ export function buildScheduleOverview(
   const rows: ScheduleRow[] = [];
   let unscheduledCount = 0;
   for (const configuration of configurations) {
-    const active = configuration.revisions?.find(revision => revision.id === configuration.activeRevisionId);
+    const active = configuration.revisions?.find((revision) => revision.id === configuration.activeRevisionId);
     const declared = active?.schedule;
     // The schedule in effect is what runs; the revision's own schedule is only what it declares.
     const schedule = configuration.effectiveSchedule ?? declared;
@@ -58,12 +61,15 @@ export function buildScheduleOverview(
       name: configuration.name ?? '',
       revisionNumber: active.revisionNumber ?? null,
       mode: active.mode ?? null,
-      assetLabels: [...new Set((active.assetBindings ?? []).flatMap(binding => binding.assetId ? [binding.assetId] : []))]
-        .map(id => assetIdentityLabel(id, assets, owners)),
+      assetLabels: [
+        ...new Set((active.assetBindings ?? []).flatMap((binding) => (binding.assetId ? [binding.assetId] : []))),
+      ].map((id) => assetIdentityLabel(id, assets, owners)),
       enabled: schedule.enabled === true,
       belowMinimum: configuration.belowMinimum === true,
       paused: schedule.enabled !== true && declared?.enabled === true,
-      changed: Boolean(declared) && (declared!.enabled !== schedule.enabled || declared!.cadenceSeconds !== schedule.cadenceSeconds),
+      changed:
+        Boolean(declared) &&
+        (declared!.enabled !== schedule.enabled || declared!.cadenceSeconds !== schedule.cadenceSeconds),
       cadenceSeconds: schedule.cadenceSeconds ?? 0,
       timeZoneId: schedule.timeZoneId ?? null,
       ...(schedule.unit && schedule.every ? { every: schedule.every, unit: schedule.unit } : {}),

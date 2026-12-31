@@ -1,4 +1,5 @@
 import type { ExecutionResponse } from '../api/generated/v1/types.gen';
+import { FAILED_RUN_STATUSES, PENDING_RUN_STATUSES } from './runContext';
 
 /** Runs of one logic on one asset, newest first; the newest run speaks for the fold. */
 export type RunFold = {
@@ -39,8 +40,8 @@ export type RunGroup = {
   runCount: number;
 };
 
-const FAILED = ['Failed', 'TimedOut', 'Suspended'];
-const PENDING = ['Requested', 'Queued', 'Starting', 'Running', 'Waiting'];
+const FAILED = FAILED_RUN_STATUSES;
+const PENDING = PENDING_RUN_STATUSES;
 
 /** Failed work first, then work waiting on a person, then the rest. */
 export function runRank(run: Pick<ExecutionResponse, 'status'>, awaitingDecision: boolean): number {
