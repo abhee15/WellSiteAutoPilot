@@ -56,7 +56,9 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear(); });
 it('organizes read-only settings without limiting nested parameters or providers, and never renders mapping JSON', async () => {
   fixture(); const view = render(<ConfiguredLogicWorkspace {...props} />);
   await screen.findByText('Running');
-  expect(screen.getByText('foresite, wami')).toBeTruthy();
+  // The overview names the module's inputs, never the adapter keys behind them.
+  expect(screen.getByText('PumpFillage, CalculatedValue')).toBeTruthy();
+  expect(screen.queryByText('foresite, wami')).toBeNull();
   expect(screen.queryByRole('tab', { name: /Readiness/ })).toBeNull();
   const user = userEvent.setup();
   const overview = screen.getByRole('tab', { name: 'Overview', exact: true });
@@ -69,7 +71,60 @@ it('organizes read-only settings without limiting nested parameters or providers
   expect(screen.getByText('{"limits":[30,40],"strategy":{"enabled":true}}')).toBeTruthy();
   expect(screen.getByText('[[1,2],[3,4]]')).toBeTruthy();
   expect(view.container.textContent).not.toContain('MAPPING_NOT_FOR_DISPLAY');
-  expect(view.container.textContent).toContain('calc');
+  // Inputs read from two providers, so each input says which one; the ids stay in the technical table.
+  const inputs = within(screen.getByRole('list', { name: 'Inputs this module reads' })).getAllByRole('listitem');
+  expect(inputs.map(item => item.textContent)).toEqual([
+    'PumpFillageCurrent values · From foresite', 'CalculatedValueCurrent values · From wami']);
+  const technical = within(screen.getByRole('table', { name: 'Input bindings' }));
+  expect(technical.getByText('calc')).toBeTruthy();
+  expect(technical.getByText('wami')).toBeTruthy();
+  expect(await accessibilityViolations(view.container)).toEqual([]);
+});
+
+it('lists each input by the name the module gives it and each target by its name, keeping ids and connections technical', async () => {
+  // The photographed case: an authored module (generated input ids), two wells of one connection, one provider.
+  const { state } = fixture();
+  const authored = { ...manifest, moduleId: 'authoring.spm', assetRequirements: [{ role: 'asset', minimumCount: 1, maximumCount: 1 }],
+    dataRequirements: [
+      { id: 'input-1', assetRole: 'asset', quantity: 'CurrentSPM', access: 'Current', canonicalUnit: 'SPM',
+        requiredCapability: 'engineering.current' },
+      { id: 'input-2', assetRole: 'asset', quantity: 'PumpFillage', alias: 'AvgFillage', access: 'History', canonicalUnit: '%',
+        requiredCapability: 'engineering.history', aggregation: 'average', windowMinutes: 360, required: false },
+    ] };
+  const binding = (requirementId: string, n: number) =>
+    ({ requirementId, assetId: id(n), providerId: 'foresite', providerAssetExternalId: 'RPOC-0000' + n, providerMappingJson: '{}' });
+  state.config = { ...configuration, revisions: [{ ...revision, moduleId: 'authoring.spm', moduleManifestJson: JSON.stringify(authored),
+    parametersJson: '{}', assetBindings: [9, 7].map(n => ({ role: 'asset', assetId: id(n), parameterOverridesJson: '{}' })),
+    dataBindings: [binding('input-1', 9), binding('input-2', 9), binding('input-1', 7), binding('input-2', 7)] }] };
+  const source = id(45);
+  const wells = [9, 7].map(n => ({ id: id(n), assetTypeId: id(50), name: 'RPOC-0000' + n, isActive: true, ownerConnectionId: source }));
+  const view = render(<ConfiguredLogicWorkspace {...props} assets={wells as never}
+    owners={[{ connectionId: source, name: 'ForeSite - MEINWESSWKS6 (Kerberos, https)', assetCount: 2, topLevelCount: 2, isEnabled: true }] as never} />);
+  await screen.findByText('Running');
+  const overview = within(screen.getByRole('region', { name: 'Overview' }));
+  expect(overview.getByText('CurrentSPM, AvgFillage')).toBeTruthy();
+  expect(overview.getByText('RPOC-00009, RPOC-00007')).toBeTruthy();
+  expect(overview.queryByText(/MEINWESSWKS6|foresite/)).toBeNull();
+  await userEvent.setup().click(screen.getByRole('tab', { name: 'Revisions', exact: true }));
+  expect(screen.getByText('Targets (2)')).toBeTruthy();
+  expect(screen.getByText('Inputs (2)')).toBeTruthy();
+  const targets = within(screen.getByRole('list', { name: 'Targets of this revision' })).getAllByRole('listitem');
+  expect(targets.map(item => item.textContent)).toEqual(['RPOC-00009', 'RPOC-00007']);
+  const inputs = within(screen.getByRole('list', { name: 'Inputs this module reads' })).getAllByRole('listitem');
+  expect(inputs.map(item => item.textContent)).toEqual([
+    'CurrentSPMCurrent values · SPM', 'AvgFillageAverage, 6 h · PumpFillage · % · Optional']);
+  for (const list of ['Targets of this revision', 'Inputs this module reads']) {
+    const text = screen.getByRole('list', { name: list }).textContent ?? '';
+    for (const technical of ['input-1', 'foresite', 'MEINWESSWKS6', ' · asset']) expect(text).not.toContain(technical);
+  }
+  // Everything that was shown before is still one disclosure away.
+  const targetTable = within(screen.getByRole('table', { name: 'Target bindings' }));
+  expect(targetTable.getAllByText('RPOC-00009 (ForeSite - MEINWESSWKS6 (Kerberos, https))')).toHaveLength(1);
+  expect(targetTable.getAllByText('asset')).toHaveLength(2);
+  const inputTable = within(screen.getByRole('table', { name: 'Input bindings' }));
+  expect(inputTable.getAllByText('input-1')).toHaveLength(2);
+  expect(inputTable.getAllByText('foresite')).toHaveLength(4);
+  expect(inputTable.getByText('RPOC-00007', { selector: 'code' })).toBeTruthy();
   expect(await accessibilityViolations(view.container)).toEqual([]);
 });
 
@@ -221,17 +276,21 @@ it('keeps Refresh and Close together in the detail header when a configuration c
   expect(region.querySelector('.setup-panel > button')).toBeNull();
 });
 
-it('shows the owning connection beside asset names in revision summary, bindings and editor', async () => {
+it('names an asset alone in the revision summary and lists, with its connection in technical details and editor choices', async () => {
   fixture();
   const sourceId = id(45);
   render(<ConfiguredLogicWorkspace {...props}
     assets={[{ ...assets[0], ownerConnectionId: sourceId }] as never}
     owners={[{ connectionId: sourceId, name: 'ForeSite Production', assetCount: 1, topLevelCount: 1, isEnabled: true }] as never} />);
   await screen.findByText('Complex observer');
-  expect(screen.getAllByText('Well 101 (ForeSite Production)').length).toBeGreaterThan(0);
+  const overview = within(screen.getByRole('region', { name: 'Overview' }));
+  expect(overview.getByText('Well 101')).toBeTruthy();
+  expect(overview.queryByText(/ForeSite Production/)).toBeNull();
   const user = userEvent.setup();
   await user.click(screen.getByRole('tab', { name: 'Revisions', exact: true }));
-  expect(screen.getAllByText(/Well 101 \(ForeSite Production\)/).length).toBeGreaterThan(0);
+  const targets = within(screen.getByRole('list', { name: 'Targets of this revision' }));
+  expect(targets.getByText('Well 101')).toBeTruthy();
+  expect(within(screen.getByRole('table', { name: 'Target bindings' })).getByText('Well 101 (ForeSite Production)')).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Create revision', exact: true }));
   expect(screen.getByRole('option', { name: 'Well 101 (ForeSite Production)' })).toBeTruthy();
 });

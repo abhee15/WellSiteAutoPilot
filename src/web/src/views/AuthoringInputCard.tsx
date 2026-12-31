@@ -3,78 +3,20 @@ import type { GuidedProviderResponse, GuidedSourceHintRequest } from '../api/gen
 import { ActionButton } from '../components/ActionButton';
 import { NumberField, SelectField, ToggleField } from '../components/FormFields';
 import { t } from '../localization';
-import type { MessageKey } from '../localization';
 import { CardHead, NoteField } from './AuthoringCard';
-import { formatDuration } from './executionDetail';
 import { useGuardedRemove, useSharedAuthoringNames } from './AuthoringNames';
 import { SetpointLocationFields } from './AuthoringSetpointFields';
 import {
-  alarmCapability,
-  attributeCapability,
-  dailyCapability,
-  historyCapability,
   inputIsOptional,
   inputName,
   inputsOf,
   removeInput,
-  scalarCurrentCapability,
   setInputMaximumAge,
   setInputOptional,
   setSetpointLocation,
   setpointCapability,
-  wellTestCapability,
-  wellTestValidCapability,
 } from './contractManifest';
-import type { HistoryAggregation } from './contractManifest';
-
-// Labels for where an input reads from and how a history window is summarised. The Workflow list, the review page and
-// any view of a single step show inputs the same way, so the wording lives here once.
-export const sourceLabels = {
-  current: 'flow.sourceCurrent',
-  daily: 'flow.sourceDaily',
-  wellTest: 'flow.sourceWellTest',
-  wellTestValid: 'flow.sourceWellTestValid',
-  setpoint: 'flow.sourceSetpoint',
-  alarm: 'flow.sourceAlarm',
-  attribute: 'flow.sourceAttribute',
-  history: 'flow.sourceHistory',
-  external: 'flow.sourceExternal',
-} as const;
-/**
- * The sources an author can declare an input from, by the capability an adapter's read is served under. A read under any
- * other capability (a well's identity details, a list of applicable quantities) is the adapter's own business, not an input.
- */
-export const declarableSources: Readonly<Record<string, Exclude<keyof typeof sourceLabels, 'external'>>> = {
-  [scalarCurrentCapability]: 'current',
-  [historyCapability]: 'history',
-  [dailyCapability]: 'daily',
-  [wellTestCapability]: 'wellTest',
-  [wellTestValidCapability]: 'wellTestValid',
-  [setpointCapability]: 'setpoint',
-  [alarmCapability]: 'alarm',
-  [attributeCapability]: 'attribute',
-};
-/** The source an input was declared from, by its capability; the adapters page names each read with the same labels. */
-export const sourceOf = (capability: unknown): keyof typeof sourceLabels =>
-  (typeof capability === 'string' && declarableSources[capability]) || 'current';
-export const aggregationLabels: Record<HistoryAggregation, MessageKey> = {
-  last: 'flow.aggregationLast',
-  min: 'flow.aggregationMin',
-  max: 'flow.aggregationMax',
-  average: 'flow.aggregationAverage',
-  sum: 'flow.aggregationSum',
-  count: 'flow.aggregationCount',
-};
-
-export const text = (value: unknown) => (typeof value === 'string' ? value : '');
-
-/** How a history input reads: its reduction and, when it has one, its window in minutes or hours ("Average, 6 h"). */
-export function historyLabel(input: Record<string, unknown>): string {
-  const aggregation = t(aggregationLabels[text(input.aggregation) as HistoryAggregation]);
-  return typeof input.windowMinutes === 'number'
-    ? t('flow.historySummary', { aggregation, window: formatDuration(input.windowMinutes * 60_000) })
-    : aggregation;
-}
+import { inputReadFacts, text } from './inputPresentation';
 
 /**
  * One input already on the draft: its card head (where it reads from and how), the settings an author can change
@@ -120,16 +62,7 @@ export function InputCard({
       <CardHead
         tag={externalSource ? t('flow.tagExternal') : t('flow.tagWellData')}
         name={name}
-        meta={[
-          input.requiredCapability === historyCapability
-            ? historyLabel(input)
-            : t(sourceLabels[sourceOf(input.requiredCapability)]),
-          text(input.alias) && text(input.quantity),
-          Array.isArray(input.values) && t('flow.inputChoices', { values: (input.values as string[]).join(', ') }),
-          text(input.windowMinutesFrom) && t('flow.inputWindowFrom', { name: text(input.windowMinutesFrom) }),
-          text(input.where) && t('flow.inputFilter', { filter: text(input.where) }),
-          text(input.canonicalUnit),
-        ]}
+        meta={inputReadFacts(input)}
         actions={
           <>
             <ToggleField

@@ -72,7 +72,6 @@
   "views/ConfiguredLogicControls.tsx",
   "views/ConfiguredLogicSchedulePanel.tsx",
   "views/ConfiguredLogicWorkspace.tsx",
-  "views/ConfiguredRevisionDetails.tsx",
   "views/ConfiguredShadowPanel.tsx",
   "views/ConnectionImport.tsx",
   "views/ConnectionInventory.tsx",

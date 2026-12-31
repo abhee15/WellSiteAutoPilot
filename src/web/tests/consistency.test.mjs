@@ -642,3 +642,46 @@ test("an authoring field's required mark comes from its step's description in fi
   assert.equal([...'  required\n  required={item.when === ""}\n  required={isRequired(a)}'.matchAll(literal)].length, 2,
     'the guard sees a bare mark and a hand-made condition');
 });
+
+test("a binding's internal ids show only as code in technical detail, never as the name of an input or provider", () => {
+  // A saved configuration pairs each input with each asset by the module's input id ("input-1"), the adapter key
+  // ("foresite") and the provider's own asset id. People read an input by the name the module gives it
+  // (views/revisionBindings.ts); the ids are technical detail, written as <code> under Technical details.
+  const raw = /^(?:requirementId|providerId|providerAssetExternalId)$/;
+  const shown = (name, text) => {
+    const found = [];
+    const visit = node => {
+      if (ts.isJsxExpression(node) && node.expression && ts.isJsxElement(node.parent)) {
+        const expression = node.expression;
+        const property = ts.isPropertyAccessExpression(expression) ? expression.name.text : null;
+        const tag = node.parent.openingElement.tagName.getText();
+        if (property && raw.test(property) && tag !== 'code') found.push(`${name}: <${tag}>{${expression.getText()}}`);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX));
+    return found;
+  };
+  assert.deepEqual(code.filter(path => path.endsWith('.tsx')).flatMap(path => shown(rel(path), source(path))), [],
+    'name the input with inputName (describeRevisionBindings), or show the id as <code> in a technical disclosure');
+  assert.equal(shown('x.tsx', '<li><strong>{binding.requirementId}</strong> · {binding.providerId}</li>').length, 2,
+    'the guard sees a raw id used as a name');
+  assert.deepEqual(shown('x.tsx', '<td><code>{binding.requirementId}</code></td><strong title={o.requirementId}>{name}</strong>'), [],
+    'an id in code or in a tooltip is allowed');
+});
+
+test('lists and tables name an asset with assetShortLabel; the connection-qualified identity is pinned to detail views', () => {
+  // docs/design/asset-identity-presentation-audit.md: a list states each fact once and adds the Connection only to tell
+  // same-named assets apart. The full identity (`assetIdentityLabel`) belongs to a run's detail, decision panes, the
+  // editor's choices and a revision's technical details. A new caller is a choice to make on purpose: add it here.
+  const pinned = {
+    'views/runContext.ts': 4, 'views/ConfiguredLogicSetupPanel.tsx': 1, 'views/ExecutionDetailPanel.tsx': 4,
+    'views/ActivityPage.tsx': 1, 'views/RecommendationsPage.tsx': 1, 'views/ConfiguredRevisionDetails.tsx': 1,
+    'views/OverviewPage.tsx': 1, 'views/RunRecommendations.tsx': 1, 'views/ControlActionsPanel.tsx': 1,
+  };
+  const call = /\bassetIdentityLabel\(/g;
+  const actual = Object.fromEntries(code.map(path => [rel(path), (source(path).match(call) ?? []).length]).filter(([, count]) => count > 0));
+  assert.deepEqual(actual, pinned, 'name assets in a list, row or summary with assetShortLabel (or executionAssetLabel for a run)');
+  for (const list of ['views/scheduleOverview.ts', 'views/ConfigurationList.tsx', 'views/ConfiguredLogicRevisionOverview.tsx'])
+    assert.equal(actual[list], undefined, `${list} is a list or summary`);
+});
