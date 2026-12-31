@@ -411,6 +411,10 @@ export const englishMessages = {
     'Start in shadow, move to recommendation once results look right, and to autonomous only after recommendations prove reliable.',
   'setup.assetOverlapWarning':
     '"{name}" already runs this module on a selected asset in recommendation or autonomous mode.',
+  'setup.activationOverlap': '"{name}" already runs this module on these assets in recommendation or autonomous mode.',
+  'setup.activationOverlapHint': 'Change that configuration first, or add this revision to it.',
+  'setup.overlapRefused':
+    'Not activated: another active configuration already runs this module on these assets. Nothing changed.',
   'setup.assetOverlapWarningMore': 'And {count|1 more configuration does|{count} more configurations do}, too.',
   'setup.assetOverlapWarningHint':
     'You can still save as Shadow. Recommendation or autonomous activation stays blocked until the overlap is resolved.',

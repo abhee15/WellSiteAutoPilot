@@ -49,6 +49,12 @@ The header is optional for existing API clients; those callers still receive the
 repository's transactional comparison against the service's current snapshot.
 There is no automatic conflict retry or implicit activation of the latest revision.
 
+Only one Recommendation or Autonomous configuration of a module may be Active on an Asset; activating another returns
+`CONFIGURED_LOGIC_ASSET_OVERLAP` (409) and changes nothing. The setup form warns at asset selection, and the activation
+panel names the configuration that already runs the module there and keeps Activate disabled, both from the
+configurations the person can read (`views/configurationOverlap.ts`). If the server still refuses for that reason, the
+page says so in its own words and stays usable, because nothing changed and there is nothing to reload.
+
 Each successful create/revise/validate/activate records an audit event in the same
 transaction, with authenticated actor, correlation ID, configuration and revision
 IDs. Raw parameters, provider mappings and manifests are excluded. Conflicts leave

@@ -94,11 +94,12 @@ async function fill(user: ReturnType<typeof userEvent.setup>) {
   await user.selectOptions(screen.getByRole('listbox', { name: 'Assets for well' }), assetId);
   await waitFor(() => expect(screen.queryByText('Checking data sources…')).toBeNull());
 }
-async function workspace(canManage = true) {
+async function workspace(canManage = true, existingConfigurations: VerifiedConfiguration[] = []) {
   const view = render(
     <ConfiguredLogicWorkspace
       selectedId={configId}
       canManage={canManage}
+      existingConfigurations={existingConfigurations}
       modules={[module]}
       assets={assets}
       assetTypes={types}
@@ -549,6 +550,41 @@ describe('Configured logic setup journey', () => {
     await user.click(screen.getByRole('button', { name: 'Reload persisted revisions' }));
     expect(await screen.findByRole('status')).toHaveProperty('textContent', expect.stringContaining('refreshed'));
     expect(http.mock.calls.filter((c) => c[1]?.method === 'POST')).toHaveLength(1);
+  });
+  it('says in the activation panel which configuration already runs the module on these assets (gap 78)', async () => {
+    const revision = { ...validated.revisions[0], mode: 'Recommendation' as const };
+    const owner = {
+      ...active,
+      id: 'owner-config',
+      name: 'Fillage guard',
+      revisions: [{ ...active.revisions[0], mode: 'Recommendation' as const, status: 'Active' as const }],
+    };
+    const http = vi.fn<typeof fetch>(async () => response({ ...validated, revisions: [revision] }));
+    vi.stubGlobal('fetch', http);
+    await workspace(true, [owner]);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Review activation of revision 1' }));
+    expect(screen.getByText(/"Fillage guard" already runs this module on these assets/)).toBeTruthy();
+    expect(screen.getByText(/add this revision to it/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Activate reviewed revision' })).toHaveProperty('disabled', true);
+    expect(http.mock.calls.some((c) => c[1]?.method === 'POST')).toBe(false);
+  });
+  it('explains a refused activation the server attributes to an overlap and keeps the page usable', async () => {
+    const user = userEvent.setup();
+    const revision = { ...validated.revisions[0], mode: 'Recommendation' as const };
+    const http = vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === 'POST'
+        ? response({ code: 'CONFIGURED_LOGIC_ASSET_OVERLAP' }, 409)
+        : response({ ...validated, revisions: [revision] }),
+    );
+    vi.stubGlobal('fetch', http);
+    await workspace();
+    await user.click(await screen.findByRole('button', { name: 'Review activation of revision 1' }));
+    await user.click(screen.getByRole('button', { name: 'Activate reviewed revision' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Not activated');
+    expect(alert.textContent).not.toContain('configuration changed');
+    expect(screen.getByRole('button', { name: 'Review activation of revision 1' })).toHaveProperty('disabled', false);
   });
   it('clears detail on denied validation and removes all mutation actions', async () => {
     const user = userEvent.setup();
