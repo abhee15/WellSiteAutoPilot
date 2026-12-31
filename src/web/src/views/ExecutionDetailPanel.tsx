@@ -40,6 +40,7 @@ import './executionSummary.css';
 import { PanelLoading } from '../components/LoadingIndicator';
 import { CodeBlock } from '../components/CodeBlock';
 import { CollapsibleSection } from '../components/Section';
+import { useProviderName } from '../components/providerNames';
 
 type Props = {
   executionId: string;
@@ -146,11 +147,12 @@ export function ExecutionDetailPanel({ executionId, onClose, poll, onObserved, o
 }
 
 /** The saved connection's name, or a short id when the name is not known to this person. */
-function sourceName(connectionId: string | null | undefined, names?: ReadonlyMap<string, string>): string {
-  if (!connectionId || connectionId === '—') return '—';
-  // Older runs recorded a plain source label rather than a connection id; show that as it is.
-  if (!isGuid(connectionId)) return connectionId;
-  return names?.get(connectionId) ?? t('execution.connectionUnnamed', { id: connectionId });
+function sourceName(source: string | null | undefined, names: ReadonlyMap<string, string> | undefined,
+  providerName: (keyOrSource?: string | null) => string): string {
+  if (!source || source === '—') return '—';
+  // A reading's own source is written by its adapter ("cygnet", "foresite:controller-scan"): it names the provider.
+  if (!isGuid(source)) return providerName(source);
+  return names?.get(source) ?? t('execution.connectionUnnamed', { id: source });
 }
 
 /** Pure view to keep response rendering testable independently of network effects. */
@@ -163,6 +165,7 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
 }) {
   const context = describeRunContext(detail, configuredLogic, assets, assetOwners);
   const names = describeRunModule(detail, configuredLogic);
+  const providerName = useProviderName();
   const moduleLabel = names.moduleName ?? detail.moduleId;
   const outcome = outcomeLabel(detail.resultCode ?? detail.failureCode);
   const provenance = executionProvenance(detail);
@@ -262,7 +265,7 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
               {o.retrievedAtUtc && <div><dt>{t('execution.retrieved')}</dt><dd>{formatDetailTimestamp(o.retrievedAtUtc)}</dd></div>}
               {o.history && <div><dt>{t('execution.historyWindow')}</dt><dd>{historySummary(o.history)}
                 <small>{formatDetailTimestamp(o.history.windowStartUtc)} – {formatDetailTimestamp(o.history.windowEndUtc)}</small></dd></div>}
-              <div><dt>{t('shadow.source')}</dt><dd>{o.source === '—' ? '—' : sourceName(o.source, connectionNames)}</dd></div>
+              <div><dt>{t('shadow.source')}</dt><dd title={o.source === '—' || isGuid(o.source) ? undefined : o.source}>{sourceName(o.source, connectionNames, providerName)}</dd></div>
               {input.text && <div><dt>{t('execution.inputOutcome')}</dt><dd title={input.code ?? undefined}>{input.text}</dd></div>}
               {o.providerMessage && <div><dt>{t('execution.providerMessage')}</dt><dd>{o.providerMessage}</dd></div>}
               {units && <div><dt>{t('execution.unit')}</dt><dd>{units}</dd></div>}
@@ -273,7 +276,7 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
       {provenance && provenance.connections!.length > 0 && <section className="detail-section run-section" aria-label={t('execution.savedSources')}>
         <h4 className="detail-section-title">{t('execution.savedSources')}</h4>
         <ul>{provenance.connections!.map(connection => <li key={`${connection.connectionId}:${connection.revision}`}>
-          {t('execution.connectionRevision', { connection: sourceName(connection.connectionId, connectionNames),
+          {t('execution.connectionRevision', { connection: sourceName(connection.connectionId, connectionNames, providerName),
             revision: connection.revision ?? 0, count: connection.assetCount ?? 0 })}
         </li>)}</ul>
         {provenance.connectionsTruncated && <p>{t('execution.connectionsTruncated')}</p>}

@@ -632,6 +632,34 @@ test('a status shown as text goes through statusLabel, never the raw server valu
   assert.doesNotMatch('{statusLabel(r.status)}', raw, 'the shared label is allowed');
 });
 
+test('a provider is shown by its own name through useProviderName, never as its adapter key', () => {
+  // An adapter key ("foresite") or a reading's source ("cygnet:history") is an identifier; people read the name the adapter
+  // gives itself ("ForeSite"). Every screen names a provider through useProviderName in components/providerNames.ts, so a
+  // new provider is named everywhere by its own descriptor. A key in an attribute or an address is fine, and so is one
+  // shown as <code> in Technical details. Only providerNames.ts itself may fall back to the key.
+  const key = String.raw`[\w.?]*(?:adapterKey|AdapterKey|providerKey|providerId)`;
+  const patterns = [
+    new RegExp(String.raw`(?<![=\w$])(?<!<code>)\{\s*` + key + String.raw`\s*\}`),
+    new RegExp(String.raw`\?\?\s*` + key + String.raw`\b`),
+    new RegExp(String.raw`\bt\([^)]*:\s*` + key + String.raw`[\s,}?]`),
+  ];
+  // A key inside a template is text unless the line builds an address.
+  const template = new RegExp(String.raw`\$\{\s*` + key + String.raw`\s*\}`);
+  const raw = text => patterns.some(pattern => pattern.test(text)) ||
+    text.split('\n').some(line => template.test(line) && !/hashFor\(|href|encodeURIComponent|\/api\//.test(line));
+  assert.deepEqual(code.filter(path => rel(path) !== 'components/providerNames.ts' && raw(source(path))).map(rel), [],
+    'name the provider with useProviderName() from components/providerNames.ts instead of showing its key');
+  assert.ok(raw('<strong>{binding.requirementId}</strong> · {binding.providerId}'), 'the guard sees a key shown as text');
+  assert.ok(raw('{provider?.displayName ?? providerKey}'), 'and a name that falls back to the key');
+  assert.ok(raw("t('assignment.requiresAdapter', { adapter: manifest.requiredAdapterKey })"), 'and a key put in a message');
+  assert.ok(raw("t('x', { adapter: candidate?.requiredAdapterKey ?? '' })"), 'with or without a default');
+  assert.ok(raw('return `${name} (${connection.adapterKey})`;'), 'and a key in a template');
+  assert.ok(!raw('<option key={item.adapterKey} value={item.adapterKey ?? ""}>'), 'an attribute is allowed');
+  assert.ok(!raw("href={hashFor('authoring', `new:${chosen.adapterKey}`)}"), 'so is an address');
+  assert.ok(!raw('<td><code>{binding.providerId}</code></td>'), 'and a key shown as code in Technical details');
+  assert.ok(!raw('{providerName(item.adapterKey)}'), 'the shared name is allowed');
+});
+
 test('dates and times are formatted by format.ts, which always carries the time zone', () => {
   // executionDetail.ts adds the zone itself; auditPresentation.ts only builds the day labels that group a feed.
   const allowed = ['format.ts', 'views/executionDetail.ts', 'views/auditPresentation.ts'];

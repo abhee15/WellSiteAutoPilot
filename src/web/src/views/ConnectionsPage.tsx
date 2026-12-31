@@ -7,6 +7,7 @@ import { ConfirmPanel, FormActions, SelectField, TextField } from '../components
 import { ContextLink } from '../components/ContextLink';
 import { HelpText } from '../components/HelpText';
 import { Notice } from '../components/Notice';
+import { useProviderName } from '../components/providerNames';
 import { EmptyState, PanelHeader } from '../components/common';
 import { ConnectionImport } from './ConnectionImport';
 import { ConnectionSourceChanges } from './ConnectionSourceChanges';
@@ -83,6 +84,7 @@ function ConnectionWorkspace({ canManage }: { canManage: boolean }) {
   const [selected, setSelected] = useHashDetail('connections');
   const [connections, setConnections] = useState<Connection[]>([]);
   const [adapters, setAdapters] = useState<Adapter[]>([]);
+  const providerName = useProviderName(adapters);
   const [adaptersFailed, setAdaptersFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -146,7 +148,7 @@ function ConnectionWorkspace({ canManage }: { canManage: boolean }) {
                 <button type="button" className="connection-row" aria-current={item.id === selected}
                   onClick={() => setSelected(item.id)}>
                   <strong>{item.name}</strong>
-                  <small>{adapters.find(a => a.key === item.adapterKey)?.displayName ?? item.adapterKey}</small>
+                  <small>{providerName(item.adapterKey)}</small>
                   <Status value={status} label={t(statusLabels[status])} />
                 </button>
               </li>
@@ -180,6 +182,7 @@ function ConnectionForm({ connection, adapters, canManage, onSaved, onGone }: {
   onGone: () => void;
 }) {
   const [adapterKey, setAdapterKey] = useState(connection?.adapterKey ?? '');
+  const providerName = useProviderName(adapters);
   const [draft, setDraft] = useState<ConnectionDraft>({
     name: connection?.name ?? '', settings: { ...(connection?.settings ?? {}) },
   });
@@ -247,7 +250,7 @@ function ConnectionForm({ connection, adapters, canManage, onSaved, onGone }: {
         </SelectField>
       ) : (
         <div>
-          <strong>{t('connections.system')}</strong>: {adapter?.displayName ?? connection.adapterKey}
+          <strong>{t('connections.system')}</strong>: {providerName(connection.adapterKey)}
           <p className="connection-help">{t('connections.systemFixed')}</p>
           {sourceLocked && <p className="connection-help" id="connection-source-locked">{t('connections.sourceLocked')}</p>}
         </div>

@@ -7,11 +7,16 @@ import {
   submitGuidedModuleCode,
   withdrawGuidedModuleSubmission,
 } from '../api/generated/v1';
-import type { GuidedModuleDraftResponse, ModuleProjectImportResponse } from '../api/generated/v1';
+import type {
+  GuidedModuleDraftResponse,
+  GuidedProviderResponse,
+  ModuleProjectImportResponse,
+} from '../api/generated/v1';
 import { ActionButton, ActionLink } from '../components/ActionButton';
 import { ConfirmPanel, FormActions } from '../components/FormFields';
 import { HelpText } from '../components/HelpText';
 import { Notice } from '../components/Notice';
+import { useProviderName } from '../components/providerNames';
 import { t } from '../localization';
 import { hashFor } from '../routing';
 import { AuthoringCodeFiles, codeKindLabel } from './AuthoringCodeFiles';
@@ -47,7 +52,8 @@ export function AuthoringCodeDraft({
   canReview?: boolean;
 }) {
   const [draft, setDraft] = useState(initial);
-  const [provider, setProvider] = useState<string | null>(null);
+  const [providers, setProviders] = useState<GuidedProviderResponse[]>([]);
+  const providerName = useProviderName(providers);
   const [installed, setInstalled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -64,8 +70,7 @@ export function AuthoringCodeDraft({
     const controller = new AbortController();
     void listGuidedModuleProviders({ signal: controller.signal })
       .then(({ data }) => {
-        const match = data?.find((item) => item.adapterKey === adapterKey);
-        if (!controller.signal.aborted && match?.displayName) setProvider(match.displayName);
+        if (!controller.signal.aborted && data) setProviders(data);
       })
       .catch(() => undefined);
     if (moduleId)
@@ -163,7 +168,7 @@ export function AuthoringCodeDraft({
             {name}
           </h2>
         }
-        provider={provider ?? adapterKey}
+        provider={adapterKey ? providerName(adapterKey) : ''}
         kind={kind ?? undefined}
         version={version || undefined}
         stage={stage}

@@ -28,6 +28,9 @@ public sealed record AdapterCommandResponse(
     int DefaultDeadlineSeconds,
     int MaximumDeadlineSeconds);
 
+/// <summary>An installed adapter's key and the name the adapter gives itself, for naming a provider held only by its key.</summary>
+public sealed record AdapterNameResponse(string AdapterKey, string DisplayName);
+
 /// <summary>One kind of outside system this installation can connect to, as the adapter itself describes it.</summary>
 public sealed record AdapterResponse(
     string Key,
