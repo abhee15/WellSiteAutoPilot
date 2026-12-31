@@ -161,7 +161,9 @@ test('the execution panel asks for confirmation and takes no command input', () 
 });
 
 test('the inbox offers Execute only for executable rows, and only with the control permission', () => {
-  const rows = [approved, { ...approved, id: 'b', command: 'ADVISORY_REVIEW' }, { ...approved, id: 'c', status: 'Created' }];
+  // The server never marks advice or an undecided proposal ready to execute.
+  const rows = [approved, { ...approved, id: 'b', command: 'ADVISORY_REVIEW', readyToExecute: false },
+    { ...approved, id: 'c', status: 'Created', readyToExecute: false }];
   const withExecute = renderToStaticMarkup(createElement(page.RecommendationInboxTable, {
     items: rows, nowUtc, onExecute: () => {},
   }));

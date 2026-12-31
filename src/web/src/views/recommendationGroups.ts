@@ -1,5 +1,9 @@
 import type { RecommendationSummaryResponse } from '../api/generated/v1/types.gen';
-import { recommendationIsAwaiting, recommendationIsReadyToExecute, recommendationNeedsPerson } from './recommendationInbox';
+import {
+  recommendationIsAwaiting,
+  recommendationIsReadyToExecute,
+  recommendationNeedsPerson,
+} from './recommendationInbox';
 
 /**
  * The proposals of one logic (one configured logic, or one module for proposals with no configuration). A logic that
@@ -28,6 +32,7 @@ export type ProposalConnectionGroup = {
 };
 
 const time = (value?: string | null) => Date.parse(value ?? '') || 0;
+const needsPerson = (logic: Pick<ProposalLogicGroup, 'awaiting' | 'ready'>) => logic.awaiting + logic.ready > 0;
 
 /**
  * Proposals under the connection their asset reads from, then under their logic, then one row each. Connections with
@@ -86,7 +91,7 @@ export function groupProposalsByLogic(
               time(b.createdAtUtc) - time(a.createdAtUtc),
           ),
         }))
-        .sort((a, b) => Number(b.awaiting + b.ready > 0) - Number(a.awaiting + a.ready > 0) || time(b.latestAtUtc) - time(a.latestAtUtc)),
+        .sort((a, b) => Number(needsPerson(b)) - Number(needsPerson(a)) || time(b.latestAtUtc) - time(a.latestAtUtc)),
     }))
     .sort((a, b) => {
       if ((a.connectionId === null) !== (b.connectionId === null)) return a.connectionId === null ? 1 : -1;
