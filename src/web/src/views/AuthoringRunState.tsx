@@ -2,7 +2,7 @@ import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { ActionButton } from '../components/ActionButton';
 import { AddNamedStep, AlarmFields, ExpressionField } from './AuthoringLogic';
-import { CardHead, NoteField } from './AuthoringCard';
+import { CardHead, useStepNote } from './AuthoringCard';
 import { NameField, useAuthoringNames, useGuardedRemove } from './AuthoringNames';
 import { SelectField, TextField } from '../components/FormFields';
 import { Notice } from '../components/Notice';
@@ -91,6 +91,7 @@ export function AuditCard({
 }) {
   const names = useAuthoringNames(rules, inputNames, onChange);
   const item = (rules.audits ?? [])[index];
+  const note = useStepNote(item?.id ?? '', item?.note, (next) => onChange(updateAudit(rules, index, { note: next })));
   if (!item) return null;
   const form = auditFormOf(item);
   return (
@@ -100,13 +101,16 @@ export function AuditCard({
         name={item.id}
         meta={[form === 'formula' ? item.check : item.expected && '= ' + item.expected]}
         actions={
-          <ActionButton
-            label={t('flow.removeAudit')}
-            icon={Trash2}
-            iconOnly
-            variant="quiet"
-            onClick={() => onChange(removeAudit(rules, index))}
-          />
+          <>
+            {note.add}
+            <ActionButton
+              label={t('flow.removeAudit')}
+              icon={Trash2}
+              iconOnly
+              variant="quiet"
+              onClick={() => onChange(removeAudit(rules, index))}
+            />
+          </>
         }
       />
       <div className="authoring-card-body">
@@ -193,7 +197,7 @@ export function AuditCard({
         alarm={item.onFail.alarm}
         onChange={(alarm) => onChange(updateAudit(rules, index, { onFail: { ...item.onFail, alarm } }))}
       />
-      <NoteField note={item.note} onChange={(note) => onChange(updateAudit(rules, index, { note }))} />
+      {note.field}
     </>
   );
 }
@@ -257,6 +261,7 @@ export function StateCard({
   const names = useAuthoringNames(rules, inputNames, onChange);
   const guard = useGuardedRemove(names);
   const item = (rules.state ?? [])[index];
+  const note = useStepNote(item?.name ?? '', item?.note, (next) => onChange(updateState(rules, index, { note: next })));
   if (!item) return null;
   return (
     <>
@@ -264,13 +269,16 @@ export function StateCard({
         tag={t('flow.tagState')}
         name={item.name}
         actions={
-          <ActionButton
-            label={t('flow.removeState')}
-            icon={Trash2}
-            iconOnly
-            variant="quiet"
-            onClick={() => guard.remove('state', item.name, () => onChange(removeState(rules, index)))}
-          />
+          <>
+            {note.add}
+            <ActionButton
+              label={t('flow.removeState')}
+              icon={Trash2}
+              iconOnly
+              variant="quiet"
+              onClick={() => guard.remove('state', item.name, () => onChange(removeState(rules, index)))}
+            />
+          </>
         }
       />
       {guard.notice}
@@ -294,7 +302,7 @@ export function StateCard({
           ))}
         </SelectField>
       </div>
-      <NoteField note={item.note} onChange={(note) => onChange(updateState(rules, index, { note }))} />
+      {note.field}
     </>
   );
 }

@@ -512,6 +512,29 @@ test('a fold is CollapsibleSection, so every one has the same chevron, title siz
   assert.equal('<CollapsibleSection title="Raw schema" quiet>'.match(raw), null, 'the shared section is not a bare fold');
 });
 
+test('a step note folds behind Add note: useStepNote owns the note box, and each card places both of its parts', () => {
+  // An empty note takes no room in module authoring, a written one always shows, and the two parts sit in the same
+  // places on every step. A card that drew its own note box, or took the hook's box without its button, would drift.
+  const owner = 'views/AuthoringCard.tsx';
+  assert.deepEqual(offenders(/'flow\.note(?:Help)?'/, { except: [owner, 'localization.ts'] }), [],
+    'draw a step note with useStepNote from views/AuthoringCard, never a TextAreaField of its own');
+  const uses = code.filter(path => rel(path) !== owner && /\buseStepNote\(/.test(source(path)));
+  let calls = 0;
+  for (const path of uses) {
+    const text = source(path);
+    const names = [...text.matchAll(/const (\w+) = useStepNote\(/g)].map(match => match[1]);
+    calls += names.length;
+    assert.equal(names.length, (text.match(/\buseStepNote\(/g) ?? []).length, `${rel(path)}: keep useStepNote's result in a const`);
+    for (const name of names) {
+      assert.match(text, new RegExp(`actions=\\{\\s*<>\\s*\\{${name}\\.add\\}`), `${rel(path)}: ${name}.add goes first in CardHead's actions`);
+      assert.match(text, new RegExp(`\\{${name}\\.field\\}`), `${rel(path)}: ${name}.field goes where the note box sits`);
+    }
+  }
+  // Inputs, settings, tables, checks, derived values, rules, run state and decisions: eight cards.
+  assert.ok(calls >= 8, `every step card takes its note from useStepNote (found ${calls})`);
+  assert.match('actions={\n  <>\n    {note.add}', /actions=\{\s*<>\s*\{note\.add\}/, 'the guard sees the button first in the actions');
+});
+
 test('an empty list or pane is EmptyState (EmptyRow in a table), never a Notice or a page\'s own note', () => {
   // One look for "nothing here": muted and centred in the panel, with an optional hint and action. The class belongs
   // to the two components; a page that writes it, or puts the line in its own paragraph style, drifts.

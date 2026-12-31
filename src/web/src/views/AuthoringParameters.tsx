@@ -2,7 +2,7 @@ import { Trash2 } from 'lucide-react';
 import { ActionButton } from '../components/ActionButton';
 import { AddNamedStep, nameProblemCopy } from './AuthoringLogic';
 import { NameField, useAuthoringNames, useGuardedRemove } from './AuthoringNames';
-import { CardHead, NoteField } from './AuthoringCard';
+import { CardHead, useStepNote } from './AuthoringCard';
 import { CheckboxField, NumberField, SelectField, TextField } from '../components/FormFields';
 import { Section } from '../components/Section';
 import { t } from '../localization';
@@ -97,6 +97,9 @@ export function ParameterCard({
   const names = useAuthoringNames(rules, inputNames, onChange);
   const guard = useGuardedRemove(names);
   const item = rules.parameters[index];
+  const note = useStepNote(item?.id || t('flow.unnamed'), item?.note, (next) =>
+    onChange(updateParameter(rules, index, { note: next })),
+  );
   if (!item) return null;
   return (
     <>
@@ -105,13 +108,16 @@ export function ParameterCard({
         name={item.id || t('flow.unnamed')}
         meta={[item.default !== null && item.default + (item.unit ? ' ' + item.unit : '')]}
         actions={
-          <ActionButton
-            label={t('flow.removeParameter')}
-            icon={Trash2}
-            iconOnly
-            variant="quiet"
-            onClick={() => guard.remove('setting', item.id, () => onChange(removeParameter(rules, index)))}
-          />
+          <>
+            {note.add}
+            <ActionButton
+              label={t('flow.removeParameter')}
+              icon={Trash2}
+              iconOnly
+              variant="quiet"
+              onClick={() => guard.remove('setting', item.id, () => onChange(removeParameter(rules, index)))}
+            />
+          </>
         }
       />
       {guard.notice}
@@ -233,7 +239,7 @@ export function ParameterCard({
           onChange={(event) => onChange(updateParameter(rules, index, { assignable: event.target.checked }))}
         />
       </div>
-      <NoteField note={item.note} onChange={(note) => onChange(updateParameter(rules, index, { note }))} />
+      {note.field}
     </>
   );
 }
