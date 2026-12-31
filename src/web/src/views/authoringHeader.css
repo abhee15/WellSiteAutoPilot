@@ -21,7 +21,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-8) var(--space-12);
-  flex: 1 1 20em;
+  flex: 1 1 calc(var(--layout-field-min) * 2);
   min-width: 0;
 }
 

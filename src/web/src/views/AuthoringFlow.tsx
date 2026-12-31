@@ -723,7 +723,7 @@ export function AuthoringFlow({
         actionNote={
           (justSaved && !unsaved) || (!locked && (saveBlocker || submitBlocker)) ? (
             <>
-              {justSaved && !unsaved && <p role="status">{t('flow.saved')}</p>}
+              {justSaved && !unsaved && <HelpText announce>{t('flow.saved')}</HelpText>}
               {!locked && saveBlocker && <HelpText id="authoring-save-blocker">{saveBlocker}</HelpText>}
               {!locked && submitBlocker && <HelpText id="authoring-submit-blocker">{submitBlocker}</HelpText>}
             </>

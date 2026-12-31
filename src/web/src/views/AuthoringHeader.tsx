@@ -73,10 +73,8 @@ export function AuthoringHeader({
             </span>
             {kind && <span className="authoring-header-fact">{kind}</span>}
             {version && <span className="authoring-header-fact">{t('flow.versionShort', { version })}</span>}
-            {/* A live region, so submitting, withdrawing or approving is heard as the status changes. */}
-            <span role="status">
-              <StatusIndicator tone={tone} label={label()} />
-            </span>
+            {/* Announced, so submitting, withdrawing or approving is heard as the status changes. */}
+            <StatusIndicator tone={tone} label={label()} announce />
           </div>
         </div>
         <div className="authoring-header-actions">{actions}</div>
