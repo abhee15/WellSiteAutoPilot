@@ -124,7 +124,7 @@ it('lists each input by the name the module gives it and each target by its name
   const inputTable = within(screen.getByRole('table', { name: 'Input bindings' }));
   expect(inputTable.getAllByText('input-1')).toHaveLength(2);
   expect(inputTable.getAllByText('foresite')).toHaveLength(4);
-  expect(inputTable.getByText('RPOC-00007', { selector: 'code' })).toBeTruthy();
+  expect(inputTable.getAllByText('RPOC-00007', { selector: 'code' })).toHaveLength(2);
   expect(await accessibilityViolations(view.container)).toEqual([]);
 });
 
