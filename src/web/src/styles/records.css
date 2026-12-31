@@ -254,30 +254,6 @@
   font-size: var(--font-size-control);
 }
 
-.execution-detail-output {
-  border-top: var(--border-width-thin) solid var(--color-border-subtle);
-  padding-top: var(--space-14);
-}
-
-.execution-detail-output summary {
-  cursor: pointer;
-}
-
-.execution-detail-output pre {
-  max-height: var(--layout-list-max);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  overflow-y: auto;
-  padding: var(--space-14);
-  background: var(--color-surface-code);
-  border: var(--border-width-thin) solid var(--color-border-subtle);
-  border-radius: var(--radius-6);
-}
-
-.execution-detail-output p {
-  color: var(--color-text-warning);
-}
-
 /* An inline problem reads as a notice, not as loose coloured text. */
 .execution-detail-error {
   margin: var(--space-12) 0;

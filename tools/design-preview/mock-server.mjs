@@ -447,6 +447,14 @@ http.createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify({ isGroupingNode: assetId === id(10), items, hasMore: false })); return;
   }
+  // A run history: newest first for one configuration, optionally on one asset, so the inspector beside it can open.
+  if (url.pathname === '/api/v1/executions/history' && req.method === 'GET') {
+    const items = executions.filter(item => (!url.searchParams.has('assetId') || item.assetId === url.searchParams.get('assetId')) &&
+      item.logicInstanceId === url.searchParams.get('configuredLogicId'))
+      .sort((a, b) => b.requestedAtUtc.localeCompare(a.requestedAtUtc));
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ items: items.slice(0, Number(url.searchParams.get('limit') ?? 25)), nextCursor: null })); return;
+  }
   const one = url.pathname.match(/^\/api\/v1\/(executions|assets)\/([^/]+)$/);
   if (one && one[2] !== 'owners' && req.method === 'GET') {
     const list = one[1] === 'executions' ? executions : assets;

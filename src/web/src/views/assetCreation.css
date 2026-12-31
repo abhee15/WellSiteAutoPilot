@@ -14,9 +14,6 @@
 .asset-create-form > .ui-notice, .asset-create-actions { grid-column: 1 / -1; }
 .asset-create-hint { margin: 0; padding: var(--space-8) 0; }
 .asset-create-form .asset-create-hint { padding: 0; }
-.asset-create-schema pre { overflow-x: auto; white-space: pre-wrap;
-  overflow-wrap: anywhere; padding: var(--space-12);
-  background: var(--color-surface-code); }
 .asset-select { background: transparent; border: 0; text-align: start;
   text-decoration: underline; color: var(--color-text-link);
   font: inherit; cursor: pointer; padding: 0; }
