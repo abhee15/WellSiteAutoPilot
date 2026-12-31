@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import type { AdapterOperationsResponse, AdapterOperationResponse } from '../../src/api/generated/v1/types.gen';
 import { AdaptersPanel } from '../../src/views/AdaptersPanel';
 import { readAs, readingRows } from '../../src/views/AdapterReadings';
-import { declarableSources } from '../../src/views/AuthoringInputCard';
+import { declarableSources } from '../../src/views/inputPresentation';
 import { loadAdapterOperations } from '../../src/views/adapterOperations';
 import { ConnectionsError } from '../../src/views/connections';
 import { accessibilityViolations } from './axe';

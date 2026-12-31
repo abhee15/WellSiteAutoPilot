@@ -544,6 +544,29 @@ test('a fold is CollapsibleSection, so every one has the same chevron, title siz
   assert.equal('<CollapsibleSection title="Raw schema" quiet>'.match(raw), null, 'the shared section is not a bare fold');
 });
 
+test('a step note folds behind Add note: useStepNote owns the note box, and each card places both of its parts', () => {
+  // An empty note takes no room in module authoring, a written one always shows, and the two parts sit in the same
+  // places on every step. A card that drew its own note box, or took the hook's box without its button, would drift.
+  const owner = 'views/AuthoringCard.tsx';
+  assert.deepEqual(offenders(/'flow\.note(?:Help)?'/, { except: [owner, 'localization.ts'] }), [],
+    'draw a step note with useStepNote from views/AuthoringCard, never a TextAreaField of its own');
+  const uses = code.filter(path => rel(path) !== owner && /\buseStepNote\(/.test(source(path)));
+  let calls = 0;
+  for (const path of uses) {
+    const text = source(path);
+    const names = [...text.matchAll(/const (\w+) = useStepNote\(/g)].map(match => match[1]);
+    calls += names.length;
+    assert.equal(names.length, (text.match(/\buseStepNote\(/g) ?? []).length, `${rel(path)}: keep useStepNote's result in a const`);
+    for (const name of names) {
+      assert.match(text, new RegExp(`actions=\\{\\s*<>\\s*\\{${name}\\.add\\}`), `${rel(path)}: ${name}.add goes first in CardHead's actions`);
+      assert.match(text, new RegExp(`\\{${name}\\.field\\}`), `${rel(path)}: ${name}.field goes where the note box sits`);
+    }
+  }
+  // Inputs, settings, tables, checks, derived values, rules, run state and decisions: eight cards.
+  assert.ok(calls >= 8, `every step card takes its note from useStepNote (found ${calls})`);
+  assert.match('actions={\n  <>\n    {note.add}', /actions=\{\s*<>\s*\{note\.add\}/, 'the guard sees the button first in the actions');
+});
+
 test('an empty list or pane is EmptyState (EmptyRow in a table), never a Notice or a page\'s own note', () => {
   // One look for "nothing here": muted and centred in the panel, with an optional hint and action. The class belongs
   // to the two components; a page that writes it, or puts the line in its own paragraph style, drifts.
@@ -673,4 +696,47 @@ test("an authoring field's required mark comes from its step's description in fi
     "mark a field with required={isRequired(<kind>Fields, '<field>', item, context)} so Save and the mark agree");
   assert.equal([...'  required\n  required={item.when === ""}\n  required={isRequired(a)}'.matchAll(literal)].length, 2,
     'the guard sees a bare mark and a hand-made condition');
+});
+
+test("a binding's internal ids show only as code in technical detail, never as the name of an input or provider", () => {
+  // A saved configuration pairs each input with each asset by the module's input id ("input-1"), the adapter key
+  // ("foresite") and the provider's own asset id. People read an input by the name the module gives it
+  // (views/revisionBindings.ts); the ids are technical detail, written as <code> under Technical details.
+  const raw = /^(?:requirementId|providerId|providerAssetExternalId)$/;
+  const shown = (name, text) => {
+    const found = [];
+    const visit = node => {
+      if (ts.isJsxExpression(node) && node.expression && ts.isJsxElement(node.parent)) {
+        const expression = node.expression;
+        const property = ts.isPropertyAccessExpression(expression) ? expression.name.text : null;
+        const tag = node.parent.openingElement.tagName.getText();
+        if (property && raw.test(property) && tag !== 'code') found.push(`${name}: <${tag}>{${expression.getText()}}`);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX));
+    return found;
+  };
+  assert.deepEqual(code.filter(path => path.endsWith('.tsx')).flatMap(path => shown(rel(path), source(path))), [],
+    'name the input with inputName (describeRevisionBindings), or show the id as <code> in a technical disclosure');
+  assert.equal(shown('x.tsx', '<li><strong>{binding.requirementId}</strong> · {binding.providerId}</li>').length, 2,
+    'the guard sees a raw id used as a name');
+  assert.deepEqual(shown('x.tsx', '<td><code>{binding.requirementId}</code></td><strong title={o.requirementId}>{name}</strong>'), [],
+    'an id in code or in a tooltip is allowed');
+});
+
+test('lists and tables name an asset with assetShortLabel; the connection-qualified identity is pinned to detail views', () => {
+  // docs/design/asset-identity-presentation-audit.md: a list states each fact once and adds the Connection only to tell
+  // same-named assets apart. The full identity (`assetIdentityLabel`) belongs to a run's detail, decision panes, the
+  // editor's choices and a revision's technical details. A new caller is a choice to make on purpose: add it here.
+  const pinned = {
+    'views/runContext.ts': 4, 'views/ConfiguredLogicSetupPanel.tsx': 1, 'views/ExecutionDetailPanel.tsx': 4,
+    'views/ActivityPage.tsx': 1, 'views/RecommendationsPage.tsx': 1, 'views/ConfiguredRevisionDetails.tsx': 1,
+    'views/OverviewPage.tsx': 1, 'views/RunRecommendations.tsx': 1, 'views/ControlActionsPanel.tsx': 1,
+  };
+  const call = /\bassetIdentityLabel\(/g;
+  const actual = Object.fromEntries(code.map(path => [rel(path), (source(path).match(call) ?? []).length]).filter(([, count]) => count > 0));
+  assert.deepEqual(actual, pinned, 'name assets in a list, row or summary with assetShortLabel (or executionAssetLabel for a run)');
+  for (const list of ['views/scheduleOverview.ts', 'views/ConfigurationList.tsx', 'views/ConfiguredLogicRevisionOverview.tsx'])
+    assert.equal(actual[list], undefined, `${list} is a list or summary`);
 });
