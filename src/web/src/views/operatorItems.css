@@ -26,8 +26,9 @@
   .operator-item-context { flex-basis: 100%; }
 }
 
+/* The status cell holds one "awaiting decision" label: the wide one beside the outcome, or the compact one when the list
+   stacks into cards and the outcome line is hidden. Never both. */
 .run-pending-compact { display: none; }
-.operations-layout[data-has-selection='true'] .run-pending-compact { display: block; }
 
 .operator-item-proposal { flex-basis: 100%; font-weight: var(--font-weight-medium); }
 .run-compact-context { display: none; }
