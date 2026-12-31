@@ -66,7 +66,8 @@ const executions = [
 const responses = {
   '/api/v1/security/me': { userId: id(900), identityName: 'FIELD\\10482267', displayName: 'Alex Rivera', isActive: true,
     permissions: ['assets.read', 'assets.manage', 'configured-logic.read', 'configured-logic.manage', 'executions.read',
-      'executions.request', 'recommendations.read', 'recommendations.decide', 'logic.read', 'logic.manage', 'security.manage'] },
+      'executions.request', 'recommendations.read', 'recommendations.decide', 'logic.read', 'logic.manage', 'security.manage'],
+    roleNames: ['Admin'] },
   '/api/v1/system/health': { status: 'Degraded', unhealthyCount: 1 },
   '/api/v1/system/info': { product: 'WellSite AutoPilot', components: [
     { name: 'Server', version: '0.1.0', status: 'Healthy' }, { name: 'Integration Gateway', version: '0.1.0', status: 'Healthy' },
@@ -145,7 +146,17 @@ const emptyDraft = { id: id(1201), revision: 1, sourceHints: [], rulesJson: null
     publisher: 'WellSite AutoPilot', runtime: 'DotNet', executionProfile: 'ScheduledOneShot', entryPoint: 'contract.unset',
     minimumSdkVersion: '1.2.0', assetRequirements: [{ role: 'asset', minimumCount: 1, maximumCount: 1, requiredTraits: [] }],
     dataRequirements: [], commandRequirements: [], outputRequirements: [] }) };
+// An approved version, copied from the sample, with a name as long as authors give them: the header's read-only state,
+// where the name is a heading, the status says Approved and the actions are Copy as new module and Create new version.
+// It is opened by address only, so the drafts list and every other review stay as they were.
+const approvedManifest = JSON.parse(authoringDraft.manifestJson);
+const approvedDraft = { ...authoringDraft, id: id(1202),
+  manifestJson: JSON.stringify({ ...approvedManifest, moduleId: 'authoring.00000000-0000-4000-8000-000000001202',
+    displayName: 'Target fillage - speed window (VFD) copy' }),
+  origin: { kind: 'Sample', sourceId: sampleInfo.id, sourceTitle: sampleInfo.title, sourceVersion: null },
+  latestReview: { revision: 3, status: 'Approved', submittedAtUtc: iso(50), decidedAtUtc: iso(40), decisionBy: 'FIELD\\reviewer' } };
 Object.assign(responses, {
+  ['/api/v1/guided-module-drafts/' + approvedDraft.id]: approvedDraft,
   '/api/v1/guided-module-drafts': [emptyDraft, authoringDraft],
   ['/api/v1/guided-module-drafts/' + authoringDraft.id]: authoringDraft,
   ['/api/v1/guided-module-drafts/' + emptyDraft.id]: emptyDraft,
@@ -445,6 +456,14 @@ http.createServer(async (req, res) => {
       ? [{ configuration: configuredDetail, nextScheduledAtUtc: configuredDetail.nextRunAtUtc }] : [];
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify({ isGroupingNode: assetId === id(10), items, hasMore: false })); return;
+  }
+  // A run history: newest first for one configuration, optionally on one asset, so the inspector beside it can open.
+  if (url.pathname === '/api/v1/executions/history' && req.method === 'GET') {
+    const items = executions.filter(item => (!url.searchParams.has('assetId') || item.assetId === url.searchParams.get('assetId')) &&
+      item.logicInstanceId === url.searchParams.get('configuredLogicId'))
+      .sort((a, b) => b.requestedAtUtc.localeCompare(a.requestedAtUtc));
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ items: items.slice(0, Number(url.searchParams.get('limit') ?? 25)), nextCursor: null })); return;
   }
   const one = url.pathname.match(/^\/api\/v1\/(executions|assets)\/([^/]+)$/);
   if (one && one[2] !== 'owners' && req.method === 'GET') {

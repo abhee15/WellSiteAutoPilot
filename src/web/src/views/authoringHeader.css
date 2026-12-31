@@ -1,0 +1,141 @@
+/* The module authoring header (AuthoringHeader.tsx; docs/design/ui-conventions.md, "Module authoring header").
+   One row: the way back, the name, what the module is and where it stands, then its actions on the right, everything
+   centred on one line so nothing sits at its own height. The row wraps by the header's own width, never the window's:
+   first the actions go under the identity (still on the right), then on a phone the facts go under the name and the
+   actions start the next line. */
+.authoring-header {
+  container-type: inline-size;
+  display: grid;
+  gap: var(--space-6);
+}
+
+/* Top-aligned, not centred: when the facts wrap under the name, centring would move the buttons off the name's line.
+   The name's line and the buttons are both a control tall, so their centres meet. */
+.authoring-header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-8) var(--space-16);
+}
+
+.authoring-header-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-12);
+  flex: 1 1 calc(var(--layout-field-min) * 2);
+  min-width: 0;
+}
+
+/* The name is as wide as it needs (the field as wide as a form field and a half) and gives up room first: a long name
+   ends in an ellipsis (the heading carries it whole as its title) and the field scrolls its own text. The facts follow
+   it directly, not at the far end of the row. */
+.authoring-header-title {
+  display: flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.authoring-header-title > .ui-field {
+  width: calc(var(--layout-field-min) * 1.5);
+  max-width: 100%;
+  min-width: 0;
+}
+
+.authoring-header-name {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-size-section-heading);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-heading);
+}
+
+.authoring-header-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+/* The provider is fixed once the module exists, so it is a quiet tag beside the name, not a field. */
+.authoring-provider-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-2) var(--space-10);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-canvas);
+  border: var(--border-width-thin) solid var(--color-border-subtle);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-tag);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
+
+.authoring-header-fact {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+  white-space: nowrap;
+}
+
+.authoring-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  margin-inline-start: auto;
+}
+
+/* One quiet line under the row: what the module is about on the left, under the name; what the actions need on the
+   right, under the buttons. */
+.authoring-header-notes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-24);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+}
+
+.authoring-header-notes p {
+  margin: 0;
+}
+
+/* Lines up with the name, past the back button. */
+.authoring-header-about {
+  display: grid;
+  gap: var(--space-4);
+  padding-inline-start: calc(var(--size-control) + var(--space-12));
+}
+
+.authoring-header-action-note {
+  display: grid;
+  justify-items: end;
+  gap: var(--space-4);
+  margin-inline-start: auto;
+  text-align: end;
+}
+
+/* Below about 57em (a 1024 screen, with the menu open or not) only what the actions need stays: the note about the
+   module is history or repeats the status, and a laptop and wider keep it. */
+@container (width < 57em) {
+  .authoring-header-note {
+    display: none;
+  }
+}
+
+/* A phone: the facts go under the name and the actions start their own line. */
+@container (width < 30em) {
+  .authoring-header-action-note {
+    justify-items: start;
+    margin-inline-start: 0;
+    text-align: start;
+  }
+
+  .authoring-header-actions {
+    margin-inline-start: 0;
+  }
+}

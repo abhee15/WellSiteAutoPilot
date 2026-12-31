@@ -44,11 +44,13 @@ export function statusTone(value?: string | null): StatusTone {
   return (value ? TONES[normalize(value)] : undefined) ?? 'neutral';
 }
 
-/** A tone and a word, for the places that already know both. Prefer `Status` when you have the reported value. */
-export function StatusIndicator({ tone, label }: { tone: StatusTone; label: string }) {
+/** A tone and a word, for the places that already know both. Prefer `Status` when you have the reported value.
+ *  `announce` makes it a polite live region, for a status that changes because of what the person just did (a module
+ *  submitted for review), so the change is heard as well as seen. */
+export function StatusIndicator({ tone, label, announce = false }: { tone: StatusTone; label: string; announce?: boolean }) {
   const Icon = ICONS[tone];
   return (
-    <span className="status-indicator" data-tone={tone}>
+    <span className="status-indicator" data-tone={tone} role={announce ? 'status' : undefined}>
       <Icon className="status-indicator-icon" size={14} strokeWidth={2} aria-hidden="true" focusable="false" />
       <span className="status-indicator-label">{label}</span>
     </span>

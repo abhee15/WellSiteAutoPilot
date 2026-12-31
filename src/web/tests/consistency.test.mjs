@@ -86,7 +86,39 @@ test('every list and detail page uses the same 2:3 columns, and an empty details
     assert.match(rule, columns, `${selector} must give the list two parts and the details three`);
   }
   assert.match(source(join(root, 'views/splitLayout.css')),
-    /\.split-layout:not\(\.runs-layout\) > \.split-panes > \.split-selected \{ background: var\(--color-surface-panel\)/);
+    /\.split-layout:not\(\.split-shared\) > \.split-panes > \.split-selected \{ background: var\(--color-surface-panel\)/);
+});
+
+test('a pane draws one frame: a list and details inside another card share it, never a card inside a card', () => {
+  // A descendant selector once framed every details pane under a list page, so a run history inside a configuration's
+  // card drew a second card whose edges stopped short of the first. Pane frames take child combinators and skip
+  // .split-shared; a nested history or the Activity list is .split-shared, and its panes are never .panel.
+  const unscoped = css => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .filter(([, , body]) => /(?:^|;)\s*border(?:-radius)?\s*:/.test(body))
+    .flatMap(([, selectors]) => selectors.split(',').map(selector => selector.trim()))
+    .filter(selector => /\.split-(?:selected|browse)$/.test(selector))
+    .filter(selector => !/:not\(\.split-shared\) > \.split-panes > \.split-(?:selected|browse)$/.test(selector));
+  assert.deepEqual(unscoped(source(join(root, 'views/splitLayout.css'))), []);
+  assert.deepEqual(unscoped('.runs-layout:not(.activity-layout) .split-selected { border: 1px solid; }'),
+    ['.runs-layout:not(.activity-layout) .split-selected'], 'the guard sees the old descendant rule');
+  assert.deepEqual(unscoped('.split-layout:not(.split-shared) > .split-panes > .split-selected { border: 1px solid; }'), []);
+  for (const file of ['views/ExecutionHistory.tsx', 'views/ActivityPage.tsx']) {
+    const page = source(join(root, file));
+    assert.match(page, /split-layout runs-layout split-shared/, `${file} sits inside a card, so its panes share it`);
+    assert.doesNotMatch(page, /['"]panel split-(?:browse|selected)\b/, `${file}: a shared pane is not a .panel`);
+  }
+});
+
+test('preformatted text is CodeBlock: one look from codeBlock.css, no page class and no raw <pre>', () => {
+  // Seven pages each styled their own <pre>; the run output kept a class from an old wrapper and showed a border along
+  // its top edge only. CodeBlock takes no className, so a page cannot give one block a look the others lack.
+  assert.deepEqual(offenders(/<pre\b/, { except: ['components/CodeBlock.tsx'] }).filter(path => path.endsWith('.tsx')), [],
+    'Use <CodeBlock label=...> from components/CodeBlock instead of <pre>');
+  assert.deepEqual(code.filter(path => /<CodeBlock\b[^>]*\bclassName=/.test(source(path))).map(rel), [],
+    'CodeBlock owns its look; place it with the container, not a class');
+  assert.match(source(join(root, 'components/CodeBlock.tsx')), /className="code-block"/);
+  assert.match('<pre className="x">', /<pre\b/);
+  assert.doesNotMatch('<CodeBlock label="x">', /<pre\b/);
 });
 
 test('sections load their code on demand, while the styles stay one sheet in a fixed order', () => {
@@ -533,6 +565,29 @@ test('a step note folds behind Add note: useStepNote owns the note box, and each
   // Inputs, settings, tables, checks, derived values, rules, run state and decisions: eight cards.
   assert.ok(calls >= 8, `every step card takes its note from useStepNote (found ${calls})`);
   assert.match('actions={\n  <>\n    {note.add}', /actions=\{\s*<>\s*\{note\.add\}/, 'the guard sees the button first in the actions');
+});
+
+test('module authoring has one header, AuthoringHeader, for drafts built in the app and code drafts alike', () => {
+  // The header had drifted into a row of fields, notices and buttons at different heights. One component now owns the
+  // way back, the name, the facts, the status, the actions and the quiet line under them; a draft view that drew its own
+  // All modules link or status notice beside its buttons would bring the drift back.
+  for (const view of ['views/AuthoringFlow.tsx', 'views/AuthoringCodeDraft.tsx']) {
+    const text = source(join(root, view));
+    assert.match(text, /<AuthoringHeader\b/, `${view}: draw the module's header with AuthoringHeader`);
+    assert.doesNotMatch(text, /<header\b/, `${view}: the header belongs to AuthoringHeader`);
+  }
+  assert.deepEqual(offenders(/authoring-workbench-header|authoring-flow-toolbar|authoring-flow-actions|authoring-identity\b/), [],
+    'the old header classes are gone; style the header in views/authoringHeader.css');
+  // A hidden label is only for a field that is itself the title of what the page edits.
+  assert.deepEqual(offenders(/\bhideLabel\b/, { except: ['components/FormFields.tsx', 'views/AuthoringFlow.tsx'] }), [],
+    'show every field\'s label; hideLabel is only for the module name in its own header');
+  // Below 57em the note about the module is left out and only what the actions need stays; the real-browser review in
+  // tools/design-preview/capture-authoring.py holds the rendered header to the same width.
+  const css = oneLine(source(join(root, 'views/authoringHeader.css')));
+  assert.match(css, /@container \(width < 57em\) \{ \.authoring-header-note \{ display: none; \} \}/);
+  assert.doesNotMatch(css, /\.authoring-header-action-note \{[^}]*display: none/, 'the reason a button is unavailable always shows');
+  const capture = readFileSync(new URL('../../../tools/design-preview/capture-authoring.py', import.meta.url), 'utf8');
+  assert.match(capture, /^HEADER_NOTE_EM = 57$/m, 'capture-authoring.py must check the header at the stylesheet\'s width');
 });
 
 test('an empty list or pane is EmptyState (EmptyRow in a table), never a Notice or a page\'s own note', () => {
