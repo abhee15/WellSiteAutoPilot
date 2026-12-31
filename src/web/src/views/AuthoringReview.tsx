@@ -2,8 +2,8 @@ import { DataTable } from '../components/DataTable';
 import { TableRows, matchText } from './AuthoringTables';
 import { Section } from '../components/Section';
 import { t } from '../localization';
-import { historyLabel, sourceLabels, sourceOf, text } from './AuthoringInputCard';
-import { historyCapability, inputIsOptional, inputName, inputsOf } from './contractManifest';
+import { inputSourceLabel, text } from './inputPresentation';
+import { inputIsOptional, inputName, inputsOf } from './contractManifest';
 import { auditFormOf, emptyRules, isCondition, parseRules, rulesOfDecision } from './rulesModel';
 import { conditionText } from './ScenarioChecks';
 
@@ -84,10 +84,6 @@ export function RulesReview({
       ),
     ),
   ];
-  const sourceOfInput = (input: Record<string, unknown>) =>
-    input.requiredCapability === historyCapability
-      ? historyLabel(input)
-      : t(sourceLabels[sourceOf(input.requiredCapability)]);
   return (
     <>
       {inputs.length > 0 && (
@@ -106,7 +102,7 @@ export function RulesReview({
               {inputs.map((input) => (
                 <tr key={String(input.id)}>
                   <StepName name={inputName(input)} note={rules.inputNotes?.[inputName(input)]} />
-                  <td>{sourceOfInput(input)}</td>
+                  <td>{inputSourceLabel(input)}</td>
                   <td>{text(input.canonicalUnit)}</td>
                   <td>{typeof input.maximumAgeSeconds === 'number' ? input.maximumAgeSeconds : '—'}</td>
                   <td>{inputIsOptional(input) ? t('flow.inputOptional') : '—'}</td>

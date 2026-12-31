@@ -2,17 +2,17 @@
 
 The operator-facing identifier is the **Asset name** and, when authorized and known, the **owning Connection name**: `RPOC_00002 (ForeSite Production)`. The immutable Asset ID remains the identifier in persisted bindings, commands, links, scope checks, provenance and audit records. Do not derive identity by searching for a same-named well.
 
-Detail views, decision panes and editors show that full identity (`assetIdentityLabel`). Lists and tables state each fact once and put the Connection beside a name only to resolve ambiguity (the shared table rules in `overview-redesign-plan.md`): `assetShortLabel` for one asset and `executionAssetLabel` for a run's assets, given the Connection the view already names, such as a group heading. Under a heading for the asset's own Connection, a namesake in another Connection needs nothing added and a namesake in the same Connection adds the short ID; an asset of another Connection than the heading's names its own. Search and filters still match the Connection name.
+A run's detail, decision panes, editors and technical details show that full identity (`assetIdentityLabel`). Lists, tables and summaries (the Logic grid, Schedules, a configuration's Overview, Targets and Inputs) state each fact once and put the Connection beside a name only to resolve ambiguity (the shared table rules in `overview-redesign-plan.md`): `assetShortLabel` for one asset and `executionAssetLabel` for a run's assets, given the Connection the view already names, such as a group heading. Under a heading for the asset's own Connection, a namesake in another Connection needs nothing added and a namesake in the same Connection adds the short ID; an asset of another Connection than the heading's names its own. Search and filters still match the Connection name.
 
 ## Reviewed UI surfaces
 
 | Surface | Decision | Implementation or follow-up |
 |---|---|---|
-| Logic / Your logic grid | Show the active revision's target assets, never a union of historical revisions. Fall back to the latest saved revision only when there is no active revision. Show up to two names and an accurate remainder count. | `configurationTargetAssetIds`, `configuredTargetLabel` |
-| Logic / selected revision overview | Show named assets with owner, using the selected configuration's saved bindings. | `ConfiguredLogicRevisionOverview` |
-| Logic / revision target and provider bindings | Name each source target; retain provider IDs, roles and requirement IDs as distinct technical concepts. | `ConfiguredRevisionDetails` |
+| Logic / Your logic grid | Show the active revision's target assets, never a union of historical revisions. Fall back to the latest saved revision only when there is no active revision. Show up to two names (the Connection only to tell same-named assets apart) and an accurate remainder count. | `configurationTargetAssetIds`, `configuredTargetLabel` |
+| Logic / selected revision overview | Name the targets as a list does, using the selected configuration's saved bindings, and name the module's inputs (never the adapter keys behind them). | `ConfiguredLogicRevisionOverview`, `revisionInputNames` |
+| Logic / revision targets and inputs | **Targets** lists each asset by name (its role only when the module declares several). **Inputs** lists each input the module declares once, by the name the module gives it (alias, else quantity), with what it reads (source or history window, quantity behind an alias, filter, unit, optional), the targets it is not read on if any, and its provider only when inputs come from more than one. The saved pairs of input and asset are derived from each asset's own connection, so they are not repeated per asset. Requirement IDs, roles, provider IDs, provider asset IDs and the full asset identity stay in Technical details as distinct technical concepts. | `ConfiguredRevisionDetails`, `describeRevisionBindings` |
 | Logic / revision editor | Use name and owner in choices, overrides and data binding headings, while the select `value` remains the unchanged Asset ID. | `ConfiguredLogicSetupPanel` |
-| Logic / Schedules | Only the live revision's bound assets are relevant to a schedule, with owner-aware names. | `scheduleOverview`, `SchedulesOverview` |
+| Logic / Schedules | Only the live revision's bound assets are relevant to a schedule, named as a table names them. | `scheduleOverview`, `SchedulesOverview` |
 | Recommendations (review/execute) | The asset can be outside the initial snapshot. Use authorized asset resolution to show name and owner when available. The original ID stays in the detail tooltip. | `RecommendationsPage` |
 | Overview / Latest runs and Runs / Operations | A configured execution can intentionally have no single Asset ID. Use its saved revision context; do not invent one. | Blank configured-run labels are addressed. The run's saved revision targets resolve by name and owning Connection, including out-of-snapshot authorized lookups, through one shared helper. |
 | Assets inventory, tree, and views | Already use names for primary navigation, with Connection owners where a hierarchy needs disambiguation. | No replacement of navigation IDs |
@@ -34,6 +34,7 @@ Detail views, decision panes and editors show that full identity (`assetIdentity
 
 ## Checks
 
-- Pure labeling tests: live/draft/history revision selection, duplicates across and within Connections, unknown identity fallback.
+- Pure labeling tests: live/draft/history revision selection, duplicates across and within Connections, unknown identity fallback, and a revision's targets and inputs (`revision-bindings.test.mjs`).
+- Guards: `consistency.test.mjs` pins the files that use the full identity, so a new list or summary uses `assetShortLabel`, and allows a binding's internal IDs only as code in technical detail.
 - Interaction tests: authorized out-of-snapshot name resolution, no directory calls without `assets.read`, configuration editor labels, and header alignment in load failure.
 - Manual browser review in an environment with imported wells remains important.

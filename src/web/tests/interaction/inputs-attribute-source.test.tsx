@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { InputsEditor } from '../../src/views/AuthoringInputs';
 import { loadAdapterOperations } from '../../src/views/adapterOperations';
-import { sourceOf } from '../../src/views/AuthoringInputCard';
+import { sourceOf } from '../../src/views/inputPresentation';
 import {
   addAttributeInput,
   attributeCapability,
