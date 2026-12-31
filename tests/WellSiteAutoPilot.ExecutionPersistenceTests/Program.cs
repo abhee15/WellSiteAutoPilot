@@ -194,7 +194,8 @@ if (configuredExecution.RequestContractVersion != 2 ||
     Math.Abs(
         (configuredExecution.ScheduledForUtc.Value - scheduledForUtc.ToUniversalTime()).Ticks) >=
         TimeSpan.TicksPerMicrosecond ||
-    configuredExecution.AssetId is not null ||
+    // A run of a single-asset role records the one asset it is for; input-level fields stay V1-only.
+    configuredExecution.AssetId != configuredAssetId ||
     configuredExecution.AssetExternalId is not null ||
     configuredExecution.Quantity is not null ||
     string.IsNullOrWhiteSpace(configuredExecution.RequestPayloadJson))
@@ -254,6 +255,28 @@ await using (var duplicateContext = new WellSiteAutoPilotDbContext(options))
             "Duplicate scheduled occurrence was not rejected.");
     }
     catch (WellSiteAutoPilotException exception) when (exception.Code == "EXECUTION_SCHEDULED_OCCURRENCE_EXISTS")
+    {
+    }
+}
+
+// The database itself refuses a second run of the same asset for the same scheduled occurrence, even past the
+// application's lock and check, because a per-asset run records its asset.
+await using (var bypassContext = new WellSiteAutoPilotDbContext(options))
+{
+    bypassContext.Executions.Add(new ExecutionEntity
+    {
+        Id = Guid.NewGuid(), LogicInstanceId = configuredExecution.LogicInstanceId,
+        ConfigurationRevisionId = configuredExecution.ConfigurationRevisionId, ModuleId = configuredExecution.ModuleId,
+        ModuleVersion = configuredExecution.ModuleVersion, AssetId = configuredAssetId, Mode = "Shadow", Status = "Requested",
+        CorrelationId = "ci-configured-execution-bypass", RequestedAtUtc = DateTimeOffset.UtcNow, RequestContractVersion = 2,
+        Trigger = "Scheduled", ScheduledForUtc = configuredExecution.ScheduledForUtc
+    });
+    try
+    {
+        await bypassContext.SaveChangesAsync();
+        throw new InvalidOperationException("The database accepted a second run of one asset for one scheduled occurrence.");
+    }
+    catch (DbUpdateException exception) when (exception.InnerException is Npgsql.PostgresException { SqlState: "23505" })
     {
     }
 }

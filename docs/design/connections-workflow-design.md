@@ -546,8 +546,8 @@ Data bindings must use that Connection's adapter and each Asset's stored source 
 changes an existing configuration's snapshot; reviewing the latest selection creates a new draft revision.
 A referenced View cannot be deleted. Disabled Connections block assignment and run admission.
 
-Current scope: assignment to modules whose declared cardinality accepts the complete selected set. A one-well
-module requires a one-well View; automatic per-well fan-out from a larger View is not implemented. ForeSite
+Current scope: assignment to modules whose declared cardinality accepts the complete selected set, or a View bound to
+a one-well role, which runs once per current member; each of those runs records the one well it ran for (ADR-017). ForeSite
 hierarchy discovery/import is available, but the live engineering read/write provider remains separate adapter
 work; the Gateway currently registers simulator current-data routing. Saving an assignment does not implement
 that provider or start execution. Existing validation, activation, licensing and execution checks remain in force.

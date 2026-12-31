@@ -15,9 +15,21 @@ const configuration = { id: 'cfg', name: 'ESP optimizer', revisions: [
 ] };
 const assets = [{ id: 'a1', name: 'North Well' }, { id: 'a2', name: 'South Well' }];
 
-test('a run is named from its configuration revision and the loaded assets', () => {
-  const result = ctx.describeRunContext({ logicInstanceId: 'cfg', configurationRevisionId: 'rev2', assetId: null }, [configuration], assets);
-  assert.deepEqual(result, { logicName: 'ESP optimizer', revisionNumber: 2, assetLabels: ['North Well', 'South Well'], assetIds: ['a1', 'a2'] });
+test('a run is named from its configuration revision and the assets it ran for', () => {
+  const result = ctx.describeRunContext({ logicInstanceId: 'cfg', configurationRevisionId: 'rev2', assetId: 'a2', assetIds: ['a2'] }, [configuration], assets);
+  assert.deepEqual(result, { logicName: 'ESP optimizer', revisionNumber: 2, assetLabels: ['South Well'], assetIds: ['a2'] });
+});
+
+test('a run never takes its assets from the configuration it belongs to (ADR-017)', () => {
+  // rev2 is set up for two wells; a run that reports none names none, rather than both.
+  const silent = ctx.describeRunContext({ logicInstanceId: 'cfg', configurationRevisionId: 'rev2', assetId: null }, [configuration], assets);
+  assert.deepEqual(silent.assetIds, []);
+  // A run that combines several roles names exactly the assets it ran for.
+  const combined = ctx.describeRunContext({ logicInstanceId: 'cfg', configurationRevisionId: 'rev2', assetId: null, assetIds: ['a1', 'a2'] }, [configuration], assets);
+  assert.deepEqual(combined.assetLabels, ['North Well', 'South Well']);
+  assert.deepEqual(ctx.runAssetIds({ assetId: 'a1' }), ['a1']);
+  assert.deepEqual(ctx.runAssetIds({ assetId: 'a1', assetIds: ['a1'] }), ['a1']);
+  assert.deepEqual(ctx.runAssetIds({ assetId: null, assetIds: null }), []);
 });
 
 test('a run that names its own asset uses it; unknown ids stay short rather than blank', () => {
@@ -32,16 +44,16 @@ test('long asset lists are summarised', () => {
   assert.equal(ctx.summarizeAssetLabels(['A', 'B', 'C', 'D']), 'A, B +2 more');
 });
 
-test('asset labels resolve configured runs with no single asset ID, without losing legacy fallbacks', () => {
+test('asset labels name the own assets of a combined run, without losing legacy fallbacks', () => {
   const configured = { logicInstanceId: 'cfg', configurationRevisionId: 'rev2',
-    assetId: null, assetExternalId: null };
+    assetId: null, assetIds: ['a1', 'a2'], assetExternalId: null };
   const context = ctx.describeRunContext(configured, [configuration], assets);
   assert.equal(ctx.executionAssetLabel(configured, context, assets, []), 'North Well, South Well');
 
   const legacy = { ...configured, assetId: 'a1', assetExternalId: 'source-well-01' };
   assert.equal(ctx.executionAssetLabel(legacy, ctx.describeRunContext(legacy, [configuration], assets), assets, []), 'source-well-01');
 
-  const missing = { ...configured, logicInstanceId: 'unknown', configurationRevisionId: 'unknown' };
+  const missing = { ...configured, assetIds: [], logicInstanceId: 'unknown', configurationRevisionId: 'unknown' };
   assert.equal(ctx.executionAssetLabel(missing, ctx.describeRunContext(missing, [], assets), assets, []), '—');
   const unlisted = { ...missing, assetId: '123456789abcdef' };
   assert.equal(ctx.executionAssetLabel(unlisted, ctx.describeRunContext(unlisted, [], []), [], []), '12345678…');
@@ -108,7 +120,7 @@ test('latest run per configuration ignores undated or unlinked runs', () => {
 test('a run keeps its full identity for detail views, while its list cell names the asset alone', () => {
   const asset = { id: 'a1', name: 'RPOC_0002', ownerConnectionId: 'c1' };
   const owners = [{ connectionId: 'c1', name: 'ForeSite Production' }];
-  const run = { logicInstanceId: 'cfg', configurationRevisionId: 'rev1', assetId: null, assetExternalId: null };
+  const run = { logicInstanceId: 'cfg', configurationRevisionId: 'rev1', assetId: 'a1', assetIds: ['a1'], assetExternalId: null };
   const context = ctx.describeRunContext(run, [configuration], [asset], owners);
   assert.deepEqual(context.assetLabels, ['RPOC_0002 (ForeSite Production)']);
   assert.equal(ctx.executionAssetLabel(run, context, [asset], owners), 'RPOC_0002');
@@ -126,7 +138,7 @@ test('configured multi-asset executions keep the full target count with owner-qu
   ];
   const owners = [{ connectionId: 'c1', name: 'CygNet' }, { connectionId: 'c2', name: 'ForeSite' }];
   const config = { id: 'cfg', revisions: [{ id: 'rev', assetBindings: named.map(asset => ({ assetId: asset.id })) }] };
-  const run = { logicInstanceId: 'cfg', configurationRevisionId: 'rev', assetId: null };
+  const run = { logicInstanceId: 'cfg', configurationRevisionId: 'rev', assetId: null, assetIds: named.map(asset => asset.id) };
   const context = ctx.describeRunContext(run, [config], named, owners);
   // With no connection shown, namesakes are told apart by their connections; a unique name stays plain.
   assert.equal(ctx.executionAssetLabel(run, context, named, owners), 'North (CygNet), North (ForeSite) +1 more');

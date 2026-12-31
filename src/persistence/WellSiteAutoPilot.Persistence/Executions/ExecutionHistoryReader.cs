@@ -29,7 +29,7 @@ public sealed class ExecutionHistoryReader(WellSiteAutoPilotDbContext db, TimePr
         }
         var entities = await query.OrderByDescending(item => item.RequestedAtUtc).ThenBy(item => item.Id)
             .Take(limit).ToArrayAsync(cancellationToken);
-        var result = entities.Select(ExecutionRepository.ToDomain).ToArray();
+        var result = await ExecutionRepository.ToDomainWithAssetsAsync(db, entities, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return result;
     }

@@ -11,6 +11,8 @@ import { Notice } from '../components/Notice';
 import { ExecutionDetailPanel } from './ExecutionDetailPanel';
 import { fetchRunHistory } from './executionHistoryApi';
 import { useLiveResource } from './useLiveResource';
+import type { OwnerGroup } from './assetHierarchy';
+import { assetShortLabel, runAssetIds, summarizeAssetLabels } from './runContext';
 import './splitLayout.css';
 import './assetPage.css';
 import './executionHistory.css';
@@ -20,6 +22,8 @@ type Props = {
   logicId: string;
   runId?: string | null;
   assets: readonly AssetResponse[];
+  /** Connections that own the assets, so a logic's history can tell namesake wells apart. */
+  owners?: readonly OwnerGroup[];
   configuredLogic: readonly ConfiguredLogicResponse[];
   enabled?: boolean;
   /** The focused variant is the primary page content. Embedded Logic Activity adopts it in the next slice. */
@@ -30,8 +34,11 @@ type Props = {
 
 /** One authorized, scoped paging and inspection flow shared by Asset history and Logic Activity.
  * Its two presentation modes deliberately share selection/query semantics and the detail renderer. */
-export function ExecutionHistory({ assetId, logicId, runId = null, assets, configuredLogic,
+export function ExecutionHistory({ assetId, logicId, runId = null, assets, owners = [], configuredLogic,
   enabled = true, focused = false, onRunSelect }: Props) {
+  // A logic's history mixes its assets' runs, so each row names the asset it ran for; an asset's history needs no name.
+  const runAssetLabel = (run: Parameters<typeof runAssetIds>[0]) => assetId ? null
+    : summarizeAssetLabels(runAssetIds(run).map(id => assetShortLabel(id, assets, owners))) || null;
   const [localSelected, setLocalSelected] = useState<string | null>(runId);
   const [cursor, setCursor] = useState<string | null>(null);
   const selected = onRunSelect ? runId : localSelected;
@@ -104,7 +111,7 @@ export function ExecutionHistory({ assetId, logicId, runId = null, assets, confi
               onClick={() => run.executionId && selectRun(run.executionId)}>
               {formatTimestamp(run.requestedAtUtc)}
             </button>
-            <small>{run.mode} · {shortId(run.executionId)}</small>
+            <small>{[runAssetLabel(run), run.mode, shortId(run.executionId)].filter(Boolean).join(' · ')}</small>
           </li>)}
         </ul>
         <div className="asset-detail-actions">
@@ -123,7 +130,8 @@ export function ExecutionHistory({ assetId, logicId, runId = null, assets, confi
               <h4>{selectedRow
                 ? t('assetDetail.selectedRunAt', { time: formatTimestamp(selectedRow.requestedAtUtc) })
                 : t('assetDetail.selectedRunId', { id: shortId(selected) })}</h4>
-              {selectedRow ? <p><Status value={selectedRow.status} /> · {selectedRow.mode} · {shortId(selected)}</p>
+              {selectedRow ? <p><Status value={selectedRow.status} /> · {[runAssetLabel(selectedRow), selectedRow.mode, shortId(selected)]
+                .filter(Boolean).join(' · ')}</p>
                 : history.data && <p>{t('assetDetail.selectedRunOutsidePage')}</p>}
             </div>
             {selectedIndex >= 0 && <div className="execution-history-step-actions">

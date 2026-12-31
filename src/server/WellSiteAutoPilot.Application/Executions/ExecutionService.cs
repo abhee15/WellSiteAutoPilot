@@ -79,7 +79,7 @@ public sealed class ExecutionService(
             normalized.ModuleId,
             normalized.ModuleVersion,
             normalized.ConfigurationRevisionId,
-            null,
+            SingleAsset(normalized),
             null,
             null,
             normalized.Mode,
@@ -92,6 +92,13 @@ public sealed class ExecutionService(
             JsonSerializer.Serialize(normalized, SerializerOptions));
 
     }
+
+    /// <summary>
+    /// The asset a configured run is for when it is for exactly one: every run of a single-asset role (one per bound asset
+    /// or View member). A run that combines several assets has none. This is the same set the run's asset scope records.
+    /// </summary>
+    public static Guid? SingleAsset(ConfiguredShadowExecutionCommand command) =>
+        command.Assets.Select(asset => asset.AssetId).Distinct().ToArray() is [var only] ? only : null;
 
     public async Task<ExecutionRecord> GetRequiredAsync(
         Guid executionId,

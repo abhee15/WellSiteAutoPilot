@@ -177,7 +177,7 @@ it('lists the latest five runs, newest first, naming the asset and linking to th
   expect(list[4].querySelector('a')?.getAttribute('href')).toBe('#operations/e4');
 });
 
-it('shows the bound assets for configured multi-asset runs that have no single asset ID', async () => {
+it('names both assets of a run that combines two roles', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async () => response([])),
@@ -211,7 +211,7 @@ it('shows the bound assets for configured multi-asset runs that have no single a
       }
       executions={
         [
-          run('e1', { assetId: null, assetExternalId: null, logicInstanceId: 'c1', configurationRevisionId: 'rev2' }),
+          run('e1', { assetId: null, assetIds: ['a1', 'a2'], assetExternalId: null, logicInstanceId: 'c1', configurationRevisionId: 'rev2' }),
         ] as never
       }
     />,
@@ -261,7 +261,7 @@ it('resolves missing configured run asset names outside the 100-asset snapshot w
       configuredLogic={[{ id: 'cfg', revisions: [{ id: 'rev', assetBindings: [{ assetId: well }] }] }] as never}
       executions={
         [
-          run('e1', { assetId: null, assetExternalId: null, logicInstanceId: 'cfg', configurationRevisionId: 'rev' }),
+          run('e1', { assetId: well, assetIds: [well], assetExternalId: null, logicInstanceId: 'cfg', configurationRevisionId: 'rev' }),
         ] as never
       }
     />,
@@ -271,7 +271,7 @@ it('resolves missing configured run asset names outside the 100-asset snapshot w
   expect(http.mock.calls.some(([url]) => url === '/api/v1/assets/' + well)).toBe(true);
 });
 
-it('groups a scheduled failed run under the connection of its first bound asset and omits the connection from the row', async () => {
+it('groups a scheduled failed run under the connection of the asset it ran for and omits the connection from the row', async () => {
   const well = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
   const owner = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
   vi.stubGlobal(
@@ -293,7 +293,8 @@ it('groups a scheduled failed run under the connection of its first bound asset 
         [
           run('e1', {
             status: 'Failed',
-            assetId: null,
+            assetId: well,
+            assetIds: [well],
             assetExternalId: null,
             logicInstanceId: 'cfg',
             configurationRevisionId: 'rev',
@@ -590,7 +591,7 @@ it('keeps the plain 24-hour note when the loaded runs stop at their limit', asyn
   expect(glance.getByText('In the last 24 hours')).toBeTruthy();
 });
 
-it('names every well of a failed multi-well run without repeating the connection its group already names', async () => {
+it('lists the failed run of each well on its own line, without repeating the connection its group already names', async () => {
   const wells = ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa7', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa9'];
   const owner = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
   const elsewhere = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
@@ -622,20 +623,24 @@ it('names every well of a failed multi-well run without repeating the connection
         [{ id: 'cfg', revisions: [{ id: 'rev', assetBindings: wells.map((assetId) => ({ assetId })) }] }] as never
       }
       executions={
-        [
-          run('e1', {
+        // One logic on two wells makes two runs, one per well; each fails on its own.
+        wells.map((well, index) =>
+          run('e' + index, {
             status: 'Failed',
-            assetId: null,
+            assetId: well,
+            assetIds: [well],
             assetExternalId: null,
             logicInstanceId: 'cfg',
             configurationRevisionId: 'rev',
           }),
-        ] as never
+        ) as never
       }
     />,
   );
   const failed = await screen.findByRole('region', { name: /Failed runs/ });
   expect(await within(failed).findByText(heading)).toBeTruthy();
-  expect(failed.textContent).toContain('RPOC-00007, RPOC-00009');
+  expect(failed.textContent).not.toContain('RPOC-00007, RPOC-00009');
+  expect(within(failed).getByText('RPOC-00007')).toBeTruthy();
+  expect(within(failed).getByText('RPOC-00009')).toBeTruthy();
   expect(failed.textContent?.split(heading)).toHaveLength(2);
 });

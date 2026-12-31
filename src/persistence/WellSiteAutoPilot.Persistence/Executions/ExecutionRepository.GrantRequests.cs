@@ -123,6 +123,7 @@ public sealed partial class ExecutionRepository
                         Id = Guid.NewGuid(), OccurredAtUtc = execution.RequestedAtUtc, ActorUserId = subject.UserId,
                         ActorIdentity = actor.IdentityName.Trim(), CorrelationId = execution.CorrelationId,
                         Action = "EXECUTION_SHADOW_REQUESTED", TargetType = "Execution", TargetId = executionId.ToString("D"),
+                        AssetId = execution.AssetId,
                         DetailsJson = JsonSerializer.Serialize(new { ConfiguredLogicId = configurationId, ConfigurationRevisionId = revisionId })
                     });
                     receipts.Add(Receipt(execution));
@@ -193,7 +194,10 @@ public sealed partial class ExecutionRepository
     {
         try
         {
-            if (execution.RequestPayloadJson is null || execution.AssetId is not null || execution.ScheduledForUtc is not null) throw RequestConflict();
+            // A configured run names its one asset when it has exactly one; runs stored before that rule name none.
+            if (execution.RequestPayloadJson is null || execution.ScheduledForUtc is not null ||
+                (execution.AssetId is { } named && (targets.Length != 1 || named != targets[0])))
+                throw RequestConflict();
             ExecutionRequestedV2 snapshot;
             if (execution.RequestContractVersion == 3)
             {

@@ -106,3 +106,20 @@ it('changes the asset-history URL without remounting the history and keeps its s
   // The scoped-history page contains a browse region and nested detail; all landmarks must be unique.
   expect(await accessibilityViolations(container)).toEqual([]);
 });
+
+it("names each run's asset in a logic's history, and the asset's own history leaves the name out (ADR-017)", async () => {
+  const second = id(3);
+  const wells = [...assets, { id: second, name: 'Well 2', assetTypeId: id(80), isActive: true }];
+  // One logic on two wells: one run per well, at the same time.
+  const perWell = [{ ...run(20), assetId, assetIds: [assetId] }, { ...run(20), executionId: id(21), assetId: second, assetIds: [second] }];
+  mockHistory({ first: { items: perWell as never, nextCursor: null } });
+  const logicHistory = render(<ExecutionHistory logicId={logicId} assets={wells as never} configuredLogic={configuredLogic as never} />);
+  const rows = await logicHistory.findAllByRole('listitem');
+  expect(rows.map(row => row.textContent)).toEqual([expect.stringContaining('Well 1 ·'), expect.stringContaining('Well 2 ·')]);
+  logicHistory.unmount();
+
+  mockHistory({ first: { items: [perWell[0]] as never, nextCursor: null } });
+  render(<ExecutionHistory assetId={assetId} logicId={logicId} assets={wells as never} configuredLogic={configuredLogic as never} />);
+  const own = await screen.findAllByRole('listitem');
+  expect(own[0]!.textContent).not.toContain('Well 1');
+});

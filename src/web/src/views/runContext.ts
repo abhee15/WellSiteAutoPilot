@@ -8,7 +8,7 @@ export type RunContext = {
   logicName: string | null;
   revisionNumber: number | null;
   /**
-   * Full identity of each asset the run covered: name and owning connection (falls back to short ids for assets not
+   * Full identity of each asset the run ran for: name and owning connection (falls back to short ids for assets not
    * loaded). For detail views and search; a list or table names the asset with `executionAssetLabel` instead.
    */
   assetLabels: string[];
@@ -19,20 +19,27 @@ export type RunContext = {
 export const shortId = (id: string) => (id.length > 12 ? `${id.slice(0, 8)}…` : id);
 
 /**
- * Joins a run to the names a person recognises, using the already loaded lists. A run reports only
- * ids; the configuration's saved revision says which assets it was set up for. Anything not in the
- * loaded lists simply stays unnamed (callers fall back to what the run itself reports).
+ * The assets a run was made for, as the run itself reports them: one for a run of a single-asset role (each bound
+ * asset or View member gets its own run), several only for a run that combines several roles. Never the
+ * configuration's bindings, which name every asset the logic is set up for, not the one this run ran for (ADR-017).
+ */
+export function runAssetIds(execution: Pick<ExecutionResponse, 'assetId' | 'assetIds'>): string[] {
+  if (execution.assetIds?.length) return [...execution.assetIds];
+  return execution.assetId ? [execution.assetId] : [];
+}
+
+/**
+ * Joins a run to the names a person recognises, using the already loaded lists. The run says which assets it ran
+ * for; the configuration only names the logic and the revision. Anything not in the loaded lists stays a short id.
  */
 export function describeRunContext(
-  execution: Pick<ExecutionResponse, 'logicInstanceId' | 'configurationRevisionId' | 'assetId'>,
+  execution: Pick<ExecutionResponse, 'logicInstanceId' | 'configurationRevisionId' | 'assetId' | 'assetIds'>,
   configurations: readonly ConfiguredLogicResponse[],
   assets: readonly AssetResponse[],
   owners: readonly OwnerGroup[] = [],
 ): RunContext {
   const { configuration, revision } = runRevision(execution, configurations);
-  const assetIds = execution.assetId
-    ? [execution.assetId]
-    : [...new Set((revision?.assetBindings ?? []).flatMap(binding => (binding.assetId ? [binding.assetId] : [])))];
+  const assetIds = runAssetIds(execution);
   return {
     logicName: configuration?.name ?? null,
     revisionNumber: revision?.revisionNumber ?? null,
@@ -88,7 +95,7 @@ export function summarizeAssetLabels(labels: readonly string[], maximum = 2): st
  * already show it and a name is ambiguous.
  */
 export function executionAssetLabel(
-  execution: Pick<ExecutionResponse, 'assetExternalId' | 'assetId'>,
+  execution: Pick<ExecutionResponse, 'assetExternalId' | 'assetId' | 'assetIds'>,
   context: Pick<RunContext, 'assetIds'>,
   assets: readonly AssetResponse[],
   owners: readonly OwnerGroup[],
