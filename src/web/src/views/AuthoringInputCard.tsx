@@ -4,7 +4,7 @@ import { ActionButton } from '../components/ActionButton';
 import { NumberField, SelectField, ToggleField } from '../components/FormFields';
 import { t } from '../localization';
 import type { MessageKey } from '../localization';
-import { CardHead, NoteField } from './AuthoringCard';
+import { CardHead, useStepNote } from './AuthoringCard';
 import { formatDuration } from './executionDetail';
 import { useGuardedRemove, useSharedAuthoringNames } from './AuthoringNames';
 import { SetpointLocationFields } from './AuthoringSetpointFields';
@@ -91,7 +91,7 @@ export function InputCard({
   hints,
   onEdit,
   onHint,
-  note,
+  note: noteText,
   onNote,
 }: {
   input: Record<string, unknown>;
@@ -106,6 +106,7 @@ export function InputCard({
   const id = text(input.id);
   const guard = useGuardedRemove(useSharedAuthoringNames());
   const name = inputName(input);
+  const note = useStepNote(name, noteText, onNote);
   const setpoint = input.requiredCapability === setpointCapability;
   // Another input under the same name still answers every read of it, so removing this one breaks nothing.
   const sharesName = inputsOf(manifest).filter((item) => inputName(item) === name).length > 1;
@@ -132,6 +133,7 @@ export function InputCard({
         ]}
         actions={
           <>
+            {note.add}
             <ToggleField
               label={t('flow.inputRequired')}
               checked={!inputIsOptional(input)}
@@ -186,7 +188,7 @@ export function InputCard({
           </SelectField>
         )}
       </div>
-      {onNote && <NoteField note={note} onChange={onNote} />}
+      {note.field}
     </>
   );
 }

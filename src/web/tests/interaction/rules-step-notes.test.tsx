@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DecisionHead } from '../../src/views/AuthoringDecisions';
+import { useState } from 'react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { InputCard } from '../../src/views/AuthoringInputCard';
 import { RulesReview } from '../../src/views/AuthoringReview';
 import { AuthoringStepEditor } from '../../src/views/AuthoringStepEditor';
 import type { AuthoringInputContext, AuthoringStep } from '../../src/views/AuthoringStepEditor';
@@ -12,6 +13,7 @@ import {
   addParameter,
   addRule,
   addState,
+  addTable,
   emptyRules,
   parseRules,
   serializeRules,
@@ -20,6 +22,7 @@ import {
   setDecisionTitle,
   setInputNote,
   updateAudit,
+  updateParameter,
 } from '../../src/views/rulesModel';
 import type { RulesModel } from '../../src/views/rulesModel';
 
@@ -55,8 +58,6 @@ const noted: RulesModel = {
   inputNotes: { Fill: 'Pump fillage from the controller card.' },
 };
 
-const lastModel = (onChange: ReturnType<typeof vi.fn>) => onChange.mock.calls.at(-1)?.[0] as RulesModel;
-
 describe('notes in the rules model', () => {
   it('reads and writes a note on every step and on inputs, and ignores a note that is not text', () => {
     const read = parseRules(serializeRules(noted));
@@ -91,46 +92,128 @@ describe('notes in the rules model', () => {
   });
 });
 
-describe('the note box on each card', () => {
-  const kinds: { step: AuthoringStep; read: (rules: RulesModel) => string | undefined }[] = [
-    { step: { kind: 'input', id: String(inputsOf(manifest)[0]?.id) }, read: (rules) => rules.inputNotes?.Fill },
-    { step: { kind: 'parameter', index: 0 }, read: (rules) => rules.parameters[0]?.note },
-    { step: { kind: 'audit', index: 0 }, read: (rules) => rules.audits?.[0]?.note },
-    { step: { kind: 'calculation', index: 0 }, read: (rules) => rules.calculations[0]?.note },
-    { step: { kind: 'rule', index: 0 }, read: (rules) => rules.rules[0]?.note },
-    { step: { kind: 'state', index: 0 }, read: (rules) => rules.state?.[0]?.note },
-  ];
+// One of every step that carries a note, as the editor shows it, with the name its card goes by.
+const tabled = addDecision(addTable(steps, 'Limits'), 'Speed');
+const kinds: { step: AuthoringStep; name: string; read: (rules: RulesModel) => string | undefined }[] = [
+  {
+    step: { kind: 'input', id: String(inputsOf(manifest)[0]?.id) },
+    name: 'Fill',
+    read: (rules) => rules.inputNotes?.Fill,
+  },
+  { step: { kind: 'parameter', index: 0 }, name: 'Limit', read: (rules) => rules.parameters[0]?.note },
+  { step: { kind: 'table', index: 0 }, name: 'Limits', read: (rules) => rules.tables?.[0]?.note },
+  { step: { kind: 'audit', index: 0 }, name: 'Mode', read: (rules) => rules.audits?.[0]?.note },
+  { step: { kind: 'calculation', index: 0 }, name: 'Gap', read: (rules) => rules.calculations[0]?.note },
+  { step: { kind: 'rule', index: 0 }, name: 'Low', read: (rules) => rules.rules[0]?.note },
+  { step: { kind: 'state', index: 0 }, name: 'LastFill', read: (rules) => rules.state?.[0]?.note },
+  { step: { kind: 'decision', index: 0 }, name: 'Speed', read: (rules) => rules.decisions?.[0]?.note },
+];
 
-  it.each(kinds)('writes a $step.kind note as typed, and none when the box is left blank', ({ step, read }) => {
-    const onChange = vi.fn();
-    const { rerender } = render(
-      <AuthoringStepEditor step={step} rules={steps} inputNames={['Fill']} inputs={inputs} onChange={onChange} />,
-    );
-    const box = screen.getByLabelText(/^Note/) as HTMLTextAreaElement;
+/** The editor for one step, kept in step with what it writes, so a test reads the card as the author would. */
+function Editor({ step, start }: { step: AuthoringStep; start: RulesModel }) {
+  const [rules, setRules] = useState(start);
+  const write = (next: RulesModel) => {
+    latest = next;
+    setRules(next);
+  };
+  return <AuthoringStepEditor step={step} rules={rules} inputNames={['Fill']} inputs={inputs} onChange={write} />;
+}
+let latest: RulesModel = tabled;
+const noteBox = () => screen.queryByRole('textbox', { name: /^Note/ }) as HTMLTextAreaElement | null;
+
+describe('the note box on each card', () => {
+  it.each(kinds)('writes a $step.kind note as typed, and none when the box is left blank', ({ step, name, read }) => {
+    render(<Editor step={step} start={tabled} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add note to ' + name }));
+    const box = noteBox()!;
     expect(box.value).toBe('');
     expect(box.maxLength).toBe(280);
     fireEvent.change(box, { target: { value: 'Why it is here.' } });
-    expect(read(lastModel(onChange))).toBe('Why it is here.');
+    expect(read(latest)).toBe('Why it is here.');
+    fireEvent.change(box, { target: { value: '  ' } });
+    expect(read(latest)).toBeUndefined();
+  });
+});
 
-    rerender(
-      <AuthoringStepEditor
-        step={step}
-        rules={lastModel(onChange)}
-        inputNames={['Fill']}
-        inputs={inputs}
-        onChange={onChange}
-      />,
-    );
-    expect((screen.getByLabelText(/^Note/) as HTMLTextAreaElement).value).toBe('Why it is here.');
-    fireEvent.change(screen.getByLabelText(/^Note/), { target: { value: '  ' } });
-    expect(read(lastModel(onChange))).toBeUndefined();
+describe('a note takes no room until it is wanted', () => {
+  it.each(kinds)(
+    'a $step.kind card offers Add note in its head while the note is empty, and no box',
+    ({ step, name }) => {
+      const { container } = render(<Editor step={step} start={tabled} />);
+      expect(noteBox()).toBeNull();
+      const add = screen.getByRole('button', { name: 'Add note to ' + name });
+      expect(add.textContent).toBe('Add note');
+      // It sits with the card's other actions, first, so remove and the switches keep their places at the end.
+      expect(add.closest('.authoring-card-actions')?.firstElementChild).toBe(add);
+      expect(container.querySelectorAll('.authoring-card-head').length).toBeGreaterThan(0);
+    },
+  );
+
+  it.each(kinds)('Add note opens the $step.kind box with the focus in it, and the button goes', ({ step, name }) => {
+    render(<Editor step={step} start={tabled} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add note to ' + name }));
+    expect(document.activeElement).toBe(noteBox());
+    expect(screen.queryByRole('button', { name: 'Add note to ' + name })).toBeNull();
   });
 
-  it('writes a decision note from the decision head', () => {
-    const onChange = vi.fn();
-    render(<DecisionHead rules={addDecision(steps, 'Speed')} index={0} inputNames={['Fill']} onChange={onChange} />);
-    fireEvent.change(screen.getByLabelText(/^Note/), { target: { value: 'Pump speed only.' } });
-    expect(lastModel(onChange).decisions?.[0]).toEqual({ id: 'Speed', note: 'Pump speed only.' });
+  it.each(kinds)('a written $step.kind note always shows, with no Add note', ({ step, name, read }) => {
+    render(<Editor step={step} start={tabled} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add note to ' + name }));
+    fireEvent.change(noteBox()!, { target: { value: 'Kept in view.' } });
+    fireEvent.blur(noteBox()!);
+    expect(read(latest)).toBe('Kept in view.');
+    expect(noteBox()?.value).toBe('Kept in view.');
+    expect(screen.queryByRole('button', { name: 'Add note to ' + name })).toBeNull();
+    cleanup();
+    // A module opened with a note shows it straight away.
+    render(<Editor step={step} start={latest} />);
+    expect(noteBox()?.value).toBe('Kept in view.');
+  });
+
+  it('a box left empty folds again when the focus leaves it', () => {
+    render(<Editor step={{ kind: 'parameter', index: 0 }} start={tabled} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add note to Limit' }));
+    fireEvent.blur(noteBox()!);
+    expect(noteBox()).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add note to Limit' })).toBeTruthy();
+  });
+
+  it('clearing a written note keeps the box open while it has the focus, and folds it once the focus leaves', () => {
+    render(<Editor step={{ kind: 'parameter', index: 0 }} start={updateParameter(tabled, 0, { note: 'Old.' })} />);
+    const box = noteBox()!;
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: '' } });
+    expect(latest.parameters[0]?.note).toBeUndefined();
+    expect(noteBox()).toBe(box);
+    fireEvent.blur(box);
+    expect(noteBox()).toBeNull();
+  });
+
+  it('Escape in an empty box folds it and gives the focus back to Add note; with text it does nothing', () => {
+    render(<Editor step={{ kind: 'calculation', index: 0 }} start={tabled} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add note to Gap' }));
+    fireEvent.change(noteBox()!, { target: { value: 'Stays.' } });
+    fireEvent.keyDown(noteBox()!, { key: 'Escape' });
+    expect(noteBox()?.value).toBe('Stays.');
+    fireEvent.change(noteBox()!, { target: { value: '' } });
+    fireEvent.keyDown(noteBox()!, { key: 'Escape' });
+    expect(noteBox()).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add note to Gap' }));
+  });
+
+  it('an input shown without a place for notes offers no Add note', () => {
+    render(
+      <InputCard
+        input={inputsOf(manifest)[0]!}
+        manifest={manifest}
+        externalSources={[]}
+        hints={[]}
+        onEdit={() => undefined}
+        onHint={() => undefined}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: /^Add note/ })).toBeNull();
+    expect(noteBox()).toBeNull();
   });
 });
 

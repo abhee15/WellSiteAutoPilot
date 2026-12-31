@@ -8,7 +8,7 @@ import { Section } from '../components/Section';
 import { t } from '../localization';
 import type { MessageKey } from '../localization';
 import { AddNamedStep, nameProblemCopy } from './AuthoringLogic';
-import { CardHead, NoteField } from './AuthoringCard';
+import { CardHead, useStepNote } from './AuthoringCard';
 import { NameField, placeText, useAuthoringNames, useGuardedRemove } from './AuthoringNames';
 import { ruleLimits } from './rulesContract.generated';
 import { columnUses, renameTable, renameTableColumn } from './rulesReferences';
@@ -104,6 +104,11 @@ export function TableCard({
   const [typed, setTyped] = useState<string | null>(null);
   const [columnUsers, setColumnUsers] = useState<{ column: string; uses: UsePlace[] } | null>(null);
   const table = rules.tables?.[index];
+  const note = useStepNote(
+    table?.id || t('flow.unnamed'),
+    table?.note,
+    (next) => table && onChange(updateTable(rules, index, { ...table, note: next })),
+  );
   if (!table) return null;
   const problem = tableProblems(rules, inputNames).get(index);
   const text = tableKeyedByText(table);
@@ -122,13 +127,16 @@ export function TableCard({
         name={table.id || t('flow.unnamed')}
         meta={[t('flow.tableRows', { count: table.rows.length })]}
         actions={
-          <ActionButton
-            label={t('flow.removeTable')}
-            icon={Trash2}
-            iconOnly
-            variant="quiet"
-            onClick={() => guard.remove('table', table.id, () => onChange(removeTable(rules, index)))}
-          />
+          <>
+            {note.add}
+            <ActionButton
+              label={t('flow.removeTable')}
+              icon={Trash2}
+              iconOnly
+              variant="quiet"
+              onClick={() => guard.remove('table', table.id, () => onChange(removeTable(rules, index)))}
+            />
+          </>
         }
       />
       {guard.notice}
@@ -306,7 +314,7 @@ export function TableCard({
         />
         <TableRows table={table} />
       </Section>
-      <NoteField note={table.note} onChange={(note) => set({ ...table, note })} />
+      {note.field}
     </>
   );
 }
