@@ -28,9 +28,9 @@
       "recommend": null,
       "group": {
         "members": [
-          { "setpoint": "HiLim", "valueExpression": "HiLimTarget", "unit": "lb", "currentValue": "HiLimNow", "minimum": null, "maximum": null, "maximumChange": null },
-          { "setpoint": "POLoadSP", "valueExpression": "PoLoadTarget", "unit": "%", "currentValue": "PoLoadNow", "minimum": null, "maximum": null, "maximumChange": null },
-          { "setpoint": "VFDMinSPM", "valueExpression": "MinSpmTarget", "unit": "SPM", "currentValue": "MinSpmNow", "minimum": null, "maximum": null, "maximumChange": null }
+          { "setpoint": "HiLim", "valueExpression": "HiLimTarget", "unit": "lb", "currentValue": "HiLimNow", "minimum": null, "maximum": null, "maximumChange": null, "command": "SET_HiLim" },
+          { "setpoint": "POLoadSP", "valueExpression": "PoLoadTarget", "unit": "%", "currentValue": "PoLoadNow", "minimum": null, "maximum": null, "maximumChange": null, "command": "SET_POLoadSP" },
+          { "setpoint": "VFDMinSPM", "valueExpression": "MinSpmTarget", "unit": "SPM", "currentValue": "MinSpmNow", "minimum": null, "maximum": null, "maximumChange": null, "command": "SET_VFDMinSPM" }
         ]
       }
     }

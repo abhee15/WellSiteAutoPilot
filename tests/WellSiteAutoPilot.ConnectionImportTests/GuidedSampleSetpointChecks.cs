@@ -25,6 +25,7 @@ internal static class GuidedSampleSetpointChecks
     public static async Task RunAsync()
     {
         CatalogueListsEverySetpoint();
+        SampleCommandsAreInTheForeSiteCatalogue();
 
         var providers = new GuidedProviderCatalogue(new AdapterCatalogueChecks.Gateway(new AdapterCatalog().List()));
         var repository = new GuidedModuleSampleChecks.MemoryDrafts();
@@ -98,6 +99,28 @@ internal static class GuidedSampleSetpointChecks
 
         UnnamedSetpointKeepsItsName();
         Console.WriteLine("Sample setpoint checks passed: each start can say where the controller keeps the sample's setpoints.");
+    }
+
+    /// <summary>A command a sample names must be one ForeSite sends, and the setpoint group of the basic setpoints sample must name all three, or Autonomous mode is refused for it.</summary>
+    private static void SampleCommandsAreInTheForeSiteCatalogue()
+    {
+        foreach (var sample in GuidedModuleSamples.List())
+        {
+            using var rules = JsonDocument.Parse(sample.RulesJson);
+            var named = rules.RootElement.GetProperty("rules").EnumerateArray()
+                .SelectMany(rule => (IEnumerable<JsonElement>)(rule.TryGetProperty("group", out var group) && group.ValueKind == JsonValueKind.Object
+                    ? group.GetProperty("members").EnumerateArray().ToArray()
+                    : rule.TryGetProperty("recommend", out var recommend) && recommend.ValueKind == JsonValueKind.Object ? [recommend] : []))
+                .Where(member => member.TryGetProperty("command", out var command) && command.ValueKind == JsonValueKind.String)
+                .Select(member => member.GetProperty("command").GetString()!)
+                .Distinct(StringComparer.Ordinal).ToArray();
+            foreach (var command in named)
+                Expect(WellSiteAutoPilot.Integration.ForeSite.ForeSiteSetpointWriter.CommandOf(command) is not null,
+                    $"Sample {sample.Info.Id} names the command {command}, which ForeSite does not send.");
+            if (sample.Info.Id == "auc-basic-setpoints")
+                Expect(named.Order(StringComparer.Ordinal).SequenceEqual(["SET_HiLim", "SET_POLoadSP", "SET_VFDMinSPM"]),
+                    "The basic setpoints sample must name a command for each setpoint it changes.");
+        }
     }
 
     /// <summary>Every sample lists exactly the setpoints its manifest reads, in manifest order, each with a unit.</summary>
