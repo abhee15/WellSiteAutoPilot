@@ -9,9 +9,3 @@
   display: grid;
   gap: var(--space-16);
 }
-.authoring-code-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-8);
-  align-items: center;
-}

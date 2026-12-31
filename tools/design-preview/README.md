@@ -37,9 +37,10 @@ behaviour are not simulated.
 
 The mock serves one authoring draft, started from the shipped `unico-target-fillage` sample and read from the server
 source, with the ForeSite provider and an empty adapter operation catalogue. Open it at `#authoring/draft:00000000-0000-4000-8000-000000001200`
-as a user with `logic.authoring.manage` (the `Admin` persona below). `capture-authoring.py` screenshots the drafts list and
+as a user with `logic.authoring.manage` (the `Admin` persona below). A third draft, `#authoring/draft:00000000-0000-4000-8000-000000001202`, is an approved copy of the sample with a long
+name, opened by address only: the header's read-only state. `capture-authoring.py` screenshots the drafts list and
 the Workflow tab's inputs and rules and the Editor tab at 1920, 1440, 900 and 420 px, before and after, in the Tab visual
-review workflow. It fails when the head revision loses the outline, scrolls sideways, or puts the test panel anywhere but
+review workflow. It fails when the head revision loses the outline, scrolls sideways, draws the module header past its edge or out of line, or puts the test panel anywhere but
 to the right of the work area (sticky) on a workbench wider than 64em and below it otherwise.
 
 ## Roles

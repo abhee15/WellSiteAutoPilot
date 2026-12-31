@@ -27,7 +27,9 @@ jobs:
   capture-tab-layout:
     # Playwright 1.56 cannot install Chromium on Ubuntu 26.04.
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    # Every review below runs against both revisions, and the list grows as reviews are added (the frame review, the
+    # approved module header): about 26 minutes on Dec 31, 2026. The limit only stops a hung browser.
+    timeout-minutes: 40
     steps:
       - name: Checkout before (PR base)
         uses: actions/checkout@v4

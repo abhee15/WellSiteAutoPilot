@@ -195,8 +195,10 @@ it('locks the authoring editor while the current revision is in review', async (
   } as never);
   await atHash('#authoring/draft:locked-draft', async () => {
     render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
-    const name = await screen.findByLabelText('Module name');
-    expect((name as HTMLInputElement).disabled).toBe(true);
+    // A name that cannot change is the header's heading, not a greyed-out field.
+    expect(await screen.findByRole('heading', { level: 2, name: 'Locked review' })).toBeTruthy();
+    expect(screen.queryByLabelText('Module name')).toBeNull();
+    expect(screen.getByText('In review')).toBeTruthy();
     expect(screen.getByText(/Submitted as revision 3/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
   });
@@ -266,8 +268,8 @@ it('lets the author withdraw a pending revision after confirming, which restores
   } as never);
   await atHash('#authoring/draft:withdraw-draft', async () => {
     authorPage();
-    const name = (await screen.findByLabelText('Module name')) as HTMLInputElement;
-    expect(name.disabled).toBe(true);
+    expect(await screen.findByRole('heading', { level: 2, name: 'Withdrawable review' })).toBeTruthy();
+    expect(screen.queryByLabelText('Module name')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Withdraw from review' }));
     expect(screen.getByRole('heading', { name: 'Withdraw revision 3 from review?' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Keep in review' }));
@@ -278,7 +280,7 @@ it('lets the author withdraw a pending revision after confirming, which restores
     fireEvent.click(screen.getByRole('button', { name: 'Withdraw' }));
     expect(await screen.findByText(/You withdrew revision 3 from review/)).toBeTruthy();
     expect(withdrawGuidedModuleSubmission).toHaveBeenCalledWith({ path: { id: 'withdraw-draft', revision: 3 } });
-    expect(name.disabled).toBe(false);
+    expect((screen.getByLabelText('Module name') as HTMLInputElement).disabled).toBe(false);
     expect(screen.queryByText(/Submitted as revision 3/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Withdraw from review' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
@@ -320,7 +322,8 @@ it('shows where a review stands when the withdrawal is refused because the revie
     expect(await screen.findByText('This submitted revision is no longer waiting for review.')).toBeTruthy();
     expect(await screen.findByText(/Approved and in use/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Withdraw from review' })).toBeNull();
-    expect(((await screen.findByLabelText('Module name')) as HTMLInputElement).disabled).toBe(true);
+    expect(await screen.findByRole('heading', { level: 2, name: 'Withdrawable review' })).toBeTruthy();
+    expect(screen.queryByLabelText('Module name')).toBeNull();
   });
 });
 
@@ -587,7 +590,7 @@ it('copies an approved module into a new, separate module and says what it was c
   } as never);
   await atHash('#authoring/draft:d31', async () => {
     render(<ModuleAuthoringWorkspace permissions={['logic.authoring.manage']} onRefresh={async () => {}} />);
-    expect(await screen.findByText('Copied from SPM band check 1.0.0')).toBeTruthy();
+    expect(await screen.findByText(/Copied from SPM band check 1\.0\.0/)).toBeTruthy();
   });
 });
 

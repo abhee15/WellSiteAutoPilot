@@ -49,22 +49,6 @@
   list-style: none;
 }
 
-/* The buttons and, under them, the reason one of them is unavailable: guidance sits with the action it explains, not
-   between buttons. */
-.authoring-flow-toolbar {
-  display: grid;
-  justify-items: end;
-  gap: var(--space-6);
-  min-width: 0;
-}
-
-.authoring-flow-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-12);
-}
-
 .authoring-flow-search {
   display: flex;
   align-items: end;
@@ -81,52 +65,6 @@
   gap: var(--space-16);
   padding: var(--space-16);
   container-type: inline-size;
-}
-
-.authoring-workbench-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-12);
-}
-
-/* The provider is fixed once the module exists, so it is a tag, not a field: a value with a field label and no box reads
-   as a broken input. It sits level with the name box and stacks above it when narrow. */
-.authoring-identity {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: start;
-  gap: var(--space-12) var(--space-16);
-}
-
-.authoring-provider-tag {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--size-control);
-  padding: 0 var(--space-12);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-canvas);
-  border: var(--border-width-thin) solid var(--color-border-subtle);
-  color: var(--color-text-primary);
-  font-size: var(--font-size-control);
-  font-weight: var(--font-weight-medium);
-  white-space: nowrap;
-  /* Level with the name box: skip the label row of the field beside it. */
-  margin-top: calc(var(--font-size-label) * var(--line-height-body) + var(--space-6));
-}
-
-/* Where the module came from (ADR-016): quiet history beside the name, never part of the field. */
-.authoring-origin {
-  align-self: center;
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-caption);
-}
-
-.authoring-identity > .ui-field {
-  width: calc(var(--layout-field-min) * 1.5);
-  max-width: 100%;
 }
 
 /* The workbench's layout, by the width of its content box. The widths are in authoringLayout.ts (sidePanelEm and

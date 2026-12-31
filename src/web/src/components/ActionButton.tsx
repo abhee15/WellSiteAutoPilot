@@ -36,13 +36,18 @@ type ActionLinkProps = Omit<ComponentProps<'a'>, 'children' | 'href'> & {
   href: string;
   label: string;
   icon?: LucideIcon;
-  variant?: 'primary' | 'secondary';
+  /** Icon-only, as for ActionButton: the label becomes the tooltip and stays the accessible name. Only for a
+   *  destination whose icon is universally understood, such as back. */
+  iconOnly?: boolean;
+  variant?: 'primary' | 'secondary' | 'quiet';
 };
 
 /** Navigation in an action group shares button presentation while keeping native link behavior. */
-export function ActionLink({ label, icon: Icon, variant = 'secondary', className = '', ...props }: ActionLinkProps) {
-  return <a {...props} className={`ui-action-button ${variant}-button ${className}`}>
+export function ActionLink({ label, icon: Icon, iconOnly = false, variant = 'secondary', className = '', title, ...props }: ActionLinkProps) {
+  const hideText = iconOnly && Boolean(Icon);
+  return <a {...props} title={title ?? (hideText ? label : undefined)} data-icon-only={hideText || undefined}
+    className={`ui-action-button ${variant}-button ${className}`}>
     {Icon && <Icon size={16} aria-hidden="true" />}
-    <span>{label}</span>
+    <span className={hideText ? 'visually-hidden' : undefined}>{label}</span>
   </a>;
 }

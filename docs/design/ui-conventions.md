@@ -93,6 +93,34 @@ See [Phase 4 component consistency audit](design-system-consistency-phase4.md) f
 - Headings do not skip levels, including when a phone shows only the detail pane (give the pane a visually hidden `h2`).
   The list and detail panes have different accessible names.
 
+## Module authoring header
+
+A module being authored, built in the app or written as code, has one header, `AuthoringHeader`
+(`views/AuthoringHeader.tsx`), so the top of the page stays one aligned row instead of fields, notices and buttons at
+different heights:
+
+- **One row:** a back arrow to All modules (an icon with its name as the tooltip), the module's name, then what it is
+  and where it stands: the provider as a quiet tag, the language of a code module, the version, and a `Status` (Draft,
+  In review, Changes requested, Approved). The actions sit on the right, level with the name: secondary first, the one
+  primary action last.
+- **The name:** a heading when it cannot change (approved or in review), never a greyed-out field. While it can change it
+  is the name field with its label hidden (`TextField hideLabel`): the field is the page's own title, and a label row
+  above it would cost a row to say the obvious. Screen readers still read the label. No other field hides its label.
+- **One quiet line under the row**, only when there is something to say. On the left, under the name: the name field's
+  own message (a name already taken), which always shows, and a note about the module (where it came from, what its
+  state means), which is left out when the header is narrower than 57em, about a 1024 screen with the menu open or not.
+  On the right, under the buttons: why an action is unavailable, or that a save went through, which always shows,
+  because a greyed-out button needs its reason.
+- **Under the header:** only what must be read in full: an error, a reviewer's requested changes, an update's outcome,
+  and a confirmation.
+- **Narrow widths:** the row wraps by the header's own width, not the window's. The actions move under the name, still
+  on the right; on a phone the facts go under the name and the actions start their own line.
+
+`tests/consistency.test.mjs` checks that both draft views use the header and that only it hides a label, and
+`tools/design-preview/capture-authoring.py` checks the rendered header at every width from 1920 to 420: nothing runs past
+its edge, everything on the name's line is level with the name, the actions share that line from 57em, and the note shows
+only from 57em.
+
 ## Layout
 
 Panel headers, edge table cells, filters and content states share `--space-panel-inline`. Do not override shared action, tab, link or loading appearance in a page stylesheet. See [panel loading, link, border and alignment contracts](panel-loading-link-border-contracts.md) for behavior, border roles, guards and remaining migration scope.
