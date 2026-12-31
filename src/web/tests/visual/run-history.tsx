@@ -56,6 +56,10 @@ window.fetch = async (resource: RequestInfo | URL, init?: RequestInit) => {
 
 const listOnly = new URLSearchParams(window.location.search).get('mode') === 'list';
 const expandedNav = new URLSearchParams(window.location.search).get('nav') === 'expanded';
+// host=logic places the same history where a configuration's Activity tab puts it: inside the Logic page's details card,
+// the list of configurations hidden, as LogicPage and ConfiguredLogicWorkspace render it. The default host is an asset's
+// run history page, a .panel.
+const logicHost = new URLSearchParams(window.location.search).get('host') === 'logic';
 function App() {
   const main = useRef<HTMLElement>(null);
   useSplitPaneViewport(main);
@@ -67,7 +71,21 @@ function App() {
     <main className="content" ref={main}>
       <header className="page-header"><h1>Run history</h1></header>
       <div className="page-body">
-        <section className="panel asset-page" aria-label="Run history">
+        {logicHost ? <div className="split-layout runs-layout logic-layout logic-history-focused" data-has-selection="true">
+          <div className="split-panes">
+            <section className="panel split-browse" aria-label="Configurations" />
+            <section className="split-selected" aria-label="Configuration">
+              <section className="setup-panel configured-detail" aria-label="Configuration workspace">
+                <header className="logic-detail-header"><div><h3>Pressure observer</h3></div></header>
+                <div role="tabpanel" aria-label="Activity">
+                  <h4 className="detail-section-title">Runs</h4>
+                  <ExecutionHistory focused logicId={logicId} assets={assets as never}
+                    configuredLogic={configuredLogic as never} />
+                </div>
+              </section>
+            </section>
+          </div>
+        </div> : <section className="panel asset-page" aria-label="Run history">
           <header className="asset-page-header">
             <div><h3>Run history</h3><p>RPOC_00002 · Pressure observer</p>
               <p className="asset-page-meta">Runs for this asset and configuration</p>
@@ -77,7 +95,7 @@ function App() {
             runId={listOnly ? null : runs[0].executionId}
             onRunSelect={listOnly ? () => undefined : undefined}
             assets={assets as never} configuredLogic={configuredLogic as never} />
-        </section>
+        </section>}
       </div>
     </main>
   </div>;
@@ -96,6 +114,9 @@ function inspectLayout() {
   if (!layout || !browse || !inspector || !report) return;
   if (!browse.querySelector('.execution-history-row')) return;
   if (!listOnly && !inspector.querySelector('.execution-detail')) return;
+  // Open the technical fold once, so the screenshot shows the raw output block as a person sees it after opening it.
+  const technical = inspector.querySelector<HTMLDetailsElement>('details.run-technical');
+  if (technical && !technical.open) { technical.open = true; return; }
   const visible = (element: HTMLElement | null) => Boolean(element && getComputedStyle(element).display !== 'none' &&
     element.getBoundingClientRect().height > 0 && element.getBoundingClientRect().width > 0);
   const rect = (element: HTMLElement | null) => {
@@ -125,7 +146,25 @@ function inspectLayout() {
     detailOverflow: detail ? getComputedStyle(detail).overflowY : '',
     browseRect: rect(browse), inspectorRect: rect(inspector),
     selectedRun: document.querySelector('.execution-history-selected-header h4')?.textContent ?? '',
+    host: logicHost ? 'logic' : 'asset',
+    nestedFrames: nestedFrames(),
+    codeBlockSides: [...document.querySelectorAll<HTMLElement>('.execution-history-inspector pre')].map(block => {
+      const style = getComputedStyle(block);
+      return [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth];
+    }),
   };
   report.textContent = 'VISUAL_REPORT:' + JSON.stringify(data) + ':END';
 }
 window.setInterval(inspectLayout, 120);
+
+/** Panes and panels that draw a full frame inside another framed pane or panel: a card inside a card. */
+function nestedFrames() {
+  const framed = (element: Element) => {
+    const style = getComputedStyle(element);
+    return style.display !== 'none' && (['Top', 'Right', 'Bottom', 'Left'] as const)
+      .every(side => parseFloat(style[`border${side}Width`]) > 0 && style[`border${side}Style`] !== 'none');
+  };
+  const frames = [...document.querySelectorAll('.panel, .split-browse, .split-selected')].filter(framed);
+  return frames.filter(inner => frames.some(outer => outer !== inner && outer.contains(inner)))
+    .map(inner => inner.className);
+}

@@ -27,9 +27,6 @@
 }
 .users-directory-layout .split-selected {
   min-width: 0;
-  background: var(--color-surface-panel);
-  border: var(--border-width-thin) solid var(--color-border-subtle);
-  border-radius: var(--radius-8);
 }
 @media (width > 56.25em) {
   .users-directory-layout[data-has-selection='true'] .split-panes {

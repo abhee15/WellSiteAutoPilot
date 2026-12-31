@@ -9,13 +9,14 @@ import {
 } from '../api/generated/v1';
 import type { GuidedModuleDraftResponse, ModuleProjectImportResponse } from '../api/generated/v1';
 import { ActionButton, ActionLink } from '../components/ActionButton';
-import { PanelHeader } from '../components/common';
 import { ConfirmPanel, FormActions } from '../components/FormFields';
 import { HelpText } from '../components/HelpText';
 import { Notice } from '../components/Notice';
 import { t } from '../localization';
 import { hashFor } from '../routing';
 import { AuthoringCodeFiles, codeKindLabel } from './AuthoringCodeFiles';
+import { AuthoringHeader } from './AuthoringHeader';
+import type { AuthoringStage } from './AuthoringHeader';
 import { ModuleProjectUpdate } from './ModuleProjectImport';
 import { downloadModuleProject, problemDetail } from './moduleProjectTransfer';
 import './authoringCode.css';
@@ -139,104 +140,107 @@ export function AuthoringCodeDraft({
     });
 
   const kind = codeKindLabel(draft.codeRuntime);
+  const stage: AuthoringStage = approved
+    ? 'approved'
+    : inReview
+      ? 'inReview'
+      : changesRequested
+        ? 'changesRequested'
+        : 'draft';
+  // What a code draft is and what its state means, said once under the name; the status beside it names the state.
+  const stageNote = approved
+    ? t('flow.codeApproved')
+    : inReview
+      ? t('flow.submitted', { revision: current?.revision ?? 0 })
+      : withdrawn
+        ? t('flow.codeWithdrawn', { revision: current?.revision ?? 0 })
+        : null;
   return (
-    <section className="panel authoring-code-draft" aria-label={name}>
-      <PanelHeader
-        title={name}
-        actions={<ActionLink href={hashFor('authoring')} label={t('flow.allModules')} variant="secondary" />}
-      />
-      <p className="ui-section-hint">{t('flow.codeIntro')}</p>
-      <dl className="detail-facts">
-        <div>
-          <dt>{t('flow.provider')}</dt>
-          <dd>{provider ?? adapterKey}</dd>
-        </div>
-        <div>
-          <dt>{t('flow.codeKind')}</dt>
-          <dd>{kind}</dd>
-        </div>
-        <div>
-          <dt>{t('flow.codeVersion')}</dt>
-          <dd>{version}</dd>
-        </div>
-        <div>
-          <dt>{t('flow.codeRevision')}</dt>
-          <dd>{draft.revision}</dd>
-        </div>
-      </dl>
-      {approved && (
-        <Notice tone="info" announce={false}>
-          {t('flow.codeApproved')}
-        </Notice>
-      )}
-      {inReview && <Notice tone="success">{t('flow.submitted', { revision: current?.revision ?? 0 })}</Notice>}
-      {changesRequested && current?.reason && (
-        <Notice tone="info">
-          {t('flow.changesRequested', { revision: current.revision ?? 0, reason: current.reason })}{' '}
-          {t('flow.codeChangesHint')}
-        </Notice>
-      )}
-      {withdrawn && <Notice tone="info">{t('flow.codeWithdrawn', { revision: current?.revision ?? 0 })}</Notice>}
-      {updated && (
-        <Notice tone="success" onDismiss={() => setUpdated(null)}>
-          <p>{t('flow.codeUpdated', { revision: updated.revision ?? 0 })}</p>
-          {(updated.ignoredFiles ?? []).length > 0 && (
-            <p>{t('flow.importIgnored', { files: (updated.ignoredFiles ?? []).join(', ') })}</p>
-          )}
-        </Notice>
-      )}
-      {failed && <Notice tone="error">{failed}</Notice>}
-      <div className="authoring-code-actions">
-        <ActionButton label={t('flow.download')} icon={Download} disabled={busy} onClick={() => void download()} />
-        {!approved && !inReview && (
-          <ActionButton
-            label={t('flow.codeUpdate')}
-            icon={Upload}
-            disabled={busy}
-            aria-expanded={updating}
-            onClick={() => {
-              setUpdated(null);
-              setUpdating(!updating);
-            }}
-          />
-        )}
-        {inReview && (
+    <section className="authoring-workbench authoring-code-draft" aria-label={name}>
+      <AuthoringHeader
+        title={
+          <h2 className="authoring-header-name" title={name}>
+            {name}
+          </h2>
+        }
+        provider={provider ?? adapterKey}
+        kind={kind ?? undefined}
+        version={version || undefined}
+        stage={stage}
+        note={<p>{[t('flow.codeIntro'), stageNote].filter(Boolean).join(' ')}</p>}
+        actionNote={
+          changesRequested ? (
+            <HelpText id="authoring-code-submit-blocker">{t('flow.codeChangesHint')}</HelpText>
+          ) : undefined
+        }
+        actions={
           <>
-            <ActionButton
-              label={t('flow.withdraw')}
-              disabled={busy || confirmingWithdraw}
-              onClick={() => setConfirmingWithdraw(true)}
-            />
-            {canReview && draft.id && (
-              <ActionLink
-                href={hashFor('authoring', `${draft.id}/${current?.revision ?? 0}`)}
-                label={t('flow.goToReview')}
-                variant="secondary"
+            <ActionButton label={t('flow.download')} icon={Download} disabled={busy} onClick={() => void download()} />
+            {!approved && !inReview && (
+              <ActionButton
+                label={t('flow.codeUpdate')}
+                icon={Upload}
+                disabled={busy}
+                aria-expanded={updating}
+                onClick={() => {
+                  setUpdated(null);
+                  setUpdating(!updating);
+                }}
+              />
+            )}
+            {inReview && (
+              <>
+                <ActionButton
+                  label={t('flow.withdraw')}
+                  disabled={busy || confirmingWithdraw}
+                  onClick={() => setConfirmingWithdraw(true)}
+                />
+                {canReview && draft.id && (
+                  <ActionLink
+                    href={hashFor('authoring', `${draft.id}/${current?.revision ?? 0}`)}
+                    label={t('flow.goToReview')}
+                    variant="secondary"
+                  />
+                )}
+              </>
+            )}
+            {!approved && !inReview && (
+              <ActionButton
+                label={t('flow.submit')}
+                variant="primary"
+                busy={busy}
+                disabled={busy || changesRequested}
+                aria-describedby={changesRequested ? 'authoring-code-submit-blocker' : undefined}
+                onClick={() => void submit()}
               />
             )}
           </>
+        }
+      >
+        {changesRequested && current?.reason && (
+          <Notice tone="info">
+            {t('flow.changesRequested', { revision: current.revision ?? 0, reason: current.reason })}
+          </Notice>
         )}
-        {!approved && !inReview && (
-          <ActionButton
-            label={t('flow.submit')}
-            variant="primary"
-            busy={busy}
-            disabled={busy || changesRequested}
-            aria-describedby={changesRequested ? 'authoring-code-submit-blocker' : undefined}
-            onClick={() => void submit()}
-          />
+        {updated && (
+          <Notice tone="success" onDismiss={() => setUpdated(null)}>
+            <p>{t('flow.codeUpdated', { revision: updated.revision ?? 0 })}</p>
+            {(updated.ignoredFiles ?? []).length > 0 && (
+              <p>{t('flow.importIgnored', { files: (updated.ignoredFiles ?? []).join(', ') })}</p>
+            )}
+          </Notice>
         )}
-      </div>
-      {changesRequested && <HelpText id="authoring-code-submit-blocker">{t('flow.codeChangesHint')}</HelpText>}
-      {inReview && confirmingWithdraw && (
-        <ConfirmPanel title={t('flow.withdrawTitle', { revision: current?.revision ?? 0 })} level={3} focusOnOpen>
-          <p className="ui-section-hint">{t('flow.codeWithdrawBody')}</p>
-          <FormActions>
-            <ActionButton label={t('flow.withdrawNo')} onClick={() => setConfirmingWithdraw(false)} />
-            <ActionButton variant="primary" label={t('flow.withdrawYes')} onClick={() => void withdraw()} />
-          </FormActions>
-        </ConfirmPanel>
-      )}
+        {failed && <Notice tone="error">{failed}</Notice>}
+        {inReview && confirmingWithdraw && (
+          <ConfirmPanel title={t('flow.withdrawTitle', { revision: current?.revision ?? 0 })} level={3} focusOnOpen>
+            <p className="ui-section-hint">{t('flow.codeWithdrawBody')}</p>
+            <FormActions>
+              <ActionButton label={t('flow.withdrawNo')} onClick={() => setConfirmingWithdraw(false)} />
+              <ActionButton variant="primary" label={t('flow.withdrawYes')} onClick={() => void withdraw()} />
+            </FormActions>
+          </ConfirmPanel>
+        )}
+      </AuthoringHeader>
       {updating && draft.id && typeof draft.revision === 'number' && (
         <ModuleProjectUpdate
           draftId={draft.id}

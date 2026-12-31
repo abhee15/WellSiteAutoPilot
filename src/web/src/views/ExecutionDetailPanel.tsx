@@ -356,8 +356,8 @@ export function ExecutionDetailContent({ detail, configuredLogic = [], assets = 
         </dl>
         {raw.text && <>
           <h4 className="detail-section-title">{t('execution.rawOutput')}</h4>
-          <CodeBlock className="execution-detail-output" label={t('execution.rawOutput')}>{raw.text}</CodeBlock>
-          {raw.truncated && <p>{t('execution.truncated')}</p>}
+          <CodeBlock label={t('execution.rawOutput')}>{raw.text}</CodeBlock>
+          {raw.truncated && <p className="run-result-note">{t('execution.truncated')}</p>}
         </>}
       </CollapsibleSection>
     </>

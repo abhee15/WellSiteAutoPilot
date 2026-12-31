@@ -73,10 +73,10 @@ export function ExecutionHistory({ assetId, logicId, runId = null, assets, confi
   useEffect(() => { detailScroll.current?.scrollTo?.({ top: 0 }); }, [selected]);
 
   return <div {...(focused ? splitFocus : {})}
-    className={focused ? 'split-layout runs-layout execution-history execution-history-focus' : 'execution-history'}
+    className={focused ? 'split-layout runs-layout split-shared execution-history execution-history-focus' : 'execution-history'}
     data-has-selection={showInspector}>
     <div className={focused ? 'split-panes execution-history-panes' : 'execution-history-inline'}>
-      <section className={focused ? 'panel split-browse execution-history-browse' : 'execution-history-browse'}
+      <section className={focused ? 'split-browse execution-history-browse' : 'execution-history-browse'}
         aria-label={t('assetDetail.historyEntries')}>
         {focused && <header className="execution-history-browse-header">
           <h4>{t('assetDetail.historyTitle')}</h4>

@@ -57,6 +57,7 @@ public static class PersistenceServiceCollectionExtensions
         services.AddScoped<IUserAccessRepository, UserAccessRepository>();
         services.AddScoped<IUserIdentityRepository, UserAccessRepository>();
         services.AddScoped<IRequestAccessRepository, RequestAccessRepository>();
+        services.AddScoped<ICurrentRoleNamesQuery, CurrentRoleNamesQuery>();
         services.AddScoped<IResourceActionRepository, ResourceActionRepository>();
         services.AddScoped<ISecurityDirectoryRepository, SecurityDirectoryRepository>();
         services.AddScoped<IGrantBootstrapRepository, GrantBootstrapRepository>();
