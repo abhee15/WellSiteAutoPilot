@@ -10,6 +10,7 @@ import { t } from '../localization';
 export type LogicRowCounts = {
   failed?: number;
   awaiting?: number;
+  ready?: number;
   pending?: number;
   healthy?: number;
   expired?: number;
@@ -19,6 +20,7 @@ export type LogicRowCounts = {
 const PARTS: ReadonlyArray<[keyof LogicRowCounts, StatusTone, (count: number) => string]> = [
   ['failed', 'error', (count) => t('logicRow.failed', { count })],
   ['awaiting', 'warning', (count) => t('logicRow.awaiting', { count })],
+  ['ready', 'warning', (count) => t('logicRow.ready', { count })],
   ['pending', 'neutral', (count) => t('logicRow.pending', { count })],
   ['healthy', 'success', (count) => t('logicRow.healthy', { count })],
   ['expired', 'neutral', (count) => t('logicRow.expired', { count })],

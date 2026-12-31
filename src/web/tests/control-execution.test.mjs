@@ -19,7 +19,7 @@ after(async () => { await vite?.close(); });
 const id = '66238ca2-7a40-49e6-b23c-a4e5e2701189';
 const nowUtc = Date.parse('2026-10-14T12:00:00Z');
 const approved = {
-  id, status: 'Approved', canDecide: true, command: 'SetSpeed', decisionBy: 'FIELD\\reviewer',
+  id, status: 'Approved', canDecide: true, readyToExecute: true, command: 'SetSpeed', decisionBy: 'FIELD\\reviewer',
   decisionAtUtc: '2026-10-14T11:00:00Z', expiresAtUtc: '2026-10-15T12:00:00Z', controlActionId: null,
   assetId: 'asset-1', moduleId: 'wfd.fill', moduleVersion: '1.0.0', suggestedValue: 9, unit: 'spm',
   quantity: 'PumpingSpeed', reasonCode: 'OPTIMIZED', createdAtUtc: '2026-10-14T10:00:00Z',
@@ -59,14 +59,13 @@ test('the advisory command matches the server\'s reserved command', () => {
   assert.equal(client.ADVISORY_COMMAND, reserved);
 });
 
-test('only a person-approved, unexecuted, non-advisory, unexpired recommendation is offered, to those who may', () => {
+test('only a recommendation the server marks ready to execute, still unexpired, is offered, to those who may', () => {
   const offered = (patch, canExecute = true) => client.recommendationIsExecutable({ ...approved, ...patch }, nowUtc, canExecute);
   assert.equal(offered({}), true);
   assert.equal(offered({}, false), false);
+  // The server decides readiness (person approval, not sent, not advice, not too old); the page never overrides it.
   for (const patch of [
-    { canDecide: false }, { canDecide: undefined }, { status: 'Created' }, { status: 'Executed' }, { status: 'Rejected' },
-    { controlActionId: 'f7b43ec8-ea4a-4b2b-9f1d-465074490ef3' }, { command: 'ADVISORY_REVIEW' },
-    { decisionBy: 'system:autonomy-gate' }, { decisionBy: ' ' }, { decisionBy: null },
+    { canDecide: false }, { canDecide: undefined }, { readyToExecute: false }, { readyToExecute: undefined },
     { expiresAtUtc: '2026-10-14T11:59:59Z' }, { expiresAtUtc: 'not a date' },
   ]) {
     assert.equal(offered(patch), false, JSON.stringify(patch));

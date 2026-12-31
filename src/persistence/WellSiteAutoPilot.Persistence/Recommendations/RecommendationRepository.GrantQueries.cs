@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using WellSiteAutoPilot.Application.Recommendations;
 using WellSiteAutoPilot.Application.Security;
@@ -34,20 +35,41 @@ public sealed partial class RecommendationRepository
             .Take(limit).ToArrayAsync(cancellationToken)).Select(ToDomain).ToArray();
     }
 
-    public async Task<RecommendationCounts> CountAuthorizedAsync(AccessSubject subject, CancellationToken cancellationToken = default)
+    public async Task<RecommendationCounts> CountAuthorizedAsync(AccessSubject subject, TimeSpan maximumApprovalAge,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(subject);
         var now = (clock ?? TimeProvider.System).GetUtcNow();
         var query = ScopedAccessQueries.Recommendations(dbContext, subject.UserId, WellSitePermissions.RecommendationsRead,
             subject.Groups, now);
-        // Same vocabulary as the operator inbox: Created/Pending wait for a decision (or have expired), the rest are decided.
+        // Same vocabulary as the operator inbox: Created/Pending wait for a decision (or have expired), an approval that
+        // still waits for a person to execute it is open work, and the rest are decided.
         var pending = new[] { nameof(RecommendationStatus.Created), nameof(RecommendationStatus.Pending) };
         var decided = new[] { nameof(RecommendationStatus.Approved), nameof(RecommendationStatus.Rejected), nameof(RecommendationStatus.Executed) };
         var awaiting = await query.CountAsync(item => pending.Contains(item.Status)
             && (item.ExpiresAtUtc == null || item.ExpiresAtUtc > now), cancellationToken);
         var expired = await query.CountAsync(item => pending.Contains(item.Status)
             && item.ExpiresAtUtc != null && item.ExpiresAtUtc <= now, cancellationToken);
-        var done = await query.CountAsync(item => decided.Contains(item.Status), cancellationToken);
-        return new RecommendationCounts(awaiting, expired, done);
+        var ready = await query.CountAsync(ReadyToExecuteFilter(now, maximumApprovalAge), cancellationToken);
+        // A ready approval is one of the Approved rows, so it is taken out of the decided total rather than counted twice.
+        var done = await query.CountAsync(item => decided.Contains(item.Status), cancellationToken) - ready;
+        return new RecommendationCounts(awaiting, expired, done, ready);
+    }
+
+    /// <summary>
+    /// <see cref="RecommendationExecutionReadiness.IsReadyToExecute"/> as SQL. The recommendation persistence checks hold
+    /// the two to the same answer on every case, so the totals cannot drift from what the list marks.
+    /// </summary>
+    public static Expression<Func<RecommendationEntity, bool>> ReadyToExecuteFilter(DateTimeOffset now, TimeSpan maximumApprovalAge)
+    {
+        var approved = nameof(RecommendationStatus.Approved);
+        var freshSince = now - maximumApprovalAge;
+        return item => item.Status == approved
+            && item.ControlActionId == null
+            && item.Command != RecommendationCommands.Advisory
+            && item.DecisionBy != null && item.DecisionBy.Trim() != ""
+            && !item.DecisionBy.StartsWith(RecommendationExecutionReadiness.SystemActorPrefix)
+            && (item.ExpiresAtUtc == null || item.ExpiresAtUtc > now)
+            && item.CreatedAtUtc >= freshSince;
     }
 }

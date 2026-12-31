@@ -178,8 +178,8 @@ public sealed class AutonomousControlService(
             return new ControlExecutionResult(existing, null);
 
         // A person must have approved it: the gate's own Autonomous decisions never qualify.
-        if (recommendation.Status != RecommendationStatus.Approved || string.IsNullOrWhiteSpace(recommendation.DecisionBy) ||
-            recommendation.DecisionBy.StartsWith("system:", StringComparison.Ordinal))
+        if (recommendation.Status != RecommendationStatus.Approved ||
+            !RecommendationExecutionReadiness.IsPersonDecision(recommendation.DecisionBy))
             throw new WellSiteAutoPilotException("CONTROL_RECOMMENDATION_NOT_APPROVED", FailureKind.Conflict,
                 "Only a recommendation approved by a person can be executed.");
 

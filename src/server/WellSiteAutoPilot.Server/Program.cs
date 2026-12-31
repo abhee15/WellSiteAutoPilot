@@ -1794,13 +1794,19 @@ v1.MapPost(
 v1.MapGet(
     "/recommendations",
     async (string? status, int? limit, Guid? configuredLogicId, Guid? assetId, Guid? executionId, IRecommendationRepository recommendations,
-        IResourceActionRepository actions, RequestAccessContext access, CancellationToken cancellationToken) =>
+        IResourceActionRepository actions, RequestAccessContext access, WellSiteAutoPilot.Application.Control.AutonomousControlOptions control,
+        TimeProvider clock, CancellationToken cancellationToken) =>
     {
         var items = await recommendations.ListAuthorizedAsync(access.Subject, ParseFilter<WellSiteAutoPilot.Domain.Recommendations.RecommendationStatus>(status),
             PageLimit(limit ?? 50, 100), configuredLogicId, assetId, executionId, cancellationToken);
         var capabilities = (await actions.GetRecommendationActionsAsync(access.Subject, items.Select(item => item.Id).ToArray(), cancellationToken))
             .ToDictionary(item => item.Id);
-        return items.Select(item => ToRecommendationSummaryResponse(item) with { CanDecide = capabilities.GetValueOrDefault(item.Id)?.CanDecide == true }).ToArray();
+        var now = clock.GetUtcNow();
+        return items.Select(item => ToRecommendationSummaryResponse(item) with
+        {
+            CanDecide = capabilities.GetValueOrDefault(item.Id)?.CanDecide == true,
+            ReadyToExecute = RecommendationExecutionReadiness.IsReadyToExecute(item, now, control.ApprovedRecommendationMaxAge)
+        }).ToArray();
     })
     .WithName("ListRecommendations")
     .RequireAuthorization(WellSitePolicies.RecommendationsRead)
@@ -1810,10 +1816,11 @@ v1.MapGet(
 
 v1.MapGet(
     "/recommendations/counts",
-    async (IRecommendationRepository recommendations, RequestAccessContext access, CancellationToken cancellationToken) =>
+    async (IRecommendationRepository recommendations, RequestAccessContext access,
+        WellSiteAutoPilot.Application.Control.AutonomousControlOptions control, CancellationToken cancellationToken) =>
     {
-        var counts = await recommendations.CountAuthorizedAsync(access.Subject, cancellationToken);
-        return new RecommendationCountsResponse(counts.Awaiting, counts.Expired, counts.Decided);
+        var counts = await recommendations.CountAuthorizedAsync(access.Subject, control.ApprovedRecommendationMaxAge, cancellationToken);
+        return new RecommendationCountsResponse(counts.Awaiting, counts.Expired, counts.Decided, counts.ReadyToExecute);
     })
     .WithName("GetRecommendationCounts")
     .RequireAuthorization(WellSitePolicies.RecommendationsRead)
@@ -1822,11 +1829,16 @@ v1.MapGet(
 v1.MapGet(
     "/recommendations/{recommendationId:guid}",
     async (Guid recommendationId, IRecommendationRepository recommendations, IResourceActionRepository actions,
-        RequestAccessContext access, CancellationToken cancellationToken) =>
+        RequestAccessContext access, WellSiteAutoPilot.Application.Control.AutonomousControlOptions control, TimeProvider clock,
+        CancellationToken cancellationToken) =>
     {
         var item = RequireFound(await recommendations.GetAuthorizedAsync(access.Subject, recommendationId, cancellationToken), "RECOMMENDATION_NOT_FOUND");
         var capability = (await actions.GetRecommendationActionsAsync(access.Subject, [item.Id], cancellationToken)).SingleOrDefault();
-        return ToRecommendationSummaryResponse(item) with { CanDecide = capability?.CanDecide == true };
+        return ToRecommendationSummaryResponse(item) with
+        {
+            CanDecide = capability?.CanDecide == true,
+            ReadyToExecute = RecommendationExecutionReadiness.IsReadyToExecute(item, clock.GetUtcNow(), control.ApprovedRecommendationMaxAge)
+        };
     })
     .WithName("GetRecommendation")
     .RequireAuthorization(WellSitePolicies.RecommendationsRead)

@@ -391,8 +391,9 @@ http.createServer(async (req, res) => {
     const waiting = items.filter(item => ['Created', 'Pending'].includes(item.status)).length;
     // The estate preview pretends more are waiting than the 50 the inbox loads, so exact totals are visible.
     res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({ awaiting: waiting + (process.env.OVERVIEW_ESTATE_PREVIEW ? 87 : 0), expired: 0,
-      decided: items.filter(item => ['Approved', 'Rejected', 'Executed'].includes(item.status)).length })); return;
+    const ready = items.filter(item => item.readyToExecute === true).length;
+    res.end(JSON.stringify({ awaiting: waiting + (process.env.OVERVIEW_ESTATE_PREVIEW ? 87 : 0), readyToExecute: ready, expired: 0,
+      decided: items.filter(item => ['Approved', 'Rejected', 'Executed'].includes(item.status)).length - ready })); return;
   }
   if (url.pathname.startsWith('/api/v1/recommendations') && req.method === 'GET') {
     const decide = !granted || granted.includes('recommendations.decide');

@@ -1,5 +1,5 @@
 import type { RecommendationSummaryResponse } from '../api/generated/v1/types.gen';
-import { recommendationIsAwaiting } from './recommendationInbox';
+import { recommendationIsAwaiting, recommendationIsReadyToExecute, recommendationNeedsPerson } from './recommendationInbox';
 
 /**
  * The proposals of one logic (one configured logic, or one module for proposals with no configuration). A logic that
@@ -14,6 +14,8 @@ export type ProposalLogicGroup = {
   /** How many distinct assets the logic's proposals are for; two or more get a logic row with the assets under it. */
   assetCount: number;
   awaiting: number;
+  /** Approvals still waiting for a person to execute them; with awaiting ones, what keeps a logic row open. */
+  ready: number;
   latestAtUtc: string | null;
 };
 
@@ -57,6 +59,7 @@ export function groupProposalsByLogic(
       items: [],
       assetCount: 0,
       awaiting: 0,
+      ready: 0,
       latestAtUtc: null,
     };
     group.byLogic.set(key, logic);
@@ -66,6 +69,7 @@ export function groupProposalsByLogic(
       logic.awaiting += 1;
       group.awaiting += 1;
     }
+    if (recommendationIsReadyToExecute(item, nowUtc)) logic.ready += 1;
     group.proposalCount += 1;
     if (time(item.createdAtUtc) > time(logic.latestAtUtc)) logic.latestAtUtc = item.createdAtUtc ?? null;
   }
@@ -78,11 +82,11 @@ export function groupProposalsByLogic(
           assetCount: new Set(logic.items.map((item) => item.assetId ?? '')).size,
           items: [...logic.items].sort(
             (a, b) =>
-              Number(recommendationIsAwaiting(b, nowUtc)) - Number(recommendationIsAwaiting(a, nowUtc)) ||
+              Number(recommendationNeedsPerson(b, nowUtc)) - Number(recommendationNeedsPerson(a, nowUtc)) ||
               time(b.createdAtUtc) - time(a.createdAtUtc),
           ),
         }))
-        .sort((a, b) => Number(b.awaiting > 0) - Number(a.awaiting > 0) || time(b.latestAtUtc) - time(a.latestAtUtc)),
+        .sort((a, b) => Number(b.awaiting + b.ready > 0) - Number(a.awaiting + a.ready > 0) || time(b.latestAtUtc) - time(a.latestAtUtc)),
     }))
     .sort((a, b) => {
       if ((a.connectionId === null) !== (b.connectionId === null)) return a.connectionId === null ? 1 : -1;

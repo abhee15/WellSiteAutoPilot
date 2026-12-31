@@ -1,9 +1,12 @@
 import type { RecommendationStatus, RecommendationSummaryResponse } from '../api/generated/v1/types.gen';
 import { humanize } from './auditPresentation';
 
-/** Which review states to show. None chosen means every recommendation. */
-export type RecommendationInboxFilter = 'awaiting' | 'expired' | 'decided';
-export const RECOMMENDATION_INBOX_FILTERS: readonly RecommendationInboxFilter[] = ['awaiting', 'expired', 'decided'];
+/**
+ * Which review states to show. None chosen means every recommendation. "ready" is an approval that still waits for a
+ * person to execute it: open work, not a closed decision, so it is shown by default beside those awaiting a decision.
+ */
+export type RecommendationInboxFilter = 'awaiting' | 'ready' | 'expired' | 'decided';
+export const RECOMMENDATION_INBOX_FILTERS: readonly RecommendationInboxFilter[] = ['awaiting', 'ready', 'expired', 'decided'];
 export type RecommendationInboxSort = 'newest' | 'oldest';
 export type RecommendationInboxCriteria = {
   search: string;
@@ -12,12 +15,13 @@ export type RecommendationInboxCriteria = {
 };
 
 export const DEFAULT_RECOMMENDATION_INBOX_CRITERIA: RecommendationInboxCriteria = {
-  search: '', filters: ['awaiting'], sort: 'newest',
+  search: '', filters: ['awaiting', 'ready'], sort: 'newest',
 };
 
 // `satisfies` makes the compiler check each name against the server's RecommendationStatus.
 const pendingStates = new Set<string>(['Created', 'Pending'] satisfies RecommendationStatus[]);
 // Executed stays with the decided ones: it is what an approved recommendation becomes once its command has been sent.
+// An approval that is still ready to execute is taken out of them (recommendationIsReadyToExecute).
 const decidedStates = new Set<string>(['Approved', 'Rejected', 'Executed'] satisfies RecommendationStatus[]);
 
 function isExpired(item: RecommendationSummaryResponse, nowUtc: number): boolean {
@@ -37,6 +41,30 @@ export function recommendationIsAwaiting(
   return pendingStates.has(item.status ?? '') && !isExpired(item, nowUtc);
 }
 
+/**
+ * Approved by a person and still waiting for someone to execute it. The server decides it (the same rule as its
+ * totals, including how old an approval the gate accepts); the page only stops showing it once its expiry passes
+ * between refreshes.
+ */
+export function recommendationIsReadyToExecute(
+  item: RecommendationSummaryResponse,
+  nowUtc: number,
+): boolean {
+  return item.readyToExecute === true && !isExpired(item, nowUtc);
+}
+
+/** Waits for a person: a decision, or the execution of an approval. */
+export function recommendationNeedsPerson(
+  item: RecommendationSummaryResponse,
+  nowUtc: number,
+): boolean {
+  return recommendationIsAwaiting(item, nowUtc) || recommendationIsReadyToExecute(item, nowUtc);
+}
+
+function recommendationIsDecided(item: RecommendationSummaryResponse, nowUtc: number): boolean {
+  return decidedStates.has(item.status ?? '') && !recommendationIsReadyToExecute(item, nowUtc);
+}
+
 export function recommendationIsExpired(
   item: RecommendationSummaryResponse,
   nowUtc: number,
@@ -50,8 +78,9 @@ export function inboxCounts(
 ) {
   return {
     awaiting: items.filter(item => recommendationIsAwaiting(item, nowUtc)).length,
+    ready: items.filter(item => recommendationIsReadyToExecute(item, nowUtc)).length,
     expired: items.filter(item => recommendationIsExpired(item, nowUtc)).length,
-    decided: items.filter(item => decidedStates.has(item.status ?? '')).length,
+    decided: items.filter(item => recommendationIsDecided(item, nowUtc)).length,
   };
 }
 
@@ -64,8 +93,9 @@ export function filterRecommendationInbox(
   return authorizedItems.filter(item => {
     if (criteria.filters.length > 0 && !criteria.filters.some(kind =>
       kind === 'awaiting' ? recommendationIsAwaiting(item, nowUtc)
-        : kind === 'expired' ? recommendationIsExpired(item, nowUtc)
-          : decidedStates.has(item.status ?? ''))) return false;
+        : kind === 'ready' ? recommendationIsReadyToExecute(item, nowUtc)
+          : kind === 'expired' ? recommendationIsExpired(item, nowUtc)
+            : recommendationIsDecided(item, nowUtc))) return false;
 
     if (!query) return true;
     return [item.assetId, item.moduleId, item.code, item.command,
@@ -118,7 +148,7 @@ export async function fetchRecommendationInbox(
 }
 
 /** Server totals over every recommendation the caller may read, not just the newest page. */
-export type RecommendationCounts = { awaiting: number; expired: number; decided: number };
+export type RecommendationCounts = { awaiting: number; ready: number; expired: number; decided: number };
 
 /**
  * Exact totals, or null when they cannot be read. The counts are an improvement on what the loaded list shows,
@@ -130,9 +160,10 @@ export async function fetchRecommendationCounts(signal: AbortSignal): Promise<Re
     if (!response.ok) return null;
     const payload: unknown = await response.json();
     if (payload === null || typeof payload !== 'object') return null;
-    const { awaiting, expired, decided } = payload as Record<string, unknown>;
+    const { awaiting, readyToExecute, expired, decided } = payload as Record<string, unknown>;
     const valid = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0;
-    return valid(awaiting) && valid(expired) && valid(decided) ? { awaiting, expired, decided } : null;
+    return valid(awaiting) && valid(readyToExecute) && valid(expired) && valid(decided)
+      ? { awaiting, ready: readyToExecute, expired, decided } : null;
   } catch {
     return null;
   }

@@ -29,34 +29,54 @@ const items = [
   { id: 'd', assetId: 'asset-1', status: 'Pending', code: 'PUMP',
     moduleId: 'wfd.fill', createdAtUtc: '2026-10-14T08:00:00Z',
     expiresAtUtc: null },
+  // Approved by a person and not yet sent: still open work until someone executes it (gap 70).
+  { id: 'e', assetId: 'asset-1', status: 'Approved', code: 'PUMP', readyToExecute: true,
+    moduleId: 'wfd.fill', createdAtUtc: '2026-10-14T07:00:00Z',
+    expiresAtUtc: '2026-10-15T12:00:00Z' },
+  // Approved, but the server no longer marks it ready (sent, advice or too old): a closed decision.
+  { id: 'f', assetId: 'asset-1', status: 'Approved', code: 'PUMP', readyToExecute: false,
+    moduleId: 'wfd.fill', createdAtUtc: '2026-10-14T06:00:00Z',
+    expiresAtUtc: null },
 ];
 const criteria = { search: '', filters: [], sort: 'newest' };
 const ids = rows => rows.map(item => item.id);
 
 test('filters outstanding separately from stale and terminal decisions', () => {
   assert.deepEqual(inbox.inboxCounts(items, nowUtc), {
-    awaiting: 2, expired: 1, decided: 1,
+    awaiting: 2, ready: 1, expired: 1, decided: 2,
   });
   assert.deepEqual(ids(inbox.filterRecommendationInbox(items,
     { ...criteria, filters: ['awaiting'] }, nowUtc)), ['b', 'd']);
   assert.deepEqual(ids(inbox.filterRecommendationInbox(items,
     { ...criteria, filters: ['expired'] }, nowUtc)), ['a']);
   assert.deepEqual(ids(inbox.filterRecommendationInbox(items,
-    { ...criteria, filters: ['decided'] }, nowUtc)), ['c']);
+    { ...criteria, filters: ['decided'] }, nowUtc)), ['c', 'f']);
+  assert.deepEqual(ids(inbox.filterRecommendationInbox(items,
+    { ...criteria, filters: ['ready'] }, nowUtc)), ['e']);
+});
+
+test('an approval waiting to be executed is shown by default with those awaiting a decision, until it expires', () => {
+  assert.deepEqual(ids(inbox.filterRecommendationInbox(items,
+    inbox.DEFAULT_RECOMMENDATION_INBOX_CRITERIA, nowUtc)), ['b', 'd', 'e']);
+  const lapsed = { ...items[4], expiresAtUtc: '2026-10-14T11:00:00Z' };
+  assert.equal(inbox.recommendationIsReadyToExecute(lapsed, nowUtc), false);
+  assert.equal(inbox.recommendationIsReadyToExecute({ ...items[4], readyToExecute: undefined }, nowUtc), false);
+  assert.equal(inbox.recommendationNeedsPerson(items[4], nowUtc), true);
+  assert.equal(inbox.recommendationNeedsPerson(items[2], nowUtc), false);
 });
 
 test('several review states can be chosen together', () => {
   assert.deepEqual(ids(inbox.filterRecommendationInbox(items,
-    { ...criteria, filters: ['awaiting', 'decided'] }, nowUtc)), ['b', 'c', 'd']);
+    { ...criteria, filters: ['awaiting', 'decided'] }, nowUtc)), ['b', 'c', 'd', 'f']);
 });
 
 test('search and deterministic sorting never mutate the authorized subset', () => {
   assert.deepEqual(ids(inbox.filterRecommendationInbox(items,
-    { ...criteria, search: 'ASSET-1' }, nowUtc)), ['b', 'c', 'd']);
+    { ...criteria, search: 'ASSET-1' }, nowUtc)), ['b', 'c', 'd', 'e', 'f']);
   assert.deepEqual(ids(inbox.filterRecommendationInbox(items,
     { ...criteria, search: 'pressure' }, nowUtc)), ['a']);
   assert.deepEqual(ids(inbox.filterRecommendationInbox(items,
-    { ...criteria, sort: 'oldest' }, nowUtc)), ['d', 'c', 'b', 'a']);
+    { ...criteria, sort: 'oldest' }, nowUtc)), ['f', 'e', 'd', 'c', 'b', 'a']);
   assert.equal(items[0].id, 'b');
 });
 
@@ -76,7 +96,7 @@ test('inbox uses only same-origin uncached, abortable scoped endpoint', async ()
     assert.equal(init.signal, controller.signal);
     return new Response(JSON.stringify(items));
   });
-  assert.equal(received.length, 4);
+  assert.equal(received.length, items.length);
 });
 
 test('unauthorized and malformed responses never restore stale recommendations', async () => {
@@ -134,9 +154,10 @@ test('decision visibility follows server permission even for a custom role name'
   assert.match(readOnly, /Read-only review/);
 });
 
-test('the three count cards are filter buttons for the list beneath them, like the Runs cards', () => {
+test('the four count cards are filter buttons for the list beneath them, like the Runs cards', () => {
   const html = renderToStaticMarkup(createElement(page.RecommendationsPage, { userId: null }));
-  assert.equal(html.match(/class="summary-card summary-card-action"/g)?.length, 3);
+  assert.equal(html.match(/class="summary-card summary-card-action"/g)?.length, 4);
+  assert.match(html, /Ready to execute/);
   assert.match(html, /aria-pressed="false"/);
 });
 
@@ -183,9 +204,11 @@ test('server totals are read as whole non-negative numbers or not at all', async
     return inbox.fetchRecommendationCounts(new AbortController().signal);
   };
   try {
-    assert.deepEqual(await read({ awaiting: 120, expired: 3, decided: 40 }), { awaiting: 120, expired: 3, decided: 40 });
-    assert.equal(await read({ awaiting: -1, expired: 0, decided: 0 }), null);
-    assert.equal(await read({ awaiting: 1.5, expired: 0, decided: 0 }), null);
+    assert.deepEqual(await read({ awaiting: 120, readyToExecute: 2, expired: 3, decided: 40 }),
+      { awaiting: 120, ready: 2, expired: 3, decided: 40 });
+    assert.equal(await read({ awaiting: -1, readyToExecute: 0, expired: 0, decided: 0 }), null);
+    assert.equal(await read({ awaiting: 1.5, readyToExecute: 0, expired: 0, decided: 0 }), null);
+    assert.equal(await read({ awaiting: 1, expired: 0, decided: 0 }), null);
     assert.equal(await read([]), null);
     assert.equal(await read({}, false), null);
   } finally { globalThis.fetch = original; }

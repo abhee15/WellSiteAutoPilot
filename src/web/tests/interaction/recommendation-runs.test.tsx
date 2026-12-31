@@ -1,4 +1,20 @@
-import { afterEach, expect, it, vi } from 'vitest';
+      return response([onAsset(1, 95, { ...approved, readyToExecute: true }), onAsset(2, 96, { ...approved, readyToExecute: true }),
+        onAsset(3, 97, { ...approved, readyToExecute: false })]);
+    }
+    if (url === '/api/v1/control/kill-switch') return response({ engaged: false, autonomousControlEnabled: true });
+    return response([]);
+  }));
+  render(<RecommendationsPage userId={userId} permissions={['recommendations.read', 'recommendations.decide', 'control.manage']}
+    configuredLogic={[{ id: logicId, name: 'Speed window' }] as never} />);
+  const toggle = await screen.findByRole('button', { name: 'Hide the proposals of Speed window for each asset' });
+  expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  expect(screen.getByText('2 ready to execute')).toBeTruthy();
+  expect(screen.getByText('Proposal 1')).toBeTruthy();
+  expect(screen.getByText('Proposal 2')).toBeTruthy();
+  // Approved but no longer executable is a closed decision, out of the default view.
+  expect(screen.queryByText('Proposal 3')).toBeNull();
+  expect(screen.getAllByRole('button', { name: 'Execute' })).toHaveLength(2);
+});import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RecommendationsPage } from '../../src/views/RecommendationsPage';
@@ -88,8 +104,34 @@ it('routes a command deep link to its open-command context instead of attempting
 
 it('shows the server totals on the summary cards instead of counting the loaded page', async () => {
   const { state } = fixture();
-  state.counts = { awaiting: 137, expired: 4, decided: 900 };
+  state.counts = { awaiting: 137, readyToExecute: 6, expired: 4, decided: 900 };
   render(<RecommendationsPage userId={userId} permissions={['recommendations.read', 'executions.read']} />);
   expect(await screen.findAllByText('137')).not.toHaveLength(0);
   expect(screen.getAllByText('900')).not.toHaveLength(0);
+  expect(screen.getAllByText('6')).not.toHaveLength(0);
+});
+
+it('keeps an approval that still waits to be executed in view, with its logic row open (gap 70)', async () => {
+  const logicId = id(41);
+  const onAsset = (n: number, asset: number, extra: Record<string, unknown> = {}) =>
+    ({ ...proposal(n, 30 + n), assetId: id(asset), configuredLogicId: logicId, ...extra });
+  const approved = { status: 'Approved', decisionBy: 'FIELD\\reviewer', decisionAtUtc: new Date().toISOString() };
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.startsWith('/api/v1/recommendations?')) {
+      return response([onAsset(1, 95, { ...approved, readyToExecute: true }), onAsset(2, 96, { ...approved, readyToExecute: true }),
+        onAsset(3, 97, { ...approved, readyToExecute: false })]);
+    }
+    if (url === '/api/v1/control/kill-switch') return response({ engaged: false, autonomousControlEnabled: true });
+    return response([]);
+  }));
+  render(<RecommendationsPage userId={userId} permissions={['recommendations.read', 'recommendations.decide', 'control.manage']}
+    configuredLogic={[{ id: logicId, name: 'Speed window' }] as never} />);
+  const toggle = await screen.findByRole('button', { name: 'Hide the proposals of Speed window for each asset' });
+  expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  expect(screen.getByText('2 ready to execute')).toBeTruthy();
+  expect(screen.getByText('Proposal 1')).toBeTruthy();
+  expect(screen.getByText('Proposal 2')).toBeTruthy();
+  // Approved but no longer executable is a closed decision, out of the default view.
+  expect(screen.queryByText('Proposal 3')).toBeNull();
+  expect(screen.getAllByRole('button', { name: 'Execute' })).toHaveLength(2);
 });
