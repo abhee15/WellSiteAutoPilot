@@ -138,10 +138,10 @@ describe('the Flow chart', () => {
         .getByRole('option', { name: 'Derived AverageFillageOverTheLastDay' })
         .querySelector('.authoring-flow-node-name')?.textContent;
     act(() => report(2000));
-    expect(drawing()).toBe('1344');
+    expect(drawing()).toBe('1348');
     expect(name()).toBe('AverageFillageOverTh…');
     act(() => report(900));
-    expect(drawing()).toBe('1004');
+    expect(drawing()).toBe('1008');
     expect(name()).toBe('AverageFillageO…');
     expect(
       screen.getByRole('option', { name: 'Derived AverageFillageOverTheLastDay' }).querySelector('title')?.textContent,
@@ -172,24 +172,24 @@ describe('the chart’s view', () => {
   it('zooms in steps with the buttons and the plus, minus and 0 keys, between 40% and 150%', () => {
     regionOf(900);
     render(<Chart />);
-    expect(width()).toBe(1004);
+    expect(width()).toBe(1008);
     fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }));
-    expect(width()).toBe(Math.round(1004 * 0.8));
+    expect(width()).toBe(Math.round(1008 * 0.8));
     expect(screen.getByRole('button', { name: 'Zoom 80%, reset to 100%' })).toBeTruthy();
     fireEvent.keyDown(chart(), { key: '-' });
     fireEvent.keyDown(chart(), { key: '-' });
     fireEvent.keyDown(chart(), { key: '-' });
     fireEvent.keyDown(chart(), { key: '-' });
-    expect(width()).toBe(Math.round(1004 * 0.4));
+    expect(width()).toBe(Math.round(1008 * 0.4));
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Zoom out' }).disabled).toBe(true);
     fireEvent.keyDown(chart(), { key: '0' });
-    expect(width()).toBe(1004);
+    expect(width()).toBe(1008);
     fireEvent.keyDown(chart(), { key: '+' });
     fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
-    expect(width()).toBe(Math.round(1004 * 1.5));
+    expect(width()).toBe(Math.round(1008 * 1.5));
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Zoom in' }).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Zoom 150%, reset to 100%' }));
-    expect(width()).toBe(1004);
+    expect(width()).toBe(1008);
   });
 
   it('keeps a step a touch target tall on a touch screen, so zooming and Fit stop there', () => {
@@ -203,10 +203,10 @@ describe('the chart’s view', () => {
     // jsdom has no stylesheet, so the touch target falls back to 44 px; the compact steps are 52 px tall.
     const smallest = 44 / 52;
     fireEvent.click(screen.getByRole('button', { name: 'Fit width' }));
-    expect(width()).toBe(Math.round(1004 * smallest));
+    expect(width()).toBe(Math.round(1008 * smallest));
     fireEvent.keyDown(chart(), { key: '0' });
     fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }));
-    expect(width()).toBe(Math.round(1004 * smallest));
+    expect(width()).toBe(Math.round(1008 * smallest));
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Zoom out' }).disabled).toBe(true);
   });
 
@@ -223,13 +223,13 @@ describe('the chart’s view', () => {
     regionOf(300);
     render(<Chart />);
     fireEvent.click(screen.getByRole('button', { name: 'Fit width' }));
-    expect(width()).toBe(Math.round(1004 * 0.4));
+    expect(width()).toBe(Math.round(1008 * 0.4));
     cleanup();
 
     regionOf(2000);
     render(<Chart />);
     fireEvent.click(screen.getByRole('button', { name: 'Fit width' }));
-    expect(width()).toBe(1344);
+    expect(width()).toBe(1348);
   });
 
   it('shows only the chosen step’s linked steps when asked, and the whole module again when not', () => {

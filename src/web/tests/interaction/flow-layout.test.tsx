@@ -1,7 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { flowGraph, flowLineage, flowNodeKey } from '../../src/views/flowGraph';
 import { compactFlowMetrics, flowMetrics, flowNeighbor, layoutFlow } from '../../src/views/flowLayout';
-import type { FlowLayout } from '../../src/views/flowLayout';
+import type { FlowLayout, FlowMetrics } from '../../src/views/flowLayout';
+import type { FlowGraph } from '../../src/views/flowGraph';
 import { flowDraft, flowInputs } from './flow-draft';
 import { parseRules } from '../../src/views/rulesModel';
 import type { RulesModel } from '../../src/views/rulesModel';
@@ -20,6 +23,44 @@ const overlaps = (layout: FlowLayout, width: number, height: number) =>
       (b, j) => i < j && a.x < b.x + width && b.x < a.x + width && a.y < b.y + height && b.y < a.y + height,
     ),
   );
+
+// The widest outline the chart draws: a chosen step's border and a linked step's lines (authoringFlow.css).
+const thickest = (() => {
+  const tokens = readFileSync(resolve(__dirname, '../../src/tokens.css'), 'utf8');
+  const width = /--border-width-thick:\s*([\d.]+)px/.exec(tokens)?.[1];
+  if (width === undefined) throw new Error('tokens.css has no --border-width-thick in px');
+  return Number(width);
+})();
+
+/** A point along a cubic curve, for checking where a line actually runs rather than where its control points are. */
+const cubic = (p: number[], t: number) =>
+  (1 - t) ** 3 * p[0] + 3 * (1 - t) ** 2 * t * p[1] + 3 * (1 - t) * t ** 2 * p[2] + t ** 3 * p[3];
+
+/**
+ * Every place a box or line of the layout draws, with the widest outline around it, that falls outside the drawing: the
+ * part the browser cuts off. A box's outline and a line's stroke are centred on their edge, so half lies outside.
+ */
+function clipped(layout: FlowLayout, metrics: FlowMetrics): string[] {
+  const half = thickest / 2;
+  const outside = (x: number, y: number) =>
+    x - half < 0 || y - half < 0 || x + half > layout.width || y + half > layout.height;
+  const found: string[] = [];
+  for (const { node, x, y } of layout.boxes) {
+    if (outside(x, y) || outside(x + metrics.nodeWidth, y + metrics.nodeHeight)) found.push(node.key);
+  }
+  for (const { edge, d } of layout.paths) {
+    const [x0, y0, x1, y1, x2, y2, x3, y3] = (d.match(/-?[\d.]+/g) ?? []).map(Number);
+    const xs = [x0, x1, x2, x3];
+    const ys = [y0, y1, y2, y3];
+    for (let step = 0; step <= 20; step += 1) {
+      if (outside(cubic(xs, step / 20), cubic(ys, step / 20))) {
+        found.push(edge.from + '>' + edge.to);
+        break;
+      }
+    }
+  }
+  return found;
+}
 
 describe('the graph of a draft', () => {
   const graph = flowGraph(draft, inputs);
@@ -88,12 +129,36 @@ describe('the layout', () => {
     }
   });
 
-  it('is as wide as its columns: 1344 px at full size and 1004 px compact for this draft', () => {
+  it('is as wide as its columns and its margins: 1348 px at full size and 1008 px compact for this draft', () => {
     // Measured for ADR-013 (see the plan's spike results): six columns, so the chart scrolls sideways inside its own region
     // wherever the work area is narrower, and every node stays reachable by keyboard.
-    expect(layoutFlow(graph).width).toBe(1344);
-    expect(layoutFlow(graph, compactFlowMetrics).width).toBe(1004);
-    expect(layoutFlow(graph).height).toBe(460);
+    expect(layoutFlow(graph).width).toBe(1348);
+    expect(layoutFlow(graph, compactFlowMetrics).width).toBe(1008);
+    expect(layoutFlow(graph).height).toBe(462);
+  });
+
+  it('keeps room for the widest outline on every side, at both sizes', () => {
+    for (const metrics of [flowMetrics, compactFlowMetrics]) {
+      expect(metrics.margin).toBeGreaterThanOrEqual(thickest / 2);
+      expect(metrics.header).toBeGreaterThanOrEqual(thickest / 2);
+    }
+  });
+
+  it('draws every step and line whole, outline included, whatever the module and in its linked steps alone', () => {
+    // The last column's result, the first column's inputs and the bottom row are the places an outline used to be cut off.
+    const single = flowGraph({ ...draft, decisions: undefined, rules: draft.rules.map(withoutDecision) }, inputs);
+    const graphs: [string, FlowGraph][] = [
+      ['several decisions', graph],
+      ['one result', single],
+      ['no steps yet', flowGraph(parseRules('{}'), ['Fill'])],
+      ['linked steps of a calculation', flowLineage(graph, flowNodeKey('calculation', 'Gap'))],
+      ['linked steps of a run state', flowLineage(graph, flowNodeKey('state', 'LastSpeed'))],
+    ];
+    for (const metrics of [flowMetrics, compactFlowMetrics]) {
+      for (const [name, of] of graphs) {
+        expect([name, clipped(layoutFlow(of, metrics), metrics)]).toEqual([name, []]);
+      }
+    }
   });
 
   it('centres each decision on its own rules', () => {

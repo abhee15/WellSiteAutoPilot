@@ -7,7 +7,8 @@ import type {
 import { DecisionHead } from './AuthoringDecisions';
 import { AuditCard, StateCard } from './AuthoringRunState';
 import { CalculationCard, RuleCard } from './AuthoringLogic';
-import { InputCard, text } from './AuthoringInputCard';
+import { InputCard } from './AuthoringInputCard';
+import { text } from './inputPresentation';
 import { ParameterCard } from './AuthoringParameters';
 import { TableCard } from './AuthoringTables';
 import { inputName, inputsOf } from './contractManifest';

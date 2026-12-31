@@ -94,6 +94,12 @@ test('configured grid labels use active-revision assets and distinguish matching
   assert.equal(ctx.configuredTargetLabel([], named, owners), '—');
 });
 
+test('configured grid names distinct assets without their Connection, as every list does', () => {
+  const named = [{ id: 'a1', name: 'RPOC-00009', ownerConnectionId: 'c1' }, { id: 'a2', name: 'RPOC-00007', ownerConnectionId: 'c1' }];
+  const owners = [{ connectionId: 'c1', name: 'ForeSite - MEINWESSWKS6 (Kerberos, https)' }];
+  assert.equal(ctx.configuredTargetLabel(['a1', 'a2'], named, owners), 'RPOC-00009, RPOC-00007');
+});
+
 test('configured grid keeps remaining target counts without reading obsolete revision IDs', () => {
   const ids = ['a1', 'a2', 'a3', 'a4'];
   const named = ids.map(id => ({ id, name: id.toUpperCase() }));

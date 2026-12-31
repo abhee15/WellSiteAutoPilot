@@ -8,7 +8,8 @@ import { t } from '../localization';
 import { Notice } from '../components/Notice';
 import { formatTimestamp } from '../format';
 import type { OwnerGroup } from './assetHierarchy';
-import { assetIdentityLabel } from './runContext';
+import { assetShortLabel } from './runContext';
+import { revisionInputNames } from './revisionBindings';
 import { hashFor } from '../routing';
 import { Status } from '../components/Status';
 import { ActionButton } from '../components/ActionButton';
@@ -51,7 +52,7 @@ export function ConfiguredLogicRevisionOverview({
   const targets = [
     ...new Set((shown.assetBindings ?? []).flatMap((binding) => (binding.assetId ? [binding.assetId] : []))),
   ];
-  const providers = [...new Set(shown.dataBindings?.map((binding) => binding.providerId) ?? [])];
+  const inputs = revisionInputNames(shown);
   let purpose: string | null = null;
   try {
     const description: unknown = (JSON.parse(shown.moduleManifestJson ?? '{}') as { description?: unknown })
@@ -99,14 +100,17 @@ export function ConfiguredLogicRevisionOverview({
           <dd>
             {targets
               .slice(0, 2)
-              .map((id) => assetIdentityLabel(id, assets, owners))
+              .map((id) => assetShortLabel(id, assets, owners))
               .join(', ') || '—'}
-            {targets.length > 2 && <> · {t('logicDetail.moreTargets', { count: targets.length - 2 })}</>}
+            {targets.length > 2 && <> · {t('logicDetail.moreInConfiguration', { count: targets.length - 2 })}</>}
           </dd>
         </div>
         <div>
-          <dt>{t('logicDetail.providerLabel')}</dt>
-          <dd>{providers.join(', ') || t('logicDetail.noProviders')}</dd>
+          <dt>{t('logicDetail.inputLabel')}</dt>
+          <dd>
+            {inputs.slice(0, 3).join(', ') || t('logicDetail.noInputsDeclared')}
+            {inputs.length > 3 && <> · {t('logicDetail.moreInConfiguration', { count: inputs.length - 3 })}</>}
+          </dd>
         </div>
         <div>
           <dt>{t('logicDetail.savedSchedule')}</dt>

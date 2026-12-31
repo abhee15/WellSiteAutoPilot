@@ -9,7 +9,7 @@ import type { MessageKey } from '../localization';
 import { AddDecisionForm, AddNamedStep, AddRule } from './AuthoringLogic';
 import type { NamedStepKind } from './AuthoringLogic';
 import { AddInput } from './AuthoringInputs';
-import { text } from './AuthoringInputCard';
+import { text } from './inputPresentation';
 import { inputName, inputsOf } from './contractManifest';
 import { flowNodeKey } from './flowGraph';
 import type { FlowNodeKind } from './flowGraph';
