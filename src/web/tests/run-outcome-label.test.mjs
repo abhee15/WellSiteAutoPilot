@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fileURLToPath } from 'node:url';
+import { URL, fileURLToPath } from 'node:url';
 import { oneLine, readStylesheet } from './lib/stylesheet.mjs';
 
 // A run's status cell has two "awaiting decision" labels: the wide one beside the outcome and a compact one for the
