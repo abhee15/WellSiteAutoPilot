@@ -101,7 +101,8 @@ it('non-401 session failures keep the generic message and automatic refresh', as
   vi.useFakeTimers({ shouldAdvanceTime: true });
   try {
     render(<App />);
-    await screen.findByText(/session/i);
+    // The generic message, not the sign-in one. (This used to match the account menu's fixed heading first.)
+    await screen.findByText(/Session access is unavailable/);
     expect(screen.queryByText(/Windows sign-in is required/)).toBeNull();
     const first = http.mock.calls.length;
     await vi.advanceTimersByTimeAsync(10_000);

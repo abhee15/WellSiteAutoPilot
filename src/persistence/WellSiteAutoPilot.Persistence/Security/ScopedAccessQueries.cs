@@ -104,6 +104,33 @@ public static partial class ScopedAccessQueries
             .Select(permission => permission.Permission).Distinct();
     }
 
+    /// <summary>
+    /// Names of the active roles that give the caller at least one permission right now, through a usable
+    /// direct or verified-group grant. Display data for the person's own account summary, never authority:
+    /// a grant only counts here under the same scope rules <see cref="Permissions"/> applies.
+    /// </summary>
+    public static IQueryable<string> RoleNames(WellSiteAutoPilotDbContext db, Guid userId,
+        VerifiedGroupMembership? membership = null, DateTimeOffset? nowUtc = null)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        var assignments = EligibleAssignments(db, userId, membership, nowUtc);
+        var resourceGrants = ValidResourceScopes(db, assignments);
+        var bindings = db.AccessGrantAssets.AsNoTracking();
+        var deploymentGrants = assignments.Where(grant =>
+            grant.ScopeKind == "DeploymentWide" && !bindings.Any(binding => binding.GrantId == grant.Id));
+        var resourceKeys = ProductPermissionCatalog.Definitions
+            .Where(item => item.ScopeKind == "ResourceScoped").Select(item => item.Key).ToArray();
+        var globalKeys = ProductPermissionCatalog.Definitions
+            .Where(item => item.ScopeKind == "DeploymentWide").Select(item => item.Key).ToArray();
+        var permissions = db.RolePermissions.AsNoTracking();
+        return db.RoleDefinitions.AsNoTracking().Where(role =>
+                (resourceGrants.Any(grant => grant.RoleId == role.Id) &&
+                 permissions.Any(item => item.RoleId == role.Id && resourceKeys.Contains(item.Permission))) ||
+                (deploymentGrants.Any(grant => grant.RoleId == role.Id) &&
+                 permissions.Any(item => item.RoleId == role.Id && globalKeys.Contains(item.Permission))))
+            .Select(role => role.Name).Distinct();
+    }
+
     // ADR-006 initially reserves security administration for protected system
     // administrators. A custom role containing security.manage does not bypass
     // that separate privilege-class boundary.

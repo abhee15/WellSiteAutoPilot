@@ -204,7 +204,7 @@ it('opens folded when the author folded it last time', async () => {
 it('says which sample a module was started from, beside its name and apart from it (gap 63)', async () => {
   reportedWidth = 1000;
   openDraft('d73', oneRule, { kind: 'Sample', sourceId: 'cygnet-rod-load-check', sourceTitle: 'CygNet rod load check' });
-  expect(await screen.findByText('Started from the sample CygNet rod load check')).toBeTruthy();
+  expect(await screen.findByText(/Started from the sample CygNet rod load check/)).toBeTruthy();
   expect((screen.getByLabelText('Module name') as HTMLInputElement).value).toBe('Module d73');
 });
 

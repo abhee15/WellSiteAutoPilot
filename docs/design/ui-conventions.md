@@ -10,6 +10,7 @@ Material guidance on dense data applications.
 |---|---|
 | Any button | `ActionButton` (`primary` once per area, `secondary`, `danger`, `quiet`; `iconOnly` for symbols). `danger` is a filled red button for the step that cannot be taken back (retire, delete): it uses `--color-surface-danger`, so it follows every theme. Never colour a button red by hand |
 | Table | `DataTable` (`label` is required and becomes the accessible name; `variant="embedded"` for a small fact table inside running content). It owns the scroll wrapper; `stack="compact"` or `"wide"` turns rows into labelled cards when the table is too narrow (label each cell with `data-label`); pages add layout hooks through `className` only |
+| Preformatted technical text (raw output, schemas, code files, audit records) | `CodeBlock` (`label` is required and names its focusable scroll region). Its look lives in `components/codeBlock.css` alone: a tinted surface with no frame, because it always sits inside a card or a fold that has one. It takes no class from the page; spacing comes from its container. Never style a `pre` in a page stylesheet |
 | Standalone contextual destination in a row/card | `ContextLink`; use `appearance="record"` for record names/timestamps in tables and fact lists. Inline prose links stay native and underlined; workflow entry beside buttons uses `ActionLink` |
 | A list, panel or pane with nothing to show | `EmptyState` from `components/common.tsx` (`EmptyRow` inside a table): one muted, centred line, with an optional `hint` and an `action` such as a link to where the first item comes from. Not a `Notice` (a Notice is an outcome or a warning) and not a page's own paragraph style. A "none" line inside a detail section is content, not an empty state |
 | Initial panel content is unavailable | `PanelLoading`; center within the affected panel, keep navigation usable, retain populated content on background refresh |
@@ -92,6 +93,34 @@ See [Phase 4 component consistency audit](design-system-consistency-phase4.md) f
 - Headings do not skip levels, including when a phone shows only the detail pane (give the pane a visually hidden `h2`).
   The list and detail panes have different accessible names.
 
+## Module authoring header
+
+A module being authored, built in the app or written as code, has one header, `AuthoringHeader`
+(`views/AuthoringHeader.tsx`), so the top of the page stays one aligned row instead of fields, notices and buttons at
+different heights:
+
+- **One row:** a back arrow to All modules (an icon with its name as the tooltip), the module's name, then what it is
+  and where it stands: the provider as a quiet tag, the language of a code module, the version, and a `Status` (Draft,
+  In review, Changes requested, Approved). The actions sit on the right, level with the name: secondary first, the one
+  primary action last.
+- **The name:** a heading when it cannot change (approved or in review), never a greyed-out field. While it can change it
+  is the name field with its label hidden (`TextField hideLabel`): the field is the page's own title, and a label row
+  above it would cost a row to say the obvious. Screen readers still read the label. No other field hides its label.
+- **One quiet line under the row**, only when there is something to say. On the left, under the name: the name field's
+  own message (a name already taken), which always shows, and a note about the module (where it came from, what its
+  state means), which is left out when the header is narrower than 57em, about a 1024 screen with the menu open or not.
+  On the right, under the buttons: why an action is unavailable, or that a save went through, which always shows,
+  because a greyed-out button needs its reason.
+- **Under the header:** only what must be read in full: an error, a reviewer's requested changes, an update's outcome,
+  and a confirmation.
+- **Narrow widths:** the row wraps by the header's own width, not the window's. The actions move under the name, still
+  on the right; on a phone the facts go under the name and the actions start their own line.
+
+`tests/consistency.test.mjs` checks that both draft views use the header and that only it hides a label, and
+`tools/design-preview/capture-authoring.py` checks the rendered header at every width from 1920 to 420: nothing runs past
+its edge, everything on the name's line is level with the name, the actions share that line from 57em, and the note shows
+only from 57em.
+
 ## Layout
 
 Panel headers, edge table cells, filters and content states share `--space-panel-inline`. Do not override shared action, tab, link or loading appearance in a page stylesheet. See [panel loading, link, border and alignment contracts](panel-loading-link-border-contracts.md) for behavior, border roles, guards and remaining migration scope.
@@ -102,7 +131,11 @@ Panel headers, edge table cells, filters and content states share `--space-panel
 - Beside an open item the list gets 2 parts and the details 3 (ratios, never fixed widths).
 - Lists are the shared table: Status first, whole row opens the item, selected row highlighted, the name stays a button for
   keyboard and screen readers.
-- Details are one bordered, full-height card with a single frame (Activity shares the list panel instead).
+- Details are one bordered, full-height card with a single frame. A list and details that sit inside a card already
+  (Activity's panel, a run history on an asset page or in a configuration's Activity tab) share that card instead: the
+  layout is `split-shared`, neither pane is a `.panel` or draws a frame, and one hairline divides them. A card never
+  sits inside another card. Only `splitLayout.css` frames a pane, through child combinators, so a nested layout cannot
+  inherit a second frame.
 - Gutters: panel headings, filters and table text all start on `--space-18`.
 
 ## Stylesheets
@@ -137,6 +170,27 @@ This is a content decision, not a blanket rule to delete helper text. The retire
 `tests/consistency.test.mjs`. Follow-up reviews must exercise failed, read-only and changed states as well as normal data.
 Guidance: [Atlassian content](https://atlassian.design/foundations/content/),
 [W3C cognitive accessibility: avoid too much content](https://www.w3.org/WAI/WCAG2/supplemental/patterns/o5p03-manageable-quantity/).
+
+## Visible text earns its place
+
+Every line on a screen helps the person identify something, decide or act. Detail copy above is one case of this rule;
+it holds for every page, panel, menu and message. Leave out:
+
+- **Self-evident state:** a value that can only ever read one way where it is shown, such as "Active" in a menu that
+  only opens for an active person.
+- **Counts without meaning:** a number the person cannot act on ("21 available capabilities"). Show what it stands for
+  instead, such as the role.
+- **Implementation notes and reassurance:** how the system works or that it checked itself ("server-side access rules
+  remain authoritative", "saved and verified"). Say what happened, once.
+- **Raw identifiers and technical strings in a primary view:** ids, keys, contract versions and internal names. Name the
+  thing; keep the identifier in a quiet disclosure or tooltip for support.
+- **Labels that repeat their heading or value,** and a heading over a single obvious item.
+
+Keep errors, what to do next, field requirements, warnings before a consequential action and real exceptions.
+`tests/visible-copy.test.mjs` fails on new implementation words, "and verified" reassurance and `{id}` names in the
+message catalog; its lists of existing cases may only shrink. Guidance:
+[SAP Fiori user menu](https://www.sap.com/design-system/fiori-design-web/v1-145/ui-elements/user-menu/usage),
+[Appian: avoiding clutter](https://docs.appian.com/suite/help/26.10/sail/ux-avoiding-clutter.html).
 
 ## Units
 
@@ -216,6 +270,8 @@ changes which rule wins.
   button, the backdrop and Escape close it and return focus to **Menu**; following a link closes it and focuses the page.
 - Anything that sticks to the top of the window uses `top: var(--inset-sticky-top, 0)` so the phone bar cannot cover it.
 - The `phone-nav` cases in the real-browser gate check that every destination has a visible label at every size.
+- The account menu at the foot of the side panel shows who is signed in (name, then sign-in name and role as quieter
+  lines), Appearance and, for people who manage access, **Manage access and roles**. Nothing else.
 
 ## Definition of done for a screen
 

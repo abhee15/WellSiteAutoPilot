@@ -69,14 +69,6 @@
   align-items: baseline;
   gap: var(--space-8);
 }
-.run-technical pre {
-  overflow-x: auto;
-  user-select: text;
-  margin: var(--space-8) 0 0;
-  padding: var(--space-12);
-  background: var(--color-surface-code);
-  border-radius: var(--radius-6);
-}
 .run-result-note {
   margin: var(--space-4) 0 0;
   color: var(--color-text-subtle);

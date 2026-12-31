@@ -36,6 +36,12 @@ DRAFT = "#authoring/draft%3A00000000-0000-4000-8000-000000001200"
 # A module just started, with a name and a provider but no inputs or logic: where every author begins in the Flow tab.
 EMPTY = "#authoring/draft%3A00000000-0000-4000-8000-000000001201"
 DRAFTS = (DRAFT, EMPTY)
+# An approved version copied from the sample: the header's read-only state (the name a heading, the status Approved,
+# Copy as new module and Create new version as the actions) and its note about where the module came from.
+APPROVED = "#authoring/draft%3A00000000-0000-4000-8000-000000001202"
+# Mirror the container query in src/web/src/views/authoringHeader.css: below this width the header leaves out its note
+# about the module, and from it the actions share the name's line.
+HEADER_NOTE_EM = 57
 # (state, address, what to open: None for the page as it opens, ("outline", part) or ("tab", name))
 STATES = [
     ("drafts", "#authoring", None),
@@ -46,6 +52,7 @@ STATES = [
     ("flow-calculation", DRAFT, ("tab", "Flow")),
     ("flow-empty", EMPTY, ("tab", "Flow")),
     ("editor", DRAFT, ("tab", "Editor")),
+    ("approved", APPROVED, None),
     # The chart fitted to its width, and the side panel folded to a strip where it sits beside the work.
     ("flow-fit", DRAFT, ("tab", "Flow")),
 ]
@@ -201,6 +208,41 @@ AUDIT = """() => ({
     const box = chosen.getBoundingClientRect();
     return box.top < innerHeight && box.bottom > 0;
   })(),
+  // The module header: whether anything in it runs past its width, whether everything on the name's line is level with
+  // the name, whether the actions share that line, whether its note about the module shows, and how tall it is. The base
+  // revision's header is measured for its height only, as evidence.
+  header: (() => {
+    const header = document.querySelector('.authoring-header');
+    const legacy = document.querySelector('.authoring-workbench-header');
+    if (!header) return legacy ? { legacy: true, height: Math.round(legacy.getBoundingClientRect().height) } : null;
+    const h = header.getBoundingClientRect();
+    const shown = el => { const b = el.getBoundingClientRect(); return b.width > 1 && b.height > 1; };
+    const centre = el => { const b = el.getBoundingClientRect(); return (b.top + b.bottom) / 2; };
+    const describe = el => (el.tagName.toLowerCase() + '.' + String(el.className?.baseVal ?? el.className).split(' ')
+      .filter(Boolean).slice(0, 2).join('.')).slice(0, 60);
+    const title = header.querySelector('.authoring-header-title');
+    const name = title?.querySelector('input') ?? title?.firstElementChild;
+    if (!name) return { missing: 'name' };
+    const nameBox = name.getBoundingClientRect();
+    const onNameLine = el => { const b = el.getBoundingClientRect(); return b.top < nameBox.bottom && b.bottom > nameBox.top; };
+    const back = header.querySelector('.authoring-header-identity > a');
+    const facts = Array.from(header.querySelectorAll('.authoring-header-facts > *')).filter(shown);
+    const actions = Array.from(header.querySelectorAll('.authoring-header-actions > *')).filter(shown);
+    const note = header.querySelector('.authoring-header-note');
+    return {
+      em: Math.round(h.width / parseFloat(getComputedStyle(header).fontSize) * 10) / 10,
+      height: Math.round(h.height),
+      back: Boolean(back && shown(back)),
+      overflow: Array.from(header.querySelectorAll('*')).filter(shown)
+        .filter(el => { const b = el.getBoundingClientRect(); return b.right > h.right + 1 || b.left < h.left - 1; })
+        .slice(0, 5).map(el => ({ element: describe(el), right: Math.round(el.getBoundingClientRect().right), edge: Math.round(h.right) })),
+      misaligned: [back, ...facts, ...actions].filter(el => el && shown(el) && onNameLine(el) && Math.abs(centre(el) - centre(name)) > 2)
+        .map(el => ({ element: describe(el), offset: Math.round(centre(el) - centre(name)) })),
+      actionsOnNameLine: actions.length > 0 && actions.every(onNameLine),
+      notePresent: Boolean(note),
+      noteShown: Boolean(note && shown(note)),
+    };
+  })(),
   // The outermost elements that reach past the right edge, so a sideways scroll names its cause.
   overflowing: Array.from(document.querySelectorAll('body *'))
     .filter(el => el.getBoundingClientRect().right > innerWidth + 1
@@ -232,6 +274,9 @@ with sync_playwright() as p:
                     response = page.goto(target, wait_until="networkidle", timeout=30000)
                     if not response or response.status >= 400:
                         raise AssertionError(f"HTTP {response.status if response else 'none'} for {target}")
+                    if fragment == APPROVED:
+                        page.locator(".authoring-header").wait_for(timeout=15000)
+                        page.wait_for_load_state("networkidle")
                     if fragment in DRAFTS:
                         outline = page.locator(".authoring-outline")
                         outline.wait_for(timeout=15000)
@@ -284,6 +329,28 @@ with sync_playwright() as p:
                                              f"{json.dumps(audit['overflowing'])}")
                     if revision == "after" and part and part[0] == "outline" and not (audit["selected"] or "").startswith(part[1]):
                         raise AssertionError(f"outline shows {audit['selected']!r}, expected {part[1]!r}")
+                    if revision == "after" and fragment in DRAFTS + (APPROVED,):
+                        head = audit["header"]
+                        if not head or head.get("legacy") or head.get("missing"):
+                            raise AssertionError(f"the module header is missing or incomplete: {head}")
+                        if not head["back"]:
+                            raise AssertionError("the header has no way back to All modules")
+                        if head["overflow"]:
+                            raise AssertionError(f"the header runs past its width: {json.dumps(head['overflow'])}")
+                        if head["misaligned"]:
+                            raise AssertionError(f"items on the name's line are not level with the name: "
+                                                 f"{json.dumps(head['misaligned'])}")
+                        wide = head["em"] >= HEADER_NOTE_EM
+                        if wide and not head["actionsOnNameLine"]:
+                            raise AssertionError(f"the actions should share the name's line at {head['em']}em")
+                        if head["notePresent"] and head["noteShown"] != wide:
+                            raise AssertionError(f"the note about the module should {'' if wide else 'not '}show at "
+                                                 f"{head['em']}em")
+                        if fragment == APPROVED and not head["notePresent"]:
+                            raise AssertionError("the approved copy should carry a note about where it came from")
+                        print(f"after {width} {state}: header {head['height']}px tall at {head['em']}em, actions "
+                              f"{'beside' if head['actionsOnNameLine'] else 'under'} the name, note "
+                              f"{'shown' if head['noteShown'] else 'left out'}")
                     if revision == "after" and fragment in DRAFTS:
                         panel = audit["panel"]
                         if not panel:

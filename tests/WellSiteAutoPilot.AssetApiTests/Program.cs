@@ -52,6 +52,11 @@ var adminMe = await BodyAsync(await admin.GetAsync("/api/v1/security/me"),
 if (!adminMe.GetProperty("permissions").EnumerateArray().Any(item => item.GetString() == "security.manage") ||
     adminMe.TryGetProperty("roles", out _) || adminMe.TryGetProperty("assetScopeIds", out _))
     throw new InvalidOperationException("Bootstrap session must expose grant hints without legacy role/scope unions.");
+if (!RoleNames(adminMe).SequenceEqual(new[] { "Admin" }))
+    throw new InvalidOperationException("The bootstrap administrator's account summary must name the Admin role.");
+var ungrantedMe = await BodyAsync(await operatorUser.GetAsync("/api/v1/security/me"), HttpStatusCode.OK);
+if (RoleNames(ungrantedMe).Length != 0)
+    throw new InvalidOperationException("A person with no grants must not be shown a role.");
 
 var key = "ci-well-" + Guid.NewGuid().ToString("N");
 var schema = """{"type":"object","required":["depth"],"properties":{"depth":{"type":"number","minimum":0}},"additionalProperties":false}""";
@@ -92,6 +97,10 @@ var engineerMe = await BodyAsync(
 var engineerId = engineerMe.GetProperty("userId").GetGuid();
 await GrantFixture.ReplaceAsync(admin, engineerId, "engineer", [fieldId]);
 await GrantWireChecks.RunAsync(admin, engineerId);
+// Role names follow the person's current grants, including one scoped to a single Asset.
+if (!RoleNames(await BodyAsync(await engineer.GetAsync("/api/v1/security/me"), HttpStatusCode.OK))
+        .SequenceEqual(new[] { "Engineer" }))
+    throw new InvalidOperationException("A scoped Engineer grant must show the Engineer role in the account summary.");
 
 var engineerCaps = await BodyAsync(
     await engineer.GetAsync("/api/v1/assets/capabilities"), HttpStatusCode.OK);
@@ -207,6 +216,9 @@ HttpClient Client(string identity)
     client.DefaultRequestHeaders.Add("X-WSA-Test-Identity", identity);
     return client;
 }
+
+static string[] RoleNames(JsonElement session) =>
+    session.GetProperty("roleNames").EnumerateArray().Select(item => item.GetString() ?? string.Empty).ToArray();
 
 static async Task<JsonElement> BodyAsync(
     HttpResponseMessage response, HttpStatusCode expected)

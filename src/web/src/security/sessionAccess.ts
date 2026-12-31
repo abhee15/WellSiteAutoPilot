@@ -5,6 +5,8 @@ import { isSecurityId } from './identifiers';
 export type VerifiedSession = CurrentUserResponse & {
   userId: string; identityName: string; isActive: boolean;
   permissions: string[];
+  /** Display only: shown in the person's own account summary, never used to decide access. */
+  roleNames: string[];
 };
 export class SessionAccessError extends Error {
   readonly status: number | undefined;
@@ -55,6 +57,10 @@ export async function loadSession(signal: AbortSignal, fetcher: typeof fetch = f
     typeof user.isActive !== 'boolean' || !strings(user.permissions, 200) ||
     user.permissions.some(p => !/^[a-z][a-z0-9.-]{0,127}$/.test(p)))
     throw new SessionAccessError('Invalid session');
+  // Role names are display data, so a malformed list is dropped rather than failing the session.
+  const roleNames = strings(user.roleNames, 50) && user.roleNames.every(name => name.trim().length > 0)
+    ? [...user.roleNames] : [];
   return { userId: user.userId, identityName: user.identityName, isActive: user.isActive,
-    permissions: [...user.permissions], displayName: typeof user.displayName === 'string' ? user.displayName : null };
+    permissions: [...user.permissions], roleNames,
+    displayName: typeof user.displayName === 'string' ? user.displayName : null };
 }

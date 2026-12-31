@@ -61,6 +61,8 @@ import type { AuthoringContent } from './authoringSavedCopy';
 import { useAuthoringMode } from './useAuthoringMode';
 import type { AuthoringMode } from './useAuthoringMode';
 import { AuthoringCodeDraft } from './AuthoringCodeDraft';
+import { AuthoringHeader } from './AuthoringHeader';
+import type { AuthoringStage } from './AuthoringHeader';
 import './authoringFlow.css';
 
 // The code editor brings its own libraries, so it loads only when someone opens Editor mode.
@@ -592,6 +594,37 @@ export function AuthoringFlow({
 
   const flowEditing = flowNode ? stepOf(flowNode) : null;
   const origin = moduleOriginText(draft?.origin);
+  // The reviewer asked for changes to this revision and nothing newer is in review: their reason must be read, so it
+  // is a notice under the header rather than a quiet line.
+  const changesRequested =
+    !approved &&
+    !inReview &&
+    draft.latestReview?.status === 'ChangesRequested' &&
+    typeof draft.latestReview.revision === 'number' &&
+    Boolean(draft.latestReview.reason);
+  const stage: AuthoringStage = approved
+    ? 'approved'
+    : inReview
+      ? 'inReview'
+      : changesRequested
+        ? 'changesRequested'
+        : 'draft';
+  // What the module's state means, said once under the name; the status beside the name already names the state.
+  const stageNote = approved
+    ? t('flow.approvedLocked')
+    : inReview
+      ? t('flow.submitted', { revision: submitted ?? 0 })
+      : resubmitAfterWithdrawal
+        ? t('flow.withdrawn', { revision: closedReview?.revision ?? 0 })
+        : null;
+  const nameMessage =
+    locked || name.trim() === ''
+      ? undefined
+      : takenNames.has(nameKey(name))
+        ? t('flow.nameTaken', { name: name.trim() })
+        : releasedName && nameKey(name) !== nameKey(releasedName)
+          ? t('flow.renameSameModule', { name: releasedName })
+          : undefined;
   // The button pressed is replaced as the side panel folds or opens, so focus moves to its counterpart once drawn.
   const focusAfterDraw = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
   const testsTabLabel =
@@ -655,54 +688,44 @@ export function AuthoringFlow({
   );
   return (
     <div className="authoring-workbench">
-      <header className="authoring-workbench-header">
-        <div className="authoring-identity">
-          <span className="authoring-provider-tag">
-            <span className="visually-hidden">{t('flow.provider')}: </span>
-            {provider?.displayName ?? providerKey}
-          </span>
-          <TextField
-            label={t('flow.moduleName')}
-            maxLength={128}
-            value={name}
-            disabled={locked}
-            helper={
-              name.trim() !== '' && takenNames.has(nameKey(name))
-                ? t('flow.nameTaken', { name: name.trim() })
-                : releasedName && name.trim() !== '' && nameKey(name) !== nameKey(releasedName)
-                  ? t('flow.renameSameModule', { name: releasedName })
-                  : undefined
-            }
-            onChange={(event) => {
-              setName(event.target.value);
-              setJustSaved(false);
-            }}
-          />
-          {origin && <p className="authoring-origin">{origin}</p>}
-        </div>
-        <div className="authoring-flow-toolbar">
-          <div className="authoring-flow-actions">
-            <ActionLink href={hashFor('authoring')} label={t('flow.allModules')} variant="secondary" />
-            {justSaved && !unsaved && <Notice tone="success">{t('flow.saved')}</Notice>}
-            {failed && <Notice tone="error">{failed}</Notice>}
+      <AuthoringHeader
+        provider={provider?.displayName ?? providerKey}
+        version={text(parseManifest(manifest)?.version) || undefined}
+        stage={stage}
+        title={
+          locked ? (
+            <h2 className="authoring-header-name" title={name}>
+              {name.trim() || t('flow.untitled')}
+            </h2>
+          ) : (
+            <TextField
+              label={t('flow.moduleName')}
+              hideLabel
+              maxLength={128}
+              value={name}
+              aria-describedby={nameMessage ? 'authoring-name-message' : undefined}
+              onChange={(event) => {
+                setName(event.target.value);
+                setJustSaved(false);
+              }}
+            />
+          )
+        }
+        titleNote={nameMessage && <HelpText id="authoring-name-message">{nameMessage}</HelpText>}
+        note={(origin || stageNote) && <p>{[stageNote, origin && origin + '.'].filter(Boolean).join(' ')}</p>}
+        actionNote={
+          (justSaved && !unsaved) || (!locked && (saveBlocker || submitBlocker)) ? (
+            <>
+              {justSaved && !unsaved && <HelpText announce>{t('flow.saved')}</HelpText>}
+              {!locked && saveBlocker && <HelpText id="authoring-save-blocker">{saveBlocker}</HelpText>}
+              {!locked && submitBlocker && <HelpText id="authoring-submit-blocker">{submitBlocker}</HelpText>}
+            </>
+          ) : undefined
+        }
+        actions={
+          <>
             {approved && (
               <>
-                <Notice tone="info" announce={false}>
-                  {t('flow.approvedLocked')}
-                </Notice>
-                <ActionButton
-                  label={t('flow.newVersion')}
-                  variant="primary"
-                  busy={busy}
-                  onClick={() =>
-                    void run(async () => {
-                      if (!draft?.id) return;
-                      const { data, error } = await createGuidedModuleDraftVersion({ path: { id: draft.id } });
-                      if (!data?.id) throw new Error(detailOf(error));
-                      window.location.hash = hashFor('authoring', 'draft:' + data.id);
-                    })
-                  }
-                />
                 {/* Gap 11, ADR-016: a separate module with its own id, as opposed to a new version of this one. */}
                 <ActionButton
                   label={t('flow.copyAsNewModule')}
@@ -716,11 +739,23 @@ export function AuthoringFlow({
                     })
                   }
                 />
+                <ActionButton
+                  label={t('flow.newVersion')}
+                  variant="primary"
+                  busy={busy}
+                  onClick={() =>
+                    void run(async () => {
+                      if (!draft?.id) return;
+                      const { data, error } = await createGuidedModuleDraftVersion({ path: { id: draft.id } });
+                      if (!data?.id) throw new Error(detailOf(error));
+                      window.location.hash = hashFor('authoring', 'draft:' + data.id);
+                    })
+                  }
+                />
               </>
             )}
             {!approved && submitted !== null && (
               <>
-                <Notice tone="success">{t('flow.submitted', { revision: submitted })}</Notice>
                 <ActionButton
                   label={t('flow.withdraw')}
                   disabled={busy || confirmingWithdraw}
@@ -735,23 +770,15 @@ export function AuthoringFlow({
                 )}
               </>
             )}
-            {!approved &&
-              !inReview &&
-              draft.latestReview?.status === 'ChangesRequested' &&
-              typeof draft.latestReview.revision === 'number' &&
-              draft.latestReview.reason && (
-                <Notice tone="info">
-                  {t('flow.changesRequested', {
-                    revision: draft.latestReview.revision,
-                    reason: draft.latestReview.reason,
-                  })}
-                </Notice>
-              )}
-            {!approved && !inReview && resubmitAfterWithdrawal && (
-              <Notice tone="info">{t('flow.withdrawn', { revision: closedReview?.revision ?? 0 })}</Notice>
-            )}
             {!approved && !inReview && (
               <>
+                {saved && unsaved && (
+                  <ActionButton
+                    label={t('flow.revert')}
+                    disabled={busy || confirmingRevert}
+                    onClick={() => setConfirmingRevert(true)}
+                  />
+                )}
                 <ActionButton
                   label={t('flow.submit')}
                   disabled={!canSubmit}
@@ -772,13 +799,6 @@ export function AuthoringFlow({
                     })
                   }
                 />
-                {saved && unsaved && (
-                  <ActionButton
-                    label={t('flow.revert')}
-                    disabled={busy || confirmingRevert}
-                    onClick={() => setConfirmingRevert(true)}
-                  />
-                )}
                 <ActionButton
                   label={t('flow.save')}
                   variant="primary"
@@ -794,29 +814,37 @@ export function AuthoringFlow({
                 />
               </>
             )}
-          </div>
-          {!locked && saved && unsaved && confirmingRevert && (
-            <ConfirmPanel title={t('flow.revertTitle')} level={3} focusOnOpen>
-              <p className="ui-section-hint">{t('flow.revertBody')}</p>
-              <FormActions>
-                <ActionButton label={t('flow.revertNo')} onClick={() => setConfirmingRevert(false)} />
-                <ActionButton variant="primary" label={t('flow.revertYes')} onClick={revertToSaved} />
-              </FormActions>
-            </ConfirmPanel>
-          )}
-          {inReview && confirmingWithdraw && (
-            <ConfirmPanel title={t('flow.withdrawTitle', { revision: submitted ?? 0 })} level={3} focusOnOpen>
-              <p className="ui-section-hint">{t('flow.withdrawBody')}</p>
-              <FormActions>
-                <ActionButton label={t('flow.withdrawNo')} onClick={() => setConfirmingWithdraw(false)} />
-                <ActionButton variant="primary" label={t('flow.withdrawYes')} onClick={() => void withdraw()} />
-              </FormActions>
-            </ConfirmPanel>
-          )}
-          {!locked && saveBlocker && <HelpText id="authoring-save-blocker">{saveBlocker}</HelpText>}
-          {!locked && submitBlocker && <HelpText id="authoring-submit-blocker">{submitBlocker}</HelpText>}
-        </div>
-      </header>
+          </>
+        }
+      >
+        {failed && <Notice tone="error">{failed}</Notice>}
+        {changesRequested && (
+          <Notice tone="info">
+            {t('flow.changesRequested', {
+              revision: draft.latestReview?.revision ?? 0,
+              reason: draft.latestReview?.reason ?? '',
+            })}
+          </Notice>
+        )}
+        {!locked && saved && unsaved && confirmingRevert && (
+          <ConfirmPanel title={t('flow.revertTitle')} level={3} focusOnOpen>
+            <p className="ui-section-hint">{t('flow.revertBody')}</p>
+            <FormActions>
+              <ActionButton label={t('flow.revertNo')} onClick={() => setConfirmingRevert(false)} />
+              <ActionButton variant="primary" label={t('flow.revertYes')} onClick={revertToSaved} />
+            </FormActions>
+          </ConfirmPanel>
+        )}
+        {inReview && confirmingWithdraw && (
+          <ConfirmPanel title={t('flow.withdrawTitle', { revision: submitted ?? 0 })} level={3} focusOnOpen>
+            <p className="ui-section-hint">{t('flow.withdrawBody')}</p>
+            <FormActions>
+              <ActionButton label={t('flow.withdrawNo')} onClick={() => setConfirmingWithdraw(false)} />
+              <ActionButton variant="primary" label={t('flow.withdrawYes')} onClick={() => void withdraw()} />
+            </FormActions>
+          </ConfirmPanel>
+        )}
+      </AuthoringHeader>
       <SectionTabs
         prefix="authoring-mode"
         label={t('flow.modeLabel')}
