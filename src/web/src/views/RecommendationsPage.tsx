@@ -165,8 +165,8 @@ export function RecommendationInboxTable({
           <small>{name}</small>
         </td>
         <td className="run-col-secondary">
-          <strong>{name}</strong>
-          <small>{`${moduleName(first.moduleId)} v${first.moduleVersion ?? '—'}`}</small>
+          <strong>{moduleName(first.moduleId)}</strong>
+          <small>{first.moduleVersion ?? '—'}</small>
         </td>
         <td />
         <td className="run-col-secondary" />
