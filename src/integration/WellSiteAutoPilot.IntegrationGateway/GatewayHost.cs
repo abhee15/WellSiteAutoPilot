@@ -272,7 +272,8 @@ public static class GatewayHost
             async (string adapterKey, ConnectionMeasurementRequest request, AdapterCatalog catalog,
                 ForeSiteConnectionMeasurements foreSite, CancellationToken cancellationToken) =>
                 request is not null && CurrentValueAdapter(catalog, adapterKey, request.Quantity)
-                    ? Results.Ok(await foreSite.ReadAsync(request, cancellationToken))
+                    ? Results.Ok(await foreSite.ReadAsync(
+                        request with { Capability = AdapterReadRules.EngineeringSetpointCapability }, cancellationToken))
                     : Results.NotFound())
             .WithName("ReadAdapterCommandCurrentValue")
             .RequireAuthorization(ServiceCaller.ServerPolicy)
