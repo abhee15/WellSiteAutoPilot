@@ -1,7 +1,12 @@
 namespace WellSiteAutoPilot.Api.Contracts.Security;
 
+/// <param name="Permissions">Permission keys the client uses to show or hide work areas and actions.</param>
+/// <param name="RoleNames">
+/// Names of the roles the person holds right now, shown in their own account summary. Display data only: clients
+/// decide nothing from these names, and the server reauthorizes every action.
+/// </param>
 public sealed record CurrentUserResponse(Guid UserId, string IdentityName, string? DisplayName,
-    bool IsActive, IReadOnlyCollection<string> Permissions);
+    bool IsActive, IReadOnlyCollection<string> Permissions, IReadOnlyCollection<string> RoleNames);
 
 /// <param name="ActiveDirectGrantCount">
 /// Active role grants assigned to this user directly. Access that comes through a Windows

@@ -27,7 +27,7 @@ a read fails". Anything a module author cannot use is left out, so it is one vie
 | What a module can read | The adapter's own reading groups, listing only the reads a module can declare (a group with none is left out). Per reading: how it is read (the authoring source it is declared from: current values, history over a window, daily averages, latest well test, controller setpoint, active alarms, asset attribute, or a structured value for code modules), its unit, the asset type and classes it applies to and, for history, its window and sample limits. A reading's current and history reads are one row. Reading families and attribute value examples are marked; group notes say how named points, setpoints and alarm counts are declared | `adapter-operations` |
 | When a read fails (folded) | Each code a refused read can carry, the adapter's own first, then the platform's (marked "Any adapter"), with its meaning and what it does to a module input; any other code is a read that failed (ADR-014) | `adapter-operations` |
 
-Which reads count as declarable is one table, `declarableSources` (`AuthoringInputCard.tsx`): authoring names an input's
+Which reads count as declarable is one table, `declarableSources` (`inputPresentation.ts`): authoring names an input's
 source from it and the page names each read from it, so the two cannot drift. A read under any other capability (an
 adapter's own lookups, such as a list of applicable quantities or wells to import) is not an input and is not listed.
 

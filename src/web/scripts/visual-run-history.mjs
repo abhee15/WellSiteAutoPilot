@@ -15,13 +15,16 @@ const cases = [
   [768, 800, 'selected'], [390, 760, 'selected'], [320, 760, 'selected'],
   [390, 760, 'list'], [320, 760, 'list'],
 ];
+// The same history inside a configuration's Activity tab, where the Logic page's details card already frames it.
+if (!adapters) cases.push([1440, 900, 'selected', 'logic'], [1024, 800, 'selected', 'logic'], [390, 760, 'selected', 'logic']);
 if (adapters) cases.push([1440, 900, 'failures'], [390, 760, 'failures'], [320, 760, 'failures'],
   [1440, 900, 'overview'], [1024, 800, 'overview'], [390, 760, 'overview'], [320, 760, 'overview']);
 const problems = [];
 
 try {
-  for (const [width, height, mode] of cases) {
-    const url = `${base}?mode=${mode}${width >= 900 ? '&nav=expanded' : ''}`;
+  for (const [width, height, mode, host = 'asset'] of cases) {
+    const url = `${base}?mode=${mode}${width >= 900 ? '&nav=expanded' : ''}${host === 'logic' ? '&host=logic' : ''}`;
+    const name = `${width}/${mode}${host === 'logic' ? '/logic' : ''}`;
     await channel.send('Emulation.setDeviceMetricsOverride', {
       width, height, deviceScaleFactor: 1, mobile: false,
     });
@@ -36,14 +39,14 @@ try {
       const value = evaluated.result?.value;
       if (!value?.startsWith('VISUAL_REPORT:') || !value.endsWith(':END')) continue;
       try { result = JSON.parse(value.slice('VISUAL_REPORT:'.length, -':END'.length)); } catch { /* wait for complete report */ }
-      if (result?.viewport === width && result.mode === mode) break;
+      if (result?.viewport === width && result.mode === mode && (adapters || result.host === host)) break;
       result = null;
     }
-    if (!result) { problems.push(`${width}/${mode}: no complete layout report from the browser`); continue; }
+    if (!result) { problems.push(`${name}: no complete layout report from the browser`); continue; }
 
     const screenshot = await channel.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
-    writeFileSync(join(output, `${width}-${mode}.png`), Buffer.from(screenshot.data, 'base64'));
-    const issue = (condition, message) => { if (condition) problems.push(`${width}/${mode}: ${message}`); };
+    writeFileSync(join(output, `${name.replaceAll('/', '-')}.png`), Buffer.from(screenshot.data, 'base64'));
+    const issue = (condition, message) => { if (condition) problems.push(`${name}: ${message}`); };
     issue(result.documentWidth > result.viewportClient + 2,
       `horizontal document overflow (${result.documentWidth} > usable ${result.viewportClient})`);
     issue(result.bodyWidth > result.viewportClient + 2,
@@ -51,6 +54,19 @@ try {
     issue(result.pageBodyScroll > result.pageBodyClient + 2,
       `page content has horizontal scrolling (${result.pageBodyScroll} > ${result.pageBodyClient})`);
     issue(result.container < 170, `content region too narrow (${result.container}px)`);
+    if (!adapters) {
+      // One frame per pane: a pane or panel inside another framed one shows two borders whose edges never meet.
+      issue(result.nestedFrames.length > 0, `a framed pane sits inside another framed pane: ${result.nestedFrames.join(', ')}`);
+      // A code block has a frame on every side or on none, never a single edge.
+      for (const sides of result.codeBlockSides) issue(new Set(sides).size !== 1, `a code block's borders differ by side (${sides.join(' ')})`);
+      if (mode === 'selected') issue(result.codeBlockSides.length === 0, 'the run\'s raw output block is missing');
+    }
+    if (host === 'logic') {
+      // The Logic card owns the scrolling here (executionHistory.css), so the asset page's pane checks do not apply.
+      issue(!result.inspectorVisible || !result.detailVisible, 'selected run inspector is not visible');
+      console.log(`${width} × ${height} ${mode} logic:`, JSON.stringify(result));
+      continue;
+    }
     if (adapters) {
       // One view: every section is on the page, so nothing hides behind a tab, and the adapter file is one press away.
       issue(result.tabCount !== 0, `the adapter page shows ${result.tabCount} tabs; it is one view`);

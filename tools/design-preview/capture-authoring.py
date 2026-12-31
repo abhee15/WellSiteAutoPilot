@@ -15,7 +15,7 @@ there, with its formula's values and functions folded away), and a module with n
 go and open on adding an input. The Flow tab is also captured with the chart fitted to its width and, where the side
 panel sits beside the work, with that panel folded to a strip: with a mouse the whole chart must then show without
 scrolling inside its region (a touch screen keeps each step a touch target tall instead), and folding must widen the
-work area.
+work area. In every Flow capture of the sample draft, no step's or line's outline may reach past the chart's edge.
 """
 import json
 import os
@@ -155,6 +155,21 @@ AUDIT = """() => ({
       scrolls: region.scrollWidth > region.clientWidth,
       fitted: region.parentElement?.querySelector('.authoring-flow-fit')?.getAttribute('aria-pressed') === 'true',
       chosen: region.querySelector('[aria-selected="true"]')?.getAttribute('aria-label') ?? null,
+      // Every step or line whose outline reaches past the drawing's edge, where the browser cuts it off. An outline is
+      // centred on its shape's edge, so half of its stroke lies outside the shape; measured in the drawing's own units,
+      // so it holds at any zoom.
+      clipped: (() => {
+        const view = drawing.viewBox.baseVal;
+        return Array.from(drawing.querySelectorAll('.authoring-flow-node rect, .authoring-flow-edge'))
+          .filter((shape) => {
+            const box = shape.getBBox();
+            const half = (parseFloat(getComputedStyle(shape).strokeWidth) || 0) / 2;
+            return box.x - half < view.x - 0.01 || box.y - half < view.y - 0.01
+              || box.x + box.width + half > view.x + view.width + 0.01
+              || box.y + box.height + half > view.y + view.height + 0.01;
+          })
+          .map((shape) => shape.closest('.authoring-flow-node')?.getAttribute('aria-label') ?? 'a line');
+      })(),
     };
   })(),
   // Whether the page sees a touch screen, and every visible control in the main area that is smaller than a touch target.
@@ -370,6 +385,8 @@ with sync_playwright() as p:
                             if audit["outlinePlacement"] != want:
                                 raise AssertionError(f"the outline is a {audit['outlinePlacement']}, expected a {want} "
                                                      f"at {panel['workbenchEm']}em")
+                        if flow and fragment == DRAFT and audit["chart"] and audit["chart"]["clipped"]:
+                            raise AssertionError(f"the Flow chart cuts off the outline of {audit['chart']['clipped']}")
                         if flow and fragment == DRAFT and not fit:
                             if not (audit["chart"] and audit["chart"]["chosen"]):
                                 raise AssertionError(f"the Flow chart did not draw or choose a step: {audit['chart']}")

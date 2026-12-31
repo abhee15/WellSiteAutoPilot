@@ -11,6 +11,10 @@
 .logic-revision-select { display: grid; gap: var(--space-6); }
 .logic-revision-select select { width: 100%; min-width: 0; }
 .configured-binding-list { padding-inline-start: var(--space-18); display: grid; gap: var(--space-8); }
+/* An input or target reads by its name; what it reads sits under it in the muted meta line, like an authoring card. */
+.configured-binding-name { font-weight: var(--font-weight-medium); }
+.configured-binding-role { color: var(--color-text-muted); }
+.configured-binding-meta { margin: var(--space-4) 0 0; color: var(--color-text-muted); font-size: var(--font-size-body-small); }
 .parameter-value { white-space: pre-wrap; overflow-wrap: anywhere; margin: var(--space-4) 0; }
 .execution-history .execution-detail { margin-top: var(--space-16); }
 

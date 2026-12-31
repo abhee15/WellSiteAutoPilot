@@ -22,26 +22,44 @@ after(async () => {
   await vite?.close();
 });
 
-test('operator session renders identity and grant permission hints', () => {
-  const markup = renderToStaticMarkup(
-    createElement(components.UserMenu, {
-      user: {
-        userId: 'operator-id',
-        identityName: 'SITE\\operator',
-        displayName: 'Control Room Operator',
-        isActive: true,
-        permissions: ['assets.read', 'executions.read'],
-      },
-      isLoading: false,
-    }),
-  );
+const operator = {
+  userId: 'operator-id',
+  identityName: 'SITE\\operator',
+  displayName: 'Control Room Operator',
+  isActive: true,
+  permissions: ['assets.read', 'executions.read'],
+  roleNames: ['Operator'],
+};
+const menu = user => renderToStaticMarkup(createElement(components.UserMenu, { user, isLoading: false }));
+const panelText = markup => markup.slice(markup.indexOf('user-panel')).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
-  assert.match(markup, /Control Room Operator/);
-  assert.match(markup, /SITE\\operator/);
-  assert.match(markup, /2 available capabilities/);
-  assert.match(markup, /Server-side access rules remain authoritative/);
+test('the account menu shows who is signed in and their role, then Appearance', () => {
+  const markup = menu(operator);
   assert.match(markup, /<details/);
   assert.match(markup, /<summary/);
+  const text = panelText(markup);
+  assert.match(text, /Control Room Operator SITE\\operator Operator Appearance/);
+});
+
+test('the account menu leaves out what tells the person nothing', () => {
+  // Retired on purpose: the panel only opens for a signed-in, active person; a permission count says nothing about
+  // what they can do (the role does); and the server deciding access is a fact for developers, not an operator.
+  const text = panelText(menu(operator));
+  for (const retired of [/Operator session/, /\bAccount\b/, /\bActive\b/, /\bIdentity\b/, /capabilit/i, /authoritative/i,
+    /server-side/i, /\b2\b/])
+    assert.doesNotMatch(text, retired);
+});
+
+test('a role-free or name-only session shows only what it has, without repeating the name', () => {
+  const text = panelText(menu({ ...operator, displayName: null, roleNames: [] }));
+  assert.equal(text.match(/SITE\\operator/g)?.length, 1, 'the sign-in name shows once when it is also the display name');
+  assert.doesNotMatch(text, /Operator Appearance/);
+  assert.match(panelText(menu({ ...operator, roleNames: ['Engineer', 'Operator'] })), /Engineer, Operator/);
+});
+
+test('Manage access and roles shows only to people who can manage access', () => {
+  assert.doesNotMatch(menu(operator), /Manage access and roles/);
+  assert.match(menu({ ...operator, permissions: [...operator.permissions, 'security.manage'] }), /Manage access and roles/);
 });
 
 test('missing session does not show roles or prior authorized data', () => {
@@ -80,8 +98,9 @@ test('responsive links retain accessible full labels and active-page semantics',
 
 
 test('English message catalog provides typed operator copy and interpolation', () => {
-  assert.equal(localization.t('session.heading'), 'Operator session');
-  assert.equal(localization.t('session.assigned', { count: 2 }), '2 assigned');
+  assert.equal(localization.t('session.label', { name: 'Alex Rivera' }), 'Current user: Alex Rivera');
+  assert.equal(localization.t('adapterReference.readingCount', { count: 1 }), '1 reading');
+  assert.equal(localization.t('adapterReference.readingCount', { count: 2 }), '2 readings');
   assert.equal(
     localization.t('refresh.runtimeFailed', { status: 503 }),
     'Runtime data request failed (503). Previous data may be stale.',
