@@ -671,7 +671,8 @@ test("a run's assets come from runAssetIds in runContext.ts, never from its conf
   // bindings, or falling back from run.assetId by hand, made one run stand for every well of its logic.
   assert.deepEqual(offenders(/\b(?:run|execution|row|detail|selectedRow)\.assetId\s*(?:\?\?|\?\s*\[)/,
     { except: ['views/runContext.ts'] }), [], 'name a run\'s assets with runAssetIds(run)');
-  const context = source(join(root, 'views/runContext.ts'));
+  // Line endings are normalised: a Windows checkout has CRLF, and the end of each function is found by "\n}\n".
+  const context = source(join(root, 'views/runContext.ts')).replaceAll('\r\n', '\n');
   const body = name => context.slice(context.indexOf(`export function ${name}(`),
     context.indexOf('\n}\n', context.indexOf(`export function ${name}(`)));
   for (const name of ['runAssetIds', 'describeRunContext', 'executionAssetLabel'])
