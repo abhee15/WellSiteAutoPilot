@@ -216,6 +216,7 @@ builder.Services.AddScoped<LogicModuleCatalogService>();
 builder.Services.AddScoped<LogicModulePackageService>();
 builder.Services.AddScoped<GuidedProviderCatalogue>();
 builder.Services.AddSingleton<AdapterReadRuleCache>().AddScoped<IAdapterReadRuleSource, GatewayAdapterReadRuleSource>();
+builder.Services.AddSingleton<AdapterNameCache>();
 builder.Services.AddSingleton<IModuleCodeCompiler, RoslynModuleCompiler>().AddSingleton<GuidedModuleCodeBuilder>().AddScoped<GuidedModuleDraftService>();
 builder.Services.AddScoped<ModuleProjectTransferService>();
 builder.Services.AddScoped<GuidedLivePreviewService>();
@@ -2023,6 +2024,16 @@ v1.MapGet(
     .WithName("ListConnections")
     .RequireAuthorization(WellSitePolicies.ConnectionsRead)
     .Produces<ConnectionResponse[]>(StatusCodes.Status200OK);
+
+// Every installed adapter's own name, so any screen can name a provider it holds only by key. The names are not sensitive,
+// so any signed-in person may read them. The names last read stay available while the Gateway is briefly unreachable.
+v1.MapGet(
+    "/adapter-names",
+    async (AdapterNameCache names, IGatewayAdapters gateway, CancellationToken cancellationToken) =>
+        (await names.GetAsync(gateway.ListAsync, cancellationToken))
+            .Select(name => new AdapterNameResponse(name.Key, name.DisplayName)).ToArray())
+    .WithName("ListAdapterNames")
+    .Produces<AdapterNameResponse[]>(StatusCodes.Status200OK);
 
 v1.MapGet(
     "/connections/adapters",

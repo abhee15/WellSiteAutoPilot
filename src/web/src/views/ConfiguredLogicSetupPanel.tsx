@@ -41,6 +41,7 @@ import { LoadingIndicator } from '../components/LoadingIndicator';
 import type { OwnerGroup } from './assetHierarchy';
 import { assetIdentityLabel } from './runContext';
 import { useUnsavedChangesGuard } from '../navigationGuard';
+import { useProviderName } from '../components/providerNames';
 
 /** The module picker is excluded from the unsaved-changes signal: picking one fills in defaults rather than entering work. */
 const MODULE_FIELD_ID = 'setup-module';
@@ -106,6 +107,7 @@ export function ConfiguredLogicSetupPanel({
 }: Props) {
   const [views, setViews] = useState<AssetView[]>([]);
   const [connections, setConnections] = useState<Connection[]>([]);
+  const providerName = useProviderName();
   const [viewAssets, setViewAssets] = useState<AssetResponse[]>([]);
   const [viewRef, setViewRef] = useState<{ viewId: string; expectedRevision: number; role: string } | null>(() =>
     revision?.view
@@ -616,7 +618,8 @@ export function ConfiguredLogicSetupPanel({
                   <option key={m.id} value={JSON.stringify([m.moduleId, m.version])} disabled={mismatch}>
                     {m.displayName} · {m.version}
                     {mismatch
-                      ? ' · ' + t('assignment.requiresAdapter', { adapter: candidate?.requiredAdapterKey ?? '' })
+                      ? ' · ' +
+                        t('assignment.requiresAdapter', { adapter: providerName(candidate?.requiredAdapterKey) })
                       : ''}
                   </option>
                 );
@@ -727,7 +730,7 @@ export function ConfiguredLogicSetupPanel({
                             ? t('assignment.connectionDisabled')
                             : manifest.requiredAdapterKey &&
                                 manifest.requiredAdapterKey.toLowerCase() !== source.adapterKey.toLowerCase()
-                              ? t('assignment.requiresAdapter', { adapter: manifest.requiredAdapterKey })
+                              ? t('assignment.requiresAdapter', { adapter: providerName(manifest.requiredAdapterKey) })
                               : countOutOfRange
                                 ? t('assignment.countRange', { min: r.minimumCount, max: r.maximumCount })
                                 : '';

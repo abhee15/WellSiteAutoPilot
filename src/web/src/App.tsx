@@ -1,5 +1,7 @@
 import { PageHeaderSlot } from './components/PageRefresh';
 import { ModuleNames } from './components/moduleNames';
+import { loadProviderNames, ProviderNames, sameProviderNames } from './components/providerNames';
+import type { ProviderNameMap } from './components/providerNames';
 import { canOpenSection, hasPermission, isAwaitingAccess, isSignInRequired, loadSession, sessionAccessKey } from './security/sessionAccess';
 import { AwaitingAccessNotice } from './components/AwaitingAccessNotice';
 import { LoadingIndicator } from './components/LoadingIndicator';
@@ -78,6 +80,9 @@ export function App() {
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   // False until the first complete read for this session, so "nothing here" is never shown while loading.
   const [isLoaded, setIsLoaded] = useState(false);
+  // The installed adapters' own names, for every screen that holds only an adapter key. Pending until the first read.
+  const [providerNames, setProviderNames] = useState<{ names: ProviderNameMap; settled: boolean }>(
+    () => ({ names: new Map(), settled: false }));
 
   useEffect(() => {
     const onHashChange = () => setSection(sectionFromHash());
@@ -129,8 +134,16 @@ export function App() {
       if (nextKey !== accessKey.current) { clearWorkspace(); wanted = null; }
       accessKey.current = nextKey;
       setCurrentUser(user);
+      // Provider names change only when an adapter is installed, so only a full refresh reads them. A read that fails keeps
+      // the names already shown and is not a partial refresh: a screen still has the key to fall back on.
+      const namesRead = wanted === null ? loadProviderNames(controller.signal).catch(() => null) : null;
       const snapshot = await loadWorkspaceSnapshot(user, controller.signal, fetch, wanted);
+      const names = await namesRead;
       if (controller.signal.aborted) return;
+      if (namesRead !== null) setProviderNames(current => {
+        const next = names === null || sameProviderNames(current.names, names) ? current.names : names;
+        return current.settled && next === current.names ? current : { names: next, settled: true };
+      });
       const effectiveUser = { ...user, permissions: user.permissions.filter(p => !snapshot.deniedPermissions.includes(p)) };
       accessKey.current = sessionAccessKey(effectiveUser);
       setCurrentUser(effectiveUser);
@@ -195,6 +208,7 @@ export function App() {
 
   return (
     <ModuleNames.Provider value={moduleNames}>
+    <ProviderNames.Provider value={providerNames}>
     <div className={shellClass}>
       <a className="skip-link" href="#main-content" inert={drawerOpen} onClick={event => {
         // The address is the app's router, so move focus instead of changing it.
@@ -362,6 +376,7 @@ export function App() {
         </PageHeaderSlot.Provider>
       </main>
     </div>
+    </ProviderNames.Provider>
     </ModuleNames.Provider>
   );
 }

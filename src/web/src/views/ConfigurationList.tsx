@@ -16,6 +16,7 @@ import { groupConfigurations, listedStatus } from './configuredLogicViews';
 import { configurationScheduleText } from './logicSummary';
 import { configuredTargetLabel, latestRunByConfiguration, shortId } from './runContext';
 import { useLiveResource } from './useLiveResource';
+import { useProviderName } from '../components/providerNames';
 
 type Props = {
   groups: ReturnType<typeof groupConfigurations>;
@@ -63,6 +64,7 @@ export function ConfigurationList({
     () => new Map((views.failed ? [] : (views.data ?? [])).map((view) => [view.id, view])),
     [views.data, views.failed],
   );
+  const providerName = useProviderName();
   const connectionsById = useMemo(
     () => new Map((connections.failed ? [] : (connections.data ?? [])).map((item) => [item.id, item])),
     [connections.data, connections.failed],
@@ -161,14 +163,15 @@ export function ConfigurationList({
                   }
                   const providers = [
                     ...new Set(
-                      revision?.dataBindings?.flatMap((binding) => (binding.providerId ? [binding.providerId] : [])) ??
-                        [],
+                      revision?.dataBindings?.flatMap((binding) =>
+                        binding.providerId ? [providerName(binding.providerId)] : [],
+                      ) ?? [],
                     ),
                   ];
                   const connectionLabels = [...connectionIds].map((id) => {
                     const connection = connectionsById.get(id);
                     const name = connection?.name ?? ownersById.get(id) ?? shortId(id);
-                    return connection?.adapterKey ? `${name} (${connection.adapterKey})` : name;
+                    return connection?.adapterKey ? `${name} (${providerName(connection.adapterKey)})` : name;
                   });
                   const schedule = configurationScheduleText(item, revision);
                   const run = lastRuns.get(item.id ?? '');

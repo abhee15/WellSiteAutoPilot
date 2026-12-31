@@ -8,6 +8,7 @@ ConnectionOperationAvailabilityChecks.Run();
 await AssetOperationChecks.RunAsync();
 await AdapterCatalogueChecks.RunAsync();
 await AdapterReadRuleSetChecks.RunAsync();
+await AdapterNameCacheChecks.RunAsync();
 await AdapterAssetTypeChecks.RunAsync();
 AdapterQuantityNameChecks.Run();
 AdapterAttributeChecks.Run();

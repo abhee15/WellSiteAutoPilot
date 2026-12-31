@@ -5,6 +5,7 @@ import './connections.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../localization';
 import { Notice } from '../components/Notice';
+import { useProviderName } from '../components/providerNames';
 import type { MessageKey } from '../localization';
 import { formatTimestamp } from '../format';
 import { connectionStatus, loadAdapters, loadConnections } from './connections';
@@ -36,6 +37,7 @@ async function loadServices(signal: AbortSignal): Promise<ServiceInfo> {
 export function StatusPage({ canSeeServices, canSeeConnections }: { canSeeServices: boolean; canSeeConnections: boolean }) {
   const [services, setServices] = useState<Part<ServiceInfo>>({ state: 'loading' });
   const [connections, setConnections] = useState<Part<{ items: Connection[]; adapters: Adapter[] }>>({ state: 'loading' });
+  const providerName = useProviderName(connections.state === 'ready' ? connections.value.adapters : undefined);
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
   const request = useRef<AbortController | null>(null);
 
@@ -108,7 +110,7 @@ export function StatusPage({ canSeeServices, canSeeConnections }: { canSeeServic
             <div className="health-list">
               {connections.value.items.map(item => {
                 const status = connectionStatus(item);
-                const system = connections.value.adapters.find(a => a.key === item.adapterKey)?.displayName ?? item.adapterKey;
+                const system = providerName(item.adapterKey);
                 return (
                   <div className="health-row" data-tone={statusTone(status)} key={item.id}>
                     <div>
