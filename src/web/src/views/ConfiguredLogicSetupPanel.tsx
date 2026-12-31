@@ -42,6 +42,7 @@ import type { OwnerGroup } from './assetHierarchy';
 import { assetIdentityLabel } from './runContext';
 import { useUnsavedChangesGuard } from '../navigationGuard';
 import { useProviderName } from '../components/providerNames';
+import { activeModuleOverlaps } from './configurationOverlap';
 
 /** The module picker is excluded from the unsaved-changes signal: picking one fills in defaults rather than entering work. */
 const MODULE_FIELD_ID = 'setup-module';
@@ -211,22 +212,12 @@ export function ConfiguredLogicSetupPanel({
   const bindingKey = JSON.stringify([moduleKey, bindings]);
   // Only Recommendation/Autonomous activation is ever blocked by an overlap (CONFIGURED_LOGIC_ASSET_OVERLAP);
   // flag it here, at asset selection, rather than leaving the user to discover it only when activation fails.
-  const assetOverlapOwners = useMemo(() => {
-    if (mode === 'Shadow' || !module) return [];
-    const selectedAssetIds = new Set(Object.values(bindings).flat());
-    if (selectedAssetIds.size === 0) return [];
-    const names = new Set<string>();
-    for (const other of existingConfigurations) {
-      if (other.id === configuration?.id) continue;
-      for (const rev of other.revisions ?? []) {
-        if (rev.status !== 'Active' || rev.moduleId !== module.moduleId) continue;
-        if (rev.mode !== 'Recommendation' && rev.mode !== 'Autonomous') continue;
-        if ((rev.assetBindings ?? []).some((b) => b.assetId && selectedAssetIds.has(b.assetId)))
-          names.add(other.name ?? other.id ?? '');
-      }
-    }
-    return [...names].sort();
-  }, [mode, module, bindings, existingConfigurations, configuration?.id]);
+  const assetOverlapOwners = activeModuleOverlaps(existingConfigurations, {
+    configurationId: configuration?.id,
+    moduleId: module?.moduleId,
+    mode,
+    assetIds: Object.values(bindings).flat(),
+  });
   const [bindingResolution, setBindingResolution] = useState<{
     key: string;
     error: string | null;

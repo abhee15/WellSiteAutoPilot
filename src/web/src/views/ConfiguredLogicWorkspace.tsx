@@ -14,7 +14,8 @@ import { AutonomyPolicyPanel } from './AutonomyPolicyPanel';
 import { orderedRevisions } from './configuredLogicViews';
 import { ConfiguredLogicRevisionOverview } from './ConfiguredLogicRevisionOverview';
 import { ConfiguredLogicSchedulePanel } from './ConfiguredLogicSchedulePanel';
-import { readConfiguration, setupManifest, setupResponse, SetupApiError } from './configuredLogicSetup';
+import { readConfiguration, setupManifest, setupResponse, SetupApiError, SETUP_REFUSALS } from './configuredLogicSetup';
+import { activeModuleOverlaps } from './configurationOverlap';
 import type { VerifiedConfiguration } from './configuredLogicSetup';
 import { PanelLoading } from '../components/LoadingIndicator';
 import { CloseButton } from '../components/CloseButton';
@@ -100,6 +101,12 @@ export function ConfiguredLogicWorkspace({ selectedId, canManage, userId, canReq
   const overviewModuleId = modules.find(module => module.moduleId === overviewRevision?.moduleId &&
     module.version === overviewRevision?.moduleVersion)?.id;
   const selected = ordered.find(r => r.id === revisionId) ?? active ?? ordered[0];
+  // Activation in Recommendation or Autonomous mode is refused while another active configuration runs the same module
+  // on one of these assets (gap 78); say so in the activation panel instead of after a refused press.
+  const activationOverlaps = selected ? activeModuleOverlaps(existingConfigurations, {
+    configurationId: detail?.id, moduleId: selected.moduleId, mode: selected.mode,
+    assetIds: (selected.assetBindings ?? []).flatMap(binding => binding.assetId ? [binding.assetId] : []),
+  }) : [];
   // Nothing an autonomy policy could authorize when the module declares no commands at all.
   const selectedModule = modules.find(m => m.moduleId === selected?.moduleId && m.version === selected?.moduleVersion);
   const selectedManifest = selectedModule ? setupManifest(selectedModule) : null;
@@ -182,9 +189,12 @@ export function ConfiguredLogicWorkspace({ selectedId, canManage, userId, canReq
     } catch (reason) {
       if (c.signal.aborted) return;
       const e = reason instanceof SetupApiError ? reason : new SetupApiError('uncertain');
-      setBlocked(committed || e.kind !== 'invalid'); setConfirmId(null);
+      // A refusal with a known cause changed nothing, so it says why and leaves the page usable.
+      const refusal = !committed && e.code ? SETUP_REFUSALS[e.code] : undefined;
+      setBlocked(!refusal && (committed || e.kind !== 'invalid')); setConfirmId(null);
       if (e.kind === 'denied') { setDetail(null); setDenied(true); setSource(undefined); setEditing(false); }
-      setError(t(committed ? 'setup.committed' : `setup.${e.kind}`) + (e.code ? ` (${e.code})` : ''));
+      setError(refusal ? t(refusal)
+        : t(committed ? 'setup.committed' : `setup.${e.kind}`) + (e.code ? ` (${e.code})` : ''));
     } finally { pending.current = false; if (!c.signal.aborted) setBusy(false); }
   }
   /** Deleting the sole remaining Draft revision removes the whole never-activated
@@ -312,12 +322,17 @@ export function ConfiguredLogicWorkspace({ selectedId, canManage, userId, canReq
               <p>{t(activationCopy(selected.mode).meaning)}</p>
               <p>{t('setup.confirmScope', { count: new Set(selected.assetBindings?.map(binding => binding.assetId) ?? []).size })}</p>
               <p>{t('setup.confirmSupersedes')}</p>
+              {activationOverlaps.length > 0 && <Notice tone="warning">
+                {t('setup.activationOverlap', { name: activationOverlaps[0] })}
+                {activationOverlaps.length > 1 && ' ' + t('setup.assetOverlapWarningMore', { count: activationOverlaps.length - 1 })}
+                {' '}{t('setup.activationOverlapHint')}
+              </Notice>}
               {needsAcknowledgment(selected.mode) && <CheckboxField label={t('setup.confirmAutonomousAck')} checked={acknowledged}
                 disabled={busy} required onChange={event => setAcknowledged(event.target.checked)} />}
               <FormActions>
                 <ActionButton label={t('setup.cancelActivation')} disabled={busy} onClick={() => setConfirmId(null)} />
                 <ActionButton label={t('setup.confirm')} variant="primary"
-                  disabled={mutationBlocked || (needsAcknowledgment(selected.mode) && !acknowledged)}
+                  disabled={mutationBlocked || activationOverlaps.length > 0 || (needsAcknowledgment(selected.mode) && !acknowledged)}
                   onClick={() => void transition(selected, 'activate')} />
               </FormActions>
             </ConfirmPanel>}

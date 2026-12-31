@@ -4,6 +4,7 @@ import type {
   LogicModuleResponse,
 } from '../api/generated/v1/types.gen';
 import { isSecurityId } from '../security/identifiers';
+import type { MessageKey } from '../localization';
 
 // `satisfies` has the compiler check each name against the server's contract.
 const REVISION_STATUSES: readonly string[] =
@@ -87,6 +88,13 @@ export class SetupApiError extends Error {
   constructor(public readonly kind: 'denied' | 'conflict' | 'invalid' | 'unavailable' | 'uncertain',
     public readonly code?: string) { super(kind); }
 }
+/**
+ * Server refusals that change nothing and have one known cause, each with its own message. They are not someone else's
+ * edit, so the page stays usable after one instead of asking for a reload.
+ */
+export const SETUP_REFUSALS: Readonly<Record<string, MessageKey>> = {
+  CONFIGURED_LOGIC_ASSET_OVERLAP: 'setup.overlapRefused',
+};
 export async function setupResponse(response: Response, expected: number,
   write: boolean): Promise<unknown> {
   if (response.status === expected) {
