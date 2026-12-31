@@ -119,3 +119,8 @@ populated, empty or failed results at four widths (72 cases). It also verifies r
 during a held background refresh. It writes JSON in visual-review artifacts and submits no actions.
 
 `audit-scroll.py OUTPUT BEFORE_URL AFTER_URL` loads every page at five desktop sizes with classic scrollbars on (as on Windows), loaded and with the first list item open, and fails when one scroller sits inside another or the window itself scrolls.
+
+`audit-frames.py OUTPUT BEFORE_URL AFTER_URL` loads every page at three widths, loaded and with the first list item open,
+plus a configuration's Activity tab and an asset's run history with a run open beside each. It fails when a framed panel
+or pane sits inside another framed one (a card inside a card, whose edges never meet) or a code block has a border on
+some sides only, and saves screenshots of the two run histories.

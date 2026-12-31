@@ -1,0 +1,19 @@
+/* Preformatted technical text: one look wherever it appears (run output, schemas, code files, audit records). A tinted
+   surface without a frame, because it always sits inside a card or a fold that already has one; a frame of its own
+   would be a box inside a box. Spacing around it comes from its container. Pages place it but never restyle it. */
+.code-block {
+  margin: 0;
+  padding: var(--space-12);
+  overflow-x: auto;
+  border: 0;
+  border-radius: var(--radius-6);
+  background: var(--color-surface-code);
+  user-select: text;
+}
+
+/* Forced colours drop the tint, so the block keeps its edge with a full outline on every side. */
+@media (forced-colors: active) {
+  .code-block {
+    border: var(--border-width-thin) solid CanvasText;
+  }
+}

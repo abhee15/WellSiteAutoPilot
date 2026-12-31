@@ -75,7 +75,7 @@ export function AuditEventPanel({ event, assetLabel, onClose }: { event: AuditEv
             </dl>
           )}
       </section>
-      <CollapsibleSection title={t('activity.field.rawRecord')} quiet className="activity-raw">
+      <CollapsibleSection title={t('activity.field.rawRecord')} quiet>
         <CodeBlock label={t('activity.field.rawRecord')}>{recordedJson(event.detailsJson)}</CodeBlock>
         <CopyButton value={recordedJson(event.detailsJson)} label={t('activity.field.rawRecord')} />
       </CollapsibleSection>

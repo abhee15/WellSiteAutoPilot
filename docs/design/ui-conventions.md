@@ -10,6 +10,7 @@ Material guidance on dense data applications.
 |---|---|
 | Any button | `ActionButton` (`primary` once per area, `secondary`, `danger`, `quiet`; `iconOnly` for symbols). `danger` is a filled red button for the step that cannot be taken back (retire, delete): it uses `--color-surface-danger`, so it follows every theme. Never colour a button red by hand |
 | Table | `DataTable` (`label` is required and becomes the accessible name; `variant="embedded"` for a small fact table inside running content). It owns the scroll wrapper; `stack="compact"` or `"wide"` turns rows into labelled cards when the table is too narrow (label each cell with `data-label`); pages add layout hooks through `className` only |
+| Preformatted technical text (raw output, schemas, code files, audit records) | `CodeBlock` (`label` is required and names its focusable scroll region). Its look lives in `components/codeBlock.css` alone: a tinted surface with no frame, because it always sits inside a card or a fold that has one. It takes no class from the page; spacing comes from its container. Never style a `pre` in a page stylesheet |
 | Standalone contextual destination in a row/card | `ContextLink`; use `appearance="record"` for record names/timestamps in tables and fact lists. Inline prose links stay native and underlined; workflow entry beside buttons uses `ActionLink` |
 | A list, panel or pane with nothing to show | `EmptyState` from `components/common.tsx` (`EmptyRow` inside a table): one muted, centred line, with an optional `hint` and an `action` such as a link to where the first item comes from. Not a `Notice` (a Notice is an outcome or a warning) and not a page's own paragraph style. A "none" line inside a detail section is content, not an empty state |
 | Initial panel content is unavailable | `PanelLoading`; center within the affected panel, keep navigation usable, retain populated content on background refresh |
@@ -101,7 +102,11 @@ Panel headers, edge table cells, filters and content states share `--space-panel
 - Beside an open item the list gets 2 parts and the details 3 (ratios, never fixed widths).
 - Lists are the shared table: Status first, whole row opens the item, selected row highlighted, the name stays a button for
   keyboard and screen readers.
-- Details are one bordered, full-height card with a single frame (Activity shares the list panel instead).
+- Details are one bordered, full-height card with a single frame. A list and details that sit inside a card already
+  (Activity's panel, a run history on an asset page or in a configuration's Activity tab) share that card instead: the
+  layout is `split-shared`, neither pane is a `.panel` or draws a frame, and one hairline divides them. A card never
+  sits inside another card. Only `splitLayout.css` frames a pane, through child combinators, so a nested layout cannot
+  inherit a second frame.
 - Gutters: panel headings, filters and table text all start on `--space-18`.
 
 ## Stylesheets

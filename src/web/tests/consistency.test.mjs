@@ -86,7 +86,39 @@ test('every list and detail page uses the same 2:3 columns, and an empty details
     assert.match(rule, columns, `${selector} must give the list two parts and the details three`);
   }
   assert.match(source(join(root, 'views/splitLayout.css')),
-    /\.split-layout:not\(\.runs-layout\) > \.split-panes > \.split-selected \{ background: var\(--color-surface-panel\)/);
+    /\.split-layout:not\(\.split-shared\) > \.split-panes > \.split-selected \{ background: var\(--color-surface-panel\)/);
+});
+
+test('a pane draws one frame: a list and details inside another card share it, never a card inside a card', () => {
+  // A descendant selector once framed every details pane under a list page, so a run history inside a configuration's
+  // card drew a second card whose edges stopped short of the first. Pane frames take child combinators and skip
+  // .split-shared; a nested history or the Activity list is .split-shared, and its panes are never .panel.
+  const unscoped = css => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .filter(([, , body]) => /(?:^|;)\s*border(?:-radius)?\s*:/.test(body))
+    .flatMap(([, selectors]) => selectors.split(',').map(selector => selector.trim()))
+    .filter(selector => /\.split-(?:selected|browse)$/.test(selector))
+    .filter(selector => !/:not\(\.split-shared\) > \.split-panes > \.split-(?:selected|browse)$/.test(selector));
+  assert.deepEqual(unscoped(source(join(root, 'views/splitLayout.css'))), []);
+  assert.deepEqual(unscoped('.runs-layout:not(.activity-layout) .split-selected { border: 1px solid; }'),
+    ['.runs-layout:not(.activity-layout) .split-selected'], 'the guard sees the old descendant rule');
+  assert.deepEqual(unscoped('.split-layout:not(.split-shared) > .split-panes > .split-selected { border: 1px solid; }'), []);
+  for (const file of ['views/ExecutionHistory.tsx', 'views/ActivityPage.tsx']) {
+    const page = source(join(root, file));
+    assert.match(page, /split-layout runs-layout split-shared/, `${file} sits inside a card, so its panes share it`);
+    assert.doesNotMatch(page, /['"]panel split-(?:browse|selected)\b/, `${file}: a shared pane is not a .panel`);
+  }
+});
+
+test('preformatted text is CodeBlock: one look from codeBlock.css, no page class and no raw <pre>', () => {
+  // Seven pages each styled their own <pre>; the run output kept a class from an old wrapper and showed a border along
+  // its top edge only. CodeBlock takes no className, so a page cannot give one block a look the others lack.
+  assert.deepEqual(offenders(/<pre\b/, { except: ['components/CodeBlock.tsx'] }).filter(path => path.endsWith('.tsx')), [],
+    'Use <CodeBlock label=...> from components/CodeBlock instead of <pre>');
+  assert.deepEqual(code.filter(path => /<CodeBlock\b[^>]*\bclassName=/.test(source(path))).map(rel), [],
+    'CodeBlock owns its look; place it with the container, not a class');
+  assert.match(source(join(root, 'components/CodeBlock.tsx')), /className="code-block"/);
+  assert.match('<pre className="x">', /<pre\b/);
+  assert.doesNotMatch('<CodeBlock label="x">', /<pre\b/);
 });
 
 test('sections load their code on demand, while the styles stay one sheet in a fixed order', () => {
