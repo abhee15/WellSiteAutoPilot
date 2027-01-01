@@ -167,8 +167,9 @@ function ConnectionWorkspace({ canManage }: { canManage: boolean }) {
             onSaved={replace}
             onGone={() => { setSelected(null); void reload(); }} />
         )}
-        {!current && selected !== 'new' && <EmptyState>{t('connections.pick')}</EmptyState>}
-        {!canManage && <p className="connection-help">{t('connections.readOnly')}</p>}
+        {!current && selected !== 'new' && (
+          <EmptyState hint={canManage ? undefined : t('connections.readOnly')}>{t('connections.pick')}</EmptyState>
+        )}
       </section>
     </div>
   );
@@ -298,6 +299,8 @@ function ConnectionForm({ connection, adapters, canManage, onSaved, onGone }: {
         </Notice>
       )}
       {error && <Notice tone="error">{error}</Notice>}
+      {/* Where Save would be: why the fields above cannot be changed. */}
+      {!canManage && <p className="connection-help">{t('connections.readOnly')}</p>}
       {canManage && (
         <FormActions>
           {connection && dirty && (

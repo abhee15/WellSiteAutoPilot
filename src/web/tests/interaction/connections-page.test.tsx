@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ConnectionsPage } from '../../src/views/ConnectionsPage';
 import { UnsavedChangesPrompt } from '../../src/components/UnsavedChangesPrompt';
@@ -197,6 +197,18 @@ describe('Connections page', () => {
     expect(screen.queryByText('Save')).toBeNull();
     expect(screen.queryByText('Delete')).toBeNull();
     expect(screen.getByText('You can view connections but not change them.')).toBeTruthy();
+  });
+
+  it('says why the details are read only inside the details, never at the card edge', async () => {
+    vi.mocked(api.loadConnections).mockResolvedValue([saved()]);
+    render(<ConnectionsPage canManage={false} />);
+    const details = await screen.findByRole('region', { name: 'Connection details' });
+    // Nothing chosen: the note is the empty state's hint, centred with it.
+    expect(within(details).getByText('You can view connections but not change them.').closest('.empty-state')).toBeTruthy();
+    await userEvent.click(await screen.findByText('Field simulator'));
+    // A connection open: the note takes Save's place in the form, inside its padding.
+    await waitFor(() => expect(within(details).getByText('You can view connections but not change them.').closest('form')).toBeTruthy());
+    expect(within(details).getAllByText('You can view connections but not change them.')).toHaveLength(1);
   });
 
   describe('required settings', () => {
