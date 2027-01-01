@@ -138,7 +138,7 @@ export function RecommendationInboxTable({
               </td>
               <td className="run-col-secondary">
                 <strong>{item.decisionBy ?? '—'}</strong>
-                <small>{formatDetailTimestamp(item.decisionAtUtc)}</small>
+                {item.decisionAtUtc && <small>{formatDetailTimestamp(item.decisionAtUtc)}</small>}
               </td>
               {(onReview || onExecute) && (
                 <td>

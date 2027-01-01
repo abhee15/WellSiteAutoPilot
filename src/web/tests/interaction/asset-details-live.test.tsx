@@ -65,6 +65,8 @@ it('groups two scoped runs, survives a recommendation failure and keeps focus du
   const card = await screen.findByRole('article', { name: 'Fillage control' });
   await within(card).findByText('Running');
   expect(within(card).getAllByRole('listitem')).toHaveLength(2);
+  // The heading names no count: a logic with one run, or none yet, would otherwise read "Latest 2 runs" over it.
+  expect(within(card).getByRole('heading', { name: 'Latest runs' })).toBeTruthy();
   expect(await screen.findByText(/Recommendation updates unavailable/)).toBeTruthy();
   expect(screen.getByText(/Next scheduled:/)).toBeTruthy();
   const history = within(card).getByRole('link', { name: /View history for/ });
