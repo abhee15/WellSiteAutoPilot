@@ -2,6 +2,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
+import { checkResponse, loadSpec } from './mock-contract.mjs';
 
 // Built-in roles come straight from the server source, so the preview always shows what each role really gets.
 // Pick one with a `persona` cookie (Admin, Engineer, Operator); the default is the original all-access preview user.
@@ -35,10 +36,10 @@ const iso = minutes => new Date(now - minutes * 60_000).toISOString();
 
 const typeWell = id(1), typePad = id(2);
 const assets = [
-  { id: id(10), assetTypeId: typePad, name: 'Permian Pad 7', parentAssetId: null, attributeValuesJson: '{}', isActive: true, createdAtUtc: iso(9000) },
-  { id: id(11), assetTypeId: typeWell, name: 'Well 7-12H', parentAssetId: id(10), attributeValuesJson: '{"liftType":"ESP"}', isActive: true, createdAtUtc: iso(8000) },
-  { id: id(12), assetTypeId: typeWell, name: 'Well 7-14H', parentAssetId: id(10), attributeValuesJson: '{"liftType":"Gas lift"}', isActive: true, createdAtUtc: iso(7000) },
-  { id: id(13), assetTypeId: typeWell, name: 'Well 3-02', parentAssetId: null, attributeValuesJson: '{}', isActive: false, createdAtUtc: iso(6000) },
+  { id: id(10), assetTypeId: typePad, name: 'Permian Pad 7', parentAssetId: null, attributeValuesJson: '{}', isActive: true, createdAtUtc: iso(9000), ownerConnectionId: null },
+  { id: id(11), assetTypeId: typeWell, name: 'Well 7-12H', parentAssetId: id(10), attributeValuesJson: '{"liftType":"ESP"}', isActive: true, createdAtUtc: iso(8000), ownerConnectionId: null },
+  { id: id(12), assetTypeId: typeWell, name: 'Well 7-14H', parentAssetId: id(10), attributeValuesJson: '{"liftType":"Gas lift"}', isActive: true, createdAtUtc: iso(7000), ownerConnectionId: null },
+  { id: id(13), assetTypeId: typeWell, name: 'Well 3-02', parentAssetId: null, attributeValuesJson: '{}', isActive: false, createdAtUtc: iso(6000), ownerConnectionId: null },
 ];
 const espManifest = { moduleId: 'esp-frequency-optimizer', version: '1.2.0',
       executionProfile: 'ScheduledOneShot', description: 'Keeps an ESP near its best operating frequency.',
@@ -52,11 +53,15 @@ const exec = (n, mode, status, result, minutes, asset) => ({
   trigger: 'Scheduled', scheduledForUtc: iso(minutes), mode, status, correlationId: `corr-${n}`,
   requestedAtUtc: iso(minutes), startedAtUtc: iso(minutes - 0.1), completedAtUtc: status === 'Completed' ? iso(minutes - 0.3) : null,
   resultCode: result, failureCode: status === 'Failed' ? 'PROVIDER_TIMEOUT' : null, outputJson: '{}',
+  assetIds: [asset], provenance: null,
 });
+const espSchedule = { enabled: true, cadenceSeconds: 3600, every: 1, unit: 'Hours', startAtUtc: iso(3000), timeZoneId: 'America/Chicago',
+  skipMissingMonthDay: false, endAtUtc: null };
 const configuredDetail = { id: id(500), name: 'ESP frequency — Permian Pad 7', activeRevisionId: id(300), canManage: true, canRequestShadow: true,
-  createdAtUtc: iso(5000), nextRunAtUtc: new Date(now + 1800000).toISOString(), revisions: [{ id: id(300), configuredLogicId: id(500), revisionNumber: 2, moduleId: 'esp-frequency-optimizer', moduleVersion: '1.2.0',
-    moduleManifestJson: JSON.stringify(espManifest), schedule: { enabled: true, cadenceSeconds: 3600, every: 1, unit: 'Hours', startAtUtc: iso(3000), timeZoneId: 'America/Chicago' }, parametersJson: '{"targetFrequencyHz":52.5,"mode":"Trim","allowIncrease":true}', mode: 'Shadow', status: 'Active',
-    createdAtUtc: iso(3000), assetBindings: [{ role: 'well', assetId: id(11), parameterOverridesJson: '{}' }], dataBindings: [] }] };
+  effectiveSchedule: espSchedule, belowMinimum: false,
+  createdAtUtc: iso(5000), nextRunAtUtc: new Date(now + 1800000).toISOString(), revisions: [{ id: id(300), revisionNumber: 2, draftVersion: 0, validatedAtUtc: iso(3000), activatedAtUtc: iso(3000), moduleId: 'esp-frequency-optimizer', moduleVersion: '1.2.0',
+    moduleManifestJson: JSON.stringify(espManifest), schedule: espSchedule, parametersJson: '{"targetFrequencyHz":52.5,"mode":"Trim","allowIncrease":true}', mode: 'Shadow', status: 'Active',
+    createdAtUtc: iso(3000), assetBindings: [{ role: 'well', assetId: id(11), parameterOverridesJson: '{}' }], dataBindings: [], view: null }] };
 const executions = [
   exec(1, 'Shadow', 'Completed', 'RecommendationProduced', 3, id(11)),
   exec(2, 'Shadow', 'Completed', 'NoAction', 13, id(12)),
@@ -68,24 +73,26 @@ const responses = {
     permissions: ['assets.read', 'assets.manage', 'configured-logic.read', 'configured-logic.manage', 'executions.read',
       'executions.request', 'recommendations.read', 'recommendations.decide', 'logic.read', 'logic.manage', 'security.manage'],
     roleNames: ['Admin'] },
-  '/api/v1/system/health': { status: 'Degraded', unhealthyCount: 1 },
+  '/api/v1/system/health': { status: 'Degraded', componentCount: 4, unhealthyCount: 1 },
   '/api/v1/system/info': { product: 'WellSite AutoPilot', components: [
     { name: 'Server', version: '0.1.0', status: 'Healthy' }, { name: 'Integration Gateway', version: '0.1.0', status: 'Healthy' },
     { name: '.NET Worker', version: '0.1.0', status: 'Healthy' }, { name: 'NATS JetStream', version: '2.11', status: 'Degraded' }] },
   '/api/v1/asset-types': [
-    { id: typeWell, key: 'well', displayName: 'Well', schemaVersion: 1, attributeSchemaJson: '{}', isActive: true, createdAtUtc: iso(9500) },
-    { id: typePad, key: 'pad', displayName: 'Pad', schemaVersion: 1, attributeSchemaJson: '{}', isActive: true, createdAtUtc: iso(9500) }],
+    { id: typeWell, key: 'well', displayName: 'Well', schemaVersion: 1, attributeSchemaJson: '{}', isActive: true, createdAtUtc: iso(9500),
+      hiddenAtUtc: null, hiddenBy: null, hiddenNote: null },
+    { id: typePad, key: 'pad', displayName: 'Pad', schemaVersion: 1, attributeSchemaJson: '{}', isActive: true, createdAtUtc: iso(9500),
+      hiddenAtUtc: null, hiddenBy: null, hiddenNote: null }],
   '/api/v1/assets': assets,
   '/api/v1/assets/capabilities': { canCreateRoot: true, canCreateUnderAuthorizedParents: true },
   '/api/v1/executions': executions,
   '/api/v1/logic-modules': [{ id: id(400), moduleId: 'esp-frequency-optimizer', version: '1.2.0', displayName: 'ESP frequency optimizer',
-    publisher: 'Weatherford', runtime: 'DotNet', executionProfile: 'Shadow', manifestJson: JSON.stringify(espManifest), packageSha256: 'ab'.repeat(32),
-    trustStatus: 'Trusted', isEnabled: true, installedAtUtc: iso(5000) },
+    publisher: 'Weatherford', runtime: 'DotNet', executionProfile: 'ScheduledOneShot', manifestJson: JSON.stringify(espManifest), packageSha256: 'ab'.repeat(32),
+    trustStatus: 'TrustedPublisher', isEnabled: true, installedAtUtc: iso(5000) },
   { id: id(401), moduleId: 'esp-frequency-optimizer', version: '1.3.0', displayName: 'ESP frequency optimizer',
-    publisher: 'Weatherford', runtime: 'DotNet', executionProfile: 'Shadow', manifestJson: JSON.stringify(espManifest), packageSha256: 'cd'.repeat(32),
+    publisher: 'Weatherford', runtime: 'DotNet', executionProfile: 'ScheduledOneShot', manifestJson: JSON.stringify(espManifest), packageSha256: 'cd'.repeat(32),
     trustStatus: 'Untrusted', isEnabled: false, installedAtUtc: iso(60) },
   { id: id(402), moduleId: 'esp-frequency-optimizer', version: '1.0.0', displayName: 'ESP frequency optimizer',
-    publisher: 'Weatherford', runtime: 'DotNet', executionProfile: 'Shadow', manifestJson: JSON.stringify(espManifest), packageSha256: 'ef'.repeat(32),
+    publisher: 'Weatherford', runtime: 'DotNet', executionProfile: 'ScheduledOneShot', manifestJson: JSON.stringify(espManifest), packageSha256: 'ef'.repeat(32),
     trustStatus: 'CustomerApproved', isEnabled: false, installedAtUtc: iso(20000) }],
   '/api/v1/security/roles': [
     { roleId: id(800), key: 'administrator', name: 'Administrator', description: 'Full access, including security.', isSystem: true, isActive: true, revision: 1, createdAtUtc: iso(9000), updatedAtUtc: iso(9000), permissions: ['assets.read', 'assets.manage', 'security.manage'] },
@@ -105,19 +112,30 @@ const responses = {
     settings: { baseUrl: 'https://foresite.example.com' }, isEnabled: true, revision: 2, createdAtUtc: iso(9000), updatedAtUtc: iso(300),
     lastTest: { outcome: 'Healthy', message: 'Connected.', actingAs: 'FIELD\\10482267', testedAtUtc: iso(5), testedRevision: 2, source: 'scheduled' }, lastTestIsCurrent: true, hasImports: true }],
   '/api/v1/connections/adapters': [{ key: 'foresite', displayName: 'ForeSite', description: 'Weatherford ForeSite production data.',
-    settingsVersion: 1, capabilities: ['Discover', 'Import'], canDiscover: true, groupingFields: [],
-    fields: [{ key: 'baseUrl', label: 'Server address', helpText: 'The ForeSite server.', kind: 'Url', required: true, maxLength: 200 }] }],
-  '/api/v1/assets/owners': [{ connectionId: null, name: null, isEnabled: true, assetCount: 4 }],
+    settingsVersion: 1, capabilities: ['Discover', 'Import'], canDiscover: true, groupingFields: [], commands: [],
+    assetNoun: { singular: 'well', plural: 'wells' },
+    fields: [{ key: 'baseUrl', label: 'Server address', helpText: 'The ForeSite server.', kind: 'Url', required: true, maxLength: 200, hasSuggestions: false }] }],
+  // Providers by the names their adapters give themselves (GET /adapter-names), which every page shows in place of the key.
+  '/api/v1/adapter-names': [{ adapterKey: 'foresite', displayName: 'ForeSite' }],
+  // The adapter operation catalogue stays empty, so source pickers show no suggestions; nothing here reaches a provider.
+  '/api/v1/connections/adapter-operations': [],
+  '/api/v1/control/actions': [],
+  '/api/v1/guided-module-submissions': [],
+  '/api/v1/security/assets/directory': [],
+  '/api/v1/asset-views': [],
+  '/api/v1/assets/owners': [{ connectionId: null, connectionName: null, isEnabled: true, topLevelCount: 2, assetCount: 4 }],
   '/api/v1/configured-logic': [configuredDetail],
   ['/api/v1/configured-logic/' + id(500)]: configuredDetail,
   '/api/v1/control/kill-switch': { engaged: false, autonomousControlEnabled: false, changedBy: null, changedAtUtc: null, reason: null },
   '/api/v1/recommendations': [
     { id: id(700), assetId: id(11), status: 'Created', canDecide: true, command: 'Set pump speed', suggestedValue: 58, unit: 'Hz',
       moduleId: 'esp-frequency-optimizer', moduleVersion: '1.2.0', reasonCode: 'pump_efficiency_low', quantity: 'PumpSpeed',
-      executionId: id(101), configuredLogicId: id(500), configurationRevisionId: id(300), createdAtUtc: iso(6), expiresAtUtc: new Date(now + 3_600_000).toISOString() },
+      executionId: id(101), configuredLogicId: id(500), configurationRevisionId: id(300), createdAtUtc: iso(6),
+      code: 'pump_efficiency_low', intentIndex: 0, controlActionId: null, decisionBy: null, decisionAtUtc: null, decisionReason: null, expiresAtUtc: new Date(now + 3_600_000).toISOString() },
     { id: id(701), assetId: id(12), status: 'Created', canDecide: false, command: 'Lower choke', suggestedValue: 12, unit: '%',
       moduleId: 'esp-frequency-optimizer', moduleVersion: '1.2.0', reasonCode: 'intake_pressure_high', quantity: 'ChokePosition',
-      createdAtUtc: iso(40), expiresAtUtc: new Date(now + 3_000_000).toISOString() }],
+      executionId: id(102), configuredLogicId: id(500), configurationRevisionId: id(300), createdAtUtc: iso(40),
+      code: 'intake_pressure_high', intentIndex: 0, controlActionId: null, decisionBy: null, decisionAtUtc: null, decisionReason: null, expiresAtUtc: new Date(now + 3_000_000).toISOString() }],
 };
 // One authoring draft, started from a shipped sample and read straight from the server source, so the Workflow tab
 // can be reviewed with real inputs, settings, audits, calculations, rules, state and tests. The adapter operation
@@ -127,7 +145,7 @@ const sampleFile = name => readFileSync(new URL(name, sampleDir), 'utf8');
 const sampleInfo = JSON.parse(sampleFile('sample.json'));
 const authoringDraft = { id: id(1200), revision: 3, manifestJson: sampleFile('module.manifest.json'), sourceHints: [],
   rulesJson: sampleFile('module.rules.json'), scenariosJson: sampleFile('scenarios.json'), updatedAtUtc: iso(45),
-  submitted: false, latestReview: null };
+  submitted: false, latestReview: null, codeRuntime: null, codeFiles: null };
 // The setpoints the sample reads, as the server lists them (GuidedSampleSetpoints.Of): the author confirms each on start.
 const sampleSetpoints = JSON.parse(authoringDraft.manifestJson).dataRequirements
   .filter(input => input.requiredCapability === 'engineering.setpoint')
@@ -140,7 +158,7 @@ const sampleSetpoints = JSON.parse(authoringDraft.manifestJson).dataRequirements
 // (blankContractManifest in src/web/src/views/contractManifest.ts) has it. This is where an author begins, so the Flow
 // tab's first screen is reviewed against it.
 const emptyDraft = { id: id(1201), revision: 1, sourceHints: [], rulesJson: null, scenariosJson: null,
-  updatedAtUtc: iso(5), submitted: false, latestReview: null,
+  updatedAtUtc: iso(5), submitted: false, latestReview: null, codeRuntime: null, codeFiles: null,
   manifestJson: JSON.stringify({ requiredAdapterKey: sampleInfo.adapterKey, manifestVersion: 2,
     moduleId: 'authoring.00000000-0000-4000-8000-000000001201', version: '1.0.0', displayName: 'Reading unavailable',
     publisher: 'WellSite AutoPilot', runtime: 'DotNet', executionProfile: 'ScheduledOneShot', entryPoint: 'contract.unset',
@@ -186,7 +204,7 @@ if (process.env.LOGIC_CONFIGURATIONS_PREVIEW === '1') {
   const second = {
     ...configuredDetail, id: id(501), name: 'ESP frequency — East field', activeRevisionId: id(301),
     revisions: [{
-      ...configuredDetail.revisions[0], id: id(301), configuredLogicId: id(501), moduleVersion: '1.3.0', view: viewRef(viewB),
+      ...configuredDetail.revisions[0], id: id(301), moduleVersion: '1.3.0', view: viewRef(viewB),
       assetBindings: [{ role: 'well', assetId: id(12), parameterOverridesJson: '{}' }],
     }],
   };
@@ -203,7 +221,7 @@ if (process.env.LOGIC_CONFIGURATIONS_PREVIEW === '1') {
   const third = {
     ...configuredDetail, id: id(502), name: 'ESP frequency — North field', activeRevisionId: id(302),
     revisions: [{
-      ...configuredDetail.revisions[0], id: id(302), configuredLogicId: id(502), mode: 'Recommendation', moduleVersion: '1.4.0',
+      ...configuredDetail.revisions[0], id: id(302), mode: 'Recommendation', moduleVersion: '1.4.0',
       moduleManifestJson: JSON.stringify(commandManifest), view: viewRef(viewA),
       assetBindings: [{ role: 'well', assetId: id(11), parameterOverridesJson: '{}' }],
     }],
@@ -213,7 +231,7 @@ if (process.env.LOGIC_CONFIGURATIONS_PREVIEW === '1') {
   responses['/api/v1/control/policies/' + third.id] = { configuredLogicId: third.id, enabled: true,
     allowApprovedRecommendations: true, maxActionsPerWindow: 4, windowSeconds: 3600,
     limits: [{ command: 'SetVsdFrequency', unit: 'Hz', minimumValue: 35, maximumValue: 60 }],
-    updatedBy: 'Field operations', updatedAtUtc: iso(240) };
+    updatedBy: 'Field operations', updatedAtUtc: iso(240), sinkKind: null };
   responses['/api/v1/control/kill-switch'] = { engaged: false, autonomousControlEnabled: true, changedBy: null,
     changedAtUtc: null, reason: null };
 }
@@ -241,7 +259,7 @@ if (process.env.OVERVIEW_ESTATE_PREVIEW === '1') {
     'gas-lift-optimizer', 'well-test-validator', 'alarm-watch'];
   responses['/api/v1/logic-modules'] = moduleIds.map((moduleId, index) => ({ id: id(400 + index), moduleId, version: '1.0.1',
     displayName: moduleId.split('-').map(word => word[0].toUpperCase() + word.slice(1)).join(' '), publisher: 'Weatherford',
-    runtime: 'DotNet', executionProfile: 'Shadow', manifestJson: JSON.stringify({ ...espManifest, moduleId, version: '1.0.1' }), packageSha256: 'ab'.repeat(32),
+    runtime: 'DotNet', executionProfile: 'ScheduledOneShot', manifestJson: JSON.stringify({ ...espManifest, moduleId, version: '1.0.1' }), packageSha256: 'ab'.repeat(32),
     trustStatus: 'CustomerApproved', isEnabled: true, installedAtUtc: iso(5000) }));
   const plan = [
     ['Pump Fillage band check', 'pump-fillage-band-check', 'Recommendation', [0, 3]],
@@ -249,7 +267,7 @@ if (process.env.OVERVIEW_ESTATE_PREVIEW === '1') {
     ['Daily quantity check', 'daily-quantity-check', 'Recommendation', [2, 5]],
     ['Alarm watch', 'alarm-watch', 'Shadow', [6, 8, 9]]];
   const configs = plan.map(([name, moduleId, mode, wells], index) => ({ ...configuredDetail, id: id(500 + index), name,
-    activeRevisionId: id(300 + index), revisions: [{ ...configuredDetail.revisions[0], id: id(300 + index), configuredLogicId: id(500 + index),
+    activeRevisionId: id(300 + index), revisions: [{ ...configuredDetail.revisions[0], id: id(300 + index),
       moduleId, moduleVersion: '1.0.1', mode, assetBindings: wells.map(well => ({ role: 'well', assetId: estate[well].id, parameterOverridesJson: '{}' })) }] }));
   responses['/api/v1/configured-logic'] = configs;
   configs.forEach(config => { responses['/api/v1/configured-logic/' + config.id] = config; });
@@ -265,7 +283,8 @@ if (process.env.OVERVIEW_ESTATE_PREVIEW === '1') {
   const proposals = Array.from({ length: 50 }, (_, index) => ({ id: id(4000 + index), assetId: estate[index % 6].id, status: 'Created', canDecide: true,
     command: 'Advisory review: Vfdmax spm', suggestedValue: 10 + (index % 7) * 0.7, unit: null, moduleId: 'pump-fillage-band-check',
     moduleVersion: '1.0.1', reasonCode: 'band_check', quantity: 'VfdmaxSpm', executionId: id(3000 + index), configuredLogicId: id(500),
-    configurationRevisionId: id(300), createdAtUtc: iso(4 + index * 14), expiresAtUtc: new Date(now + 3_600_000).toISOString() }));
+    configurationRevisionId: id(300), createdAtUtc: iso(4 + index * 14), expiresAtUtc: new Date(now + 3_600_000).toISOString(),
+    code: 'band_check', intentIndex: 0, controlActionId: null, decisionBy: null, decisionAtUtc: null, decisionReason: null }));
   responses['/api/v1/recommendations'] = proposals;
 }
 // Optional live-update hub (MOCK_HUB=1): just enough of SignalR's long-polling transport for the
@@ -303,8 +322,36 @@ function handleHub(req, res, url) {
   });
 }
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+// Every JSON answer is checked against the Server's API description when the checkout has one (build the Server to
+// write it). GET /__mock/contract lists what differs and which endpoints the pages asked for that the mock only
+// answered with its catch-all empty list; the browser reviews fail on either, so the preview cannot drift unseen.
+const spec = loadSpec(process.env.MOCK_OPENAPI ? new URL(`file://${path.resolve(process.env.MOCK_OPENAPI)}`) : undefined);
+const contractProblems = new Set();
+const unmocked = new Set();
+function watchContract(req, res, url) {
+  if (!spec || req.method !== 'GET' || !url.pathname.startsWith('/api/')) return;
+  const end = res.end.bind(res);
+  res.end = (chunk, ...rest) => {
+    let body;
+    try { body = res.statusCode === 200 && chunk ? JSON.parse(String(chunk)) : undefined; } catch { body = undefined; }
+    if (body !== undefined) {
+      for (const line of checkResponse(spec, req.method, url.pathname, res.statusCode, body)) contractProblems.add(line);
+    }
+    return end(chunk, ...rest);
+  };
+}
+
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
+  if (url.pathname === '/__mock/contract' && req.method === 'GET') {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ checked: Boolean(spec), problems: [...contractProblems].sort(), unmocked: [...unmocked].sort() })); return;
+  }
+  if (url.pathname === '/__mock/routes' && req.method === 'GET') {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify(Object.keys(responses).filter(key => key.startsWith('/api/')))); return;
+  }
+  watchContract(req, res, url);
   if (hubEnabled && url.pathname === '/__mock/change' && req.method === 'POST') {
     const area = url.searchParams.get('area') ?? 'assets';
     for (const connection of hubConnections.values()) {
@@ -422,13 +469,36 @@ http.createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify({ configuredLogicId: config.id, activeRevisionId: config.activeRevisionId, version: 'preview-1', declared: schedule, effective: schedule,
       differsFromRevision: false, nextRunAtUtc: config.nextRunAtUtc, minimumCadenceSeconds: 60, maximumCadenceSeconds: 31536000,
-      belowMinimum: false, canManage: !granted || granted.includes('configured-logic.manage'), changes: [] })); return;
+      belowMinimum: false, canManage: !granted || granted.includes('configured-logic.manage'), changes: [], lastBlocked: null })); return;
   }
   if (config && configResource[2] === 'activity' && req.method === 'GET') {
+    const runs = executions.filter(item => item.logicInstanceId === config.id).sort((a, b) => b.requestedAtUtc.localeCompare(a.requestedAtUtc));
+    // How each bound asset's latest run stands, as the Server sums it for the active revision.
+    const members = config.revisions.find(revision => revision.id === config.activeRevisionId)?.assetBindings.map(binding => binding.assetId) ?? [];
+    const latest = members.map(assetId => runs.find(run => run.assetId === assetId)).filter(Boolean);
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify({ activeRevisionId: config.activeRevisionId, observedAtUtc: new Date(now).toISOString(), nextScheduledAtUtc: config.nextRunAtUtc,
-      recentRuns: executions.filter(item => item.logicInstanceId === config.id)
-        .sort((a, b) => b.requestedAtUtc.localeCompare(a.requestedAtUtc)).slice(0, 2) })); return;
+      recentRuns: runs.slice(0, 2),
+      fanOut: { memberCount: members.length, healthyCount: latest.filter(run => run.status === 'Completed').length,
+        failedCount: latest.filter(run => run.status === 'Failed').length,
+        pendingCount: members.length - latest.filter(run => ['Completed', 'Failed'].includes(run.status)).length,
+        addedSinceLastRunAssetIds: [], removedSinceLastRunAssetIds: [],
+        assets: latest.map(run => ({ assetId: run.assetId, executionId: run.executionId, status: run.status, requestedAtUtc: run.requestedAtUtc })) } })); return;
+  }
+  // Whether a module version's package is stored and ready to run, as the catalogue's readiness check reads it.
+  if (/^\/api\/v1\/logic-modules\/[^/]+\/[^/]+\/package-state$/.test(url.pathname) && req.method === 'GET') {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ isStored: true, publicationRecorded: true, objectAvailable: true, publicationPending: false, attemptCount: 1,
+      lastFailureCode: null, nextAttemptAtUtc: null, runtimeCompatible: true, workerHealthy: true, gatewayHealthy: true,
+      preflightReady: true, compatibilityFailureCode: null, observedAtUtc: new Date(now).toISOString() })); return;
+  }
+  // A configuration with no autonomy policy yet: the Server answers 204, its normal state (no command permitted).
+  if (/^\/api\/v1\/control\/policies\/[^/]+$/.test(url.pathname) && req.method === 'GET' && !(url.pathname in responses)) {
+    res.writeHead(204); res.end(); return;
+  }
+  // A person's direct assignments; the preview has none to list.
+  if (/^\/api\/v1\/security\/users\/[^/]+\/grants$/.test(url.pathname) && req.method === 'GET') {
+    res.writeHead(200, { 'content-type': 'application/json' }); res.end('[]'); return;
   }
   if (granted && url.pathname.startsWith('/api/v1/configured-logic') && req.method === 'GET') {
     const manage = granted.includes('configured-logic.manage'), request = granted.includes('executions.request');
@@ -473,10 +543,11 @@ http.createServer(async (req, res) => {
   }
   if (/^\/api\/v1\/assets\/[^/]+\/source$/.test(url.pathname)) { res.writeHead(404); res.end(); return; }
   if (url.pathname.startsWith('/api/')) {
+    if (req.method === 'GET' && !(url.pathname in responses)) unmocked.add(url.pathname.replace(/\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '/{id}'));
     const body = responses[url.pathname] ?? [];
     res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); return;
   }
   const file = path.join(dist, url.pathname === '/' ? 'index.html' : url.pathname);
   try { const data = await readFile(file); res.writeHead(200, { 'content-type': types[path.extname(file)] ?? 'application/octet-stream' }); res.end(data); }
   catch { res.writeHead(404); res.end(); }
-}).listen(port, '127.0.0.1', () => console.log('mock ready', port));
+}).listen(port, '127.0.0.1', function ready() { console.log('mock ready', this.address().port); });
