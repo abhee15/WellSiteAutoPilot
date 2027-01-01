@@ -700,17 +700,21 @@ export function AuthoringFlow({
               {name.trim() || t('flow.untitled')}
             </h2>
           ) : (
-            <TextField
-              label={t('flow.moduleName')}
-              hideLabel
-              maxLength={128}
-              value={name}
-              aria-describedby={nameMessage ? 'authoring-name-message' : undefined}
-              onChange={(event) => {
-                setName(event.target.value);
-                setJustSaved(false);
-              }}
-            />
+            <>
+              {/* The field is the page's title; this keeps a heading in the outline for screen readers. */}
+              <h2 className="visually-hidden">{name.trim() || t('flow.untitled')}</h2>
+              <TextField
+                label={t('flow.moduleName')}
+                hideLabel
+                maxLength={128}
+                value={name}
+                aria-describedby={nameMessage ? 'authoring-name-message' : undefined}
+                onChange={(event) => {
+                  setName(event.target.value);
+                  setJustSaved(false);
+                }}
+              />
+            </>
           )
         }
         titleNote={nameMessage && <HelpText id="authoring-name-message">{nameMessage}</HelpText>}
@@ -869,6 +873,8 @@ export function AuthoringFlow({
         id="authoring-mode-panel"
         aria-labelledby={'authoring-mode-tab-' + mode}
       >
+        {/* Names the open tab in the outline, so its sections (h4) sit under it rather than straight under the module. */}
+        <h3 className="visually-hidden">{modeTabs().find((tab) => tab.id === mode)?.label}</h3>
         {mode === 'flow' ? (
           <div className="authoring-flow-pane">
             <AuthoringFlowChartArea
