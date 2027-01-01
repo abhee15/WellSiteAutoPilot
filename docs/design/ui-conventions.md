@@ -219,6 +219,9 @@ Wording and formatting have one owner each, so the same value reads the same on 
 - **All on-screen words** are message keys. A counted noun picks its form from the number: `{count} {count|well|wells}`.
 - **Module names** come from `useModuleName()`, which shows the identifier only when no name is known; a proposed change is
   worded by `recommendationProposal` and `proposalCommand`.
+- **Module versions** come from `moduleVersionLabel()` in `components/moduleNames.ts` wherever a version stands as a fact,
+  beside a name or on its own: "v1.2.0", in a row, a header, a list of versions or a choice. A sentence says "version 1.2.0"
+  through its own message.
 - **Provider names** come from `useProviderName()` in `components/providerNames.ts`: the name each installed adapter gives
   itself ("ForeSite", "CygNet"), never its key ("foresite") or a reading's source ("cygnet:history"). The names are read once
   for the whole app, and the Server keeps the last names it read while the Integration Gateway is briefly unreachable. A
@@ -233,7 +236,8 @@ Wording and formatting have one owner each, so the same value reads the same on 
 - **Time zone choices** come from `timeZoneChoices()` in `views/assignmentSchedule.ts`: the saved zone first, the browser's
   zone, UTC, then every zone the browser lists. No screen names a zone.
 
-Guards in `tests/consistency.test.mjs` fail on a literal `<th>`, a raw `{x.status}`, an adapter key shown as text, a direct
+Guards in `tests/consistency.test.mjs` fail on a literal `<th>`, a raw `{x.status}`, an adapter key shown as text, a module
+version shown bare or with a hand-written "v", a direct
 `toLocale*String` call outside the formatters, and a named time zone; `tests/schedule-time-zones.test.mjs` covers the zone list.
 
 ## Breakpoints

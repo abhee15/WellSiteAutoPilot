@@ -42,7 +42,7 @@ import type { LogicRowCounts } from './LogicRow';
 import './recommendationRuns.css';
 import './operatorItems.css';
 import './splitLayout.css';
-import { useModuleName } from '../components/moduleNames';
+import { moduleVersionLabel, useModuleName } from '../components/moduleNames';
 
 type InboxError = 'accessDenied' | 'invalidResponse' | 'unavailable';
 
@@ -124,7 +124,7 @@ export function RecommendationInboxTable({
                 : item.assetId ?? '—'}</td>
               <td className="run-col-secondary">
                 <strong>{logicName?.(item) ?? moduleName(item.moduleId)}</strong>
-                <small>{logicName?.(item) ? `${moduleName(item.moduleId)} v${item.moduleVersion ?? '—'}` : item.moduleVersion ?? '—'}</small>
+                <small>{logicName?.(item) ? `${moduleName(item.moduleId)} ${moduleVersionLabel(item.moduleVersion)}` : moduleVersionLabel(item.moduleVersion)}</small>
               </td>
               <td>
                 <strong>{proposalCommand(item.command ?? item.code) || '—'}</strong>
@@ -170,7 +170,7 @@ export function RecommendationInboxTable({
         </td>
         <td className="run-col-secondary">
           <strong>{moduleName(first.moduleId)}</strong>
-          <small>{first.moduleVersion ?? '—'}</small>
+          <small>{moduleVersionLabel(first.moduleVersion)}</small>
         </td>
         <td />
         <td className="run-col-secondary" />

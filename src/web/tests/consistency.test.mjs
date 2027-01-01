@@ -632,6 +632,27 @@ test('a status shown as text goes through statusLabel, never the raw server valu
   assert.doesNotMatch('{statusLabel(r.status)}', raw, 'the shared label is allowed');
 });
 
+test('a module version reads one way everywhere: moduleVersionLabel, never a bare or hand-prefixed value', () => {
+  // The same version read "1.2.0" in one Recommendations row and "v1.2.0" in the next. A version shown as a fact goes
+  // through moduleVersionLabel in components/moduleNames.ts ("v1.2.0"); a sentence uses its own message ("version 1.2.0").
+  // A version in an attribute or an address is fine.
+  const version = String.raw`[\w.?]*(?:moduleVersion|\.version)\b[^}]*`;
+  const patterns = [
+    new RegExp(String.raw`(?<![=\w$])\{\s*` + version + String.raw`\}`),
+    new RegExp(String.raw`\bv\{\s*` + version + String.raw`\}`),
+    new RegExp(String.raw`\bv\$\{\s*` + version + String.raw`\}`),
+  ];
+  const raw = text => text.split('\n').some(line => !/hashFor\(|href|encodeURIComponent|\/api\/|key=|value=/.test(line)
+    && patterns.some(pattern => pattern.test(line)));
+  assert.deepEqual(code.filter(path => raw(source(path))).map(rel), [],
+    'show the version with moduleVersionLabel(version) from components/moduleNames.ts');
+  assert.ok(raw('<small>{first.moduleVersion ?? \'—\'}</small>'), 'the guard sees a bare version');
+  assert.ok(raw('<p>v{module.version}</p>'), 'and a hand-written prefix');
+  assert.ok(raw('? `${moduleName(item.moduleId)} v${item.moduleVersion}`'), 'and one in a template');
+  assert.ok(!raw('<small>{moduleVersionLabel(first.moduleVersion)}</small>'), 'the shared label is allowed');
+  assert.ok(!raw('<option key={m.version} value={m.version}>'), 'an attribute is allowed');
+});
+
 test('a provider is shown by its own name through useProviderName, never as its adapter key', () => {
   // An adapter key ("foresite") or a reading's source ("cygnet:history") is an identifier; people read the name the adapter
   // gives itself ("ForeSite"). Every screen names a provider through useProviderName in components/providerNames.ts, so a

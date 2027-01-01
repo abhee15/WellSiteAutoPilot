@@ -19,7 +19,7 @@ import { scheduleText } from './logicSummary';
 import { orderedRevisions } from './configuredLogicViews';
 import '../components/detailFacts.css';
 import './logicSummary.css';
-import { useModuleName } from '../components/moduleNames';
+import { moduleVersionLabel, useModuleName } from '../components/moduleNames';
 
 /** Operational observations do not replace the immutable revision snapshot being reviewed. */
 export function ConfiguredLogicRevisionOverview({
@@ -83,11 +83,11 @@ export function ConfiguredLogicRevisionOverview({
               <ContextLink
                 appearance="record"
                 href={hashFor('logic', 'modules:' + moduleCatalogId)}
-                label={`${moduleName(shown.moduleId)} v${shown.moduleVersion}`}
+                label={`${moduleName(shown.moduleId)} ${moduleVersionLabel(shown.moduleVersion)}`}
               />
             ) : (
               <>
-                {moduleName(shown.moduleId)} v{shown.moduleVersion}
+                {moduleName(shown.moduleId)} {moduleVersionLabel(shown.moduleVersion)}
               </>
             )}
           </dd>

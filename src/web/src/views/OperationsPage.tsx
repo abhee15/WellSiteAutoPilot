@@ -30,7 +30,7 @@ import { parseRunHistory, runHistoryHash } from './assetActivity';
 import { recommendationIsAwaiting } from './recommendationInbox';
 import { RunRecommendations, useRunRecommendations } from './RunRecommendations';
 import { AssetRunHistory } from './AssetRunHistory';
-import { useModuleName } from '../components/moduleNames';
+import { moduleVersionLabel, useModuleName } from '../components/moduleNames';
 
 export function OperationsPage(props: Parameters<typeof RecentOperationsPage>[0]) {
   const [detail] = useHashDetail('operations');
@@ -212,7 +212,7 @@ function RecentOperationsPage({
           </button>
         )}
         <span className="run-compact-context">
-          <small>{context.logicName ?? moduleName(execution.moduleId)} · v{execution.moduleVersion}</small>
+          <small>{context.logicName ?? moduleName(execution.moduleId)} · {moduleVersionLabel(execution.moduleVersion)}</small>
           <small>{relativeTime(execution.requestedAtUtc ?? '', nowMs)}</small>
           <small><OutcomeCell execution={execution} /></small>
         </span>
@@ -221,8 +221,8 @@ function RecentOperationsPage({
         <strong>{context.logicName ?? moduleName(execution.moduleId)}</strong>
         <small>{[
           context.logicName
-            ? `${moduleName(execution.moduleId)} v${execution.moduleVersion}${context.revisionNumber ? ' · ' + t('setup.revision', { number: context.revisionNumber }) : ''}`
-            : `v${execution.moduleVersion}`,
+            ? `${moduleName(execution.moduleId)} ${moduleVersionLabel(execution.moduleVersion)}${context.revisionNumber ? ' · ' + t('setup.revision', { number: context.revisionNumber }) : ''}`
+            : moduleVersionLabel(execution.moduleVersion),
           execution.mode,
         ].filter(Boolean).join(' · ')}</small>
       </td>
@@ -262,7 +262,7 @@ function RecentOperationsPage({
         </td>
         <td className="run-col-logic">
           <strong>{logic}</strong>
-          <small>{[`${moduleName(entry.latest.moduleId)} v${entry.latest.moduleVersion}`, entry.latest.mode].join(' · ')}</small>
+          <small>{[`${moduleName(entry.latest.moduleId)} ${moduleVersionLabel(entry.latest.moduleVersion)}`, entry.latest.mode].join(' · ')}</small>
         </td>
         <td className="activity-time run-col-secondary">
           <time dateTime={entry.latest.requestedAtUtc ?? undefined} title={formatTimestamp(entry.latest.requestedAtUtc)}>

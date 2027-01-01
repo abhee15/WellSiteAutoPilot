@@ -24,7 +24,7 @@ it('presents one module family and inspects approval and details for the exact c
   await user.selectOptions(selector, 'old');
   expect((screen.getByRole('combobox', { name: /Module version/ }) as HTMLSelectElement).value).toBe('old');
   const region = screen.getByRole('region', { name: 'About Pump monitor' });
-  expect(within(region).getByText(/v1.9.0/)).toBeTruthy();
+  expect(within(region).getByText('v1.9.0', { selector: '.module-panel-header p' })).toBeTruthy();
   expect(screen.getAllByRole('button', { name: 'About Pump monitor' })).toHaveLength(1);
 });
 
