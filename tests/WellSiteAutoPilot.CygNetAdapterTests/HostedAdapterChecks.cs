@@ -26,12 +26,16 @@ internal static class HostedAdapterChecks
 
         const string serverKey = "hosted-adapter-server";
         var tests = 0;
-        // The host reads its caller keys while it registers services, so they arrive as arguments, as a host's would.
-        var builder = GatewayHost.CreateBuilder([
-            "--urls=http://127.0.0.1:0",
-            "--Security:Callers:server:Verifier=" + ServiceCallerKeys.VerifierFor(serverKey),
-            "--Security:Callers:worker:Verifier=" + ServiceCallerKeys.VerifierFor("hosted-adapter-worker")
-        ]);
+        // GatewayHost also reads an installed gateway.keys.json, if this machine has one, after command-line
+        // configuration; on a machine where the Gateway is actually installed that file would otherwise win over
+        // the verifiers below and this check would authenticate with the wrong key. Supply them the documented way
+        // an installed file is meant to be overridden instead: the Security:Callers:*:Verifier environment variables,
+        // which ServiceCallerSettingsFile reads after its installed file and so take precedence over it.
+        using var serverVerifierOverride = new EnvironmentVariableScope(
+            "Security__Callers__server__Verifier", ServiceCallerKeys.VerifierFor(serverKey));
+        using var workerVerifierOverride = new EnvironmentVariableScope(
+            "Security__Callers__worker__Verifier", ServiceCallerKeys.VerifierFor("hosted-adapter-worker"));
+        var builder = GatewayHost.CreateBuilder(["--urls=http://127.0.0.1:0"]);
         builder.Logging.ClearProviders();
         builder.Services.AddSingleton(new AdapterRegistration(Descriptor(), [])
         {
@@ -137,5 +141,21 @@ internal static class HostedAdapterChecks
     private static void Check(bool passed, string message)
     {
         if (!passed) throw new InvalidOperationException(message);
+    }
+
+    /// <summary>Sets a process environment variable for the scope's lifetime, then restores whatever was there before.</summary>
+    private sealed class EnvironmentVariableScope : IDisposable
+    {
+        private readonly string _name;
+        private readonly string? _previous;
+
+        public EnvironmentVariableScope(string name, string value)
+        {
+            _name = name;
+            _previous = Environment.GetEnvironmentVariable(name);
+            Environment.SetEnvironmentVariable(name, value);
+        }
+
+        public void Dispose() => Environment.SetEnvironmentVariable(_name, _previous);
     }
 }
