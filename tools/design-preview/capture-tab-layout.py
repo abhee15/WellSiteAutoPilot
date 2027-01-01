@@ -47,7 +47,8 @@ with sync_playwright() as p:
                     if revision == "after" and state == "logic-list" and os.environ.get("LOGIC_CONFIGURATIONS_PREVIEW") == "1":
                         group = page.get_by_role("button", name="ESP frequency optimizer", exact=True)
                         group.wait_for()
-                        page.get_by_text("ForeSite System B (foresite)", exact=True).wait_for()
+                        # The connection is named with its provider as the adapter names itself, never its key.
+                        page.get_by_text("ForeSite System B (ForeSite)", exact=True).wait_for()
                         group.focus()
                         page.keyboard.press("Enter")
                         if group.get_attribute("aria-expanded") != "false":
