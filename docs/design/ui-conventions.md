@@ -92,7 +92,10 @@ See [Phase 4 component consistency audit](design-system-consistency-phase4.md) f
 - "Updated" and Refresh for a whole page sit in the page header: pages that own their data use `PageRefresh`. A button
   that reloads one panel stays on that panel.
 - Headings do not skip levels, including when a phone shows only the detail pane (give the pane a visually hidden `h2`).
-  The list and detail panes have different accessible names.
+  The list and detail panes have different accessible names. A page whose title is a field (a module being authored)
+  keeps a visually hidden heading with the same words, and a tab panel whose sections are `h4` names the open tab with a
+  visually hidden `h3`. `tools/design-preview/audit-headings.py` walks every page and its first record at laptop and
+  phone widths and fails on a skipped level or a page without exactly one `h1`.
 
 ## Module authoring header
 

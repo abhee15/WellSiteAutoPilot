@@ -172,6 +172,8 @@ export function AccessManagementPage({ currentUserId, onAssignRole }: AccessMana
       </div>}
     </section>
     <section className="split-selected" tabIndex={-1} aria-label={t('access.detailHeading')}>
+      {/* The pane's own heading keeps heading levels in order when the list is hidden. */}
+      <h2 className="visually-hidden">{t('access.detailHeading')}</h2>
       <ActionButton label={t('access.backToList')} className="split-back"
         onClick={() => setSelected(null)} />
       {selected && <UserAccessDetailsPanel key={selected.userId} user={selected}
