@@ -138,3 +138,10 @@ it('identifies a recommendation asset by its owning connection when the asset is
   expect(label.closest('td')?.textContent).toContain('RPOC_00002');
   expect(http.mock.calls.some(([url]) => url === '/api/v1/assets/' + assetId)).toBe(true);
 });
+
+it('shows an undecided proposal\'s decision actor as one dash, not a dash for the person and another for the time', async () => {
+  const { container } = show();
+  await screen.findByText('Command a');
+  const undecided = [...container.querySelectorAll('tbody tr')].find(tr => tr.textContent?.includes('Command a'))!;
+  expect(undecided.querySelector('td:nth-child(7)')?.textContent).toBe('—');
+});

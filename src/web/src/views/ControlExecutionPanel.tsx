@@ -116,7 +116,7 @@ export function ControlExecutionPanel({
         <div><dt>{t('decision.suggestedValue')}</dt>
           <dd>{item.suggestedValue ?? '—'} {item.unit ?? ''}</dd></div>
         <div><dt>{t('control.execute.approvedBy')}</dt>
-          <dd>{item.decisionBy ?? '—'}<small>{formatDetailTimestamp(item.decisionAtUtc)}</small></dd></div>
+          <dd>{item.decisionBy ?? '—'}{item.decisionAtUtc && <small>{formatDetailTimestamp(item.decisionAtUtc)}</small>}</dd></div>
       </dl>
       <ConfirmPanel title={t('form.confirmExecution')}>
         <Notice tone="warning" announce={false}>{t('control.execute.notice')}</Notice>

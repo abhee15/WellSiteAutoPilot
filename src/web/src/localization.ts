@@ -244,7 +244,7 @@ export const englishMessages = {
   'logicDetail.noRunYet': 'No run yet',
   'logicDetail.moreAssets': '{count} more {count|asset|assets}',
   'assetDetail.runAt': '{time} · {status} · Run {id}',
-  'assetDetail.latestRuns': 'Latest 2 runs',
+  'assetDetail.latestRuns': 'Latest runs',
   'assetDetail.history': 'View history',
   'assetDetail.historyFor': 'View history for {name}',
   'assetDetail.notActive': 'Not active · no scheduled runs',
