@@ -88,6 +88,27 @@ CHECK = """() => {
           + child.tagName.toLowerCase() + '.' + String(child.className).split(' ')[0] + ' is ' + Math.round(left - titleLeft) + 'px from the heading');
     }
   }
+  // A details pane with no panel header (a record's own header sits inside it) still starts everything on the panel
+  // gutter, measured from the inside of its border. A line outside the pane's content block lands on the card edge.
+  const probe = document.createElement('div');
+  probe.style.paddingLeft = 'var(--space-panel-inline)';
+  document.body.append(probe);
+  const gutter = parseFloat(getComputedStyle(probe).paddingLeft);
+  probe.remove();
+  for (const pane of document.querySelectorAll('main .split-selected')) {
+    if (!shown(pane) || pane.querySelector(':scope > .panel-header') || pane.getBoundingClientRect().width < 300) continue;
+    const edge = pane.getBoundingClientRect().left + parseFloat(getComputedStyle(pane).borderLeftWidth);
+    for (const child of pane.children) {
+      if (!shown(child) || child.matches('.visually-hidden, .split-back')) continue;
+      const childStyle = getComputedStyle(child);
+      if (childStyle.textAlign === 'center' || ['flex-end', 'end', 'right'].includes(childStyle.justifyContent)) continue;
+      const left = leftmost(child, pane.getBoundingClientRect().left);
+      if (left === null) continue;
+      if (Math.abs(left - edge - gutter) > %(tolerance)d)
+        inset.push((pane.getAttribute('aria-label') || pane.className).slice(0, 30) + ' > ' + child.tagName.toLowerCase()
+          + '.' + String(child.className).split(' ')[0] + ' is ' + Math.round(left - edge) + 'px from the pane edge, not the ' + Math.round(gutter) + 'px gutter');
+    }
+  }
   const main = document.querySelector('main');
   const bar = [...main.querySelectorAll('.tab-bar')].find(shown);
   const title = document.querySelector('.page-header') || main.querySelector('h1');
@@ -116,6 +137,19 @@ failures = []
 review = []
 gaps = {}
 gutters = []
+READ_ONLY_ROUTES = ['connections']
+RECORD = 'main .row-link, main .asset-select, main .connection-row'
+
+
+def open_first_record(page):
+    record = page.locator(RECORD).first
+    if record.count() == 0 or not record.is_visible():
+        return False
+    record.click(timeout=2000)
+    page.wait_for_timeout(600)
+    return True
+
+
 with sync_playwright() as p:
     options = {'headless': True}
     if os.environ.get('CHROMIUM_PATH'):
@@ -139,6 +173,21 @@ with sync_playwright() as p:
             gutters.extend((name, label, size) for label, size in result['gutters'])
             for form in result['stacked']:
                 review.append(f'{name}: {form}')
+            # The first record's details: its pane has no panel header, so only the gutter check applies.
+            if open_first_record(page):
+                failures.extend(f'{name} (details): {line}' for line in page.evaluate(CHECK)['inset'])
+        page.close()
+        # The preview's own user may read connections but not change them (a custom role; no built-in role is read-only
+        # there), which puts a note in the details pane instead of Save.
+        page = browser.new_page(viewport={'width': width, 'height': height}, timezone_id='America/Chicago',
+                                reduced_motion='reduce')
+        for route in READ_ONLY_ROUTES:
+            page.goto(f'{BASE}/#{route}', wait_until='networkidle')
+            page.get_by_role('heading', level=1).wait_for()
+            page.wait_for_timeout(500)
+            failures.extend(f'{route}@{width} (read only): {line}' for line in page.evaluate(CHECK)['inset'])
+            if open_first_record(page):
+                failures.extend(f'{route}@{width} (read only, details): {line}' for line in page.evaluate(CHECK)['inset'])
         page.close()
     browser.close()
 
