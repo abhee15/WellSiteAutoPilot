@@ -141,6 +141,9 @@ jobs:
         run: python after/tools/design-preview/audit-loading.py "$GITHUB_WORKSPACE/screenshots/loading" http://127.0.0.1:5198 http://127.0.0.1:5199
       - name: Review where every page shows its loading indicators
         run: python after/tools/design-preview/audit-loading-pages.py "$GITHUB_WORKSPACE/screenshots/loading-pages" http://127.0.0.1:5198 http://127.0.0.1:5199
+      # Last, once every page, tab and record above has been opened: the pages were drawn from data the Server could send.
+      - name: Review that the preview data matches the Server API
+        run: python after/tools/design-preview/audit-contract.py http://127.0.0.1:5198 http://127.0.0.1:5199
       - name: Upload before/after screenshots and layout audit
         if: always()
         uses: actions/upload-artifact@v4

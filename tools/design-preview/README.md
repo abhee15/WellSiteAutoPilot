@@ -43,6 +43,19 @@ the Workflow tab's inputs and rules and the Editor tab at 1920, 1440, 900 and 42
 review workflow. It fails when the head revision loses the outline, scrolls sideways, draws the module header past its edge or out of line, or puts the test panel anywhere but
 to the right of the work area (sticky) on a workbench wider than 64em and below it otherwise.
 
+## Matching the Server's API
+
+The mock answers as the real Server would, or every screenshot and review judges an error state instead of the page.
+When the checkout has the Server's API document (`artifacts/openapi/v1/server.json`, written by building the Server),
+the mock checks each answer against it (`mock-contract.mjs`): every property the Server sends is there (only those it
+leaves out when empty may be missing), nothing is invented or left over from an old contract, types and enum values
+match, and the endpoint exists. It also notes each endpoint a page asked for that it answered only with its catch-all
+empty list. `GET /__mock/contract` lists both.
+
+`src/web/tests/preview-mock-contract.test.mjs` asks for every route the mock holds in each preview mode, and
+`audit-contract.py`, run after the page reviews, fails on anything the pages themselves asked for. When a Server
+contract changes, correct the mock data here in the same change.
+
 ## Roles
 
 The mock can act as any built-in role. Set a `persona` cookie (`Admin`, `Engineer`, `Operator`, or `None` for a user with
