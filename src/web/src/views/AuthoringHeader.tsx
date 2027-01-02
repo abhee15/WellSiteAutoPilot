@@ -4,6 +4,7 @@ import { ActionLink } from '../components/ActionButton';
 import { StatusIndicator } from '../components/Status';
 import type { StatusTone } from '../components/Status';
 import { t } from '../localization';
+import { moduleVersionLabel } from '../components/moduleNames';
 import { hashFor } from '../routing';
 import './authoringHeader.css';
 
@@ -75,7 +76,7 @@ export function AuthoringHeader({
               </span>
             )}
             {kind && <span className="authoring-header-fact">{kind}</span>}
-            {version && <span className="authoring-header-fact">{t('flow.versionShort', { version })}</span>}
+            {version && <span className="authoring-header-fact">{moduleVersionLabel(version)}</span>}
             {/* Announced, so submitting, withdrawing or approving is heard as the status changes. */}
             <StatusIndicator tone={tone} label={label()} announce />
           </div>

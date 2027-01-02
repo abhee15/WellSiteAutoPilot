@@ -5,6 +5,7 @@ import type { ConfiguredLogicResponse, LogicModuleResponse } from '../api/genera
 import { SelectField } from '../components/FormFields';
 import { CollapsibleSection, DetailSection } from '../components/Section';
 import { t } from '../localization';
+import { moduleVersionLabel } from '../components/moduleNames';
 import { describeModule } from './moduleSummary';
 import { ModuleApprovalControls } from './ModuleApprovalControls';
 import { ModulePackageState } from './ModulePackageState';
@@ -28,14 +29,14 @@ export function ModulePanel({ module, configurations, onClose, canManage = false
       <div className="module-panel-header">
         <div>
           <h3>{module.displayName}</h3>
-          <p>v{module.version}</p>
+          <p>{moduleVersionLabel(module.version)}</p>
         </div>
         <CloseButton onClick={onClose} />
       </div>
       {versions.length > 1 && onSelectVersion && <SelectField label={t('moduleGroup.version')} helper={t('moduleGroup.versionHint')}
         value={module.id ?? ''} onChange={event => onSelectVersion(event.target.value)}>
         {versions.map(version => <option key={version.id} value={version.id ?? ''}>
-          {version.version} · {moduleStateDetail(version)}
+          {moduleVersionLabel(version.version)} · {moduleStateDetail(version)}
         </option>)}
       </SelectField>}
       <p className="logic-status-sentence">{summary.sentence}</p>

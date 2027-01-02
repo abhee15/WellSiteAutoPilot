@@ -9,7 +9,7 @@ import { scheduleText } from './logicSummary';
 import { CollapsibleSection } from '../components/Section';
 import { DataTable } from '../components/DataTable';
 import '../components/detailFacts.css';
-import { useModuleName } from '../components/moduleNames';
+import { moduleVersionLabel, useModuleName } from '../components/moduleNames';
 import { useProviderName } from '../components/providerNames';
 
 /**
@@ -36,7 +36,7 @@ export function ConfiguredRevisionDetails({
         <div>
           <dt>{t('configured.module')}</dt>
           <dd>
-            {moduleName(revision.moduleId)} v{revision.moduleVersion}
+            {moduleName(revision.moduleId)} {moduleVersionLabel(revision.moduleVersion)}
           </dd>
         </div>
         <div>

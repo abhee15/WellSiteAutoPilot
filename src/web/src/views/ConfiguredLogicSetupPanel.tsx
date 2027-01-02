@@ -15,6 +15,7 @@ import { AssignmentScheduleEditor } from './AssignmentScheduleEditor';
 import { initialScheduleDraft, buildAssignmentSchedule, scheduleErrorKeys } from './assignmentSchedule';
 import { resolveAssignmentBindings } from './assignmentBindings';
 import { t } from '../localization';
+import { moduleVersionLabel } from '../components/moduleNames';
 import { loadViews, loadViewSelection, loadViewMembers, VIEW_PAGE_SIZE } from './assetViewsApi';
 import type { AssetView } from './assetViewsApi';
 import { loadConnections } from './connections';
@@ -616,7 +617,7 @@ export function ConfiguredLogicSetupPanel({
                 );
                 return (
                   <option key={m.id} value={JSON.stringify([m.moduleId, m.version])} disabled={mismatch}>
-                    {m.displayName} · {m.version}
+                    {m.displayName} · {moduleVersionLabel(m.version)}
                     {mismatch
                       ? ' · ' +
                         t('assignment.requiresAdapter', { adapter: providerName(candidate?.requiredAdapterKey) })
@@ -896,7 +897,7 @@ export function ConfiguredLogicSetupPanel({
             <section className="assignment-review" aria-label={t('assignment.review')}>
               <h4>{t('assignment.review')}</h4>
               <p>
-                {module?.displayName} · {module?.version}
+                {module?.displayName} · {moduleVersionLabel(module?.version)}
               </p>
               <p>{t('assignment.reviewCount', { count: new Set(Object.values(bindings).flat()).size })}</p>
               <p>{t(modeKeys[mode])}</p>
